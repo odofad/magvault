@@ -13,6 +13,10 @@
 //!                      committer line (see ping)
 //!   projects           open projects as `uuid | name | kind` lines (kind real / temp)
 //!   requirements       requirements of open projects as `uuid | fps=25 res=HD` lines
+//!   role               `producer` or `operator`: may this key change the Job card
+//!   jobcard <project-uuid> fps=25 [res=HD] [gop=intra]
+//!                      producer keys only: change an open project's requirements; serve
+//!                      applies it (logged with this key's label) and the answer is printed
 //!   assignments        `mag_uuid | project_uuid | project_name | kind` for every mag (the
 //!                      client rewrites its cards after a producer merge or approve)
 //!   cameras            the server's camera profiles as `id | formats | gammas | gamuts`
@@ -130,6 +134,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
     let verb = match words.as_slice() {
         ["rsync", "--server", ..] => "rsync upload".to_string(),
         [v, a] if *v == "commit" || *v == "status" => format!("{v} {}", clean_line(a)),
+        ["jobcard", a, ..] => format!("jobcard {}", clean_line(a)),
         [v] => clean_line(v),
         _ => "refused command".to_string(),
     };
@@ -178,6 +183,35 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             print!("{}", std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default());
             Ok(())
         }
+        // PLAN.md "Producer key": the gate checks the key label. `role` says whether this
+        // key may change the Job card; `jobcard` queues the change for serve (which checks
+        // again and applies it) and prints serve's answer.
+        ["role"] => {
+            println!("{}", if is_producer(results, client) { "producer" } else { "operator" });
+            Ok(())
+        }
+        ["jobcard", project, req @ ..] => {
+            if !crate::util::uuid_ok(project) {
+                crate::bail!("not a project UUID");
+            }
+            if !is_producer(results, client) {
+                crate::bail!("the key {client} is not a producer key; the Job card is read-only for it");
+            }
+            let req = crate::cardinfo::Requirements::parse(&req.join(" "));
+            if req.fps.is_none() {
+                crate::bail!("a frame rate is required (fps=24, 25, 30, 50 or 60)");
+            }
+            let st = serve_state(results);
+            if st != "serve alive" {
+                crate::bail!("{st}; nothing was sent");
+            }
+            let o = crate::projects::gate_jobcard(&mine, results, client, project, req, std::time::Duration::from_secs(30))?;
+            if !o.ok {
+                crate::bail!("refused by serve: {}", o.message);
+            }
+            println!("ok {}", o.message);
+            Ok(())
+        }
         ["assignments"] => {
             print!("{}", std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default());
             Ok(())
@@ -216,6 +250,13 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         }
         _ => Err(Error("command refused by the Magvault gate".into())),
     }
+}
+
+/// Is this key label listed as a producer key (`<results>/producers.txt`, written by serve)?
+fn is_producer(results: &Path, client: &str) -> bool {
+    std::fs::read_to_string(results.join(crate::projects::PRODUCERS_FILE))
+        .map(|t| t.lines().any(|l| l.trim() == client))
+        .unwrap_or(false)
 }
 
 fn check_folder(f: &str) -> Result<()> {

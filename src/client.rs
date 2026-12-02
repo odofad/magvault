@@ -189,6 +189,18 @@ impl Transport {
         Ok(parse_projects(&self.call("projects")?))
     }
 
+    /// Is this client's key a producer key (may change the Job card)?
+    pub fn producer(&self) -> Result<bool> {
+        Ok(self.call("role")?.trim() == "producer")
+    }
+
+    /// Change an open project's requirements from the Job card (producer keys only); the
+    /// gate waits for serve and returns its message.
+    pub fn jobcard(&self, project: &str, req: &Requirements) -> Result<String> {
+        let out = self.call(&format!("jobcard {project} {}", req.render()))?;
+        Ok(out.strip_prefix("ok ").unwrap_or(&out).to_string())
+    }
+
     /// Mag → project on the server (raw `assignments` lines; see `pullback`).
     pub fn assignments(&self) -> Result<String> {
         self.call("assignments")
@@ -544,6 +556,19 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
         all.entry(t.id).or_insert(t.req);
     }
     all
+}
+
+/// Whether this client's key is a producer key: asked when online (and cached in
+/// `<config>/role.cache`), else the cache; `None` when never known.
+pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
+    let path = cc.dir.join("role.cache");
+    if let Some(t) = t {
+        if let Ok(p) = t.producer() {
+            let _ = atomic_write(&path, if p { b"producer\n" } else { b"operator\n" });
+            return Some(p);
+        }
+    }
+    std::fs::read_to_string(path).ok().map(|t| t.trim() == "producer")
 }
 
 fn cache_path(cc: &ClientConfig) -> PathBuf {

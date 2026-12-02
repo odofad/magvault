@@ -76,6 +76,8 @@ pub struct Snapshot {
     pub requirements: BTreeMap<String, Requirements>,
     /// Notes of local temp projects (for the edit screen).
     pub temp_notes: BTreeMap<String, String>,
+    /// This client's key is a producer key (may change the Job card); None: never known.
+    pub producer: Option<bool>,
     pub cameras: Vec<CameraProfile>,
     pub activity: Vec<String>,
     /// How dates and times are shown (magvault.conf).
@@ -98,6 +100,7 @@ impl Snapshot {
             projects: Vec::new(),
             requirements: BTreeMap::new(),
             temp_notes: BTreeMap::new(),
+            producer: None,
             cameras: Vec::new(),
             activity: Vec::new(),
             display: DisplayStyle::default(),
@@ -177,6 +180,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         projects,
         requirements,
         temp_notes: crate::temps::load(cc).into_iter().map(|t| (t.id, t.notes)).collect(),
+        producer: client::producer_role(cc, t_online),
         cameras,
         activity: recent_log(&cc.logs, 12),
         display: cc.display,

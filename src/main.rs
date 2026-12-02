@@ -527,7 +527,7 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             tui::server::run(&cfg)?;
             Ok(ExitCode::SUCCESS)
         }
-        "sync" | "usb" | "staging" => bail!(
+        "sync" | "usb" | "staging" | "jobcard" => bail!(
             "`{cmd}` is a client command; this config directory is a server (no `mode: client`)"
         ),
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
@@ -636,6 +636,10 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
         }
         "projects" => {
             client_projects(&cc, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "jobcard" => {
+            client_jobcard(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "staging" => {
@@ -933,4 +937,76 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         println!("  project {}", o.project);
     }
     Ok(())
+}
+
+/// The requirement lines of a Job card.
+fn jobcard_lines(r: &cardinfo::Requirements) -> Vec<String> {
+    if r.is_empty() {
+        return vec!["no requirements set (the producer has not set the Job card)".into()];
+    }
+    let v = |o: Option<String>| o.unwrap_or_else(|| "any".into());
+    vec![
+        format!("frame rate  {}", v(r.fps.map(|f| format!("{f} fps")))),
+        format!("resolution  {}", v(r.res.map(|x| x.as_str().to_string()))),
+        format!("GOP         {}", v(r.gop.map(|g| g.as_str().to_string()))),
+    ]
+}
+
+/// Client `magvault jobcard [<project>] [--require-…]` (PLAN.md "Job card (client)"): show
+/// the requirements of open projects; a producer key may change them on an open project
+/// (the gate checks the key, serve applies and logs it with the key's label).
+fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
+    let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
+    cli.reject_unknown(&[])?;
+    let t = client::Transport::new(cc);
+    let known = client::projects(cc, t.as_ref());
+    let reqs = client::requirements(cc, t.as_ref());
+    let role = client::producer_role(cc, t.as_ref());
+    let role_line = match role {
+        Some(true) => "this key: producer (may change the Job card of an open project)",
+        Some(false) => "this key: operator (the Job card is read-only)",
+        None => "this key: not known yet (the server has not been reached)",
+    };
+    let set = f.is_some() || r.is_some() || g.is_some();
+    match cli.positional.as_slice() {
+        [] if !set => {
+            println!("{role_line}");
+            for k in &known {
+                let req = reqs.get(&k.id).copied().unwrap_or_default();
+                println!("{}  {}", util::esc(&k.label()), jobcard_lines(&req).join(" · "));
+            }
+            Ok(())
+        }
+        [key] => {
+            let m: Vec<&temps::Known> = known.iter().filter(|k| &k.id == key || &k.name == key).collect();
+            let k = match m.as_slice() {
+                [one] => *one,
+                [] => bail!("no open project {key:?} known to this client (see `magvault jobcard`)"),
+                _ => bail!("{} projects are named {key:?}; use the UUID", m.len()),
+            };
+            let cur = reqs.get(&k.id).copied().unwrap_or_default();
+            if !set {
+                println!("Job card  {}", util::esc(&k.label()));
+                for l in jobcard_lines(&cur) {
+                    println!("  {l}");
+                }
+                println!("{role_line}");
+                return Ok(());
+            }
+            if k.local() {
+                bail!("{} is a local temp project (not on the server yet); change it with `magvault projects edit`", k.label());
+            }
+            let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+            let new = cardinfo::Requirements { fps: given.fps.or(cur.fps), res: given.res.or(cur.res), gop: given.gop.or(cur.gop) };
+            if new.fps.is_none() {
+                bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
+            }
+            let t = t.ok_or_else(|| Error("no server configured (server_host in path.conf)".into()))?;
+            let msg = t.jobcard(&k.id, &new).map_err(|e| Error(e.0.replace("server gate refused `jobcard`: ", "")))?;
+            log::Log::new(&cc.logs).info("project", &format!("Job card of {}: {msg}", k.label()));
+            println!("{}", util::esc(&msg));
+            Ok(())
+        }
+        _ => bail!("usage: magvault jobcard [<project>] [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]"),
+    }
 }

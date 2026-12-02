@@ -737,6 +737,67 @@ python3 "$REPO/tests/tui_pty.py" "$W/pm.script" -- "$MV" --config "$SCFG" ui > "
 [ "$(sql "select kind from projects where name='ReqNew'")" = real ] || fail "TUI approve"
 pass "Project manager TUI: n creates a real project, a approves a temp; both through serve"
 
+echo "== Job card (client): read-only for normal keys; a producer key changes requirements through serve"
+gate() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client "$2"; }
+jc=$(mc jobcard) || fail "jobcard list"
+grep -q "^this key: operator (the Job card is read-only)$" <<<"$jc" && grep -q "^Field  frame rate  25 fps · resolution  any · GOP         any$" <<<"$jc" || { echo "$jc"; fail "jobcard list"; }
+grep -q "^  frame rate  25 fps$" <<<"$(mc jobcard Field)" || { mc jobcard Field; fail "one Job card"; }
+expect_fail "a normal key cannot change the Job card (the gate refuses)" "the key dit-a is not a producer key; the Job card is read-only for it" mc jobcard Field --require-fps 50
+[ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a/jobcard" 2>/dev/null)" ] || fail "a refused key left a request"
+[ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "Field changed by a normal key"
+# A request forged into the spool (rsync can write there) is still refused by serve.
+mkdir -p "$SRV/mags/.incoming/.clients/dit-a/jobcard"
+FID=$(python3 -I -c "import uuid; print(uuid.uuid4())")
+printf 'format: magvault-request/1\nrequest_id: %s\naction: requirements\nproject: %s\nrequirements: fps=60\n' "$FID" "$(sql "select id from projects where name='Field'")" > "$SRV/mags/.incoming/.clients/dit-a/jobcard/$FID.req"
+for _ in $(seq 50); do [ -e "$SRV/mags/.incoming/.results/dit-a/jobcard-$FID.result" ] && break; sleep 0.1; done
+grep -q "^status: refused$" "$SRV/mags/.incoming/.results/dit-a/jobcard-$FID.result" || fail "forged Job card request not refused"
+[ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "forged request applied"
+grep -q "WARN   project   Job card by client key dit-a refused: not a producer key" "$SRV"/logs/*.log || fail "refused Job card not logged"
+pass "Job card list and card; a normal key is refused by the gate and, for a forged request, by serve"
+
+# Mark dit-a as a producer key (server setting; serve reads it without a restart).
+echo "producer_keys: dit-a" >> "$SCFG/magvault.conf"
+for _ in $(seq 50); do grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" 2>/dev/null && break; sleep 0.1; done
+grep -q "^this key: producer" <<<"$(mc jobcard)" || { mc jobcard; fail "role producer"; }
+out=$(mc jobcard Field --require-resolution HD) || fail "producer Job card change"
+grep -q "^Field now requires 25 fps · HD$" <<<"$out" || { echo "$out"; fail "Job card message"; }
+[ "$(sql "select requirements from projects where name='Field'")" = "fps=25 res=HD" ] || fail "Job card not applied (frame rate kept)"
+sql "select message from project_log where project_id=(select id from projects where name='Field')" | grep -q "^Requirements changed from 25 fps to 25 fps · HD by client key dit-a; later ingests" || fail "Job card change not in the project log with the key label"
+grep -q "INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD" "$SRV"/logs/*.log || fail "Job card change not in the server log"
+grep -q "INFO   project   Job card of Field: Field now requires 25 fps · HD" "$CLI"/logs/*.log || fail "Job card change not in the client log"
+expect_fail "the Job card cannot drop the frame rate" "a frame rate is required" gate "jobcard $(sql "select id from projects where name='Field'") res=SD" dit-a
+expect_fail "the Job card never creates a project" "not found" gate "jobcard $(python3 -I -c 'import uuid; print(uuid.uuid4())') fps=25" dit-a
+mc projects new LocalJ --require-fps 25 >/dev/null || fail "LocalJ"
+expect_fail "a local temp is changed with projects edit" "is a local temp project (not on the server yet)" mc jobcard LocalJ --require-fps 30
+mc projects delete LocalJ --yes >/dev/null
+expect_fail "another key is not a producer key" "the key dit-b is not a producer key" gate "jobcard $(sql "select id from projects where name='Field'") fps=30" dit-b
+pass "producer key: changes an open project's requirements (frame rate required, values kept), logged with the key label on both sides; never creates a project"
+
+cat > "$W/jc.script" <<'TUI'
+wait 1 Modules
+send j
+wait Job card
+wait This key: producer
+seek Spare
+wait Resolution   HD
+send e
+wait Change the Job card
+right
+wait Frame rate  ◀ 30 fps ▶
+send \r
+wait Spare now requires 30 fps · HD
+send \e
+send \e
+wait 1 Modules
+send q
+exit 0
+TUI
+python3 "$REPO/tests/tui_pty.py" "$W/jc.script" -- "$MV" --config "$CCFG" ui > "$W/jc.out" 2>&1 || { cat "$W/jc.out"; fail "Job card TUI"; }
+[ "$(sql "select requirements from projects where name='Spare'")" = "fps=30 res=HD" ] || fail "TUI Job card not applied"
+ms projects close Spare >/dev/null
+expect_fail "the Job card of a closed project is refused by serve" "refused by serve: Spare is closed" gate "jobcard $(sql "select id from projects where name='Spare'") fps=25" dit-a
+pass "Job card TUI: j, the producer key changes the frame rate through serve; a closed project is refused"
+
 # ---------------------------------------------------------------------------------------
 if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >/dev/null && losetup -f >/dev/null 2>&1; then
   echo "== root: Prepare and Clean on loop devices (real ext4 field set)"

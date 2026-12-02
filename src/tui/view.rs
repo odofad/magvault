@@ -235,6 +235,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     match app.screen {
         Screen::Dashboard => dashboard(f, area, app),
         Screen::Ingest => ingest(f, area, app),
+        Screen::JobCard => jobcard(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
@@ -339,6 +340,63 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
             .style(dim()),
         foot,
     );
+}
+
+/// The Job card lines of a project's requirements (big, plain).
+fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
+    if r.is_empty() {
+        return vec![Line::styled("  No requirements set: the producer has not filled in this Job card.", dim())];
+    }
+    let v = |o: Option<String>| o.unwrap_or_else(|| "any".into());
+    vec![
+        Line::raw(format!("  Frame rate   {}", v(r.fps.map(|f| format!("{f} fps"))))),
+        Line::raw(format!("  Resolution   {}", v(r.res.map(|x| x.as_str().to_string())))),
+        Line::raw(format!("  GOP          {}", v(r.gop.map(|g| g.as_str().to_string())))),
+    ]
+}
+
+fn jobcard(f: &mut Frame, area: Rect, app: &App) {
+    let [head, body, foot] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    header(f, head, "Job card", app);
+    let [left, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
+    let list = app.projects();
+    let mut l = vec![Line::raw("")];
+    for (i, p) in list.iter().enumerate() {
+        l.push(Line::raw(format!(" {}{}", sel(i == app.jc_sel), p.label())));
+    }
+    if list.is_empty() {
+        l.push(Line::styled("  No open project known yet (connect to the server once).", dim()));
+    }
+    f.render_widget(Paragraph::new(l).block(pane("Open projects", true)), left);
+    let mut d = vec![Line::raw("")];
+    if let Some(p) = list.get(app.jc_sel) {
+        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
+        let kind = match p.lock {
+            crate::temps::Lock::Real => "real project",
+            crate::temps::Lock::OnServer => "temp project (T) on the server",
+            _ => "local temp project (T): not on the server yet",
+        };
+        d.push(Line::styled(format!("  {kind}"), dim()));
+        if app.show_tech {
+            d.push(Line::styled(format!("  {}", p.id), dim()));
+        }
+        d.push(Line::raw(""));
+        d.extend(card_lines(&app.snap.requirements.get(&p.id).copied().unwrap_or_default()));
+        d.push(Line::raw(""));
+        d.push(Line::styled("  A card that does not meet these is a warning at ingest, logged to the project.", dim()));
+    }
+    d.push(Line::raw(""));
+    let role = match app.snap.producer {
+        Some(true) => Line::styled("  This key: producer · e changes the Job card of an open project", good()),
+        Some(false) => Line::styled("  This key: read-only (a producer key may change the Job card)", dim()),
+        None => Line::styled("  This key: not known yet (the server has not been reached)", dim()),
+    };
+    d.push(role);
+    if app.jc_sending {
+        d.push(Line::styled("  Sending the change to the server …", warn()));
+    }
+    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Job card", false)), right);
+    f.render_widget(Paragraph::new(" ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help").style(dim()), foot);
 }
 
 fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
@@ -802,7 +860,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
         Screen::Dashboard => (
             "Help · Dashboard",
             vec![
-                "  i Ingest   g Logging   l Library   h Server dashboard   s Settings".to_string(),
+                "  i Ingest   j Job card   g Logging   l Library   h Server dashboard   s Settings".to_string(),
                 "  y sync pending mags with the server   r refresh".to_string(),
                 "  Logging, Library, Server dashboard and Settings come in later phases.".to_string(),
             ],
@@ -826,6 +884,18 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  While pulling: x aborts (nothing is committed).".to_string(),
                 "  Staging is cleaned once two backups exist (server + field set); never".to_string(),
                 "  when it is the only copy. A card with several cameras asks before Pull.".to_string(),
+            ],
+        ),
+        Screen::JobCard => (
+            "Help · Job card",
+            vec![
+                "  What the producer requires of a project: frame rate, resolution, GOP.".to_string(),
+                "  Check it before setting up the gear. A card that does not meet it is a".to_string(),
+                "  warning at ingest and is logged to the project.".to_string(),
+                "".to_string(),
+                "  Read-only for normal keys. A producer key may change it on an open project".to_string(),
+                "  (e; frame rate required): the server applies it and logs it with this key.".to_string(),
+                "  A local temp (T) is changed in Ingest (3 Project, e). r refreshes.".to_string(),
             ],
         ),
         Screen::Stub(_) => ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()]),
@@ -920,6 +990,26 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
             l.push(Line::styled("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel", dim()));
             (title.into(), l, 84)
+        }
+        Popup::JobCard { project, req, row, error } => {
+            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
+            let rows = [
+                ("Frame rate", v(req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")),
+                ("Resolution", v(req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ any ▶")),
+                ("GOP", v(req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ any ▶")),
+            ];
+            let mut l = vec![Line::raw(""), Line::raw(format!("  Job card of {} (producer key)", project.label())), Line::raw("")];
+            for (i, (label, val)) in rows.iter().enumerate() {
+                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == *row))));
+            }
+            l.push(Line::raw(""));
+            if let Some(e) = error {
+                l.push(Line::styled(format!("  {e}"), warn()));
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled("  Later ingests are checked against it; mags already in are not rewritten.", dim()));
+            l.push(Line::styled("  ↑↓ row · ←→ change · Enter send to the server · Esc cancel", dim()));
+            ("Change the Job card".into(), l, 84)
         }
         Popup::DeleteTemp { label, .. } => {
             let l = vec![

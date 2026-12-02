@@ -6,8 +6,8 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 | Slice | Scope | State |
 |---|---|---|
 | 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
-| 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Ready for review** |
-| 3 | Producer key and Job card | — |
+| 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Closed** (hardware-tested 2026-12-02: `8f053b3`, `4fd5e5b`) |
+| 3 | Producer key and Job card | **Ready for review** |
 | 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
 | 5 | Dashboards and telemetry; Library stub | — |
 | 6 | Key manager TUI | — |
@@ -631,3 +631,124 @@ the CLI and client pull-back passed. Two gaps were fixed:
   `project_log` still record every change.
 - A request serve cannot read is reported as "bad request: not a magvault-request/1 file",
   with no log line. Telling the reader apart (permission denied) would be an app change.
+
+## Slice 3: Producer key and Job card
+
+PLAN.md "Job card (client) — Phase 2", "Producer key", "User model".
+
+### What the operator sees
+
+- **Job card** (client TUI, dashboard `j`; CLI `magvault jobcard`).
+  - Pick an open project (real, temp on the server, or local temp) and see its fixed values:
+    frame rate, resolution, GOP. A value that is not set shows as "any".
+  - A project with no requirements says "No requirements set: the producer has not filled
+    in this Job card".
+  - A line explains that a card that does not meet the values is a warning at ingest,
+    logged to the project.
+- **The key's role** shows on the screen:
+  - "producer · e changes the Job card of an open project";
+  - "read-only";
+  - "not known yet" (never connected).
+
+  The client asks the gate (`role`) on every refresh and caches the answer in
+  `<config>/role.cache`.
+- **Read-only for normal keys.** `e` says "Only a producer key can change the Job card. This
+  key is read-only for it."
+
+### A producer key changes it
+
+- **What can change.** Only the **requirements** of an **open project that is on the
+  server**, real or temp (PLAN.md: "the client Job card only sets values on an existing
+  open project"). It never creates a project and never touches anything else.
+- **Values.** The frame rate stays required. Values not given are kept: `magvault jobcard
+  Field --require-resolution HD` on a 25 fps project gives 25 fps · HD. The TUI form has
+  frame rate, resolution and GOP.
+- **Same rule as the Project manager.** Later ingests are checked against the new values;
+  mags already in are not rewritten.
+- **Local temps** (not on the server yet) are changed with `projects edit` or Ingest `e`, as
+  in slice 1. The Job card says so.
+- **Only online.** Offline, `e` says the server is not reachable.
+
+### Path: gate → serve (one write path)
+
+1. `magvault jobcard <project> --require-…` (or Enter in the TUI form) calls the gate verb
+   `jobcard <project-uuid> fps=25 res=HD gop=intra`.
+2. **The gate checks the key label** (PLAN.md "The gate checks the key label") against
+   `<results>/producers.txt`. A normal key is refused at once, and nothing is written. The
+   gate also refuses a request with no frame rate, or when serve is down ("nothing was
+   sent").
+3. The gate writes a request (`projects::Request`, action `requirements`) into **this
+   client's own spool**: `<spool>/<label>/jobcard/<id>.req`. It then waits up to 30 s for
+   the answer at `<results>/<label>/jobcard-<id>.result` and prints it.
+4. **serve checks again and applies.**
+   - It takes the label from the **spool folder**, not from the request, and re-checks that
+     it is a producer key.
+   - It accepts only `requirements`.
+   - It applies the change exactly like the Project manager's `requirements` action (open
+     project, FPS required, one transaction), as the account **"client key <label>"**.
+   - A request a client forges into its spool with rsync is therefore refused the same way.
+5. **Logged with the key label** (PLAN.md "Job card edits are logged with that label"):
+   - server log `INFO project Job card by client key dit-a: Field now requires 25 fps · HD`;
+   - the project log "Requirements changed from 25 fps to 25 fps · HD by client key dit-a;
+     later ingests …";
+   - refusals: `WARN project Job card by client key dit-a refused: …`;
+   - client log `INFO project Job card of Field: …`.
+
+### Marking a producer key (until the Key manager, slice 6)
+
+PLAN.md says a key is marked `producer: yes` in the Key module, which is the slice 6 Key
+manager. Until then, the flag is **one server setting** in `magvault.conf`:
+
+```
+producer_keys: dit-a, prod-laptop
+```
+
+- The labels are gate labels (`--client <label>` in the key's forced command).
+- serve reads the setting **fresh on every loop**, so adding or removing a key takes effect
+  within about 2 s, **without a restart**.
+- serve publishes it for the gate as `<results>/producers.txt` (mode 0640, in the clients'
+  results folder, which the gate can read).
+- Slice 6 moves the flag into the managed keys file. This setting is then read once as
+  the starting point.
+- This is not sudo. It gives no server login, no Project manager and no root helper (PLAN.md
+  "This is not sudo").
+
+### Gate verbs added
+
+| Verb | Answer |
+|---|---|
+| `role` | `producer` or `operator` |
+| `jobcard <project-uuid> fps=N [res=…] [gop=…]` | `ok <message>`, or an error: not a producer key, no frame rate, serve down, refused by serve: … |
+
+### Tests
+
+- **Unit tests:** 94. New: the Job card TUI covers:
+  - the menu entry `j`;
+  - the card values and "any";
+  - read-only for a normal key;
+  - a local temp sent to Ingest;
+  - the producer form (frame rate change, "nothing changed", FPS required);
+  - sending, and refusal while a change is on its way;
+  - serve's refusal shown;
+  - offline.
+- **Phase 0 e2e:** passes (39 checks).
+- **Phase 1 e2e:** passes (115 checks, was 106). New checks:
+  - `jobcard` list and card;
+  - a normal key refused by the gate with nothing written;
+  - a forged request in the spool refused by serve and logged;
+  - `producer_keys` taking effect without a restart;
+  - a producer change applied with the frame rate kept;
+  - logged with the key label on the server, in the project log and on the client;
+  - no frame rate refused; an unknown project UUID refused;
+  - a local temp sent to `projects edit`;
+  - another label refused;
+  - the Job card TUI through the keyboard bot;
+  - a closed project refused by serve.
+
+### Not in this slice
+
+- **Key management.** Generating, accepting and revoking keys, the managed keys file with
+  `producer: yes`, and AuthorizedKeysCommand are slice 6. Keys are still the hand-written
+  forced-command lines from Phase 1.
+- **Notes.** The Job card shows and changes requirements only, which is what PLAN.md lists
+  ("frame rate, resolution, GOP"). Project notes stay in the Project manager.

@@ -26,6 +26,7 @@ CLIENT COMMANDS (config with `mode: client`)
   sync        send pending mags to the server and mark them synced
   usb         field backup sets: status, prepare, clean
   staging     local staging: what waits, what is on the server, clear by hand
+  jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
   cards       list detected camera cards
@@ -235,8 +236,9 @@ logged). `magvault` with no command opens it on a terminal.
 KEYS
   Esc back to the dashboard (closes a popup)   q quit (dashboard only)
   ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
-  dashboard: i Ingest, g Logging, l Library, h server dashboard, s Settings (later
-             phases), r refresh
+  dashboard: i Ingest, j Job card, g Logging, l Library, h server dashboard,
+             s Settings (later phases), r refresh
+  job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
           e edit, Del delete a local temp that has no mags (delete asks first)
@@ -323,6 +325,25 @@ EXAMPLE
   magvault staging clean
 ";
 
+const JOBCARD: &str = "\
+magvault jobcard — the Job card: what the producer requires of a project (client)
+
+Shows the requirements (frame rate, resolution, GOP) of the open projects this client
+knows, so the field operator can set up the gear before shooting. Read-only for normal
+keys. A producer key (marked on the server) may change the requirements of an open
+project: the gate checks the key, serve applies the change and logs it with the key's
+label. It never creates a project. A local temp project is changed with `projects edit`.
+
+USAGE
+  magvault jobcard                         every open project's Job card, and this key's role
+  magvault jobcard <project>               one project (name or UUID)
+  magvault jobcard <project> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]
+                                           producer key: change it (values not given stay)
+
+EXAMPLE
+  magvault jobcard \"Night unit\" --require-fps 50
+";
+
 /// Help for one command, `None` for an unknown command.
 pub fn command(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -338,6 +359,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "project-log" => PROJECT_LOG,
         "staging" => STAGING,
         "ui" => UI,
+        "jobcard" => JOBCARD,
         _ => return None,
     })
 }

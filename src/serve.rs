@@ -200,6 +200,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         if crate::projects::apply_spool(cfg, &db, &log) > 0 {
             beat.set("idle");
         }
+        crate::projects::export_producers(cfg, &results)?;
+        if crate::projects::apply_jobcards(cfg, &db, &log, &spool, &results) > 0 {
+            beat.set("idle");
+        }
         export_projects(&db, &results)?;
         crate::projects::export_assignments(&db, &results)?;
         export_cameras(cfg, &results)?;

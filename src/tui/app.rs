@@ -73,6 +73,9 @@ pub struct Job {
 pub enum Screen {
     Dashboard,
     Ingest,
+    /// PLAN.md "Job card (client)": an open project's requirements; a producer key may
+    /// change them.
+    JobCard,
     Stub(Stub),
 }
 
@@ -156,6 +159,8 @@ pub enum Popup {
     ProjectForm(ProjectForm),
     /// Delete a local temp project: asked first (PLAN.md "Offline temp project").
     DeleteTemp { id: String, label: String },
+    /// Job card change (producer key): rows 0 frame rate, 1 resolution, 2 GOP.
+    JobCard { project: Known, req: Requirements, row: usize, error: Option<String> },
     /// The card's clips name more than one camera: pull only after a deliberate yes.
     Mixed { args: Box<ClientArgs>, models: Vec<String> },
     /// The card is already dumped (or its files match a mag): pull again only after a yes.
@@ -215,6 +220,8 @@ pub enum Action {
     SaveTemp { id: Option<String>, name: String, req: Requirements, notes: String },
     /// Delete a local temp (the operator said yes).
     DeleteTemp { id: String },
+    /// Send a Job card change (producer key) through the gate; serve answers.
+    JobCard { project: String, label: String, req: Requirements },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -242,6 +249,10 @@ pub struct App {
     pub popup: Option<Popup>,
     pub refreshing: bool,
     pub dash_sel: usize,
+    /// Job card: the selected project (index into `projects()`).
+    pub jc_sel: usize,
+    /// A Job card change is on its way to serve.
+    pub jc_sending: bool,
     pub pane: Pane,
     pub card_sel: usize,
     pub source: Option<PathBuf>,
@@ -268,8 +279,8 @@ pub struct App {
     pub clock: Option<i64>,
 }
 
-pub const MENU: [(char, &str); 5] =
-    [('i', "Ingest"), ('g', "Logging"), ('l', "Library"), ('h', "Server dashboard"), ('s', "Settings")];
+pub const MENU: [(char, &str); 6] =
+    [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('l', "Library"), ('h', "Server dashboard"), ('s', "Settings")];
 
 impl App {
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {
@@ -281,6 +292,8 @@ impl App {
             popup: None,
             refreshing: false,
             dash_sel: 0,
+            jc_sel: 0,
+            jc_sending: false,
             pane: Pane::Detected,
             card_sel: 0,
             source: None,
@@ -699,6 +712,68 @@ impl App {
                 None
             }
             Screen::Ingest => self.ingest_key(k),
+            Screen::JobCard => self.jobcard_key(k),
+        }
+    }
+
+    fn jobcard_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let list = self.projects();
+        match k.code {
+            KeyCode::Esc => {
+                self.screen = Screen::Dashboard;
+                None
+            }
+            KeyCode::Up => {
+                self.jc_sel = self.jc_sel.saturating_sub(1);
+                None
+            }
+            KeyCode::Down => {
+                self.jc_sel = (self.jc_sel + 1).min(list.len().saturating_sub(1));
+                None
+            }
+            KeyCode::Char('r') => {
+                self.refreshing = true;
+                Some(Action::Refresh)
+            }
+            KeyCode::Char('e') => {
+                let p = list.get(self.jc_sel).cloned()?;
+                let online = matches!(self.snap.server, ServerState::Ready(_) | ServerState::CommitterDown(..));
+                let why = if self.jc_sending {
+                    Some("A Job card change is on its way to the server; wait for the answer.".to_string())
+                } else if p.local() {
+                    Some(format!("{} is a local temp project (not on the server yet): change it in Ingest (3 Project, e).", p.label()))
+                } else if self.snap.producer != Some(true) {
+                    Some("Only a producer key can change the Job card. This key is read-only for it.".to_string())
+                } else if !online {
+                    Some("The server is not reachable; the Job card can only be changed online.".to_string())
+                } else {
+                    None
+                };
+                match why {
+                    Some(w) => self.popup = Some(Popup::Message(vec![w])),
+                    None => {
+                        let req = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
+                        self.popup = Some(Popup::JobCard { project: p, req, row: 0, error: None });
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// serve answered a Job card change.
+    pub fn jobcard_done(&mut self, r: std::result::Result<String, String>) {
+        self.jc_sending = false;
+        match r {
+            Ok(m) => {
+                self.log(format!("job card        {m}"));
+                self.popup = Some(Popup::Message(vec![m]));
+            }
+            Err(e) => {
+                self.log(format!("job card        not changed: {e}"));
+                self.popup = Some(Popup::Message(vec!["The Job card was not changed:".into(), format!("  {e}")]));
+            }
         }
     }
 
@@ -764,6 +839,11 @@ impl App {
             'i' => {
                 self.screen = Screen::Ingest;
                 self.pane = Pane::Detected;
+                Some(Action::Refresh)
+            }
+            'j' => {
+                self.screen = Screen::JobCard;
+                self.jc_sel = self.jc_sel.min(self.projects().len().saturating_sub(1));
                 Some(Action::Refresh)
             }
             'g' => {
@@ -1181,6 +1261,37 @@ impl App {
                     _ => {}
                 }
                 self.popup = Some(Popup::ProjectForm(f));
+                None
+            }
+            Popup::JobCard { project, mut req, mut row, .. } => {
+                let mut error = None;
+                match k.code {
+                    KeyCode::Esc => return None,
+                    KeyCode::Up | KeyCode::BackTab => row = row.saturating_sub(1),
+                    KeyCode::Down | KeyCode::Tab => row = (row + 1).min(2),
+                    KeyCode::Left | KeyCode::Right => {
+                        let fwd = k.code == KeyCode::Right;
+                        match row {
+                            0 => req.fps = cycle_some(&FPS_LIST, req.fps, fwd),
+                            1 => req.res = cycle(&Res::ALL, req.res, fwd),
+                            _ => req.gop = cycle(&Gop::ALL, req.gop, fwd),
+                        }
+                    }
+                    KeyCode::Enter => {
+                        let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
+                        if req.fps.is_none() {
+                            error = Some("a frame rate is required (24, 25, 30, 50 or 60)".to_string());
+                        } else if req == cur {
+                            error = Some("nothing changed".to_string());
+                        } else {
+                            self.jc_sending = true;
+                            self.log(format!("job card        {} → {} (sent to the server)", project.label(), req.display()));
+                            return Some(Action::JobCard { project: project.id.clone(), label: project.label(), req });
+                        }
+                    }
+                    _ => {}
+                }
+                self.popup = Some(Popup::JobCard { project, req, row, error });
                 None
             }
             Popup::DeleteTemp { id, label } => match k.code {

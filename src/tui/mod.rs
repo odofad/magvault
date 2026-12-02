@@ -38,6 +38,8 @@ enum Bg {
     Preview(PathBuf, std::result::Result<Preview, String>),
     /// A step ended; for Prepare master, the set label it prepared.
     Done(std::result::Result<String, String>, Option<String>),
+    /// serve's answer to a Job card change.
+    JobCard(std::result::Result<String, String>),
 }
 
 fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf]) {
@@ -96,6 +98,14 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
             while let Ok(m) = rx.try_recv() {
                 match m {
                     Bg::Snapshot(s) => app.set_snapshot(s),
+                    Bg::JobCard(r) => {
+                        if let Ok(m) = &r {
+                            log.info("project", &format!("Job card: {m}"));
+                        }
+                        app.jobcard_done(r);
+                        app.refreshing = true;
+                        spawn_refresh(&tx, cc, &scan_roots);
+                    }
                     Bg::Preview(p, r) => app.set_preview(p, r),
                     Bg::Done(r, prepared) => {
                         while let Ok(m) = orx.try_recv() {
@@ -134,6 +144,16 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 Action::Probe(path) => spawn_probe(&tx, path, app.snap.cameras.clone()),
                 Action::Cancel => interrupt::request(),
                 Action::PrepareCancelled(what) => log.info("usb", &what),
+                Action::JobCard { project, label, req } => {
+                    let (tx, cc2) = (tx.clone(), cc.clone());
+                    std::thread::spawn(move || {
+                        let r = match client::Transport::new(&cc2) {
+                            None => Err("no server configured".to_string()),
+                            Some(t) => t.jobcard(&project, &req).map_err(|e| e.0.replace("server gate refused `jobcard`: ", "")),
+                        };
+                        let _ = tx.send(Bg::JobCard(r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m })));
+                    });
+                }
                 Action::SudoCancelled(what) => {
                     log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
                     client::queue_issue(Level::Warn, &format!("sudo cancelled: {what}"));

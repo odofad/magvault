@@ -208,7 +208,7 @@ fn dashboard_then_ingest_and_back() {
     assert_eq!(app.screen, Screen::Dashboard);
     assert!(matches!(press(&mut app, &[ch('q')]).as_slice(), [Action::Quit]));
     // Enter on the menu opens the selected module; stubs return with Esc.
-    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Enter)]);
+    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
     assert!(screen(&app, 120, 36, "stub-logging").contains("Logging comes in Phase 3"));
     press(&mut app, &[key(KeyCode::Esc)]);
     assert_eq!(app.screen, Screen::Dashboard);
@@ -763,4 +763,52 @@ fn temp_project_names_edit_delete_and_locks() {
     s.projects.retain(|p| p.id != TEMP_ID);
     app.set_snapshot(s);
     assert!(app.project.is_none());
+}
+
+#[test]
+fn job_card_read_only_unless_producer() {
+    let mut s = snapshot();
+    let real_id = "cce28b9f-0000-4000-8000-000000000001";
+    s.requirements.insert(real_id.into(), Requirements { fps: Some(25), res: Some(crate::cardinfo::Res::Hd), gop: None });
+    s.projects.push(Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::Free });
+    s.producer = Some(false);
+    let mut app = App::new(s, Vec::new());
+    assert!(screen(&app, 120, 36, "dashboard-jobcard").contains("[j] Job card"));
+    assert_eq!(press(&mut app, &[ch('j')]).len(), 1, "j opens the Job card (and refreshes)");
+    assert_eq!(app.screen, Screen::JobCard);
+    let sc = screen(&app, 120, 36, "jobcard");
+    for want in ["▶ CardTestFix", "Night (T)", "Frame rate   25 fps", "Resolution   HD", "GOP          any", "This key: read-only"] {
+        assert!(sc.contains(want), "job card misses {want:?}\n{sc}");
+    }
+    // A normal key: read-only.
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].starts_with("Only a producer key")));
+    press(&mut app, &[key(KeyCode::Esc)]);
+    // A local temp is changed in Ingest, producer or not.
+    app.snap.producer = Some(true);
+    press(&mut app, &[key(KeyCode::Down), ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("local temp project")));
+    assert!(screen(&app, 120, 36, "jobcard-temp").contains("No requirements set"));
+    press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Up)]);
+    // A producer key: frame rate 25 → 30, nothing changed is refused, Enter sends.
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::JobCard { .. })));
+    assert!(press(&mut app, &[key(KeyCode::Enter)]).is_empty());
+    assert!(matches!(&app.popup, Some(Popup::JobCard { error: Some(e), .. }) if e == "nothing changed"));
+    press(&mut app, &[key(KeyCode::Right)]);
+    assert!(screen(&app, 120, 36, "jobcard-form").contains("Frame rate  ◀ 30 fps ▶"));
+    let acts = press(&mut app, &[key(KeyCode::Enter)]);
+    assert!(matches!(acts.as_slice(), [Action::JobCard { project, req, .. }] if project == real_id && req.render() == "fps=30 res=HD"), "{acts:?}");
+    assert!(app.jc_sending);
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("on its way")));
+    app.jobcard_done(Err("refused by serve: CardTestFix is closed".into()));
+    assert!(!app.jc_sending && matches!(&app.popup, Some(Popup::Message(m)) if m[1].contains("CardTestFix is closed")));
+    // Offline: only online.
+    app.popup = None;
+    app.snap.server = ServerState::Offline("magvaultclient@courage".into(), "no route".into());
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("not reachable")));
+    press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Esc)]);
+    assert_eq!(app.screen, Screen::Dashboard);
 }
