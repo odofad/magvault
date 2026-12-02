@@ -20,7 +20,7 @@ SERVER COMMANDS (config without `mode: client`)
   project-log requirement warnings and other notes logged to a project
 
 CLIENT COMMANDS (config with `mode: client`)
-  ui          the terminal UI: dashboard, Ingest, Prepare and Clean (same as no command)
+  ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
   init        create a client config (init --mode client)
   ingest      card to local staging, field set or server; sent to the server
   sync        send pending mags to the server and mark them synced
@@ -29,7 +29,7 @@ CLIENT COMMANDS (config with `mode: client`)
 
 BOTH
   cards       list detected camera cards
-  projects    open projects and their requirements
+  projects    projects and requirements; Project manager requests (server)
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
@@ -214,7 +214,16 @@ EXAMPLE
 ";
 
 const UI: &str = "\
-magvault ui — the terminal UI (client)
+magvault ui — the terminal UI
+
+Server (no `mode: client`): a read-only dashboard and the Project manager (m). The
+producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
+database is read-only for that account, and every change is a request that serve applies
+and logs with the account (the admin sees the same screens). Project manager keys:
+n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
+temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
+
+Client:
 
 Client dashboard (server connection, local staging and field sets, recent activity) and
 the Ingest screen: detected cards, project, camera details, targets (local staging,
@@ -242,14 +251,27 @@ EXAMPLE
 ";
 
 const PROJECTS: &str = "\
-magvault projects — open projects and their requirements; client temp projects
+magvault projects — projects and requirements; the Project manager on the command line
 
-Server: open projects (real, and temp marked (T)) with their requirements and how many
-warnings their project log holds. Client: the server's open projects (cached when it
-cannot be reached) plus the temp projects this client created that the server does not
-have yet.
+SERVER (read-only database; every change is a request that serve applies and logs with
+the account that sent it; the answer is printed, or the reason it was refused):
+  magvault projects [--all]                 open projects (--all: closed too), (T) = temp
+  magvault projects create <name> --require-fps <n> [--require-resolution <r>]
+                        [--require-gop <g>] [--notes <text>]      a real project
+  magvault projects merge <temp> --into <real>   the temp's mags move to the real project
+                        (320p jobs queued, cards rewritten); the temp is closed
+  magvault projects approve <temp> [--name <new name>]   the temp becomes a real project
+  magvault projects rename <project> --name <new name>
+  magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>]
+                        [--require-gop <g>]          later ingests only; old mags stay
+  magvault projects close <project> | reopen <project>
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+A project is named by UUID or exact name. serve must be running.
 
-Client only: temp projects (T). Name and frame rate are required; a name already used by
+CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
+projects this client created that the server does not have yet.
+
+Client temp projects (T). Name and frame rate are required; a name already used by
 any project this client knows (any letter case) is refused. A temp can be edited or
 deleted only while it is local and has no mags; once a mag is assigned it is locked, and
 after it reaches the server the producer renames or merges it in the Project manager.

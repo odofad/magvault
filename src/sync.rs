@@ -194,6 +194,12 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
             }
         }
     }
+    // Assignment pull-back: cards in staging and on mounted sets follow the server's project
+    // (a producer merged or approved a temp).
+    let map = crate::pullback::fetch(cc, Some(&t));
+    for r in crate::pullback::apply(cc, &map, scan_roots, &log) {
+        crate::out!("assigned  {}  now in project {}  ({}; card rewritten)", r.folder, r.project, r.place);
+    }
     Ok(rep)
 }
 

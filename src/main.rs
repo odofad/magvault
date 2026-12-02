@@ -28,6 +28,8 @@ mod reconcile;
 mod serve;
 mod staging;
 mod sync;
+mod projects;
+mod pullback;
 mod temps;
 mod tui;
 mod textfile;
@@ -76,6 +78,7 @@ const VALUE_OPTIONS: &[&str] = &[
     "--format",
     "--gamma",
     "--gamut",
+    "--into",
     "--label",
     "--mode",
     "--model",
@@ -95,6 +98,7 @@ const VALUE_OPTIONS: &[&str] = &[
     "--shoot-date",
     "--spool",
     "--via",
+    "--wait",
 ];
 
 fn parse_cli() -> Result<Cli> {
@@ -494,29 +498,13 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             Ok(ExitCode::SUCCESS)
         }
         "projects" => {
-            cli.reject_unknown(&[])?;
-            let db = db::Db::open(&cfg.paths.db_file())?;
-            db::ensure_schema(&db)?;
-            let rows = db.query(
-                "SELECT p.id, p.name, p.requirements, p.kind,
-                        (SELECT COUNT(*) FROM project_log l WHERE l.project_id = p.id AND l.level = 'WARN')
-                 FROM projects p WHERE p.status = 'open' ORDER BY p.name, p.created_at",
-                &[],
-            )?;
-            for r in rows {
-                let req = cardinfo::Requirements::parse(&r[2].s());
-                let kind = ingest::Kind::parse(&r[3].s()).unwrap_or(ingest::Kind::Temp);
-                let n = r[4].int().unwrap_or(0);
-                let log = if n > 0 { format!("  · {n} warning(s) in the project log") } else { String::new() };
-                println!("{}  {}{}  requires {}{log}", r[0].s(), util::esc(&r[1].s()), kind.suffix(), req.display());
-            }
+            server_projects(&cfg, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "project-log" => {
             cli.reject_unknown(&[])?;
             let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
-            let db = db::Db::open(&cfg.paths.db_file())?;
-            db::ensure_schema(&db)?;
+            let db = db::Db::open_readonly(&cfg.paths.db_file())?;
             let rows = db.query("SELECT id, name, requirements FROM projects WHERE id = ?1 OR name = ?1", &[key.as_str().into()])?;
             let [p] = rows.as_slice() else {
                 bail!("{} project(s) match {key:?}; use the UUID", rows.len())
@@ -531,7 +519,14 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             }
             Ok(ExitCode::SUCCESS)
         }
-        "ui" => bail!("the Phase 1 TUI is the client dashboard (config with `mode: client`); the server dashboard comes in Phase 2"),
+        "ui" => {
+            cli.reject_unknown(&[])?;
+            if !(std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout())) {
+                bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
+            }
+            tui::server::run(&cfg)?;
+            Ok(ExitCode::SUCCESS)
+        }
         "sync" | "usb" | "staging" => bail!(
             "`{cmd}` is a client command; this config directory is a server (no `mode: client`)"
         ),
@@ -858,4 +853,84 @@ mod cli_tests {
             }
         }
     }
+}
+
+/// Server `magvault projects …` (PLAN.md "Project manager — Phase 2"): list projects from the
+/// database (read-only, so `magvault-producer` can run it), or send a Project manager request
+/// that `serve` applies (the one write path) and print its answer.
+fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
+    let all = cli.flag(&["--all"]);
+    let wait = match cli.take("--wait") {
+        Some(w) => w.parse::<u64>().map_err(|_| Error(format!("--wait {w:?}: whole seconds")))?,
+        None => 30,
+    };
+    let reqs = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<Option<cardinfo::Requirements>> {
+        let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
+        if f.is_none() && r.is_none() && g.is_none() {
+            return Ok(None);
+        }
+        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+        Ok(Some(cardinfo::Requirements { fps: given.fps.or(base.fps), res: given.res.or(base.res), gop: given.gop.or(base.gop) }))
+    };
+    let db = || db::Db::open_readonly(&cfg.paths.db_file());
+    let sub = cli.positional.first().cloned();
+    let mut req = match sub.as_deref() {
+        None => {
+            cli.reject_unknown(&["--all"])?;
+            let db = db()?;
+            for p in projects::list(&db)?.into_iter().filter(|p| all || p.open) {
+                let warns = db
+                    .query_one("SELECT COUNT(*) FROM project_log WHERE project_id = ?1 AND level = 'WARN'", &[p.id.as_str().into()])?
+                    .and_then(|r| r[0].int())
+                    .unwrap_or(0);
+                let log = if warns > 0 { format!("  · {warns} warning(s) in the project log") } else { String::new() };
+                let closed = if p.open { "" } else { "  · closed" };
+                println!("{}  {}  requires {}{closed}{log}", p.id, util::esc(&p.label()), p.requirements.display());
+            }
+            return Ok(());
+        }
+        Some(a) if projects::ACTIONS.contains(&a) => projects::Request::new(a)?,
+        Some(other) => bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)"),
+    };
+    let pos = cli.positional.clone();
+    let arg = |i: usize, what: &str| -> Result<String> {
+        pos.get(i).cloned().ok_or_else(|| Error(format!("projects {} needs {what}", pos[0])))
+    };
+    if pos.len() > 2 {
+        bail!("projects {}: too many arguments (quote names with spaces)", pos[0]);
+    }
+    match req.action.as_str() {
+        "create" => {
+            req.name = arg(1, "a name")?;
+            req.requirements = reqs(cli, Default::default())?;
+            req.notes = cli.take("--notes").unwrap_or_default();
+        }
+        "merge" => {
+            let db = db()?;
+            req.project = projects::find(&db, &arg(1, "the temp project")?)?.id;
+            let into = cli.take("--into").ok_or_else(|| Error("projects merge needs --into <real project>".into()))?;
+            req.target = projects::find(&db, &into)?.id;
+        }
+        "approve" => {
+            req.project = projects::find(&db()?, &arg(1, "the temp project")?)?.id;
+            req.name = cli.take("--name").unwrap_or_default();
+        }
+        "rename" => {
+            req.project = projects::find(&db()?, &arg(1, "the project")?)?.id;
+            req.name = cli.take("--name").ok_or_else(|| Error("projects rename needs --name <new name>".into()))?;
+        }
+        "requirements" => {
+            let p = projects::find(&db()?, &arg(1, "the project")?)?;
+            req.project = p.id;
+            req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| Error("projects requirements needs --require-fps, --require-resolution or --require-gop".into()))?);
+        }
+        _ => req.project = projects::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
+    }
+    cli.reject_unknown(&[])?;
+    let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
+    println!("{}", util::esc(&o.message));
+    if req.action == "create" {
+        println!("  project {}", o.project);
+    }
+    Ok(())
 }

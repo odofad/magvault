@@ -5,8 +5,8 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 
 | Slice | Scope | State |
 |---|---|---|
-| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | Hardware-tested 2026-12-02 (`0faf4bb`, retest `9839732`); test bot hardened, **ready for retest** |
-| 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`) | next |
+| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
+| 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Ready for review** |
 | 3 | Producer key and Job card | — |
 | 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
 | 5 | Dashboards and telemetry; Library stub | — |
@@ -191,11 +191,8 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 
 ### Known gaps (later slices)
 
-- A temp that the producer has merged and closed refuses later uploads that name it ("closed
-  projects do not receive new mags"). Slice 2 adds merge redirection: an upload naming a
-  merged temp goes to its target, using the merge recorded in `project_log`.
-- Assignment pull-back (`assignments` mapping; staging and field-set magcards) comes with the
-  Project manager.
+- ~~Uploads naming a merged temp are refused~~: done in slice 2 (the merge is followed).
+- ~~Assignment pull-back~~: done in slice 2.
 - `magvault projects edit` cannot clear the resolution or GOP back to none; the TUI form can.
 
 ### Fixes after the hardware test (2026-12-02, `0faf4bb` on elever and rafiki)
@@ -309,3 +306,263 @@ for `/dev/loop6`, which is the elever symptom; with the new bot it picks `/dev/l
 **Not changed (from the retest notes):** a project list opened within about a second of
 starting the TUI is empty until the first server list arrives. Right after a sync, a temp
 shows as "local temp … locked" for a few seconds before it shows as a server temp.
+
+## Slice 2: Project manager
+
+PLAN.md "Producer key", "Project manager — Phase 2", "Assignment pull-back", "Temp project
+names". Two small USB fixes from the real-USB slave check went in first (`4c89dfa`, below).
+
+### One write path: the producer spool
+
+Every Project manager change is a **request** that `serve` checks and applies. This holds
+for both the TUI and the `magvault projects …` commands, whether run by the producer or the
+admin. Nothing else writes projects.
+
+- **Request.** A file `<incoming>/.producer/<id>.req` in `key: value` format:
+  - `format: magvault-request/1`
+  - `request_id` (a UUID, the same as the file name)
+  - `action`
+  - then `project`, `target`, `name`, `requirements` and `notes` as the action needs.
+
+  It is written as `.tmp` and renamed, so serve never reads half a file.
+- **Applying.** `serve` handles requests oldest first, each in one database transaction. It
+  then writes `<incoming>/.producer-results/<id>.result` (`status: ok|refused`,
+  `project`, `message`) and removes the request.
+- **Who.** The account comes from the request file's **owner**, not from the file's
+  contents. serve logs `INFO project <action> by <account>: <message>`, and `WARN … refused:
+  <why>` when it refuses. Creating a real project is logged with the account that ran the
+  Project manager (PLAN.md).
+- **Who may send.** Decided by the spool's permissions: group `magvault-producer`, mode
+  2770. The admin `magvault` owns it. Nothing else is checked: whoever can write the spool
+  is a producer or the admin.
+- **serve not running.** The Project manager sends nothing and says so ("serve down: …;
+  the Project manager needs serve running (nothing was sent)"). A request that waited for a
+  later start would surprise the producer.
+- **No answer in time.** If serve is alive but has not answered within the wait (30 s by
+  default; `--wait` on the CLI), the request stays queued and is applied later. The screen
+  or command says that.
+- **Heartbeat.** serve writes its heartbeat (`serve.alive`) to `.producer-results/` as well
+  as to the clients' `.results/`, so the producer needs no access to the clients' folder.
+
+### Actions
+
+| Action | Rules | Effect |
+|---|---|---|
+| `create` | Name required; **FPS required**; resolution, GOP and notes optional. Refused if an **open real** project already has the name (any letter case). A temp may have the same name: the producer then merges it. | A real project: `approved_at` / `approved_by` set. Project log: "Real project created by …". |
+| `merge` | The source must be an open **temp**; the target an open **real** project. | The temp's mags move to the target. Each mag with clips and no 320p job gets one (clips `pending`). The temp is closed and gets `approved_at` / `approved_by`. **Both project logs record the merge**; the temp's line is "Merged into <name> [<uuid>] by …". Each moved mag is re-checked against the target's requirements, and mismatches go to the target's log as WARN (see below). Server magcards are rewritten. |
+| `approve` | An open temp with a frame rate. The new name is optional; it must not be an open real project's name. This is PLAN's "assign a new name". | The temp becomes **real** (`kind`, `approved_at`, `approved_by`; the name is kept or changed). Its mags get 320p jobs. Server magcards are rewritten. |
+| `rename` | An open project (real or temp). The name must not be another open real project's. | Name changed; server magcards are rewritten. Project log line. |
+| `requirements` | An open project. **FPS required.** | New requirements, used for later ingests only. Old mags are not rewritten (PLAN.md). Project log line "Requirements changed from … to … by …". |
+| `close` | Open project. A temp **with mags** is refused ("merged or approved, not closed"). An empty temp may be closed. | Hidden from ingest and from clients; files never move. |
+| `reopen` | A closed project. A **merged** temp is refused. A real project is refused if an open real project took its name meanwhile. | Offered at ingest again. |
+
+**Requirement re-check on merge.** The database stores each clip's frame rate, width and
+height, but not its codec. So a merge checks frame rate and resolution, and does not check
+GOP. Approve needs no re-check: the mags were checked at ingest against the same project.
+
+**Server magcards.** After the transaction commits, the cards of the affected mags are
+rewritten from the database (`reconcile::rewrite_from_db`):
+- the previous card is backed up in `.magvault/magcard.<stamp>.backup`;
+- keys the database does not manage are kept;
+- `project_requirements` and `project_notes` are dropped once the project is real (they only
+  describe a new temp).
+
+If a rewrite fails, it is logged with the hint `magvault reconcile <folder>`. The database
+stays the authority.
+
+### A merged temp is followed
+
+A client may still hold a mag that names a temp the producer has merged, for example
+dumped offline before the merge.
+- **On upload,** serve finds the temp's merge line in `project_log` and commits the mag
+  into the real project. It rewrites the uploaded card's `project_uuid`, `project_name` and
+  `project_kind`, and the mag gets its 320p job.
+- **Closed target.** If the real project the temp went into is now closed, the upload is
+  refused as before ("closed projects do not receive new mags").
+- **Reading the merge line.** The target UUID is read from the last `"] by "` in the line,
+  so a project name with brackets cannot confuse it. This keeps the merge record in
+  `project_log` (PLAN.md "Phase 2 schema") with no new column.
+
+### Assignment pull-back (client)
+
+- **What the server publishes.** `results/assignments.txt` has one line per mag:
+  `mag_uuid | project_uuid | project_name | kind`. The gate serves it with the new verb
+  `assignments`. serve rewrites the file on every loop, only when it changed. It also
+  writes it after each commit and **before** writing "committed", so a client that syncs
+  sees the mapping for the mag it just uploaded.
+- **What the client does.** At the end of every `magvault sync` (CLI, and `y` in the TUI),
+  the client fetches the mapping and caches it as `<config>/assignments.cache`. It then
+  rewrites the cards whose project differs:
+  - in local staging;
+  - on every mounted field-set drive (master and slave).
+- **What changes.** Only `project_uuid`, `project_name` and `project_kind` (and the new-temp
+  keys are dropped). The previous card is backed up in `.magvault/`. The folder name and
+  the media do not change.
+- **Output.** Each rewrite prints `assigned <folder> now in project <name> (<place>; card
+  rewritten)` and is logged INFO `sync`.
+- **Not mounted.** A set that is not mounted keeps its old cards until it is mounted for a
+  sync (PLAN.md: "until the set is seen, drives may still say (T)"). The "assigned, drives
+  not updated" note in `magvault staging` / `cards` is **not built yet** (see gaps).
+
+### Server `magvault ui`
+
+The server now has a TUI (it used to say "comes in Phase 2").
+
+- **Dashboard (landing).** Read-only:
+  - serve state;
+  - project counts: open real, temp, closed;
+  - how many mags are waiting in temps;
+  - queued 320p jobs.
+
+  Menu: `m` Project manager. The full server dashboard, the Encoder and the Key manager
+  come in later slices.
+- **Project manager.**
+  - **List.** Open real projects, then temp projects ("waiting for a producer"), then
+    closed ones, each with requirements and mag count.
+  - **Details.** Kind, requirements, mags, notes, created and approved, the UUID with `d`,
+    and the last 8 project log lines.
+  - **Keys.** These letters are not in PLAN.md's tables; they were chosen so they do not
+    collide with the shared keys:
+
+    | Key | Action |
+    |---|---|
+    | `n` | new real project (form: name, frame rate, resolution, GOP, notes) |
+    | `e` | edit name and requirements; sends `rename` and / or `requirements` |
+    | `a` | approve a temp (form: name) |
+    | `m` | merge a temp (pick the real project, then confirm) |
+    | `c` | close / reopen (asks first) |
+    | `r` | refresh |
+    | `d` | details |
+    | `Esc` | dashboard |
+    | `F1` | help |
+
+  - **Asks first.** Merge and close / reopen show what will happen and need `y`. The forms
+    send on Enter.
+  - **The answer.** It shows on the bottom line; the lists refresh.
+  - **One request at a time.** While a request waits for serve, a new action says so.
+- **Who sees what.** The database is opened **read-only** for everyone. The header shows
+  "producer (read-only)" when the account cannot write the database file, otherwise
+  "admin". In this slice the admin sees the same screens. Nothing is written to the local
+  log from the server TUI, because the producer cannot write it. serve logs every request.
+- **Size.** Both screens fit 120x36 (the key line is 111 characters). Smaller terminals get
+  the resize message.
+
+### Server CLI
+
+`magvault projects` on the server lists open projects with `(T)` for temps; `--all` adds
+closed ones with "· closed". The database is opened read-only, so `magvault-producer` can
+run it. `magvault project-log` is read-only too. The actions (each waits for serve's
+answer; `--wait <s>`):
+
+```
+magvault projects create <name> --require-fps <n> [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
+magvault projects merge <temp> --into <real>
+magvault projects approve <temp> [--name <new name>]
+magvault projects rename <project> --name <new name>
+magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]
+magvault projects close <project>
+magvault projects reopen <project>
+```
+
+- A project is named by UUID or exact name.
+- When a name is used by several projects of which exactly one is open, that one is
+  meant. Otherwise the UUID is asked for.
+- `requirements` keeps the values not given: `--require-fps 25` on a project that requires
+  50 fps · HD gives 25 fps · HD.
+
+### Server setup for the producer (admin, once)
+
+```
+sudo groupadd magvault-producer
+sudo useradd -m -g magvault-producer -s /bin/bash magvault-producer    # SSH login: its own key or password
+sudo usermod -aG magvault-producer magvault
+# config: readable by the group
+sudo chgrp -R magvault-producer /etc/magvault && sudo chmod -R g+rX /etc/magvault
+# database: read-only for the group (rollback journal; the group needs the folder too)
+sudo chgrp magvault-producer <db> <db>/magvault.sqlite
+sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
+# spool and results (serve creates them on start)
+sudo chgrp magvault-producer <mags>/.incoming/.producer <mags>/.incoming/.producer-results
+sudo chmod 2770 <mags>/.incoming/.producer && sudo chmod 2750 <mags>/.incoming/.producer-results
+# the group must be able to pass through <mags> and <mags>/.incoming (x), nothing more
+```
+
+Then, as the producer: `ssh magvault-producer@server` and `magvault ui` (or `magvault
+projects …`). This is not the gate. A producer **key** for the client Job card is slice 3.
+
+### Real projects in the tests
+
+The `mkreal` SQL stand-in from slice 1 is gone. Real projects in both e2e scripts are now
+created through serve.
+- **Phase 0:** `mkreal` starts serve just for the request, then stops it. The
+  incoming-is-clean checks ignore serve's own spool folders (`.clients`, `.results`,
+  `.producer`, `.producer-results`).
+- **Phase 1:** `ms projects create …` with serve running.
+
+Projects that had no requirements before now have one, because FPS is required: Field,
+YesTest, Fx6Test and Night get 25 fps; ACME and "Interrupt tests" get 24 fps.
+
+### USB fixes from the real-USB slave check (`4c89dfa`)
+
+- **Slave-step Esc is logged.**
+  - **Bug:** Esc on the Prepare confirmation went back to the list without a log line, at
+    both steps.
+  - **Fix:** every Esc in Prepare is now logged to the daily log as INFO `usb`.
+    - On the slave confirmation: "prepare slave of <SET> cancelled at the confirmation;
+      master already prepared, slave not written".
+    - On the slave list: "slave step cancelled; master of <SET> already prepared, set not
+      usable until a slave is prepared".
+    - On the master step: "prepare master cancelled at the confirmation; nothing written",
+      or "prepare cancelled; nothing written".
+- **Set roles in `usb status` and the TUI.**
+  - **Bug:** both said "master + slave" for a set with one drive.
+  - **Fix:** they now say what is mounted: "master + slave", "master only" or "slave only".
+  - **Why a set is not usable.**
+
+    | Set | Reason |
+    |---|---|
+    | An empty master with no slave | NOT USABLE: slave not prepared (or not connected) |
+    | The same, when `usb status` sees the set's slave drive plugged in but not mounted | slave not mounted |
+    | A master that holds mags (a slave must exist, since mags only go to complete sets) | slave not mounted |
+
+  - `usb status` suggests preparing the slave. The hardware case reads `USB set RETEST1 ·
+    master only · 320.1 GB · NOT USABLE: slave not prepared (or not connected)`.
+
+### Tests
+
+- **Unit tests:** 93 (was 83). New tests cover:
+  - Project manager requests (round trip, validation) and results;
+  - the merge record lookup, including a name with brackets;
+  - the account from a uid;
+  - card pull-back (only project keys, backup, once);
+  - the server TUI (dashboard, list, create form, merge / approve / edit / close, answers,
+    busy);
+  - the Prepare Esc log at both steps;
+  - set roles.
+- **Phase 0 e2e:** passes (39 checks). Real projects are created through serve.
+- **Phase 1 e2e:** passes (106 checks). New checks:
+  - create (FPS required, name in use, logged with the account);
+  - requirements; close / reopen; `--all`;
+  - the refusals come from serve and are logged;
+  - approve (rename, 320p job, card, reconcile);
+  - merge (mags, jobs, both logs, cards, reconcile; a merged temp is not reopened);
+  - client pull-back on sync (once, logged);
+  - an upload naming a merged temp goes to the real project;
+  - rename;
+  - the Project manager TUI through the keyboard bot (create, approve);
+  - "master only" status;
+  - the slave-step Esc in the daily log.
+
+### Not in this slice / gaps
+
+- **No real second account in the e2e.** The producer account itself (read-only database,
+  group permissions, SSH login) is not exercised in the e2e; every check runs as one user.
+  The read-only open and the spool path are the same code; the permissions need the
+  hardware test (setup above).
+- **"Assigned, drives not updated."** The client does not yet show this for a set that is
+  not mounted. Its cards update on the next sync with the set mounted.
+- **Merge into a closed project.** Uploads that name a temp merged into a now-closed project
+  are refused, which is the closed-project rule.
+- **Slices 3–6.** The Job card and the producer key are slice 3. The encoder that runs the
+  queued 320p jobs is slice 4. The full server dashboard and telemetry are slice 5. The Key
+  manager is slice 6.

@@ -189,6 +189,11 @@ impl Transport {
         Ok(parse_projects(&self.call("projects")?))
     }
 
+    /// Mag → project on the server (raw `assignments` lines; see `pullback`).
+    pub fn assignments(&self) -> Result<String> {
+        self.call("assignments")
+    }
+
     /// Requirements of open projects on the server (`uuid | fps=25 res=HD`).
     pub fn requirements(&self) -> Result<BTreeMap<String, Requirements>> {
         Ok(parse_requirements(&self.call("requirements")?))

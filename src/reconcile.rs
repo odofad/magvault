@@ -207,6 +207,21 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
     Ok(rep)
 }
 
+/// After a Project manager change (merge, approve, rename): rewrite the mag's card from the
+/// database (PLAN.md "Assignment pull-back": previous card backed up, folder unchanged).
+/// Keys the database does not manage are kept, except the new-temp keys
+/// (`project_requirements`, `project_notes`) once the project is real.
+pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
+    let card_path = dir.join(magcard::FILE_NAME);
+    let mut old = std::fs::read_to_string(&card_path).ok().and_then(|t| MagCard::parse(&t).ok());
+    if rec.project_kind == "real" {
+        if let Some(o) = old.as_mut() {
+            o.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
+        }
+    }
+    write_card(dir, &card_path, rec, None, old.as_ref(), true)
+}
+
 /// Back up the current card (if any) and write a fresh one from the database.
 fn write_card(dir: &Path, card_path: &Path, rec: &MagRecord, camera_model: Option<&str>, old: Option<&MagCard>, backup: bool) -> Result<()> {
     let bdir = dir.join(BACKUP_DIR);

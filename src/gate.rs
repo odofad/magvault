@@ -13,6 +13,8 @@
 //!                      committer line (see ping)
 //!   projects           open projects as `uuid | name | kind` lines (kind real / temp)
 //!   requirements       requirements of open projects as `uuid | fps=25 res=HD` lines
+//!   assignments        `mag_uuid | project_uuid | project_name | kind` for every mag (the
+//!                      client rewrites its cards after a producer merge or approve)
 //!   cameras            the server's camera profiles as `id | formats | gammas | gamuts`
 //!                      lines (the client checks a mag against them before uploading)
 //!   ping               `magvault-gate ok <client>`, then `serve alive` or `serve down: …`
@@ -174,6 +176,10 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         }
         ["requirements"] => {
             print!("{}", std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default());
+            Ok(())
+        }
+        ["assignments"] => {
+            print!("{}", std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default());
             Ok(())
         }
         ["cameras"] => {

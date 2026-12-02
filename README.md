@@ -77,6 +77,6 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 1 closed.** Card discovery, client ingest, SSH gate, field backup sets, and the terminal UI all passed hardware review. See `docs/phase1.md`.
 
-**Phase 2 in progress.** Slice 1 (schema 3, temp projects on client and server, no auto-merge by name, 320p jobs only for real projects) is ready for review. Decisions and the slice plan: `docs/phase2.md`.
+**Phase 2 in progress.** Slice 1 (schema 3, temp projects, no auto-merge, 320p jobs only for real projects) is stable. Slice 2 (Project manager on the server: real projects, merge / approve / rename / requirements / close, all through `serve`; assignment pull-back on the client) is ready for review. Decisions and the slice plan: `docs/phase2.md`.
 
 All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Soft lock (warn before reusing a mag used on a production) is specified. Threat model and per-phase security gate are in PLAN.md.

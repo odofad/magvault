@@ -63,19 +63,23 @@ struct Heartbeat {
     stop: Arc<AtomicBool>,
     state: Arc<Mutex<String>>,
     thread: Option<std::thread::JoinHandle<()>>,
-    path: PathBuf,
+    paths: Vec<PathBuf>,
 }
 
 impl Heartbeat {
-    fn start(results: &Path) -> Heartbeat {
+    /// One heartbeat file per results folder: the clients' (gate) and the producer's (the
+    /// Project manager), so neither needs to read the other's folder.
+    fn start(results: &[&Path]) -> Heartbeat {
         let stop = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new("idle".to_string()));
-        let path = results.join(crate::gate::ALIVE_FILE);
-        let (s2, st2, p2) = (stop.clone(), state.clone(), path.clone());
+        let paths: Vec<PathBuf> = results.iter().map(|r| r.join(crate::gate::ALIVE_FILE)).collect();
+        let (s2, st2, p2) = (stop.clone(), state.clone(), paths.clone());
         let thread = std::thread::spawn(move || {
             while !s2.load(Ordering::SeqCst) {
                 let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), st2.lock().unwrap());
-                let _ = write_readable(&p2, &line);
+                for p in &p2 {
+                    let _ = write_readable(p, &line);
+                }
                 for _ in 0..20 {
                     if s2.load(Ordering::SeqCst) {
                         break;
@@ -84,7 +88,7 @@ impl Heartbeat {
                 }
             }
         });
-        Heartbeat { stop, state, thread: Some(thread), path }
+        Heartbeat { stop, state, thread: Some(thread), paths }
     }
     fn set(&self, s: &str) {
         *self.state.lock().unwrap() = s.to_string();
@@ -97,7 +101,9 @@ impl Drop for Heartbeat {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        let _ = write_readable(&self.path, &format!("stopped {}\n", time::now_secs()));
+        for p in &self.paths {
+            let _ = write_readable(p, &format!("stopped {}\n", time::now_secs()));
+        }
     }
 }
 
@@ -173,8 +179,11 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let results = results_dir(cfg);
     mkdir_mode(&spool, 0o2770)?;
     mkdir_mode(&results, 0o2750)?;
+    // Producer spool (Project manager requests) and its results (docs/phase2.md).
+    mkdir_mode(&crate::projects::spool_dir(cfg), 0o2770)?;
+    mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
     interrupt::install();
-    let beat = Heartbeat::start(&results);
+    let beat = Heartbeat::start(&[&results, &crate::projects::results_dir(cfg)]);
     let mut rates = BTreeMap::new();
     if !once {
         eprintln!(
@@ -188,7 +197,11 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         }
     }
     loop {
+        if crate::projects::apply_spool(cfg, &db, &log) > 0 {
+            beat.set("idle");
+        }
         export_projects(&db, &results)?;
+        crate::projects::export_assignments(&db, &results)?;
         export_cameras(cfg, &results)?;
         drain_client_logs(&spool, &log, &mut rates);
         for (client, folder) in ready_requests(&spool) {
@@ -298,6 +311,9 @@ fn handle(
     let _ = write_readable(&result_path, "verifying\n");
     match commit_upload(cfg, db, log, &dir, folder) {
         Ok(msg) => {
+            // The mapping first: a client reads it right after "committed" (pull-back of
+            // a mag that named a merged temp).
+            let _ = crate::projects::export_assignments(db, results);
             let _ = write_readable(&result_path, "committed\n");
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
             log.info(
@@ -416,16 +432,21 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     debug_assert_eq!(expected_of(&entries).len(), rec.manifest.len());
     let mut rec = rec;
     let kind = project.kind().as_str();
-    if rec.project_name != project.name() || rec.project_kind != kind {
-        // The server's values win (same UUID; e.g. a temp the producer already renamed, or a
-        // card from before Phase 2 without `project_kind`): rewrite the uploaded magcard
-        // before it moves into mags/ (magcard.txt is an MHL ignore pattern, so the ASC MHL
-        // history stays valid).
+    if rec.project_uuid != project.id() || rec.project_name != project.name() || rec.project_kind != kind {
+        // The server's values win: a temp the producer renamed, approved or merged (the
+        // UUID then is the real project's), or a card from before Phase 2 without
+        // `project_kind`. Rewrite the uploaded magcard before it moves into mags/
+        // (magcard.txt is an MHL ignore pattern, so the ASC MHL history stays valid).
         let mut card = card;
+        card.set("project_uuid", project.id());
         card.set("project_name", project.name());
         card.set("project_kind", kind);
+        if kind == "real" {
+            card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
+        }
         atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
     }
+    rec.project_uuid = project.id().to_string();
     rec.project_name = project.name().to_string();
     rec.project_kind = kind.to_string();
     // The server's own requirements check (authoritative; the client showed the warning).
@@ -466,6 +487,20 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
             status: "open".into(),
             kind: ingest::Kind::parse(&r[3].s()).unwrap_or(ingest::Kind::Temp),
         }),
+        // A temp the producer merged: its mags went into the real project, and so does this
+        // one (the merge is recorded in the temp's project log).
+        Some(r) if r[3].s() == "temp" => match crate::projects::merged_into(db, uuid)? {
+            Some(target) => match db.query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[target.as_str().into()])? {
+                Some(t) if t[2].s() == "open" => Ok(ProjectChoice::Existing {
+                    id: t[0].s(),
+                    name: t[1].s(),
+                    status: "open".into(),
+                    kind: ingest::Kind::parse(&t[3].s()).unwrap_or(ingest::Kind::Real),
+                }),
+                _ => Err(Error(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", r[1].s()))),
+            },
+            None => Err(Error(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+        },
         Some(r) => Err(Error(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
         None => Ok(ProjectChoice::New {
             id: uuid.into(),

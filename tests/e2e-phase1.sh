@@ -67,23 +67,12 @@ usb_helper: $HELPER
 EOF
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
-# Real projects are created in the Project manager (a later Phase 2 slice). Until it
-# exists, the tests insert real projects into the database directly.
-mkreal() { # <name> [requirements]
-  python3 -I - "$SRV" "$1" "${2:-}" <<'EOF'
-import sqlite3, sys, uuid
-db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
-db.execute("insert into projects(id, name, status, kind, created_at, updated_at, requirements) "
-           "values (?, ?, 'open', 'real', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', ?)",
-           (str(uuid.uuid4()), sys.argv[2], sys.argv[3] or None))
-db.commit()
-EOF
-}
-for p in Field YesTest Fx6Test; do mkreal "$p"; done
 "$MV" --config "$SCFG" serve > "$W/serve.log" 2>&1 &   # not via ms(): $! must be magvault itself
 SERVE_PID=$!
-sleep 0.5
-pass "server + client config, serve running (pid $SERVE_PID)"
+for _ in $(seq 50); do grep -q "^alive" "$SRV/mags/.incoming/.results/serve.alive" 2>/dev/null && break; sleep 0.1; done
+# Real projects only through the Project manager (a request that serve applies).
+for p in Field YesTest Fx6Test; do ms projects create "$p" --require-fps 25 >/dev/null || fail "create real project $p"; done
+pass "server + client config, serve running (pid $SERVE_PID); real projects created through serve"
 expect_fail "server command refused in client config" "is a server command" mc reconcile --all
 expect_fail "client command refused in server config" "is a client command" ms sync
 
@@ -603,7 +592,7 @@ grep -q "$DUSK" "$CCFG/temp-projects.txt" && fail "local entry kept after the se
 pass "client temps: new (name + FPS, notes), name in use refused, edit and delete (asks) while free, locked by a mag, created on the server from the magcard, then server-owned"
 
 echo "== no auto-merge by name: an offline client's temp stays its own project"
-mkreal Night   # on the server now; this client's cached list does not have it yet
+ms projects create Night --require-fps 25 >/dev/null || fail "create Night"   # this client's cached list does not have it yet
 NI=(--project Night --camera sony-a7siii --shoot-date 2026-11-20 --yes --force --no-sync)
 mc ingest "$CARD" "${NI[@]}" > "$W/n1.out" 2>&1 && fail "offline new temp without --require-fps"
 grep -q "a new temp project needs a frame rate" "$W/n1.out" || { cat "$W/n1.out"; fail "fps message"; }
@@ -626,6 +615,117 @@ sleep 2.5
 lst=$(mc projects)
 grep -q "  Night  requires" <<<"$lst" && grep -q "  Night (T)  requires 25 fps" <<<"$lst" || { echo "$lst"; fail "client lists both Night and Night (T)"; }
 pass "no auto-merge: the temp is created on the server under the client's UUID beside the real Night (producer merges later); temp mags not encoded"
+
+echo "== Project manager (server): every write is a request that serve applies"
+expect_fail "a real project needs a frame rate (refused by serve)" "refused by serve: a frame rate is required" ms projects create NoFps
+expect_fail "an open real project's name is not reused (any case)" "already named \"Field\"" ms projects create field --require-fps 25
+expect_fail "merge needs --into" "needs --into" ms projects merge "$U1"
+expect_fail "a name used by two open projects needs the UUID" "2 projects are named \"Night\"; use the UUID" ms projects merge Night --into Field
+expect_fail "only a temp is merged" "only a temp project is merged" ms projects merge Field --into YesTest
+grep -q "WARN   project   create by .* refused: a frame rate is required" "$SRV"/logs/*.log || fail "refused request not logged"
+ME=$(id -un)
+out=$(ms projects create Spare --require-fps 50 --require-resolution HD --notes "B unit") || fail "create Spare"
+grep -q "^real project Spare created (requires 50 fps · HD)$" <<<"$out" || { echo "$out"; fail "create message"; }
+SPARE=$(awk '/^  project /{print $2}' <<<"$out")
+[ "$(sql "select kind, status, requirements, notes, approved_by from projects where id='$SPARE'")" = "real|open|fps=50 res=HD|B unit|$ME" ] || fail "Spare row"
+grep -q "INFO   project   create by $ME: real project Spare created" "$SRV"/logs/*.log || fail "create not logged with the account"
+ms projects requirements Spare --require-fps 25 >/dev/null || fail "requirements"
+[ "$(sql "select requirements from projects where id='$SPARE'")" = "fps=25 res=HD" ] || fail "requirements kept the resolution"
+sql "select message from project_log where project_id='$SPARE'" | grep -q "^Requirements changed from 50 fps · HD to 25 fps · HD by $ME; later ingests" || fail "requirements change not in the project log"
+ms projects close Spare >/dev/null || fail "close"
+ms projects | grep -q "Spare" && fail "closed project still listed"
+ms projects --all | grep -q "  Spare  requires 25 fps · HD  · closed" || { ms projects --all; fail "--all"; }
+sleep 2.5
+mc projects | grep -q Spare && fail "closed project offered to clients"
+ms projects reopen Spare >/dev/null || fail "reopen"
+expect_fail "a temp with mags is merged or approved, not closed" "a temp with mags is merged or approved" ms projects close ReqNew
+pass "create (FPS required, name free, logged with the account), requirements, close / reopen, refusals come from serve"
+
+# Approve a temp under a new name: it becomes real, its mag gets its 320p job and its card.
+out=$(ms projects approve Dusk --name "Dusk Final") || fail "approve Dusk"
+grep -q "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag(s), 1 320p job(s) queued" <<<"$out" || { echo "$out"; fail "approve message"; }
+[ "$(sql "select kind, name, approved_by from projects where id='$DUSK'")" = "real|Dusk Final|$ME" ] || fail "approved row"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF' and j.status='queued'")" = 1 ] || fail "no 320p job after approve"
+[ "$(sql "select count(*) from clips c join mags m on m.id=c.mag_id where m.folder='$DF' and c.proxy_status!='pending'")" = 0 ] || fail "clips not pending"
+grep -qx "project_name: Dusk Final" "$SRV/mags/$DF/magcard.txt" && grep -qx "project_kind: real" "$SRV/mags/$DF/magcard.txt" \
+  && ! grep -q "^project_requirements:" "$SRV/mags/$DF/magcard.txt" && ls "$SRV/mags/$DF/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "server card after approve"
+grep -q "^ok  *$DF" <<<"$(ms reconcile "$DF")" || fail "reconcile after approve"
+pass "approve: temp becomes real under a new name, 320p job queued, server magcard rewritten (backup kept), reconciles"
+
+# Merge the client's temp Night into the real Night.
+out=$(ms projects merge "$U1" --into "$NIGHT") || fail "merge"
+grep -q "Night (T) merged into Night: 2 mag(s), 2 320p job(s) queued" <<<"$out" || { echo "$out"; fail "merge message"; }
+[ "$(sql "select count(*) from mags where project_id='$NIGHT' and folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
+[ "$(sql "select status, approved_by from projects where id='$U1'")" = "closed|$ME" ] || fail "merged temp not closed"
+sql "select message from project_log where project_id='$U1'" | grep -q "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
+sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s), 2 320p job(s) queued" || fail "merge not in the target's project log"
+for f in "$N1" "$N2"; do
+  grep -qx "project_uuid: $NIGHT" "$SRV/mags/$f/magcard.txt" || fail "server card of $f after merge"
+  grep -q "^ok  *$f" <<<"$(ms reconcile "$f")" || fail "reconcile $f after merge"
+done
+expect_fail "a merged temp is not reopened" "was merged into $NIGHT" ms projects reopen "$U1"
+pass "merge: mags move to the real project with 320p jobs, temp closed, recorded in both project logs, cards rewritten"
+
+# Pull-back: the client's staged cards follow on the next sync.
+out=$(mc sync 2>&1) || { echo "$out"; fail "sync for pull-back"; }
+grep -q "assigned  $N1  now in project Night  (local staging; card rewritten)" <<<"$out" && grep -q "assigned  $DF  now in project Dusk Final  (local staging" <<<"$out" || { echo "$out"; fail "pull-back output"; }
+grep -qx "project_uuid: $NIGHT" "$CLI/staging/$N1/magcard.txt" && grep -qx "project_kind: real" "$CLI/staging/$N1/magcard.txt" || fail "staged card not pulled back"
+ls "$CLI/staging/$N1/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "staged card backup"
+grep -q "Mag $N1: magcard now in project Night (local staging; previous card backed up)" "$CLI"/logs/*.log || fail "pull-back not logged"
+out=$(mc sync 2>&1); grep -q "^assigned" <<<"$out" && { echo "$out"; fail "pull-back repeated"; }
+pass "pull-back: staged magcards rewritten to the real project on sync (backup kept, logged), once"
+
+# A mag still pending on the client names a temp that was merged meanwhile: it goes to the
+# real project the temp was merged into.
+mc projects new Late --require-fps 25 >/dev/null || fail "new Late"
+LI=(--project Late --camera sony-a7siii --shoot-date 2026-11-20 --yes --force)
+mc ingest "$CARD" "${LI[@]}" > "$W/l1.out" 2>/dev/null || fail "Late 1"
+LATE=$(sql "select id from projects where name='Late'")
+mc ingest "$CARD" "${LI[@]}" --no-sync > "$W/l2.out" 2>/dev/null || fail "Late 2 (offline)"
+L2=$(awk '/^ingested /{print $2}' "$W/l2.out")
+grep -qx "project_uuid: $LATE" "$CLI/staging/$L2/magcard.txt" || fail "Late 2 not in the temp"
+ms projects merge Late --into Field >/dev/null || fail "merge Late"
+FIELD=$(sql "select id from projects where name='Field'")
+out=$(mc sync 2>&1) || { echo "$out"; fail "sync after merge"; }
+[ "$(sql "select project_id from mags where folder='$L2'")" = "$FIELD" ] || fail "upload naming a merged temp not redirected"
+grep -qx "project_uuid: $FIELD" "$SRV/mags/$L2/magcard.txt" && grep -qx "project_name: Field" "$SRV/mags/$L2/magcard.txt" || fail "server card of the redirected mag"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$L2'")" = 1 ] || fail "redirected mag not queued for 320p"
+grep -q "assigned  $L2  now in project Field  (local staging" <<<"$out" || { echo "$out"; fail "redirected mag not pulled back on the client"; }
+pass "an upload naming a merged temp goes into the real project (320p job, server card, client pull-back)"
+
+ms projects rename "Dusk Final" --name "Dusk 2026" >/dev/null || fail "rename"
+grep -qx "project_name: Dusk 2026" "$SRV/mags/$DF/magcard.txt" || fail "card after rename"
+expect_fail "rename to a real project's name" "already named \"Field\"" ms projects rename "Dusk 2026" --name Field
+pass "rename: name and server cards follow"
+
+echo "== Project manager TUI (server magvault ui, a bot at the keyboard)"
+cat > "$W/pm.script" <<'TUI'
+wait Project manager
+wait serve alive
+send m
+wait Open real projects
+send n
+wait New real project
+send TuiReal
+down
+right
+wait Frame rate  ◀ 24 fps ▶
+send \r
+wait real project TuiReal created (requires 24 fps)
+seek ReqNew (T)
+send a
+wait Approve ReqNew (T)
+send \r
+wait ReqNew (T) approved as real project ReqNew
+send \e
+wait m  Project manager
+send q
+exit 0
+TUI
+python3 "$REPO/tests/tui_pty.py" "$W/pm.script" -- "$MV" --config "$SCFG" ui > "$W/pm.out" 2>&1 || { cat "$W/pm.out"; fail "Project manager TUI"; }
+[ "$(sql "select kind, requirements, approved_by from projects where name='TuiReal'")" = "real|fps=24|$ME" ] || fail "TUI create"
+[ "$(sql "select kind from projects where name='ReqNew'")" = real ] || fail "TUI approve"
+pass "Project manager TUI: n creates a real project, a approves a temp; both through serve"
 
 # ---------------------------------------------------------------------------------------
 if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >/dev/null && losetup -f >/dev/null 2>&1; then

@@ -32,22 +32,21 @@ expect_fail() { # expect_fail "<description>" "<stderr substring>" cmd...
   pass "$what"
 }
 
-# Real projects are created in the Project manager (a later Phase 2 slice). Until it
-# exists, the tests insert real projects into the database directly.
-mkreal() { # <data dir> <name> [requirements]
-  python3 -I - "$1" "$2" "${3:-}" <<'EOF'
-import sqlite3, sys, uuid
-db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
-db.execute("insert into projects(id, name, status, kind, created_at, updated_at, requirements) "
-           "values (?, ?, 'open', 'real', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', ?)",
-           (str(uuid.uuid4()), sys.argv[2], sys.argv[3] or None))
-db.commit()
-EOF
+# Real projects only come from the Project manager: a request that `serve` applies. These
+# checks run serve only for that, then stop it.
+mkreal() { # <config dir> <data dir> <name> <fps>
+  "$MV" --config "$1" serve >/dev/null 2>&1 &
+  local pid=$!
+  for _ in $(seq 50); do grep -q "^alive" "$2/mags/.incoming/.results/serve.alive" 2>/dev/null && break; sleep 0.1; done
+  "$MV" --config "$1" projects create "$3" --require-fps "$4" >/dev/null || fail "create real project $3"
+  kill -INT "$pid"; wait "$pid" 2>/dev/null || true
 }
 
 CFG="$W/config"
 DATA="$W/data"
 mv_() { "$MV" --config "$CFG" "$@"; }
+# What an ingest leaves in incoming/ (serve's own spool folders do not count).
+inc_left() { ls -A "$1" | grep -vxE '\.(clients|results|producer|producer-results)' || true; }
 
 echo "== init"
 "$MV" --config "$CFG" init --root "$DATA" >/dev/null
@@ -60,8 +59,8 @@ mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming live
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
 [ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 3 ] || fail "schema version"
-mkreal "$DATA" ACME_Campaign_2025
-pass "schema 3; real project ACME_Campaign_2025 (Project manager stand-in)"
+mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
+pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
 echo "== build a fake card"
 CARD="$W/cards/A7SIII_128"
@@ -90,7 +89,7 @@ expect_fail "gamma not in profile" "is not offered by camera profile" mv_ ingest
 expect_fail "bad shoot date" "must be a real date" mv_ ingest "$CARD" --project ACME_Campaign_2025 --shoot-date 2025-02-30 --yes
 expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest "$DATA/mags" --project ACME_Campaign_2025 --yes
 expect_fail "new temp project without a frame rate" "a new temp project needs a frame rate" mv_ ingest "$CARD" --project Dusk --camera sony-a7siii --yes
-[ -z "$(mags_entries "$DATA/mags")" ] && [ -z "$(ls -A "$INC")" ] || fail "something was written"
+[ -z "$(mags_entries "$DATA/mags")" ] && [ -z "$(inc_left "$INC")" ] || fail "something was written"
 pass "mags/ and incoming/ still empty"
 
 echo "== ingest"
@@ -98,7 +97,7 @@ mv_ ingest "$CARD" --project ACME_Campaign_2025 --notes "Second unit, stage left
 cat "$W/ingest1.out"
 FOLDER=$(awk '/^ingested /{print $2}' "$W/ingest1.out")
 python3 -I "$REPO/tests/check_ingest.py" "$DATA" "$CARD" "$FOLDER"
-[ -z "$(ls -A "$INC")" ] || fail "incoming not empty after ingest (incl. .files/.lock)"
+[ -z "$(inc_left "$INC")" ] || fail "incoming not empty after ingest (incl. .files/.lock)"
 pass "incoming/ empty after commit"
 grep -q "INFO   ingest    Mag $FOLDER ingested" "$DATA"/logs/*.log && pass "log line written" || fail "log line"
 
@@ -183,7 +182,7 @@ else
   echo "  (skipping injected rsync faults: real rsync in use)"
 fi
 expect_fail "closed project" "is closed" bash -c "python3 -I -c \"import sqlite3; d=sqlite3.connect('$DATA/db/magvault.sqlite'); d.execute(\\\"update projects set status='closed'\\\"); d.commit()\" && '$MV' --config '$CFG' ingest '$CARD' --project 'ACME Campaign 2025' --yes"
-[ "$(count_mags)" = "$n_before" ] && [ "$(ls "$DATA/mags")" = "$ls_before" ] && [ -z "$(ls -A "$INC")" ] || fail "leftovers"
+[ "$(count_mags)" = "$n_before" ] && [ "$(ls "$DATA/mags")" = "$ls_before" ] && [ -z "$(inc_left "$INC")" ] || fail "leftovers"
 pass "no new mags, no leftovers in incoming/"
 grep -q "ERROR  ingest" "$DATA"/logs/*.log && pass "failures logged as ERROR" || true
 
@@ -229,7 +228,7 @@ CFG2="$W/config2"
 DATA2="$W/data2"
 INC2="$DATA2/mags/.incoming"
 "$MV" --config "$CFG2" init --root "$DATA2" >/dev/null
-mkreal "$DATA2" "Interrupt tests"
+mkreal "$CFG2" "$DATA2" "Interrupt tests" 24
 m2() { "$MV" --config "$CFG2" "$@"; }
 log2() { cat "$DATA2"/logs/*.log; }
 count_mags2() { python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]+'/db/magvault.sqlite').execute('select count(*) from mags').fetchone()[0])" "$DATA2"; }
@@ -291,7 +290,7 @@ kill -INT -- -"$BG_PID"                       # whole process group, as Ctrl+C a
 set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 [ $rc != 0 ] || fail "ingest finished before the signal; raise MAGVAULT_E2E_BIG_MB"
 grep -q "interrupted by operator (SIGINT)" "$W/bg.err" || { cat "$W/bg.err"; fail "no interrupt message"; }
-[ -z "$(ls -A "$INC2")" ] || fail "incoming not clean after Ctrl+C: $(ls -A "$INC2")"
+[ -z "$(inc_left "$INC2")" ] || fail "incoming not clean after Ctrl+C: $(inc_left "$INC2")"
 log2 | grep -A2 "ERROR  ingest" | grep -q "interrupted by operator (SIGINT)" || fail "Ctrl+C not logged as ERROR"
 [ "$(count_mags2)" = "$n0" ] || fail "a mag was committed"
 pass "Ctrl+C: staging, .files and .lock removed, ERROR logged, nothing committed"
@@ -303,7 +302,7 @@ set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 log2 | grep -A2 "ERROR  ingest" | grep -q "interrupted by operator (SIGTERM)" || fail "SIGTERM not logged as ERROR"
 sleep 0.5
 pgrep -f "rsync.*$INC2" >/dev/null && fail "rsync still running after SIGTERM"
-[ -z "$(ls -A "$INC2")" ] || fail "incoming not clean after SIGTERM: $(ls -A "$INC2")"
+[ -z "$(inc_left "$INC2")" ] || fail "incoming not clean after SIGTERM: $(inc_left "$INC2")"
 pass "SIGTERM to Magvault alone: rsync stopped, incoming clean, ERROR logged"
 
 start_bg "$SLOW_LONG" "$BIG"; wait_rsync || fail "rsync did not start"; sleep 0.5
@@ -326,7 +325,7 @@ set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 [ $rc = 0 ] || { cat "$W/bg.err"; fail "background ingest failed"; }
 if grep -q "interrupted ingest" "$W/concurrent.err"; then fail "live ingest reported as interrupted"; fi
 [ "$(log2 | grep -c "WARN   ingest" || true)" = "$warns_before" ] || fail "WARN logged for a live ingest"
-[ -z "$(ls -A "$INC2")" ] || fail "incoming not clean after both ingests"
+[ -z "$(inc_left "$INC2")" ] || fail "incoming not clean after both ingests"
 pass "the running ingest's staging folder is not reported; both ingests committed"
 
 echo

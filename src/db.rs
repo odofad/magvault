@@ -17,6 +17,7 @@ type sqlite3_stmt = c_void;
 const SQLITE_OK: c_int = 0;
 const SQLITE_ROW: c_int = 100;
 const SQLITE_DONE: c_int = 101;
+const SQLITE_OPEN_READONLY: c_int = 0x0000_0001;
 const SQLITE_OPEN_READWRITE: c_int = 0x0000_0002;
 const SQLITE_OPEN_CREATE: c_int = 0x0000_0004;
 const SQLITE_INTEGER: c_int = 1;
@@ -145,10 +146,23 @@ fn cstring(s: &str) -> Result<CString> {
 
 impl Db {
     pub fn open(path: &Path) -> Result<Db> {
+        Db::open_flags(path, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
+    }
+
+    /// Read-only (PLAN.md "Producer key": `magvault-producer` reads the database; every write
+    /// goes through `serve`). The file must exist; nothing is created or migrated.
+    pub fn open_readonly(path: &Path) -> Result<Db> {
+        if !path.exists() {
+            crate::bail!("database {} does not exist (run `magvault init` and start serve first)", path.display());
+        }
+        Db::open_flags(path, SQLITE_OPEN_READONLY)
+    }
+
+    fn open_flags(path: &Path, flags: c_int) -> Result<Db> {
         let p = cstring(&path.to_string_lossy())?;
         let mut raw = ptr::null_mut();
         // SAFETY: valid C string, out-pointer to our local.
-        let rc = unsafe { sqlite3_open_v2(p.as_ptr(), &mut raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, ptr::null()) };
+        let rc = unsafe { sqlite3_open_v2(p.as_ptr(), &mut raw, flags, ptr::null()) };
         let db = Db { raw };
         if rc != SQLITE_OK {
             return Err(Error(format!("cannot open database {}: {}", path.display(), db.errmsg())));

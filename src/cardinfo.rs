@@ -193,6 +193,19 @@ pub fn summarize(p: &Probe) -> Summary {
     }
 }
 
+/// A summary from what the database stores per clip (frame rate, width, height): used when
+/// a producer moves mags into another project. The codec is not stored, so GOP is unknown
+/// and not re-checked.
+pub fn summarize_stored(clips: &[(Option<String>, Option<i64>, Option<i64>)]) -> Summary {
+    let fps = clips
+        .iter()
+        .filter_map(|(f, _, _)| f.as_deref().and_then(fps_value))
+        .map(|v| Fps { label: fps_label(v), class: fps_class(v) })
+        .collect();
+    let res = clips.iter().filter_map(|(_, w, h)| Some(Res::of((*w)?, (*h)?))).collect();
+    Summary { clips: clips.len(), bytes: 0, first: None, last: None, fps: Measure::from(fps), res: Measure::from(res), gop: Measure::Unknown }
+}
+
 impl Summary {
     pub fn fps_label(&self) -> String {
         self.fps.label(|f| f.label.clone())
