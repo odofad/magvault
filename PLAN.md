@@ -1307,9 +1307,9 @@ When a producer assigns a temp mag to a real project:
 Never refuse a dump because the server is down.
 
 - Ingest `n` (new project) always creates a temp project. There is no real-project create on that screen.
-- The new project screen has editable fields (name, FPS, optional requirements, notes). An edit action is available while the project remains temp.
+- The new project screen has editable fields (name, FPS, optional requirements, notes). Edit and delete actions are available on temp projects while they remain temp.
 - Temp projects show a `(T)` suffix.
-- Operator sets a project name and FPS (other requirements optional). The client may edit a temp project until it is assigned to a real project on the server.
+- Operator sets a project name and FPS (other requirements optional). The client may edit or delete a temp project until it is assigned to a real project on the server. Delete asks first and is refused once the project has mags on the server.
 - Dumping and uploading are unhindered. Approval only gates the encode pipeline, not the copy.
 - Dump proceeds as normal and gets a UUID. Copy can go to staging and/or the field set.
 - When the server is reachable, the mag is pulled up.
