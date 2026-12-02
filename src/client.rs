@@ -20,7 +20,8 @@
 
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, Result};
-use crate::ingest;
+use crate::ingest::{self, Kind};
+use crate::temps;
 use crate::interrupt;
 use crate::log::Level;
 use crate::textfile::atomic_write;
@@ -183,8 +184,8 @@ impl Transport {
         }
     }
 
-    /// Open projects on the server: (uuid, name).
-    pub fn projects(&self) -> Result<Vec<(String, String)>> {
+    /// Open projects on the server: (uuid, name, kind).
+    pub fn projects(&self) -> Result<Vec<(String, String, Kind)>> {
         Ok(parse_projects(&self.call("projects")?))
     }
 
@@ -428,11 +429,18 @@ pub fn finish_issues(cc: &ClientConfig) {
     }
 }
 
-pub fn parse_projects(text: &str) -> Vec<(String, String)> {
+/// `uuid | name | kind` lines (`uuid | name` from a Phase 1 server: every project there is
+/// real).
+pub fn parse_projects(text: &str) -> Vec<(String, String, Kind)> {
     text.lines()
-        .filter_map(|l| l.split_once(" | "))
-        .filter(|(id, name)| crate::util::uuid_ok(id) && !name.is_empty())
-        .map(|(id, name)| (id.to_string(), name.to_string()))
+        .filter_map(|l| {
+            let (id, rest) = l.split_once(" | ")?;
+            let (name, kind) = match rest.rsplit_once(" | ") {
+                Some((n, k)) if Kind::parse(k).is_some() => (n, Kind::parse(k).expect("checked")),
+                _ => (rest, Kind::Real),
+            };
+            (crate::util::uuid_ok(id) && !name.is_empty()).then(|| (id.to_string(), name.to_string(), kind))
+        })
         .collect()
 }
 
@@ -515,12 +523,8 @@ fn req_cache_path(cc: &ClientConfig) -> PathBuf {
     cc.dir.join("requirements.cache")
 }
 
-fn req_local_path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join("requirements.local")
-}
-
 /// Requirements of known projects: the server's (fetched when online, else cached) plus
-/// those of projects this client created that the server does not list yet.
+/// those of the temp projects this client created that the server does not list yet.
 pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Requirements> {
     let mut server = None;
     if let Some(t) = t {
@@ -531,8 +535,8 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
         }
     }
     let mut all = server.unwrap_or_else(|| parse_requirements(&std::fs::read_to_string(req_cache_path(cc)).unwrap_or_default()));
-    for (id, r) in parse_requirements(&std::fs::read_to_string(req_local_path(cc)).unwrap_or_default()) {
-        all.entry(id).or_insert(r);
+    for t in temps::load(cc) {
+        all.entry(t.id).or_insert(t.req);
     }
     all
 }
@@ -541,93 +545,85 @@ fn cache_path(cc: &ClientConfig) -> PathBuf {
     cc.dir.join("projects.cache")
 }
 
-fn local_path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join("projects.local")
-}
-
 /// Open projects: from the server when reachable (and cached), else from the cache, plus the
-/// projects this client created itself that the server does not list yet (`projects.local`).
-/// A local project is dropped once the server lists a project with that name: the server's
-/// project wins (the server merges the client's mags into it on commit).
-pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<(String, String)> {
+/// temp projects this client created that the server does not list yet. No project is
+/// ever matched by name (PLAN.md "Temp project names").
+pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
     let mut server = None;
     if let Some(t) = t {
         if let Ok(p) = t.projects() {
-            let text: String = p.iter().map(|(id, n)| format!("{id} | {n}\n")).collect();
+            let text: String = p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())).collect();
             let _ = atomic_write(&cache_path(cc), text.as_bytes());
             server = Some(p);
         }
     }
     let online = server.is_some();
-    let mut all = server.unwrap_or_else(|| {
-        std::fs::read_to_string(cache_path(cc))
-            .map(|t| parse_projects(&t))
-            .unwrap_or_default()
-    });
-    let local = std::fs::read_to_string(local_path(cc))
-        .map(|t| parse_projects(&t))
-        .unwrap_or_default();
-    let keep: Vec<(String, String)> = local
-        .into_iter()
-        .filter(|(id, n)| !all.iter().any(|(i, m)| i == id || m == n))
-        .collect();
-    if online {
-        let text: String = keep.iter().map(|(id, n)| format!("{id} | {n}\n")).collect();
-        let _ = atomic_write(&local_path(cc), text.as_bytes());
-    }
-    all.extend(keep);
-    all
+    let list = server.unwrap_or_else(|| std::fs::read_to_string(cache_path(cc)).map(|t| parse_projects(&t)).unwrap_or_default());
+    temps::merge(cc, list, online)
 }
 
-/// Remember a project this client created, so the next ingest (online or not) reuses its UUID
-/// instead of creating another project with the same name.
-pub fn remember_local_project(cc: &ClientConfig, project: &ingest::ProjectChoice) -> Result<()> {
-    if let ingest::ProjectChoice::New { id, name, req } = project {
-        let mut text = std::fs::read_to_string(local_path(cc)).unwrap_or_default();
-        if !parse_projects(&text).iter().any(|(i, _)| i == id) {
-            text.push_str(&format!("{id} | {name}\n"));
-            atomic_write(&local_path(cc), text.as_bytes())?;
-        }
-        if !req.is_empty() {
-            let mut text = std::fs::read_to_string(req_local_path(cc)).unwrap_or_default();
-            if !parse_requirements(&text).contains_key(id) {
-                text.push_str(&format!("{id} | {}\n", req.render()));
-                atomic_write(&req_local_path(cc), text.as_bytes())?;
-            }
-        }
+/// Keep a new temp chosen on the command line (`--project <new name> --require-fps …`).
+pub fn remember_project(cc: &ClientConfig, project: &ingest::ProjectChoice) -> Result<()> {
+    if let ingest::ProjectChoice::New { id, name, req, notes } = project {
+        temps::remember(cc, id, name, *req, notes)?;
     }
     Ok(())
 }
 
-/// Client project choice: `--project-id` must be a known open project; `--project` reuses the
-/// open project with that name or creates a new one (UUID now; the server creates it on
-/// commit).
+/// Client project choice (PLAN.md "Producer key"): `--project-id` must be a known open
+/// project; `--project` takes the open real project with that name, then a known temp
+/// project, then a new temp project (needs `--require-fps`; refused when the name is in use
+/// in another letter case). A local temp (not on the server yet) is sent as new: the server
+/// creates it from the magcard.
 pub fn choose_project(
+    cc: &ClientConfig,
     a: &ingest::Args,
-    known: &[(String, String)],
+    known: &[temps::Known],
     reqs: &BTreeMap<String, Requirements>,
 ) -> Result<ingest::ProjectChoice> {
     let p = if let Some(id) = &a.project_id {
-        let (id, name) = known
+        let k = known
             .iter()
-            .find(|(i, _)| i == id)
+            .find(|k| &k.id == id)
             .ok_or_else(|| Error(format!("project {id} is not an open project known to this client (connect once to refresh)")))?;
-        ingest::ProjectChoice::Existing {
-            id: id.clone(),
-            name: name.clone(),
-            status: "open".into(),
-        }
+        ingest::ProjectChoice::Existing { id: k.id.clone(), name: k.name.clone(), status: "open".into(), kind: k.kind }
     } else {
         let name = ingest::project_name_arg(a)?;
-        let rows: Vec<(String, String, String)> = known
+        let rows: Vec<ingest::Known> = known
             .iter()
-            .filter(|(_, n)| *n == name)
-            .map(|(i, n)| (i.clone(), n.clone(), "open".into()))
+            .filter(|k| k.name == name)
+            .map(|k| ingest::Known { id: k.id.clone(), name: k.name.clone(), open: true, kind: k.kind })
             .collect();
         ingest::pick_project(&name, &rows)?
     };
+    let p = match p {
+        ingest::ProjectChoice::Existing { id, .. } if known.iter().any(|k| k.id == id && k.local()) => {
+            let t = temps::get(cc, &id).ok_or_else(|| Error(format!("temp project {id} vanished from {}", temps::FILE)))?;
+            ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
+        }
+        ingest::ProjectChoice::New { name, .. } => {
+            let req = a.requirements.unwrap_or_default();
+            let name = temps::check(known, &name, &req, "", None).map_err(|e| match e.0.contains("frame rate") {
+                true => Error(ingest::FPS_NEEDED.into()),
+                false => e,
+            })?;
+            return Ok(ingest::ProjectChoice::New { id: crate::util::uuid_v4()?, name, req, notes: String::new() });
+        }
+        p => p,
+    };
+    // Flags on a project that exists (here or on the server) must match its requirements.
     let current = reqs.get(p.id()).copied().unwrap_or_default();
-    ingest::with_requirements(p, a, &current)
+    if let Some(r) = &a.requirements {
+        if *r != current {
+            crate::bail!(
+                "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
+                p.name(),
+                current.display(),
+                r.display()
+            );
+        }
+    }
+    Ok(p)
 }
 
 /// Requirements of the chosen project (a new one: its own).
@@ -657,6 +653,46 @@ mod tests {
         assert!(check_server_camera(&list, "sony-a7siii", "XAVC S", "HLG", "S-Gamut3.Cine").unwrap_err().contains("gamma \"HLG\""));
         let r = parse_requirements("cce28b9f-0000-4000-8000-000000000001 | fps=25 res=HD\nnot-a-uuid | fps=25\n");
         assert_eq!(r.len(), 1);
+    }
+
+    #[test]
+    fn project_resolution_real_then_temp_then_new_temp() {
+        use crate::temps::{Known, Lock};
+        let dir = std::env::temp_dir().join(format!("mv-choose-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cc = ClientConfig::for_tests(&dir);
+        // Phase 1 server lines (no kind) are real; Phase 2 lines carry it.
+        let p = parse_projects("cce28b9f-0000-4000-8000-000000000001 | Old\ncce28b9f-0000-4000-8000-000000000002 | A | b | temp\n");
+        assert_eq!(p[0].2, Kind::Real);
+        assert_eq!((p[1].1.as_str(), p[1].2), ("A | b", Kind::Temp));
+        let local = crate::temps::create(&cc, &[], "Local", Requirements { fps: Some(25), ..Default::default() }, "n").unwrap();
+        let known = vec![
+            Known { id: "cce28b9f-0000-4000-8000-000000000001".into(), name: "Night".into(), kind: Kind::Real, lock: Lock::Real },
+            Known { id: "cce28b9f-0000-4000-8000-000000000002".into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::OnServer },
+            Known { id: "cce28b9f-0000-4000-8000-000000000003".into(), name: "Day".into(), kind: Kind::Temp, lock: Lock::OnServer },
+            Known { id: local.id.clone(), name: "Local".into(), kind: Kind::Temp, lock: Lock::Free },
+        ];
+        let reqs = BTreeMap::new();
+        let args = |name: &str, fps: Option<&str>| ingest::Args {
+            project: Some(name.into()),
+            requirements: fps.map(|f| Requirements::from_flags(Some(f), None, None).unwrap()),
+            ..Default::default()
+        };
+        let pick = |a: &ingest::Args| choose_project(&cc, a, &known, &reqs);
+        // Real first, then a known temp.
+        assert!(matches!(pick(&args("Night", None)).unwrap(), ingest::ProjectChoice::Existing { kind: Kind::Real, .. }));
+        assert!(matches!(pick(&args("Day", None)).unwrap(), ingest::ProjectChoice::Existing { kind: Kind::Temp, .. }));
+        // A local temp is sent as new, with its stored requirements and notes.
+        match pick(&args("Local", None)).unwrap() {
+            ingest::ProjectChoice::New { id, req, notes, .. } => assert_eq!((id, req.render(), notes), (local.id.clone(), "fps=25".into(), "n".into())),
+            p => panic!("{p:?}"),
+        }
+        // A new name: a new temp, FPS required; a name in another case is in use.
+        assert!(pick(&args("Dusk", None)).unwrap_err().0.contains("--require-fps"));
+        assert!(matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50)));
+        assert!(pick(&args("night", Some("25"))).unwrap_err().0.contains("already used"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

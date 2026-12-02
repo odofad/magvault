@@ -8,7 +8,10 @@ use super::view;
 use crate::client_ingest::Via;
 use crate::discover::{Card, Volume};
 use crate::fieldset::{Candidate, Disk, FieldSet, MagEntry, MagState, SetStatus};
+use crate::cardinfo::Requirements;
+use crate::ingest::Kind;
 use crate::profiles::parse_camera;
+use crate::temps::{Known, Lock, Temp};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Terminal;
@@ -98,13 +101,24 @@ fn set(label: &str, state: Option<MagState>) -> FieldSet {
     }
 }
 
+fn real(id: &str, name: &str) -> Known {
+    Known { id: id.into(), name: name.into(), kind: Kind::Real, lock: Lock::Real }
+}
+
+const TEMP_ID: &str = "cce28b9f-0000-4000-8000-00000000000f";
+
+/// What the TUI's main loop does with `SaveTemp`: the store creates it with this id.
+fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
+    Temp { id: TEMP_ID.into(), name: name.into(), req, created_at: "2026-12-02T10:00:00Z".into(), mags: Vec::new(), notes: notes.into() }
+}
+
 fn snapshot() -> Snapshot {
     let mut s = Snapshot::empty(PathBuf::from("/home/op/mvclient/staging"));
     s.server = ServerState::Ready("magvaultclient@courage".into());
     s.cards = vec![card("A7SIII_128")];
     s.dump = vec![crate::staging::DumpStatus::NotDumped];
     s.cameras = vec![camera()];
-    s.projects = vec![("cce28b9f-0000-4000-8000-000000000001".into(), "CardTestFix".into())];
+    s.projects = vec![real("cce28b9f-0000-4000-8000-000000000001", "CardTestFix")];
     s.drives = vec![
         disk("/dev/sdb", 64 * GB, "NEW_64"),
         disk("/dev/sdc", 128 * GB, "NEW_128"),
@@ -218,7 +232,7 @@ fn one_card_selected_then_pull_uses_the_cli_arguments() {
     press(&mut app, &[key(KeyCode::Esc)]);
     // Project pane (→ →): Enter opens the dropdown, Enter picks the open project.
     press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter)]);
-    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new project…"), "{:?}", app.popup);
+    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new temp project…"), "{:?}", app.popup);
     press(&mut app, &[key(KeyCode::Enter)]);
     assert!(app.missing().is_empty(), "{:?}", app.missing());
     let s = screen(&app, 120, 36, "ingest-ready");
@@ -404,17 +418,20 @@ fn details_pickers_offer_profile_values_only_and_new_project() {
     }
     press(&mut app, &[key(KeyCode::Enter)]);
     assert_eq!(app.details.shoot_date, "2026-11-20");
-    // n: new project by name (an open project with the same name would be reused).
+    // n: the temp project screen; name and frame rate required.
     press(&mut app, &[ch('n')]);
     for c in "Night".chars() {
         press(&mut app, &[ch(c)]);
     }
-    press(&mut app, &[key(KeyCode::Enter)]);
-    assert!(matches!(&app.popup, Some(Popup::Requirements { .. })), "a new project asks for its requirements");
-    press(&mut app, &[key(KeyCode::Enter)]); // none
+    assert!(press(&mut app, &[key(KeyCode::Enter)]).is_empty(), "no frame rate: not saved");
+    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("frame rate"))));
+    let acts = press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Enter)]);
+    let [Action::SaveTemp { id: None, name, req, notes }] = acts.as_slice() else { panic!("{acts:?}") };
+    assert_eq!((name.as_str(), req.render().as_str(), notes.as_str()), ("Night", "fps=24", ""));
+    app.temp_saved(Ok(saved("Night", *req, "")), false);
     let acts = press(&mut app, &[ch('p')]);
     let [Action::Pull(a)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!((a.base.project.as_deref(), a.base.project_id.as_deref()), (Some("Night"), None));
+    assert_eq!((a.base.project.as_deref(), a.base.project_id.as_deref()), (None, Some(TEMP_ID)), "every project has a UUID");
     assert!(a.base.requirements.is_none());
     assert_eq!(a.base.shoot_date.as_deref(), Some("2026-11-20"));
     assert_eq!(a.base.format.as_deref(), Some("ProRes RAW"));
@@ -527,18 +544,28 @@ fn requirements_warning_is_shown_and_new_project_carries_them() {
     assert!(sc.contains("Frame rate   25 fps") && !sc.contains("project requires 25 fps"), "{sc}");
     assert!(app.missing().is_empty(), "not a hard stop");
     assert!(screen(&app, 120, 36, "requirements-warning-small").contains("Camera footage does not meet"));
-    // A new project: requirements from the fixed lists (→ cycles: none, 24, 25 …).
+    // A new temp project: requirements from the fixed lists (frame rate 24, 25 …; then
+    // resolution none, 4K … cycling back to SD).
     press(&mut app, &[ch('n')]);
     for c in "Night".chars() {
         press(&mut app, &[ch(c)]);
     }
-    press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Down), key(KeyCode::Left)]);
-    let sc = screen(&app, 150, 42, "requirements-popup");
-    assert!(sc.contains("Frame rate  ◀ 25 fps ▶") && sc.contains("Resolution  ◀ SD ▶"), "{sc}");
-    press(&mut app, &[key(KeyCode::Enter)]);
-    let acts = press(&mut app, &[ch('p')]);
-    let [Action::Pull(a)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!(a.base.requirements.map(|r| r.render()).as_deref(), Some("fps=25 res=SD"));
+    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Down), key(KeyCode::Left)]);
+    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down)]);
+    for c in "B unit".chars() {
+        press(&mut app, &[ch(c)]);
+    }
+    let sc = screen(&app, 150, 42, "temp-project-form");
+    for want in ["New temp project (T): not encoded until a producer assigns it", "Name        Night", "Frame rate  ◀ 25 fps ▶", "Resolution  ◀ SD ▶", "GOP         ◀ none ▶", "Notes       B unit"] {
+        assert!(sc.contains(want), "form misses {want:?}\n{sc}");
+    }
+    let acts = press(&mut app, &[key(KeyCode::Enter)]);
+    let [Action::SaveTemp { id: None, req, notes, .. }] = acts.as_slice() else { panic!("{acts:?}") };
+    assert_eq!((req.render().as_str(), notes.as_str()), ("fps=25 res=SD", "B unit"));
+    app.temp_saved(Ok(saved("Night", *req, "B unit")), false);
+    assert_eq!(app.requirements().render(), "fps=25 res=SD");
+    let sc = screen(&app, 150, 42, "temp-project-chosen");
+    assert!(sc.contains("Project    Night (T)") && sc.contains("Temp · local · e edit · Del delete"), "{sc}");
 }
 
 #[test]
@@ -658,4 +685,72 @@ fn missing_ffprobe_is_said_on_screen() {
     let s = screen(&app, 150, 42, "no-ffprobe");
     assert!(s.contains("⚠ ffprobe not found: frame rate, resolution, GOP and") && s.contains("set ffprobe: in"), "{s}");
     assert!(app.log.iter().any(|l| l.contains("ffprobe not found")));
+}
+
+#[test]
+fn temp_project_names_edit_delete_and_locks() {
+    let mut app = in_ingest_with_card();
+    // A name in use (any case) is refused in the form.
+    press(&mut app, &[ch('n')]);
+    for c in "cardtestfix".chars() {
+        press(&mut app, &[ch(c)]);
+    }
+    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Enter)]);
+    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("already used by CardTestFix"))), "{:?}", app.popup);
+    assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
+    assert!(app.popup.is_none() && app.project.is_none());
+    // A real project cannot be edited or deleted on the client.
+    while app.pane != Pane::Project {
+        press(&mut app, &[key(KeyCode::Tab)]);
+    }
+    press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]);
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("Project manager")), "{:?}", app.popup);
+    press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Delete)]);
+    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("cannot be deleted")));
+    press(&mut app, &[key(KeyCode::Esc)]);
+    // A local temp: e edits (prefilled), Delete asks first.
+    let fps25 = Requirements { fps: Some(25), ..Default::default() };
+    app.snap.temp_notes.insert(TEMP_ID.into(), "B unit".into());
+    app.temp_saved(Ok(saved("Night", fps25, "B unit")), false);
+    press(&mut app, &[ch('e')]);
+    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.edit.as_deref() == Some(TEMP_ID) && f.name == "Night" && f.notes == "B unit" && f.req == fps25));
+    for c in " 2".chars() {
+        press(&mut app, &[ch(c)]);
+    }
+    let acts = press(&mut app, &[key(KeyCode::Enter)]);
+    let [Action::SaveTemp { id: Some(id), name, .. }] = acts.as_slice() else { panic!("{acts:?}") };
+    assert_eq!((id.as_str(), name.as_str()), (TEMP_ID, "Night 2"));
+    app.temp_saved(Ok(saved("Night 2", fps25, "B unit")), true);
+    assert_eq!(app.project.as_ref().map(|p| p.label()).as_deref(), Some("Night 2 (T)"));
+    // In the dropdown: (T), requirements, local.
+    press(&mut app, &[key(KeyCode::Enter)]);
+    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, Del delete)"), "{:?}", app.popup);
+    press(&mut app, &[key(KeyCode::Esc)]);
+    press(&mut app, &[key(KeyCode::Delete)]);
+    assert!(matches!(&app.popup, Some(Popup::DeleteTemp { .. })));
+    assert!(screen(&app, 150, 42, "delete-temp").contains("Delete temp project Night 2 (T)?"));
+    assert!(press(&mut app, &[ch('n')]).is_empty(), "anything but y keeps it");
+    assert!(app.popup.is_none() && app.project.is_some());
+    let acts = press(&mut app, &[key(KeyCode::Delete), ch('y')]);
+    assert!(matches!(acts.as_slice(), [Action::DeleteTemp { id }] if id == TEMP_ID));
+    app.temp_deleted(Ok(saved("Night 2", fps25, "")));
+    assert!(app.project.is_none() && app.snap.projects.len() == 1);
+    // Locked: a mag assigned here, or on the server.
+    for (lock, want) in [(Lock::Pending(1), "locked: 1 mag(s)"), (Lock::OnServer, "on the server")] {
+        let k = Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock };
+        app.snap.projects.retain(|p| p.id != TEMP_ID);
+        app.snap.projects.push(k.clone());
+        app.project = Some(k);
+        press(&mut app, &[ch('e')]);
+        assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains(want)), "{want}: {:?}", app.popup);
+        press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Delete)]);
+        assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains(want)));
+        press(&mut app, &[key(KeyCode::Esc)]);
+    }
+    // A refresh keeps the choice with its new state, or drops it when it is gone.
+    let mut s = app.snap.clone();
+    s.projects.retain(|p| p.id != TEMP_ID);
+    app.set_snapshot(s);
+    assert!(app.project.is_none());
 }

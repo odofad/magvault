@@ -158,7 +158,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     let t_online = if online { transport.as_ref() } else { None };
     let known = client::projects(cc, t_online);
     let reqs = client::requirements(cc, t_online);
-    let project = client::choose_project(&a.base, &known, &reqs)?;
+    let project = client::choose_project(cc, &a.base, &known, &reqs)?;
     let req = client::project_requirements(&project, &reqs);
     let (summary, check) = ingest::check_requirements(&req, &probe);
 
@@ -229,7 +229,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     extras.reingest_of = reingest;
 
     interrupt::install();
-    client::remember_local_project(cc, &project)?;
+    client::remember_project(cc, &project)?;
     let result = (|| -> Result<(String, bool)> {
         let hashes = ingest::hash_source(&probe)?;
         let (folder, mag_uuid) = ingest::new_folder_name(&d.shoot_date)?;
@@ -284,6 +284,8 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         }
         if local.is_some() {
             crate::staging::record_dump(cc, &fingerprint, &identity, &folder, set.as_ref().map(|s| s.label.as_str()));
+            // The mag exists: a local temp project is locked from now on.
+            crate::temps::mark_mag(cc, project.id(), &folder)?;
         }
         if !check.ok() {
             let msg = format!("project {}: {} Mag {folder}: {}", project.name(), crate::cardinfo::WARNING, check.line());
@@ -314,6 +316,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                     }
                     if local.is_none() {
                         crate::staging::record_dump(cc, &fingerprint, &identity, &folder, None);
+                        crate::temps::mark_mag(cc, project.id(), &folder)?;
                     }
                     crate::staging::record_server(cc, &folder, set.as_ref().map(|s| s.label.as_str()));
                     if a.via == Via::Staging {

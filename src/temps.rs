@@ -1,0 +1,359 @@
+//! Client projects: the server's open projects (real and temp) plus the temp projects this
+//! client created itself and the server does not have yet (PLAN.md "Offline temp project",
+//! "Temp project names", "Producer key").
+//!
+//! Rules (Phase 2):
+//! - Ingest `n` creates a temp project only: name and FPS required, resolution, GOP and
+//!   notes optional. There is no real-project create on the client.
+//! - A name already in use by any project this client knows (real or temp; compared
+//!   without case) is refused for a new temp. No auto-merge by name, ever.
+//! - Edit and delete only while the temp is local and no mag is assigned to it. Once a mag
+//!   is assigned the temp is locked: it goes to the server with that mag, and from then on
+//!   it is server-owned (the producer renames or merges it in the Project manager; owner
+//!   decision 2026-12-02, docs/phase2.md).
+//! - A local temp disappears from this file once the server lists its UUID.
+//!
+//! File `<config>/temp-projects.txt`, one temp per line:
+//! `uuid | name | requirements | created_at | mags | notes`
+//! (`mags`: comma-separated mag folders assigned here; notes last, no `|`).
+
+use crate::cardinfo::Requirements;
+use crate::config::ClientConfig;
+use crate::error::{Error, Result};
+use crate::ingest::Kind;
+use crate::textfile::{atomic_write, check_card_field};
+use std::path::PathBuf;
+
+pub const FILE: &str = "temp-projects.txt";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Temp {
+    pub id: String,
+    pub name: String,
+    pub req: Requirements,
+    pub created_at: String,
+    /// Mag folders assigned to this temp on this client (any → locked).
+    pub mags: Vec<String>,
+    pub notes: String,
+}
+
+/// Why a project can or cannot be edited / deleted on this client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lock {
+    /// A local temp with no mag: edit and delete allowed.
+    Free,
+    /// A local temp with mags not yet on the server (count).
+    Pending(usize),
+    /// A temp the server lists: server-owned.
+    OnServer,
+    /// A real project (Project manager only).
+    Real,
+}
+
+impl Lock {
+    pub fn editable(&self) -> bool {
+        *self == Lock::Free
+    }
+    /// Why edit / delete is not offered (None when it is).
+    pub fn why(&self) -> Option<String> {
+        match self {
+            Lock::Free => None,
+            Lock::Pending(n) => Some(format!(
+                "locked: {n} mag(s) assigned here; the temp goes to the server with them and the producer edits it there"
+            )),
+            Lock::OnServer => Some("on the server: the producer renames or merges it in the Project manager".into()),
+            Lock::Real => Some("real project: changed only in the Project manager on the server".into()),
+        }
+    }
+}
+
+/// A project as the client knows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Known {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+    pub lock: Lock,
+}
+
+impl Known {
+    /// `Name` or `Name (T)`.
+    pub fn label(&self) -> String {
+        format!("{}{}", self.name, self.kind.suffix())
+    }
+    pub fn local(&self) -> bool {
+        matches!(self.lock, Lock::Free | Lock::Pending(_))
+    }
+}
+
+fn path(cc: &ClientConfig) -> PathBuf {
+    cc.dir.join(FILE)
+}
+
+pub fn parse(text: &str) -> Vec<Temp> {
+    text.lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let p: Vec<&str> = l.splitn(6, " | ").collect();
+            let [id, name, req, created, mags, notes] = p.as_slice() else { return None };
+            (crate::util::uuid_ok(id) && !name.is_empty()).then(|| Temp {
+                id: id.to_string(),
+                name: name.to_string(),
+                req: Requirements::parse(req),
+                created_at: created.to_string(),
+                mags: mags.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect(),
+                notes: notes.to_string(),
+            })
+        })
+        .collect()
+}
+
+pub fn render(temps: &[Temp]) -> String {
+    let mut s = String::from("# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes\n");
+    for t in temps {
+        s.push_str(&format!("{} | {} | {} | {} | {} | {}\n", t.id, t.name, t.req.render(), t.created_at, t.mags.join(","), t.notes));
+    }
+    s
+}
+
+/// The local temps. Phase 1 kept client-created projects in `projects.local` (+
+/// `requirements.local`); those are read once into this file as temps with a mag (they were
+/// only written at ingest), so they stay locked.
+pub fn load(cc: &ClientConfig) -> Vec<Temp> {
+    if let Ok(text) = std::fs::read_to_string(path(cc)) {
+        return parse(&text);
+    }
+    let old = cc.dir.join("projects.local");
+    let Ok(text) = std::fs::read_to_string(&old) else { return Vec::new() };
+    let reqs = crate::client::parse_requirements(&std::fs::read_to_string(cc.dir.join("requirements.local")).unwrap_or_default());
+    let temps: Vec<Temp> = crate::client::parse_projects(&text)
+        .into_iter()
+        .map(|(id, name, _)| Temp {
+            req: reqs.get(&id).copied().unwrap_or_default(),
+            id,
+            name,
+            created_at: String::new(),
+            mags: vec!["(phase 1)".into()],
+            notes: String::new(),
+        })
+        .collect();
+    if save(cc, &temps).is_ok() {
+        let _ = std::fs::remove_file(old);
+        let _ = std::fs::remove_file(cc.dir.join("requirements.local"));
+    }
+    temps
+}
+
+pub fn save(cc: &ClientConfig, temps: &[Temp]) -> Result<()> {
+    atomic_write(&path(cc), render(temps).as_bytes())
+}
+
+/// Server projects plus local temps the server does not list. `online`: the server list
+/// is fresh, so local temps it now lists are dropped from the file.
+pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: bool) -> Vec<Known> {
+    let mut local = load(cc);
+    let before = local.len();
+    local.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
+    if online && local.len() != before {
+        let _ = save(cc, &local);
+    }
+    let mut all: Vec<Known> = server
+        .into_iter()
+        .map(|(id, name, kind)| Known { id, name, kind, lock: if kind == Kind::Real { Lock::Real } else { Lock::OnServer } })
+        .collect();
+    all.extend(local.into_iter().map(|t| Known {
+        id: t.id,
+        name: t.name,
+        kind: Kind::Temp,
+        lock: if t.mags.is_empty() { Lock::Free } else { Lock::Pending(t.mags.len()) },
+    }));
+    all
+}
+
+/// Name and requirements of a new or edited temp. `except`: the temp being edited.
+pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, except: Option<&str>) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        crate::bail!("a temp project needs a name");
+    }
+    check_card_field("project name", name)?;
+    check_card_field("project notes", notes)?;
+    if req.fps.is_none() {
+        crate::bail!("a temp project needs a frame rate (24, 25, 30, 50 or 60)");
+    }
+    if let Some(k) = known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase()) {
+        crate::bail!(
+            "the name {:?} is already used by {} on this client; pick another name (no merge by name: the producer merges projects on the server)",
+            name,
+            k.label()
+        );
+    }
+    Ok(name.to_string())
+}
+
+/// `n`: a new local temp (nothing on the server until a mag is uploaded).
+pub fn create(cc: &ClientConfig, known: &[Known], name: &str, req: Requirements, notes: &str) -> Result<Temp> {
+    let name = check(known, name, &req, notes, None)?;
+    let t = Temp {
+        id: crate::util::uuid_v4()?,
+        name,
+        req,
+        created_at: crate::time::iso_utc(crate::time::now_secs()),
+        mags: Vec::new(),
+        notes: notes.trim().to_string(),
+    };
+    let mut all = load(cc);
+    all.push(t.clone());
+    save(cc, &all)?;
+    Ok(t)
+}
+
+fn editable(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Vec<Temp>> {
+    let k = known.iter().find(|k| k.id == id).ok_or_else(|| Error(format!("project {id} is not known to this client")))?;
+    if let Some(why) = k.lock.why() {
+        crate::bail!("{} cannot be changed here: {why}", k.label());
+    }
+    let all = load(cc);
+    if !all.iter().any(|t| t.id == id && t.mags.is_empty()) {
+        crate::bail!("{} cannot be changed here: it is not a local temp project without mags", k.label());
+    }
+    Ok(all)
+}
+
+/// Edit a local temp that has no mags.
+pub fn edit(cc: &ClientConfig, known: &[Known], id: &str, name: &str, req: Requirements, notes: &str) -> Result<Temp> {
+    let mut all = editable(cc, known, id)?;
+    let name = check(known, name, &req, notes, Some(id))?;
+    let t = all.iter_mut().find(|t| t.id == id).expect("checked");
+    t.name = name;
+    t.req = req;
+    t.notes = notes.trim().to_string();
+    let out = t.clone();
+    save(cc, &all)?;
+    Ok(out)
+}
+
+/// Delete a local temp that has no mags (the caller has asked first).
+pub fn delete(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Temp> {
+    let mut all = editable(cc, known, id)?;
+    let i = all.iter().position(|t| t.id == id).expect("checked");
+    let t = all.remove(i);
+    save(cc, &all)?;
+    Ok(t)
+}
+
+pub fn get(cc: &ClientConfig, id: &str) -> Option<Temp> {
+    load(cc).into_iter().find(|t| t.id == id)
+}
+
+/// A new temp chosen by `ingest --project <new name>`: keep it (no mags yet).
+pub fn remember(cc: &ClientConfig, id: &str, name: &str, req: Requirements, notes: &str) -> Result<()> {
+    let mut all = load(cc);
+    if !all.iter().any(|t| t.id == id) {
+        all.push(Temp {
+            id: id.to_string(),
+            name: name.to_string(),
+            req,
+            created_at: crate::time::iso_utc(crate::time::now_secs()),
+            mags: Vec::new(),
+            notes: notes.to_string(),
+        });
+        save(cc, &all)?;
+    }
+    Ok(())
+}
+
+/// A mag was assigned to this temp here (it now exists in staging, on a set or on the
+/// server): the temp is locked from now on.
+pub fn mark_mag(cc: &ClientConfig, id: &str, folder: &str) -> Result<()> {
+    let mut all = load(cc);
+    let Some(t) = all.iter_mut().find(|t| t.id == id) else { return Ok(()) };
+    if !t.mags.iter().any(|m| m == folder) {
+        t.mags.push(folder.to_string());
+        save(cc, &all)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cc(tag: &str) -> ClientConfig {
+        let dir = std::env::temp_dir().join(format!("mv-temps-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        ClientConfig::for_tests(&dir)
+    }
+
+    fn fps(n: u32) -> Requirements {
+        Requirements { fps: Some(n), ..Default::default() }
+    }
+
+    #[test]
+    fn create_edit_delete_and_locks() {
+        let cc = cc("ced");
+        let server = vec![("cce28b9f-0000-4000-8000-000000000001".to_string(), "ACME".to_string(), Kind::Real)];
+        let known = merge(&cc, server.clone(), true);
+        assert!(create(&cc, &known, "acme ", fps(25), "").unwrap_err().0.contains("already used by ACME"), "names compare without case");
+        assert!(create(&cc, &known, "Night", Requirements::default(), "").unwrap_err().0.contains("frame rate"));
+        assert!(create(&cc, &known, "Bad | name", fps(25), "").is_err());
+        let t = create(&cc, &known, " Night ", fps(25), "B unit").unwrap();
+        assert_eq!((t.name.as_str(), t.notes.as_str()), ("Night", "B unit"));
+        let known = merge(&cc, server.clone(), true);
+        let k = known.iter().find(|k| k.id == t.id).unwrap();
+        assert_eq!((k.label(), &k.lock), ("Night (T)".to_string(), &Lock::Free));
+        assert!(create(&cc, &known, "NIGHT", fps(50), "").is_err(), "a local temp's name is in use too");
+        // Edit: own name is fine; FPS still required; another project's name is not.
+        let e = edit(&cc, &known, &t.id, "Night", fps(50), "").unwrap();
+        assert_eq!(e.req.fps, Some(50));
+        assert!(edit(&cc, &known, &t.id, "ACME", fps(50), "").is_err());
+        assert!(edit(&cc, &known, &server[0].0, "X", fps(25), "").unwrap_err().0.contains("Project manager"));
+        // A mag locks it.
+        mark_mag(&cc, &t.id, "20261202_aaaa").unwrap();
+        let known = merge(&cc, server.clone(), true);
+        assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::Pending(1));
+        assert!(edit(&cc, &known, &t.id, "Night2", fps(25), "").unwrap_err().0.contains("locked"));
+        assert!(delete(&cc, &known, &t.id).unwrap_err().0.contains("locked"));
+        // The server lists it: server-owned, dropped from the local file.
+        let mut s2 = server.clone();
+        s2.push((t.id.clone(), "Night".into(), Kind::Temp));
+        let known = merge(&cc, s2, true);
+        assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::OnServer);
+        assert!(load(&cc).is_empty());
+        // Delete a free one.
+        let known = merge(&cc, server.clone(), true);
+        let d = create(&cc, &known, "Day", fps(24), "").unwrap();
+        let known = merge(&cc, server, true);
+        delete(&cc, &known, &d.id).unwrap();
+        assert!(get(&cc, &d.id).is_none());
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn phase1_local_projects_become_locked_temps() {
+        let cc = cc("p1");
+        let id = "cce28b9f-0000-4000-8000-000000000002";
+        std::fs::write(cc.dir.join("projects.local"), format!("{id} | Old\n")).unwrap();
+        std::fs::write(cc.dir.join("requirements.local"), format!("{id} | res=SD\n")).unwrap();
+        let known = merge(&cc, Vec::new(), false);
+        assert_eq!(known[0].label(), "Old (T)");
+        assert!(matches!(known[0].lock, Lock::Pending(1)));
+        assert_eq!(get(&cc, id).unwrap().req.render(), "res=SD");
+        assert!(!cc.dir.join("projects.local").exists());
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn file_roundtrip() {
+        let t = Temp {
+            id: "cce28b9f-0000-4000-8000-000000000003".into(),
+            name: "A b".into(),
+            req: fps(30),
+            created_at: "2026-12-02T10:00:00Z".into(),
+            mags: vec!["x".into(), "y".into()],
+            notes: "n, with comma".into(),
+        };
+        assert_eq!(parse(&render(std::slice::from_ref(&t))), vec![t]);
+    }
+}

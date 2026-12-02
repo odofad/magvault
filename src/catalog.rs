@@ -12,6 +12,9 @@ pub struct MagRecord {
     pub project_uuid: String,
     pub project_name: String,
     pub project_status: String,
+    /// `temp` / `real` (empty on cards written before Phase 2). Written on the card, not a
+    /// compared key: a producer's assignment changes it and the server rewrites the card.
+    pub project_kind: String,
     pub shoot_date: String,
     pub camera_profile_id: Option<String>,
     pub file_format: String,
@@ -56,6 +59,9 @@ pub fn card_from_record(r: &MagRecord, camera_model: Option<&str>) -> MagCard {
     c.set("project_uuid", &r.project_uuid);
     c.set("project_name", &r.project_name);
     c.set("project_status", &r.project_status);
+    if !r.project_kind.is_empty() {
+        c.set("project_kind", &r.project_kind);
+    }
     c.set("shoot_date", &r.shoot_date);
     c.set("camera_profile_id", r.camera_profile_id.clone().unwrap_or_default());
     c.set("camera_model", camera_model.unwrap_or(""));
@@ -84,7 +90,7 @@ pub fn find_mag_id(db: &Db, key: &str) -> Result<Option<String>> {
 pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(m) = db.query_one(
         "SELECT m.id, m.folder, p.id, p.name, p.status, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
-                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status
+                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, p.kind
            FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.id = ?1",
         &[mag_id.into()],
     )?
@@ -102,6 +108,7 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         project_uuid: m[2].s(),
         project_name: m[3].s(),
         project_status: m[4].s(),
+        project_kind: m[16].s(),
         shoot_date: m[5].s(),
         camera_profile_id: m[6].text().map(str::to_string).filter(|s| !s.is_empty()),
         file_format: m[7].s(),
@@ -179,6 +186,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         project_uuid: get("project_uuid"),
         project_name: get("project_name"),
         project_status: get("project_status"),
+        project_kind: get("project_kind"),
         shoot_date: get("shoot_date"),
         camera_profile_id: card
             .get("camera_profile_id")

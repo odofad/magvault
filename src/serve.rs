@@ -7,8 +7,9 @@
 //! For each request: the uploaded folder must be exactly the files listed in its
 //! `magcard.txt` manifest (plus `magcard.txt` and `ascmhl/`), every file must match its
 //! stored SHA-256, the camera values must exist in the server's camera profile, the
-//! project must be open (or new). Then the same database transaction as a server ingest
-//! (mag, clips, files, queued 320p job) and an atomic rename into `mags/` (the spool is on
+//! project must be open (or unknown: a new temp project). Then the same database transaction
+//! as a server ingest (mag, clips, files; a queued 320p job only for a real project) and an
+//! atomic rename into `mags/` (the spool is on
 //! the mags dataset). The result (`committed` or `error: …`) is written where the client's
 //! gate can read it but the client cannot write it.
 
@@ -215,15 +216,16 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     Ok(())
 }
 
-/// Open projects for clients: `uuid | name` per line.
+/// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md
+/// "Producer key": the list includes open temps, marked as temp).
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
     let rows = db.query(
-        "SELECT id, name FROM projects WHERE status = 'open' ORDER BY name, created_at",
+        "SELECT id, name, kind FROM projects WHERE status = 'open' ORDER BY name, created_at",
         &[],
     )?;
     let text: String = rows
         .iter()
-        .map(|r| format!("{} | {}\n", r[0].s(), r[1].s()))
+        .map(|r| format!("{} | {} | {}\n", r[0].s(), r[1].s(), r[2].s()))
         .collect();
     let path = results.join("projects.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
@@ -391,8 +393,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
             crate::bail!("{what} {v:?} is not offered by the server's camera profile {cam_id}");
         }
     }
-    let new_req = card.get("project_requirements").map(crate::cardinfo::Requirements::parse).unwrap_or_default();
-    let project = project_for_upload(db, &rec.project_uuid, &rec.project_name, new_req)?;
+    let project = project_for_upload(db, &card, &rec.project_uuid, &rec.project_name)?;
     let proxy = ingest::proxy_profile_id(cfg)?;
 
     let probe = probe::probe_mag(dir)?;
@@ -414,16 +415,19 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     }
     debug_assert_eq!(expected_of(&entries).len(), rec.manifest.len());
     let mut rec = rec;
-    if rec.project_uuid != project.id() || rec.project_name != project.name() {
-        // The server's project wins: rewrite the uploaded magcard before it moves into mags/
-        // (magcard.txt is an MHL ignore pattern, so the ASC MHL history stays valid).
+    let kind = project.kind().as_str();
+    if rec.project_name != project.name() || rec.project_kind != kind {
+        // The server's values win (same UUID; e.g. a temp the producer already renamed, or a
+        // card from before Phase 2 without `project_kind`): rewrite the uploaded magcard
+        // before it moves into mags/ (magcard.txt is an MHL ignore pattern, so the ASC MHL
+        // history stays valid).
         let mut card = card;
-        card.set("project_uuid", project.id());
         card.set("project_name", project.name());
+        card.set("project_kind", kind);
         atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
     }
-    rec.project_uuid = project.id().to_string();
     rec.project_name = project.name().to_string();
+    rec.project_kind = kind.to_string();
     // The server's own requirements check (authoritative; the client showed the warning).
     let req = ingest::project_requirements(db, &project)?;
     let check = req.check(&crate::cardinfo::summarize(&probe));
@@ -449,53 +453,26 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     ))
 }
 
-/// The project named in a client's magcard: the existing project with that UUID (must be
-/// open); else, when the UUID is unknown, the one open project with the same name (a client
-/// that was offline created its own UUID; the server's project wins); else a new project with
-/// the client's UUID and name. Two or more open projects with that name are refused.
-pub fn project_for_upload(db: &Db, uuid: &str, name: &str, req: crate::cardinfo::Requirements) -> Result<ProjectChoice> {
-    match db.query_one(
-        "SELECT id, name, status FROM projects WHERE id = ?1",
-        &[uuid.into()],
-    )? {
+/// The project named in a client's magcard (PLAN.md "Temp project names"): the project
+/// with that UUID (must be open, real or temp); else a new temp project with the client's
+/// UUID, name, requirements and notes. Never another project because the name matches
+/// (no auto-merge): two clients may each upload a temp with the same name, and the
+/// producer merges them in the Project manager.
+pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Result<ProjectChoice> {
+    match db.query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[uuid.into()])? {
         Some(r) if r[2].s() == "open" => Ok(ProjectChoice::Existing {
             id: r[0].s(),
             name: r[1].s(),
             status: "open".into(),
+            kind: ingest::Kind::parse(&r[3].s()).unwrap_or(ingest::Kind::Temp),
         }),
-        Some(r) => Err(Error(format!(
-            "project {} is closed; closed projects do not receive new mags",
-            r[1].s()
-        ))),
-        None => {
-            // Same rule as a server ingest with --project (Phase 0): one open project with the
-            // name is reused; a name that only matches closed projects, or several open ones,
-            // is refused.
-            let rows = db.query(
-                "SELECT id, name, status FROM projects WHERE name = ?1",
-                &[name.into()],
-            )?;
-            let open: Vec<_> = rows.iter().filter(|r| r[2].s() == "open").collect();
-            match (open.as_slice(), rows.len()) {
-                ([], 0) => Ok(ProjectChoice::New {
-                    id: uuid.into(),
-                    name: name.into(),
-                    req,
-                }),
-                ([], _) => Err(Error(format!(
-                    "project {name:?} is closed; closed projects do not receive new mags"
-                ))),
-                ([r], _) => Ok(ProjectChoice::Existing {
-                    id: r[0].s(),
-                    name: r[1].s(),
-                    status: "open".into(),
-                }),
-                (o, _) => Err(Error(format!(
-                    "{} open projects are named {name:?}; the server cannot choose one",
-                    o.len()
-                ))),
-            }
-        }
+        Some(r) => Err(Error(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+        None => Ok(ProjectChoice::New {
+            id: uuid.into(),
+            name: name.into(),
+            req: card.get("project_requirements").map(crate::cardinfo::Requirements::parse).unwrap_or_default(),
+            notes: card.get("project_notes").unwrap_or("").to_string(),
+        }),
     }
 }
 

@@ -68,18 +68,54 @@ pub struct Args {
     pub force: bool,
 }
 
+/// PLAN.md "Phase 2 schema": a temp project comes from ingest `n` (or a client's upload)
+/// and is never encoded; a real project is created in the Project manager.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Temp,
+    Real,
+}
+
+impl Kind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Temp => "temp",
+            Kind::Real => "real",
+        }
+    }
+    /// `temp` / `real`; anything else (an older server or card) is read as given by `default`.
+    pub fn parse(s: &str) -> Option<Kind> {
+        match s.trim() {
+            "temp" => Some(Kind::Temp),
+            "real" => Some(Kind::Real),
+            _ => None,
+        }
+    }
+    /// The name suffix shown everywhere a project is listed (PLAN.md: temp shows `(T)`).
+    pub fn suffix(self) -> &'static str {
+        match self {
+            Kind::Temp => " (T)",
+            Kind::Real => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum ProjectChoice {
     Existing {
         id: String,
         name: String,
         status: String,
+        kind: Kind,
     },
+    /// A temp project the server does not have yet: created with this mag (server ingest),
+    /// or on commit of the client's upload (from the magcard's project keys).
     New {
         id: String,
         name: String,
-        /// Fixed requirements chosen at creation (empty = none).
+        /// Requirements chosen at creation (FPS required).
         req: Requirements,
+        notes: String,
     },
 }
 
@@ -100,15 +136,22 @@ impl ProjectChoice {
             ProjectChoice::New { .. } => "open",
         }
     }
+    pub fn kind(&self) -> Kind {
+        match self {
+            ProjectChoice::Existing { kind, .. } => *kind,
+            ProjectChoice::New { .. } => Kind::Temp,
+        }
+    }
     pub fn summary_line(&self) -> String {
         match self {
-            ProjectChoice::Existing { name, id, .. } => format!("{name} [{id}]"),
-            ProjectChoice::New { name, req, .. } if !req.is_empty() => {
-                format!("{name}  (NEW project, UUID assigned on commit; requires {})", req.display())
+            ProjectChoice::Existing { name, id, kind: Kind::Real, .. } => format!("{name} [{id}]"),
+            ProjectChoice::Existing { name, id, kind: Kind::Temp, .. } => {
+                format!("{name} (T) [{id}]  temp project: not encoded until a producer assigns it")
             }
-            ProjectChoice::New { name, .. } => {
-                format!("{name}  (NEW project, UUID assigned on commit)")
-            }
+            ProjectChoice::New { name, req, .. } => format!(
+                "{name} (T)  NEW temp project (requires {}); not encoded until a producer assigns it",
+                req.display()
+            ),
         }
     }
 }
@@ -141,9 +184,11 @@ pub struct Details {
 pub struct CardExtras {
     /// `camera_model_hint`
     pub model_hint: Option<String>,
-    /// `project_requirements`: a new project's requirements, so the server creates the
-    /// project with them.
+    /// `project_requirements`: a new temp project's requirements, so the server creates
+    /// the project with them.
     pub project_requirements: Option<String>,
+    /// `project_notes`: a new temp project's notes (same reason).
+    pub project_notes: Option<String>,
     /// `requirements_warning`: what did not meet the project's requirements at ingest.
     pub requirements_warning: Option<String>,
     /// `mixed_cameras`: the operator accepted a card with clips of several cameras.
@@ -158,6 +203,10 @@ impl CardExtras {
             model_hint: d.model_hint.clone(),
             project_requirements: match project {
                 ProjectChoice::New { req, .. } if !req.is_empty() => Some(req.render()),
+                _ => None,
+            },
+            project_notes: match project {
+                ProjectChoice::New { notes, .. } if !notes.is_empty() => Some(notes.clone()),
                 _ => None,
             },
             requirements_warning: (!check.ok()).then(|| check.line().replace('|', "/")),
@@ -184,6 +233,8 @@ pub struct Outcome {
     pub files: usize,
     pub clips: usize,
     pub bytes: u64,
+    /// A 320p job was queued (real project with clips).
+    pub proxy_queued: bool,
 }
 
 // ---- building blocks -----------------------------------------------------------------
@@ -554,6 +605,7 @@ pub fn build_record(
         project_uuid: project.id().into(),
         project_name: project.name().into(),
         project_status: project.status().into(),
+        project_kind: project.kind().as_str().into(),
         shoot_date: d.shoot_date.clone(),
         camera_profile_id: Some(d.cam.id.clone()),
         file_format: d.file_format.clone(),
@@ -810,6 +862,7 @@ pub fn write_cards(
         ("camera_model_hint", &extras.model_hint),
         ("mixed_cameras", &extras.mixed_cameras),
         ("project_requirements", &extras.project_requirements),
+        ("project_notes", &extras.project_notes),
         ("requirements_warning", &extras.requirements_warning),
         ("reingest_of", &extras.reingest_of),
     ] {
@@ -833,8 +886,9 @@ pub fn write_cards(
     Ok(())
 }
 
-/// One database transaction for a new mag: project (if new), mag, clips, files, queued 320p
-/// job. `staging` is renamed to `final_dir` inside the transaction; the transaction is
+/// One database transaction for a new mag: project (if new: a temp project), mag, clips,
+/// files, and a queued 320p job when the project is real (PLAN.md "Phase 2 decisions": temp
+/// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
 /// committed only after the rename succeeded, and the rename is undone if the commit fails.
 #[allow(clippy::too_many_arguments)]
 pub fn commit_db(
@@ -852,11 +906,28 @@ pub fn commit_db(
     let res = (|| -> Result<()> {
         let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
-        if let ProjectChoice::New { id, name, req } = project {
+        if let ProjectChoice::New { id, name, req, notes } = project {
             let r = req.render();
             db.execute(
-                "INSERT INTO projects(id, name, status, created_at, updated_at, seq, requirements) VALUES (?1, ?2, 'open', ?3, ?3, ?4, ?5)",
-                &[id.into(), name.into(), now_iso.into(), seq.into(), Value::from(Some(r.as_str()).filter(|r| !r.is_empty()))],
+                "INSERT INTO projects(id, name, status, kind, created_at, updated_at, seq, requirements, notes)
+                 VALUES (?1, ?2, 'open', 'temp', ?3, ?3, ?4, ?5, ?6)",
+                &[
+                    id.into(),
+                    name.into(),
+                    now_iso.into(),
+                    seq.into(),
+                    Value::from(Some(r.as_str()).filter(|r| !r.is_empty())),
+                    Value::from(Some(notes.as_str()).filter(|n| !n.is_empty())),
+                ],
+            )?;
+            db.execute(
+                "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, ?2, ?3, 'INFO', ?4)",
+                &[
+                    id.into(),
+                    rec.mag_uuid.as_str().into(),
+                    now_iso.into(),
+                    format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by).into(),
+                ],
             )?;
         }
         db.execute(
@@ -882,7 +953,7 @@ pub fn commit_db(
                 seq.into(),
             ],
         )?;
-        let queue_proxy = !clips.is_empty();
+        let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
         let mut clip_ids = Vec::with_capacity(clips.len());
         for c in clips {
             let f = &entries[c.file];
@@ -1006,10 +1077,10 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     let req = project_requirements(&db, &project)?;
     let (summary, check) = check_requirements(&req, &probe);
     let mut extra = requirement_lines(&req, &summary, &check);
-    extra.push(format!(
-        "proxy       320p job queued with profile {} (not encoded in Phase 0)",
-        proxy_profile.id
-    ));
+    extra.push(match project.kind() {
+        Kind::Real => format!("proxy       320p job queued with profile {}", proxy_profile.id),
+        Kind::Temp => "proxy       none: temp project, encoded once a producer assigns it to a real project".to_string(),
+    });
     extra.push(format!(
         "destination {}/{}_<new uuid>/",
         cfg.paths.mags.display(),
@@ -1101,6 +1172,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
                 files: probe.files.len(),
                 clips: media_count,
                 bytes: probe.total_bytes,
+                proxy_queued: media_count > 0 && project.kind() == Kind::Real,
             })
         }
         Err(e) => {
@@ -1272,45 +1344,36 @@ fn choose_camera<'a>(
     }
 }
 
-/// Server: pick an open project from the database by `--project-id` or `--project`.
+/// Server: pick an open project from the database by `--project-id` or `--project`
+/// (PLAN.md "Producer key": open real project, then a known temp project, then a new temp
+/// project, which needs `--require-fps`; ingest never creates a real project).
 pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
     if let Some(id) = &a.project_id {
         let row = db
-            .query_one(
-                "SELECT id, name, status FROM projects WHERE id = ?1",
-                &[id.as_str().into()],
-            )?
+            .query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[id.as_str().into()])?
             .ok_or_else(|| Error(format!("project {id} not found")))?;
         if row[2].s() != "open" {
-            crate::bail!(
-                "project {} [{id}] is closed; closed projects do not receive new mags",
-                row[1].s()
-            );
+            crate::bail!("project {} [{id}] is closed; closed projects do not receive new mags", row[1].s());
         }
         if let Some(name) = &a.project {
             if &row[1].s() != name {
-                crate::bail!(
-                    "--project {name:?} does not match the name of project {id} ({:?})",
-                    row[1].s()
-                );
+                crate::bail!("--project {name:?} does not match the name of project {id} ({:?})", row[1].s());
             }
         }
         let p = ProjectChoice::Existing {
             id: row[0].s(),
             name: row[1].s(),
             status: row[2].s(),
+            kind: Kind::parse(&row[3].s()).unwrap_or(Kind::Temp),
         };
         let current = project_requirements(db, &p)?;
         return with_requirements(p, a, &current);
     }
     let name = project_name_arg(a)?;
-    let rows = db.query(
-        "SELECT id, name, status FROM projects WHERE name = ?1 ORDER BY created_at",
-        &[name.as_str().into()],
-    )?;
-    let rows: Vec<(String, String, String)> = rows
+    let rows: Vec<Known> = db
+        .query("SELECT id, name, status, kind FROM projects WHERE name = ?1 ORDER BY created_at", &[name.as_str().into()])?
         .into_iter()
-        .map(|r| (r[0].s(), r[1].s(), r[2].s()))
+        .map(|r| Known { id: r[0].s(), name: r[1].s(), open: r[2].s() == "open", kind: Kind::parse(&r[3].s()).unwrap_or(Kind::Temp) })
         .collect();
     let p = pick_project(&name, &rows)?;
     let current = project_requirements(db, &p)?;
@@ -1328,11 +1391,17 @@ pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> 
     }
 }
 
-/// `--require-*` flags: they set a new project's requirements. An existing project keeps
-/// its own (set at creation); different flags are refused rather than ignored.
+pub const FPS_NEEDED: &str = "a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)";
+
+/// `--require-*` flags: they set a new temp project's requirements (FPS required). An
+/// existing project keeps its own; different flags are refused rather than ignored.
 pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> Result<ProjectChoice> {
     match (p, &a.requirements) {
-        (ProjectChoice::New { id, name, .. }, Some(r)) => Ok(ProjectChoice::New { id, name, req: *r }),
+        (ProjectChoice::New { id, name, notes, .. }, Some(r)) if r.fps.is_some() => {
+            Ok(ProjectChoice::New { id, name, req: *r, notes })
+        }
+        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error(FPS_NEEDED.into())),
+        (ProjectChoice::New { .. }, Some(_)) => Err(Error(FPS_NEEDED.into())),
         (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error(format!(
             "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
             p.name(),
@@ -1350,26 +1419,46 @@ pub fn project_name_arg(a: &Args) -> Result<String> {
         .map(str::trim)
         .filter(|n| !n.is_empty())
     else {
-        crate::bail!("choose a project: --project <name> (an open project, or a new one) or --project-id <uuid>");
+        crate::bail!("choose a project: --project <name> (an open project, or a new temp project) or --project-id <uuid>");
     };
     check_card_field("project name", name)?;
     Ok(name.to_string())
 }
 
-/// From all projects with this name (id, name, status): reuse the single open one, create a
-/// new one if none exists, refuse if only closed ones or several open ones match.
-pub fn pick_project(name: &str, rows: &[(String, String, String)]) -> Result<ProjectChoice> {
-    let open: Vec<_> = rows.iter().filter(|r| r.2 == "open").collect();
-    match open.as_slice() {
-        [one] => Ok(ProjectChoice::Existing { id: one.0.clone(), name: one.1.clone(), status: "open".into() }),
-        [] if rows.is_empty() => Ok(ProjectChoice::New { id: util::uuid_v4()?, name: name.to_string(), req: Requirements::default() }),
-        [] => Err(Error(format!(
-            "project {name:?} exists but is closed; closed projects are hidden from ingest. Use another name or reopen it first."
-        ))),
-        many => Err(Error(format!(
-            "{} open projects are named {name:?}; pick one with --project-id ({})",
-            many.len(),
-            many.iter().map(|r| r.0.clone()).collect::<Vec<_>>().join(", ")
-        ))),
+/// A project known by name (from the database, or the client's list).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Known {
+    pub id: String,
+    pub name: String,
+    pub open: bool,
+    pub kind: Kind,
+}
+
+/// From all projects with this name: the one open real project; else the one open temp
+/// project; else a new temp project (its requirements come from the flags). Several open
+/// projects of the same kind need `--project-id`; a name used only by closed projects is
+/// refused. Never a name match across to another project: the name picks among projects
+/// with exactly this name (PLAN.md "Temp project names": no auto-merge).
+pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
+    for kind in [Kind::Real, Kind::Temp] {
+        let open: Vec<&Known> = rows.iter().filter(|r| r.open && r.kind == kind).collect();
+        match open.as_slice() {
+            [] => continue,
+            [one] => {
+                return Ok(ProjectChoice::Existing { id: one.id.clone(), name: one.name.clone(), status: "open".into(), kind })
+            }
+            many => {
+                return Err(Error(format!(
+                    "{} open {} projects are named {name:?}; pick one with --project-id ({})",
+                    many.len(),
+                    kind.as_str(),
+                    many.iter().map(|r| r.id.clone()).collect::<Vec<_>>().join(", ")
+                )))
+            }
+        }
     }
+    if !rows.is_empty() {
+        crate::bail!("project {name:?} exists but is closed; closed projects are hidden from ingest. Use another name or reopen it first.");
+    }
+    Ok(ProjectChoice::New { id: util::uuid_v4()?, name: name.to_string(), req: Requirements::default(), notes: String::new() })
 }

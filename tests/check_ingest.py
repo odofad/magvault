@@ -76,7 +76,7 @@ assert h["format"] == "magvault-magcard/1"
 assert h["mag_uuid"] == mag_uuid and h["mag_folder"] == folder
 assert h["camera_profile_id"] == "sony-a7siii" and h["camera_model"] == "Sony A7S III"
 assert (h["file_format"], h["gamma"], h["gamut"]) == ("ProRes RAW", "S-Log3", "S-Gamut3.Cine")
-assert h["project_name"] == "ACME_Campaign_2025" and h["project_status"] == "open"
+assert h["project_name"] == "ACME_Campaign_2025" and h["project_status"] == "open" and h["project_kind"] == "real"
 assert h["notes"] == "Second unit, stage left"
 assert h["shoot_date"] == f"{folder[0:4]}-{folder[4:6]}-{folder[6:8]}"
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", h["ingested_at"])
@@ -131,9 +131,10 @@ ok("ASC MHL: spec file name, C4 per file (independently recomputed), chain file 
 # ---- database -----------------------------------------------------------------------
 db = sqlite3.connect(os.path.join(data, "db", "magvault.sqlite"))
 db.row_factory = sqlite3.Row
-assert db.execute("pragma journal_mode").fetchone()[0] == "wal"
+assert db.execute("pragma journal_mode").fetchone()[0] == "delete"  # rollback journal (producer reads it)
 p = db.execute("select * from projects").fetchall()
 assert len(p) == 1 and p[0]["name"] == "ACME_Campaign_2025" and p[0]["status"] == "open" and p[0]["id"] == h["project_uuid"]
+assert p[0]["kind"] == "real"
 mrow = db.execute("select * from mags where id = ?", (mag_uuid,)).fetchone()
 assert mrow["folder"] == folder and mrow["status"] == "online" and mrow["project_id"] == p[0]["id"]
 assert mrow["camera_profile_id"] == "sony-a7siii" and mrow["gamma"] == "S-Log3"

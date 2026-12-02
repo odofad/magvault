@@ -11,7 +11,7 @@
 //!   commit <folder>    ask the server to verify and commit an uploaded mag
 //!   status <folder>    queued | verifying | committed | error: … | unknown, then the
 //!                      committer line (see ping)
-//!   projects           open projects as `uuid | name` lines
+//!   projects           open projects as `uuid | name | kind` lines (kind real / temp)
 //!   requirements       requirements of open projects as `uuid | fps=25 res=HD` lines
 //!   cameras            the server's camera profiles as `id | formats | gammas | gamuts`
 //!                      lines (the client checks a mag against them before uploading)

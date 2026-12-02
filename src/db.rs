@@ -297,11 +297,26 @@ fn first_line(s: &str) -> &str {
     s.trim().lines().next().unwrap_or("")
 }
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
-/// Create tables if missing. Safe to run on every start.
+/// Run `f` in one transaction (rolled back on error).
+fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
+    db.begin()?;
+    match f() {
+        Ok(()) => db.commit(),
+        Err(e) => {
+            db.rollback();
+            Err(e)
+        }
+    }
+}
+
+/// Create tables if missing and upgrade older schemas. Safe to run on every start.
+///
+/// The database is in rollback-journal mode (PLAN.md "Producer key": `magvault-producer`
+/// opens it read-only, which WAL does not allow without write access to the folder).
 pub fn ensure_schema(db: &Db) -> Result<()> {
-    db.exec("PRAGMA journal_mode = WAL;")?;
+    db.exec("PRAGMA journal_mode = DELETE;")?;
     db.exec(SCHEMA)?;
     db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?1)", &[SCHEMA_VERSION.to_string().into()])?;
     db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('catalog_seq', '0')", &[])?;
@@ -312,18 +327,23 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
     if v == 1 {
         // 1 → 2: project requirements and the project log (PLAN.md "Project requirements
         // warning"). project_log comes from SCHEMA above.
-        db.begin()?;
-        let r = db
-            .exec("ALTER TABLE projects ADD COLUMN requirements TEXT;")
-            .and_then(|_| db.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'", &[]).map(|_| ()));
-        match r {
-            Ok(()) => db.commit()?,
-            Err(e) => {
-                db.rollback();
-                return Err(e);
-            }
-        }
+        migrate(db, || db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT; UPDATE meta SET value = '2' WHERE key = 'schema_version';"))?;
         v = 2;
+    }
+    if v == 2 {
+        // 2 → 3 (PLAN.md "Phase 2 schema"): project kind (temp / real) and the producer's
+        // approval. Every project that exists now migrates as real; new ones are temp unless
+        // created in the Project manager.
+        migrate(db, || {
+            db.exec(
+                "ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real'));
+                 ALTER TABLE projects ADD COLUMN approved_at TEXT;
+                 ALTER TABLE projects ADD COLUMN approved_by TEXT;
+                 UPDATE projects SET kind = 'real';
+                 UPDATE meta SET value = '3' WHERE key = 'schema_version';",
+            )
+        })?;
+        v = 3;
     }
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
@@ -346,7 +366,13 @@ CREATE TABLE IF NOT EXISTS projects (
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL,
   seq             INTEGER NOT NULL DEFAULT 0,
-  requirements    TEXT
+  -- `fps=25 res=HD gop=intra`; FPS required for projects created from Phase 2 on.
+  requirements    TEXT,
+  -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
+  -- real: created in the Project manager. Projects from schema 2 migrate as real.
+  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
+  approved_at     TEXT,
+  approved_by     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS project_log (
@@ -604,7 +630,38 @@ mod tests {
         ensure_schema(&db).unwrap();
         db.execute("UPDATE projects SET requirements = 'res=HD' WHERE id = 'p1'", &[]).unwrap();
         db.execute("INSERT INTO project_log(project_id, at, level, message) VALUES ('p1','t','WARN','x')", &[]).unwrap();
-        assert_eq!(db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(), "2");
+        assert_eq!(db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(), "3");
+        assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='p1'", &[]).unwrap().unwrap()[0].s(), "real");
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn schema_2_projects_migrate_as_real() {
+        let dir = std::env::temp_dir().join(format!("mv-db-up3-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.sqlite");
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).unwrap();
+        db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                 CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, season_or_year TEXT, notes TEXT,
+                   status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                   seq INTEGER NOT NULL DEFAULT 0, requirements TEXT);
+                 INSERT INTO meta VALUES ('schema_version','2');
+                 INSERT INTO projects(id,name,status,created_at,updated_at,requirements) VALUES ('a','Old','open','t','t','res=HD');
+                 INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('b','Closed','closed','t','t');").unwrap();
+        ensure_schema(&db).unwrap();
+        ensure_schema(&db).unwrap(); // idempotent at 3
+        let rows = db.query("SELECT id, kind, approved_at, requirements FROM projects ORDER BY id", &[]).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| r[1].s() == "real" && r[2] == Value::Null));
+        assert_eq!(rows[0][3].s(), "res=HD", "requirements unchanged; FPS only required for new projects");
+        // New rows default to temp; kind is checked.
+        db.execute("INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('c','New','open','t','t')", &[]).unwrap();
+        assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='c'", &[]).unwrap().unwrap()[0].s(), "temp");
+        assert!(db.execute("UPDATE projects SET kind='other' WHERE id='c'", &[]).is_err());
+        let mode = db.query_one("PRAGMA journal_mode", &[]).unwrap().unwrap()[0].s();
+        assert_eq!(mode, "delete", "rollback journal (producer opens it read-only)");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
     }

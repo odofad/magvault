@@ -136,6 +136,25 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                     log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
                     client::queue_issue(Level::Warn, &format!("sudo cancelled: {what}"));
                 }
+                Action::SaveTemp { id, name, req, notes } => {
+                    app.popup = None;
+                    let r = match &id {
+                        None => crate::temps::create(cc, &app.snap.projects, &name, req, &notes),
+                        Some(id) => crate::temps::edit(cc, &app.snap.projects, id, &name, req, &notes),
+                    };
+                    if let Ok(t) = &r {
+                        let what = if id.is_some() { "edited" } else { "created" };
+                        log.info("project", &format!("temp project {} {what} (requires {})", t.name, t.req.display()));
+                    }
+                    app.temp_saved(r.map_err(|e| e.0), id.is_some());
+                }
+                Action::DeleteTemp { id } => {
+                    let r = crate::temps::delete(cc, &app.snap.projects, &id);
+                    if let Ok(t) = &r {
+                        log.info("project", &format!("temp project {} deleted", t.name));
+                    }
+                    app.temp_deleted(r.map_err(|e| e.0));
+                }
                 Action::Pull(args) => {
                     let src = args.base.source.clone();
                     let label = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

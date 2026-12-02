@@ -16,6 +16,7 @@ use crate::client_ingest::{ClientArgs, Via};
 use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
+use crate::temps::{Known, Lock};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
@@ -113,7 +114,6 @@ pub const FIELDS: [Field; 7] =
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
     ManualPath,
-    NewProject,
     ShootDate,
     Notes,
     SetLabel,
@@ -152,18 +152,39 @@ pub enum Popup {
     Help(Screen),
     /// l: the whole ingest log.
     Log,
-    /// Requirements of a new project (fixed lists): row 0 frame rate, 1 resolution, 2 GOP.
-    Requirements { name: String, row: usize, req: Requirements },
+    /// `n` / `e`: the temp project screen (name, FPS, resolution, GOP, notes).
+    ProjectForm(ProjectForm),
+    /// Delete a local temp project: asked first (PLAN.md "Offline temp project").
+    DeleteTemp { id: String, label: String },
     /// The card's clips name more than one camera: pull only after a deliberate yes.
     Mixed { args: Box<ClientArgs>, models: Vec<String> },
     /// The card is already dumped (or its files match a mag): pull again only after a yes.
     Redump { args: Box<ClientArgs>, text: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ProjectSel {
-    Existing { id: String, name: String },
-    New { name: String, req: Requirements },
+/// The temp project screen. Rows: 0 name, 1 frame rate, 2 resolution, 3 GOP, 4 notes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectForm {
+    /// None: a new temp project; Some(id): edit that local temp.
+    pub edit: Option<String>,
+    pub name: String,
+    pub req: Requirements,
+    pub notes: String,
+    pub row: usize,
+    /// Why Enter did not save (shown in the form).
+    pub error: Option<String>,
+}
+
+pub const FORM_ROWS: usize = 5;
+
+impl ProjectForm {
+    pub fn new() -> ProjectForm {
+        ProjectForm { edit: None, name: String::new(), req: Requirements::default(), notes: String::new(), row: 0, error: None }
+    }
+    /// Rows 0 and 4 take typed text.
+    pub fn text_row(&self) -> bool {
+        self.row == 0 || self.row == 4
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +209,10 @@ pub enum Action {
     Cancel,
     /// The operator cancelled a sudo prompt (logged; reported to the server log).
     SudoCancelled(String),
+    /// Save the temp project screen: create (`id` None) or edit a local temp.
+    SaveTemp { id: Option<String>, name: String, req: Requirements, notes: String },
+    /// Delete a local temp (the operator said yes).
+    DeleteTemp { id: String },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -221,7 +246,7 @@ pub struct App {
     pub preview: Option<Result<Preview, String>>,
     pub probing: bool,
     pub project_sel: usize,
-    pub project: Option<ProjectSel>,
+    pub project: Option<Known>,
     pub details: DetailsState,
     pub detail_sel: usize,
     pub target_sel: usize,
@@ -344,6 +369,11 @@ impl App {
                 self.use_set = None;
             }
         }
+        // The chosen project with its current state (a local temp the server now lists is
+        // server-owned); a project that is no longer open is unchosen.
+        if let Some(p) = &self.project {
+            self.project = self.snap.projects.iter().find(|k| k.id == p.id).cloned();
+        }
         self.card_sel = self.card_sel.min(self.snap.cards.len());
         self.target_sel = self.target_sel.min(self.targets().len().saturating_sub(1));
         self.dash_sel = self.dash_sel.min(MENU.len() - 1);
@@ -429,18 +459,69 @@ impl App {
         v
     }
 
-    pub fn projects(&self) -> Vec<ProjectSel> {
-        let mut v: Vec<ProjectSel> = Vec::new();
-        if let Some(p @ ProjectSel::New { .. }) = &self.project {
-            v.push(p.clone());
-        }
-        v.extend(
-            self.snap
-                .projects
-                .iter()
-                .map(|(id, name)| ProjectSel::Existing { id: id.clone(), name: name.clone() }),
-        );
+    /// Projects in the dropdown: open real projects, then temps (server and local).
+    pub fn projects(&self) -> Vec<Known> {
+        let mut v = self.snap.projects.clone();
+        v.sort_by_key(|k| k.kind != ingest::Kind::Real);
         v
+    }
+
+    /// `e`: edit a local temp project (only while it has no mags).
+    fn edit_project(&mut self, k: Option<Known>) {
+        let Some(k) = k else {
+            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
+            return;
+        };
+        if let Some(why) = k.lock.why() {
+            self.popup = Some(Popup::Message(vec![format!("{} cannot be edited here:", k.label()), format!("  {why}")]));
+            return;
+        }
+        let notes = self.snap.temp_notes.get(&k.id).cloned().unwrap_or_default();
+        let req = self.snap.requirements.get(&k.id).copied().unwrap_or_default();
+        self.popup = Some(Popup::ProjectForm(ProjectForm { edit: Some(k.id.clone()), name: k.name, req, notes, row: 0, error: None }));
+    }
+
+    /// Delete key: delete a local temp project (asks first).
+    fn delete_project(&mut self, k: Option<Known>) {
+        let Some(k) = k else {
+            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
+            return;
+        };
+        match k.lock.why() {
+            Some(why) => self.popup = Some(Popup::Message(vec![format!("{} cannot be deleted here:", k.label()), format!("  {why}")])),
+            None => self.popup = Some(Popup::DeleteTemp { id: k.id.clone(), label: k.label() }),
+        }
+    }
+
+    /// The temp project was saved (created or edited): choose it.
+    pub fn temp_saved(&mut self, r: Result<crate::temps::Temp, String>, edited: bool) {
+        match r {
+            Err(e) => self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")])),
+            Ok(t) => {
+                let k = Known { id: t.id.clone(), name: t.name.clone(), kind: ingest::Kind::Temp, lock: Lock::Free };
+                self.snap.projects.retain(|p| p.id != t.id);
+                self.snap.projects.push(k.clone());
+                self.snap.requirements.insert(t.id.clone(), t.req);
+                self.snap.temp_notes.insert(t.id.clone(), t.notes.clone());
+                let what = if edited { "edited" } else { "new temp" };
+                self.log(format!("{what:<15} {} · requires {}", k.label(), t.req.display()));
+                self.project = Some(k);
+            }
+        }
+    }
+
+    /// The local temp was deleted.
+    pub fn temp_deleted(&mut self, r: Result<crate::temps::Temp, String>) {
+        match r {
+            Err(e) => self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")])),
+            Ok(t) => {
+                self.snap.projects.retain(|p| p.id != t.id);
+                if self.project.as_ref().is_some_and(|p| p.id == t.id) {
+                    self.project = None;
+                }
+                self.log(format!("deleted         {} (T)", t.name));
+            }
+        }
     }
 
     /// "already dumped" text when the chosen card was dumped here, or its files match a mag.
@@ -471,8 +552,7 @@ impl App {
     /// Requirements of the chosen project (empty: none or no project).
     pub fn requirements(&self) -> Requirements {
         match &self.project {
-            Some(ProjectSel::New { req, .. }) => *req,
-            Some(ProjectSel::Existing { id, .. }) => self.snap.requirements.get(id).copied().unwrap_or_default(),
+            Some(k) => self.snap.requirements.get(&k.id).copied().unwrap_or_default(),
             None => Requirements::default(),
         }
     }
@@ -541,10 +621,9 @@ impl App {
             return Err(missing);
         }
         let (via, mirror_set) = self.route().map_err(|e| vec![e])?;
-        let (project, project_id, requirements) = match self.project.clone().expect("checked") {
-            ProjectSel::Existing { id, .. } => (None, Some(id), None),
-            ProjectSel::New { name, req } => (Some(name), None, (!req.is_empty()).then_some(req)),
-        };
+        // Every project here has a UUID (a local temp is created at `n`); the client sends a
+        // local temp as new so the server creates it from the magcard.
+        let (project, project_id, requirements) = (None, self.project.as_ref().map(|k| k.id.clone()), None);
         let d = &self.details;
         Ok(ClientArgs {
             base: ingest::Args {
@@ -586,7 +665,7 @@ impl App {
             }
             return None;
         }
-        if k.code == KeyCode::F(1) && !matches!(self.popup, Some(Popup::Password { .. }) | Some(Popup::Input { .. })) {
+        if k.code == KeyCode::F(1) && !matches!(self.popup, Some(Popup::Password { .. }) | Some(Popup::Input { .. }) | Some(Popup::ProjectForm(_))) {
             self.popup = Some(Popup::Help(self.screen));
             return None;
         }
@@ -760,7 +839,15 @@ impl App {
                 Some(Action::Refresh)
             }
             KeyCode::Char('n') => {
-                self.popup = Some(Popup::Input { kind: InputKind::NewProject, text: String::new() });
+                self.popup = Some(Popup::ProjectForm(ProjectForm::new()));
+                None
+            }
+            KeyCode::Char('e') if self.pane == Pane::Project => {
+                self.edit_project(self.project.clone());
+                None
+            }
+            KeyCode::Delete if self.pane == Pane::Project => {
+                self.delete_project(self.project.clone());
                 None
             }
             KeyCode::Char('p') => match self.pull_args() {
@@ -832,19 +919,25 @@ impl App {
             }
             Pane::Card => None,
             Pane::Project => {
-                // The project dropdown: open projects, then "new project…".
+                // The project dropdown: open real projects, temps (T), then "new temp project…".
                 let mut items: Vec<String> = self
                     .projects()
                     .iter()
-                    .map(|p| match p {
-                        ProjectSel::Existing { id, name } => {
-                            let r = self.snap.requirements.get(id).copied().unwrap_or_default();
-                            if r.is_empty() { name.clone() } else { format!("{name}  · requires {}", r.display()) }
+                    .map(|p| {
+                        let r = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
+                        let mut s = p.label();
+                        if !r.is_empty() {
+                            s.push_str(&format!("  · requires {}", r.display()));
                         }
-                        ProjectSel::New { name, req } => format!("{name}  (new · requires {})", req.display()),
+                        match p.lock {
+                            Lock::Free => s.push_str("  · local (e edit, Del delete)"),
+                            Lock::Pending(_) => s.push_str("  · local, locked"),
+                            _ => {}
+                        }
+                        s
                     })
                     .collect();
-                items.push("+ new project…".into());
+                items.push("+ new temp project…".into());
                 let sel = self.project_sel.min(items.len() - 1);
                 self.popup = Some(Popup::Picker { field: Field::Project, items, sel });
                 None
@@ -1052,35 +1145,49 @@ impl App {
                     None
                 }
             },
-            Popup::Requirements { name, mut row, mut req } => {
+            Popup::ProjectForm(mut f) => {
+                f.error = None;
                 match k.code {
-                    KeyCode::Esc => self.log("new project cancelled".into()),
-                    KeyCode::Up => {
-                        row = row.saturating_sub(1);
-                        self.popup = Some(Popup::Requirements { name, row, req });
+                    KeyCode::Esc => {
+                        self.log(if f.edit.is_some() { "edit cancelled".into() } else { "new temp project cancelled".into() });
+                        return None;
                     }
-                    KeyCode::Down => {
-                        row = (row + 1).min(2);
-                        self.popup = Some(Popup::Requirements { name, row, req });
-                    }
-                    KeyCode::Left | KeyCode::Right => {
+                    KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
+                    KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(FORM_ROWS - 1),
+                    KeyCode::Left | KeyCode::Right if !f.text_row() => {
                         let fwd = k.code == KeyCode::Right;
-                        match row {
-                            0 => req.fps = cycle(&FPS_LIST, req.fps, fwd),
-                            1 => req.res = cycle(&Res::ALL, req.res, fwd),
-                            _ => req.gop = cycle(&Gop::ALL, req.gop, fwd),
+                        match f.row {
+                            1 => f.req.fps = cycle_some(&FPS_LIST, f.req.fps, fwd),
+                            2 => f.req.res = cycle(&Res::ALL, f.req.res, fwd),
+                            _ => f.req.gop = cycle(&Gop::ALL, f.req.gop, fwd),
                         }
-                        self.popup = Some(Popup::Requirements { name, row, req });
+                    }
+                    KeyCode::Backspace if f.text_row() => {
+                        if f.row == 0 { f.name.pop(); } else { f.notes.pop(); }
+                    }
+                    KeyCode::Char(c) if f.text_row() && !c.is_control() => {
+                        if f.row == 0 { f.name.push(c) } else { f.notes.push(c) }
                     }
                     KeyCode::Enter => {
-                        self.log(format!("new project     {name} · requires {}", req.display()));
-                        self.project = Some(ProjectSel::New { name, req });
-                        self.project_sel = 0;
+                        match crate::temps::check(&self.snap.projects, &f.name, &f.req, &f.notes, f.edit.as_deref()) {
+                            Ok(name) => {
+                                return Some(Action::SaveTemp { id: f.edit, name, req: f.req, notes: f.notes.trim().to_string() });
+                            }
+                            Err(e) => f.error = Some(e.0),
+                        }
                     }
-                    _ => self.popup = Some(Popup::Requirements { name, row, req }),
+                    _ => {}
                 }
+                self.popup = Some(Popup::ProjectForm(f));
                 None
             }
+            Popup::DeleteTemp { id, label } => match k.code {
+                KeyCode::Char('y') => Some(Action::DeleteTemp { id }),
+                _ => {
+                    self.log(format!("delete cancelled {label}"));
+                    None
+                }
+            },
             Popup::Input { kind, mut text } => {
                 match k.code {
                     KeyCode::Esc => {}
@@ -1115,7 +1222,21 @@ impl App {
                                 self.project = Some(p);
                                 self.project_sel = sel;
                             }
-                            None => self.popup = Some(Popup::Input { kind: InputKind::NewProject, text: String::new() }),
+                            None => self.popup = Some(Popup::ProjectForm(ProjectForm::new())),
+                        }
+                    }
+                    KeyCode::Char('e') if field == Field::Project => {
+                        let p = self.projects().get(sel).cloned();
+                        match p {
+                            Some(p) => self.edit_project(Some(p)),
+                            None => self.popup = Some(Popup::Picker { field, items, sel }),
+                        }
+                    }
+                    KeyCode::Delete if field == Field::Project => {
+                        let p = self.projects().get(sel).cloned();
+                        match p {
+                            Some(p) => self.delete_project(Some(p)),
+                            None => self.popup = Some(Popup::Picker { field, items, sel }),
                         }
                     }
                     KeyCode::Enter => {
@@ -1223,21 +1344,6 @@ impl App {
                 }
                 return self.choose_source(p);
             }
-            InputKind::NewProject => {
-                if text.is_empty() {
-                    return None;
-                }
-                // The same rule as `--project <name>`: an open project with this name is reused.
-                let existing: Vec<&(String, String)> = self.snap.projects.iter().filter(|(_, n)| *n == text).collect();
-                match existing.as_slice() {
-                    [(id, name)] => {
-                        self.project = Some(ProjectSel::Existing { id: id.clone(), name: name.clone() });
-                        self.project_sel = 0;
-                    }
-                    // A new project: its fixed requirements next (PLAN.md "Project requirements").
-                    _ => self.popup = Some(Popup::Requirements { name: text, row: 0, req: Requirements::default() }),
-                }
-            }
             InputKind::ShootDate => {
                 let Some(iso) = self.snap.display.read_date(&text) else {
                     let example = self.snap.display.date(2026, 11, 27);
@@ -1296,6 +1402,14 @@ impl App {
             }
             None => self.popup = Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")])),
         }
+    }
+}
+
+/// Next / previous value of a fixed list with no "none" (FPS is required).
+fn cycle_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
+    match cur.and_then(|c| list.iter().position(|x| *x == c)) {
+        None => Some(if fwd { list[0] } else { list[list.len() - 1] }),
+        Some(i) => Some(list[if fwd { (i + 1) % list.len() } else { (i + list.len() - 1) % list.len() }]),
     }
 }
 

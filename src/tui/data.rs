@@ -70,9 +70,12 @@ pub struct Snapshot {
     pub dump: Vec<DumpStatus>,
     pub sets: Vec<FieldSet>,
     pub drives: Vec<DriveRow>,
-    pub projects: Vec<(String, String)>,
+    /// Open projects (real, temp on the server, local temps), each with its lock state.
+    pub projects: Vec<crate::temps::Known>,
     /// Requirements of known projects (project id → requirements).
     pub requirements: BTreeMap<String, Requirements>,
+    /// Notes of local temp projects (for the edit screen).
+    pub temp_notes: BTreeMap<String, String>,
     pub cameras: Vec<CameraProfile>,
     pub activity: Vec<String>,
     /// How dates and times are shown (magvault.conf).
@@ -94,6 +97,7 @@ impl Snapshot {
             drives: Vec::new(),
             projects: Vec::new(),
             requirements: BTreeMap::new(),
+            temp_notes: BTreeMap::new(),
             cameras: Vec::new(),
             activity: Vec::new(),
             display: DisplayStyle::default(),
@@ -172,6 +176,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         drives,
         projects,
         requirements,
+        temp_notes: crate::temps::load(cc).into_iter().map(|t| (t.id, t.notes)).collect(),
         cameras,
         activity: recent_log(&cc.logs, 12),
         display: cc.display,

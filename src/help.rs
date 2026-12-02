@@ -59,15 +59,18 @@ magvault ingest — verified copy of a camera card
 
 Probes the card (the path given, or the one detected card), shows the guesses, asks before
 copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ with
-magcard.txt, ASC MHL, database rows and a queued 320p job. Client: to local staging (or the
+magcard.txt, ASC MHL and database rows (a queued 320p job only for a real project; temp
+projects are not encoded until a producer assigns them). Client: to local staging (or the
 field set), then to the server, which verifies again and commits.
 
 USAGE
   magvault ingest [<card path>] --project <name> [options]
 
 FLAGS
-  --project <name>       open project with this name, or a new one
-  --project-id <uuid>    an existing open project
+  --project <name>       the open real project with this name, else a known temp project
+                         (T), else a NEW temp project (needs --require-fps). Ingest never
+                         creates a real project (that is the Project manager's job)
+  --project-id <uuid>    an existing open project (real or temp)
   --camera <id>          camera profile (default: guessed from the card)
   --format <v>           file format from the camera profile (default: profile default)
   --gamma <v>            gamma from the camera profile
@@ -76,9 +79,9 @@ FLAGS
   --notes <text>         mag-level notes
   --model <name>         camera model as you name it (default: the model the card's live
                          media names, shown as \"model hint\"; stored on the mag card)
-  --require-fps <n>      NEW project only: frame rate 24, 25, 30, 50 or 60
-  --require-resolution <r>  NEW project only: 4K, HD or SD
-  --require-gop <g>      NEW project only: intra or long-GOP
+  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (required)
+  --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
+  --require-gop <g>      NEW temp project: intra or long-GOP (optional)
                          (a card that does not meet the project's requirements is
                          ingested with a warning; the mismatch is logged to the project)
   --mixed-ok             accept a card whose clips name more than one camera (otherwise
@@ -225,7 +228,9 @@ KEYS
   ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
   dashboard: i Ingest, g Logging, l Library, h server dashboard, s Settings (later
              phases), r refresh
-  ingest: n new project (with requirements), r rescan, p pull, o Prepare, c Clean, l log
+  ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
+          r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
+          e edit, Del delete a local temp that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
   while a pull runs: x or Ctrl-C aborts it
 
@@ -237,14 +242,29 @@ EXAMPLE
 ";
 
 const PROJECTS: &str = "\
-magvault projects — open projects and their requirements
+magvault projects — open projects and their requirements; client temp projects
 
-Server: open projects from the database with their requirements and how many warnings
-their project log holds. Client: the server's open projects; when the server cannot be
-reached, the cached list plus projects this client created itself.
+Server: open projects (real, and temp marked (T)) with their requirements and how many
+warnings their project log holds. Client: the server's open projects (cached when it
+cannot be reached) plus the temp projects this client created that the server does not
+have yet.
+
+Client only: temp projects (T). Name and frame rate are required; a name already used by
+any project this client knows (any letter case) is refused. A temp can be edited or
+deleted only while it is local and has no mags; once a mag is assigned it is locked, and
+after it reaches the server the producer renames or merges it in the Project manager.
+Real projects are made only in the Project manager on the server.
+
+USAGE
+  magvault projects
+  magvault projects new <name> --require-fps <n> [--require-resolution <r>]
+                        [--require-gop <g>] [--notes <text>]
+  magvault projects edit <name|uuid> [--name <new name>] [--require-fps <n>]
+                        [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
+  magvault projects delete <name|uuid> [--yes]
 
 EXAMPLE
-  magvault projects
+  magvault projects new \"Night unit\" --require-fps 25 --require-resolution HD
 ";
 
 const PROJECT_LOG: &str = "\

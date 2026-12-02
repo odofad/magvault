@@ -4,7 +4,7 @@
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
 
-use super::app::{set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, ProjectSel, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU};
+use super::app::{set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU};
 use crate::staging::DumpStatus;
 use super::data::{DriveRow, ServerState};
 use crate::fieldset::Disk;
@@ -555,14 +555,21 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
 
     // 3 Project: name, requirements, the warning.
     let chosen = match &app.project {
-        Some(ProjectSel::Existing { name, id }) if tech => format!("{name}  ({id})"),
-        Some(ProjectSel::Existing { name, .. }) => name.clone(),
-        Some(ProjectSel::New { name, .. }) => format!("{name}  (new)"),
+        Some(k) if tech => format!("{}  ({})", k.label(), k.id),
+        Some(k) => k.label(),
         None => "(pick one)".into(),
     };
     let mut l = vec![Line::raw(format!("{}Project    {chosen}  ▾", sel(app.pane == Pane::Project)))];
-    if app.project.is_some() {
+    if let Some(k) = &app.project {
         l.push(Line::raw(format!("  Requires   {}", req.display())));
+        if k.kind == crate::ingest::Kind::Temp {
+            let state = match k.lock {
+                crate::temps::Lock::Free => "  Temp · local · e edit · Del delete",
+                crate::temps::Lock::Pending(_) => "  Temp · local · locked (mags assigned)",
+                _ => "  Temp · on the server",
+            };
+            l.push(Line::styled(state, dim()));
+        }
     }
     match &check {
         Some(c) if !c.ok() => {
@@ -575,7 +582,7 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
         }
         Some(c) if !c.unchecked.is_empty() => l.push(Line::styled(format!("  not checked: {}", c.unchecked.join(", ")), dim())),
         Some(_) => l.push(Line::styled("  ✓ card meets the requirements", good())),
-        None if app.project.is_none() => l.push(Line::styled("  Enter pick · n new project", dim())),
+        None if app.project.is_none() => l.push(Line::styled("  Enter pick · n new temp project", dim())),
         None => {}
     }
     f.render_widget(Paragraph::new(l).block(pane("3 Project", app.pane == Pane::Project)), proj);
@@ -757,7 +764,7 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
     let keys = if locked {
         " x abort ingest  ·  d details  ·  inputs locked until verified  ·  Esc blocked while copying"
     } else {
-        " ←→ pane · ↑↓ item · Enter pick · n new project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard"
+        " ←→ pane · ↑↓ item · Enter pick · n new temp project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard"
     };
     f.render_widget(Paragraph::new(keys).style(dim()), foot);
 }
@@ -805,9 +812,12 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  1 Detected  pick a card (dot: red not dumped, yellow dumped but not yet safe,".to_string(),
                 "              green two copies and on the server)".to_string(),
                 "  2 Card      shoot date and clip times, clips, size, frame rate, resolution".to_string(),
-                "  3 Project   Enter picks; n new project with fixed requirements (fps,".to_string(),
-                "              resolution, GOP). A card that does not meet them is a warning,".to_string(),
-                "              not a stop; it is logged to the project.".to_string(),
+                "  3 Project   Enter picks; n new temp project (T): name and frame rate".to_string(),
+                "              required, resolution, GOP and notes optional. e edits, Del deletes".to_string(),
+                "              a local temp with no mags (asks first); once a mag is assigned it is".to_string(),
+                "              locked and the producer changes it on the server. Real projects".to_string(),
+                "              are made in the Project manager. A card that does not meet the".to_string(),
+                "              requirements is a warning, not a stop; it is logged to the project.".to_string(),
                 "  4 Details   camera, format, gamma, gamut from the profile; shoot day; notes".to_string(),
                 "  5 Targets   local staging, server, field set (Enter / space toggles)".to_string(),
                 "".to_string(),
@@ -885,26 +895,41 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  any key closes", dim()));
             ("Ingest log".into(), l, 110)
         }
-        Popup::Requirements { name, row, req } => {
-            let v = |o: Option<String>| o.unwrap_or_else(|| "none".into());
+        Popup::ProjectForm(fm) => {
+            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
             let rows = [
-                ("Frame rate", v(req.fps.map(|f| format!("{f} fps")))),
-                ("Resolution", v(req.res.map(|r| r.as_str().to_string()))),
-                ("GOP", v(req.gop.map(|g| g.as_str().to_string()))),
+                ("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }), true),
+                ("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶"), false),
+                ("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶"), false),
+                ("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶"), false),
+                ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
             ];
-            let mut l = vec![
-                Line::raw(""),
-                Line::raw(format!("  New project  {name}")),
-                Line::raw(""),
-                Line::raw("  Requirements (fixed lists; none = no check):"),
-            ];
-            for (i, (label, val)) in rows.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{label:<11} ◀ {val} ▶", sel(i == *row))));
+            let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
+            let mut l = vec![Line::raw(""), Line::raw(format!("  {title} (T): not encoded until a producer assigns it")), Line::raw("")];
+            for (i, (label, val, _)) in rows.iter().enumerate() {
+                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
             }
             l.push(Line::raw(""));
-            l.push(Line::styled("  Frame rate 24 25 30 50 60 · Resolution 4K HD SD · GOP intra, long-GOP", dim()));
-            l.push(Line::styled("  ←→ change · ↑↓ row · Enter create · Esc cancel", dim()));
-            ("New project".into(), l, 80)
+            if let Some(e) = &fm.error {
+                for w in wrap_indent(e, 76, "  ") {
+                    l.push(Line::styled(w, warn()));
+                }
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
+            l.push(Line::styled("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel", dim()));
+            (title.into(), l, 84)
+        }
+        Popup::DeleteTemp { label, .. } => {
+            let l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Delete temp project {label}?")),
+                Line::raw("  It has no mags; it is not on the server."),
+                Line::raw(""),
+                Line::raw("  [ y  Delete ]"),
+                Line::styled("  any other key keeps it", dim()),
+            ];
+            ("Delete temp project".into(), l, 70)
         }
         Popup::Redump { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -959,7 +984,6 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Input { kind, text } => {
             let what = match kind {
                 InputKind::ManualPath => "Card path (a mounted card or a folder)",
-                InputKind::NewProject => "New project name (an open project with this name is reused)",
                 InputKind::ShootDate => "Shoot day (DD/MM/YYYY or YYYY-MM-DD)",
                 InputKind::Notes => "Mag notes (optional)",
                 InputKind::SetLabel => "Set label (A-Z, 0-9, '-', up to 12)",
@@ -990,7 +1014,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             }
             l.push(Line::raw(""));
             l.push(Line::styled(
-                if *field == Field::Project { "  open projects only · Enter pick · Esc cancel" } else { "  values from existing profiles only · Enter pick · Esc cancel" },
+                if *field == Field::Project { "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel" } else { "  values from existing profiles only · Enter pick · Esc cancel" },
                 dim(),
             ));
             (name.into(), l, 70)

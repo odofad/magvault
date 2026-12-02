@@ -28,6 +28,7 @@ mod reconcile;
 mod serve;
 mod staging;
 mod sync;
+mod temps;
 mod tui;
 mod textfile;
 mod time;
@@ -410,8 +411,10 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             println!("ingested {}", out.folder);
             println!("  folder  {}", out.mag_dir.display());
             println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
-            if out.clips > 0 {
+            if out.proxy_queued {
                 println!("  proxy   320p job queued");
+            } else if out.clips > 0 {
+                println!("  proxy   none (temp project: encoded once a producer assigns it)");
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -455,15 +458,17 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             let db = db::Db::open(&cfg.paths.db_file())?;
             db::ensure_schema(&db)?;
             let rows = db.query(
-                "SELECT p.id, p.name, p.requirements, (SELECT COUNT(*) FROM project_log l WHERE l.project_id = p.id)
+                "SELECT p.id, p.name, p.requirements, p.kind,
+                        (SELECT COUNT(*) FROM project_log l WHERE l.project_id = p.id AND l.level = 'WARN')
                  FROM projects p WHERE p.status = 'open' ORDER BY p.name, p.created_at",
                 &[],
             )?;
             for r in rows {
                 let req = cardinfo::Requirements::parse(&r[2].s());
-                let n = r[3].int().unwrap_or(0);
+                let kind = ingest::Kind::parse(&r[3].s()).unwrap_or(ingest::Kind::Temp);
+                let n = r[4].int().unwrap_or(0);
                 let log = if n > 0 { format!("  · {n} warning(s) in the project log") } else { String::new() };
-                println!("{}  {}  requires {}{log}", r[0].s(), util::esc(&r[1].s()), req.display());
+                println!("{}  {}{}  requires {}{log}", r[0].s(), util::esc(&r[1].s()), kind.suffix(), req.display());
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -595,13 +600,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             Ok(ExitCode::SUCCESS)
         }
         "projects" => {
-            cli.reject_unknown(&[])?;
-            let t = client::Transport::new(&cc);
-            let reqs = client::requirements(&cc, t.as_ref());
-            for (id, name) in client::projects(&cc, t.as_ref()) {
-                let r = reqs.get(&id).copied().unwrap_or_default();
-                println!("{id}  {}  requires {}", util::esc(&name), r.display());
-            }
+            client_projects(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "staging" => {
@@ -708,4 +707,80 @@ fn main() -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Client `magvault projects [new|edit|delete]` (PLAN.md "Offline temp project"): list the
+/// projects this client knows, or create / edit / delete one of its own temp projects.
+fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
+    let t = client::Transport::new(cc);
+    let online = t.as_ref();
+    let known = client::projects(cc, online);
+    let reqs = client::requirements(cc, online);
+    let pick = |key: &str| -> Result<temps::Known> {
+        let m: Vec<&temps::Known> = known.iter().filter(|k| k.id == key || k.name == key).collect();
+        match m.as_slice() {
+            [one] => Ok((*one).clone()),
+            [] => bail!("no project {key:?} known to this client (see `magvault projects`)"),
+            _ => bail!("{} projects are named {key:?}; use the UUID", m.len()),
+        }
+    };
+    let flags = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<cardinfo::Requirements> {
+        let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
+        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+        Ok(cardinfo::Requirements { fps: given.fps.or(base.fps), res: given.res.or(base.res), gop: given.gop.or(base.gop) })
+    };
+    let sub = cli.positional.first().cloned();
+    match (sub.as_deref(), cli.positional.len()) {
+        (None, _) => {
+            cli.reject_unknown(&[])?;
+            for k in &known {
+                let r = reqs.get(&k.id).copied().unwrap_or_default();
+                let note = match &k.lock {
+                    temps::Lock::Free => "  · local temp, not on the server yet (e edit, delete)".to_string(),
+                    temps::Lock::Pending(n) => format!("  · local temp, {n} mag(s) not on the server yet (locked)"),
+                    _ => String::new(),
+                };
+                println!("{}  {}  requires {}{note}", k.id, util::esc(&k.label()), r.display());
+            }
+        }
+        (Some("new"), 2) => {
+            let req = flags(cli, Default::default())?;
+            let notes = cli.take("--notes").unwrap_or_default();
+            cli.reject_unknown(&[])?;
+            let tp = temps::create(cc, &known, &cli.positional[1], req, &notes)?;
+            log::Log::new(&cc.logs).info("project", &format!("temp project {} created (requires {})", tp.name, tp.req.display()));
+            println!("{}  {} (T)  requires {}  · local temp, not on the server yet", tp.id, util::esc(&tp.name), tp.req.display());
+        }
+        (Some("edit"), 2) => {
+            let k = pick(&cli.positional[1])?;
+            let cur = temps::get(cc, &k.id);
+            if cur.is_none() || !k.lock.editable() {
+                bail!("{} cannot be changed here: {}", k.label(), k.lock.why().unwrap_or_default());
+            }
+            let cur = cur.expect("checked");
+            let req = flags(cli, cur.req)?;
+            let name = cli.take("--name").unwrap_or(cur.name.clone());
+            let notes = cli.take("--notes").unwrap_or(cur.notes.clone());
+            cli.reject_unknown(&[])?;
+            let tp = temps::edit(cc, &known, &k.id, &name, req, &notes)?;
+            log::Log::new(&cc.logs).info("project", &format!("temp project {} edited: name {}, requires {}", cur.name, tp.name, tp.req.display()));
+            println!("{}  {} (T)  requires {}", tp.id, util::esc(&tp.name), tp.req.display());
+        }
+        (Some("delete"), 2) => {
+            let yes = cli.flag(&["--yes", "-y"]);
+            cli.reject_unknown(&["--yes", "-y"])?;
+            let k = pick(&cli.positional[1])?;
+            if let Some(why) = k.lock.why() {
+                bail!("{} cannot be deleted here: {why}", k.label());
+            }
+            if !yes && !util::confirm(&format!("Delete temp project {}?", k.label()))? {
+                bail!("cancelled; nothing deleted");
+            }
+            let tp = temps::delete(cc, &known, &k.id)?;
+            log::Log::new(&cc.logs).info("project", &format!("temp project {} deleted", tp.name));
+            println!("deleted {} (T)", util::esc(&tp.name));
+        }
+        _ => bail!("usage: magvault projects [new <name> --require-fps <n> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
+    }
+    Ok(())
 }

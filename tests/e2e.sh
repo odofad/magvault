@@ -32,6 +32,19 @@ expect_fail() { # expect_fail "<description>" "<stderr substring>" cmd...
   pass "$what"
 }
 
+# Real projects are created in the Project manager (a later Phase 2 slice). Until it
+# exists, the tests insert real projects into the database directly.
+mkreal() { # <data dir> <name> [requirements]
+  python3 -I - "$1" "$2" "${3:-}" <<'EOF'
+import sqlite3, sys, uuid
+db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
+db.execute("insert into projects(id, name, status, kind, created_at, updated_at, requirements) "
+           "values (?, ?, 'open', 'real', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z', ?)",
+           (str(uuid.uuid4()), sys.argv[2], sys.argv[3] or None))
+db.commit()
+EOF
+}
+
 CFG="$W/config"
 DATA="$W/data"
 mv_() { "$MV" --config "$CFG" "$@"; }
@@ -46,6 +59,9 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 3 ] || fail "schema version"
+mkreal "$DATA" ACME_Campaign_2025
+pass "schema 3; real project ACME_Campaign_2025 (Project manager stand-in)"
 
 echo "== build a fake card"
 CARD="$W/cards/A7SIII_128"
@@ -71,8 +87,9 @@ pass "card with 2 clips, 1 sidecar, 5 other files (incl. .DS_Store and an AppleD
 echo "== refusals before anything is written"
 expect_fail "no confirmation without a terminal" "re-run with --yes" mv_ ingest "$CARD" --project ACME_Campaign_2025 </dev/null
 expect_fail "gamma not in profile" "is not offered by camera profile" mv_ ingest "$CARD" --project ACME_Campaign_2025 --gamma HLG --yes
-expect_fail "bad shoot date" "must be a real date" mv_ ingest "$CARD" --project X --shoot-date 2025-02-30 --yes
-expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest "$DATA/mags" --project X --yes
+expect_fail "bad shoot date" "must be a real date" mv_ ingest "$CARD" --project ACME_Campaign_2025 --shoot-date 2025-02-30 --yes
+expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest "$DATA/mags" --project ACME_Campaign_2025 --yes
+expect_fail "new temp project without a frame rate" "a new temp project needs a frame rate" mv_ ingest "$CARD" --project Dusk --camera sony-a7siii --yes
 [ -z "$(mags_entries "$DATA/mags")" ] && [ -z "$(ls -A "$INC")" ] || fail "something was written"
 pass "mags/ and incoming/ still empty"
 
@@ -160,8 +177,8 @@ echo "== failure paths leave nothing behind"
 count_mags() { python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]+'/db/magvault.sqlite').execute('select count(*) from mags').fetchone()[0])" "$DATA"; }
 n_before=$(count_mags); ls_before=$(ls "$DATA/mags")
 if [ "$(command -v rsync)" = "$REPO/tests/fake-bin/rsync" ]; then
-  expect_fail "copy corrupted in transit" "integrity error" env FAKE_RSYNC_CORRUPT=1 "$MV" --config "$CFG" ingest "$CARD" --project ACME_Campaign_2025 --yes
-  expect_fail "rsync exits non-zero" "rsync failed (exit 23)" env FAKE_RSYNC_FAIL=23 "$MV" --config "$CFG" ingest "$CARD" --project ACME_Campaign_2025 --yes
+  expect_fail "copy corrupted in transit" "integrity error" env FAKE_RSYNC_CORRUPT=1 "$MV" --config "$CFG" ingest "$CARD" --project "ACME Campaign 2025" --yes
+  expect_fail "rsync exits non-zero" "rsync failed (exit 23)" env FAKE_RSYNC_FAIL=23 "$MV" --config "$CFG" ingest "$CARD" --project "ACME Campaign 2025" --yes
 else
   echo "  (skipping injected rsync faults: real rsync in use)"
 fi
@@ -170,12 +187,36 @@ expect_fail "closed project" "is closed" bash -c "python3 -I -c \"import sqlite3
 pass "no new mags, no leftovers in incoming/"
 grep -q "ERROR  ingest" "$DATA"/logs/*.log && pass "failures logged as ERROR" || true
 
+echo "== temp projects: ingest never creates a real project; temp mags are not encoded"
+out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-fps 25 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
+grep -q "Night shoot (T)  NEW temp project (requires 25 fps · intra); not encoded until a producer assigns it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
+TF=$(awk '/^ingested /{print $2}' <<<"$out")
+python3 -I - "$DATA" "$TF" <<'EOF' || fail "temp project in the database"
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
+pid, kind, req, approved = db.execute("select p.id, p.kind, p.requirements, p.approved_at from mags m join projects p on p.id=m.project_id where m.folder=?", (sys.argv[2],)).fetchone()
+assert (kind, req, approved) == ("temp", "fps=25 gop=intra", None), (kind, req, approved)
+assert db.execute("select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder=?", (sys.argv[2],)).fetchone()[0] == 0
+assert db.execute("select count(*) from clips c join mags m on m.id=c.mag_id where m.folder=? and c.proxy_status!='none'", (sys.argv[2],)).fetchone()[0] == 0
+msg = db.execute("select level, message from project_log where project_id=?", (pid,)).fetchall()
+assert msg[0][0] == "INFO" and msg[0][1].startswith(f"Temp project created with mag {sys.argv[2]} (by "), msg
+assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-GOP: requirement warning
+EOF
+grep -qx "project_kind: temp" "$DATA/mags/$TF/magcard.txt" && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
+grep -q "Night shoot (T)  requires 25 fps · intra  · 1 warning(s) in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
+out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
+grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select count(*) from projects where name='Night shoot'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 1 ] || fail "temp duplicated"
+grep -q "^ok  *$TF" <<<"$(mv_ reconcile "$TF")" || fail "reconcile of a temp mag"
+pass "new temp needs --require-fps, is kind temp with no 320p job, (T) everywhere, reused by name, reconciles"
+
 # ---------------------------------------------------------------------------------------
 # Second environment: orphan folders, escaping, interrupts, concurrency.
 CFG2="$W/config2"
 DATA2="$W/data2"
 INC2="$DATA2/mags/.incoming"
 "$MV" --config "$CFG2" init --root "$DATA2" >/dev/null
+mkreal "$DATA2" "Interrupt tests"
 m2() { "$MV" --config "$CFG2" "$@"; }
 log2() { cat "$DATA2"/logs/*.log; }
 count_mags2() { python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]+'/db/magvault.sqlite').execute('select count(*) from mags').fetchone()[0])" "$DATA2"; }

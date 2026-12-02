@@ -22,6 +22,7 @@ pub const HEADER_KEYS: &[&str] = &[
     "project_uuid",
     "project_name",
     "project_status",
+    "project_kind",
     "shoot_date",
     "camera_profile_id",
     "camera_model",

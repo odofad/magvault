@@ -288,6 +288,25 @@ pub struct ClientConfig {
 
 pub const DEFAULT_COMMITTER_WAIT: u64 = 120;
 
+#[cfg(test)]
+impl ClientConfig {
+    /// A client config rooted at `dir` (unit tests; nothing is read from disk).
+    pub fn for_tests(dir: &Path) -> ClientConfig {
+        ClientConfig {
+            dir: dir.to_path_buf(),
+            staging: dir.join("staging"),
+            logs: dir.join("logs"),
+            cameras: dir.join("cameras"),
+            server: None,
+            usb_helper: dir.join("helper"),
+            debug: false,
+            committer_wait: DEFAULT_COMMITTER_WAIT,
+            staging_autoclean: true,
+            display: Default::default(),
+        }
+    }
+}
+
 /// `debug: yes|no` (default no).
 pub fn debug_setting(settings: &BTreeMap<String, String>, file: &Path) -> Result<bool> {
     match settings.get("debug").map(|s| s.trim()) {
