@@ -9,9 +9,14 @@ SCRIPT lines (blank lines and # comments ignored):
                     the whole key sequence at once)
     down | up       arrow key
     wait TEXT       wait (up to 60 s) until TEXT appears on the screen
-    seek TEXT       press Down until the selected row (▶) contains TEXT as a whole
-                    token: "/dev/loop1" does not match "/dev/loop10" (a machine with
-                    more loop devices lists both)
+    seek TEXT       select the row that contains TEXT as a whole token ("/dev/loop1"
+                    does not match "/dev/loop10"): wait for the list to draw and
+                    settle, go to the top (Up until the selection stops moving), then
+                    press Down one row at a time, each time waiting until the screen
+                    shows the selection moved and is quiet again, and check the
+                    selected row (▶) again after a pause before moving on
+    waitwith A | B  wait until one screen line contains A and also B as a whole token
+                    (e.g. the Prepare confirmation names the drive that was picked)
     sleep SECONDS
     exit CODE       wait for the program to end with CODE
 
@@ -138,7 +143,9 @@ def main():
     status = None
 
     def pump(timeout):
+        """Read what arrives within `timeout`; True when something was read."""
         nonlocal status
+        got = False
         r, _, _ = select.select([fd], [], [], timeout)
         if r:
             try:
@@ -146,10 +153,41 @@ def main():
             except OSError:
                 data = b""
             scr.feed(data.decode("utf-8", "replace"))
+            got = bool(data)
         if status is None:
             p, st = os.waitpid(pid, os.WNOHANG)
             if p:
                 status = os.waitstatus_to_exitcode(st)
+        return got
+
+    def settle(quiet=0.4, limit=10.0):
+        """Read until the program has written nothing for `quiet` seconds: a frame can
+        arrive in several reads, and a half-drawn frame still shows the old selection."""
+        end = time.time() + limit
+        last = time.time()
+        while time.time() < end:
+            if pump(0.05):
+                last = time.time()
+            elif time.time() - last >= quiet:
+                return
+
+    def marked():
+        """The selected rows (▶) on the screen now."""
+        return [l for l in scr.text().split("\n") if "▶" in l]
+
+    def move(key, wait=3.0):
+        """Press `key` once and wait until the selection on the screen changed and the
+        screen settled. False when nothing moved (top or bottom of the list)."""
+        before = marked()
+        os.write(fd, keys[key].encode())
+        end = time.time() + wait
+        while time.time() < end:
+            pump(0.05)
+            if marked() != before:
+                settle()
+                return True
+        settle()
+        return marked() != before
 
     def fail(msg):
         print(f"tui_pty: FAIL {msg}\n----- screen -----\n{scr.text()}\n-----")
@@ -178,16 +216,42 @@ def main():
                     fail(f"program ended ({status}) before {arg!r}")
                 pump(0.2)
         elif word == "seek":
-            # Press Down until the selected row (▶) shows TEXT, not as part of a longer
-            # name (TEXT followed by a letter, digit or _ does not count).
+            # TEXT as a whole token: followed by a letter, digit or _ does not count.
             token = re.compile(re.escape(arg) + r"(?![0-9A-Za-z_])")
-            for _ in range(25):
-                pump(0.3)
-                if any("▶" in l and token.search(l) for l in scr.text().split("\n")):
-                    break
-                os.write(fd, keys["down"].encode())
+            on_target = lambda: any(token.search(l) for l in marked())
+            # The list must be drawn (and quiet) before any key: wait for TEXT anywhere on
+            # the screen (a long list may scroll it out of view, so this is not required).
+            end = time.time() + 15
+            while not token.search(scr.text()) and time.time() < end:
+                pump(0.2)
+            settle()
+            for attempt in range(3):
+                # From the top, one confirmed row at a time (the list does not wrap).
+                for _ in range(60):
+                    if not move("up", wait=1.0):
+                        break
+                found = on_target()
+                while not found:
+                    if not move("down"):
+                        break
+                    found = on_target()
+                # Still selected after a pause (a refresh of the list can move it)?
+                if found:
+                    settle(quiet=1.0)
+                    if on_target():
+                        break
             else:
                 fail(f"no selectable row with {arg!r}")
+        elif word == "waitwith":
+            anchor, _, want = (x.strip() for x in arg.partition("|"))
+            token = re.compile(re.escape(want) + r"(?![0-9A-Za-z_])")
+            end = time.time() + 60
+            while not any(anchor in l and token.search(l) for l in scr.text().split("\n")):
+                if time.time() > end:
+                    fail(f"timed out waiting for a line with {anchor!r} and {want!r}")
+                if status is not None:
+                    fail(f"program ended ({status}) before {anchor!r} with {want!r}")
+                pump(0.2)
         elif word == "sleep":
             end = time.time() + float(arg)
             while time.time() < end:

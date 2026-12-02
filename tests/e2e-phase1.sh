@@ -217,6 +217,20 @@ grep -qx "reingest_of: $F1" "$CLI/staging/$F1B/magcard.txt" || fail "reingest_of
 mc sync >/dev/null 2>&1 || fail "sync forced re-ingest"
 pass "already dumped: green card refused with --yes (and asked without), copy of the card yellow with the note and refused, --force re-ingests with a warning, a log line and reingest_of"
 
+echo "== the keyboard bot itself: seek waits for a settled screen and moves one confirmed row at a time"
+# A stand-in list (not Magvault) that starts mid-list, redraws the old selection once more
+# after each key and the new one only later, with prefix device names: the elever Prepare
+# flake (2026-12-02) in a few seconds, on any machine. The old seek picked /dev/loop7 here.
+cat > "$W/seek.script" <<'TUI'
+wait Prepare: pick a drive
+seek /dev/loop6
+send \r
+waitwith PICKED | /dev/loop6
+exit 0
+TUI
+python3 "$REPO/tests/tui_pty.py" "$W/seek.script" -- python3 "$REPO/tests/tui_pty_fake_list.py" > "$W/seek.out" 2>&1 || { cat "$W/seek.out"; fail "bot seek on a slow, mid-list screen"; }
+pass "bot seek: from mid-list, slow redraws, prefix names: picks exactly /dev/loop6"
+
 echo "== TUI (a bot at the keyboard in a pseudo-terminal): dashboard → Ingest → pull → back"
 cat > "$W/tui1.script" <<'TUI'
 wait 1 Modules
@@ -725,7 +739,7 @@ wait Mount the smaller drive first and prepare it as master.
 send d
 seek $LT64
 send \\r
-wait WILL BE DESTROYED.
+waitwith WILL BE DESTROYED. | $LT64
 send e
 send \\x7f\\x7f\\x7f\\x7f\\x7f\\x7f\\x7fFIELD-T\\r
 wait label FIELD-T
@@ -733,7 +747,9 @@ send \\r
 wait step 2 of 2 · slave of FIELD-T
 seek $LT96
 wait Will use 67.1 MB to match master. Rest unused.
-send \\r\\r
+send \\r
+waitwith WILL BE DESTROYED. | $LT96
+send \\r
 wait slave of FIELD-T ready; set complete
 send \\e
 wait 1 Modules

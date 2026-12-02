@@ -5,7 +5,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 
 | Slice | Scope | State |
 |---|---|---|
-| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | Hardware-tested 2026-12-02 (`0faf4bb`); fixes below, **ready for retest** |
+| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | Hardware-tested 2026-12-02 (`0faf4bb`, retest `9839732`); test bot hardened, **ready for retest** |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`) | next |
 | 3 | Producer key and Job card | — |
 | 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
@@ -260,3 +260,52 @@ Two findings stay as they are, by owner decision:
 - The first `projects` list right after a sync can still show a temp as local: the server
   publishes its list every 2 s.
 - Old 28 Nov sessions on rafiki should be restarted before the retest.
+
+### Retest of `9839732` (2026-12-02): the Prepare flake was test timing
+
+The retest passed except for the root TUI Prepare check: `no selectable row with
+'/dev/loop90'`. On elever the bot asked for `/dev/loop6` and landed on `/dev/loop7`, even
+though the names do not overlap. Pressing Down by hand moved exactly one row. **The app was
+right; the test bot's timing was wrong.** No app code changed.
+
+**Cause.** After each Down, the old `seek` read only the first chunk of output (up to
+0.3 s) and checked the ▶ row. On a slower machine that chunk can be a frame that still shows
+the old selection, or part of one. The bot then pressed Down again, one row too far. The
+whole-name fix in `9839732` was correct but not enough.
+
+**Hardened `seek`** in `tests/tui_pty.py`:
+1. **Wait for the list.** Wait until the device name is on the screen, then until the
+   program has written nothing for 0.4 s.
+2. **Go to the top.** Press Up until the selection stops moving, so the start row no longer
+   matters (the list starts on one of elever's system loop devices). The list does not wrap.
+3. **Move one confirmed row at a time.** After each Down, wait until the screen shows the ▶
+   row changed and has settled before looking or pressing again. A key is never sent on the
+   strength of a half-drawn frame.
+4. **Check by name.** Compare the selected row with the device as a whole token (kept from
+   `9839732`). Check it again after a further 1 s of quiet, in case a list refresh moved
+   the selection. Start over (at most 3 times) if it moved.
+
+**New `waitwith A | B`.** It waits for one screen line that contains A and also B as a whole
+token. The Prepare script uses it after each Enter to check that the confirmation line
+("ALL DATA ON THIS DRIVE (…) WILL BE DESTROYED.") names the drive the bot meant, for master
+and for slave. A wrong pick now fails at once, with the reason, instead of failing later.
+
+**Self-test of the bot.** `tests/tui_pty_fake_list.py` is a stand-in list, not Magvault. It
+recreates the hazard on any machine:
+- it starts mid-list;
+- it sends one more frame with the old selection after every key, and the new frame only
+  0.4 s later;
+- its device names are prefixes of each other.
+
+The Phase 1 e2e now runs the bot against it first. With the old bot it picks `/dev/loop7`
+for `/dev/loop6`, which is the elever symptom; with the new bot it picks `/dev/loop6`.
+
+**Results here:**
+- Phase 1 e2e passes with 90 checks, also with six extra loop devices attached as on
+  elever;
+- Phase 0 e2e passes;
+- 83 unit tests pass.
+
+**Not changed (from the retest notes):** a project list opened within about a second of
+starting the TUI is empty until the first server list arrives. Right after a sync, a temp
+shows as "local temp … locked" for a few seconds before it shows as a server temp.
