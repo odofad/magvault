@@ -14,7 +14,7 @@ Tested 17:55–18:40 SAST (UTC+2). Report only; no code changed. Earlier reports
 | 1. Phase 1 e2e ×3 as root, six snap loops attached | **PASS** (3/3 runs: 90 checks, "ALL PHASE 1 E2E CHECKS PASSED") |
 | 2. Phase 1 e2e under load | **PASS** (2 runs, see notes) |
 | 3. Regression: `cargo test`, `tests/e2e.sh` | **PASS** (83 unit tests; Phase 0 36 checks) |
-| 4. Manual Prepare on real USB sticks | **NOT RUN** (see below) |
+| 4. Manual Prepare on real USB sticks | **PASS** for the master confirm-then-Esc; slave step **not reached** (needs a prepared master; not done) |
 
 ## Priority 1
 The six snap loop devices (`/dev/loop0`–`loop5`: core24 ×2, snapd ×2, hwctl ×2) stayed attached for every run; the pre-run `losetup -a` showed no other loops. Runs were sequential, as root, in `repo3`.
@@ -50,4 +50,44 @@ The six snap loop devices (`/dev/loop0`–`loop5`: core24 ×2, snapd ×2, hwctl 
 ## New leftovers (earlier ones untouched)
 - elever: `/wildraid/mvtest-20261202/` gained `repo3`, `repo4` (clones), logs `p1-run{1,2,3}.log`, `p2-run.log`, `p2b` output in `repo3/`, `p3-e2e0.log`, helper scripts; backup `/home/magvault/backup-20261202-pre192a09a/`. No live-DB changes.
 - rafiki: `~/mvclient-bin/old-20261202-pre192a09a/`, `~/mvclient-bin/tui_pty-192a09a.py`, a detached `screen` session `magvault-test` running the TUI, `~/mvtest-20261202/tui/p0.*`.
-- No USB drives wiped; zmag, the OS SSD, TESTSET1 and the A039 card untouched.
+- At the time of the first write-up, no USB drives had been wiped. The follow-up below wiped only the two authorized RETEST1 sticks. zmag, the OS SSD, TESTSET1 and the A039 card were not touched.
+
+## Priority 4 follow-up (18:48–18:53 SAST) — after Wium approved wiping RETEST1
+
+Wium authorized wiping the two RETEST1 sticks and running the confirm-then-Esc Prepare check. Nothing was prepared (no format, no `magvault-backup.txt`).
+
+### Wipe (authorized, before the TUI check)
+Each drive was re-identified by serial in `/dev/disk/by-id` immediately before `wipefs -a`. Device letters had not changed.
+
+| Role | by-id | Resolved to | Model | Serial | Size (lsblk) | Before wipe |
+|---|---|---|---|---|---|---|
+| smaller / intended master | `ata-ST320LM010-1KJ15C_W627QYFM` | `/dev/sdb` | ST320LM010-1KJ15C | W627QYFM | 298.1G | whole-disk ext4, label RETEST1_M, UUID 93cfe352-87c0-4272-98b6-ed10f002f899, not mounted |
+| larger / intended slave | `ata-ST500LM021-1KJ152_W6240NGS` | `/dev/sdc` | ST500LM021-1KJ152 | W6240NGS | 465.8G | whole-disk ext4, label RETEST1_S, UUID b24dcfd4-443c-4a20-bdc9-9ddef4282320, not mounted |
+
+`wipefs -a` was used on the disks themselves (no partitions). After wipe, both had no filesystem, label or UUID. Left untouched: `/dev/sda` (card reader serial 000000000830, A039 still mounted, UUID 6B09-B8C4) and rafiki's NVMe OS disk.
+
+### Master confirm-then-Esc: **PASS**
+Opened Prepare (`o` then `d`) on the current 192a09a binary (fresh pty launch; the `screen` session `magvault-test` was left running and not driven). After wipe both sticks were listed as unprepared:
+
+```
+  ▶ ST320LM010-1KJ15C · 320.1 GB · /dev/sdb  ·  not prepared
+    ST500LM021-1KJ152 · 500.1 GB · /dev/sdc  ·  not prepared
+```
+
+(The TUI sizes are decimal GB; `lsblk` reports 298.1G / 465.8G.) The smaller stick (W627QYFM, `/dev/sdb`) was selected. Exact confirmation line:
+
+```
+ALL DATA ON THIS DRIVE (ST320LM010-1KJ15C · 320.1 GB · /dev/sdb) WILL BE DESTROYED.
+```
+
+It names the model and `/dev/sdb`. The serial is not shown on that line; the model ST320LM010-1KJ15C uniquely matches W627QYFM. The pane also had `Master   ST320LM010-1KJ15C · 320.1 GB · /dev/sdb` and `Esc  Cancel · nothing is written until sudo is accepted`.
+
+Esc cancelled. The Ingest log line was: `prepare cancelled; nothing written`.
+
+`lsblk` and `wipefs -n` after Esc were identical to the post-wipe baseline: sdb and sdc still had no filesystem, label or UUID; A039 and the NVMe OS disk were unchanged.
+
+### Slave confirm-then-Esc: **not run**
+Prepare opens as "step 1 of 2 · master". The slave step ("step 2 of 2 · slave of …") only appears after the master is actually prepared (sudo, format ext4, write `magvault-backup.txt`). That would write to W627QYFM. Wium only asked for confirm-then-Esc, so I stopped without preparing the master. The loop-device version of the slave confirmation (the "WILL BE DESTROYED" line must name the slave loop) already passes in the Phase 1 e2e.
+
+### Leftovers from this follow-up
+- The two RETEST1 sticks are now blank (no filesystem). The `screen` session `magvault-test` is still detached. New TUI captures: `~/mvtest-20261202/tui/p4a.*`, `p4b.*`.
