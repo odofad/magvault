@@ -1002,8 +1002,15 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
                 bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
             }
             let t = t.ok_or_else(|| Error("no server configured (server_host in path.conf)".into()))?;
-            let msg = t.jobcard(&k.id, &new).map_err(|e| Error(e.0.replace("server gate refused `jobcard`: ", "")))?;
-            log::Log::new(&cc.logs).info("project", &format!("Job card of {}: {msg}", k.label()));
+            let log = log::Log::new(&cc.logs);
+            let msg = match t.jobcard(&k.id, &new) {
+                Ok(m) => m,
+                Err(e) => {
+                    log.warn("project", &crate::tui::jobcard_log_line(&k.label(), Err(&e.0)));
+                    return Err(e);
+                }
+            };
+            log.info("project", &crate::tui::jobcard_log_line(&k.label(), Ok(&msg)));
             println!("{}", util::esc(&msg));
             Ok(())
         }

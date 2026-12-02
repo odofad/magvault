@@ -197,7 +197,12 @@ impl Transport {
     /// Change an open project's requirements from the Job card (producer keys only); the
     /// gate waits for serve and returns its message.
     pub fn jobcard(&self, project: &str, req: &Requirements) -> Result<String> {
-        let out = self.call(&format!("jobcard {project} {}", req.render()))?;
+        // A refusal comes back as the gate's own error line ("error: …"): keep only the
+        // reason, so it is printed once (hardware test 2026-12-02: "error: error: …").
+        let out = self.call(&format!("jobcard {project} {}", req.render())).map_err(|e| {
+            let m = e.0.trim_start_matches("server gate refused `jobcard`: ");
+            Error(m.strip_prefix("error: ").unwrap_or(m).to_string())
+        })?;
         Ok(out.strip_prefix("ok ").unwrap_or(&out).to_string())
     }
 

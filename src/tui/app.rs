@@ -222,6 +222,8 @@ pub enum Action {
     DeleteTemp { id: String },
     /// Send a Job card change (producer key) through the gate; serve answers.
     JobCard { project: String, label: String, req: Requirements },
+    /// A normal key tried to change the Job card (refused here, nothing sent): logged.
+    JobCardRefused { label: String, why: String },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -749,8 +751,14 @@ impl App {
                 } else {
                     None
                 };
+                let not_producer = !self.jc_sending && !p.local() && self.snap.producer != Some(true);
                 match why {
-                    Some(w) => self.popup = Some(Popup::Message(vec![w])),
+                    Some(w) => {
+                        self.popup = Some(Popup::Message(vec![w]));
+                        if not_producer {
+                            return Some(Action::JobCardRefused { label: p.label(), why: "this key is not a producer key; the Job card is read-only for it".into() });
+                        }
+                    }
                     None => {
                         let req = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
                         self.popup = Some(Popup::JobCard { project: p, req, row: 0, error: None });

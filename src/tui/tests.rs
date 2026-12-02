@@ -780,13 +780,22 @@ fn job_card_read_only_unless_producer() {
     for want in ["▶ CardTestFix", "Night (T)", "Frame rate   25 fps", "Resolution   HD", "GOP          any", "This key: read-only"] {
         assert!(sc.contains(want), "job card misses {want:?}\n{sc}");
     }
-    // A normal key: read-only.
-    press(&mut app, &[ch('e')]);
+    // A normal key: read-only; the attempt is logged (nothing is sent).
+    let acts = press(&mut app, &[ch('e')]);
     assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].starts_with("Only a producer key")));
+    assert!(
+        matches!(acts.as_slice(), [Action::JobCardRefused { label, why }] if label == "CardTestFix" && why.starts_with("this key is not a producer key")),
+        "{acts:?}"
+    );
+    assert_eq!(
+        super::jobcard_log_line("CardTestFix", Err("this key is not a producer key; the Job card is read-only for it")),
+        "Job card of CardTestFix not changed: this key is not a producer key; the Job card is read-only for it"
+    );
+    assert_eq!(super::jobcard_log_line("Field", Ok("Field now requires 25 fps · HD")), "Job card of Field: Field now requires 25 fps · HD");
     press(&mut app, &[key(KeyCode::Esc)]);
-    // A local temp is changed in Ingest, producer or not.
+    // A local temp is changed in Ingest, producer or not (not a refusal: nothing logged).
     app.snap.producer = Some(true);
-    press(&mut app, &[key(KeyCode::Down), ch('e')]);
+    assert!(press(&mut app, &[key(KeyCode::Down), ch('e')]).is_empty());
     assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("local temp project")));
     assert!(screen(&app, 120, 36, "jobcard-temp").contains("No requirements set"));
     press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Up)]);

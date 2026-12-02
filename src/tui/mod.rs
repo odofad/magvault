@@ -38,8 +38,8 @@ enum Bg {
     Preview(PathBuf, std::result::Result<Preview, String>),
     /// A step ended; for Prepare master, the set label it prepared.
     Done(std::result::Result<String, String>, Option<String>),
-    /// serve's answer to a Job card change.
-    JobCard(std::result::Result<String, String>),
+    /// serve's answer to a Job card change (project label, answer).
+    JobCard(String, std::result::Result<String, String>),
 }
 
 fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf]) {
@@ -75,6 +75,15 @@ where
     });
 }
 
+/// The client log line for a Job card change, the same from the CLI and the TUI:
+/// `Job card of <project>: <serve's message>` or `Job card of <project> not changed: <why>`.
+pub fn jobcard_log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
+    match r {
+        Ok(m) => format!("Job card of {label}: {m}"),
+        Err(e) => format!("Job card of {label} not changed: {e}"),
+    }
+}
+
 pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
     let (otx, orx) = channel::<out::Msg>();
@@ -98,9 +107,10 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
             while let Ok(m) = rx.try_recv() {
                 match m {
                     Bg::Snapshot(s) => app.set_snapshot(s),
-                    Bg::JobCard(r) => {
-                        if let Ok(m) = &r {
-                            log.info("project", &format!("Job card: {m}"));
+                    Bg::JobCard(label, r) => {
+                        match &r {
+                            Ok(m) => log.info("project", &jobcard_log_line(&label, Ok(m))),
+                            Err(e) => log.warn("project", &jobcard_log_line(&label, Err(e))),
                         }
                         app.jobcard_done(r);
                         app.refreshing = true;
@@ -144,14 +154,16 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 Action::Probe(path) => spawn_probe(&tx, path, app.snap.cameras.clone()),
                 Action::Cancel => interrupt::request(),
                 Action::PrepareCancelled(what) => log.info("usb", &what),
+                Action::JobCardRefused { label, why } => log.warn("project", &jobcard_log_line(&label, Err(&why))),
                 Action::JobCard { project, label, req } => {
                     let (tx, cc2) = (tx.clone(), cc.clone());
                     std::thread::spawn(move || {
                         let r = match client::Transport::new(&cc2) {
                             None => Err("no server configured".to_string()),
-                            Some(t) => t.jobcard(&project, &req).map_err(|e| e.0.replace("server gate refused `jobcard`: ", "")),
+                            Some(t) => t.jobcard(&project, &req).map_err(|e| e.0),
                         };
-                        let _ = tx.send(Bg::JobCard(r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m })));
+                        let r = r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m });
+                        let _ = tx.send(Bg::JobCard(label, r));
                     });
                 }
                 Action::SudoCancelled(what) => {

@@ -743,6 +743,11 @@ jc=$(mc jobcard) || fail "jobcard list"
 grep -q "^this key: operator (the Job card is read-only)$" <<<"$jc" && grep -q "^Field  frame rate  25 fps · resolution  any · GOP         any$" <<<"$jc" || { echo "$jc"; fail "jobcard list"; }
 grep -q "^  frame rate  25 fps$" <<<"$(mc jobcard Field)" || { mc jobcard Field; fail "one Job card"; }
 expect_fail "a normal key cannot change the Job card (the gate refuses)" "the key dit-a is not a producer key; the Job card is read-only for it" mc jobcard Field --require-fps 50
+out=$(mc jobcard Field --require-fps 50 2>&1) && fail "normal key accepted"
+[ "$(grep -o "error:" <<<"$out" | wc -l)" = 1 ] || { echo "$out"; fail "the refusal prints error: more than once"; }
+grep -q "WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it" "$CLI"/logs/*.log || fail "refusal not in the client log"
+sleep 2.5   # serve drains the gate's lines every 2 s
+grep -q "WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)" "$SRV"/logs/*.log || fail "normal-key refusal not in the server log"
 [ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a/jobcard" 2>/dev/null)" ] || fail "a refused key left a request"
 [ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "Field changed by a normal key"
 # A request forged into the spool (rsync can write there) is still refused by serve.
@@ -771,6 +776,8 @@ mc projects new LocalJ --require-fps 25 >/dev/null || fail "LocalJ"
 expect_fail "a local temp is changed with projects edit" "is a local temp project (not on the server yet)" mc jobcard LocalJ --require-fps 30
 mc projects delete LocalJ --yes >/dev/null
 expect_fail "another key is not a producer key" "the key dit-b is not a producer key" gate "jobcard $(sql "select id from projects where name='Field'") fps=30" dit-b
+sleep 2.5
+grep -q "WARN   client    dit-b  Job card by client key dit-b refused: the key dit-b is not a producer key; the Job card is read-only for it (project Field)" "$SRV"/logs/*.log || fail "dit-b refusal not in the server log"
 pass "producer key: changes an open project's requirements (frame rate required, values kept), logged with the key label on both sides; never creates a project"
 
 cat > "$W/jc.script" <<'TUI'
@@ -794,6 +801,7 @@ exit 0
 TUI
 python3 "$REPO/tests/tui_pty.py" "$W/jc.script" -- "$MV" --config "$CCFG" ui > "$W/jc.out" 2>&1 || { cat "$W/jc.out"; fail "Job card TUI"; }
 [ "$(sql "select requirements from projects where name='Spare'")" = "fps=30 res=HD" ] || fail "TUI Job card not applied"
+grep -q "INFO   project   Job card of Spare: Spare now requires 30 fps · HD" "$CLI"/logs/*.log || fail "TUI Job card line differs from the CLI's"
 ms projects close Spare >/dev/null
 expect_fail "the Job card of a closed project is refused by serve" "refused by serve: Spare is closed" gate "jobcard $(sql "select id from projects where name='Spare'") fps=25" dit-a
 pass "Job card TUI: j, the producer key changes the frame rate through serve; a closed project is refused"

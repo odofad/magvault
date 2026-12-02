@@ -191,19 +191,31 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             Ok(())
         }
         ["jobcard", project, req @ ..] => {
+            // A refusal here (normal key, no frame rate, serve down) never reaches serve:
+            // queue it for the server log with the key label, as serve logs its own
+            // refusals (hardware test 2026-12-02: a normal key's attempt was not logged).
+            let refuse = |why: String| -> Result<()> {
+                let name = std::fs::read_to_string(results.join("projects.txt"))
+                    .ok()
+                    .and_then(|t| t.lines().find_map(|l| l.strip_prefix(&format!("{project} | ")).map(|r| r.split(" | ").next().unwrap_or(r).to_string())))
+                    .map(|n| format!(" (project {})", clean_line(&n)))
+                    .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
+                queue_lines(&mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
+                Err(Error(why))
+            };
             if !crate::util::uuid_ok(project) {
-                crate::bail!("not a project UUID");
+                return refuse("not a project UUID".into());
             }
             if !is_producer(results, client) {
-                crate::bail!("the key {client} is not a producer key; the Job card is read-only for it");
+                return refuse(format!("the key {client} is not a producer key; the Job card is read-only for it"));
             }
             let req = crate::cardinfo::Requirements::parse(&req.join(" "));
             if req.fps.is_none() {
-                crate::bail!("a frame rate is required (fps=24, 25, 30, 50 or 60)");
+                return refuse("a frame rate is required (fps=24, 25, 30, 50 or 60)".into());
             }
             let st = serve_state(results);
             if st != "serve alive" {
-                crate::bail!("{st}; nothing was sent");
+                return refuse(format!("{st}; nothing was sent"));
             }
             let o = crate::projects::gate_jobcard(&mine, results, client, project, req, std::time::Duration::from_secs(30))?;
             if !o.ok {

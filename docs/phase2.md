@@ -7,7 +7,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 |---|---|---|
 | 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Closed** (hardware-tested 2026-12-02: `8f053b3`, `4fd5e5b`) |
-| 3 | Producer key and Job card | **Ready for review** |
+| 3 | Producer key and Job card | Hardware-tested 2026-12-02 (`c044c85`); three small fixes, **ready for retest** |
 | 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
 | 5 | Dashboards and telemetry; Library stub | — |
 | 6 | Key manager TUI | — |
@@ -691,8 +691,13 @@ PLAN.md "Job card (client) — Phase 2", "Producer key", "User model".
    - server log `INFO project Job card by client key dit-a: Field now requires 25 fps · HD`;
    - the project log "Requirements changed from 25 fps to 25 fps · HD by client key dit-a;
      later ingests …";
-   - refusals: `WARN project Job card by client key dit-a refused: …`;
-   - client log `INFO project Job card of Field: …`.
+   - refusals by serve: `WARN project Job card by client key dit-a refused: …`;
+   - refusals by the gate (normal key, no frame rate, serve down; nothing reaches serve):
+     queued by the gate for the server log, `WARN client dit-a  Job card by client key
+     dit-a refused: … (project Field)`;
+   - client log, the same line from the CLI and the TUI: `INFO project Job card of Field:
+     <serve's message>`, or `WARN project Job card of Field not changed: <why>`. A normal
+     key's `e` in the TUI is refused on the client (nothing is sent) and logged there.
 
 ### Marking a producer key (until the Key manager, slice 6)
 
@@ -752,3 +757,38 @@ producer_keys: dit-a, prod-laptop
   forced-command lines from Phase 1.
 - **Notes.** The Job card shows and changes requirements only, which is what PLAN.md lists
   ("frame rate, resolution, GOP"). Project notes stay in the Project manager.
+
+### Fixes after the hardware test of `c044c85` (2026-12-02)
+
+Report: `docs/tests/phase2-slice3-jobcard-c044c85-20261202.md`. Every step passed. These
+three small surprises are fixed; nothing else changed.
+
+1. **`error:` printed twice.**
+   - **Bug:** a refusal printed "error: error: the key rafiki is not a producer key…". The
+     gate's error line ("error: …") came back inside the client's own error.
+   - **Fix:** `Transport::jobcard` keeps only the reason, so the CLI prints `error:` once and
+     the TUI shows the plain reason. Other gate verbs are unchanged.
+2. **A normal key's refusal was not logged.**
+   - **Bug:** the gate refused before anything reached serve, so no log had it.
+   - **Fix:** the gate now queues every Job card refusal of its own (normal key, no frame
+     rate, serve down, bad UUID) for the server log, through the existing client-line
+     channel. serve writes it as `WARN client <label>  Job card by client key <label>
+     refused: <why> (project <name>)`.
+   - The client also logs the refusal: `WARN project Job card of <project> not changed:
+     <why>`.
+   - A normal key's `e` in the TUI is refused on the client (no request) and logged in the
+     client log.
+   - Refusals by serve (closed project, forged request) are logged as before, as `WARN
+     project …`. They are not in the project log; only applied changes are.
+3. **CLI and TUI client log lines differed.**
+   - **Bug:** the CLI wrote "Job card of Field: …"; the TUI wrote "Job card: …", without the
+     project.
+   - **Fix:** both now use one function (`tui::jobcard_log_line`) and the clearer form:
+     `Job card of <project>: <serve's message>`, or `Job card of <project> not changed: <why>`.
+
+The Phase 1 e2e now checks all three:
+- `error:` appears once;
+- the normal-key refusal is in the client and server logs, also for a second key;
+- the TUI success line matches the CLI's.
+
+Results: 94 unit tests; Phase 0 e2e 39 checks; Phase 1 e2e 115 checks.
