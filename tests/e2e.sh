@@ -37,7 +37,9 @@ expect_fail() { # expect_fail "<description>" "<stderr substring>" cmd...
 mkreal() { # <config dir> <data dir> <name> <fps>
   "$MV" --config "$1" serve >/dev/null 2>&1 &
   local pid=$!
-  for _ in $(seq 50); do grep -q "^alive" "$2/mags/.incoming/.results/serve.alive" 2>/dev/null && break; sleep 0.1; done
+  # The Project manager reads the producer's heartbeat (.producer-results), which serve
+  # writes just after the clients' one: wait for that one.
+  for _ in $(seq 100); do grep -q "^alive" "$2/mags/.incoming/.producer-results/serve.alive" 2>/dev/null && break; sleep 0.1; done
   "$MV" --config "$1" projects create "$3" --require-fps "$4" >/dev/null || fail "create real project $3"
   kill -INT "$pid"; wait "$pid" 2>/dev/null || true
 }

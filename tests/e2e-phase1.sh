@@ -67,9 +67,19 @@ usb_helper: $HELPER
 EOF
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
+# serve writes its heartbeat into two folders: the clients' (.results, read by the gate) and
+# the producer's (.producer-results, read by the Project manager). Wait for both: a
+# `projects create` right after the first one raced the second (hardware test 2026-12-02).
+wait_serve() {
+  local f
+  for f in "$SRV/mags/.incoming/.results/serve.alive" "$SRV/mags/.incoming/.producer-results/serve.alive"; do
+    for _ in $(seq 100); do grep -q "^alive" "$f" 2>/dev/null && break; sleep 0.1; done
+    grep -q "^alive" "$f" 2>/dev/null || fail "serve heartbeat missing in $f"
+  done
+}
 "$MV" --config "$SCFG" serve > "$W/serve.log" 2>&1 &   # not via ms(): $! must be magvault itself
 SERVE_PID=$!
-for _ in $(seq 50); do grep -q "^alive" "$SRV/mags/.incoming/.results/serve.alive" 2>/dev/null && break; sleep 0.1; done
+wait_serve
 # Real projects only through the Project manager (a request that serve applies).
 for p in Field YesTest Fx6Test; do ms projects create "$p" --require-fps 25 >/dev/null || fail "create real project $p"; done
 pass "server + client config, serve running (pid $SERVE_PID); real projects created through serve"
@@ -333,7 +343,7 @@ python3 "$REPO/tests/tui_pty.py" "$W/tui6.script" -- "$MV" --config "$CCFG" ui -
 pass "TUI dashboard and Ingest show 'server up, committer down' (never 'reachable')"
 "$MV" --config "$SCFG" --debug serve > "$W/serve2.log" 2>&1 &   # restarted with DEBUG lines for this run
 SERVE_PID=$!
-sleep 1
+wait_serve
 mc --debug sync > "$W/s9.out" 2>&1 || { cat "$W/s9.out"; fail "sync after serve restart"; }
 grep -q "synced    $FD" "$W/s9.out" || fail "pending mag not synced after restart"
 sleep 3   # serve drains the client lines every 2 s

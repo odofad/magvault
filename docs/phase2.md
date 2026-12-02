@@ -472,23 +472,58 @@ magvault projects reopen <project>
 
 ### Server setup for the producer (admin, once)
 
+Tested on elever (2026-12-02, `docs/tests/phase2-slice2-project-manager-8f053b3-20261202.md`).
+Fill in your own paths:
+
+| Placeholder | What it is | On elever |
+|---|---|---|
+| `<config>` | the config directory (the one `/etc/magvault/config-dir` points to) | `/home/magvault/config` |
+| `<home>` | the folder above it, if it is closed to others | `/home/magvault` (mode 0750) |
+| `<db>` | the `db` root from `path.conf` | `/srv/magvault/db` |
+| `<mags>` | the `mags` root | `/srv/magvault/mags` |
+
 ```
+# 1. Account and group; magvault joins the group (serve must read the producer's requests)
 sudo groupadd magvault-producer
-sudo useradd -m -g magvault-producer -s /bin/bash magvault-producer    # SSH login: its own key or password
+sudo useradd -m -g magvault-producer -s /bin/bash magvault-producer
 sudo usermod -aG magvault-producer magvault
-# config: readable by the group
-sudo chgrp -R magvault-producer /etc/magvault && sudo chmod -R g+rX /etc/magvault
-# database: read-only for the group (rollback journal; the group needs the folder too)
+
+# 2. Config: the producer must reach and read it
+sudo chgrp -R magvault-producer /etc/magvault && sudo chmod -R g+rX /etc/magvault   # the pointer file
+sudo chgrp -R magvault-producer <config> && sudo chmod -R g+rX <config>             # the real config
+sudo setfacl -m g:magvault-producer:x <home>    # pass through a closed home (0750); x only, no listing
+#    (needs the acl package; skip this line when the config is not under a closed folder)
+
+# 3. Database: read-only for the group (rollback journal; the group needs the folder too)
 sudo chgrp magvault-producer <db> <db>/magvault.sqlite
 sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
-# spool and results (serve creates them on start)
+
+# 4. Producer spool and results (serve creates them on its first start)
 sudo chgrp magvault-producer <mags>/.incoming/.producer <mags>/.incoming/.producer-results
 sudo chmod 2770 <mags>/.incoming/.producer && sudo chmod 2750 <mags>/.incoming/.producer-results
-# the group must be able to pass through <mags> and <mags>/.incoming (x), nothing more
+#    <mags> and <mags>/.incoming must let the group pass through (x); 0755 already does
+
+# 5. Restart serve: it only gets the new group membership when it starts again
+sudo systemctl restart magvault-serve     # or stop and start `magvault serve` however it runs
 ```
 
-Then, as the producer: `ssh magvault-producer@server` and `magvault ui` (or `magvault
-projects …`). This is not the gate. A producer **key** for the client Job card is slice 3.
+**Restart serve after step 1. This is required.** A running process keeps the groups it
+started with. Until serve is restarted it cannot read the producer's request files (mode
+0660, group `magvault-producer`). It then refuses every request with `refused: bad request:
+not a magvault-request/1 file` and writes no log line, which hides the real cause (it could
+not read the file).
+
+Check, as the producer: `sudo -u magvault-producer -i`, then:
+- `magvault projects` lists projects (the config and the database are readable);
+- `magvault ui` shows "producer (read-only)" and serve's heartbeat.
+
+**No login credential is set by these commands.** `useradd` creates the account locked: no
+password and no SSH key (`passwd -S magvault-producer` shows `L`). Until the admin adds
+one, the producer works through `sudo -u magvault-producer -i` from an admin account, as in
+the hardware test. For a real producer login over SSH, add the producer's public key to
+`~magvault-producer/.ssh/authorized_keys` (or set a password, if sshd allows passwords).
+This is an ordinary login, not the client gate. A producer **key** for the client Job card
+is slice 3.
 
 ### Real projects in the tests
 
@@ -566,3 +601,33 @@ YesTest, Fx6Test and Night get 25 fps; ACME and "Interrupt tests" get 24 fps.
 - **Slices 3–6.** The Job card and the producer key are slice 3. The encoder that runs the
   queued 320p jobs is slice 4. The full server dashboard and telemetry are slice 5. The Key
   manager is slice 6.
+
+### Hardware test of `8f053b3` (2026-12-02)
+
+Report: `docs/tests/phase2-slice2-project-manager-8f053b3-20261202.md`. The producer TUI,
+the CLI and client pull-back passed. Two gaps were fixed:
+
+1. **Phase 1 e2e race (test only).** The script waited for serve's heartbeat in the
+   clients' `.results/`, but `projects create` checks the copy serve writes just after it
+   in `.producer-results/`. Once, the create ran in between ("serve down: not running …
+   FAIL create real project Field").
+   - **Phase 1 e2e:** `wait_serve` now waits for both heartbeat files to say `alive`, after
+     the first start and after the restart. It fails clearly if either is missing.
+   - **Phase 0 e2e:** `mkreal` waits for the producer's copy.
+   - The app is unchanged.
+2. **Producer setup docs.** The section above now covers what the hardware test had to do
+   by hand:
+   - the config under a closed home (group read on the config, ACL `g:magvault-producer:x`
+     on the home);
+   - the required serve restart, and the misleading refusal you see without it;
+   - the fact that the account has no password or SSH key after the setup commands.
+
+**Noted, not changed in this round:**
+- A card that serve rewrites (merge, approve, rename) is written by `magvault` with its
+  default mode. An uploaded card owned by `magvaultclient` with mode 0660 becomes
+  `magvault` 0644.
+- The card rewrite keeps only the newest backup (`.magvault/magcard.<stamp>.backup`, the
+  reconcile rule). A mag changed twice no longer has its original card. The database and
+  `project_log` still record every change.
+- A request serve cannot read is reported as "bad request: not a magvault-request/1 file",
+  with no log line. Telling the reader apart (permission denied) would be an app change.
