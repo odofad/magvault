@@ -63,9 +63,11 @@ pub struct ClientArgs {
 
 /// A card this client already dumped is never ingested again silently (a second mag of the
 /// same files). Warns "already dumped"; `--yes` refuses unless `--force`; interactive use
-/// asks. Returns the earlier mag when the operator goes ahead (logged, and recorded on the
-/// new mag card as `reingest_of`).
-pub fn confirm_not_dumped(cc: &ClientConfig, a: &Args, log: &Log, fingerprint: &str, identity: &str, roots: &[PathBuf]) -> Result<Option<String>> {
+/// asks. Returns the earlier mag and the warning to log when the operator goes ahead
+/// (recorded on the new mag card as `reingest_of`). The caller logs the warning only once
+/// the whole ingest is confirmed: a later refusal ("confirmation needed", "cancelled")
+/// forced nothing.
+pub fn confirm_not_dumped(cc: &ClientConfig, a: &Args, fingerprint: &str, identity: &str, roots: &[PathBuf]) -> Result<Option<(String, String)>> {
     use crate::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
     let sets = fieldset::sets(&fieldset::drives(roots));
@@ -86,9 +88,7 @@ pub fn confirm_not_dumped(cc: &ClientConfig, a: &Args, log: &Log, fingerprint: &
     crate::say!("WARNING: {msg}.");
     let note = format!("re-ingest of an already dumped card (earlier mag {earlier})");
     if a.force {
-        log.warn("ingest", &format!("{note}: forced (--force, or confirmed in the TUI)"));
-        client::queue_issue(Level::Warn, &format!("{note}: forced (--force, or confirmed in the TUI)"));
-        return Ok(Some(earlier));
+        return Ok(Some((earlier, format!("{note}: forced (--force, or confirmed in the TUI)"))));
     }
     if a.yes {
         crate::bail!("{msg}. Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.{hint}");
@@ -96,9 +96,7 @@ pub fn confirm_not_dumped(cc: &ClientConfig, a: &Args, log: &Log, fingerprint: &
     if !util::confirm("Ingest it again as a new mag?")? {
         crate::bail!("cancelled (already dumped); nothing was written");
     }
-    log.warn("ingest", &format!("{note}: confirmed by the operator"));
-    client::queue_issue(Level::Warn, &format!("{note}: confirmed by the operator"));
-    Ok(Some(earlier))
+    Ok(Some((earlier, format!("{note}: confirmed by the operator"))))
 }
 
 /// Extra free space kept on client targets (staging, field drives).
@@ -221,12 +219,17 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     ingest::confirm_mixed(&a.base, &d)?;
     let fingerprint = crate::staging::probe_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
-    let reingest = confirm_not_dumped(cc, &a.base, &log, &fingerprint, &identity, &a.scan_roots)?;
+    let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots)?;
     if !a.base.yes && !util::confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let mut extras = ingest::CardExtras::new(&d, &project, &check);
-    extras.reingest_of = reingest;
+    if let Some((earlier, warning)) = reingest {
+        // Confirmed: only now is the re-ingest forced.
+        log.warn("ingest", &warning);
+        client::queue_issue(Level::Warn, &warning);
+        extras.reingest_of = Some(earlier);
+    }
 
     interrupt::install();
     client::remember_project(cc, &project)?;

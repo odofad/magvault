@@ -65,7 +65,43 @@ const FLAGS: &[&str] = &[
     "--force",
 ];
 
+/// Options that take a value (`--name value` or `--name=value`). Every option `cli.take`s in
+/// this file must be listed here (a unit test checks it). Anything that is neither here nor
+/// in FLAGS is unknown: it never swallows the next argument, and the command reports it.
+const VALUE_OPTIONS: &[&str] = &[
+    "--config",
+    "--camera",
+    "--client",
+    "--device",
+    "--format",
+    "--gamma",
+    "--gamut",
+    "--label",
+    "--mode",
+    "--model",
+    "--name",
+    "--notes",
+    "--project",
+    "--project-id",
+    "--require-fps",
+    "--require-gop",
+    "--require-resolution",
+    "--results",
+    "--root",
+    "--rrsync",
+    "--scan-root",
+    "--server",
+    "--set",
+    "--shoot-date",
+    "--spool",
+    "--via",
+];
+
 fn parse_cli() -> Result<Cli> {
+    parse_args(std::env::args().skip(1))
+}
+
+fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
     let mut cli = Cli {
         config: None,
         command: None,
@@ -73,7 +109,6 @@ fn parse_cli() -> Result<Cli> {
         opts: Vec::new(),
         debug: false,
     };
-    let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--" {
             cli.positional.extend(args.by_ref());
@@ -93,6 +128,11 @@ fn parse_cli() -> Result<Cli> {
                     bail!("{name} does not take a value");
                 }
                 cli.opts.push((name, None));
+                continue;
+            }
+            if !VALUE_OPTIONS.contains(&name.as_str()) {
+                // Unknown: kept so the command names it ("unknown option … for `cmd`").
+                cli.opts.push((name, inline));
                 continue;
             }
             let value = match inline {
@@ -783,4 +823,39 @@ fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
         _ => bail!("usage: magvault projects [new <name> --require-fps <n> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+
+    fn parse(a: &[&str]) -> Result<Cli> {
+        parse_args(a.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn unknown_options_are_named_as_unknown() {
+        // At the end of the command (was "--bogus needs a value").
+        let cli = parse(&["ingest", "/card", "--bogus"]).unwrap();
+        let e = cli.reject_unknown(&["--yes"]).unwrap_err().0;
+        assert!(e.contains("unknown option --bogus for `ingest`"), "{e}");
+        // In the middle: it does not swallow the next argument.
+        let cli = parse(&["ingest", "--bogus", "/card", "--project", "X"]).unwrap();
+        assert_eq!(cli.positional, vec!["/card".to_string()]);
+        assert!(cli.reject_unknown(&[]).unwrap_err().0.contains("unknown option --bogus"));
+        // A known option still needs its value.
+        assert!(parse(&["ingest", "/card", "--project"]).err().unwrap().0.contains("--project needs a value"));
+        assert!(parse(&["ingest", "--yes=1"]).err().unwrap().0.contains("does not take a value"));
+    }
+
+    #[test]
+    fn every_option_taken_is_a_value_option() {
+        let src = include_str!("main.rs");
+        for part in src.split("take(\"").skip(1).chain(src.split("take_all(\"").skip(1)) {
+            let name = part.split('"').next().unwrap();
+            if name.starts_with("--") {
+                assert!(VALUE_OPTIONS.contains(&name), "{name} is taken with a value but missing from VALUE_OPTIONS");
+            }
+        }
+    }
 }

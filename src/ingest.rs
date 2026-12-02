@@ -900,10 +900,10 @@ pub fn commit_db(
     project: &ProjectChoice,
     staging: &Path,
     final_dir: &Path,
-) -> Result<()> {
+) -> Result<bool> {
     let total: u64 = entries.iter().map(|e| e.size).sum();
     db.begin()?;
-    let res = (|| -> Result<()> {
+    let res = (|| -> Result<bool> {
         let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
         if let ProjectChoice::New { id, name, req, notes } = project {
@@ -1040,7 +1040,7 @@ pub fn commit_db(
         if let Some(parent) = final_dir.parent() {
             sync_dir(parent);
         }
-        Ok(())
+        Ok(queue_proxy)
     })();
     if res.is_err() {
         db.rollback();
@@ -1096,7 +1096,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     // ---- after confirmation: every failure is cleaned up and logged as ERROR ------------
     interrupt::install();
     let mut staged: Option<Staged> = None;
-    let result = (|| -> Result<String> {
+    let result = (|| -> Result<(String, bool)> {
         let hashes = hash_source(&probe)?;
         check_space(&cfg.paths.incoming, probe.total_bytes, 1 << 30)?;
         interrupt::check()?;
@@ -1118,7 +1118,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
         // Last point where a stop signal is honoured. From here the rename into mags/ and the
         // database commit run to the end; a signal arriving now is held off (PLAN.md Threat model).
         interrupt::check()?;
-        commit_db(
+        let queued = commit_db(
             &db,
             &rec,
             &entries,
@@ -1128,12 +1128,12 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
             &st.dir,
             &final_dir,
         )?;
-        Ok(folder)
+        Ok((folder, queued))
     })();
     if let Some(st) = staged {
         st.finish(result.is_ok());
     }
-    if let Ok(folder) = &result {
+    if let Ok((folder, _)) = &result {
         if !check.ok() {
             crate::say!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name());
             log_to_project(&db, &log, &project, &folder[9..], folder, &check.line());
@@ -1144,7 +1144,9 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     }
     let media_count = probe.clips.len();
     match result {
-        Ok(folder) => {
+        // `proxy_queued`: a 320p job row was inserted in the commit (real project with clips);
+        // the encoder log line and the output say so only then.
+        Ok((folder, proxy_queued)) => {
             let msg = format!(
                 "Mag {folder} ingested ({}) · {} files, {} clips · project {}",
                 human(probe.total_bytes),
@@ -1153,7 +1155,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
                 project.name()
             );
             log.write(Level::Info, "ingest", &msg, &[]);
-            if media_count > 0 {
+            if proxy_queued {
                 log.info(
                     "encoder",
                     &format!(
@@ -1172,7 +1174,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
                 files: probe.files.len(),
                 clips: media_count,
                 bytes: probe.total_bytes,
-                proxy_queued: media_count > 0 && project.kind() == Kind::Real,
+                proxy_queued,
             })
         }
         Err(e) => {

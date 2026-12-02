@@ -9,7 +9,9 @@ SCRIPT lines (blank lines and # comments ignored):
                     the whole key sequence at once)
     down | up       arrow key
     wait TEXT       wait (up to 60 s) until TEXT appears on the screen
-    seek TEXT       press Down until the selected row (▶) contains TEXT
+    seek TEXT       press Down until the selected row (▶) contains TEXT as a whole
+                    token: "/dev/loop1" does not match "/dev/loop10" (a machine with
+                    more loop devices lists both)
     sleep SECONDS
     exit CODE       wait for the program to end with CODE
 
@@ -176,10 +178,12 @@ def main():
                     fail(f"program ended ({status}) before {arg!r}")
                 pump(0.2)
         elif word == "seek":
-            # Press Down until the selected row (▶) shows TEXT.
+            # Press Down until the selected row (▶) shows TEXT, not as part of a longer
+            # name (TEXT followed by a letter, digit or _ does not count).
+            token = re.compile(re.escape(arg) + r"(?![0-9A-Za-z_])")
             for _ in range(25):
                 pump(0.3)
-                if any("▶" in l and arg in l for l in scr.text().split("\n")):
+                if any("▶" in l and token.search(l) for l in scr.text().split("\n")):
                     break
                 os.write(fd, keys["down"].encode())
             else:

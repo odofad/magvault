@@ -5,7 +5,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 
 | Slice | Scope | State |
 |---|---|---|
-| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Ready for review** |
+| 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | Hardware-tested 2026-12-02 (`0faf4bb`); fixes below, **ready for retest** |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`) | next |
 | 3 | Producer key and Job card | — |
 | 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
@@ -197,3 +197,66 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 - Assignment pull-back (`assignments` mapping; staging and field-set magcards) comes with the
   Project manager.
 - `magvault projects edit` cannot clear the resolution or GOP back to none; the TUI form can.
+
+### Fixes after the hardware test (2026-12-02, `0faf4bb` on elever and rafiki)
+
+The test report is `docs/phase2-slice1-test-elever-20261202.md` on elever (not committed).
+Two findings stay as they are, by owner decision:
+- the client refuses a temp whose name matches an existing real project;
+- the server still allows a temp with the same name.
+
+1. **Wrong log line (must fix).**
+   - **Bug:** a server ingest into a temp project wrote `320p proxy job queued for <folder>`
+     to the daily log, although no job was created. The line was written whenever the mag
+     had clips.
+   - **Fix:** `commit_db` now returns whether it inserted a 320p job row in its transaction.
+     The encoder log line, the ingest output (`proxy 320p job queued`) and
+     `Outcome.proxy_queued` all use that value. A temp mag logs nothing on the encoder
+     side, and its output says `proxy none (temp project: …)`. `serve` never wrote this
+     line.
+   - **Guard:** the Phase 0 e2e checks that the temp mag has no such line. It also checks
+     both directions of a rule: every `320p proxy job queued for X` line in the logs has a
+     320p job row for X, and every job row has its line. Reverting the fix makes this check
+     fail; that was tried.
+2. **TUI Prepare flake in the Phase 1 e2e (should fix).**
+   - **Bug:** the test bot's `seek TEXT` matched any row that *contained* TEXT. Its
+     trailing space ("`seek $LT64 `") was stripped when the line was parsed, so
+     `/dev/loop1` matched a `/dev/loop1x` row. On elever, with more loop devices, the bot
+     took the 96 MiB drive as master, then found no larger slave. The app was right: its
+     confirmation named the drive the bot had picked.
+   - **Fix:** `seek` now matches TEXT as a whole token (not followed by a letter, digit or
+     `_`), and the scripts lost the trailing spaces.
+   - The root section now puts the two TUI Prepare drives on `/dev/loopN` and
+     `/dev/loopN0` when both are free, so names that are prefixes of each other are always
+     in the test. It falls back to the first free devices.
+3. **Unknown option message (should fix).**
+   - **Bug:** the parser treated every option it did not know as one that takes a value. An
+     unknown option at the end of a command said "`--bogus` needs a value"; in the middle,
+     it swallowed the next argument.
+   - **Fix:** `VALUE_OPTIONS` lists the options that take a value. Any other option (not in
+     `FLAGS` either) is kept without a value, and the command reports `unknown option
+     --bogus for `ingest``. Known options still say "needs a value" when the value is
+     missing.
+   - A unit test checks that every option the code `take`s is in `VALUE_OPTIONS`, so the
+     list cannot fall out of step.
+4. **Spurious re-ingest warning (should fix).**
+   - **Bug:** `confirm_not_dumped` logged (and forwarded to the server) "re-ingest of an
+     already dumped card …: forced" before the final "Pull …?" question. An ingest then
+     refused there ("confirmation needed", or the operator said no) had logged a forced
+     re-ingest that never happened.
+   - **Fix:** the warning is returned to the caller and logged only after the whole ingest
+     is confirmed, just before copying. The same applies to "confirmed by the operator".
+   - The Phase 1 e2e checks that `--force` without `--yes` on a non-terminal is refused and
+     logs no forced line on either side.
+
+**Tests after the fixes:**
+- 83 unit tests (new: unknown options, `VALUE_OPTIONS` coverage);
+- Phase 0 e2e passes, with the 320p line and job guards;
+- Phase 1 e2e passes with 89 checks: a refused `--force` logs nothing; an unknown option at
+  the end is named; TUI Prepare runs on prefix device names.
+
+**Noted in the test, not changed in this round:**
+- Neither the command output nor the log reports the schema migration.
+- The first `projects` list right after a sync can still show a temp as local: the server
+  publishes its list every 2 s.
+- Old 28 Nov sessions on rafiki should be restarted before the retest.

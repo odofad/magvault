@@ -208,6 +208,19 @@ out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-da
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
 [ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select count(*) from projects where name='Night shoot'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 1 ] || fail "temp duplicated"
 grep -q "^ok  *$TF" <<<"$(mv_ reconcile "$TF")" || fail "reconcile of a temp mag"
+grep -q "proxy   none (temp project: encoded once a producer assigns it)" <<<"$out" || { echo "$out"; fail "temp ingest output"; }
+grep -q "320p proxy job queued for $TF" "$DATA"/logs/*.log && fail "the log says a 320p job was queued for a temp mag (hardware test 2026-12-02)"
+# Every "320p proxy job queued for <folder>" line has a job row, and every job row its line.
+python3 -I - "$DATA" <<'EOF' || fail "320p log lines and encoder_jobs rows disagree"
+import glob, re, sqlite3, sys
+logged = set()
+for f in glob.glob(sys.argv[1] + "/logs/*.log"):
+    logged |= set(re.findall(r"320p proxy job queued for (\S+)", open(f).read()))
+db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
+jobs = {r[0] for r in db.execute("select m.folder from encoder_jobs j join mags m on m.id = j.mag_id where j.type = '320p'")}
+assert logged == jobs, (sorted(logged - jobs), sorted(jobs - logged))
+assert len(jobs) >= 2
+EOF
 pass "new temp needs --require-fps, is kind temp with no 320p job, (T) everywhere, reused by name, reconciles"
 
 # ---------------------------------------------------------------------------------------

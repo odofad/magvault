@@ -190,6 +190,7 @@ grep -q "Mag $F1 committed on the server" "$CLI"/logs/*.log || fail "client log"
 [ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a" | grep -v "^\.client-log")" ] || fail "spool not empty after commit"
 pass "card picked by discovery (no TTY), staged, verified, committed by serve (job linked to clips), staging kept until a second backup, logged on both sides"
 
+expect_fail "an unknown option at the end is named as unknown" "unknown option --bogus for \`ingest\`" mc ingest "$CARD" "${ING[@]}" --bogus
 echo "== already dumped: --yes refuses, --force re-ingests and logs it; a copy of the card is yellow, never green"
 grep -q "dump: 2 copies · on server \[green\]" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not green"; }
 expect_fail "--yes refuses a card this client already dumped" "already dumped: this card was ingested here as mag $F1 (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force" \
@@ -201,6 +202,12 @@ cards=$(mc cards --scan-root "$W/copy")
 grep -q "dump: files match an ingested mag \[yellow\] (mag $F1, from another volume)" <<<"$cards" || { echo "$cards"; fail "a copy of the card must be yellow with the note"; }
 expect_fail "--yes refuses a card whose files match a mag from another volume" "the files on this card match mag $F1, ingested from another volume" \
   mc ingest "$W/copy/A7SIII_COPY" "${ING[@]}"
+# --force without --yes on a non-TTY: refused at the final question, so nothing was forced
+# and no "forced" warning may be logged (hardware test 2026-12-02).
+expect_fail "--force refused for want of confirmation" "confirmation needed" \
+  mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 --force </dev/null
+! grep -q "forced (--force" "$CLI"/logs/*.log "$SRV"/logs/*.log 2>/dev/null || fail "a refused ingest logged a forced re-ingest"
+pass "an ingest refused before copying logs no forced re-ingest"
 ING+=(--force)
 mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i1b.out" 2>"$W/i1b.err" || { cat "$W/i1b.err"; fail "--force re-ingest"; }
 F1B=$(awk '/^ingested /{print $2}' "$W/i1b.out")
@@ -694,7 +701,19 @@ TUI
   grep -q "^set_id" "$MM/magvault-backup.txt" || fail "TUI clean removed the set file"
   pass "TUI: Clean offered once synced; popup, Enter, mags removed, set kept"
   truncate -s 64M "$W/t64.img"; truncate -s 96M "$W/t96.img"
-  LT64=$(losetup -f --show "$W/t64.img"); LT96=$(losetup -f --show "$W/t96.img"); LOOPS="$LOOPS $LT64 $LT96"
+  # Device names that are prefixes of each other (/dev/loopN, /dev/loopN0) when they are free:
+  # the bot must pick drives by whole device name, not by a substring or screen position
+  # (hardware test 2026-12-02: on elever "/dev/loop1" matched the /dev/loop1x row).
+  LT64=; LT96=
+  for n in 1 2 3 4 5 6 7 8 9; do
+    losetup "/dev/loop$n" >/dev/null 2>&1 || losetup "/dev/loop${n}0" >/dev/null 2>&1 && continue
+    LT64=$(losetup --show "/dev/loop$n" "$W/t64.img" 2>/dev/null) || { LT64=; continue; }
+    LT96=$(losetup --show "/dev/loop${n}0" "$W/t96.img" 2>/dev/null) && break
+    losetup -d "$LT64"; LT64=; LT96=
+  done
+  [ -n "$LT64" ] || { LT64=$(losetup -f --show "$W/t64.img"); LT96=$(losetup -f --show "$W/t96.img"); }
+  LOOPS="$LOOPS $LT64 $LT96"
+  echo "   (TUI Prepare drives: master $LT64, slave $LT96)"
   cat > "$W/tui5.script" <<TUI
 wait 1 Modules
 send i
@@ -704,7 +723,7 @@ send o
 wait Mount the smaller drive first and prepare it as master.
 # d: device names (hidden by default) so the bot can find its loop device.
 send d
-seek $LT64 
+seek $LT64
 send \\r
 wait WILL BE DESTROYED.
 send e
@@ -712,7 +731,7 @@ send \\x7f\\x7f\\x7f\\x7f\\x7f\\x7f\\x7fFIELD-T\\r
 wait label FIELD-T
 send \\r
 wait step 2 of 2 · slave of FIELD-T
-seek $LT96 
+seek $LT96
 wait Will use 67.1 MB to match master. Rest unused.
 send \\r\\r
 wait slave of FIELD-T ready; set complete
