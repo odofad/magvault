@@ -31,6 +31,8 @@ const ANSWER_WAIT: Duration = Duration::from_secs(30);
 pub enum Screen {
     Dashboard,
     Projects,
+    /// PLAN.md "Encoder module" (admin only).
+    Encoder,
 }
 
 /// What the dashboard counts (read from the database).
@@ -46,6 +48,16 @@ pub struct Counts {
 /// What a refresh reads.
 #[derive(Debug, Clone, Default)]
 pub struct Data {
+    /// Encoder queue: running, waiting, failed, last done.
+    pub jobs: Vec<crate::encoder::Job>,
+    pub paused: bool,
+    /// "GPU · default-320p-gpu · /dev/dri/renderD128", or CPU and why.
+    pub backend: String,
+    /// Encoder profiles (id, type, summary) and the active defaults.
+    pub profiles: Vec<(String, String, String)>,
+    pub defaults: Vec<String>,
+    /// Online mags with clips, for a new ad-hoc job: (id, folder, project label, clips).
+    pub mags: Vec<(String, String, String, i64)>,
     pub projects: Vec<Project>,
     /// Last lines of each project's log (id → lines), for the details pane.
     pub logs: std::collections::BTreeMap<String, Vec<(String, String, String)>>,
@@ -97,12 +109,29 @@ pub enum Popup {
     Confirm { text: Vec<String>, reqs: Vec<Request> },
     Message(Vec<String>),
     Help,
+    /// New ad-hoc job: 0 mag, 1 files, 2 profile.
+    NewJob(NewJob),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewJob {
+    pub step: usize,
+    pub msel: usize,
+    /// The chosen mag's clips (relative paths) and which are picked; `whole` = all.
+    pub clips: Vec<String>,
+    pub picked: Vec<bool>,
+    pub whole: bool,
+    /// 0 = the "whole mag" row, then one row per clip.
+    pub csel: usize,
+    pub psel: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Quit,
     Refresh,
+    /// Read the clips of a mag (id) for the new-job screen.
+    LoadClips(String),
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
 }
@@ -126,6 +155,8 @@ pub struct App {
     /// The last answer from serve (or why nothing was sent).
     pub status: Option<(bool, String)>,
     pub show_tech: bool,
+    /// Encoder: the selected job.
+    pub jsel: usize,
 }
 
 impl App {
@@ -140,6 +171,7 @@ impl App {
             pending: None,
             status: None,
             show_tech: false,
+            jsel: 0,
         }
     }
 
@@ -151,6 +183,7 @@ impl App {
             .and_then(|id| self.data.projects.iter().position(|p| p.id == id))
             .unwrap_or(self.sel)
             .min(self.data.projects.len().saturating_sub(1));
+        self.jsel = self.jsel.min(self.data.jobs.len().saturating_sub(1));
     }
 
     pub fn selected(&self) -> Option<&Project> {
@@ -191,11 +224,184 @@ impl App {
                     self.screen = Screen::Projects;
                     Some(Action::Refresh)
                 }
+                KeyCode::Char('t') if self.producer => {
+                    self.popup = Some(Popup::Message(vec!["The Encoder is for the admin (magvault); this account has the Project manager only.".into()]));
+                    None
+                }
+                KeyCode::Char('t') => {
+                    self.screen = Screen::Encoder;
+                    Some(Action::Refresh)
+                }
                 KeyCode::Char('r') => Some(Action::Refresh),
                 _ => None,
             },
             Screen::Projects => self.projects_key(k),
+            Screen::Encoder => self.encoder_key(k),
         }
+    }
+
+    pub fn selected_job(&self) -> Option<&crate::encoder::Job> {
+        self.data.jobs.get(self.jsel)
+    }
+
+    fn job_request(&self, action: &str) -> Option<Request> {
+        let j = self.selected_job()?;
+        let mut r = Request::new(action).ok()?;
+        r.job = j.id.clone();
+        Some(r)
+    }
+
+    fn encoder_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let short = |j: &crate::encoder::Job| format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.folder);
+        match k.code {
+            KeyCode::Esc => {
+                self.screen = Screen::Dashboard;
+                None
+            }
+            KeyCode::Up => {
+                self.jsel = self.jsel.saturating_sub(1);
+                None
+            }
+            KeyCode::Down => {
+                self.jsel = (self.jsel + 1).min(self.data.jobs.len().saturating_sub(1));
+                None
+            }
+            _ if self.busy() => None,
+            KeyCode::Char('p') => {
+                let r = Request::new(if self.data.paused { "encoder-resume" } else { "encoder-pause" }).ok()?;
+                Some(Action::Submit(vec![r]))
+            }
+            KeyCode::Char('e') => {
+                self.popup = Some(Popup::Message(vec![
+                    "The Profile Editor comes in Phase 5.".into(),
+                    "Until then, edit the .enc files in the encoders folder (path.conf); serve reads them for every job.".into(),
+                ]));
+                None
+            }
+            KeyCode::Char('n') => {
+                if self.data.mags.is_empty() {
+                    self.popup = Some(Popup::Message(vec!["No online mag with clips.".into()]));
+                } else {
+                    self.popup = Some(Popup::NewJob(NewJob { step: 0, msel: 0, clips: Vec::new(), picked: Vec::new(), whole: true, csel: 0, psel: 0 }));
+                }
+                None
+            }
+            KeyCode::Char(c @ ('r' | 'c' | 'u' | '+' | '-')) => {
+                let j = self.selected_job()?.clone();
+                let ok = match c {
+                    'r' => j.status == "failed" || j.status == "cancelled",
+                    'c' => j.status == "queued" || j.status == "running",
+                    'u' => j.status == "done" || j.status == "failed" || j.status == "cancelled",
+                    _ => j.status == "queued" || j.status == "running",
+                };
+                if !ok {
+                    let what = match c {
+                        'r' => "retry is for a failed or cancelled job",
+                        'c' => "cancel is for a waiting or running job",
+                        'u' => "re-queue is for a done, failed or cancelled job",
+                        _ => "priority is for a waiting or running job",
+                    };
+                    self.popup = Some(Popup::Message(vec![format!("{} is {}: {what}.", short(&j), j.status)]));
+                    return None;
+                }
+                match c {
+                    'r' => Some(Action::Submit(vec![self.job_request("job-retry")?])),
+                    'c' => {
+                        self.popup = Some(Popup::Confirm {
+                            text: vec![format!("Cancel {}?", short(&j)), "A running clip stops; clips already done stay.".into()],
+                            reqs: vec![self.job_request("job-cancel")?],
+                        });
+                        None
+                    }
+                    'u' => {
+                        self.popup = Some(Popup::Confirm {
+                            text: vec![format!("Re-queue {}?", short(&j)), format!("All {} clip(s) are encoded again; the old output is replaced.", j.clips_total)],
+                            reqs: vec![self.job_request("job-requeue")?],
+                        });
+                        None
+                    }
+                    _ => {
+                        let p = (j.priority + if c == '+' { 1 } else { -1 }).clamp(-9, 9);
+                        let mut r = self.job_request("job-priority")?;
+                        r.priority = Some(p);
+                        Some(Action::Submit(vec![r]))
+                    }
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The clips of the mag chosen in the new-job screen arrived.
+    pub fn set_clips(&mut self, clips: Vec<String>) {
+        if let Some(Popup::NewJob(nj)) = &mut self.popup {
+            nj.picked = vec![true; clips.len()];
+            nj.clips = clips;
+            nj.whole = true;
+            nj.csel = 0;
+            nj.step = 1;
+        }
+    }
+
+    fn newjob_key(&mut self, mut nj: NewJob, k: KeyEvent) -> Option<Action> {
+        match (nj.step, k.code) {
+            (0, KeyCode::Esc) => return None,
+            (_, KeyCode::Esc) => nj.step -= 1,
+            (0, KeyCode::Up) => nj.msel = nj.msel.saturating_sub(1),
+            (0, KeyCode::Down) => nj.msel = (nj.msel + 1).min(self.data.mags.len().saturating_sub(1)),
+            (0, KeyCode::Enter) => {
+                let id = self.data.mags.get(nj.msel)?.0.clone();
+                self.popup = Some(Popup::NewJob(nj));
+                return Some(Action::LoadClips(id));
+            }
+            (1, KeyCode::Up) => nj.csel = nj.csel.saturating_sub(1),
+            (1, KeyCode::Down) => nj.csel = (nj.csel + 1).min(nj.clips.len()),
+            (1, KeyCode::Char(' ')) => {
+                if nj.csel == 0 {
+                    nj.whole = !nj.whole;
+                } else {
+                    nj.whole = false;
+                    nj.picked[nj.csel - 1] = !nj.picked[nj.csel - 1];
+                }
+            }
+            (1, KeyCode::Char('a')) => nj.picked.iter_mut().for_each(|p| *p = true),
+            (1, KeyCode::Char('x')) => {
+                nj.whole = false;
+                nj.picked.iter_mut().for_each(|p| *p = false);
+            }
+            (1, KeyCode::Enter) => {
+                if !nj.whole && !nj.picked.iter().any(|p| *p) {
+                    self.popup = Some(Popup::NewJob(nj));
+                    return None;
+                }
+                nj.step = 2;
+            }
+            (2, KeyCode::Up) => nj.psel = nj.psel.saturating_sub(1),
+            (2, KeyCode::Down) => nj.psel = (nj.psel + 1).min(self.data.profiles.len().saturating_sub(1)),
+            (2, KeyCode::Enter) => {
+                let (_, folder, _, _) = self.data.mags.get(nj.msel)?.clone();
+                let (pid, _, summary) = self.data.profiles.get(nj.psel)?.clone();
+                let mut r = Request::new("job-new").ok()?;
+                r.mag = folder.clone();
+                r.profile = pid.clone();
+                if !nj.whole {
+                    r.files = nj.clips.iter().zip(&nj.picked).filter(|(_, p)| **p).map(|(c, _)| c.clone()).collect();
+                }
+                let n = if nj.whole { nj.clips.len() } else { r.files.len() };
+                self.popup = Some(Popup::Confirm {
+                    text: vec![
+                        format!("New job: {n} clip(s) of {folder}, profile {pid} ({summary})."),
+                        format!("Destination (fixed): custom_encode/{folder}/{pid}/"),
+                        "Pure encoder output: not a proxy, not linked, not logged as an asset.".into(),
+                    ],
+                    reqs: vec![r],
+                });
+                return None;
+            }
+            _ => {}
+        }
+        self.popup = Some(Popup::NewJob(nj));
+        None
     }
 
     fn busy(&mut self) -> bool {
@@ -279,6 +485,7 @@ impl App {
 
     fn popup_key(&mut self, p: Popup, k: KeyEvent) -> Option<Action> {
         match p {
+            Popup::NewJob(nj) => self.newjob_key(nj, k),
             Popup::Message(_) | Popup::Help => None,
             Popup::Confirm { reqs, text } => match k.code {
                 KeyCode::Char('y') => Some(Action::Submit(reqs)),
@@ -452,6 +659,17 @@ pub fn gather(cfg: &Config) -> Data {
         for p in &d.projects {
             d.logs.insert(p.id.clone(), projects::log_lines(&db, &p.id, 8)?);
         }
+        d.jobs = crate::encoder::jobs(&db, 8)?;
+        d.paused = crate::encoder::paused(&db);
+        d.mags = db
+            .query(
+                "SELECT m.id, m.folder, p.name, p.kind, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) n
+                 FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.status = 'online' AND n > 0 ORDER BY m.folder DESC",
+                &[],
+            )?
+            .into_iter()
+            .map(|r| (r[0].s(), r[1].s(), format!("{}{}", r[2].s(), Kind::parse(&r[3].s()).unwrap_or(Kind::Temp).suffix()), r[4].int().unwrap_or(0)))
+            .collect();
         d.counts = Counts {
             open_real: d.projects.iter().filter(|p| p.open && p.kind == Kind::Real).count(),
             temps: d.projects.iter().filter(|p| p.open && p.kind == Kind::Temp).count(),
@@ -467,7 +685,31 @@ pub fn gather(cfg: &Config) -> Data {
     if let Err(e) = r {
         d.error = Some(e.0);
     }
+    let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
+    d.profiles = encs.iter().map(|e| (e.id.clone(), e.kind.clone(), e.summary())).collect();
+    d.backend = match crate::encoder::backend(cfg) {
+        Ok(b) => match (&b.gpu, &b.why_cpu) {
+            (Some(g), _) => format!("GPU · {} · {}", g.id, b.device.display()),
+            (None, Some(why)) => format!("CPU · {} (GPU not usable: {why})", b.cpu.id),
+            (None, None) => format!("CPU · {}", b.cpu.id),
+        },
+        Err(e) => format!("not usable: {}", e.0),
+    };
+    if let Ok(s) = crate::encoder::settings(cfg) {
+        d.defaults = vec![format!("320p CPU  {}", s.cpu_profile), format!("320p GPU  {}", s.gpu_profile)];
+    }
+    if crate::encoder::ffmpeg_path().is_none() {
+        d.backend = format!("{} · ffmpeg not found: jobs stay queued", d.backend);
+    }
     d
+}
+
+/// The clips (relative paths) of a mag, for the new-job screen.
+pub fn mag_clips(cfg: &Config, mag_id: &str) -> Vec<String> {
+    Db::open_readonly(&cfg.paths.db_file())
+        .and_then(|db| db.query("SELECT relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path", &[mag_id.into()]))
+        .map(|rows| rows.into_iter().map(|r| r[0].s()).collect())
+        .unwrap_or_default()
 }
 
 // ---- drawing ------------------------------------------------------------------------------
@@ -527,7 +769,17 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
-            f.render_widget(Paragraph::new(Line::styled(" m Project manager · r refresh · d details · F1 help · q quit", dim())), keys);
+            let k = if app.producer { " m Project manager · r refresh · d details · F1 help · q quit" } else { " m Project manager · t Encoder · r refresh · d details · F1 help · q quit" };
+            f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
+            footer(f, foot, app, "");
+        }
+        Screen::Encoder => {
+            header(f, head, "Encoder", app);
+            encoder_screen(f, body, app);
+            f.render_widget(
+                Paragraph::new(Line::styled(" ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc", dim())),
+                keys,
+            );
             footer(f, foot, app, "");
         }
         Screen::Projects => {
@@ -550,14 +802,11 @@ pub fn draw(f: &mut Frame, app: &App) {
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
-    let m = vec![
-        Line::raw(""),
-        Line::raw("  ▶ m  Project manager"),
-        Line::raw(""),
-        Line::styled("    Encoder, Key manager and", dim()),
-        Line::styled("    the full dashboard come", dim()),
-        Line::styled("    later in Phase 2.", dim()),
-    ];
+    let mut m = vec![Line::raw(""), Line::raw("  ▶ m  Project manager")];
+    if !app.producer {
+        m.push(Line::raw("    t  Encoder"));
+    }
+    m.extend([Line::raw(""), Line::styled("    Key manager and the full", dim()), Line::styled("    dashboard come later in", dim()), Line::styled("    Phase 2.", dim())]);
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
     let mut l = vec![
@@ -570,13 +819,100 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::styled(format!("  Waiting      {} mag(s) in temp projects: not encoded until a producer", c.temp_mags), warn()));
         l.push(Line::styled("               merges or approves them (m Project manager)", warn()));
     }
-    l.push(Line::raw(format!("  Encoder      {} 320p job(s) queued", c.queued_jobs)));
-    l.push(Line::styled("               (the encoder that runs them comes in a later Phase 2 slice)", dim()));
+    let running = app.data.jobs.iter().filter(|j| j.status == "running").map(|j| format!("{} {}%", j.folder, j.progress)).collect::<Vec<_>>();
+    l.push(Line::raw(format!(
+        "  Encoder      {} job(s) queued{}{}",
+        c.queued_jobs,
+        if app.data.paused { " · PAUSED" } else { "" },
+        if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
+    )));
     if let Some(e) = &app.data.error {
         l.push(Line::raw(""));
         l.push(Line::styled(format!("  Database: {e}"), warn()));
     }
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
+}
+
+fn bar(pct: i64, w: usize) -> String {
+    let n = ((pct.clamp(0, 100) as usize) * w) / 100;
+    format!("{}{}", "█".repeat(n), "░".repeat(w - n))
+}
+
+fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
+    let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(42)]).areas(area);
+    let mut l = Vec::new();
+    let mut last = "";
+    let mut sel_line = 0;
+    for (i, j) in app.data.jobs.iter().enumerate() {
+        let g = match j.status.as_str() {
+            "running" => "Active",
+            "queued" => "Waiting",
+            "failed" => "Failed",
+            _ => "Finished (latest)",
+        };
+        if g != last {
+            if !l.is_empty() {
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
+            last = g;
+        }
+        if i == app.jsel {
+            sel_line = l.len();
+        }
+        let mark = if i == app.jsel { "▶ " } else { "  " };
+        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.folder, j.project, j.profile);
+        match j.status.as_str() {
+            "running" => {
+                l.push(Line::raw(head));
+                l.push(Line::raw(format!("     {} {:>3}%  {}/{} clip(s){}", bar(j.progress, 40), j.progress, j.clips_done, j.clips_total, if j.cancel_requested { " · cancelling" } else { "" })));
+            }
+            "queued" => l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total))),
+            "failed" => {
+                l.push(Line::styled(format!("{head}  ✖"), warn()));
+                l.push(Line::styled(format!("     {}", j.error.chars().take(100).collect::<String>()), warn()));
+            }
+            st => l.push(Line::styled(format!("{head}  · {st} {}", j.finished_at.get(..16).unwrap_or(&j.finished_at)), dim())),
+        }
+    }
+    if app.data.jobs.is_empty() {
+        l.push(Line::styled("  No encoder jobs. A mag assigned to a real project queues its 320p job; n starts an ad-hoc job.", dim()));
+    }
+    let h = left.height.saturating_sub(2) as usize;
+    let skip = sel_line.saturating_sub(h.saturating_sub(3));
+    let title = format!("Queue · {}{}", if app.data.paused { "PAUSED" } else { "running" }, format!(" · depth {}", app.data.jobs.iter().filter(|j| j.status == "queued").count()));
+    f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
+
+    let mut d = vec![Line::raw("")];
+    if let Some(j) = app.selected_job() {
+        d.push(Line::styled(format!("  {} job {}", j.kind, crate::encoder::short(&j.id)), Style::default().add_modifier(Modifier::BOLD)));
+        d.push(Line::raw(format!("  Mag      {}", j.folder)));
+        d.push(Line::raw(format!("  Project  {}", j.project)));
+        d.push(Line::raw(format!("  Profile  {}", j.profile)));
+        d.push(Line::raw(format!("  Clips    {} of {}", j.clips_done, j.clips_total)));
+        d.push(Line::raw(format!("  Status   {}", j.status)));
+        d.push(Line::raw(format!("  Priority {:+}", j.priority)));
+        d.push(Line::raw(format!("  Output   {}/", j.output_root)));
+        if j.attempts > 1 {
+            d.push(Line::raw(format!("  Runs     {}", j.attempts)));
+        }
+        if j.kind == "custom" {
+            d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
+            d.push(Line::styled("  as an asset.", dim()));
+        }
+        if app.show_tech {
+            d.push(Line::styled(format!("  {}", j.id), dim()));
+        }
+    }
+    d.push(Line::raw(""));
+    d.push(Line::styled("  Encoder", Style::default().add_modifier(Modifier::BOLD)));
+    d.push(Line::raw(format!("  {}", app.data.backend)));
+    for def in &app.data.defaults {
+        d.push(Line::raw(format!("  {def}")));
+    }
+    d.push(Line::styled("  Rules: aspect kept, exact fps,", dim()));
+    d.push(Line::styled("  no audio downmix.", dim()));
+    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Selected job", false)), right);
 }
 
 fn group(p: &Project) -> &'static str {
@@ -686,6 +1022,32 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             l.push(Line::styled("  any key closes", dim()));
             ("Project manager".into(), l, 96)
         }
+        Popup::Help if _app.screen == Screen::Encoder => (
+            "Help · Encoder".into(),
+            [
+                "",
+                "  serve runs one job at a time: highest priority first, then oldest.",
+                "  320p proxies: height 320, aspect kept, exact fps, every audio stream",
+                "  kept as is. GPU (VAAPI) when the device works, else CPU; a GPU failure",
+                "  is redone on CPU (WARN in the log). Every key is a request to serve.",
+                "",
+                "  p   pause / resume the queue (a running clip finishes first)",
+                "  r   retry a failed or cancelled job (clips already done are kept)",
+                "  c   cancel a waiting or running job",
+                "  u   re-queue a finished job: every clip is encoded again",
+                "  +/- priority of a waiting or running job (-9 … 9)",
+                "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
+                "      to custom_encode/<mag>/<profile>/ and is not a proxy",
+                "  e   Profile Editor (Phase 5) · d details · Esc dashboard",
+                "      (the queue refreshes every 2 s)",
+                "",
+                "  any key closes",
+            ]
+            .iter()
+            .map(|s| Line::raw(s.to_string()))
+            .collect(),
+            80,
+        ),
         Popup::Help => (
             "Help · Project manager".into(),
             [
@@ -720,6 +1082,37 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             l.push(Line::raw("  [ y  Send to serve ]"));
             l.push(Line::styled("  Esc / n cancels", dim()));
             ("Confirm".into(), l, 100)
+        }
+        Popup::NewJob(nj) => {
+            let mut l = vec![Line::raw("")];
+            let (title, rows): (&str, Vec<String>) = match nj.step {
+                0 => ("New job · 1 of 3 · mag", _app.data.mags.iter().enumerate().map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3)).collect()),
+                1 => {
+                    let mut v = vec![format!("{}[{}] whole mag ({} clip(s))", sel(nj.csel == 0), if nj.whole { "x" } else { " " }, nj.clips.len())];
+                    v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
+                        format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
+                    }));
+                    ("New job · 2 of 3 · files", v)
+                }
+                _ => ("New job · 3 of 3 · profile", _app.data.profiles.iter().enumerate().map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2)).collect()),
+            };
+            let cur = match nj.step {
+                0 => nj.msel,
+                1 => nj.csel,
+                _ => nj.psel,
+            };
+            let skip = cur.saturating_sub(14);
+            l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
+            l.push(Line::raw(""));
+            l.push(Line::styled(
+                match nj.step {
+                    0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
+                    1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
+                    _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
+                },
+                dim(),
+            ));
+            (title.to_string(), l, 110)
         }
         Popup::Merge { temp, into, sel: s } => {
             let mut l = vec![Line::raw(""), Line::raw(format!("  Merge {} ({} mag(s)) into:", temp.label(), temp.mags)), Line::raw("")];
@@ -799,7 +1192,8 @@ pub fn run(cfg: &Config) -> Result<()> {
                     app.not_sent(format!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", ANSWER_WAIT.as_secs()));
                 }
             }
-            if last_refresh.elapsed() > Duration::from_secs(5) && app.popup.is_none() {
+            let every = if app.screen == Screen::Encoder { 2 } else { 5 };
+            if last_refresh.elapsed() > Duration::from_secs(every) && app.popup.is_none() {
                 app.set_data(gather(cfg));
                 last_refresh = Instant::now();
             }
@@ -818,6 +1212,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                     app.set_data(gather(cfg));
                     last_refresh = Instant::now();
                 }
+                Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => {
                     app.status = None;
                     // Send in order; stop at the first that cannot be sent.
@@ -911,7 +1306,7 @@ mod tests {
     fn dashboard_then_projects() {
         let mut a = app();
         let s = screen(&a, 120, 36);
-        for want in ["server  ·  Dashboard  ·  magvault-producer · producer (read-only)", "serve alive", "m  Project manager", "1 open real · 1 temp (T) · 1 closed", "2 mag(s) in temp projects", "3 320p job(s) queued"] {
+        for want in ["server  ·  Dashboard  ·  magvault-producer · producer (read-only)", "serve alive", "m  Project manager", "1 open real · 1 temp (T) · 1 closed", "2 mag(s) in temp projects", "3 job(s) queued"] {
             assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
         }
         assert_eq!(press(&mut a, &[ch('m')]), vec![Action::Refresh]);
@@ -1004,5 +1399,104 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("refused: an open real project is already named \"ACME\""));
         a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
+    }
+
+    fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encoder::Job {
+        crate::encoder::Job {
+            id: format!("aa{n:02x}0000-0000-4000-8000-000000000000"),
+            kind: kind.into(),
+            status: status.into(),
+            folder: folder.into(),
+            project: "ACME".into(),
+            profile: if kind == "320p" { "default-320p".into() } else { "prores-lt".into() },
+            clips_total: 4,
+            clips_done: if status == "running" { 1 } else { 0 },
+            progress: if status == "running" { 37 } else { 0 },
+            error: if status == "failed" { "1 of 4 clip(s) failed; first: A001.mov: Unknown encoder 'nope'".into() } else { String::new() },
+            output_root: format!("proxies/db/{folder}"),
+            ..Default::default()
+        }
+    }
+    fn admin() -> App {
+        let mut a = App::new("magvault", false);
+        a.set_data(Data {
+            jobs: vec![job(1, "320p", "running", "2026-12-02_A001"), job(2, "320p", "queued", "2026-12-02_A002"), job(3, "custom", "failed", "2026-12-02_A003"), job(4, "320p", "done", "2026-12-01_A009")],
+            backend: "CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory)".into(),
+            defaults: vec!["320p CPU  default-320p".into(), "320p GPU  default-320p-gpu".into()],
+            profiles: vec![("default-320p".into(), "proxy".into(), "libx264 · 320p · crf 23 · mp4".into()), ("prores-lt".into(), "delivery".into(), "prores_ks · mov".into())],
+            mags: vec![("m1".into(), "2026-12-02_A001".into(), "ACME".into(), 3)],
+            serve: "serve alive".into(),
+            ..Default::default()
+        });
+        a
+    }
+
+    #[test]
+    fn encoder_is_admin_only() {
+        let mut a = app();
+        assert!(!screen(&a, 120, 36).contains("t  Encoder"));
+        assert!(press(&mut a, &[ch('t')]).is_empty());
+        assert_eq!(a.screen, Screen::Dashboard);
+        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Encoder is for the admin")));
+        let mut a = admin();
+        assert!(screen(&a, 120, 36).contains("t  Encoder"));
+        assert_eq!(press(&mut a, &[ch('t')]), vec![Action::Refresh]);
+        assert_eq!(a.screen, Screen::Encoder);
+    }
+
+    #[test]
+    fn encoder_queue_and_actions() {
+        let mut a = admin();
+        press(&mut a, &[ch('t')]);
+        let s = screen(&a, 150, 42);
+        for want in ["Queue · running · depth 1", "Active", "37%  1/4 clip(s)", "Waiting", "2026-12-02_A002", "prio +0", "Failed", "Unknown encoder 'nope'", "Finished (latest)", "GPU not usable", "320p GPU  default-320p-gpu", "no audio downmix"] {
+            assert!(s.contains(want), "encoder misses {want:?}\n{s}");
+        }
+        // Retry is refused on a running job; priority goes up on it.
+        press(&mut a, &[ch('r')]);
+        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("retry is for a failed or cancelled job")));
+        press(&mut a, &[key(KeyCode::Esc)]);
+        let acts = press(&mut a, &[ch('+')]);
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!((r[0].action.as_str(), r[0].priority), ("job-priority", Some(1)));
+        // Cancel the waiting job: confirm first.
+        press(&mut a, &[key(KeyCode::Down), ch('c')]);
+        assert!(matches!(&a.popup, Some(Popup::Confirm { .. })));
+        let acts = press(&mut a, &[ch('y')]);
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!((r[0].action.as_str(), r[0].job.as_str()), ("job-cancel", a.data.jobs[1].id.as_str()));
+        // Retry the failed one; re-queue the done one.
+        a.pending = None;
+        let acts = press(&mut a, &[key(KeyCode::Down), ch('r')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "job-retry"));
+        a.pending = None;
+        press(&mut a, &[key(KeyCode::Down), ch('u')]);
+        assert!(matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[1].contains("All 4 clip(s) are encoded again")));
+        press(&mut a, &[key(KeyCode::Esc)]);
+        let acts = press(&mut a, &[ch('p')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "encoder-pause"));
+        a.pending = None;
+        press(&mut a, &[ch('e')]);
+        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Profile Editor comes in Phase 5")));
+    }
+
+    #[test]
+    fn encoder_new_job_picks_files_and_profile() {
+        let mut a = admin();
+        press(&mut a, &[ch('t'), ch('n')]);
+        assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::LoadClips("m1".into())]);
+        a.set_clips(vec!["A001/C001.mov".into(), "A001/C002.mov".into(), "A001/C003.mov".into()]);
+        assert!(screen(&a, 150, 42).contains("[x] whole mag (3 clip(s))"));
+        // Pick none, then only C002: Enter with nothing picked stays.
+        press(&mut a, &[ch('x')]);
+        press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(matches!(&a.popup, Some(Popup::NewJob(nj)) if nj.step == 1));
+        press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down), ch(' '), key(KeyCode::Enter)]);
+        assert!(screen(&a, 150, 42).contains("New job · 3 of 3 · profile"));
+        press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
+        let Some(Popup::Confirm { text, reqs }) = a.popup.clone() else { panic!("{:?}", a.popup) };
+        assert!(text[1].contains("custom_encode/2026-12-02_A001/prores-lt/"), "{text:?}");
+        assert_eq!((reqs[0].action.as_str(), reqs[0].mag.as_str(), reqs[0].profile.as_str()), ("job-new", "2026-12-02_A001", "prores-lt"));
+        assert_eq!(reqs[0].files, vec!["A001/C002.mov".to_string()]);
     }
 }

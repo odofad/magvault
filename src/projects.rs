@@ -61,6 +61,13 @@ pub struct Request {
     pub requirements: Option<Requirements>,
     /// `create`.
     pub notes: String,
+    /// Encoder actions (admin only, `encoder::ACTIONS`): the job, a priority, and for
+    /// `job-new` the mag, the profile and the files (none = the whole mag).
+    pub job: String,
+    pub priority: Option<i64>,
+    pub mag: String,
+    pub profile: String,
+    pub files: Vec<String>,
 }
 
 impl Request {
@@ -77,6 +84,17 @@ impl Request {
         }
         if let Some(r) = &self.requirements {
             s.push_str(&format!("requirements: {}\n", r.render()));
+        }
+        for (k, v) in [("job", &self.job), ("mag", &self.mag), ("profile", &self.profile)] {
+            if !v.is_empty() {
+                s.push_str(&format!("{k}: {v}\n"));
+            }
+        }
+        if let Some(p) = self.priority {
+            s.push_str(&format!("priority: {p}\n"));
+        }
+        for f in &self.files {
+            s.push_str(&format!("file: {f}\n"));
         }
         s
     }
@@ -95,11 +113,27 @@ impl Request {
             name: get("name"),
             requirements: kv.iter().find(|(k, _)| k == "requirements").map(|(_, v)| Requirements::parse(v)),
             notes: get("notes"),
+            job: get("job"),
+            priority: match get("priority").as_str() {
+                "" => None,
+                p => Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} is not a number")))?),
+            },
+            mag: get("mag"),
+            profile: get("profile"),
+            files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
         };
         if !crate::util::uuid_ok(&r.id) {
             crate::bail!("bad request_id");
         }
-        if !ACTIONS.contains(&r.action.as_str()) {
+        if !crate::util::uuid_ok(&r.job) && !r.job.is_empty() {
+            crate::bail!("job is not a job UUID");
+        }
+        for f in &r.files {
+            crate::catalog::safe_rel(f)?;
+        }
+        check_card_field("mag", &r.mag)?;
+        check_card_field("profile", &r.profile)?;
+        if !ACTIONS.contains(&r.action.as_str()) && !crate::encoder::ACTIONS.contains(&r.action.as_str()) {
             crate::bail!("unknown action {:?}", r.action);
         }
         for (what, v) in [("project", &r.project), ("target", &r.target)] {
@@ -187,6 +221,11 @@ pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
     Ok(o)
 }
 
+/// The uid this process runs as (serve: the admin account).
+pub fn own_uid() -> Option<u32> {
+    std::fs::metadata("/proc/self").map(|m| m.uid()).ok()
+}
+
 /// Unix account name of a uid (from /etc/passwd; "uid N" when not listed).
 pub fn user_name(uid: u32) -> String {
     std::fs::read_to_string("/etc/passwd")
@@ -215,19 +254,28 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
     reqs.sort();
     let mut n = 0;
     for (_, path) in reqs {
-        let by = std::fs::metadata(&path).map(|m| user_name(m.uid())).unwrap_or_else(|_| "unknown".into());
+        let owner = std::fs::metadata(&path).map(|m| m.uid()).unwrap_or(u32::MAX);
+        let by = user_name(owner);
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let outcome = match Request::parse(&text) {
             Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
             Ok(r) if r.id != stem => Outcome { ok: false, message: "request_id does not match the file name".into(), project: String::new() },
+            // Encoder actions are the admin's (the account serve runs as); the producer only
+            // has the Project manager (PLAN.md "Producer key").
+            Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && Some(owner) != own_uid() => {
+                log.warn("encoder", &format!("{} by {by} refused: Encoder actions are for the admin", r.action));
+                Outcome { ok: false, message: "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only".into(), project: String::new() }
+            }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
-                    log.info("project", &format!("{} by {by}: {message}", r.action));
+                    let module = if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    log.info(module, &format!("{} by {by}: {message}", r.action));
                     Outcome { ok: true, message, project }
                 }
                 Err(e) => {
-                    log.warn("project", &format!("{} by {by} refused: {}", r.action, e.0));
+                    let module = if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    log.warn(module, &format!("{} by {by} refused: {}", r.action, e.0));
                     Outcome { ok: false, message: e.0, project: r.project.clone() }
                 }
             },
@@ -494,6 +542,9 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
     let seq = || -> Result<i64> {
         Ok(db.query_one("SELECT COALESCE(MAX(seq), 0) + 1 FROM projects", &[])?.and_then(|r| r[0].int()).unwrap_or(1))
     };
+    if crate::encoder::ACTIONS.contains(&r.action.as_str()) {
+        return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
+    }
     match r.action.as_str() {
         "create" => {
             let name = check_name(&r.name)?;

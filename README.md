@@ -81,7 +81,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - Slice 1 (temp projects) closed.
 - Slice 2 (Project manager) closed.
 - Slice 3 (Producer key + Job card) closed. Hardware tested including the three small fixes (`6bf6b2f`). Reports in `docs/tests/`.
-- Slice 4 (Encoder) starting.
+- Slice 4 (Encoder) implemented, ready for the hardware test: the 320p worker inside `serve`, AMD VAAPI with CPU fallback, ad-hoc jobs to `custom_encode/`, the Encoder screen (`t`) and `magvault encoder`.
 
 Decisions and the slice plan: `docs/phase2.md`.
 

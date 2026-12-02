@@ -15,12 +15,14 @@ SERVER COMMANDS (config without `mode: client`)
   init        create a config directory, data roots, starter profiles and the database
   ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
   reconcile   compare magcards with the database (database wins for metadata)
-  serve       commit mags uploaded by clients
+  serve       commit mags uploaded by clients; runs the encoder queue
+  encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
   project-log requirement warnings and other notes logged to a project
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
+              and Encoder
   init        create a client config (init --mode client)
   ingest      card to local staging, field set or server; sent to the server
   sync        send pending mags to the server and mark them synced
@@ -127,7 +129,17 @@ magvault serve — commit mags uploaded by clients
 
 Watches the client spool (mags/.incoming/.clients), verifies each upload against the
 SHA-256 in its magcard, then commits it like a server ingest. Publishes the open-project
-list for clients. Runs until Ctrl-C.
+list for clients. Applies Project manager and Encoder requests. Runs the encoder queue in
+its own thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when
+the VAAPI device works, else CPU; a GPU failure is rerun on the CPU), ad-hoc jobs into
+custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
+
+SETTINGS (magvault.conf)
+  encoder: gpu|cpu                 default gpu
+  default_profile_320p             CPU profile (default-320p)
+  default_profile_320p_gpu         VAAPI profile (default-320p-gpu)
+  vaapi_device                     default /dev/dri/renderD128
+  ffmpeg                           path, when ffmpeg is not on PATH
 
 FLAGS
   --once    one pass, then exit
@@ -223,6 +235,9 @@ database is read-only for that account, and every change is a request that serve
 and logs with the account (the admin sees the same screens). Project manager keys:
 n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
+The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
+failed jobs and the default profiles; p pause / resume, r retry, c cancel, u re-queue,
++/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor (Phase 5).
 
 Client:
 
@@ -344,6 +359,31 @@ EXAMPLE
   magvault jobcard \"Night unit\" --require-fps 50
 ";
 
+const ENCODER: &str = "\
+magvault encoder — the encoder queue (server, admin)
+
+serve runs one job at a time: highest priority first, then oldest. Every change is a
+request that serve applies and logs; it is for the admin (the account serve runs as), not
+the producer.
+
+USAGE
+  magvault encoder [status]               backend (GPU / CPU and why), paused or running,
+                                          running / waiting / failed / latest done jobs
+  magvault encoder pause | resume         a running job finishes; no new job starts
+  magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
+  magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
+  magvault encoder requeue <job>          a finished job again, every clip
+  magvault encoder priority <job> <n>     -9 to 9 (0 normal); higher runs first
+  magvault encoder new <mag> --profile <id> [--file <relative path>]...
+                                          ad-hoc job: the whole mag or some clips, to
+                                          custom_encode/<mag>/<profile>/ (not a proxy)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+A job is named by the first 8 or more characters of its UUID (from status).
+
+EXAMPLE
+  magvault encoder new 20261203_4bfb9afb --profile hevc-hq --file A001/C001.MP4
+";
+
 /// Help for one command, `None` for an unknown command.
 pub fn command(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -360,6 +400,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "staging" => STAGING,
         "ui" => UI,
         "jobcard" => JOBCARD,
+        "encoder" => ENCODER,
         _ => return None,
     })
 }
@@ -370,7 +411,7 @@ mod tests {
 
     #[test]
     fn top_level_lists_commands_without_flags() {
-        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui"] {
+        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui", "encoder"] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
         }
@@ -381,7 +422,7 @@ mod tests {
 
     #[test]
     fn command_help_has_purpose_and_example() {
-        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui"] {
+        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui", "encoder"] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");
             assert!(h.contains("\nEXAMPLE\n"), "{c}");

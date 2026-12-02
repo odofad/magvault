@@ -30,9 +30,44 @@ pub struct CameraProfile {
 #[derive(Debug, Clone)]
 pub struct EncoderProfile {
     pub id: String,
-    #[allow(dead_code)] // shown by the Encoder module (Phase 2)
     pub name: String,
     pub kind: String, // 320p | hq | custom
+    /// ffmpeg video encoder (`libx264`, `libx265`, `h264_vaapi`, …).
+    pub codec: String,
+    /// Output height; None = "source" (no resize). Width keeps the aspect, rounded to even.
+    pub height: Option<u32>,
+    pub rate: RateControl,
+    /// libx264 / libx265 only.
+    pub preset: Option<String>,
+    pub audio_codec: String,
+    pub audio_bitrate: Option<String>,
+    /// `mp4` (default), `mov` or `mkv`.
+    pub container: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RateControl {
+    Crf(u32),
+    Bitrate(String),
+    /// VAAPI constant quality (`-rc_mode CQP -qp N`).
+    Qp(u32),
+}
+
+impl EncoderProfile {
+    /// Encodes on the GPU (VAAPI): decode on the CPU, `hwupload`, `scale_vaapi`.
+    pub fn vaapi(&self) -> bool {
+        self.codec.ends_with("_vaapi")
+    }
+    /// "H.264 · 320p · qp 26" for screens.
+    pub fn summary(&self) -> String {
+        let h = self.height.map(|h| format!("{h}p")).unwrap_or_else(|| "source size".into());
+        let r = match &self.rate {
+            RateControl::Crf(n) => format!("crf {n}"),
+            RateControl::Bitrate(b) => format!("{b}b/s"),
+            RateControl::Qp(n) => format!("qp {n}"),
+        };
+        format!("{} · {h} · {r} · {}", self.codec, self.container)
+    }
 }
 
 pub struct Loaded<T> {
@@ -133,13 +168,46 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
     if height != "source" && height.parse::<u32>().map_or(true, |h| h == 0) {
         return Err(format!("height {height:?} must be a positive integer or 'source'"));
     }
-    match get("rate_control").as_str() {
-        "crf" if !get("crf").is_empty() => {}
-        "bitrate" if !get("bitrate").is_empty() => {}
-        "crf" | "bitrate" => return Err("rate_control needs its matching crf or bitrate value".into()),
-        other => return Err(format!("rate_control {other:?} must be crf or bitrate")),
+    let num = |k: &str| get(k).parse::<u32>().map_err(|_| format!("{k} {:?} must be a whole number", get(k)));
+    let rate = match get("rate_control").as_str() {
+        "crf" if !get("crf").is_empty() => RateControl::Crf(num("crf")?),
+        "bitrate" if !get("bitrate").is_empty() => RateControl::Bitrate(get("bitrate")),
+        "qp" if !get("qp").is_empty() => RateControl::Qp(num("qp")?),
+        "crf" | "bitrate" | "qp" => return Err("rate_control needs its matching crf, bitrate or qp value".into()),
+        other => return Err(format!("rate_control {other:?} must be crf, bitrate or qp")),
+    };
+    let codec = get("codec");
+    // PLAN.md "Encoder profiles": crf and preset are for libx264 (and libx265); a VAAPI
+    // profile has its own rate control (qp or bitrate).
+    if codec.ends_with("_vaapi") {
+        if !get("crf").is_empty() || !get("preset").is_empty() || matches!(rate, RateControl::Crf(_)) {
+            return Err(format!("{codec} is a VAAPI encoder: crf and preset are not used; use rate_control: qp (or bitrate)"));
+        }
+    } else if matches!(rate, RateControl::Qp(_)) {
+        return Err(format!("rate_control: qp is for VAAPI encoders (h264_vaapi); {codec} uses crf or bitrate"));
     }
-    Ok(EncoderProfile { id, name: get("name"), kind })
+    for (k, v) in [("codec", &codec), ("audio_codec", &get("audio_codec")), ("audio_bitrate", &get("audio_bitrate")), ("preset", &get("preset")), ("bitrate", &get("bitrate"))] {
+        if !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') {
+            return Err(format!("{k} {v:?} must be letters, digits, '_', '-' or '.'"));
+        }
+    }
+    let container = match get("container").as_str() {
+        "" | "mp4" => "mp4".to_string(),
+        c @ ("mov" | "mkv") => c.to_string(),
+        other => return Err(format!("container {other:?} must be mp4, mov or mkv")),
+    };
+    Ok(EncoderProfile {
+        id,
+        name: get("name"),
+        kind,
+        codec,
+        height: height.parse::<u32>().ok(),
+        rate,
+        preset: Some(get("preset")).filter(|p| !p.is_empty()),
+        audio_codec: get("audio_codec"),
+        audio_bitrate: Some(get("audio_bitrate")).filter(|b| !b.is_empty()),
+        container,
+    })
 }
 
 pub fn load_cameras(dir: &Path) -> Loaded<CameraProfile> {
@@ -218,6 +286,27 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
         assert!(parse_camera(Path::new("cameras/other.cam"), SONY).is_err());
         let bad = SONY.replace("default_gamma: S-Log3", "default_gamma: HLG");
         assert!(parse_camera(Path::new("cameras/sony-a7siii.cam"), &bad).is_err());
+    }
+
+    #[test]
+    fn encoder_rate_controls_and_vaapi_rules() {
+        let gpu = include_str!("../share/encoders/default-320p-gpu.enc");
+        let p = parse_encoder(Path::new("default-320p-gpu.enc"), gpu).unwrap();
+        assert!(p.vaapi() && p.rate == RateControl::Qp(26) && p.height == Some(320) && p.preset.is_none());
+        assert_eq!(p.summary(), "h264_vaapi · 320p · qp 26 · mp4");
+        let cpu = parse_encoder(Path::new("default-320p.enc"), include_str!("../share/encoders/default-320p.enc")).unwrap();
+        assert!(!cpu.vaapi() && cpu.rate == RateControl::Crf(23) && cpu.preset.as_deref() == Some("veryfast"));
+        let hq = parse_encoder(Path::new("hevc-hq.enc"), include_str!("../share/encoders/hevc-hq.enc")).unwrap();
+        assert!(hq.height.is_none() && hq.rate == RateControl::Bitrate("40M".into()));
+        let e = |t: &str| parse_encoder(Path::new("default-320p-gpu.enc"), t).unwrap_err();
+        assert!(e(&gpu.replace("qp: 26", "qp: 26\npreset: fast")).contains("VAAPI"));
+        assert!(e(&gpu.replace("rate_control: qp", "rate_control: crf\ncrf: 23")).contains("VAAPI"));
+        assert!(e(&gpu.replace("qp: 26\n", "")).contains("matching"));
+        assert!(e(&gpu.replace("qp: 26", "qp: high")).contains("whole number"));
+        assert!(e(&gpu.replace("container: mp4", "container: avi")).contains("container"));
+        let x264 = include_str!("../share/encoders/default-320p.enc");
+        assert!(parse_encoder(Path::new("default-320p.enc"), &x264.replace("rate_control: crf", "rate_control: qp\nqp: 20")).unwrap_err().contains("VAAPI encoders"));
+        assert!(parse_encoder(Path::new("default-320p.enc"), &x264.replace("codec: libx264", "codec: libx264 -vf x")).is_err(), "no ffmpeg options smuggled in");
     }
 
     #[test]

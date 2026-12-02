@@ -6,7 +6,7 @@ type: 320p          # 320p | hq | custom
 # Video
 codec: libx264
 height: 320         # width calculated to preserve aspect; "source" = no resize
-rate_control: crf   # crf | bitrate
+rate_control: crf   # crf | bitrate (qp: VAAPI only)
 crf: 23
 preset: veryfast
 
@@ -18,6 +18,6 @@ audio_bitrate: 128k
 # Container
 container: mp4
 
-notes: Library proxy. Always queued after ingest.
+notes: Library proxy. Queued only after assignment to a real project.
 
 **HQ example**

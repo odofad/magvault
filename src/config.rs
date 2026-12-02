@@ -167,6 +167,7 @@ pub fn load(dir: &Path) -> Result<Config> {
         settings.extend(textfile::parse_config(&text));
     }
     crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
+    crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
     Ok(Config { dir, paths, settings })
 }
 
@@ -374,6 +375,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     }
     let debug = debug_setting(&settings, &mv_conf)?;
     crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
+    crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
     let committer_wait = match settings.get("committer_wait").map(|s| s.trim()).filter(|s| !s.is_empty()) {
         None => DEFAULT_COMMITTER_WAIT,
         Some(v) => v.parse().map_err(|_| {

@@ -30,6 +30,7 @@ mod staging;
 mod sync;
 mod projects;
 mod pullback;
+mod encoder;
 mod temps;
 mod tui;
 mod textfile;
@@ -84,6 +85,8 @@ const VALUE_OPTIONS: &[&str] = &[
     "--model",
     "--name",
     "--notes",
+    "--profile",
+    "--file",
     "--project",
     "--project-id",
     "--require-fps",
@@ -501,6 +504,10 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             server_projects(&cfg, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
+        "encoder" => {
+            server_encoder(&cfg, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
         "project-log" => {
             cli.reject_unknown(&[])?;
             let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
@@ -654,7 +661,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             }
             Ok(ExitCode::SUCCESS)
         }
-        "reconcile" | "serve" | "project-log" => {
+        "reconcile" | "serve" | "project-log" | "encoder" => {
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
@@ -1016,4 +1023,79 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
         }
         _ => bail!("usage: magvault jobcard [<project>] [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]"),
     }
+}
+
+/// One job line for `magvault encoder` (and its status).
+fn job_line(j: &encoder::Job) -> String {
+    let what = match j.status.as_str() {
+        "running" => format!("running {:>3}%  {}/{} clip(s){}", j.progress, j.clips_done, j.clips_total, if j.cancel_requested { "  · cancelling" } else { "" }),
+        "queued" => format!("waiting  prio {:+}  {} clip(s)", j.priority, j.clips_total),
+        "failed" => format!("FAILED   {}", j.error),
+        st => format!("{st:<8} {}/{} clip(s)  {}", j.clips_done, j.clips_total, j.finished_at),
+    };
+    format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.folder, util::esc(&j.project), j.profile)
+}
+
+/// Server `magvault encoder …` (PLAN.md "Encoder module"): the queue (read-only database), or
+/// an admin request that serve applies (pause / resume, retry, cancel, re-queue, priority,
+/// a new ad-hoc job to custom_encode/).
+fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
+    let wait = match cli.take("--wait") {
+        Some(w) => w.parse::<u64>().map_err(|_| Error(format!("--wait {w:?}: whole seconds")))?,
+        None => 30,
+    };
+    let db = || db::Db::open_readonly(&cfg.paths.db_file());
+    let pos = cli.positional.clone();
+    let sub = pos.first().map(String::as_str).unwrap_or("status");
+    let mut req = match sub {
+        "status" => {
+            cli.reject_unknown(&[])?;
+            let db = db()?;
+            let paused = encoder::paused(&db);
+            match encoder::backend(cfg) {
+                Ok(b) => {
+                    let how = match (&b.gpu, &b.why_cpu) {
+                        (Some(g), _) => format!("GPU · {} · {}", g.id, b.device.display()),
+                        (None, Some(why)) => format!("CPU · {} (GPU not usable: {why})", b.cpu.id),
+                        (None, None) => format!("CPU · {}", b.cpu.id),
+                    };
+                    println!("encoder  {how}");
+                }
+                Err(e) => println!("encoder  not usable: {}", e.0),
+            }
+            if encoder::ffmpeg_path().is_none() {
+                println!("WARNING  {}", encoder::FFMPEG_MISSING);
+            }
+            println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });
+            for j in encoder::jobs(&db, 10)? {
+                println!("{}", job_line(&j));
+            }
+            return Ok(());
+        }
+        "pause" | "resume" => projects::Request::new(&format!("encoder-{sub}"))?,
+        "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(&format!("job-{sub}"))?,
+        other => bail!("unknown encoder action {other:?} (status, pause, resume, retry, cancel, requeue, priority, new)"),
+    };
+    let arg = |i: usize, what: &str| -> Result<String> { pos.get(i).cloned().ok_or_else(|| Error(format!("encoder {sub} needs {what}"))) };
+    match sub {
+        "retry" | "cancel" | "requeue" => req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?,
+        "priority" => {
+            req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?;
+            let p = arg(2, "a priority (-9 to 9)")?;
+            req.priority = Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} must be a number from -9 to 9")))?);
+        }
+        "new" => {
+            req.mag = arg(1, "a mag (folder or UUID)")?;
+            req.profile = cli.take("--profile").ok_or_else(|| Error("encoder new needs --profile <id>".into()))?;
+            req.files = cli.take_all("--file");
+        }
+        _ => {}
+    }
+    if pos.len() > match sub { "priority" => 3, "pause" | "resume" => 1, _ => 2 } {
+        bail!("encoder {sub}: too many arguments");
+    }
+    cli.reject_unknown(&[])?;
+    let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
+    println!("{}", util::esc(&o.message));
+    Ok(())
 }

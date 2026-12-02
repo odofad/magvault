@@ -7,8 +7,8 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 |---|---|---|
 | 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Closed** (hardware-tested 2026-12-02: `8f053b3`, `4fd5e5b`) |
-| 3 | Producer key and Job card | Hardware-tested 2026-12-02 (`c044c85`); three small fixes, **ready for retest** |
-| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | — |
+| 3 | Producer key and Job card | **Closed** (hardware-tested 2026-12-02: `c044c85`, fixes `6bf6b2f`) |
+| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | Implemented; **ready for hardware test** (real VAAPI on elever) |
 | 5 | Dashboards and telemetry; Library stub | — |
 | 6 | Key manager TUI | — |
 
@@ -599,7 +599,7 @@ YesTest, Fx6Test and Night get 25 fps; ACME and "Interrupt tests" get 24 fps.
 - **Merge into a closed project.** Uploads that name a temp merged into a now-closed project
   are refused, which is the closed-project rule.
 - **Slices 3–6.** The Job card and the producer key are slice 3. The encoder that runs the
-  queued 320p jobs is slice 4. The full server dashboard and telemetry are slice 5. The Key
+  queued 320p jobs is slice 4 (done, see below). The full server dashboard and telemetry are slice 5. The Key
   manager is slice 6.
 
 ### Hardware test of `8f053b3` (2026-12-02)
@@ -792,3 +792,187 @@ The Phase 1 e2e now checks all three:
 - the TUI success line matches the CLI's.
 
 Results: 94 unit tests; Phase 0 e2e 39 checks; Phase 1 e2e 115 checks.
+
+## Slice 4: Encoder
+
+PLAN.md "Encoder module", "Encoder backend", "Encoder profiles", "Proxies", "Phase 2
+decisions". HQ proxies, the full dashboard and telemetry (slice 5) and the Profile Editor
+(Phase 5) are not in this slice.
+
+### The worker (inside `serve`)
+
+- `magvault serve` starts the encoder worker in **its own thread** with its own database
+  connection. `serve --once` does not start it.
+- **One job at a time.** The next job is the queued one with the highest priority, then the
+  oldest (`ORDER BY priority DESC, created_at, id`).
+- **A job left running** by a stopped serve goes back to the queue at the next start. Clips
+  already done stay done. Ctrl-C on serve stops the running ffmpeg and queues the job again
+  ("stopped with serve; queued again"). ffmpeg runs in its own process group, so a Ctrl-C on
+  serve's terminal does not reach it directly and fail the clip.
+- **ffmpeg** is found like ffprobe: on PATH, else `ffmpeg:` in magvault.conf, else
+  /usr/bin, /usr/local/bin, /snap/bin. Without it serve prints a WARNING at start, the log
+  gets one WARN, and jobs stay queued until it is installed.
+- **Queue pause** is stored in the database (`meta.encoder_paused`), so it survives a serve
+  restart. Pause lets a running job finish; no new job starts.
+
+### Proxy rules (320p jobs)
+
+| Rule | How |
+|---|---|
+| Height 320, aspect kept | CPU: `scale=-2:320`. GPU: `scale_vaapi=w=<W>:h=320`, with W computed from the probed source and rounded to an even number (720×576 → 400×320, 320×180 → 568×320). |
+| Exact frame rate | `-fps_mode passthrough`: no frame is dropped or duplicated. The e2e checks the frame rate and the frame count. |
+| No audio downmix | `-map 0:v:0 -map 0:a?` with no `-ac`: every audio stream is kept with its own channels (the e2e encodes a mono + 4-channel clip). |
+| 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: `format=nv12,hwupload` (decode on the CPU, encode on the GPU, PLAN.md). |
+| Output | `proxies/db/<mag folder>/<relative path>.mp4`: the original file name with `.mp4` added (`C0001.MP4` → `C0001.MP4.mp4`), so `A.MOV` and `A.MXF` never collide. Written as `.<name>.partial`, then renamed. |
+| Database | `clips.proxy_status` becomes `ready` or `failed`; `encoder_job_clips` keeps each clip's status and error. |
+
+### GPU and CPU (`magvault.conf`)
+
+```
+encoder: gpu                          # gpu | cpu (default gpu)
+default_profile_320p: default-320p    # CPU (libx264)
+default_profile_320p_gpu: default-320p-gpu
+vaapi_device: /dev/dri/renderD128
+# ffmpeg: /usr/bin/ffmpeg             # only if ffmpeg is not on PATH
+```
+
+- `init` installs `default-320p-gpu.enc` (h264_vaapi, `rate_control: qp`, `qp: 26`, aac
+  128k, mp4) and writes these keys into a new server magvault.conf. An existing
+  magvault.conf without them gets the defaults above.
+- **Device not usable at start** (missing, or no read/write permission): 320p jobs use the
+  CPU profile, with **one** WARN: "GPU not used, 320p jobs run on the CPU profile
+  default-320p: /dev/dri/renderD128: … (is magvault in group render? check with vainfo)".
+- **GPU failure during a job:** WARN "GPU encode failed (<ffmpeg's error>); rerunning the job
+  on the CPU profile", then the failing clip and **the rest of that job** run on the CPU.
+  Clips already done on the GPU are kept. The next job tries the GPU again.
+- **CPU failure:** the clip fails with the CPU error. The job finishes its other clips, then
+  is `failed` with "N of T clip(s) failed; first: <clip>: ffmpeg exit <n>: <first error
+  line>".
+- `encoder: cpu`: always the CPU profile, no WARN.
+
+### Encoder profiles
+
+- `rate_control: crf | bitrate | qp`, each with its matching value (`crf: 23`, `bitrate: 8M`,
+  `qp: 26`).
+- `qp` is for VAAPI profiles only (`-rc_mode CQP -qp N`). A VAAPI profile (codec ending in
+  `_vaapi`) that sets `crf` or `preset` is refused when profiles load (PLAN.md).
+- Values are limited to letters, digits and `_ . -`. `container: mp4 | mov | mkv`.
+- A profile that fails to load is never used. An ad-hoc job naming it is refused; a queued
+  job whose profile went bad fails with "bad profile".
+
+### Queue actions (admin only)
+
+| Action | CLI | TUI | Rule |
+|---|---|---|---|
+| Pause / resume | `encoder pause` / `resume` | `p` | |
+| Retry | `encoder retry <job>` | `r` | A failed or cancelled job. Clips already done are kept. |
+| Cancel | `encoder cancel <job>` | `c` (confirm `y`) | Waiting: cancelled at once. Running: the running clip's ffmpeg is stopped within about a second; done clips stay. |
+| Re-queue | `encoder requeue <job>` | `u` (confirm `y`) | A done, failed or cancelled job. Every clip is encoded again. |
+| Priority | `encoder priority <job> <n>` | `+` / `-` | -9 to 9 (0 normal), a waiting or running job. |
+| New ad-hoc job | `encoder new <mag> --profile <id> [--file <rel>]...` | `n` | See below. |
+
+- `<job>` is the first 8 (at least 4) characters of the job UUID, as `encoder status`
+  shows them.
+- **Every action is a request that serve applies** (the producer spool, as the Project
+  manager), in one transaction, logged as `INFO encoder <action> by <account>: <message>`.
+- **Admin only.** serve accepts an encoder request only when the request file is owned by
+  the account serve runs as (`magvault`). A request from the producer
+  (`magvault-producer`) is refused: "Encoder actions are for the admin (the account serve
+  runs as); the producer has the Project manager only", logged `WARN encoder`. The
+  producer's dashboard does not offer `t`, and `t` explains why.
+
+### Ad-hoc jobs (`custom_encode/`)
+
+1. **Mag:** any online mag with clips (folder or UUID on the CLI). The TUI lists them newest
+   first with their project.
+2. **Files or whole mag:** `--file` per clip (relative path, as the mag stores it), or none
+   for the whole mag. In the TUI: a "whole mag" row and one row per clip; Space toggles, `a`
+   all, `x` none.
+3. **Profile:** any valid encoder profile.
+4. **Destination is fixed:** `custom_encode/<mag folder>/<profile id>/<relative
+   path>.<container>`.
+
+Ad-hoc output is not a proxy: `clips.proxy_status` is not changed, and nothing is linked or
+logged as an asset (PLAN.md "Pure encoder output").
+
+### Server TUI: Encoder (`t`)
+
+- **Queue pane:** Active (progress bar, clips done of total, "cancelling"), Waiting
+  (priority, clips), Failed (the reason in red), Finished (latest). The title says running or
+  PAUSED and the queue depth.
+- **Right pane:** the selected job (mag, project, profile, clips, status, priority, output
+  folder; `d` adds the UUID); the backend line (GPU or CPU and why, or "ffmpeg not found");
+  the default profiles; the proxy rules.
+- Keys as in the table above, plus `e` ("The Profile Editor comes in Phase 5"), F1 help and
+  Esc. The screen refreshes every 2 s.
+- The dashboard's Encoder line shows the queued count, PAUSED, and the running job's
+  progress.
+
+### Server setup (admin, once per server)
+
+```
+sudo usermod -aG render magvault     # VAAPI render device access
+sudo apt install vainfo
+sudo -u magvault vainfo --display drm --device /dev/dri/renderD128   # must list VAEntrypointEncSlice for H264
+ffmpeg -hide_banner -encoders | grep h264_vaapi
+```
+
+Restart serve after the group change (a running process keeps its old groups). `magvault
+encoder status` then shows `encoder  GPU · default-320p-gpu · /dev/dri/renderD128`. If it
+says `CPU … (GPU not usable: …)`, the reason is the device check.
+
+Existing installs: run `magvault init` again (it only fills in what is missing) to install
+`default-320p-gpu.enc`. The new magvault.conf keys are optional; the defaults apply without
+them.
+
+### Tests
+
+- **Unit tests:** ffmpeg arguments for the CPU and VAAPI profiles (scale, even width,
+  `-fps_mode passthrough`, all audio, `-rc_mode CQP`), output names, profile rules (`qp`,
+  VAAPI with `crf`/`preset` refused), the Encoder TUI (admin only, queue panes, refusals,
+  priority, cancel / re-queue confirmations, pause, the new-job steps).
+- **Phase 1 e2e,** "Encoder" section (real CPU encodes, checked with ffprobe):
+  - the queue is paused right after serve starts, so earlier checks of queued jobs do not
+    race the worker; `encoder status` shows PAUSED and the backend (CPU and why here; GPU
+    on a machine with a usable render device);
+  - a 50 fps, 720×576 card with a mono and a 4-channel audio stream, plus a 25 fps clip:
+    priority 9 runs first; height 320, width 400 / 568, exact fps and frame count, audio
+    1 + 4 channels, `<name>.mp4`, no temp file left, `proxy_status` ready, logged;
+  - one WARN for a GPU that is not usable;
+  - an ad-hoc job with a broken profile fails with ffmpeg's reason (status, log); fixed
+    profile + retry → `custom_encode/<mag>/<profile>/`, proxies untouched;
+  - priority ordering, cancel a waiting job, re-queue cancelled and done jobs, clear
+    refusals (done job retried, priority out of range, unknown job, file not in the mag,
+    unknown profile);
+  - a request owned by another account is refused as not admin (run as root);
+  - GPU → CPU: serve restarted with a stand-in ffmpeg that fails every `h264_vaapi` encode
+    and `vaapi_device: /dev/null`; the 320p job logs the WARN and is done on the CPU;
+  - cancel a running job: the stand-in is slowed; ffmpeg's whole process group stops in
+    seconds and the temp file is removed;
+  - the Encoder TUI through the keyboard bot: `t`, pause / resume, a new ad-hoc job.
+- **Real VAAPI** is not available in this build environment. It is for the hardware test on
+  elever (below).
+
+Results: 102 unit tests (was 94); Phase 0 e2e 39 checks; Phase 1 e2e 129 checks (was 115),
+run as root.
+
+### Hardware test on elever (VAAPI)
+
+1. Server setup above; `encoder status` shows GPU.
+2. Ingest a real card into a real project; watch `t` in `magvault ui`: progress, then done.
+   The log says "started: N clip(s), GPU profile default-320p-gpu".
+3. `ffprobe` a proxy: h264, height 320, the source's frame rate, every audio stream.
+4. Run the Phase 1 e2e there as root: with a usable render device the 320p checks run on
+   the GPU.
+5. Remove magvault from group render (or set `vaapi_device: /dev/dri/none`), restart serve:
+   one WARN, jobs on the CPU.
+
+### Not in this slice
+
+- HQ proxies (`proxies/hq/`, type `hq`): the worker would run them, but nothing queues them
+  yet.
+- The mag filter by project in the new-job screen (the list shows each mag's project).
+- Telemetry and the full dashboard (slice 5); the Profile Editor (Phase 5; edit the `.enc`
+  files, serve reads them for every job).
+- A test for "ffmpeg missing": the worker branch is simple, but the e2e cannot hide the
+  standard install paths.

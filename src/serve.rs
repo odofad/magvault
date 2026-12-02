@@ -184,6 +184,27 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
     interrupt::install();
     let beat = Heartbeat::start(&[&results, &crate::projects::results_dir(cfg)]);
+    // The encoder worker (its own thread and database connection); not for `--once`.
+    let worker = if once {
+        None
+    } else {
+        let s = crate::encoder::settings(cfg)?;
+        match crate::encoder::backend(cfg) {
+            Ok(b) => {
+                let how = match (&b.gpu, &b.why_cpu) {
+                    (Some(g), _) => format!("GPU ({} on {})", g.id, b.device.display()),
+                    (None, Some(_)) => format!("CPU ({}; GPU not usable, see the next line)", b.cpu.id),
+                    (None, None) => format!("CPU ({})", b.cpu.id),
+                };
+                log.info("encoder", &format!("encoder: {how}{}", if s.gpu { "" } else { " · encoder: cpu" }));
+            }
+            Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.0)),
+        }
+        if crate::encoder::ffmpeg_path().is_none() {
+            crate::say!("WARNING: {}", crate::encoder::FFMPEG_MISSING);
+        }
+        Some(crate::encoder::start(cfg))
+    };
     let mut rates = BTreeMap::new();
     if !once {
         eprintln!(
@@ -226,6 +247,9 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+    }
+    if let Some(w) = worker {
+        w.stop();
     }
     if !once {
         log.info("system", "serve stopped");

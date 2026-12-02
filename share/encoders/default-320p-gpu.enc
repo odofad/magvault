@@ -1,0 +1,20 @@
+# Magvault encoder profile (GPU, AMD VAAPI)
+name: default-320p-gpu
+id: default-320p-gpu
+type: 320p          # 320p | hq | custom
+
+# Video: decoded on the CPU, converted to 8-bit 4:2:0 (nv12), scaled and encoded on the GPU
+codec: h264_vaapi
+height: 320         # width calculated from the probed source to preserve aspect
+rate_control: qp    # VAAPI constant quality: ffmpeg -rc_mode CQP -qp N (crf / preset are not used)
+qp: 26
+
+# Audio
+audio_codec: aac
+audio_bitrate: 128k
+# audio_channels is always source — not stored, not editable
+
+# Container
+container: mp4
+
+notes: Library proxy on the GPU. Same proxy rules as default-320p. Used with `encoder: gpu`; a job that fails on the GPU is rerun once with default-320p.
