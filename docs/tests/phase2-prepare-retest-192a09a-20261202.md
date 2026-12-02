@@ -14,7 +14,7 @@ Tested 17:55–18:40 SAST (UTC+2). Report only; no code changed. Earlier reports
 | 1. Phase 1 e2e ×3 as root, six snap loops attached | **PASS** (3/3 runs: 90 checks, "ALL PHASE 1 E2E CHECKS PASSED") |
 | 2. Phase 1 e2e under load | **PASS** (2 runs, see notes) |
 | 3. Regression: `cargo test`, `tests/e2e.sh` | **PASS** (83 unit tests; Phase 0 36 checks) |
-| 4. Manual Prepare on real USB sticks | **PASS** for the master confirm-then-Esc; slave step **not reached** (needs a prepared master; not done) |
+| 4. Manual Prepare on real USB sticks | **PASS**: master prepared (W627QYFM); slave confirm named W6240NGS / `/dev/sdc`; Esc wrote nothing to the slave |
 
 ## Priority 1
 The six snap loop devices (`/dev/loop0`–`loop5`: core24 ×2, snapd ×2, hwctl ×2) stayed attached for every run; the pre-run `losetup -a` showed no other loops. Runs were sequential, as root, in `repo3`.
@@ -91,3 +91,88 @@ Prepare opens as "step 1 of 2 · master". The slave step ("step 2 of 2 · slave 
 
 ### Leftovers from this follow-up
 - The two RETEST1 sticks are now blank (no filesystem). The `screen` session `magvault-test` is still detached. New TUI captures: `~/mvtest-20261202/tui/p4a.*`, `p4b.*`.
+
+## Priority 4 follow-up (19:12–19:38 SAST) — slave confirmation after preparing the master
+
+Wium authorized preparing the smaller RETEST1 stick (W627QYFM) as master, then checking the slave confirmation for W6240NGS and Escaping without accepting. W6240NGS was not written. sda (A039) and the NVMe OS disk were not touched.
+
+Each drive was re-identified by serial in `/dev/disk/by-id` before any write: `ata-ST320LM010-1KJ15C_W627QYFM` → `/dev/sdb`, `ata-ST500LM021-1KJ152_W6240NGS` → `/dev/sdc`.
+
+### Baseline (before Prepare)
+`wipefs -n` showed no signatures on either stick (they were blank from the earlier authorized wipe). `magvault usb status`:
+
+```
+no field backup set mounted
+USB drive /dev/sdb  320.1 GB  -  not mounted  not valid  ·  not valid  ·  [usb prepare]
+USB drive /dev/sdc  500.1 GB  -  not mounted  not valid  ·  not valid  ·  [usb prepare]
+```
+
+SHA-256 of the first and last 4 MiB of W6240NGS (`/dev/sdc`):
+
+- first 4 MiB: `e93311599ed3f7b034a47b214ff4f6580cc6e48c4009ba521145794b29e60a44`
+- last 4 MiB:  `80ea01ea3db93e9849791b8b236cc06687a255efec993a9f83a74c44cbe15739`
+
+(The first 4 MiB of W627QYFM was `0e273db7…355c4`; that value changed after the format, as expected.)
+
+### Master prepare: **PASS** (write to W627QYFM only, as authorized)
+
+In the current 192a09a TUI, Prepare on the smaller drive, label edited to `RETEST1`, sudo accepted. The helper formatted only `/dev/sdb`. Log (UTC):
+
+```
+2026-12-02T17:27:55Z  DEBUG  helper    /usr/lib/magvault/magvault-helper usb-format /dev/sdb RETEST1_M 78142806 (via sudo)
+2026-12-02T17:28:25Z  DEBUG  helper    usb-format → exit status: 0
+2026-12-02T17:28:25Z  INFO   fieldset  Prepared master of field set RETEST1 on /dev/sdb (/media/rafiki/RETEST1_M), set size 320.1 GB
+```
+
+(A earlier botched TUI run at 17:14:03Z called the same helper on `/dev/sdb` and got exit status 1; `wipefs` afterwards still showed no signature, and the successful format is the 17:27Z run. Nothing in the log names `/dev/sdc`.)
+
+### Slave confirmation: **PASS**
+
+After the master was ready, opening Prepare from the highlighted `USB set RETEST1` row (`[ o Prepare slave ]`) opened `Prepare USB drive · step 2 of 2 · slave of RETEST1`. Pressing `d` showed the device name. The selected row was `▶ ST500LM021-1KJ152 · 500.1 GB · /dev/sdc  ·  not prepared`. Exact confirmation line:
+
+```
+ALL DATA ON THIS DRIVE (ST500LM021-1KJ152 · 500.1 GB · /dev/sdc) WILL BE DESTROYED.
+```
+
+It names the model ST500LM021-1KJ152 and `/dev/sdc`, which is W6240NGS. The pane also said `Slave    ST500LM021-1KJ152 · 500.1 GB · /dev/sdc`, `Will use 320.1 GB to match master. Rest unused.`, and `then: limit to the set size, write magvault-backup.txt (slave).` The TUI sizes are decimal GB; `lsblk` reports 465.8G for this disk.
+
+Esc cancelled. Sudo was not asked. No new `fieldset` / `usb` line was written to the daily log for the cancel (the sudo prompt was never reached). The Ingest log pane was empty after Esc. The confirmation closed back to the step-2 picker; the slave stayed `not prepared`.
+
+### Nothing written to W6240NGS: **PASS**
+
+After Esc, `wipefs -n` on W6240NGS was still empty (no Type/UUID/LABEL). `lsblk` still showed no fstype, label, UUID or mount for `/dev/sdc`. The first and last 4 MiB hashes were unchanged from the baseline (`e9331159…` / `80ea01ea…`). A039 and the NVMe OS disk were unchanged.
+
+### Master state after Esc (half-prepared set)
+
+The set has a prepared master and no slave. That is expected after Esc on the slave step.
+
+- Disk: `/dev/sdb`, serial W627QYFM, ext4, label `RETEST1_M`, UUID `dd2561bb-b375-445c-81a2-3b56a43b40a2`, mounted at `/media/rafiki/RETEST1_M` (293G size, 293G available in `df`; usb status says 313.9 GB free).
+- Files: `lost+found/` and `magvault-backup.txt` (mode 600, 204 bytes). Contents:
+
+```
+format: magvault-backup/1
+role: master
+set_id: 569178c1-32a9-4561-81ba-c01cfd3415ad
+set_size: 320072933376
+label: RETEST1
+created: 2026-12-02T17:28:25Z
+host: rafiki
+
+# mags
+# mag_folder | state | updated
+```
+
+`magvault usb status` after Esc (unchanged by the cancelled slave step):
+
+```
+USB set RETEST1  ·  master + slave  ·  320.1 GB  ·  NOT USABLE: slave not mounted  ·  0 mag(s): 0 pending, 0 synced
+    set id 569178c1-32a9-4561-81ba-c01cfd3415ad  ·  mount both drives of the set
+    master /media/rafiki/RETEST1_M  (313.9 GB free)
+USB drive /dev/sdc  500.1 GB  -  not mounted  not valid  ·  not valid  ·  [usb prepare]
+```
+
+The status line says "master + slave" even though no slave has been prepared; the next line asks to "mount both drives of the set", and `/dev/sdc` is still listed separately as `not valid` / `[usb prepare]`.
+
+### Leftovers from this follow-up
+- W627QYFM remains a prepared RETEST1 master, mounted at `/media/rafiki/RETEST1_M`. W6240NGS is still blank.
+- The `screen` session `magvault-test` is still detached. New TUI captures: `~/mvtest-20261202/tui/p4c.*`, `p4d.*`, `p4e.*`, `p4f.*`.
