@@ -43,8 +43,8 @@ No Magvault accounts. Access is the Unix user:
 **Phase 0 – Foundation** *(closed)*  
 Config, schema, manual-path verified ingest (hash at ingest), mag card + ASC MHL, conflict handling. Tested on hardware. See `docs/phase0-report.md`.
 
-**Phase 1 – Client ingest & field backups** *(implemented; hardware testing)*  
-Card discovery (multiple readers/cameras). Field backup sets: matched master + slave, smaller-first prepare popup (ext4), Clean wipes mags but keeps the set. Reconnect-and-sync, pending-sync safety.
+**Phase 1 – Client ingest & field backups** *(closed)*  
+Card discovery (multiple readers/cameras). Field backup sets: matched master + slave, smaller-first prepare popup (ext4), Clean wipes mags but keeps the set. Reconnect-and-sync, pending-sync safety. Hardware tested. See `docs/phase1.md`.
 
 **Phase 2 – Proxies, encoder, dashboards**  
 320p queue, encoder module, server and client dashboards, telemetry.
@@ -77,6 +77,12 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 1 closed.** Card discovery, client ingest, SSH gate, field backup sets, and the terminal UI all passed hardware review. See `docs/phase1.md`.
 
-**Phase 2 in progress.** Slices 1 (temp projects) and 2 (Project manager) are closed. Slice 3 (Job card on the client; a producer key may change an open project's requirements through `serve`) is ready for review. Decisions and the slice plan: `docs/phase2.md`.
+**Phase 2 in progress.**
+- Slice 1 (temp projects) closed.
+- Slice 2 (Project manager) closed.
+- Slice 3 (Producer key + Job card) closed. Hardware tested including the three small fixes (`6bf6b2f`). Reports in `docs/tests/`.
+- Slice 4 (Encoder) starting.
+
+Decisions and the slice plan: `docs/phase2.md`.
 
 All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Soft lock (warn before reusing a mag used on a production) is specified. Threat model and per-phase security gate are in PLAN.md.
