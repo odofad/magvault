@@ -286,8 +286,9 @@ fn prepare_popup_opens_and_esc_returns_to_ingest() {
     let t = screen(&app, 150, 42, "prepare-master-details");
     assert!(t.contains("ST500LM021 · 64.0 GB · NEW_64 · /dev/sdb · /media/op/NEW_64"), "{t}");
     press(&mut app, &[ch('d')]);
-    // Esc closes the popup and stays on Ingest; nothing was asked of the runtime.
-    assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
+    // Esc closes the popup and stays on Ingest; the runtime only logs it.
+    let acts = press(&mut app, &[key(KeyCode::Esc)]);
+    assert!(matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare cancelled; nothing written"), "{acts:?}");
     assert!(app.popup.is_none());
     assert_eq!(app.screen, Screen::Ingest);
 
@@ -351,6 +352,15 @@ fn prepare_refuses_signature_disk_and_smaller_slave() {
         _ => String::new(),
     };
     assert_eq!(p(&app), "Will use 64.0 GB to match master. Rest unused.");
+    // Esc on the slave confirmation (the master is already written): back to the list, and
+    // logged (hardware test 2026-12-02: nothing was logged).
+    let acts = press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Esc)]);
+    assert!(
+        matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare slave of FIELD-A cancelled at the confirmation; master already prepared, slave not written"),
+        "{acts:?}"
+    );
+    assert!(matches!(&app.popup, Some(Popup::Prepare(p)) if !p.confirm));
+    assert!(app.log.iter().any(|l| l.contains("slave not written")));
     press(&mut app, &[key(KeyCode::Down)]);
     assert!(p(&app).starts_with("Refused: the slave (32.0 GB) is smaller than the master (64.0 GB)"), "{}", p(&app));
     assert!(press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(), "a smaller slave is refused");

@@ -209,6 +209,8 @@ pub enum Action {
     Cancel,
     /// The operator cancelled a sudo prompt (logged; reported to the server log).
     SudoCancelled(String),
+    /// The operator left Prepare (confirmation or picker) with Esc: logged to the daily log.
+    PrepareCancelled(String),
     /// Save the temp project screen: create (`id` None) or edit a local temp.
     SaveTemp { id: Option<String>, name: String, req: Requirements, notes: String },
     /// Delete a local temp (the operator said yes).
@@ -1267,11 +1269,26 @@ impl App {
             Popup::Prepare(mut p) => {
                 let rows = prepare_rows(&self.snap, &p.step);
                 match k.code {
-                    KeyCode::Esc if p.confirm => {
-                        p.confirm = false;
-                        self.popup = Some(Popup::Prepare(p));
+                    KeyCode::Esc => {
+                        // Logged at both steps (hardware test 2026-12-02: Esc on the slave
+                        // confirmation, after the master was written, left no log line).
+                        let what = match (&p.step, p.confirm) {
+                            (PrepStep::Master, true) => "prepare master cancelled at the confirmation; nothing written".to_string(),
+                            (PrepStep::Master, false) => "prepare cancelled; nothing written".to_string(),
+                            (PrepStep::Slave { label, .. }, true) => format!(
+                                "prepare slave of {label} cancelled at the confirmation; master already prepared, slave not written"
+                            ),
+                            (PrepStep::Slave { label, .. }, false) => format!(
+                                "slave step cancelled; master of {label} already prepared, set not usable until a slave is prepared"
+                            ),
+                        };
+                        self.log(what.clone());
+                        if p.confirm {
+                            p.confirm = false;
+                            self.popup = Some(Popup::Prepare(p));
+                        }
+                        return Some(Action::PrepareCancelled(what));
                     }
-                    KeyCode::Esc => self.log("prepare cancelled; nothing written".into()),
                     KeyCode::Up if !p.confirm => {
                         p.sel = p.sel.saturating_sub(1);
                         self.popup = Some(Popup::Prepare(p));

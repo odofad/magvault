@@ -132,6 +132,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 }
                 Action::Probe(path) => spawn_probe(&tx, path, app.snap.cameras.clone()),
                 Action::Cancel => interrupt::request(),
+                Action::PrepareCancelled(what) => log.info("usb", &what),
                 Action::SudoCancelled(what) => {
                     log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
                     client::queue_issue(Level::Warn, &format!("sudo cancelled: {what}"));

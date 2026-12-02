@@ -712,9 +712,10 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
                     ""
                 };
                 format!(
-                    "{cur}{} USB set         {}  master + slave {} · {}{action}",
+                    "{cur}{} USB set         {}  {} {} · {}{action}",
                     check(app.use_set.as_deref() == Some(&s.label)),
                     s.label,
+                    s.roles(),
                     human(s.set_size),
                     set_state(s)
                 )

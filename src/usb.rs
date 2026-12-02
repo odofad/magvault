@@ -21,12 +21,29 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     if sets.is_empty() {
         crate::out!("no field backup set mounted");
     }
+    // An empty master alone: if the slave drive of the set is plugged in but not mounted,
+    // say so rather than "not prepared".
+    let unmounted: Vec<String> = if scan_roots.is_empty() {
+        fieldset::candidates().unwrap_or_default().into_iter().filter_map(|c| c.disk.err()).collect()
+    } else {
+        Vec::new()
+    };
+    let mut sets = sets;
+    for s in &mut sets {
+        let slave_seen = unmounted.iter().any(|e| e.contains(&format!("is the slave of field set {}: set not mounted", s.label)));
+        if s.status == SetStatus::Incomplete(fieldset::SLAVE_NOT_PREPARED.into()) && slave_seen {
+            s.status = SetStatus::Incomplete("slave not mounted".into());
+        }
+    }
     for s in &sets {
         let actions = match (&s.status, s.pending().len(), s.mags.len()) {
             (SetStatus::Valid, 0, 0) => "empty, ready for new mags".to_string(),
             (SetStatus::Valid, 0, _) => "all synced · [usb clean] available".to_string(),
             (SetStatus::Valid, p, _) => {
                 format!("{p} pending · selectable · Prepare blocked until synced (`magvault sync`)")
+            }
+            (SetStatus::Incomplete(r), ..) if r == fieldset::SLAVE_NOT_PREPARED => {
+                "prepare the slave (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
             }
             _ => "mount both drives of the set".to_string(),
         };

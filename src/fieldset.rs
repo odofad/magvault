@@ -253,7 +253,20 @@ pub struct FieldSet {
     pub status: SetStatus,
 }
 
+/// Why an empty master has no slave with it (see `sets`).
+pub const SLAVE_NOT_PREPARED: &str = "slave not prepared (or not connected)";
+
 impl FieldSet {
+    /// Which drives of the set are mounted: `master + slave`, `master only`, `slave only`.
+    pub fn roles(&self) -> &'static str {
+        match (self.master.is_some(), self.slave.is_some()) {
+            (true, true) => "master + slave",
+            (true, false) => "master only",
+            (false, true) => "slave only",
+            (false, false) => "no drive",
+        }
+    }
+
     pub fn pending(&self) -> Vec<&MagEntry> {
         self.mags
             .iter()
@@ -273,8 +286,9 @@ impl FieldSet {
         };
         let p = self.pending().len();
         format!(
-            "USB set {}  ·  master + slave  ·  {}  ·  {status}  ·  {} mag(s): {} pending, {} synced",
+            "USB set {}  ·  {}  ·  {}  ·  {status}  ·  {} mag(s): {} pending, {} synced",
             self.label,
+            self.roles(),
             human(self.set_size),
             self.mags.len(),
             p,
@@ -355,7 +369,10 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
         } else if masters.is_empty() {
             SetStatus::Incomplete("master not mounted".into())
         } else if slaves.is_empty() {
-            SetStatus::Incomplete("slave not mounted".into())
+            // Mags are only written to a complete set, so a master with mags has a slave
+            // somewhere; an empty master may not have one yet (the slave step was
+            // cancelled). `usb status` says "slave not mounted" when it sees the slave drive.
+            SetStatus::Incomplete(if masters[0].1.mags.is_empty() { SLAVE_NOT_PREPARED } else { "slave not mounted" }.into())
         } else {
             let (m, s) = (masters[0].1, slaves[0].1);
             if m.set_size != s.set_size || m.label != s.label {
@@ -892,9 +909,18 @@ mod tests {
         let only_master = sets(&[drive("A", m.clone())]);
         assert_eq!(
             only_master[0].status,
-            SetStatus::Incomplete("slave not mounted".into())
+            SetStatus::Incomplete("slave not mounted".into()),
+            "a master with mags had a complete set"
         );
+        assert!(only_master[0].line().starts_with("USB set FIELD-A  ·  master only  ·  "), "{}", only_master[0].line());
         assert!(clean_allowed(&only_master[0]).is_err());
+        // An empty master alone: the slave step may never have happened (hardware test
+        // 2026-12-02: Esc on the slave confirmation left RETEST1 as master only).
+        let new_master = sets(&[drive("A", bf(Role::Master, &[]))]);
+        assert_eq!(new_master[0].status, SetStatus::Incomplete(SLAVE_NOT_PREPARED.into()));
+        assert!(new_master[0].line().contains("  ·  master only  ·  ") && new_master[0].line().contains("NOT USABLE: slave not prepared (or not connected)"));
+        let only_slave = sets(&[drive("B", bf(Role::Slave, &[]))]);
+        assert!(only_slave[0].line().contains("  ·  slave only  ·  ") && only_slave[0].line().contains("NOT USABLE: master not mounted"));
 
         let differ = sets(&[drive("A", m), drive("B", bf(Role::Slave, &[]))]);
         assert!(matches!(differ[0].status, SetStatus::Inconsistent(_)));

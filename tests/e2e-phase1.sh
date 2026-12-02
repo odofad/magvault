@@ -642,6 +642,10 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   mountpoint -q "$MM" && grep -q "^role: master" "$MM/magvault-backup.txt" && grep -q "^set_size: 67108864$" "$MM/magvault-backup.txt" || fail "master prepared"
   [ "$(findmnt -n -o FSTYPE "$MM")" = ext4 ] || fail "master is not ext4"
   pass "master: ext4, mounted at $MM, set size 64 MiB"
+  st=$(mc usb status)
+  grep -q "USB set FIELD-L  ·  master only  ·  67.1 MB  ·  NOT USABLE: slave not prepared (or not connected)  ·  0 mag(s)" <<<"$st" \
+    && grep -q "prepare the slave" <<<"$st" || { echo "$st"; fail "half-prepared set status"; }
+  pass "a master without its slave is 'master only · slave not prepared', not 'master + slave'"
   expect_fail "smaller slave refused" "smaller slave is refused" mc usb prepare-slave --device "$L48" --yes
   [ ! -e $MEDIA/FIELD-L_S ] || fail "something was prepared on the smaller slave"
   mc usb prepare-slave --device "$L96" --yes > "$W/p2.out" 2>&1 || { cat "$W/p2.out"; fail "prepare slave"; }
@@ -749,6 +753,11 @@ seek $LT96
 wait Will use 67.1 MB to match master. Rest unused.
 send \\r
 waitwith WILL BE DESTROYED. | $LT96
+# Esc on the slave confirmation: back to the list, logged, nothing written; then confirm.
+send \\e
+wait Will use 67.1 MB to match master. Rest unused.
+send \\r
+waitwith WILL BE DESTROYED. | $LT96
 send \\r
 wait slave of FIELD-T ready; set complete
 send \\e
@@ -761,6 +770,7 @@ TUI
     mountpoint -q "$MEDIA/FIELD-T_$r" && [ "$(findmnt -n -o FSTYPE "$MEDIA/FIELD-T_$r")" = ext4 ] || fail "TUI prepare: FIELD-T_$r"
   done
   [ "$(df -B1 --output=size "$MEDIA/FIELD-T_M" | tail -1)" = "$(df -B1 --output=size "$MEDIA/FIELD-T_S" | tail -1)" ] || fail "TUI slave not limited"
+  grep -q "INFO   usb       prepare slave of FIELD-T cancelled at the confirmation; master already prepared, slave not written" "$CLI"/logs/*.log || fail "slave-step Esc not logged"
   grep -q "USB set FIELD-T  ·  master + slave  ·  67.1 MB  ·  valid" <<<"$(mc usb status)" || fail "TUI-prepared set not valid"
   pass "TUI: Prepare popup → master (label edited) → slave (larger, limited) through the same Prepare code"
 else
