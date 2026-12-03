@@ -31,6 +31,21 @@
 
 use crate::error::{Context, Error, Result};
 use crate::ingest::is_mag_folder;
+
+crate::text_enum! {
+    /// The state of a commit request, as the gate answers `commit` and `status` (first line)
+    /// and as serve writes it into `<results>/<client>/<folder>.result`. A refusal is a line
+    /// `error: <reason>` instead.
+    pub enum CommitAnswer {
+        /// Waiting for serve (the `.ready` marker is in the client's spool folder).
+        Queued = "queued",
+        /// serve is verifying the upload.
+        Verifying = "verifying",
+        Committed = "committed",
+        /// No request and no result for this folder.
+        Unknown = "unknown",
+    }
+}
 use crate::log::Level;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -241,17 +256,17 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                 crate::bail!("{folder} has not been uploaded");
             }
             std::fs::write(mine.join(format!(".{folder}.ready")), b"").ctx("cannot queue the commit")?;
-            println!("queued");
+            println!("{}", CommitAnswer::Queued);
             Ok(())
         }
         ["status", folder] => {
             check_folder(folder)?;
             if mine.join(format!(".{folder}.ready")).exists() {
-                println!("queued");
+                println!("{}", CommitAnswer::Queued);
             } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
                 println!("{}", r.trim());
             } else {
-                println!("unknown");
+                println!("{}", CommitAnswer::Unknown);
             }
             println!("{}", serve_state(results));
             Ok(())
@@ -295,6 +310,13 @@ fn check_folder(f: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn commit_answers_are_the_words_clients_already_read() {
+        // A wire format between gate, serve and older clients (rulebook §8): never renamed.
+        let words: Vec<&str> = CommitAnswer::ALL.iter().map(|a| a.as_str()).collect();
+        assert_eq!(words, ["queued", "verifying", "committed", "unknown"]);
+    }
 
     #[test]
     fn serve_state_from_heartbeat() {

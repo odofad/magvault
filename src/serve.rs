@@ -326,13 +326,13 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     let rdir = results.join(client);
     let result_path = rdir.join(format!("{folder}.result"));
     let _ = mkdir_mode(&rdir, 0o2750);
-    let _ = write_readable(&result_path, "verifying\n");
+    let _ = write_readable(&result_path, &format!("{}\n", crate::gate::CommitAnswer::Verifying));
     match commit_upload(cfg, db, log, &dir, folder) {
         Ok(msg) => {
             // The mapping first: a client reads it right after "committed" (pull-back of
             // a mag that named a merged temp).
             let _ = crate::projects::export_assignments(db, results);
-            let _ = write_readable(&result_path, "committed\n");
+            let _ = write_readable(&result_path, &format!("{}\n", crate::gate::CommitAnswer::Committed));
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
             log.info("ingest", &format!("Mag {folder} committed from client {client} · {msg}"));
         }

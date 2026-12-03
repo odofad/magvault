@@ -237,7 +237,7 @@ impl Transport {
 
     pub fn commit(&self, folder: &str) -> Result<()> {
         let out = self.call(&format!("commit {folder}"))?;
-        if out != "queued" {
+        if out != crate::gate::CommitAnswer::Queued.as_str() {
             crate::bail!("server did not queue {folder}: {}", esc(&out));
         }
         Ok(())
@@ -261,13 +261,14 @@ impl Transport {
         loop {
             interrupt::check()?;
             let (st, serve) = self.status(folder)?;
-            match st.as_str() {
-                "committed" => return Ok(()),
-                "queued" | "verifying" => {}
-                s if s.starts_with("error") => {
-                    crate::bail!("the server refused {folder}: {}", esc(s))
+            use crate::gate::CommitAnswer;
+            match st.parse::<CommitAnswer>() {
+                Ok(CommitAnswer::Committed) => return Ok(()),
+                Ok(CommitAnswer::Queued | CommitAnswer::Verifying) => {}
+                _ if st.starts_with("error") => {
+                    crate::bail!("the server refused {folder}: {}", esc(&st))
                 }
-                other => crate::bail!("the server has no commit request for {folder} ({})", esc(other)),
+                _ => crate::bail!("the server has no commit request for {folder} ({})", esc(&st)),
             }
             match &serve {
                 ServerStatus::Ready => down_since = None,
