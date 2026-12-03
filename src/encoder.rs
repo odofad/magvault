@@ -62,7 +62,7 @@ pub const DEFAULT_DEVICE: &str = "/dev/dri/renderD128";
 // ---- ffmpeg ---------------------------------------------------------------------------------
 
 static FFMPEG_CONF: OnceLock<PathBuf> = OnceLock::new();
-static FFMPEG: OnceLock<Option<PathBuf>> = OnceLock::new();
+static FFMPEG: OnceLock<PathBuf> = OnceLock::new();
 
 /// `ffmpeg: <path>` from magvault.conf (set once at config load).
 pub fn configure_ffmpeg(path: Option<&str>) {
@@ -72,19 +72,18 @@ pub fn configure_ffmpeg(path: Option<&str>) {
 }
 
 /// Where ffmpeg is: on PATH, else the `ffmpeg:` path, else the usual places (as ffprobe).
+/// Looked up again while not found (D1).
 pub fn ffmpeg_path() -> Option<PathBuf> {
-    FFMPEG
-        .get_or_init(|| {
-            let mut tries: Vec<PathBuf> = std::env::var_os("PATH")
-                .map(|p| std::env::split_paths(&p).map(|d| d.join("ffmpeg")).filter(|p| p.is_file()).collect())
-                .unwrap_or_default();
-            tries.extend(FFMPEG_CONF.get().cloned());
-            tries.extend(["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/snap/bin/ffmpeg"].map(PathBuf::from));
-            tries
-                .into_iter()
-                .find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
-        })
-        .clone()
+    crate::probe::found_once(&FFMPEG, || {
+        let mut tries: Vec<PathBuf> = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).map(|d| d.join("ffmpeg")).filter(|p| p.is_file()).collect())
+            .unwrap_or_default();
+        tries.extend(FFMPEG_CONF.get().cloned());
+        tries.extend(["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/snap/bin/ffmpeg"].map(PathBuf::from));
+        tries
+            .into_iter()
+            .find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
+    })
 }
 
 pub const FFMPEG_MISSING: &str = "ffmpeg not found (PATH, `ffmpeg:` in magvault.conf, /usr/bin, /usr/local/bin): encoder jobs stay queued until it is installed";

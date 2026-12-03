@@ -218,7 +218,7 @@ pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
 }
 
 static FFPROBE_CONF: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-static FFPROBE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+static FFPROBE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// `ffprobe: <path>` from magvault.conf (set once at config load, before any probe).
 pub fn configure_ffprobe(path: Option<&str>) {
@@ -234,17 +234,26 @@ fn runs(p: &Path) -> bool {
 /// Where ffprobe is: `ffprobe` on PATH, else the `ffprobe:` path from magvault.conf, else
 /// the usual install places (non-interactive sessions often have a short PATH).
 pub fn ffprobe_path() -> Option<PathBuf> {
-    FFPROBE
-        .get_or_init(|| {
-            let on_path = std::env::var_os("PATH")
-                .map(|p| std::env::split_paths(&p).map(|d| d.join("ffprobe")).collect::<Vec<_>>())
-                .unwrap_or_default();
-            let mut tries: Vec<PathBuf> = on_path.into_iter().filter(|p| p.is_file()).collect();
-            tries.extend(FFPROBE_CONF.get().cloned());
-            tries.extend(["/usr/bin/ffprobe", "/usr/local/bin/ffprobe", "/snap/bin/ffprobe"].map(PathBuf::from));
-            tries.into_iter().find(|p| runs(p))
-        })
-        .clone()
+    found_once(&FFPROBE, || {
+        let on_path = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).map(|d| d.join("ffprobe")).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let mut tries: Vec<PathBuf> = on_path.into_iter().filter(|p| p.is_file()).collect();
+        tries.extend(FFPROBE_CONF.get().cloned());
+        tries.extend(["/usr/bin/ffprobe", "/usr/local/bin/ffprobe", "/snap/bin/ffprobe"].map(PathBuf::from));
+        tries.into_iter().find(|p| runs(p))
+    })
+}
+
+/// The cached path of a tool, searching with `search` until it is found. Only a found path
+/// is cached: a tool installed while serve runs is picked up at the next look (D1; the docs
+/// and the WARN say jobs wait "until it is installed").
+pub fn found_once(cell: &std::sync::OnceLock<PathBuf>, search: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(p) = cell.get() {
+        return Some(p.clone());
+    }
+    let found = search()?;
+    Some(cell.get_or_init(|| found).clone())
 }
 
 pub fn ffprobe_available() -> bool {
@@ -452,6 +461,21 @@ pub fn guess_shoot_day(probe: &Probe) -> Option<(String, &'static str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_tool_is_looked_up_again_and_a_found_one_is_cached() {
+        // Regression (D1): "not found" was cached for the life of the process.
+        let cell = std::sync::OnceLock::new();
+        assert_eq!(found_once(&cell, || None), None);
+        assert_eq!(
+            found_once(&cell, || Some(PathBuf::from("/usr/bin/ffmpeg"))),
+            Some(PathBuf::from("/usr/bin/ffmpeg"))
+        );
+        assert_eq!(
+            found_once(&cell, || panic!("a found tool is not searched for again")),
+            Some(PathBuf::from("/usr/bin/ffmpeg"))
+        );
+    }
 
     #[test]
     fn flat_parse() {
