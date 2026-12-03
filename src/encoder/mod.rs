@@ -1246,9 +1246,9 @@ mod tests {
 
     fn prof(name: &str) -> EncoderProfile {
         let text = match name {
-            "default-320p" => include_str!("../share/encoders/default-320p.enc"),
-            "default-320p-gpu" => include_str!("../share/encoders/default-320p-gpu.enc"),
-            _ => include_str!("../share/encoders/hevc-hq.enc"),
+            "default-320p" => include_str!("../../share/encoders/default-320p.enc"),
+            "default-320p-gpu" => include_str!("../../share/encoders/default-320p-gpu.enc"),
+            _ => include_str!("../../share/encoders/hevc-hq.enc"),
         };
         parse_encoder(Path::new(&format!("{name}.enc")), text).unwrap()
     }
