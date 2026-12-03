@@ -378,11 +378,7 @@ fn open_project(db: &Db, id: &str) -> Result<Project> {
 
 /// The mags (id, folder) of a project.
 fn mags_of(db: &Db, project: &str) -> Result<Vec<(String, String)>> {
-    Ok(db
-        .query("SELECT id, folder FROM mags WHERE project_id = ?1 ORDER BY folder", &[project.into()])?
-        .into_iter()
-        .map(|r| (r[0].s(), r[1].s()))
-        .collect())
+    Ok(crate::mag::store::of_project(db, project)?.into_iter().map(|m| (m.id, m.folder)).collect())
 }
 
 /// Assign mags to a real project: queue a 320p job for each mag with clips that has none yet.
@@ -394,21 +390,14 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
         if crate::encoder::queue::has_job(db, id, crate::encoder::queue::JobType::P320)? {
             continue;
         }
-        let clips: Vec<String> = db
-            .query("SELECT id FROM clips WHERE mag_id = ?1 ORDER BY relative_path", &[id.as_str().into()])?
-            .into_iter()
-            .map(|r| r[0].s())
-            .collect();
+        let clips: Vec<String> = crate::mag::store::clips_of(db, id)?.into_iter().map(|c| c.id).collect();
         if clips.is_empty() {
             continue;
         }
         if profile.is_none() {
             profile = Some(crate::ingest::proxy_profile_id(cfg)?);
         }
-        db.execute(
-            "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE mag_id = ?1",
-            &[id.as_str().into(), now.into()],
-        )?;
+        crate::mag::store::set_mag_proxy_status(db, id, crate::mag::store::ProxyStatus::Pending, now)?;
         crate::encoder::queue::create_proxy_job(
             db,
             id,
@@ -431,11 +420,8 @@ fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now:
     }
     let mut warned = 0;
     for (id, folder) in mags {
-        let clips: Vec<(Option<String>, Option<i64>, Option<i64>)> = db
-            .query("SELECT fps, width, height FROM clips WHERE mag_id = ?1", &[id.as_str().into()])?
-            .into_iter()
-            .map(|r| (r[0].text().map(str::to_string), r[1].int(), r[2].int()))
-            .collect();
+        let clips: Vec<(Option<String>, Option<i64>, Option<i64>)> =
+            crate::mag::store::clips_of(db, id)?.into_iter().map(|c| (c.fps, c.width, c.height)).collect();
         let check = target.requirements.check(&cardinfo::summarize_stored(&clips));
         if !check.ok() {
             let msg = format!("{} Mag {folder}: {}", cardinfo::WARNING, check.line());
@@ -516,10 +502,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 );
             }
             let mags = mags_of(db, &t.id)?;
-            db.execute(
-                "UPDATE mags SET project_id = ?2, updated_at = ?3 WHERE project_id = ?1",
-                &[t.id.as_str().into(), target.id.as_str().into(), now.into()],
-            )?;
+            crate::mag::store::move_project(db, &t.id, &target.id, now)?;
             let jobs = queue_jobs(cfg, db, &mags, by, now)?;
             let warned = recheck(db, log, &target, &mags, now)?;
             store::close_merged(db, &t.id, now, by)?;
@@ -765,11 +748,10 @@ pub fn gate_jobcard(
 pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     let projects: std::collections::BTreeMap<String, Project> =
         store::list(db)?.into_iter().map(|p| (p.id.clone(), p)).collect();
-    let rows = db.query("SELECT m.id, m.project_id FROM mags m ORDER BY m.folder", &[])?;
     let mut text = String::new();
-    for r in &rows {
-        let p = projects.get(&r[1].s()).ok_or_else(|| Error::new(format!("mag {} has no project", r[0].s())))?;
-        text.push_str(&format!("{} | {} | {} | {}\n", r[0].s(), p.id, p.name, p.kind));
+    for m in crate::mag::store::all(db)? {
+        let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
+        text.push_str(&format!("{} | {} | {} | {}\n", m.id, p.id, p.name, p.kind));
     }
     let path = results.join("assignments.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {

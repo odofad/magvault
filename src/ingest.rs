@@ -26,7 +26,7 @@
 use crate::cardinfo::{self, Check, Requirements, Summary};
 use crate::catalog::{card_from_record, MagRecord};
 use crate::config::{self, Config};
-use crate::db::{self, Db, Value};
+use crate::db::{self, Db};
 use crate::error::{Context, Error, Result};
 use crate::hash;
 use crate::interrupt;
@@ -810,28 +810,26 @@ pub fn commit_db(
             let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
             store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)?;
         }
-        db.execute(
-            "INSERT INTO mags(id, project_id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
-                              logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
-                              updated_at, seq)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'online', 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15)",
-            &[
-                rec.mag_uuid.as_str().into(),
-                rec.project_uuid.as_str().into(),
-                rec.folder.as_str().into(),
-                rec.shoot_date.as_str().into(),
-                rec.camera_profile_id.clone().into(),
-                rec.file_format.as_str().into(),
-                rec.gamma.as_str().into(),
-                rec.gamut.as_str().into(),
-                total.into(),
-                (entries.len() as i64).into(),
-                rec.source_label.as_str().into(),
-                rec.ingested_by.as_str().into(),
-                now_iso.into(),
-                Value::from(Some(rec.notes.as_str()).filter(|n| !n.is_empty())),
-                seq.into(),
-            ],
+        use crate::mag::store as mags;
+        mags::insert(
+            db,
+            &mags::NewMag {
+                id: &rec.mag_uuid,
+                project_id: &rec.project_uuid,
+                folder: &rec.folder,
+                shoot_date: &rec.shoot_date,
+                camera_profile_id: rec.camera_profile_id.as_deref(),
+                file_format: &rec.file_format,
+                gamma: &rec.gamma,
+                gamut: &rec.gamut,
+                size_bytes: total,
+                file_count: entries.len() as i64,
+                source_label: &rec.source_label,
+                ingested_by: &rec.ingested_by,
+                now: now_iso,
+                notes: &rec.notes,
+                seq,
+            },
         )?;
         let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
         let mut clip_ids = Vec::with_capacity(clips.len());
@@ -839,27 +837,25 @@ pub fn commit_db(
             let f = &entries[c.file];
             let id = util::uuid_v4()?;
             let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
-            db.execute(
-                "INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, duration_ms, fps, width, height,
-                                   audio_streams, audio_channels, proxy_status, created_at, updated_at, seq)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15)",
-                &[
-                    id.as_str().into(),
-                    rec.mag_uuid.as_str().into(),
-                    f.rel.as_str().into(),
-                    name.into(),
-                    f.size.into(),
-                    f.sha256.as_str().into(),
-                    c.info.duration_ms.into(),
-                    c.info.fps.clone().into(),
-                    c.info.width.into(),
-                    c.info.height.into(),
-                    c.info.audio_streams.into(),
-                    c.info.audio_channels.clone().into(),
-                    (if queue_proxy { "pending" } else { "none" }).into(),
-                    now_iso.into(),
-                    seq.into(),
-                ],
+            mags::insert_clip(
+                db,
+                &mags::NewClip {
+                    id: &id,
+                    mag_id: &rec.mag_uuid,
+                    relative_path: &f.rel,
+                    original_filename: &name,
+                    size: f.size,
+                    checksum: &f.sha256,
+                    duration_ms: c.info.duration_ms,
+                    fps: c.info.fps.as_deref(),
+                    width: c.info.width,
+                    height: c.info.height,
+                    audio_streams: c.info.audio_streams,
+                    audio_channels: c.info.audio_channels.as_deref(),
+                    proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
+                    now: now_iso,
+                    seq,
+                },
             )?;
             clip_ids.push(id);
         }

@@ -24,6 +24,7 @@ pub mod ingest;
 pub mod init;
 pub mod interrupt;
 pub mod log;
+pub mod mag;
 pub mod magcard;
 pub mod mhl;
 pub mod out;

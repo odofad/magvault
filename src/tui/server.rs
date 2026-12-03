@@ -734,16 +734,9 @@ pub fn gather(cfg: &Config) -> Data {
         // Online mags with clips, of real projects (the ad-hoc job's first step).
         let real: std::collections::BTreeMap<&str, &Project> =
             d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
-        d.mags = db
-            .query(
-                "SELECT m.id, m.folder, m.project_id, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) n
-                 FROM mags m WHERE m.status = 'online' AND n > 0 ORDER BY m.folder DESC",
-                &[],
-            )?
+        d.mags = crate::mag::store::online_with_clips(&db)?
             .into_iter()
-            .filter_map(|r| {
-                real.get(r[2].s().as_str()).map(|p| (r[0].s(), r[1].s(), p.label(), r[3].int().unwrap_or(0)))
-            })
+            .filter_map(|(m, n)| real.get(m.project_id.as_str()).map(|p| (m.id, m.folder, p.label(), n)))
             .collect();
         d.counts = Counts {
             open_real: d.projects.iter().filter(|p| p.open && p.kind == Kind::Real).count(),
@@ -783,10 +776,8 @@ pub fn gather(cfg: &Config) -> Data {
 /// The clips (relative paths) of a mag, for the new-job screen.
 pub fn mag_clips(cfg: &Config, mag_id: &str) -> Vec<String> {
     Db::open_readonly(&cfg.paths.db_file())
-        .and_then(|db| {
-            db.query("SELECT relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path", &[mag_id.into()])
-        })
-        .map(|rows| rows.into_iter().map(|r| r[0].s()).collect())
+        .and_then(|db| crate::mag::store::clips_of(&db, mag_id))
+        .map(|clips| clips.into_iter().map(|c| c.relative_path).collect())
         .unwrap_or_default()
 }
 

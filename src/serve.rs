@@ -360,7 +360,7 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
 /// reports success again (the client may have missed the first answer).
 pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
     let final_dir = cfg.paths.mags.join(folder);
-    if db.query_one("SELECT id FROM mags WHERE folder = ?1", &[folder.into()])?.is_some() {
+    if crate::mag::store::folder_exists(db, folder)? {
         if final_dir.is_dir() {
             if dir.exists() {
                 let _ = std::fs::remove_dir_all(dir);

@@ -3,9 +3,7 @@
 //! parameters, never spelled in SQL (§14). serve's worker, its admin requests, ingest and the
 //! Project manager (320p jobs), the CLI and the TUI all go through these functions.
 //!
-//! `clips.proxy_status` is still set here for the clips of a retried or re-queued 320p job,
-//! because the clips are chosen through `encoder_job_clips`; it moves to the mags and clips
-//! owner in wave 3, step 4.
+//! A job's mag and clips are read from their owner, [`crate::mag::store`], by id.
 
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::{Error, Result};
@@ -82,8 +80,9 @@ impl FromRow for Job {
             id: r.text("id")?,
             kind: r.parse("type")?,
             status: r.parse("status")?,
-            folder: text("folder")?,
-            project: text("project")?,
+            // The mag's id; [`jobs`] puts the mag's folder and the project's name in.
+            folder: r.text("mag_id")?,
+            project: String::new(),
             profile: r.text("profile_id")?,
             priority: int("priority")?,
             clips_total: int("clips_total")?,
@@ -106,12 +105,11 @@ impl FromRow for Job {
 /// A database error.
 pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
     let rows: Vec<Job> = db.query_as(
-        "SELECT j.id, j.type, j.status, m.folder, m.project_id AS project, j.profile_id, j.priority, j.clips_total,
-                j.clips_done, j.progress, j.attempts, j.cancel_requested, j.error, j.created_at, j.started_at,
-                j.finished_at, j.output_root
-         FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id
-         ORDER BY CASE j.status WHEN ?1 THEN 0 WHEN ?2 THEN 1 WHEN ?3 THEN 2 ELSE 3 END,
-                  CASE WHEN j.status IN (?4, ?5) THEN j.finished_at END DESC, j.priority DESC, j.created_at, j.id",
+        "SELECT id, type, status, mag_id, profile_id, priority, clips_total, clips_done, progress, attempts,
+                cancel_requested, error, created_at, started_at, finished_at, output_root
+         FROM encoder_jobs
+         ORDER BY CASE status WHEN ?1 THEN 0 WHEN ?2 THEN 1 WHEN ?3 THEN 2 ELSE 3 END,
+                  CASE WHEN status IN (?4, ?5) THEN finished_at END DESC, priority DESC, created_at, id",
         &[
             s(JobStatus::Running),
             s(JobStatus::Queued),
@@ -120,15 +118,20 @@ pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
             s(JobStatus::Cancelled),
         ],
     )?;
-    // The project's name, from its owner (the query read the project's id).
+    // The mag's folder and the project's name, from their owners (a job whose mag is gone is
+    // not listed).
+    let mags: std::collections::BTreeMap<String, crate::mag::store::MagRef> =
+        crate::mag::store::all(db)?.into_iter().map(|m| (m.id.clone(), m)).collect();
     let names: std::collections::BTreeMap<String, String> =
         crate::projects::store::list(db)?.into_iter().map(|p| (p.id, p.name)).collect();
     let mut done = 0;
     Ok(rows
         .into_iter()
-        .map(|mut j| {
-            j.project = names.get(&j.project).cloned().unwrap_or_default();
-            j
+        .filter_map(|mut j| {
+            let m = mags.get(&j.folder)?;
+            j.project = names.get(&m.project_id).cloned().unwrap_or_default();
+            j.folder = m.folder.clone();
+            Some(j)
         })
         .filter(|j| {
             if matches!(j.status, JobStatus::Done | JobStatus::Cancelled) {
@@ -228,7 +231,8 @@ impl FromRow for JobToRun {
             kind: r.parse("type")?,
             profile_id: r.text("profile_id")?,
             output_root: r.text("output_root")?,
-            folder: r.text("folder")?,
+            // The mag's id; [`job_to_run`] puts its folder in.
+            folder: r.text("mag_id")?,
             cancel_requested: r.int("cancel_requested")? != 0,
             clips_total: r.int("clips_total")?,
         })
@@ -238,11 +242,14 @@ impl FromRow for JobToRun {
 /// # Errors
 /// A database error, or a row that does not read.
 pub fn job_to_run(db: &Db, id: &str) -> Result<Option<JobToRun>> {
-    db.query_one_as(
-        "SELECT j.type, j.profile_id, j.output_root, m.folder, j.cancel_requested, j.clips_total
-         FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id WHERE j.id = ?1",
+    let j: Option<JobToRun> = db.query_one_as(
+        "SELECT type, profile_id, output_root, mag_id, cancel_requested, clips_total FROM encoder_jobs WHERE id = ?1",
         &[id.into()],
-    )
+    )?;
+    let Some(mut j) = j else { return Ok(None) };
+    let Some(mag) = crate::mag::store::get(db, &j.folder)? else { return Ok(None) };
+    j.folder = mag.folder;
+    Ok(Some(j))
 }
 
 /// A clip of a job that is not done yet.
@@ -254,15 +261,29 @@ pub struct ClipTodo {
     pub wh: Option<(i64, i64)>,
 }
 
-impl FromRow for ClipTodo {
-    fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(ClipTodo {
-            id: r.text("id")?,
-            rel: r.text("relative_path")?,
-            duration_ms: r.opt_int("duration_ms")?,
-            wh: r.opt_int("width")?.zip(r.opt_int("height")?),
-        })
+/// The ids of a job's clips that are (`=`) or are not (`<>`) in a state.
+fn job_clips(db: &Db, job: &str, op: Is, status: JobClipStatus) -> Result<Vec<String>> {
+    struct ClipId {
+        id: String,
     }
+    impl FromRow for ClipId {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(ClipId { id: r.text("clip_id")? })
+        }
+    }
+    let sql = match op {
+        Is::In => "SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1 AND status = ?2",
+        Is::NotIn => "SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1 AND status <> ?2",
+    };
+    let ids: Vec<ClipId> = db.query_as(sql, &[job.into(), s(status)])?;
+    Ok(ids.into_iter().map(|c| c.id).collect())
+}
+
+/// [`job_clips`]: the clips in the state, or in any other.
+#[derive(Debug, Clone, Copy)]
+enum Is {
+    In,
+    NotIn,
 }
 
 /// The job's clips that are not done, by path.
@@ -270,12 +291,24 @@ impl FromRow for ClipTodo {
 /// # Errors
 /// A database error.
 pub fn clips_to_do(db: &Db, job: &str) -> Result<Vec<ClipTodo>> {
-    db.query_as(
-        "SELECT c.id, c.relative_path, c.duration_ms, c.width, c.height
-         FROM encoder_job_clips jc JOIN clips c ON c.id = jc.clip_id
-         WHERE jc.job_id = ?1 AND jc.status <> ?2 ORDER BY c.relative_path",
-        &[job.into(), s(JobClipStatus::Done)],
-    )
+    struct MagOf {
+        mag: String,
+    }
+    impl FromRow for MagOf {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(MagOf { mag: r.text("mag_id")? })
+        }
+    }
+    let Some(m) = db.query_one_as::<MagOf>("SELECT mag_id FROM encoder_jobs WHERE id = ?1", &[job.into()])? else {
+        return Ok(Vec::new());
+    };
+    let todo: std::collections::BTreeSet<String> =
+        job_clips(db, job, Is::NotIn, JobClipStatus::Done)?.into_iter().collect();
+    Ok(crate::mag::store::clips_of(db, &m.mag)?
+        .into_iter()
+        .filter(|c| todo.contains(&c.id))
+        .map(|c| ClipTodo { id: c.id, rel: c.relative_path, duration_ms: c.duration_ms, wh: c.width.zip(c.height) })
+        .collect())
 }
 
 /// The admin asked to cancel the running job.
@@ -308,7 +341,8 @@ impl FromRow for JobRef {
         Ok(JobRef {
             status: r.parse("status")?,
             kind: r.parse("type")?,
-            folder: r.opt_text("folder")?.unwrap_or_default(),
+            // The mag's id; [`job_ref`] puts its folder in.
+            folder: r.text("mag_id")?,
         })
     }
 }
@@ -316,11 +350,11 @@ impl FromRow for JobRef {
 /// # Errors
 /// No such job, or a database error.
 pub fn job_ref(db: &Db, id: &str) -> Result<JobRef> {
-    db.query_one_as(
-        "SELECT status, type, (SELECT folder FROM mags WHERE id = mag_id) AS folder FROM encoder_jobs WHERE id = ?1",
-        &[id.into()],
-    )?
-    .ok_or_else(|| Error::new(format!("no encoder job {id}")))
+    let mut j: JobRef = db
+        .query_one_as("SELECT status, type, mag_id FROM encoder_jobs WHERE id = ?1", &[id.into()])?
+        .ok_or_else(|| Error::new(format!("no encoder job {id}")))?;
+    j.folder = crate::mag::store::get(db, &j.folder)?.map(|m| m.folder).unwrap_or_default();
+    Ok(j)
 }
 
 // ---- creating ---------------------------------------------------------------------------------
@@ -565,11 +599,8 @@ pub fn retry(db: &Db, job: &str, kind: JobType, now: &str) -> Result<()> {
         &[job.into(), s(JobClipStatus::Queued), s(JobClipStatus::Done)],
     )?;
     if kind == JobType::P320 {
-        db.execute(
-            "UPDATE clips SET proxy_status = 'pending', updated_at = ?2
-             WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1 AND status = ?3)",
-            &[job.into(), now.into(), s(JobClipStatus::Queued)],
-        )?;
+        let queued = job_clips(db, job, Is::In, JobClipStatus::Queued)?;
+        crate::mag::store::set_proxy_statuses(db, &queued, crate::mag::store::ProxyStatus::Pending, now)?;
     }
     db.execute(
         "UPDATE encoder_jobs SET status = ?2, error = NULL, cancel_requested = 0, finished_at = NULL WHERE id = ?1",
@@ -588,11 +619,8 @@ pub fn requeue(db: &Db, job: &str, kind: JobType, now: &str) -> Result<()> {
         &[job.into(), s(JobClipStatus::Queued)],
     )?;
     if kind == JobType::P320 {
-        db.execute(
-            "UPDATE clips SET proxy_status = 'pending', updated_at = ?2
-             WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1)",
-            &[job.into(), now.into()],
-        )?;
+        let all = job_clips(db, job, Is::In, JobClipStatus::Queued)?;
+        crate::mag::store::set_proxy_statuses(db, &all, crate::mag::store::ProxyStatus::Pending, now)?;
     }
     db.execute(
         "UPDATE encoder_jobs SET status = ?2, error = NULL, cancel_requested = 0, clips_done = 0, progress = 0,
@@ -639,14 +667,45 @@ mod tests {
             approved_by: None,
         };
         crate::projects::store::create(&db, &p).unwrap();
-        db.exec(
-            "INSERT INTO mags(id, project_id, folder, shoot_date, file_format, gamma, gamut, status, size_bytes, file_count,
-                              ingested_by, ingested_at, updated_at)
-             VALUES ('m', 'p', 'MAG1', '2026-12-03', 'XAVC', 'S-Log3', 'S-Gamut3', 'online', 1, 2, 'op', 't', 't');
-             INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, created_at, updated_at)
-             VALUES ('c1', 'm', 'A/C1.MP4', 'C1.MP4', 1, 'x', 't', 't'), ('c2', 'm', 'A/C2.MP4', 'C2.MP4', 1, 'y', 't', 't');",
-        )
-        .unwrap();
+        use crate::mag::store as mags;
+        let m = mags::NewMag {
+            id: "m",
+            project_id: "p",
+            folder: "MAG1",
+            shoot_date: "2026-12-03",
+            camera_profile_id: None,
+            file_format: "XAVC",
+            gamma: "S-Log3",
+            gamut: "S-Gamut3",
+            size_bytes: 1,
+            file_count: 2,
+            source_label: "",
+            ingested_by: "op",
+            now: "t",
+            notes: "",
+            seq: 1,
+        };
+        mags::insert(&db, &m).unwrap();
+        for (id, rel) in [("c1", "A/C1.MP4"), ("c2", "A/C2.MP4")] {
+            let c = mags::NewClip {
+                id,
+                mag_id: "m",
+                relative_path: rel,
+                original_filename: rel,
+                size: 1,
+                checksum: id,
+                duration_ms: None,
+                fps: None,
+                width: None,
+                height: None,
+                audio_streams: None,
+                audio_channels: None,
+                proxy_status: mags::ProxyStatus::None,
+                now: "t",
+                seq: 1,
+            };
+            mags::insert_clip(&db, &c).unwrap();
+        }
         (db, dir)
     }
 

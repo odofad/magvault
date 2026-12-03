@@ -2,9 +2,7 @@
 //! §15); kinds and states are the enums below, bound as parameters (§14). The Project
 //! manager (serve), ingest, serve's commits and exports, the catalog, the encoder, the CLI
 //! and the TUI go through these functions.
-//!
-//! A project's mag count is read here with a subquery on `mags`; it moves to the mags owner's
-//! API in wave 3, step 4.
+//! A project's mag count comes from the mags owner ([`crate::mag::store`]).
 
 use crate::cardinfo::Requirements;
 use crate::db::{Db, FromRow, NamedRow, Value};
@@ -93,31 +91,42 @@ impl FromRow for Project {
             created_at: text("created_at")?,
             approved_at: text("approved_at")?,
             approved_by: text("approved_by")?,
-            mags: r.opt_int("mags")?.unwrap_or(0),
+            // Filled in from the mags store by the functions below.
+            mags: 0,
         })
     }
 }
 
 const SELECT_PROJECT: &str =
-    "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at,
-        p.approved_by, (SELECT COUNT(*) FROM mags m WHERE m.project_id = p.id) AS mags
+    "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at, p.approved_by
    FROM projects p";
+
+/// Each project's mag count, from the mags store.
+fn with_mags(db: &Db, mut ps: Vec<Project>) -> Result<Vec<Project>> {
+    let counts = crate::mag::store::count_by_project(db)?;
+    for p in &mut ps {
+        p.mags = counts.get(&p.id).copied().unwrap_or(0);
+    }
+    Ok(ps)
+}
 
 /// Every project, open real first, then temps, then closed; by name.
 ///
 /// # Errors
 /// A database error.
 pub fn list(db: &Db) -> Result<Vec<Project>> {
-    db.query_as(
+    let ps = db.query_as(
         &format!("{SELECT_PROJECT} ORDER BY p.status <> ?1, p.kind <> ?2, p.name, p.created_at"),
         &[s(ProjectStatus::Open), s(Kind::Real)],
-    )
+    )?;
+    with_mags(db, ps)
 }
 
 /// # Errors
 /// A database error.
 pub fn by_id(db: &Db, id: &str) -> Result<Option<Project>> {
-    db.query_one_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1"), &[id.into()])
+    let p: Option<Project> = db.query_one_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1"), &[id.into()])?;
+    Ok(with_mags(db, p.into_iter().collect())?.pop())
 }
 
 /// The projects with this exact name, oldest first.
@@ -125,7 +134,8 @@ pub fn by_id(db: &Db, id: &str) -> Result<Option<Project>> {
 /// # Errors
 /// A database error.
 pub fn by_name(db: &Db, name: &str) -> Result<Vec<Project>> {
-    db.query_as(&format!("{SELECT_PROJECT} WHERE p.name = ?1 ORDER BY p.created_at"), &[name.into()])
+    let ps = db.query_as(&format!("{SELECT_PROJECT} WHERE p.name = ?1 ORDER BY p.created_at"), &[name.into()])?;
+    with_mags(db, ps)
 }
 
 /// The projects whose UUID or name is `key` (`project-log`).
@@ -133,7 +143,8 @@ pub fn by_name(db: &Db, name: &str) -> Result<Vec<Project>> {
 /// # Errors
 /// A database error.
 pub fn by_id_or_name(db: &Db, key: &str) -> Result<Vec<Project>> {
-    db.query_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1 OR p.name = ?1"), &[key.into()])
+    let ps = db.query_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1 OR p.name = ?1"), &[key.into()])?;
+    with_mags(db, ps)
 }
 
 /// # Errors
@@ -487,7 +498,7 @@ mod tests {
         let row = |kind: &str| {
             format!(
                 "SELECT 'p' AS id, 'Night' AS name, {kind} AS kind, 'open' AS status, NULL AS requirements,
-                        NULL AS notes, 't' AS created_at, NULL AS approved_at, NULL AS approved_by, 0 AS mags"
+                        NULL AS notes, 't' AS created_at, NULL AS approved_at, NULL AS approved_by"
             )
         };
         let e = db.query_one_as::<Project>(&row("NULL"), &[]).unwrap_err();

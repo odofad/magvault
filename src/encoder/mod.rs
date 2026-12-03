@@ -423,15 +423,6 @@ pub fn paused(db: &Db) -> bool {
     db.encoder_paused().unwrap_or(false)
 }
 
-/// A clip's 320p proxy state. (The `clips` table moves to its owner in wave 3, step 4.)
-fn set_proxy_status(db: &Db, clip: &str, status: crate::catalog::ProxyStatus, now: &str) -> Result<()> {
-    db.execute(
-        "UPDATE clips SET proxy_status = ?2, updated_at = ?3 WHERE id = ?1",
-        &[clip.into(), status.as_str().into(), now.into()],
-    )
-    .map(drop)
-}
-
 fn fail_job(db: &Db, log: &Log, job: &str, err: &str) {
     let now = time::iso_utc(time::now_secs());
     logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, None, &now, err));
@@ -719,7 +710,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     logged(
                         log,
                         &format!("the proxy of {} ready", c.rel),
-                        set_proxy_status(db, &c.id, crate::catalog::ProxyStatus::Ready, &now()),
+                        crate::mag::store::set_proxy_status(db, &c.id, crate::mag::store::ProxyStatus::Ready, &now()),
                     );
                 }
                 logged(
@@ -738,7 +729,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     logged(
                         log,
                         &format!("the proxy of {} failed", c.rel),
-                        set_proxy_status(db, &c.id, crate::catalog::ProxyStatus::Failed, &now()),
+                        crate::mag::store::set_proxy_status(db, &c.id, crate::mag::store::ProxyStatus::Failed, &now()),
                     );
                 }
                 log.warn("encoder", &format!("{kind} job {} for {folder}: {} failed: {e}", short(job), c.rel));
@@ -853,18 +844,14 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             Ok(format!("{kind} job {} for {folder}: priority {p}", short(&r.job)))
         }
         "job-new" => {
-            let mag = db
-                .query_one(
-                    "SELECT m.id, m.folder, m.status, m.project_id FROM mags m WHERE m.id = ?1 OR m.folder = ?1",
-                    &[r.mag.as_str().into()],
-                )?
+            let mag = crate::mag::store::by_id_or_folder(db, &r.mag)?
                 .ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
-            let (mag_id, folder) = (mag[0].s(), mag[1].s());
-            if mag[2].s() != "online" {
-                crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag[2].s());
+            let (mag_id, folder) = (mag.id, mag.folder);
+            if mag.status != crate::mag::store::MagStatus::Online {
+                crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag.status);
             }
             // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
-            let project = crate::projects::store::by_id(db, &mag[3].s())?;
+            let project = crate::projects::store::by_id(db, &mag.project_id)?;
             if project.as_ref().map(|p| p.kind) != Some(crate::projects::store::Kind::Real) {
                 let name = project.map(|p| p.name).unwrap_or_default();
                 crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
@@ -874,14 +861,8 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 .iter()
                 .find(|e| e.id == r.profile)
                 .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", r.profile)))?;
-            let clips: Vec<(String, String)> = db
-                .query(
-                    "SELECT id, relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
-                    &[mag_id.as_str().into()],
-                )?
-                .into_iter()
-                .map(|c| (c[0].s(), c[1].s()))
-                .collect();
+            let clips: Vec<(String, String)> =
+                crate::mag::store::clips_of(db, &mag_id)?.into_iter().map(|c| (c.id, c.relative_path)).collect();
             let chosen: Vec<String> = if r.files.is_empty() {
                 clips.iter().map(|c| c.0.clone()).collect()
             } else {

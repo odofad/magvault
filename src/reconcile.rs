@@ -41,8 +41,8 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
 
     let mut ids = Vec::new();
     if all {
-        for r in db.query("SELECT id FROM mags WHERE status = 'online' ORDER BY folder", &[])? {
-            ids.push(r[0].s());
+        for m in crate::mag::store::with_status(&db, crate::mag::store::MagStatus::Online)? {
+            ids.push(m.id);
         }
     }
     for t in targets {
@@ -85,8 +85,7 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
 /// skipped. Reported as integrity problems; never adopted, moved or deleted (PLAN.md
 /// Threat model: "Mismatches reported, never auto-resolved").
 fn orphan_folders(cfg: &Config, db: &Db) -> Result<Vec<Report>> {
-    let known: std::collections::BTreeSet<String> =
-        db.query("SELECT folder FROM mags", &[])?.into_iter().map(|r| r[0].s()).collect();
+    let known: std::collections::BTreeSet<String> = crate::mag::store::all(db)?.into_iter().map(|m| m.folder).collect();
     let mut found = Vec::new();
     let rd = std::fs::read_dir(&cfg.paths.mags).ctx(format!("cannot list {}", cfg.paths.mags.display()))?;
     for e in rd.flatten() {

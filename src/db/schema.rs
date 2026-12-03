@@ -298,8 +298,8 @@ mod tests {
 
     #[test]
     fn typed_vocabulary_matches_the_schema_checks() {
-        use crate::catalog::{MagStatus, ProxyStatus};
         use crate::encoder::queue::{JobClipStatus, JobStatus, JobType};
+        use crate::mag::store::{MagStatus, ProxyStatus};
         use crate::projects::store::{Kind, ProjectStatus};
         assert_eq!(check_values("projects", "status"), names(ProjectStatus::ALL, ProjectStatus::as_str));
         assert_eq!(check_values("projects", "kind"), names(Kind::ALL, Kind::as_str));

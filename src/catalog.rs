@@ -82,20 +82,14 @@ pub fn card_from_record(r: &MagRecord, camera_model: Option<&str>) -> MagCard {
 pub fn find_mag_id(db: &Db, key: &str) -> Result<Option<String>> {
     let key = key.trim_end_matches('/');
     let key = key.rsplit('/').next().unwrap_or(key);
-    Ok(db.query_one("SELECT id FROM mags WHERE id = ?1 OR folder = ?1", &[key.into()])?.map(|r| r[0].s()))
+    Ok(crate::mag::store::by_id_or_folder(db, key)?.map(|m| m.id))
 }
 
 pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
-    let Some(m) = db.query_one(
-        "SELECT m.id, m.folder, m.project_id, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
-                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status
-           FROM mags m WHERE m.id = ?1",
-        &[mag_id.into()],
-    )?
-    else {
+    let Some(m) = crate::mag::store::get(db, mag_id)? else {
         return Ok(None);
     };
-    let Some(project) = crate::projects::store::by_id(db, &m[2].s())? else {
+    let Some(project) = crate::projects::store::by_id(db, &m.project_id)? else {
         return Ok(None);
     };
     let manifest = db
@@ -107,23 +101,23 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         .map(|r| ManifestRow { rel: r[0].s(), size: r[1].int().unwrap_or(0) as u64, sha256: r[2].s(), mtime: r[3].s() })
         .collect();
     Ok(Some(MagRecord {
-        mag_uuid: m[0].s(),
-        folder: m[1].s(),
         project_status: project.status().as_str().to_string(),
         project_kind: project.kind.as_str().to_string(),
         project_uuid: project.id,
         project_name: project.name,
-        shoot_date: m[3].s(),
-        camera_profile_id: m[4].text().map(str::to_string).filter(|s| !s.is_empty()),
-        file_format: m[5].s(),
-        gamma: m[6].s(),
-        gamut: m[7].s(),
-        source_label: m[8].s(),
-        ingested_by: m[9].s(),
-        ingested_at: m[10].s(),
-        updated_at: m[11].s(),
-        notes: m[12].s(),
-        status: m[13].s(),
+        mag_uuid: m.id,
+        folder: m.folder,
+        shoot_date: m.shoot_date,
+        camera_profile_id: m.camera_profile_id,
+        file_format: m.file_format,
+        gamma: m.gamma,
+        gamut: m.gamut,
+        source_label: m.source_label,
+        ingested_by: m.ingested_by,
+        ingested_at: m.ingested_at,
+        updated_at: m.updated_at,
+        notes: m.notes,
+        status: m.status.as_str().to_string(),
         manifest,
         logging: load_logging(db, mag_id)?,
     }))
@@ -131,14 +125,10 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
 
 /// Logging rows for clips that have any logging field set, ordered by path.
 fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
-    let clips = db.query(
-        "SELECT id, relative_path, rating, slow_motion, shot_type, description, technical_note
-           FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
-        &[mag_id.into()],
-    )?;
+    let clips = crate::mag::store::clips_of(db, mag_id)?;
     let mut out = Vec::new();
     for c in clips {
-        let id = c[0].s();
+        let id = c.id.clone();
         let list = |sql: &str| -> Result<String> {
             let rows = db.query(sql, &[Value::from(id.as_str())])?;
             Ok(rows.into_iter().map(|r| r[0].s()).collect::<Vec<_>>().join("; "))
@@ -150,15 +140,15 @@ fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
         let dirs =
             list("SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'director_producer' ORDER BY name COLLATE NOCASE")?;
         let row = LoggingRow {
-            rel: c[1].s(),
-            rating: c[2].s(),
-            slow_motion: if c[3].int() == Some(1) { "1".into() } else { "0".into() },
-            shot_type: c[4].s(),
+            rel: c.relative_path,
+            rating: c.rating.map(|r| r.to_string()).unwrap_or_default(),
+            slow_motion: if c.slow_motion { "1".into() } else { "0".into() },
+            shot_type: c.shot_type,
             tags,
             camera_operator: ops,
             director_producer: dirs,
-            description: c[5].s(),
-            technical_note: c[6].s(),
+            description: c.description,
+            technical_note: c.technical_note,
         };
         let logged = !row.rating.is_empty()
             || row.slow_motion == "1"
@@ -250,23 +240,5 @@ pub fn safe_rel(rel: &str) -> Result<()> {
     Ok(())
 }
 
-crate::text_enum! {
-    /// `mags.status`.
-    pub enum MagStatus {
-        Ingesting = "ingesting",
-        Online = "online",
-        Cold = "cold",
-        Pulling = "pulling",
-        Failed = "failed",
-    }
-}
-
-crate::text_enum! {
-    /// `clips.proxy_status` and `clips.hq_status`.
-    pub enum ProxyStatus {
-        None = "none",
-        Pending = "pending",
-        Ready = "ready",
-        Failed = "failed",
-    }
-}
+/// The mag and clip states (owned by the mags store; named here as before).
+pub use crate::mag::store::{MagStatus, ProxyStatus};
