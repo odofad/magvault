@@ -6,16 +6,9 @@ use crate::error::Result;
 
 pub const SCHEMA_VERSION: i64 = 3;
 
-/// Run `f` in one transaction (rolled back on error).
+/// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
-    db.begin()?;
-    match f() {
-        Ok(()) => db.commit(),
-        Err(e) => {
-            db.rollback();
-            Err(e)
-        }
-    }
+    db.transaction(|_| f())
 }
 
 /// Create tables if missing and upgrade older schemas. Safe to run on every start.

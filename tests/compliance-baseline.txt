@@ -10,7 +10,7 @@ action_literals 56
 meta_key_literals 4
 positional_row_reads 148
 sql_in_tui_or_cli 6
-hand_written_transactions 2
+hand_written_transactions 1
 ignored_results 98
 ignored_db_writes 19
 unwrap_calls 33

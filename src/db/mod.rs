@@ -540,4 +540,23 @@ mod tests {
         db.transaction(|_| ins("again")).unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    #[test]
+    fn a_failed_commit_rolls_back_and_leaves_the_connection_usable() {
+        // Regression (E1): a COMMIT that fails left the connection inside the transaction, so
+        // serve's next BEGIN failed until it restarted. A deferred foreign-key violation makes
+        // COMMIT itself fail (SQLite keeps the transaction open when it does).
+        let (db, dir) = temp_db("commitfail");
+        let e = db.transaction(|db| {
+            db.exec("PRAGMA defer_foreign_keys = ON;")?;
+            db.execute(
+                "INSERT INTO project_log(project_id,at,level,message) VALUES ('no-such-project','t','INFO','m')",
+                &[],
+            )
+        });
+        assert!(e.unwrap_err().msg().contains("FOREIGN KEY"), "the COMMIT failed");
+        assert!(db.query("SELECT id FROM project_log", &[]).unwrap().is_empty(), "rolled back");
+        db.transaction(|db| db.exec("SELECT 1;")).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

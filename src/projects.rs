@@ -555,18 +555,9 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
 pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<(String, String)> {
     let now = time::iso_utc(time::now_secs());
     let now = now.as_str();
-    db.begin()?;
-    let res = apply_tx(cfg, db, log, r, by, now);
-    let (msg, project, cards) = match res {
-        Ok(v) => {
-            db.commit()?;
-            v
-        }
-        Err(e) => {
-            db.rollback();
-            return Err(e);
-        }
-    };
+    // Rolled back on any error, a failed COMMIT included (E1: serve's connection stayed in
+    // the transaction and every later request failed until serve restarted).
+    let (msg, project, cards) = db.transaction(|db| apply_tx(cfg, db, log, r, by, now))?;
     rewrite_cards(cfg, db, log, &cards);
     Ok((msg, project))
 }
