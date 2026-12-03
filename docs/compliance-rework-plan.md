@@ -5,6 +5,43 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
+**Wave 3 (data layer, §14, §15): done** on 2026-12-03, `45ef4d3` to `f43edaf`. Tag
+`rework-w3` is on `f43edaf`. The data layer is now owned by the stores: every table is
+read and written only through its owning module, rows are read by column name through
+`FromRow` / `NamedRow`, and every multi-statement write runs through `Db::transaction`.
+
+| Step | Owner / result | Commits |
+|---|---|---|
+| 1. `meta` | `db::meta`, typed getters and setters | `45ef4d3` |
+| 2. `encoder_jobs`, `encoder_job_clips` | `encoder::queue`; job creation of every type, the TUI and CLI go through it; the job view carries `JobStatus` / `JobType` | `30f6f11`, `e795adb`, `a5a675c`, `06ead84` |
+| 3. `projects`, `project_log` | `projects::store`; a project with a NULL or unknown kind is an error, not a temp (E4) | `599b7a1`, `4f9a5af`, `6c8048c` |
+| 4. `mags`, `clips`, `files`, `clip_tags`, `clip_people` | `mag::store`; the mag commit runs through `Db::transaction` | `6bfde77`, `7cefc68`, `059e13e` |
+| 5. Catalog and reconcile reads, literals | Project kinds compared through `Kind`; `CommitAnswer` and the backup file's mag state are enums; the last literals are justified in place | `1f6b2eb`, `a6008bf`, `7d11b0c`, `6d25d1d` |
+| 6. Actions, ignored results | A request's action is `RequestAction`; every `let _ =` is handled or carries a one-line reason | `abb1da8`, `f43edaf` |
+
+**Final §14 / §15 counts** (wave start → end), all at 0:
+
+| Measure | Start | End | Measure | Start | End |
+|---|---|---|---|---|---|
+| state literals | 113 | 0 | positional row reads | 148 | 0 |
+| kind literals | 20 | 0 | SQL in the TUI or CLI | 6 | 0 |
+| action literals | 56 | 0 | hand-written transactions | 1 | 0 |
+| meta keys outside `db` | 4 | 0 | ignored results (`let _ =`) | 78 | 0 |
+| | | | ignored database writes | 1 | 0 |
+
+Also lower: rework markers 42 → 41, functions over 100 lines 18 → 17. No count rose.
+Unit tests: 141 → 149.
+
+**Behaviour.** The recorded behaviour (`tests/contract/golden/`) is unchanged across the
+wave. One intentional change, in `f43edaf`: when serve cannot write the result file a
+client waits for (verifying / committed / error), or the Project manager cannot write its
+answer to a request, the failure is now logged as ERROR. Before, nothing was logged and the
+client waited until its timeout. Nothing changes when the writes succeed. E4 changes
+nothing for a database this program writes (the schema forbids a NULL kind).
+
+**Hardware retest:** not run yet at the tag (the plan calls for one: every write path is
+touched).
+
 **Wave 2 (defects): done** on 2026-12-03, `6bedc51` to `6a4483a` (opened by the docs
 commit `5e25682`). Tag `rework-w2` is on `6a4483a` (local). Every item is one commit with a
 regression test.
