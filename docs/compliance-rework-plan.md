@@ -5,9 +5,58 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
-**Wave 2 (defects): started** on 2026-12-03. Scope: the eight planned defects (D3, D1, E1,
-E2, E3, D4, D5, D6, in that order) and all ten optional items A–J listed in the Wave 2
-section; H and I are investigated and reported before any fix.
+**Wave 2 (defects): done** on 2026-12-03, `6bedc51` to `6a4483a` (opened by the docs
+commit `5e25682`). Tag `rework-w2` is on `6a4483a` (local). Every item is one commit with a
+regression test.
+
+| Item | Result | Commit |
+|---|---|---|
+| D3 | Test only: a server popup with wrapped lines keeps "Send to serve" in view (fix in wave 1) | `6bedc51` |
+| D1 | ffmpeg / ffprobe are looked up again while missing (only a found path is cached) | `032697d` |
+| E1 | `projects::apply` and the schema migration run through `Db::transaction`: a failed `COMMIT` rolls back | `c0c2fd1` |
+| E2 | The helper is started through `Cmd`, sudo with `LC_ALL=C`; `Cmd::terminal()` keeps the CLI's prompt | `7c028f1` |
+| E3 | One WARN (log) and one WARNING (stderr) per unknown key in `path.conf` / `magvault.conf`, server and client | `f658563` |
+| D4 | The encoder's 18 state writes log a failure as ERROR (`encoder::record`) | `fa7b5e8` |
+| D5 | One rule for "admin", `projects::is_admin`: the account serve runs as; root's `ui` no longer offers the Encoder | `0dc6768` |
+| D6 | serve's start-up line is `backend_line`, the reason on the same line | `9223b86` |
+| A | A job names the profile it ran with (GPU, or the CPU after a fallback) | `2fe793e` |
+| B | A VAAPI device error ends with a hint (`vaapi_device`, group render, `vainfo`) | `6dd3977` |
+| C | e2e: `serve --once` commits an upload queued while serve is down; docs note on what `--once` sees | `ba385f7` |
+| D | `usb status` says "not valid" once for an unprepared drive | `f3b3216` |
+| E | Client-side Prepare and Clean refusals are logged as WARN (CLI and TUI) | `4b1521b` |
+| F | No empty `.incoming/` on set drives after ingest or Clean | `b4893ba` |
+| G | The client's `encoder` refusal gives the log's reason on stderr | `7f68d93` |
+| H | Recent activity reads `YYYY-MM-DD.log` only, entries only, context lines under their entry | `19913a1` |
+| I | A mixed card's frame-rate mismatch names its rates (`frame rate mixed: 25 fps, 50 fps …`) | `673a321` |
+| J | Dropped: the operator cannot run `blkid -p` without root; the picker stays on `lsblk` and the helper (`eb51722`) is the safeguard | — |
+| Retest fix | ffmpeg's cached path is checked before each job: a removed ffmpeg keeps jobs queued (one WARN), no restart needed | `18e14d6` |
+| Retest fix | sudo-rs's password refusals are recognised; a refused password is logged as a refused Clean / Prepare | `6a4483a` |
+
+**Recorded behaviour changed** only where intended, each named in its commit: D6 (serve's
+start-up line), E (the Clean refusal WARN), G (the client's `encoder` error line).
+
+**Compliance counts** (wave start → end): `ignored_results` 98 → 78, `ignored_db_writes`
+19 → 1, `hand_written_transactions` 2 → 1, `commands_outside_cmd` 17 → 14,
+`modules_without_unit_tests` 14 → 12, `errors_matched_by_text` 8 → 6 (only because sudo's
+messages are checked on one line now; the match stays, as a commented exception, as does
+ffmpeg's VAAPI device match). Unit tests: 128 → 141 (plus 6 integration tests).
+
+**Hardware retests:** at `673a321`, everything passed except two items (ffmpeg removed
+while serve runs; a wrong password under sudo-rs in the TUI), fixed in `18e14d6` and
+`6a4483a`; both passed at `6a4483a` on elever and rafiki. Reports:
+`docs/test-report-wave2-hw.md` and `docs/test-report-wave2-fixes.md` on elever, not yet
+committed.
+
+**Known limits, left as they are:**
+- On the command line a wrong sudo password is not recognised (sudo writes to the
+  terminal, so the prompt works); the CLI prints the long "did not run" line and logs
+  nothing, below sudo's own refusal.
+- As root, `magvault ui` reads "producer (read-only)" in its header, although root can
+  write the database.
+- The start-up line and `encoder status` say "GPU" while the device is unusable for
+  ffmpeg (`/dev/null`) or ffmpeg is missing; the first job then falls back or waits.
+- The ingest's card summary still reads "25 fps  mixed"; only the mismatch message names
+  the rates.
 
 **Wave 1 (foundations): done** on 2026-12-03, `d7aaa3b` to `0c6cd48`, with two follow-ups
 to the helper's format guard found by the hardware retests:
