@@ -4,7 +4,7 @@
 //! written or deleted until the sudo password for the helper is accepted.
 
 use crate::config::ClientConfig;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::fieldset::{self, BackupFile, Disk, FieldSet, Role, SetStatus};
 use crate::ingest::is_mag_folder;
 use crate::log::Log;
@@ -138,6 +138,16 @@ fn checked<T>(log: &Log, what: &str, r: Result<T>) -> Result<T> {
     r.inspect_err(|e| log.warn("fieldset", &refusal(what, e.msg())))
 }
 
+/// A helper call whose sudo password was refused is logged as a refused Prepare or Clean
+/// (Wave 2 hardware retest: a wrong password left no line in the client log).
+fn sudo_checked<T>(log: &Log, what: &str, r: Result<T>) -> Result<T> {
+    r.inspect_err(|e| {
+        if e.kind() == ErrorKind::Refused {
+            log.warn("fieldset", &refusal(what, e.msg()));
+        }
+    })
+}
+
 /// Master: format the whole drive; its size becomes the set size.
 pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
@@ -157,7 +167,11 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
         crate::bail!("cancelled; nothing was written");
     }
     let fs_label = format!("{label}{}", Role::Master.suffix());
-    let mount = fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()])?;
+    let mount = sudo_checked(
+        &log,
+        &format!("Prepare of {}", disk.path),
+        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()]),
+    )?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
     let b = BackupFile {
         role: Role::Master,
@@ -216,7 +230,11 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
         crate::bail!("cancelled; nothing was written to the slave");
     }
     let fs_label = format!("{}{}", master.label, Role::Slave.suffix());
-    let mount = fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()])?;
+    let mount = sudo_checked(
+        &log,
+        &format!("Prepare of {}", disk.path),
+        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()]),
+    )?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
     let mb = BackupFile::load(mroot)?.ok_or_else(|| Error::new("the master lost its magvault-backup.txt".into()))?;
     let b = BackupFile { role: Role::Slave, created: time::iso_utc(time::now_secs()), host: util::hostname(), ..mb };
@@ -336,7 +354,11 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     if !yes && !util::confirm("  Wipe master and slave?")? {
         crate::bail!("cancelled; nothing was deleted");
     }
-    let out = fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()])?;
+    let out = sudo_checked(
+        &log,
+        &what,
+        fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()]),
+    )?;
     fieldset::save_list(&set, &[])?;
     // An empty incoming/ folder left by earlier ingests goes too (Wave 1 retest).
     for r in [m, s] {
@@ -350,4 +372,32 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     );
     crate::out!("cleaned   {}  ({n} mag(s) removed; set still valid and empty)", set.label);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_sudo_password_is_logged_as_a_refused_clean_or_prepare() {
+        // Wave 2 hardware retest: a wrong sudo password in the TUI's Clean left no client log line.
+        let dir = std::env::temp_dir().join(format!("magvault-sudo-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let log = Log::new(&dir);
+        let refused =
+            Err::<(), _>(Error::with(ErrorKind::Refused, "sudo did not accept the password; nothing was written"));
+        assert!(sudo_checked(&log, "Clean of RETEST1", refused).is_err());
+        let other = Err::<(), _>(Error::new("magvault-helper usb-clean did not run (…)".into()));
+        assert!(sudo_checked(&log, "Clean of RETEST1", other).is_err());
+        let text: String =
+            std::fs::read_dir(&dir).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+        assert_eq!(text.lines().count(), 1, "only the password refusal: {text}");
+        assert!(
+            text.contains(
+                "  WARN   fieldset  Clean of RETEST1 refused: sudo did not accept the password; nothing was written"
+            ),
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -662,11 +662,21 @@ fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
     }
 }
 
-/// sudo's own refusal of the password (its messages with `LC_ALL=C`), as opposed to the
-/// helper refusing the request. Matched by wording because sudo's exit code is the same
-/// for both (rulebook §4 exception, kept on purpose).
+/// sudo's own refusals of the password (with `LC_ALL=C`): classic sudo, then sudo-rs (Ubuntu
+/// 25.10+; rafiki runs sudo-rs 0.2.14, Wave 2 hardware retest).
+const SUDO_REFUSALS: &[&str] = &[
+    "incorrect password",
+    "Sorry, try again",
+    "no password was provided",
+    "Authentication failed",
+    "Authentication required but not attempted",
+];
+
+/// sudo refused the password, as opposed to the helper refusing the request. Matched by
+/// wording because sudo's exit code is the same for both (rulebook §4 exception, kept on
+/// purpose).
 fn sudo_refused(stderr: &str) -> bool {
-    ["incorrect password", "Sorry, try again", "no password was provided"].iter().any(|m| stderr.contains(m))
+    SUDO_REFUSALS.iter().any(|m| stderr.contains(m))
 }
 
 #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
@@ -697,16 +707,21 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     }
     crate::log::dbg("helper", &format!("{} → {}", args.first().unwrap_or(&""), out.status));
     if !out.status.success() {
-        if sudo_refused(&stderr) {
-            crate::bail!("sudo did not accept the password; nothing was written");
-        }
-        crate::bail!(
-            "{} {} did not run (sudo password not accepted, or the helper refused; see the message above)",
-            helper.display(),
-            args.first().unwrap_or(&"")
-        );
+        return Err(helper_failure(&stderr, helper, args.first().unwrap_or(&"")));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// The error of a helper call that failed: sudo's refusal of the password (kind `Refused`,
+/// the short message the TUI shows and the caller logs), or the helper's own failure.
+fn helper_failure(stderr: &str, helper: &Path, verb: &str) -> Error {
+    if sudo_refused(stderr) {
+        return Error::with(crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written");
+    }
+    Error::new(format!(
+        "{} {verb} did not run (sudo password not accepted, or the helper refused; see the message above)",
+        helper.display()
+    ))
 }
 
 #[cfg(test)]
@@ -730,7 +745,23 @@ mod tests {
         assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
         assert!(sudo_refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
         assert!(sudo_refused("sudo: no password was provided\n"));
+        // sudo-rs 0.2.14 (rafiki, Wave 2 hardware retest): the TUI showed the long "did not
+        // run" message. Each line on its own and together, as sudo-rs prints them.
+        assert!(sudo_refused("sudo: Authentication failed, try again.\n"));
+        assert!(sudo_refused("sudo: Authentication required but not attempted\n"));
+        assert!(sudo_refused(
+            "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n"
+        ));
         assert!(!sudo_refused("magvault-helper: drive holds mags pending server sync; Prepare is blocked\n"));
+        let rs = "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n";
+        let e = helper_failure(rs, h, "usb-clean");
+        assert_eq!(
+            (e.kind(), e.msg()),
+            (crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written")
+        );
+        let e = helper_failure("magvault-helper: drive holds mags pending server sync\n", h, "usb-clean");
+        assert_eq!(e.kind(), crate::error::ErrorKind::Other);
+        assert!(e.msg().starts_with("/usr/lib/magvault/magvault-helper usb-clean did not run"), "{}", e.msg());
     }
 
     fn bf(role: Role, mags: &[(&str, MagState)]) -> BackupFile {
