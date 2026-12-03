@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn typed_vocabulary_matches_the_schema_checks() {
         use crate::catalog::{MagStatus, ProxyStatus};
-        use crate::encoder::{JobClipStatus, JobStatus, JobType};
+        use crate::encoder::queue::{JobClipStatus, JobStatus, JobType};
         use crate::projects::ProjectStatus;
         assert_eq!(check_values("projects", "status"), names(ProjectStatus::ALL, ProjectStatus::as_str));
         let kinds = [crate::ingest::Kind::Temp, crate::ingest::Kind::Real];

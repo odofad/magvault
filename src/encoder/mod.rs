@@ -17,7 +17,7 @@
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
 
 use crate::config::Config;
-use crate::db::{Db, Value};
+use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
 use crate::profiles::{EncoderProfile, RateControl};
@@ -29,6 +29,9 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
+
+pub mod queue;
+use queue::{JobClipStatus, JobStatus, JobType};
 
 /// Encoder actions (admin only), applied by serve.
 /// `encoder-open`: sent by the server TUI when the producer presses `t`, so that serve refuses
@@ -169,17 +172,10 @@ fn settings_key(cfg: &Config) -> String {
     }
 }
 
-/// A write of the encoder's state (jobs, job clips, proxy status, serve's live values). A
-/// failure is logged as an ERROR, never ignored (D4: an ignored failure could leave a job
-/// "running" with no log line until serve restarted). `what` names the change.
-fn record(db: &Db, log: &Log, what: &str, sql: &str, params: &[Value]) {
-    if let Err(e) = db.execute(sql, params) {
-        log.error("encoder", &format!("could not record {what}: {}", e.msg()), &[]);
-    }
-}
-
-/// A failed write of serve's live encoder values (`meta`) is logged as an ERROR (D4). What
-/// the running serve's worker records: its backend line, whether it finds ffmpeg, and the
+/// A failed write of the encoder's state (jobs, job clips, proxy status, serve's live values)
+/// is logged as an ERROR naming the change, never ignored (D4: an ignored failure could
+/// leave a job "running" with no log line until serve restarted). What the running serve's
+/// worker records: its backend line, whether it finds ffmpeg, and the
 /// settings it read at start (hardware test 2026-12-03: `encoder status` worked the backend
 /// out from the config file, as the caller, so it could differ from serve).
 fn logged(log: &Log, what: &str, r: Result<()>) {
@@ -361,18 +357,11 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         }
     };
     // A job left running by a stopped serve goes back to the queue (done clips stay done).
-    if let Ok(n) = db.execute("UPDATE encoder_jobs SET status = 'queued', progress = 0 WHERE status = 'running'", &[]) {
-        if n > 0 {
-            log.info("encoder", &format!("{n} job(s) that were running when serve stopped are queued again"));
-        }
+    match queue::requeue_interrupted(&db) {
+        Ok(0) => {}
+        Ok(n) => log.info("encoder", &format!("{n} job(s) that were running when serve stopped are queued again")),
+        Err(e) => logged(&log, "the jobs left running as queued", Err(e)),
     }
-    record(
-        &db,
-        &log,
-        "the clips left running as queued",
-        "UPDATE encoder_job_clips SET status = 'queued' WHERE status = 'running'",
-        &[],
-    );
     let mut live_at = Some(Instant::now());
     let mut said_missing = false;
     let mut said_cpu = false;
@@ -404,14 +393,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             sleep_unless(&stop, Duration::from_secs(1));
             continue;
         }
-        let next = db
-            .query_one(
-                "SELECT id FROM encoder_jobs WHERE status = 'queued' ORDER BY priority DESC, created_at, id LIMIT 1",
-                &[],
-            )
-            .ok()
-            .flatten()
-            .map(|r| r[0].s());
+        let next = queue::next_queued(&db).ok().flatten();
         let Some(job) = next else {
             sleep_unless(&stop, Duration::from_secs(1));
             continue;
@@ -441,21 +423,18 @@ pub fn paused(db: &Db) -> bool {
     db.encoder_paused().unwrap_or(false)
 }
 
-fn fail_job(db: &Db, log: &Log, job: &str, err: &str) {
-    record(
-        db,
-        log,
-        &format!("job {} failed", short(job)),
-        "UPDATE encoder_jobs SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1",
-        &[job.into(), err.into(), time::iso_utc(time::now_secs()).into()],
-    );
+/// A clip's 320p proxy state. (The `clips` table moves to its owner in wave 3, step 4.)
+fn set_proxy_status(db: &Db, clip: &str, status: crate::catalog::ProxyStatus, now: &str) -> Result<()> {
+    db.execute(
+        "UPDATE clips SET proxy_status = ?2, updated_at = ?3 WHERE id = ?1",
+        &[clip.into(), status.as_str().into(), now.into()],
+    )
+    .map(drop)
 }
 
-struct ClipTodo {
-    id: String,
-    rel: String,
-    duration_ms: Option<i64>,
-    wh: Option<(i64, i64)>,
+fn fail_job(db: &Db, log: &Log, job: &str, err: &str) {
+    let now = time::iso_utc(time::now_secs());
+    logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, None, &now, err));
 }
 
 enum ClipEnd {
@@ -591,26 +570,17 @@ fn prune_empty(dir: &Path, keep: &Path) {
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &str, stop: &AtomicBool) {
     let now = || time::iso_utc(time::now_secs());
-    let Ok(Some(row)) = db.query_one(
-        "SELECT j.type, j.profile_id, j.output_root, m.folder, j.cancel_requested FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id WHERE j.id = ?1",
-        &[job.into()],
-    ) else {
+    let Ok(Some(j)) = queue::job_to_run(db, job) else {
         return;
     };
-    let (kind, profile_id, output_root, folder) = (row[0].s(), row[1].s(), row[2].s(), row[3].s());
-    if row[4].int().unwrap_or(0) != 0 {
-        record(
-            db,
-            log,
-            &format!("job {} cancelled", short(job)),
-            "UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1",
-            &[job.into(), now().into()],
-        );
+    let (kind, profile_id, output_root, folder) = (j.kind, j.profile_id, j.output_root, j.folder);
+    if j.cancel_requested {
+        logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled(db, job, &now()));
         return;
     }
     // Profile: 320p jobs follow the backend (GPU profile when usable); others use theirs.
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-    let (mut profile, gpu_first) = if kind == "320p" {
+    let (mut profile, gpu_first) = if kind == JobType::P320 {
         match &be.gpu {
             Some(g) => (g.clone(), true),
             None => (be.cpu.clone(), false),
@@ -641,31 +611,13 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
             return;
         }
     };
-    let clips: Vec<ClipTodo> = db
-        .query(
-            "SELECT c.id, c.relative_path, c.duration_ms, c.width, c.height FROM encoder_job_clips jc JOIN clips c ON c.id = jc.clip_id
-             WHERE jc.job_id = ?1 AND jc.status <> 'done' ORDER BY c.relative_path",
-            &[job.into()],
-        )
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ClipTodo { id: r[0].s(), rel: r[1].s(), duration_ms: r[2].int(), wh: r[3].int().zip(r[4].int()) })
-        .collect();
-    let total = db
-        .query_one("SELECT clips_total FROM encoder_jobs WHERE id = ?1", &[job.into()])
-        .ok()
-        .flatten()
-        .and_then(|r| r[0].int())
-        .unwrap_or(clips.len() as i64)
-        .max(1);
+    let clips = queue::clips_to_do(db, job).unwrap_or_default();
+    let total = j.clips_total.max(1);
     let done_before = total - clips.len() as i64;
-    record(
-        db,
+    logged(
         log,
         &format!("job {} running", short(job)),
-        "UPDATE encoder_jobs SET status = 'running', started_at = ?2, finished_at = NULL, error = NULL, attempts = attempts + 1, clips_done = ?3,
-                progress = ?4, profile_id = ?5 WHERE id = ?1",
-        &[job.into(), now().into(), done_before.into(), (done_before * 100 / total).into(), profile.id.as_str().into()],
+        queue::mark_running(db, job, &now(), done_before, done_before * 100 / total, &profile.id),
     );
     let started = Instant::now();
     let backend_name = |p: &EncoderProfile| if p.vaapi() { "GPU" } else { "CPU" };
@@ -684,13 +636,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     let mut done = done_before;
     for c in &clips {
         let src = cfg.paths.mags.join(&folder).join(&c.rel);
-        record(
-            db,
-            log,
-            &format!("clip {} running", c.rel),
-            "UPDATE encoder_job_clips SET status = 'running', error = NULL WHERE job_id = ?1 AND clip_id = ?2",
-            &[job.into(), c.id.as_str().into()],
-        );
+        logged(log, &format!("clip {} running", c.rel), queue::set_clip(db, job, &c.id, JobClipStatus::Running, None));
         let result = if !src.is_file() {
             ClipEnd::Failed(format!("source file missing: {}", c.rel))
         } else {
@@ -713,10 +659,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 let progress_failed = std::cell::Cell::new(false);
                 let progress = |f: f64| -> bool {
                     let pct = (((done as f64) + f) * 100.0 / total as f64) as i64;
-                    let w = db.execute(
-                        "UPDATE encoder_jobs SET progress = ?2 WHERE id = ?1",
-                        &[job.into(), pct.min(99).into()],
-                    );
+                    let w = queue::set_progress(db, job, pct.min(99));
                     // Progress is written many times a second: its first failure is logged.
                     if let Err(e) = w {
                         if !progress_failed.replace(true) {
@@ -728,12 +671,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                         }
                     }
                     // false = cancel requested
-                    db.query_one("SELECT cancel_requested FROM encoder_jobs WHERE id = ?1", &[job.into()])
-                        .ok()
-                        .flatten()
-                        .and_then(|r| r[0].int())
-                        .unwrap_or(0)
-                        == 0
+                    !queue::cancel_requested(db, job).unwrap_or(false)
                 };
                 match encode_clip(ffmpeg, &args, &tmp, dur, progress, stop) {
                     ClipEnd::Done => match std::fs::rename(&tmp, &out) {
@@ -753,12 +691,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     );
                     on_gpu = false;
                     profile = be.cpu.clone();
-                    record(
-                        db,
+                    logged(
                         log,
                         &format!("job {} on the CPU profile", short(job)),
-                        "UPDATE encoder_jobs SET profile_id = ?2 WHERE id = ?1",
-                        &[job.into(), profile.id.as_str().into()],
+                        queue::set_profile(db, job, &profile.id),
                     );
                     attempt(&profile)
                 }
@@ -774,65 +710,43 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         match result {
             ClipEnd::Done => {
                 done += 1;
-                record(
-                    db,
+                logged(
                     log,
                     &format!("clip {} done", c.rel),
-                    "UPDATE encoder_job_clips SET status = 'done' WHERE job_id = ?1 AND clip_id = ?2",
-                    &[job.into(), c.id.as_str().into()],
+                    queue::set_clip(db, job, &c.id, JobClipStatus::Done, None),
                 );
-                if kind == "320p" {
-                    record(
-                        db,
+                if kind == JobType::P320 {
+                    logged(
                         log,
                         &format!("the proxy of {} ready", c.rel),
-                        "UPDATE clips SET proxy_status = 'ready', updated_at = ?2 WHERE id = ?1",
-                        &[c.id.as_str().into(), now().into()],
+                        set_proxy_status(db, &c.id, crate::catalog::ProxyStatus::Ready, &now()),
                     );
                 }
-                record(
-                    db,
+                logged(
                     log,
                     &format!("job {} progress", short(job)),
-                    "UPDATE encoder_jobs SET clips_done = ?2, progress = ?3 WHERE id = ?1",
-                    &[job.into(), done.into(), (done * 100 / total).into()],
+                    queue::set_clips_done(db, job, done, done * 100 / total),
                 );
             }
             ClipEnd::Failed(e) => {
-                record(
-                    db,
+                logged(
                     log,
                     &format!("clip {} failed", c.rel),
-                    "UPDATE encoder_job_clips SET status = 'failed', error = ?3 WHERE job_id = ?1 AND clip_id = ?2",
-                    &[job.into(), c.id.as_str().into(), e.as_str().into()],
+                    queue::set_clip(db, job, &c.id, JobClipStatus::Failed, Some(&e)),
                 );
-                if kind == "320p" {
-                    record(
-                        db,
+                if kind == JobType::P320 {
+                    logged(
                         log,
                         &format!("the proxy of {} failed", c.rel),
-                        "UPDATE clips SET proxy_status = 'failed', updated_at = ?2 WHERE id = ?1",
-                        &[c.id.as_str().into(), now().into()],
+                        set_proxy_status(db, &c.id, crate::catalog::ProxyStatus::Failed, &now()),
                     );
                 }
                 log.warn("encoder", &format!("{kind} job {} for {folder}: {} failed: {e}", short(job), c.rel));
                 failed.push(format!("{}: {e}", c.rel));
             }
             ClipEnd::Cancelled => {
-                record(
-                    db,
-                    log,
-                    &format!("the clips of job {} queued", short(job)),
-                    "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
-                    &[job.into()],
-                );
-                record(
-                    db,
-                    log,
-                    &format!("job {} cancelled", short(job)),
-                    "UPDATE encoder_jobs SET status = 'cancelled', cancel_requested = 0, finished_at = ?2 WHERE id = ?1",
-                    &[job.into(), now().into()],
-                );
+                logged(log, &format!("the clips of job {} queued", short(job)), queue::running_clips_queued(db, job));
+                logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled_running(db, job, &now()));
                 log.info(
                     "encoder",
                     &format!("{kind} job {} for {folder} cancelled ({done} of {total} clip(s) done)", short(job)),
@@ -840,19 +754,11 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 return;
             }
             ClipEnd::Stopped => {
-                record(
-                    db,
-                    log,
-                    &format!("the clips of job {} queued", short(job)),
-                    "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
-                    &[job.into()],
-                );
-                record(
-                    db,
+                logged(log, &format!("the clips of job {} queued", short(job)), queue::running_clips_queued(db, job));
+                logged(
                     log,
                     &format!("job {} queued again", short(job)),
-                    "UPDATE encoder_jobs SET status = 'queued', progress = ?2 WHERE id = ?1",
-                    &[job.into(), (done * 100 / total).into()],
+                    queue::mark_stopped(db, job, done * 100 / total),
                 );
                 log.info(
                     "encoder",
@@ -865,13 +771,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     let secs = started.elapsed().as_secs();
     let used = backend_name(&profile);
     if failed.is_empty() {
-        record(
-            db,
-            log,
-            &format!("job {} done", short(job)),
-            "UPDATE encoder_jobs SET status = 'done', progress = 100, clips_done = ?2, finished_at = ?3, error = NULL WHERE id = ?1",
-            &[job.into(), done.into(), now().into()],
-        );
+        logged(log, &format!("job {} done", short(job)), queue::mark_done(db, job, done, &now()));
         log.info(
             "encoder",
             &format!(
@@ -882,109 +782,12 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         );
     } else {
         let err = format!("{} of {total} clip(s) failed; first: {}", failed.len(), failed[0]);
-        record(
-            db,
-            log,
-            &format!("job {} failed", short(job)),
-            "UPDATE encoder_jobs SET status = 'failed', clips_done = ?2, finished_at = ?3, error = ?4 WHERE id = ?1",
-            &[job.into(), done.into(), now().into(), err.as_str().into()],
-        );
+        logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
         log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
     }
 }
 
-// ---- queue view ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Job {
-    pub id: String,
-    pub kind: String,
-    pub status: String,
-    pub folder: String,
-    pub project: String,
-    /// The profile the job last ran with (a 320p job follows the backend: the GPU profile, or
-    /// the CPU one after a fallback); the requested one until it first runs.
-    pub profile: String,
-    pub priority: i64,
-    pub clips_total: i64,
-    pub clips_done: i64,
-    pub progress: i64,
-    pub attempts: i64,
-    pub cancel_requested: bool,
-    pub error: String,
-    pub created_at: String,
-    pub started_at: String,
-    pub finished_at: String,
-    pub output_root: String,
-}
-
-/// Running, then queued (priority, age), then failed, then the last `done_n` finished.
-pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
-    let rows = db.query(
-        "SELECT j.id, j.type, j.status, m.folder, p.name, j.profile_id, j.priority, j.clips_total, j.clips_done, j.progress, j.attempts,
-                j.cancel_requested, j.error, j.created_at, j.started_at, j.finished_at, j.output_root
-         FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id JOIN projects p ON p.id = m.project_id
-         ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'failed' THEN 2 ELSE 3 END,
-                  CASE WHEN j.status IN ('done','cancelled') THEN j.finished_at END DESC, j.priority DESC, j.created_at, j.id",
-        &[],
-    )?;
-    let mut done = 0;
-    Ok(rows
-        .into_iter()
-        .map(|r| Job {
-            id: r[0].s(),
-            kind: r[1].s(),
-            status: r[2].s(),
-            folder: r[3].s(),
-            project: r[4].s(),
-            profile: r[5].s(),
-            priority: r[6].int().unwrap_or(0),
-            clips_total: r[7].int().unwrap_or(0),
-            clips_done: r[8].int().unwrap_or(0),
-            progress: r[9].int().unwrap_or(0),
-            attempts: r[10].int().unwrap_or(0),
-            cancel_requested: r[11].int().unwrap_or(0) != 0,
-            error: r[12].s(),
-            created_at: r[13].s(),
-            started_at: r[14].s(),
-            finished_at: r[15].s(),
-            output_root: r[16].s(),
-        })
-        .filter(|j| {
-            if j.status == "done" || j.status == "cancelled" {
-                done += 1;
-                done <= done_n
-            } else {
-                true
-            }
-        })
-        .collect())
-}
-
-/// A job by full UUID or a unique prefix (at least 4 characters).
-pub fn find_job(db: &Db, key: &str) -> Result<String> {
-    if key.len() < 4 || !key.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        crate::bail!("a job is named by its UUID or the first characters of it (at least 4)");
-    }
-    let rows = db.query("SELECT id FROM encoder_jobs WHERE id LIKE ?1 || '%'", &[key.into()])?;
-    match rows.as_slice() {
-        [one] => Ok(one[0].s()),
-        [] => Err(Error::new(format!("no encoder job {key}"))),
-        _ => Err(Error::new(format!("{key} matches {} jobs; give more of the UUID", rows.len()))),
-    }
-}
-
 // ---- admin requests (applied by serve) --------------------------------------------------------
-
-fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
-    let r = db
-        .query_one(
-            "SELECT status, type, (SELECT folder FROM mags WHERE id = mag_id) FROM encoder_jobs WHERE id = ?1",
-            &[id.into()],
-        )?
-        .ok_or_else(|| Error::new(format!("no encoder job {id}")))?;
-    Ok((r[0].s(), r[1].s(), r[2].s()))
-}
 
 /// Apply one encoder request inside serve's transaction. Returns the message.
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
@@ -1006,35 +809,22 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             Ok("encoder queue resumed".into())
         }
         "job-retry" => {
-            let (st, kind, folder) = job_row(db, &r.job)?;
-            if st != "failed" && st != "cancelled" {
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            if !matches!(st, JobStatus::Failed | JobStatus::Cancelled) {
                 crate::bail!("job {} is {st}; only a failed or cancelled job is retried", short(&r.job));
             }
-            db.execute(
-                "UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1 AND status <> 'done'",
-                &[r.job.as_str().into()],
-            )?;
-            if kind == "320p" {
-                db.execute(
-                    "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1 AND status = 'queued')",
-                    &[r.job.as_str().into(), now.into()],
-                )?;
-            }
-            db.execute("UPDATE encoder_jobs SET status = 'queued', error = NULL, cancel_requested = 0, finished_at = NULL WHERE id = ?1", &[r.job.as_str().into()])?;
+            queue::retry(db, &r.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} queued again (clips already done are kept)", short(&r.job)))
         }
         "job-cancel" => {
-            let (st, kind, folder) = job_row(db, &r.job)?;
-            match st.as_str() {
-                "queued" => {
-                    db.execute(
-                        "UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1",
-                        &[r.job.as_str().into(), now.into()],
-                    )?;
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            match st {
+                JobStatus::Queued => {
+                    queue::mark_cancelled(db, &r.job, now)?;
                     Ok(format!("{kind} job {} for {folder} cancelled", short(&r.job)))
                 }
-                "running" => {
-                    db.execute("UPDATE encoder_jobs SET cancel_requested = 1 WHERE id = ?1", &[r.job.as_str().into()])?;
+                JobStatus::Running => {
+                    queue::request_cancel(db, &r.job)?;
                     Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&r.job)))
                 }
                 _ => {
@@ -1043,36 +833,23 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             }
         }
         "job-requeue" => {
-            let (st, kind, folder) = job_row(db, &r.job)?;
-            if st == "running" || st == "queued" {
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            if matches!(st, JobStatus::Running | JobStatus::Queued) {
                 crate::bail!("job {} is {st}; re-queue is for a finished, failed or cancelled job", short(&r.job));
             }
-            db.execute(
-                "UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1",
-                &[r.job.as_str().into()],
-            )?;
-            if kind == "320p" {
-                db.execute(
-                    "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1)",
-                    &[r.job.as_str().into(), now.into()],
-                )?;
-            }
-            db.execute(
-                "UPDATE encoder_jobs SET status = 'queued', error = NULL, cancel_requested = 0, clips_done = 0, progress = 0, finished_at = NULL WHERE id = ?1",
-                &[r.job.as_str().into()],
-            )?;
+            queue::requeue(db, &r.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} re-queued (every clip is encoded again)", short(&r.job)))
         }
         "job-priority" => {
-            let (st, kind, folder) = job_row(db, &r.job)?;
-            if st != "queued" && st != "running" {
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            if !matches!(st, JobStatus::Queued | JobStatus::Running) {
                 crate::bail!("job {} is {st}; priority only matters for a waiting job", short(&r.job));
             }
             let p = r.priority.ok_or_else(|| Error::new("job-priority needs a priority".into()))?;
             if !(-9..=9).contains(&p) {
                 crate::bail!("priority {p} must be between -9 and 9 (0 is normal)");
             }
-            db.execute("UPDATE encoder_jobs SET priority = ?2 WHERE id = ?1", &[r.job.as_str().into(), p.into()])?;
+            queue::set_priority(db, &r.job, p)?;
             Ok(format!("{kind} job {} for {folder}: priority {p}", short(&r.job)))
         }
         "job-new" => {
@@ -1120,27 +897,19 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             if chosen.is_empty() {
                 crate::bail!("mag {folder} has no clips to encode");
             }
-            let id = crate::util::uuid_v4()?;
-            db.execute(
-                "INSERT INTO encoder_jobs(id, type, mag_id, profile_id, priority, status, clips_total, output_root, requested_by, created_at)
-                 VALUES (?1, 'custom', ?2, ?3, ?4, 'queued', ?5, ?6, ?7, ?8)",
-                &[
-                    id.as_str().into(),
-                    mag_id.as_str().into(),
-                    p.id.as_str().into(),
-                    r.priority.unwrap_or(0).into(),
-                    (chosen.len() as i64).into(),
-                    format!("custom_encode/{folder}/{}", p.id).into(),
-                    by.into(),
-                    now.into(),
-                ],
+            let id = queue::create(
+                db,
+                &queue::NewJob {
+                    kind: JobType::Custom,
+                    mag_id: &mag_id,
+                    profile: &p.id,
+                    priority: r.priority.unwrap_or(0),
+                    output_root: format!("custom_encode/{folder}/{}", p.id),
+                    requested_by: by,
+                    now,
+                    clip_ids: &chosen,
+                },
             )?;
-            for c in &chosen {
-                db.execute(
-                    "INSERT INTO encoder_job_clips(job_id, clip_id, status) VALUES (?1, ?2, 'queued')",
-                    &[id.as_str().into(), c.as_str().into()],
-                )?;
-            }
             Ok(format!(
                 "custom job {} for {folder} queued: {} clip(s), profile {}, to custom_encode/{folder}/{}/ (not a proxy)",
                 short(&id),
@@ -1150,36 +919,6 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             ))
         }
         a => Err(Error::new(format!("unknown encoder action {a:?}"))),
-    }
-}
-
-crate::text_enum! {
-    /// `encoder_jobs.status`.
-    pub enum JobStatus {
-        Queued = "queued",
-        Running = "running",
-        Done = "done",
-        Failed = "failed",
-        Cancelled = "cancelled",
-    }
-}
-
-crate::text_enum! {
-    /// `encoder_job_clips.status`.
-    pub enum JobClipStatus {
-        Queued = "queued",
-        Running = "running",
-        Done = "done",
-        Failed = "failed",
-    }
-}
-
-crate::text_enum! {
-    /// `encoder_jobs.type`: 320p proxy, HQ proxy, ad-hoc (`custom_encode/`).
-    pub enum JobType {
-        P320 = "320p",
-        Hq = "hq",
-        Custom = "custom",
     }
 }
 
@@ -1222,18 +961,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db = Db::open(&dir.join("t.sqlite")).unwrap();
+        crate::db::ensure_schema(&db).unwrap();
         let log = Log::new(&dir.join("logs"));
-        db.exec("CREATE TABLE encoder_jobs(id TEXT, status TEXT);").unwrap();
-        record(&db, &log, "job 1a2b3c4d done", "UPDATE encoder_jobs SET status = 'done' WHERE id = ?1", &["x".into()]);
+        logged(&log, "job 1a2b3c4d done", queue::mark_done(&db, "1a2b3c4d", 1, "t"));
         assert!(!dir.join("logs").exists(), "a write that works logs nothing");
-        record(&db, &log, "job 1a2b3c4d done", "UPDATE encoder_jobz SET status = 'done' WHERE id = ?1", &["x".into()]);
+        db.exec("ALTER TABLE encoder_jobs RENAME TO encoder_jobz;").unwrap();
+        logged(&log, "job 1a2b3c4d done", queue::mark_done(&db, "1a2b3c4d", 1, "t"));
         let text: String = std::fs::read_dir(dir.join("logs"))
             .unwrap()
             .flatten()
             .map(|e| std::fs::read_to_string(e.path()).unwrap())
             .collect();
         assert!(text.contains("  ERROR  encoder   could not record job 1a2b3c4d done: "), "{text}");
-        assert!(text.contains("encoder_jobz"), "the database's own reason is kept: {text}");
+        assert!(text.contains("no such table: encoder_jobs"), "the database's own reason is kept: {text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

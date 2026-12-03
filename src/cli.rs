@@ -1000,7 +1000,7 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
 }
 
 /// One job line for `magvault encoder` (and its status).
-fn job_line(j: &encoder::Job) -> String {
+fn job_line(j: &encoder::queue::Job) -> String {
     let what = match j.status.as_str() {
         "running" => format!(
             "running {:>3}%  {}/{} clip(s){}",
@@ -1046,7 +1046,7 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
                 println!("WARNING  {}", encoder::FFMPEG_MISSING);
             }
             println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });
-            for j in encoder::jobs(&db, 10)? {
+            for j in encoder::queue::jobs(&db, 10)? {
                 println!("{}", job_line(&j));
             }
             return Ok(());
@@ -1061,9 +1061,9 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         pos.get(i).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))
     };
     match sub {
-        "retry" | "cancel" | "requeue" => req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?,
+        "retry" | "cancel" | "requeue" => req.job = encoder::queue::find_job(&db()?, &arg(1, "a job")?)?,
         "priority" => {
-            req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?;
+            req.job = encoder::queue::find_job(&db()?, &arg(1, "a job")?)?;
             let p = arg(2, "a priority (-9 to 9)")?;
             req.priority = Some(
                 p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} must be a number from -9 to 9")))?,

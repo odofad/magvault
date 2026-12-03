@@ -463,7 +463,7 @@ mod tests {
     /// The `CHECK (col IN (...))` values of one table's column in the schema.
     #[test]
     fn text_enum_round_trips_and_refuses_unknown_text() {
-        use crate::encoder::JobStatus;
+        use crate::encoder::queue::JobStatus;
         for s in JobStatus::ALL {
             assert_eq!(s.as_str().parse::<JobStatus>().unwrap(), *s);
         }

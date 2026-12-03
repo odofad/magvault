@@ -50,7 +50,7 @@ pub struct Counts {
 #[derive(Debug, Clone, Default)]
 pub struct Data {
     /// Encoder queue: running, waiting, failed, last done.
-    pub jobs: Vec<crate::encoder::Job>,
+    pub jobs: Vec<crate::encoder::queue::Job>,
     pub paused: bool,
     /// "GPU · default-320p-gpu · /dev/dri/renderD128", or CPU and why.
     pub backend: String,
@@ -270,7 +270,7 @@ impl App {
         }
     }
 
-    pub fn selected_job(&self) -> Option<&crate::encoder::Job> {
+    pub fn selected_job(&self) -> Option<&crate::encoder::queue::Job> {
         self.data.jobs.get(self.jsel)
     }
 
@@ -282,8 +282,9 @@ impl App {
     }
 
     fn encoder_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let short =
-            |j: &crate::encoder::Job| format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.folder);
+        let short = |j: &crate::encoder::queue::Job| {
+            format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.folder)
+        };
         match k.code {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
@@ -726,7 +727,7 @@ pub fn gather(cfg: &Config) -> Data {
         for p in &d.projects {
             d.logs.insert(p.id.clone(), projects::log_lines(&db, &p.id, 8)?);
         }
-        d.jobs = crate::encoder::jobs(&db, 8)?;
+        d.jobs = crate::encoder::queue::jobs(&db, 8)?;
         d.paused = crate::encoder::paused(&db);
         d.mags = db
             .query(
@@ -1575,8 +1576,8 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }
 
-    fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encoder::Job {
-        crate::encoder::Job {
+    fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encoder::queue::Job {
+        crate::encoder::queue::Job {
             id: format!("aa{n:02x}0000-0000-4000-8000-000000000000"),
             kind: kind.into(),
             status: status.into(),
