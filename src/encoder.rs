@@ -50,13 +50,6 @@ pub const ACTIONS: &[&str] = &[
     "job-new",
 ];
 
-const META_PAUSED: &str = "encoder_paused";
-/// What the running serve's worker uses: the backend line, whether ffmpeg was found, and the
-/// settings it read at start (hardware test 2026-12-03: `encoder status` worked the backend
-/// out from the config file, as the caller, so it could differ from serve).
-const META_LIVE: &str = "encoder_backend";
-const META_LIVE_FFMPEG: &str = "encoder_ffmpeg";
-const META_LIVE_SETTINGS: &str = "encoder_settings";
 pub const DEFAULT_DEVICE: &str = "/dev/dri/renderD128";
 
 // ---- ffmpeg ---------------------------------------------------------------------------------
@@ -185,35 +178,27 @@ fn record(db: &Db, log: &Log, what: &str, sql: &str, params: &[Value]) {
     }
 }
 
-fn set_meta(db: &Db, log: &Log, key: &str, value: &str) {
-    record(
-        db,
-        log,
-        &format!("{key} = {value}"),
-        "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        &[key.into(), value.into()],
-    );
-}
-
-fn meta(db: &Db, key: &str) -> Option<String> {
-    db.query_one("SELECT value FROM meta WHERE key = ?1", &[key.into()]).ok().flatten().map(|r| r[0].s())
+/// A failed write of serve's live encoder values (`meta`) is logged as an ERROR (D4). What
+/// the running serve's worker records: its backend line, whether it finds ffmpeg, and the
+/// settings it read at start (hardware test 2026-12-03: `encoder status` worked the backend
+/// out from the config file, as the caller, so it could differ from serve).
+fn logged(log: &Log, what: &str, r: Result<()>) {
+    if let Err(e) = r {
+        log.error("encoder", &format!("could not record {what}: {}", e.msg()), &[]);
+    }
 }
 
 /// The encoder as `encoder status` and the TUI show it.
 /// Record what this serve uses (before its heartbeat says it is alive, so `encoder status`
 /// never shows the previous serve's backend).
 pub fn record_live(cfg: &Config, db: &Db, log: &Log) {
-    set_meta_if(db, log, META_LIVE_SETTINGS, &settings_key(cfg));
-    set_meta_if(
-        db,
-        log,
-        META_LIVE,
-        &match backend(cfg) {
-            Ok(b) => backend_line(&b),
-            Err(e) => format!("not usable: {}", e.msg()),
-        },
-    );
-    set_meta_if(db, log, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
+    logged(log, "the encoder settings", db.record_encoder_settings(&settings_key(cfg)));
+    let line = match backend(cfg) {
+        Ok(b) => backend_line(&b),
+        Err(e) => format!("not usable: {}", e.msg()),
+    };
+    logged(log, "the encoder backend", db.record_encoder_backend(&line));
+    logged(log, "whether ffmpeg is found", db.record_encoder_ffmpeg(ffmpeg_path().as_deref()));
 }
 
 pub struct Live {
@@ -232,14 +217,15 @@ pub fn live(cfg: &Config, db: &Db) -> Live {
         Err(e) => format!("not usable: {}", e.msg()),
     };
     let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)) == "serve alive";
-    match (alive, meta(db, META_LIVE)) {
+    let rec = db.encoder_live().unwrap_or_default();
+    match (alive, rec.backend) {
         (true, Some(line)) => {
             let now = settings_key(cfg);
-            let then = meta(db, META_LIVE_SETTINGS).unwrap_or_default();
+            let then = rec.settings.unwrap_or_default();
             Live {
                 backend: line,
                 from_serve: true,
-                ffmpeg_missing: meta(db, META_LIVE_FFMPEG).as_deref() == Some("missing"),
+                ffmpeg_missing: rec.ffmpeg_found == Some(false),
                 config_changed: (now != then).then_some(now),
             }
         }
@@ -392,19 +378,15 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let mut said_cpu = false;
     while !stop.load(Ordering::SeqCst) {
         let ffmpeg_found = ffmpeg_path();
-        set_meta_if(&db, &log, META_LIVE_FFMPEG, if ffmpeg_found.is_some() { "ok" } else { "missing" });
+        logged(&log, "whether ffmpeg is found", db.record_encoder_ffmpeg(ffmpeg_found.as_deref()));
         // The backend serve would use for the next job, also while paused or idle (every 10 s;
         // each job also records the one it got).
         if live_at.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
-            set_meta_if(
-                &db,
-                &log,
-                META_LIVE,
-                &match backend(&cfg) {
-                    Ok(b) => backend_line(&b),
-                    Err(e) => format!("not usable: {}", e.msg()),
-                },
-            );
+            let line = match backend(&cfg) {
+                Ok(b) => backend_line(&b),
+                Err(e) => format!("not usable: {}", e.msg()),
+            };
+            logged(&log, "the encoder backend", db.record_encoder_backend(&line));
             live_at = Some(Instant::now());
         }
         // Looked up before every job: a missing ffmpeg keeps the queue waiting (one WARN each
@@ -442,7 +424,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
                 continue;
             }
         };
-        set_meta_if(&db, &log, META_LIVE, &backend_line(&be));
+        logged(&log, "the encoder backend", db.record_encoder_backend(&backend_line(&be)));
         if let (Some(why), false) = (&be.why_cpu, said_cpu) {
             log.warn("encoder", &format!("GPU not used, 320p jobs run on the CPU profile {}: {why}", be.cpu.id));
             said_cpu = true;
@@ -451,22 +433,12 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     }
 }
 
-/// Write a meta value only when it changed (the worker loop runs every second).
-fn set_meta_if(db: &Db, log: &Log, key: &str, value: &str) {
-    if meta(db, key).as_deref() != Some(value) {
-        set_meta(db, log, key, value);
-    }
-}
-
 pub fn short(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
 }
 
 pub fn paused(db: &Db) -> bool {
-    db.query_one("SELECT value FROM meta WHERE key = ?1", &[META_PAUSED.into()])
-        .ok()
-        .flatten()
-        .is_some_and(|r| r[0].s() == "yes")
+    db.encoder_paused().unwrap_or(false)
 }
 
 fn fail_job(db: &Db, log: &Log, job: &str, err: &str) {
@@ -1017,26 +989,20 @@ fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
 /// Apply one encoder request inside serve's transaction. Returns the message.
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
-    let set_meta = |v: &str| {
-        db.execute(
-            "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            &[META_PAUSED.into(), v.into()],
-        )
-    };
     match r.action.as_str() {
         "encoder-open" => Ok("the Encoder is open to the admin".into()),
         "encoder-pause" => {
             if paused(db) {
                 crate::bail!("the encoder queue is already paused");
             }
-            set_meta("yes")?;
+            db.pause_encoder()?;
             Ok("encoder queue paused (a running job finishes; no new job starts)".into())
         }
         "encoder-resume" => {
             if !paused(db) {
                 crate::bail!("the encoder queue is not paused");
             }
-            set_meta("no")?;
+            db.resume_encoder()?;
             Ok("encoder queue resumed".into())
         }
         "job-retry" => {

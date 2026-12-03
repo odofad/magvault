@@ -18,18 +18,14 @@ fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
 pub fn ensure_schema(db: &Db) -> Result<()> {
     db.exec("PRAGMA journal_mode = DELETE;")?;
     db.exec(SCHEMA)?;
-    db.execute(
-        "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?1)",
-        &[SCHEMA_VERSION.to_string().into()],
-    )?;
-    db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('catalog_seq', '0')", &[])?;
-    let mut v =
-        db.query_one("SELECT value FROM meta WHERE key = 'schema_version'", &[])?.and_then(|r| r[0].int()).unwrap_or(0);
+    db.init_meta(SCHEMA_VERSION)?;
+    let mut v = db.schema_version()?;
     if v == 1 {
         // 1 → 2: project requirements and the project log (PLAN.md "Project requirements
         // warning"). project_log comes from SCHEMA above.
         migrate(db, || {
-            db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT; UPDATE meta SET value = '2' WHERE key = 'schema_version';")
+            db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT;")?;
+            db.set_schema_version(2)
         })?;
         v = 2;
     }
@@ -42,9 +38,9 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
                 "ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real'));
                  ALTER TABLE projects ADD COLUMN approved_at TEXT;
                  ALTER TABLE projects ADD COLUMN approved_by TEXT;
-                 UPDATE projects SET kind = 'real';
-                 UPDATE meta SET value = '3' WHERE key = 'schema_version';",
-            )
+                 UPDATE projects SET kind = 'real';",
+            )?;
+            db.set_schema_version(3)
         })?;
         v = 3;
     }

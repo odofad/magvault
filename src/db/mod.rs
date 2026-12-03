@@ -207,18 +207,6 @@ pub trait FromRow: Sized {
     fn from_row(row: &NamedRow) -> Result<Self>;
 }
 
-/// Keys of the `meta` table (rulebook §14: no key spelled anywhere else).
-pub mod meta_key {
-    pub const SCHEMA_VERSION: &str = "schema_version";
-    pub const CATALOG_SEQ: &str = "catalog_seq";
-    /// `yes` while the encoder queue is paused (survives a serve restart).
-    pub const ENCODER_PAUSED: &str = "encoder_paused";
-    /// The running serve's backend line, its ffmpeg state and its settings at start.
-    pub const ENCODER_BACKEND: &str = "encoder_backend";
-    pub const ENCODER_FFMPEG: &str = "encoder_ffmpeg";
-    pub const ENCODER_SETTINGS: &str = "encoder_settings";
-}
-
 pub struct Db {
     raw: *mut sqlite3,
 }
@@ -446,20 +434,15 @@ impl Db {
     pub fn rollback(&self) {
         let _ = self.exec("ROLLBACK;");
     }
-
-    /// Bump and return the catalog change sequence (used later for client sync).
-    pub fn next_seq(&self) -> Result<i64> {
-        self.execute("UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'catalog_seq'", &[])?;
-        let row = self.query_one("SELECT value FROM meta WHERE key = 'catalog_seq'", &[])?;
-        row.and_then(|r| r[0].int()).ok_or_else(|| Error::new("meta.catalog_seq missing".into()))
-    }
 }
 
 fn first_line(s: &str) -> &str {
     s.trim().lines().next().unwrap_or("")
 }
 
+mod meta;
 mod schema;
+pub use meta::EncoderLive;
 pub use schema::{ensure_schema, SCHEMA_VERSION};
 
 #[cfg(test)]

@@ -7,8 +7,8 @@ files_over_800_lines 10
 state_literals 113
 kind_literals 20
 action_literals 56
-meta_key_literals 4
-positional_row_reads 148
+meta_key_literals 0
+positional_row_reads 144
 sql_in_tui_or_cli 6
 hand_written_transactions 1
 ignored_results 78
