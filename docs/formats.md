@@ -1,7 +1,7 @@
 # Magvault file formats
 
 Rulebook §17: every format has a version line, a round-trip test, and control characters
-escaped. This is the wave 0 inventory (docs/compliance-rework-plan.md) at `e49545d`.
+escaped. This is the wave 0 inventory (docs/compliance-rework-plan.md) at `4212e84`.
 Wave 6 adds the missing version lines in two steps, readers first.
 
 The behaviour recording (`tests/contract/run.sh`) keeps a reference copy of every format

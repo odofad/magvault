@@ -1,7 +1,7 @@
 # TUI actions and their CLI commands
 
 Rework wave 0 inventory for rulebook §20 ("every TUI action has a CLI equivalent") and
-decision Q7 (docs/compliance-rework-plan.md). Read from the key handlers at `e49545d`:
+decision Q7 (docs/compliance-rework-plan.md). Read from the key handlers at `4212e84`:
 `src/tui/app.rs` (client TUI) and `src/tui/server.rs` (server TUI).
 
 **Status key:**

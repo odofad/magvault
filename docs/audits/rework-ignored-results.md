@@ -1,7 +1,7 @@
 # Ignored results (`let _ =`): inventory
 
 Rework wave 0 (docs/compliance-rework-plan.md). Rulebook §15 / §4: `let _ =` only for best-effort
-cleanup, with a comment, and never on database state writes. Generated at `e49545d` from
+cleanup, with a comment, and never on database state writes. Generated at `4212e84` from
 `tests/compliance.sh --list ignored_results`, then sorted by what is ignored:
 
 - **state**: a write whose failure leaves the system wrong (database, lists, exports, folders

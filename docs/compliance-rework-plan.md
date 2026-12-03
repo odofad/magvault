@@ -11,12 +11,12 @@ note. Wave 1 has not started.
 | Step | Result | Commit |
 |---|---|---|
 | Baseline | tag `slice4-closed` on `09d2c9f`, kept locally (this session's git proxy refuses tag pushes) | — |
-| Formatting-only commit | `rustfmt.toml` (`max_width = 120`, `use_small_heuristics = "Max"`), whole tree formatted; `.git-blame-ignore-revs` | `05455ee` |
-| Behaviour recording | `tests/contract/run.sh` and reference copies in `tests/contract/golden/` (see below) | `26db562`, `df11cb2` |
-| Clippy | clean with `-D warnings` | `d601882` |
-| Compliance counter | `tests/compliance.sh` with 25 measures and `tests/compliance-baseline.txt` | `4851c73` |
-| Test entry point | `tests/run.sh fast` and `tests/run.sh full` | `4851c73` |
-| Inventories | `docs/tui-cli-parity.md` (Q7), `docs/formats.md` (Q2), `docs/rework-ignored-results.md` | `5ed4157` |
+| Formatting-only commit | `rustfmt.toml` (`max_width = 120`, `use_small_heuristics = "Max"`), whole tree formatted; `.git-blame-ignore-revs` | `b6181df` |
+| Behaviour recording | `tests/contract/run.sh` and reference copies in `tests/contract/golden/` (see below) | `2217daa`, `ac5c535` |
+| Clippy | clean with `-D warnings` | `5afc821` |
+| Compliance counter | `tests/compliance.sh` with 25 measures and `tests/compliance-baseline.txt` | `d3d7d7a` |
+| Test entry point | `tests/run.sh fast` and `tests/run.sh full` | `d3d7d7a` |
+| Inventories | `docs/tui-cli-parity.md` (Q7), `docs/formats.md` (Q2), `docs/audits/rework-ignored-results.md` | `9b7be5c` |
 
 **Clippy step.**
 - The 4 warnings are fixed without changing any output.
@@ -83,7 +83,7 @@ defines each measure exactly:
 **Goal:** bring all code in line with `docs/coding-rulebook.md`, without changing anything a
 user, client or test can observe, except named defect fixes and the agreed format
 additions. This plan replaces the "Course of action" sections of
-`docs/phase0-1-code-audit.md` and `docs/phase2-code-audit.md`; their findings (P1–P12, M1–M11)
+`docs/audits/phase0-1-code-audit.md` and `docs/audits/phase2-code-audit.md`; their findings (P1–P12, M1–M11)
 and defects (E1–E4, D1–D6) are the work items here.
 
 ## 1. Principles
