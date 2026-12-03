@@ -11,7 +11,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour and safety ru
 - CI (when present) must fail on formatting or Clippy warnings.
 - Prefer `#[expect(...)]` with a short comment over `#[allow(...)]` when suppressing a lint. `#[expect]` needs Rust 1.81.
 - Use a `rustfmt.toml` with `max_width = 120` and `use_small_heuristics = "Max"` so existing long lines are not needlessly reflowed.
-- Set `rust-version = "1.82"` in `Cargo.toml` (the code uses `Option::is_none_or`, which needs 1.82). Document the edition and MSRV in the README.
+- Set `rust-version = "1.89"` in `Cargo.toml`: the code uses `File::lock` (stable in 1.89), and ratatui 0.30 itself needs 1.88. (Corrected in rework wave 0; an earlier draft said 1.82.) Clippy's `incompatible_msrv` lint checks it. Document the edition and MSRV in the README.
 
 ## 2. Project Structure
 

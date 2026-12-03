@@ -658,10 +658,12 @@ pub fn is_root() -> bool {
 /// then forgotten. Never logged, never written anywhere.
 static SUDO_PASSWORD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn set_sudo_password(pw: Option<String>) {
     *SUDO_PASSWORD.lock().unwrap() = pw;
 }
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
     crate::log::dbg(

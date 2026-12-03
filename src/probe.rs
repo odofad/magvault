@@ -186,6 +186,7 @@ fn walk_dir(root: &Path, dir: &Path, files: &mut Vec<ProbedFile>, problems: &mut
 
 /// Classify files: media by extension; sidecars share folder and stem with a media file,
 /// or are Sony `<stem>M01.XML` / `<stem>R01.BIM` next to the clip.
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
     let mut clips = Vec::new();
     let mut by_key: HashMap<(String, String), usize> = HashMap::new();
@@ -359,6 +360,7 @@ pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
 /// - a generic profile (`vendor: Generic`) is only a fallback when no specific profile
 ///   scores;
 /// - the highest score wins; a tie is no guess.
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn guess_camera<'a>(
     probe: &Probe,
     cams: &'a [CameraProfile],

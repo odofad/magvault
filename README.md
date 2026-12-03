@@ -6,6 +6,8 @@ Strictly an archive tool, not an editor. It keeps raw camera mags organised, bac
 
 Target: Ubuntu 26.04 and newer. Terminal-first (ratatui). Open source.
 
+Built with Rust edition 2021; minimum Rust version **1.89** (`rust-version` in Cargo.toml: `File::lock` needs 1.89, and ratatui 0.30 needs 1.88).
+
 ## Design principles
 
 - **Everything is a file.** SQLite database (one file), mag-dump directories, plain-text mag cards, export cards, profiles, logs. You can `ls`, `rsync`, `cat`, or query with `sqlite3` when the interface is down.

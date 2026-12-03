@@ -30,6 +30,7 @@ pub struct CameraProfile {
 #[derive(Debug, Clone)]
 pub struct EncoderProfile {
     pub id: String,
+    #[expect(dead_code, reason = "parsed and required now; shown by the Profile Editor (Phase 5)")]
     pub name: String,
     pub kind: String, // 320p | hq | custom
     /// ffmpeg video encoder (`libx264`, `libx265`, `h264_vaapi`, …).

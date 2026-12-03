@@ -573,6 +573,7 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
 
 type Applied = (String, String, Vec<(String, String)>);
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
     let seq = || -> Result<i64> {
         Ok(db.query_one("SELECT COALESCE(MAX(seq), 0) + 1 FROM projects", &[])?.and_then(|r| r[0].int()).unwrap_or(1))

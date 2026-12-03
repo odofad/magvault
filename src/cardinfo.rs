@@ -119,6 +119,7 @@ pub enum Measure<T> {
 }
 
 impl<T: Clone + Ord> Measure<T> {
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn from(values: Vec<T>) -> Measure<T> {
         let mut count: BTreeMap<T, usize> = BTreeMap::new();
         for v in values {

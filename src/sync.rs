@@ -66,6 +66,7 @@ fn precheck(cams: Option<&[client::ServerCamera]>, mag_dir: &Path, folder: &str)
         .map_err(|why| Error(format!("not uploaded: {why}")))
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -> Result<Report> {
     let log = Log::new(&cc.logs);
     let t = Transport::new(cc).ok_or_else(|| Error("no server configured (server_host in path.conf)".into()))?;

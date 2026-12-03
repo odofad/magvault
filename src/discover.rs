@@ -376,7 +376,7 @@ pub fn find_cards(vols: &[Volume], cams: &[CameraProfile]) -> Vec<Card> {
             bytes: 0,
             problem: None,
             fingerprint: None,
-            identity: Some(volume_identity(&v)),
+            identity: Some(volume_identity(v)),
         };
         match probe::probe(&v.mount, false) {
             Ok(p) => {
@@ -498,6 +498,7 @@ mod tests {
     /// same folders, file names and metadata strings (tiny files), with the shipped
     /// profiles. Checks layout label, camera guess, model hint, sidecar pairing, and that nothing is dropped.
     #[test]
+    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
     fn reference_cards() {
         let base = std::env::temp_dir().join(format!("mv-refcards-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);

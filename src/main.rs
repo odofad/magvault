@@ -265,6 +265,7 @@ fn scan_roots(cli: &mut Cli) -> Vec<PathBuf> {
     discover::scan_roots(&cli.take_all("--scan-root").into_iter().map(PathBuf::from).collect::<Vec<_>>())
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn run() -> Result<ExitCode> {
     let mut cli = parse_cli()?;
     if cli.flag(&["--version"]) {
@@ -413,6 +414,7 @@ fn run() -> Result<ExitCode> {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cfg = config::load(dir)?;
     let debug = cli.debug || config::debug_setting(&cfg.settings, &cfg.dir.join("magvault.conf"))?;
@@ -529,6 +531,7 @@ fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Result<ExitCode
     r
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> Result<ExitCode> {
     let cc = cc.clone();
     match cmd {
@@ -832,41 +835,6 @@ fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-mod cli_tests {
-    use super::*;
-
-    fn parse(a: &[&str]) -> Result<Cli> {
-        parse_args(a.iter().map(|s| s.to_string()))
-    }
-
-    #[test]
-    fn unknown_options_are_named_as_unknown() {
-        // At the end of the command (was "--bogus needs a value").
-        let cli = parse(&["ingest", "/card", "--bogus"]).unwrap();
-        let e = cli.reject_unknown(&["--yes"]).unwrap_err().0;
-        assert!(e.contains("unknown option --bogus for `ingest`"), "{e}");
-        // In the middle: it does not swallow the next argument.
-        let cli = parse(&["ingest", "--bogus", "/card", "--project", "X"]).unwrap();
-        assert_eq!(cli.positional, vec!["/card".to_string()]);
-        assert!(cli.reject_unknown(&[]).unwrap_err().0.contains("unknown option --bogus"));
-        // A known option still needs its value.
-        assert!(parse(&["ingest", "/card", "--project"]).err().unwrap().0.contains("--project needs a value"));
-        assert!(parse(&["ingest", "--yes=1"]).err().unwrap().0.contains("does not take a value"));
-    }
-
-    #[test]
-    fn every_option_taken_is_a_value_option() {
-        let src = include_str!("main.rs");
-        for part in src.split("take(\"").skip(1).chain(src.split("take_all(\"").skip(1)) {
-            let name = part.split('"').next().unwrap();
-            if name.starts_with("--") {
-                assert!(VALUE_OPTIONS.contains(&name), "{name} is taken with a value but missing from VALUE_OPTIONS");
-            }
-        }
-    }
-}
-
 /// Server `magvault projects …` (PLAN.md "Project manager — Phase 2"): list projects from the
 /// database (read-only, so `magvault-producer` can run it), or send a Project manager request
 /// that `serve` applies (the one write path) and print its answer.
@@ -1135,4 +1103,39 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
     println!("{}", util::esc(&o.message));
     Ok(())
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+
+    fn parse(a: &[&str]) -> Result<Cli> {
+        parse_args(a.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn unknown_options_are_named_as_unknown() {
+        // At the end of the command (was "--bogus needs a value").
+        let cli = parse(&["ingest", "/card", "--bogus"]).unwrap();
+        let e = cli.reject_unknown(&["--yes"]).unwrap_err().0;
+        assert!(e.contains("unknown option --bogus for `ingest`"), "{e}");
+        // In the middle: it does not swallow the next argument.
+        let cli = parse(&["ingest", "--bogus", "/card", "--project", "X"]).unwrap();
+        assert_eq!(cli.positional, vec!["/card".to_string()]);
+        assert!(cli.reject_unknown(&[]).unwrap_err().0.contains("unknown option --bogus"));
+        // A known option still needs its value.
+        assert!(parse(&["ingest", "/card", "--project"]).err().unwrap().0.contains("--project needs a value"));
+        assert!(parse(&["ingest", "--yes=1"]).err().unwrap().0.contains("does not take a value"));
+    }
+
+    #[test]
+    fn every_option_taken_is_a_value_option() {
+        let src = include_str!("main.rs");
+        for part in src.split("take(\"").skip(1).chain(src.split("take_all(\"").skip(1)) {
+            let name = part.split('"').next().unwrap();
+            if name.starts_with("--") {
+                assert!(VALUE_OPTIONS.contains(&name), "{name} is taken with a value but missing from VALUE_OPTIONS");
+            }
+        }
+    }
 }

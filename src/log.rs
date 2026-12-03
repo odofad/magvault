@@ -51,11 +51,13 @@ static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 type Forward = fn(Level, &str, &str);
 static FORWARD: Mutex<Option<Forward>> = Mutex::new(None);
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn configure(dir: &Path, debug: bool) {
     *DIR.lock().unwrap() = Some(dir.to_path_buf());
     DEBUG.store(debug, Ordering::SeqCst);
 }
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn set_forward(f: Option<Forward>) {
     *FORWARD.lock().unwrap() = f;
 }
@@ -65,6 +67,7 @@ pub fn debug_enabled() -> bool {
 }
 
 /// A DEBUG line in the configured log folder (no-op when debug is off or no folder is set).
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn dbg(module: &str, msg: &str) {
     if !debug_enabled() {
         return;
@@ -84,6 +87,7 @@ impl Log {
         Log { dir: dir.to_path_buf() }
     }
 
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn write(&self, level: Level, module: &str, message: &str, context: &[String]) {
         let now = time::now_secs();
         let one_line = |s: &str| crate::util::esc(s);

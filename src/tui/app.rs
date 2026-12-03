@@ -992,6 +992,7 @@ impl App {
         }
     }
 
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn ingest_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Esc => {
@@ -1089,6 +1090,7 @@ impl App {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
     fn enter(&mut self) -> Option<Action> {
         match self.pane {
             Pane::Detected => {
@@ -1305,6 +1307,7 @@ impl App {
         });
     }
 
+    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
     fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
         let popup = self.popup.take().expect("popup");
         match popup {

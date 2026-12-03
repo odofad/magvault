@@ -835,6 +835,11 @@ pub fn insert_proxy_job(
 /// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
 /// committed only after the rename succeeded, and the rename is undone if the commit fails.
 #[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "rework: wave 5, split it (rulebook §18); invariant `expect` or an error (rulebook §4)"
+)]
 pub fn commit_db(
     db: &Db,
     rec: &MagRecord,
@@ -972,6 +977,7 @@ pub fn commit_db(
 
 // ---- server (Phase 0) ingest ------------------------------------------------------------
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     let log = Log::new(&cfg.paths.logs);
     require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;

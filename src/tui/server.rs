@@ -998,9 +998,9 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     let h = left.height.saturating_sub(2) as usize;
     let skip = sel_line.saturating_sub(h.saturating_sub(3));
     let title = format!(
-        "Queue · {}{}",
+        "Queue · {} · depth {}",
         if app.data.paused { "PAUSED" } else { "running" },
-        format!(" · depth {}", app.data.jobs.iter().filter(|j| j.status == "queued").count())
+        app.data.jobs.iter().filter(|j| j.status == "queued").count()
     );
     f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
 
@@ -1140,6 +1140,7 @@ fn sel(on: bool) -> &'static str {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
     let (title, lines, w): (String, Vec<Line>, u16) = match p {
         Popup::Message(m) => {

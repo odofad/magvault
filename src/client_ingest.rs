@@ -106,6 +106,7 @@ pub fn confirm_not_dumped(
 /// Extra free space kept on client targets (staging, field drives).
 const MARGIN: u64 = 16 << 20;
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     let log = Log::new(&cc.logs);
     ingest::require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;

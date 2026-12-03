@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("share/cameras");
     println!("cargo:rerun-if-changed={}", dir.display());

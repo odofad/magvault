@@ -2,6 +2,7 @@
 name = "magvault"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.89"
 description = "Archive and retrieval system for camera media mags (Phases 0-1: ingest, client ingest, field backup sets, terminal UI)"
 publish = false
 
@@ -15,3 +16,10 @@ ratatui = "0.30"
 [profile.release]
 opt-level = 3
 debug = false
+
+# Rulebook §1, §4, §3, §18 (rework wave 0). Today's breaches are marked in the code with
+# `#[expect(..., reason = "rework: wave N ...")]`; tests/compliance.sh counts those markers.
+[lints.clippy]
+too_many_lines = "warn"
+unwrap_used = "warn"
+fn_params_excessive_bools = "warn"

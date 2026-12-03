@@ -69,6 +69,7 @@ struct Heartbeat {
 impl Heartbeat {
     /// One heartbeat file per results folder: the clients' (gate) and the producer's (the
     /// Project manager), so neither needs to read the other's folder.
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn start(results: &[&Path]) -> Heartbeat {
         let stop = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new("idle".to_string()));
@@ -90,6 +91,7 @@ impl Heartbeat {
         });
         Heartbeat { stop, state, thread: Some(thread), paths }
     }
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn set(&self, s: &str) {
         *self.state.lock().unwrap() = s.to_string();
     }

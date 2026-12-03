@@ -300,6 +300,7 @@ pub fn debug_setting(settings: &BTreeMap<String, String>, file: &Path) -> Result
 
 pub const DEFAULT_HELPER: &str = "/usr/lib/magvault/magvault-helper";
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     let path_conf = dir.join("path.conf");

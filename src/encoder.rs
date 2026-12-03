@@ -581,6 +581,7 @@ fn prune_empty(dir: &Path, keep: &Path) {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &str, stop: &AtomicBool) {
     let now = || time::iso_utc(time::now_secs());
     let Ok(Some(row)) = db.query_one(
@@ -916,6 +917,7 @@ fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
 }
 
 /// Apply one encoder request inside serve's transaction. Returns the message.
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
     let set_meta = |v: &str| {
         db.execute(

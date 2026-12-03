@@ -483,6 +483,7 @@ fn chosen_dump(app: &App) -> Option<&DumpStatus> {
     app.snap.dump.get(i)
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn ingest(f: &mut Frame, area: Rect, app: &App) {
     let tech = app.show_tech;
     let st = app.snap.display;
@@ -1013,6 +1014,7 @@ fn job(f: &mut Frame, area: Rect, app: &App, j: &Job) {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let tech = app.show_tech;
     let (title, lines, w): (String, Vec<Line>, u16) = match p {

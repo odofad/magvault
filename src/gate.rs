@@ -112,6 +112,7 @@ pub fn valid_client(l: &str) -> bool {
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<()> {
     if !valid_client(client) {
         crate::bail!("invalid client label");

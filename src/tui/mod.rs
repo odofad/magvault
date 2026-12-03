@@ -84,6 +84,7 @@ pub fn jobcard_log_line(label: &str, r: std::result::Result<&str, &str>) -> Stri
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
     let (otx, orx) = channel::<out::Msg>();

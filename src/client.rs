@@ -344,6 +344,7 @@ struct Issues {
 static ISSUES: std::sync::Mutex<Option<Issues>> = std::sync::Mutex::new(None);
 
 /// Start the client-issue queue for this run; DEBUG lines are queued too (log forwarder).
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn start_issues(cc: &ClientConfig) {
     *ISSUES.lock().unwrap() = Some(Issues { path: cc.dir.join(ISSUES_FILE), recent: Default::default(), dropped: 0 });
     crate::log::set_forward(Some(|level, module, msg| queue_issue(level, &format!("{module}: {msg}"))));
@@ -351,6 +352,7 @@ pub fn start_issues(cc: &ClientConfig) {
 
 /// Queue an operational problem (or a DEBUG line) for the server log. Never secrets: the
 /// callers pass Magvault's own messages; the server cleans each line again.
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn queue_issue(level: Level, msg: &str) {
     let mut g = ISSUES.lock().unwrap();
     let Some(q) = g.as_mut() else { return };
@@ -379,6 +381,7 @@ pub fn queue_issue(level: Level, msg: &str) {
 }
 
 /// Send queued lines with the gate's `log` verb (best effort; kept on failure).
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn flush_issues(t: &Transport) {
     let (path, dropped) = {
         let mut g = ISSUES.lock().unwrap();

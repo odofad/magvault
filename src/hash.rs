@@ -21,6 +21,7 @@ impl Sha256 {
         Sha256 { h: H256, buf: [0; 64], len: 0, total: 0 }
     }
 
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn update(&mut self, mut data: &[u8]) {
         self.total = self.total.wrapping_add(data.len() as u64);
         if self.len > 0 {
@@ -66,6 +67,7 @@ impl Sha256 {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn compress256(h: &mut [u32; 8], block: &[u8; 64]) {
     let mut w = [0u32; 64];
     for i in 0..16 {
@@ -110,6 +112,7 @@ impl Sha512 {
         Sha512 { h: H512, buf: [0; 128], len: 0, total: 0 }
     }
 
+    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn update(&mut self, mut data: &[u8]) {
         self.total = self.total.wrapping_add(data.len() as u128);
         if self.len > 0 {
@@ -154,6 +157,7 @@ impl Sha512 {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn compress512(h: &mut [u64; 8], block: &[u8; 128]) {
     let mut w = [0u64; 80];
     for i in 0..16 {
@@ -200,6 +204,7 @@ const B58: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
 
 /// C4 ID (SMPTE ST 2114): "c4" + Base58 of the SHA-512 digest read as a big-endian
 /// integer, left-padded with '1' (Base58 zero) to 88 characters. 90 characters total.
+#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn c4_id(sha512: &[u8; 64]) -> String {
     let mut num = sha512.to_vec();
     let mut digits: Vec<u8> = Vec::with_capacity(88);
