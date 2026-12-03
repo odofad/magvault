@@ -337,7 +337,7 @@ impl Requirements {
                     let bad: Vec<String> =
                         m.values().into_iter().filter(|f| f.class != Some(want)).map(|f| f.label).collect();
                     if !bad.is_empty() {
-                        c.mismatches.push(format!("frame rate {} (project requires {want} fps)", s.fps_label()));
+                        c.mismatches.push(fps_mismatch(m, want));
                     }
                 }
             }
@@ -363,6 +363,22 @@ impl Requirements {
             }
         }
         c
+    }
+}
+
+/// The frame-rate mismatch of a card: its rate, or every rate of a mixed card, slowest first
+/// (Wave 2 item I: a mixed card was named by its most common rate, which could be the
+/// required one: "25 fps  mixed (project requires 25 fps)").
+fn fps_mismatch(m: &Measure<Fps>, want: u32) -> String {
+    match m {
+        Measure::Mixed { all, .. } => {
+            let mut rates: Vec<&Fps> = all.iter().collect();
+            let value = |f: &Fps| f.label.trim_end_matches(" fps").parse::<f64>().unwrap_or(f64::MAX);
+            rates.sort_by(|a, b| value(a).total_cmp(&value(b)));
+            let list: Vec<&str> = rates.iter().map(|f| f.label.as_str()).collect();
+            format!("frame rate mixed: {} (project requires {want} fps)", list.join(", "))
+        }
+        _ => format!("frame rate {} (project requires {want} fps)", m.label(|f| f.label.clone())),
     }
 }
 
@@ -455,9 +471,30 @@ mod tests {
                 "GOP long-GOP (project requires intra)".to_string()
             ]
         );
-        // Mixed frame rate fails when any clip differs.
+        // Mixed frame rate fails when any clip differs; the message names every rate (Wave 2
+        // item I: it used to read "frame rate 25 fps  mixed (project requires 25 fps)").
         let s = summarize(&probe(&[("25/1", 1920, 1080, "prores", None), ("50/1", 1920, 1080, "prores", None)]));
-        assert_eq!(r.check(&s).mismatches, vec!["frame rate 25 fps  mixed (project requires 25 fps)".to_string()]);
+        assert_eq!(
+            r.check(&s).mismatches,
+            vec!["frame rate mixed: 25 fps, 50 fps (project requires 25 fps)".to_string()]
+        );
+        // Slowest first, by value (not as text: 100 fps after 50 fps), each rate once.
+        let s = summarize(&probe(&[
+            ("100/1", 1920, 1080, "prores", None),
+            ("25/1", 1920, 1080, "prores", None),
+            ("25/1", 1920, 1080, "prores", None),
+            ("30000/1001", 1920, 1080, "prores", None),
+        ]));
+        assert_eq!(
+            r.check(&s).mismatches,
+            vec!["frame rate mixed: 25 fps, 29.970 fps, 100 fps (project requires 25 fps)".to_string()]
+        );
+        // One rate: the card's rate.
+        let s = summarize(&probe(&[("50/1", 1920, 1080, "prores", None)]));
+        assert_eq!(r.check(&s).mismatches, vec!["frame rate 50 fps (project requires 25 fps)".to_string()]);
+        // A mixed card whose every rate is in the required class: no mismatch (unchanged check).
+        let s = summarize(&probe(&[("25/1", 1920, 1080, "prores", None), ("25025/1000", 1920, 1080, "prores", None)]));
+        assert!(r.check(&s).mismatches.is_empty(), "{:?}", r.check(&s));
         // No media details: not a mismatch, reported as unchecked.
         let mut p = probe(&[("25/1", 1920, 1080, "prores", None)]);
         p.clips[0].info = MediaInfo::default();
