@@ -79,11 +79,11 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 1 closed.** Card discovery, client ingest, SSH gate, field backup sets, and the terminal UI all passed hardware review. See `docs/phase1.md`.
 
-**Phase 2 in progress.**
-- Slice 1 (temp projects) closed.
-- Slice 2 (Project manager) closed.
-- Slice 3 (Producer key + Job card) closed. Hardware tested including the three small fixes (`6bf6b2f`). Reports in `docs/tests/`.
-- Slice 4 (Encoder) implemented, ready for the hardware test: the 320p worker inside `serve`, AMD VAAPI with CPU fallback, ad-hoc jobs to `custom_encode/`, the Encoder screen (`t`) and `magvault encoder`.
+**Phase 2 paused.** Slices 1–4 implemented (temp projects, Project manager, Producer key + Job card, Encoder). Feature work is paused for the compliance rework.
+
+**Compliance rework** (to `docs/coding-rulebook.md`)
+- Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract (verified on elever as magvault), TUI/CLI parity list, formats inventory.
+- Wave 1 not started. Full plan: `docs/compliance-rework-plan.md`.
 
 Decisions and the slice plan: `docs/phase2.md`.
 
