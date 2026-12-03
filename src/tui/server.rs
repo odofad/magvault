@@ -1499,6 +1499,18 @@ mod tests {
     }
 
     #[test]
+    fn a_popup_with_wrapped_lines_keeps_its_last_lines_in_view() {
+        // Regression (D3, Slice 4 report): the popup was as high as its line count, so long
+        // lines that wrap pushed "Send to serve" and the cancel hint out of view.
+        let mut a = app();
+        let long = "a confirmation line long enough to wrap twice in a hundred-wide popup ".repeat(3);
+        a.popup = Some(Popup::Confirm { text: vec![long.clone(), long.clone(), long], reqs: Vec::new() });
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("[ y  Send to serve ]"), "the button is cut off\n{s}");
+        assert!(s.contains("Esc / n cancels"), "the cancel hint is cut off\n{s}");
+    }
+
+    #[test]
     fn temp_actions_merge_approve_and_real_refusals() {
         let mut a = app();
         press(&mut a, &[ch('m')]);
