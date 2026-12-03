@@ -15,6 +15,7 @@ pub mod server;
 #[cfg(test)]
 mod tests;
 pub mod view;
+pub mod widgets;
 
 use crate::client;
 use crate::client_ingest;

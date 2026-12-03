@@ -8,6 +8,7 @@
 //! screen shows serve's answer when it arrives. Nothing is written to the local log (the
 //! producer cannot write it; serve logs every request with the account that sent it).
 
+use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
 use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
 use crate::config::Config;
 use crate::db::Db;
@@ -16,9 +17,9 @@ use crate::ingest::Kind;
 use crate::projects::{self, Outcome, Project, Request};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::time::{Duration, Instant};
 
@@ -785,25 +786,6 @@ pub fn mag_clips(cfg: &Config, mag_id: &str) -> Vec<String> {
 
 // ---- drawing ------------------------------------------------------------------------------
 
-fn pane(title: &str, focused: bool) -> Block<'static> {
-    Block::default()
-        .borders(Borders::ALL)
-        .border_type(if focused { BorderType::Double } else { BorderType::Plain })
-        .title(format!(" {title} "))
-}
-
-fn dim() -> Style {
-    Style::default().fg(Color::DarkGray)
-}
-
-fn warn() -> Style {
-    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
-}
-
-fn good() -> Style {
-    Style::default().fg(Color::Green)
-}
-
 fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let who =
         if app.producer { format!("{} · producer (read-only)", app.user) } else { format!("{} · admin", app.user) };
@@ -935,11 +917,6 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::styled(format!("  Database: {e}"), warn()));
     }
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
-}
-
-fn bar(pct: i64, w: usize) -> String {
-    let n = ((pct.clamp(0, 100) as usize) * w) / 100;
-    format!("{}{}", "█".repeat(n), "░".repeat(w - n))
 }
 
 fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
@@ -1126,20 +1103,6 @@ fn project_screen(f: &mut Frame, area: Rect, app: &App) {
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
 }
 
-fn centered(area: Rect, w: u16, h: u16) -> Rect {
-    let w = w.min(area.width);
-    let h = h.min(area.height);
-    Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
-}
-
-fn sel(on: bool) -> &'static str {
-    if on {
-        "▶ "
-    } else {
-        "  "
-    }
-}
-
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
     let (title, lines, w): (String, Vec<Line>, u16) = match p {
@@ -1322,10 +1285,7 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             (title, l, 96)
         }
     };
-    let h = (lines.len() as u16 + 2).min(area.height);
-    let r = centered(area, w, h);
-    f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(pane(&title, true)), r);
+    popup_frame(f, area, &title, lines, w);
 }
 
 // ---- run ----------------------------------------------------------------------------------

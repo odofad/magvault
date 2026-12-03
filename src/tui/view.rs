@@ -8,6 +8,7 @@ use super::app::{
     set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU,
 };
 use super::data::{DriveRow, ServerState};
+use super::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
 use crate::staging::DumpStatus;
@@ -21,33 +22,6 @@ use std::path::Path;
 
 pub const MIN_W: u16 = 120;
 pub const MIN_H: u16 = 36;
-
-fn pane(title: &str, focused: bool) -> Block<'static> {
-    Block::default()
-        .borders(Borders::ALL)
-        .border_type(if focused { BorderType::Double } else { BorderType::Plain })
-        .title(format!(" {title} "))
-}
-
-fn sel(on: bool) -> &'static str {
-    if on {
-        "▶ "
-    } else {
-        "  "
-    }
-}
-
-fn dim() -> Style {
-    Style::default().fg(Color::DarkGray)
-}
-
-fn warn() -> Style {
-    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
-}
-
-fn good() -> Style {
-    Style::default().fg(Color::Green)
-}
 
 // ---- plain wording ----------------------------------------------------------------------
 
@@ -973,12 +947,6 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
 
 // ---- popups ---------------------------------------------------------------------------------
 
-fn centered(area: Rect, w: u16, h: u16) -> Rect {
-    let w = w.min(area.width);
-    let h = h.min(area.height);
-    Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
-}
-
 /// The running step: stage, progress bar (bytes and percent), the latest lines.
 fn job(f: &mut Frame, area: Rect, app: &App, j: &Job) {
     let r = centered(area, 96, 20);
@@ -1292,10 +1260,5 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             (title, l, 96)
         }
     };
-    // Height from the wrapped line count.
-    let inner = (w.min(area.width) as usize).saturating_sub(2).max(1);
-    let wrapped: u16 = lines.iter().map(|l| (l.width().max(1)).div_ceil(inner) as u16).sum();
-    let r = centered(area, w, wrapped + 2);
-    f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(pane(&title, true)), r);
+    popup_frame(f, area, &title, lines, w);
 }
