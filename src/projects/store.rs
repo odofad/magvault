@@ -81,11 +81,13 @@ impl Project {
 impl FromRow for Project {
     fn from_row(r: &NamedRow) -> Result<Self> {
         let text = |c: &str| r.opt_text(c).map(Option::unwrap_or_default);
+        // E4: a missing or unknown kind or state is an error, never a default (a project
+        // without a kind used to read as temp).
         Ok(Project {
             id: r.text("id")?,
-            name: text("name")?,
-            kind: Kind::parse(&text("kind")?).unwrap_or(Kind::Temp),
-            open: text("status")? == ProjectStatus::Open.as_str(),
+            name: r.text("name")?,
+            kind: r.parse("kind")?,
+            open: r.parse::<ProjectStatus>("status")? == ProjectStatus::Open,
             requirements: Requirements::parse(&text("requirements")?),
             notes: text("notes")?,
             created_at: text("created_at")?,
@@ -173,7 +175,7 @@ pub fn find(db: &Db, key: &str) -> Result<Project> {
 pub struct OpenProject {
     pub id: String,
     pub name: String,
-    pub kind: String,
+    pub kind: Kind,
     pub requirements: String,
 }
 
@@ -182,8 +184,8 @@ impl FromRow for OpenProject {
         let text = |c: &str| r.opt_text(c).map(Option::unwrap_or_default);
         Ok(OpenProject {
             id: r.text("id")?,
-            name: text("name")?,
-            kind: text("kind")?,
+            name: r.text("name")?,
+            kind: r.parse("kind")?,
             requirements: text("requirements")?,
         })
     }
@@ -475,6 +477,25 @@ mod tests {
         close_merged(&db, "t1", "t5", "wium").unwrap();
         assert!(!get(&db, "t1").unwrap().open);
         assert!(find(&db, "nope").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_project_without_a_kind_is_an_error_not_a_temp() {
+        // Regression (E4): a NULL kind was read as "" and defaulted to temp.
+        let (db, dir) = db("e4");
+        let row = |kind: &str| {
+            format!(
+                "SELECT 'p' AS id, 'Night' AS name, {kind} AS kind, 'open' AS status, NULL AS requirements,
+                        NULL AS notes, 't' AS created_at, NULL AS approved_at, NULL AS approved_by, 0 AS mags"
+            )
+        };
+        let e = db.query_one_as::<Project>(&row("NULL"), &[]).unwrap_err();
+        assert_eq!((e.kind(), e.msg()), (crate::error::ErrorKind::Parse, "database: column \"kind\" is NULL"));
+        let e = db.query_one_as::<Project>(&row("'draft'"), &[]).unwrap_err();
+        assert_eq!(e.msg(), "unknown Kind \"draft\"");
+        let p = db.query_one_as::<Project>(&row("'temp'"), &[]).unwrap().unwrap();
+        assert_eq!((p.kind, p.open), (Kind::Temp, true));
         let _ = std::fs::remove_dir_all(dir);
     }
 
