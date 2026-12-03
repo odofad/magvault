@@ -220,7 +220,7 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
 pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
     let card_path = dir.join(magcard::FILE_NAME);
     let mut old = std::fs::read_to_string(&card_path).ok().and_then(|t| MagCard::parse(&t).ok());
-    if rec.project_kind == "real" {
+    if crate::ingest::Kind::parse(&rec.project_kind) == Some(crate::ingest::Kind::Real) {
         if let Some(o) = old.as_mut() {
             o.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }

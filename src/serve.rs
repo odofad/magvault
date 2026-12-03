@@ -434,7 +434,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
         card.set("project_uuid", project.id());
         card.set("project_name", project.name());
         card.set("project_kind", kind);
-        if kind == "real" {
+        if project.kind() == ingest::Kind::Real {
             card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }
         atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
