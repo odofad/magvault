@@ -86,3 +86,9 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 Decisions and the slice plan: `docs/phase2.md`.
 
 All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Soft lock (warn before reusing a mag used on a production) is specified. Threat model and per-phase security gate are in PLAN.md.
+
+## Documentation
+
+- [PLAN.md](PLAN.md) — locked behaviour and rules for every module.
+- [docs/coding-rulebook.md](docs/coding-rulebook.md) — coding standards for maintainable, readable Rust.
+- Phase notes and reports live under `docs/`.
