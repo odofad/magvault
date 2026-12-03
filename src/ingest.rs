@@ -790,8 +790,10 @@ pub fn commit_db(
     final_dir: &Path,
 ) -> Result<bool> {
     let total: u64 = entries.iter().map(|e| e.size).sum();
-    db.begin()?;
-    let res = (|| -> Result<bool> {
+    // The folder is published (renamed into mags/) as the transaction's last step; if the
+    // COMMIT then fails, Db::transaction rolls back and the folder is taken back out.
+    let published = std::cell::Cell::new(false);
+    let res = db.transaction(|db| -> Result<bool> {
         let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
         if let ProjectChoice::New { id, name, req, notes } = project {
@@ -894,19 +896,25 @@ pub fn commit_db(
             staging.display(),
             final_dir.display()
         ))?;
-        if let Err(e) = db.commit() {
-            let _ = std::fs::rename(final_dir, staging);
-            return Err(e);
-        }
-        if let Some(parent) = final_dir.parent() {
-            sync_dir(parent);
-        }
+        published.set(true);
         Ok(queue_proxy)
-    })();
-    if res.is_err() {
-        db.rollback();
+    });
+    match res {
+        Ok(q) => {
+            if let Some(parent) = final_dir.parent() {
+                sync_dir(parent);
+            }
+            Ok(q)
+        }
+        Err(e) => {
+            if published.get() {
+                // Best effort: the COMMIT failed after the rename; the error below is what
+                // the caller reports, and a folder left in mags/ is found by reconcile.
+                let _ = std::fs::rename(final_dir, staging);
+            }
+            Err(e)
+        }
     }
-    res
 }
 
 // ---- server (Phase 0) ingest ------------------------------------------------------------
