@@ -5,6 +5,7 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 ## Root (current reference)
 
 - `coding-rulebook.md` — coding rules for all new and changed code
+- `commit-rulebook.md` — how commits are written and what they contain
 - `testing-guidelines.md` — how tests are written and run
 - `compliance-rework-plan.md` — plan to bring the existing codebase in line with the rulebook
 - `test-checklist.md` — hardware and test checklist for courage / rafiki
