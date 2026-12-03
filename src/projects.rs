@@ -906,9 +906,38 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     Ok(())
 }
 
+crate::text_enum! {
+    /// `projects.status`. The kind (temp / real) is [`crate::ingest::Kind`] (it moves here
+    /// in wave 3 of the compliance rework).
+    pub enum ProjectStatus {
+        Open = "open",
+        Closed = "closed",
+    }
+}
+
+crate::text_enum! {
+    /// Project manager requests applied by serve; [`ACTIONS`] lists the same names. A Job
+    /// card change is `requirements` too.
+    pub enum ProjectAction {
+        Create = "create",
+        Merge = "merge",
+        Approve = "approve",
+        Rename = "rename",
+        Requirements = "requirements",
+        Close = "close",
+        Reopen = "reopen",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_action_names_match_the_action_list() {
+        let names: Vec<&str> = ProjectAction::ALL.iter().map(|a| a.as_str()).collect();
+        assert_eq!(names, ACTIONS);
+    }
 
     #[test]
     fn request_roundtrip_and_validation() {

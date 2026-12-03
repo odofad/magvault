@@ -90,6 +90,9 @@ def blank_strings(line):
     return re.sub(r'"(\\.|[^"\\])*"', '""', line)
 
 
+TEXT_ENUM_VARIANT = re.compile(r'^\s*[A-Z]\w* = "[^"]*",?\s*$')
+
+
 def grep(rx, files=None, exclude=(), in_strings=False):
     """Matches in production code. Keywords (in_strings=False) are not looked for inside
     string literals; literal measures (in_strings=True) look only at what is written."""
@@ -100,6 +103,9 @@ def grep(rx, files=None, exclude=(), in_strings=False):
             continue
         code, raw = production(p)
         for i, line in enumerate(code):
+            # A text_enum! definition (`Queued = "queued",`) is the one place a name is spelled.
+            if in_strings and TEXT_ENUM_VARIANT.match(line):
+                continue
             if not in_strings:
                 line = blank_strings(line)
             for _ in rx.finditer(line):
@@ -225,13 +231,13 @@ MEASURES = {
                         lambda: grep(r'"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),
     "meta_key_literals": ("§14", "meta keys spelled outside src/db.rs",
                           lambda: grep(r"""['"](schema_version|encoder_paused|encoder_backend|encoder_ffmpeg|encoder_settings)['"]""",
-                                       exclude=("src/db.rs",), in_strings=True)),
+                                       exclude=("src/db/",), in_strings=True)),
     "positional_row_reads": ("§15", "database rows read by column position (`r[0].s()`)",
                              lambda: grep(r"\b\w+\[\d+\]\.(s|int|text)\(\)")),
     "sql_in_tui_or_cli": ("§15", "SQL in the TUI or the CLI",
                           lambda: grep(r'"\s*(SELECT|INSERT|UPDATE|DELETE)\b', exclude=tuple(p for p in rust_files() if not (p.startswith("src/tui/") or p in ("src/main.rs", "src/cli.rs") or p.startswith("src/cli/"))), in_strings=True)),
     "hand_written_transactions": ("§15", "transactions opened by hand outside src/db.rs (`.begin()`)",
-                                  lambda: grep(r"\.begin\(\)", exclude=("src/db.rs",))),
+                                  lambda: grep(r"\.begin\(\)", exclude=("src/db/",))),
     "ignored_results": ("§15/§4", "`let _ =` without a comment saying why (same or previous line)", lambda: uncommented_ignores()),
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
@@ -242,9 +248,9 @@ MEASURES = {
     "commands_outside_cmd": ("§10", "external programs started outside src/cmd.rs (`Command::new`)",
                              lambda: grep(r"\bCommand::new\(", exclude=("src/cmd.rs",))),
     "unsafe_outside_sys_db": ("§10", "`unsafe` outside src/sys.rs and src/db.rs",
-                              lambda: grep(r"\bunsafe\b", exclude=("src/sys.rs", "src/db.rs"))),
+                              lambda: grep(r"\bunsafe\b", exclude=("src/sys.rs", "src/db/"))),
     "extern_c_outside_sys_db": ("§10", "libc declarations outside src/sys.rs and src/db.rs",
-                                lambda: grep(r'extern "C" \{', exclude=("src/sys.rs", "src/db.rs"), in_strings=True)),
+                                lambda: grep(r'extern "C" \{', exclude=("src/sys.rs", "src/db/"), in_strings=True)),
     "global_statics": ("§19", "`static` items (allowed: output sink, log, tool paths, signal flag)",
                        lambda: grep(r"^\s*(pub(\([^)]*\))?\s+)?static\s")),
     "dated_comments": ("§6", "comments citing a hardware-test date",

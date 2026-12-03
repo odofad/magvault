@@ -246,3 +246,24 @@ pub fn safe_rel(rel: &str) -> Result<()> {
     }
     Ok(())
 }
+
+crate::text_enum! {
+    /// `mags.status`.
+    pub enum MagStatus {
+        Ingesting = "ingesting",
+        Online = "online",
+        Cold = "cold",
+        Pulling = "pulling",
+        Failed = "failed",
+    }
+}
+
+crate::text_enum! {
+    /// `clips.proxy_status` and `clips.hq_status`.
+    pub enum ProxyStatus {
+        None = "none",
+        Pending = "pending",
+        Ready = "ready",
+        Failed = "failed",
+    }
+}

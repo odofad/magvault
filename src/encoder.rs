@@ -1083,9 +1083,59 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
     }
 }
 
+crate::text_enum! {
+    /// `encoder_jobs.status`.
+    pub enum JobStatus {
+        Queued = "queued",
+        Running = "running",
+        Done = "done",
+        Failed = "failed",
+        Cancelled = "cancelled",
+    }
+}
+
+crate::text_enum! {
+    /// `encoder_job_clips.status`.
+    pub enum JobClipStatus {
+        Queued = "queued",
+        Running = "running",
+        Done = "done",
+        Failed = "failed",
+    }
+}
+
+crate::text_enum! {
+    /// `encoder_jobs.type`: 320p proxy, HQ proxy, ad-hoc (`custom_encode/`).
+    pub enum JobType {
+        P320 = "320p",
+        Hq = "hq",
+        Custom = "custom",
+    }
+}
+
+crate::text_enum! {
+    /// Encoder requests applied by serve (admin only); [`ACTIONS`] lists the same names.
+    pub enum EncoderAction {
+        Open = "encoder-open",
+        Pause = "encoder-pause",
+        Resume = "encoder-resume",
+        Retry = "job-retry",
+        Cancel = "job-cancel",
+        Requeue = "job-requeue",
+        Priority = "job-priority",
+        New = "job-new",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encoder_action_names_match_the_action_list() {
+        let names: Vec<&str> = EncoderAction::ALL.iter().map(|a| a.as_str()).collect();
+        assert_eq!(names, ACTIONS);
+    }
     use crate::profiles::parse_encoder;
 
     fn prof(name: &str) -> EncoderProfile {

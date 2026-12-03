@@ -151,6 +151,41 @@ impl Progress {
     }
 }
 
+/// A closed set of names stored as text (states, kinds, actions): `as_str()` for SQL and
+/// files, `FromStr` (kind [`crate::error::ErrorKind::Parse`] for anything else), `Display`,
+/// and `ALL` (rulebook §14: no string literal for them outside their definition).
+#[macro_export]
+macro_rules! text_enum {
+    ($(#[$m:meta])* $vis:vis enum $name:ident { $($(#[$vm:meta])* $var:ident = $s:literal),+ $(,)? }) => {
+        $(#[$m])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        $vis enum $name { $($(#[$vm])* $var),+ }
+        impl $name {
+            pub const ALL: &'static [$name] = &[$($name::$var),+];
+            pub fn as_str(self) -> &'static str {
+                match self { $($name::$var => $s),+ }
+            }
+        }
+        impl std::str::FromStr for $name {
+            type Err = $crate::error::Error;
+            fn from_str(s: &str) -> $crate::error::Result<Self> {
+                match s {
+                    $($s => Ok($name::$var),)+
+                    other => Err($crate::error::Error::with(
+                        $crate::error::ErrorKind::Parse,
+                        format!(concat!("unknown ", stringify!($name), " {:?}"), other),
+                    )),
+                }
+            }
+        }
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(self.as_str())
+            }
+        }
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

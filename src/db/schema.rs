@@ -1,317 +1,8 @@
-//! Minimal SQLite access through the C API (system libsqlite3) and the Magvault schema.
-//!
-//! Schema: PLAN.md "SQLite schema" as refined by docs/audits/technical-review-and-spec.md §7.1
-//! and PLAN.md "Implementation defaults" (camera is a profile id or empty, no `archived`
-//! status, cold-pull requests link to their export, relative paths only).
+//! The Magvault schema and its migrations (PLAN.md "SQLite schema", "Phase 2 schema").
+//! A schema change means a version bump, a migration and a docs update (rulebook §15).
 
-use crate::error::{Error, Result};
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::path::Path;
-use std::ptr;
-
-#[allow(non_camel_case_types)]
-type sqlite3 = c_void;
-#[allow(non_camel_case_types)]
-type sqlite3_stmt = c_void;
-
-const SQLITE_OK: c_int = 0;
-const SQLITE_ROW: c_int = 100;
-const SQLITE_DONE: c_int = 101;
-const SQLITE_OPEN_READONLY: c_int = 0x0000_0001;
-const SQLITE_OPEN_READWRITE: c_int = 0x0000_0002;
-const SQLITE_OPEN_CREATE: c_int = 0x0000_0004;
-const SQLITE_INTEGER: c_int = 1;
-const SQLITE_NULL: c_int = 5;
-const SQLITE_TRANSIENT: isize = -1;
-
-#[link(name = "sqlite3")]
-extern "C" {
-    fn sqlite3_open_v2(filename: *const c_char, db: *mut *mut sqlite3, flags: c_int, vfs: *const c_char) -> c_int;
-    fn sqlite3_close_v2(db: *mut sqlite3) -> c_int;
-    fn sqlite3_errmsg(db: *mut sqlite3) -> *const c_char;
-    fn sqlite3_busy_timeout(db: *mut sqlite3, ms: c_int) -> c_int;
-    fn sqlite3_exec(
-        db: *mut sqlite3,
-        sql: *const c_char,
-        cb: *const c_void,
-        arg: *mut c_void,
-        errmsg: *mut *mut c_char,
-    ) -> c_int;
-    fn sqlite3_free(p: *mut c_void);
-    fn sqlite3_prepare_v2(
-        db: *mut sqlite3,
-        sql: *const c_char,
-        n: c_int,
-        stmt: *mut *mut sqlite3_stmt,
-        tail: *mut *const c_char,
-    ) -> c_int;
-    fn sqlite3_bind_text(stmt: *mut sqlite3_stmt, i: c_int, v: *const c_char, n: c_int, destructor: isize) -> c_int;
-    fn sqlite3_bind_int64(stmt: *mut sqlite3_stmt, i: c_int, v: i64) -> c_int;
-    fn sqlite3_bind_null(stmt: *mut sqlite3_stmt, i: c_int) -> c_int;
-    fn sqlite3_step(stmt: *mut sqlite3_stmt) -> c_int;
-    fn sqlite3_column_count(stmt: *mut sqlite3_stmt) -> c_int;
-    fn sqlite3_column_type(stmt: *mut sqlite3_stmt, i: c_int) -> c_int;
-    fn sqlite3_column_int64(stmt: *mut sqlite3_stmt, i: c_int) -> i64;
-    fn sqlite3_column_text(stmt: *mut sqlite3_stmt, i: c_int) -> *const u8;
-    fn sqlite3_column_bytes(stmt: *mut sqlite3_stmt, i: c_int) -> c_int;
-    fn sqlite3_finalize(stmt: *mut sqlite3_stmt) -> c_int;
-    fn sqlite3_changes(db: *mut sqlite3) -> c_int;
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Value {
-    Null,
-    Int(i64),
-    Text(String),
-}
-
-impl Value {
-    pub fn text(&self) -> Option<&str> {
-        match self {
-            Value::Text(s) => Some(s),
-            _ => None,
-        }
-    }
-    pub fn int(&self) -> Option<i64> {
-        match self {
-            Value::Int(i) => Some(*i),
-            Value::Text(s) => s.parse().ok(),
-            Value::Null => None,
-        }
-    }
-    /// Text value or empty string.
-    pub fn s(&self) -> String {
-        match self {
-            Value::Text(s) => s.clone(),
-            Value::Int(i) => i.to_string(),
-            Value::Null => String::new(),
-        }
-    }
-}
-
-impl From<&str> for Value {
-    fn from(s: &str) -> Self {
-        Value::Text(s.to_string())
-    }
-}
-impl From<String> for Value {
-    fn from(s: String) -> Self {
-        Value::Text(s)
-    }
-}
-impl From<&String> for Value {
-    fn from(s: &String) -> Self {
-        Value::Text(s.clone())
-    }
-}
-impl From<i64> for Value {
-    fn from(i: i64) -> Self {
-        Value::Int(i)
-    }
-}
-impl From<u64> for Value {
-    fn from(i: u64) -> Self {
-        Value::Int(i as i64)
-    }
-}
-impl From<bool> for Value {
-    fn from(b: bool) -> Self {
-        Value::Int(b as i64)
-    }
-}
-impl<T: Into<Value>> From<Option<T>> for Value {
-    fn from(o: Option<T>) -> Self {
-        o.map(Into::into).unwrap_or(Value::Null)
-    }
-}
-
-pub type Row = Vec<Value>;
-
-pub struct Db {
-    raw: *mut sqlite3,
-}
-
-impl Drop for Db {
-    fn drop(&mut self) {
-        // SAFETY: raw came from sqlite3_open_v2 and is closed exactly once.
-        unsafe {
-            sqlite3_close_v2(self.raw);
-        }
-    }
-}
-
-fn cstring(s: &str) -> Result<CString> {
-    CString::new(s).map_err(|_| Error::new("text contains a NUL byte".into()))
-}
-
-impl Db {
-    pub fn open(path: &Path) -> Result<Db> {
-        Db::open_flags(path, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
-    }
-
-    /// Read-only (PLAN.md "Producer key": `magvault-producer` reads the database; every write
-    /// goes through `serve`). The file must exist; nothing is created or migrated.
-    pub fn open_readonly(path: &Path) -> Result<Db> {
-        if !path.exists() {
-            crate::bail!("database {} does not exist (run `magvault init` and start serve first)", path.display());
-        }
-        Db::open_flags(path, SQLITE_OPEN_READONLY)
-    }
-
-    fn open_flags(path: &Path, flags: c_int) -> Result<Db> {
-        let p = cstring(&path.to_string_lossy())?;
-        let mut raw = ptr::null_mut();
-        // SAFETY: valid C string, out-pointer to our local.
-        let rc = unsafe { sqlite3_open_v2(p.as_ptr(), &mut raw, flags, ptr::null()) };
-        let db = Db { raw };
-        if rc != SQLITE_OK {
-            return Err(Error::new(format!("cannot open database {}: {}", path.display(), db.errmsg())));
-        }
-        // SAFETY: open handle.
-        unsafe {
-            sqlite3_busy_timeout(raw, 5000);
-        }
-        db.exec("PRAGMA foreign_keys = ON;")?;
-        Ok(db)
-    }
-
-    fn errmsg(&self) -> String {
-        if self.raw.is_null() {
-            return "out of memory".into();
-        }
-        // SAFETY: sqlite returns a NUL-terminated string owned by the connection.
-        unsafe { CStr::from_ptr(sqlite3_errmsg(self.raw)).to_string_lossy().into_owned() }
-    }
-
-    /// Run one or more statements without parameters.
-    pub fn exec(&self, sql: &str) -> Result<()> {
-        let c = cstring(sql)?;
-        let mut err: *mut c_char = ptr::null_mut();
-        // SAFETY: valid handle and C string; err is freed with sqlite3_free.
-        let rc = unsafe { sqlite3_exec(self.raw, c.as_ptr(), ptr::null(), ptr::null_mut(), &mut err) };
-        if rc != SQLITE_OK {
-            let msg = if err.is_null() {
-                self.errmsg()
-            } else {
-                // SAFETY: err points to a sqlite-allocated C string.
-                let m = unsafe { CStr::from_ptr(err).to_string_lossy().into_owned() };
-                unsafe { sqlite3_free(err as *mut c_void) };
-                m
-            };
-            return Err(Error::new(format!("database error: {msg}")));
-        }
-        Ok(())
-    }
-
-    fn run(&self, sql: &str, params: &[Value], mut on_row: impl FnMut(Row)) -> Result<usize> {
-        let c = cstring(sql)?;
-        let mut stmt = ptr::null_mut();
-        // SAFETY: valid handle and SQL; stmt finalized below on every path.
-        let rc = unsafe { sqlite3_prepare_v2(self.raw, c.as_ptr(), -1, &mut stmt, ptr::null_mut()) };
-        if rc != SQLITE_OK {
-            return Err(Error::new(format!("database error: {} (in: {})", self.errmsg(), first_line(sql))));
-        }
-        let result = (|| {
-            for (i, p) in params.iter().enumerate() {
-                let idx = (i + 1) as c_int;
-                // SAFETY: stmt is a prepared statement; text is copied (TRANSIENT).
-                let rc = unsafe {
-                    match p {
-                        Value::Null => sqlite3_bind_null(stmt, idx),
-                        Value::Int(v) => sqlite3_bind_int64(stmt, idx, *v),
-                        Value::Text(s) => sqlite3_bind_text(
-                            stmt,
-                            idx,
-                            s.as_ptr() as *const c_char,
-                            s.len() as c_int,
-                            SQLITE_TRANSIENT,
-                        ),
-                    }
-                };
-                if rc != SQLITE_OK {
-                    return Err(Error::new(format!("database bind error: {}", self.errmsg())));
-                }
-            }
-            loop {
-                // SAFETY: stepping a prepared statement.
-                let rc = unsafe { sqlite3_step(stmt) };
-                match rc {
-                    SQLITE_ROW => {
-                        let n = unsafe { sqlite3_column_count(stmt) };
-                        let mut row = Vec::with_capacity(n as usize);
-                        for i in 0..n {
-                            // SAFETY: i < column count; text pointer valid until next step.
-                            let v = unsafe {
-                                match sqlite3_column_type(stmt, i) {
-                                    SQLITE_NULL => Value::Null,
-                                    SQLITE_INTEGER => Value::Int(sqlite3_column_int64(stmt, i)),
-                                    _ => {
-                                        let p = sqlite3_column_text(stmt, i);
-                                        let len = sqlite3_column_bytes(stmt, i) as usize;
-                                        if p.is_null() {
-                                            Value::Null
-                                        } else {
-                                            let bytes = std::slice::from_raw_parts(p, len);
-                                            Value::Text(String::from_utf8_lossy(bytes).into_owned())
-                                        }
-                                    }
-                                }
-                            };
-                            row.push(v);
-                        }
-                        on_row(row);
-                    }
-                    SQLITE_DONE => break,
-                    _ => {
-                        return Err(Error::new(format!("database error: {} (in: {})", self.errmsg(), first_line(sql))))
-                    }
-                }
-            }
-            Ok(unsafe { sqlite3_changes(self.raw) } as usize)
-        })();
-        // SAFETY: finalize the statement exactly once.
-        unsafe {
-            sqlite3_finalize(stmt);
-        }
-        result
-    }
-
-    /// Execute a statement with parameters; returns the number of changed rows.
-    pub fn execute(&self, sql: &str, params: &[Value]) -> Result<usize> {
-        self.run(sql, params, |_| {})
-    }
-
-    pub fn query(&self, sql: &str, params: &[Value]) -> Result<Vec<Row>> {
-        let mut rows = Vec::new();
-        self.run(sql, params, |r| rows.push(r))?;
-        Ok(rows)
-    }
-
-    pub fn query_one(&self, sql: &str, params: &[Value]) -> Result<Option<Row>> {
-        Ok(self.query(sql, params)?.into_iter().next())
-    }
-
-    pub fn begin(&self) -> Result<()> {
-        self.exec("BEGIN IMMEDIATE;")
-    }
-    pub fn commit(&self) -> Result<()> {
-        self.exec("COMMIT;")
-    }
-    pub fn rollback(&self) {
-        let _ = self.exec("ROLLBACK;");
-    }
-
-    /// Bump and return the catalog change sequence (used later for client sync).
-    pub fn next_seq(&self) -> Result<i64> {
-        self.execute("UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'catalog_seq'", &[])?;
-        let row = self.query_one("SELECT value FROM meta WHERE key = 'catalog_seq'", &[])?;
-        row.and_then(|r| r[0].int()).ok_or_else(|| Error::new("meta.catalog_seq missing".into()))
-    }
-}
-
-fn first_line(s: &str) -> &str {
-    s.trim().lines().next().unwrap_or("")
-}
+use super::Db;
+use crate::error::Result;
 
 pub const SCHEMA_VERSION: i64 = 3;
 
@@ -602,6 +293,35 @@ CREATE INDEX IF NOT EXISTS jobs_queue        ON encoder_jobs(status, priority DE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::Value;
+
+    fn check_values(table: &str, col: &str) -> Vec<String> {
+        let start = SCHEMA.find(&format!("CREATE TABLE IF NOT EXISTS {table} (")).expect("table in schema");
+        let body = &SCHEMA[start..start + SCHEMA[start..].find("\n);").expect("table end")];
+        let line = body.lines().find(|l| l.trim_start().starts_with(&format!("{col} "))).expect("column");
+        let inside = &line[line.find("IN (").expect("CHECK IN") + 4..];
+        inside[..inside.find(')').unwrap()].split(',').map(|v| v.trim().trim_matches('\'').to_string()).collect()
+    }
+
+    fn names<T: Copy>(all: &[T], f: impl Fn(T) -> &'static str) -> Vec<String> {
+        all.iter().map(|v| f(*v).to_string()).collect()
+    }
+
+    #[test]
+    fn typed_vocabulary_matches_the_schema_checks() {
+        use crate::catalog::{MagStatus, ProxyStatus};
+        use crate::encoder::{JobClipStatus, JobStatus, JobType};
+        use crate::projects::ProjectStatus;
+        assert_eq!(check_values("projects", "status"), names(ProjectStatus::ALL, ProjectStatus::as_str));
+        let kinds = [crate::ingest::Kind::Temp, crate::ingest::Kind::Real];
+        assert_eq!(check_values("projects", "kind"), names(&kinds, crate::ingest::Kind::as_str));
+        assert_eq!(check_values("mags", "status"), names(MagStatus::ALL, MagStatus::as_str));
+        assert_eq!(check_values("clips", "proxy_status"), names(ProxyStatus::ALL, ProxyStatus::as_str));
+        assert_eq!(check_values("clips", "hq_status"), names(ProxyStatus::ALL, ProxyStatus::as_str));
+        assert_eq!(check_values("encoder_jobs", "type"), names(JobType::ALL, JobType::as_str));
+        assert_eq!(check_values("encoder_jobs", "status"), names(JobStatus::ALL, JobStatus::as_str));
+        assert_eq!(check_values("encoder_job_clips", "status"), names(JobClipStatus::ALL, JobClipStatus::as_str));
+    }
 
     #[test]
     fn schema_and_roundtrip() {
