@@ -39,6 +39,13 @@ RULES = [
     (re.compile(r"\bin \d+(\.\d+)? ?(s|ms)\b"), "in <N> s"),
     (re.compile(r"\b\d+(\.\d+)? s ago\b"), "<N> s ago"),
     (re.compile(r"\bpid \d+\b"), "pid <PID>"),
+    # Byte counts that include the files Magvault writes into a mag (magcard, ASC MHL):
+    # those hold `<user>@<host>` and the host name, so their size depends on the account
+    # and machine. The rsync test double's progress lines report such totals, and so does
+    # the staging line's "used" figure. Counts of files (xfr#, to-chk) are kept.
+    (re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{3})*(?= +\d+% +[\d.]+[KMG]?B/s)"), "<BYTES>"),
+    (re.compile(r"\b\d+%(?= +[\d.]+[KMG]?B/s)"), "<PCT>%"),
+    (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) used\b"), "<SIZE> used"),
     # Free space depends on the machine.
     (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) free\b"), "<SIZE> free"),
     (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) (available|avail)\b"), r"<SIZE> \3"),

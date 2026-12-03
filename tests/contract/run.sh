@@ -31,9 +31,13 @@ UPDATE=0
 rm -rf "$W"
 mkdir -p "$W/out"
 OUT="$W/out"
-cargo build --release --offline --quiet --manifest-path "$REPO/Cargo.toml" 2>/dev/null \
-  || cargo build --release --quiet --manifest-path "$REPO/Cargo.toml"
 MV="$REPO/target/release/magvault"
+# An account without a Rust toolchain uses the binary already built in target/release.
+if command -v cargo >/dev/null; then
+  cargo build --release --offline --quiet --manifest-path "$REPO/Cargo.toml" 2>/dev/null \
+    || cargo build --release --quiet --manifest-path "$REPO/Cargo.toml"
+fi
+[ -x "$MV" ] || { echo "contract: no $MV: build it first (cargo build --release)" >&2; exit 2; }
 # Test doubles for rsync, ffprobe and ffmpeg: the same output on every machine.
 export PATH="$HERE/fake-bin:$REPO/tests/fake-bin:$PATH" TZ=UTC LC_ALL=C
 unset MAGVAULT_CONFIG

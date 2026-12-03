@@ -646,7 +646,7 @@ error: a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60
 ### server ingest
 $ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes Stage left --yes
 --- stdout
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
 ingested 20250520_<UUID>
   folder  <W>/srv/mags/20250520_<UUID>
@@ -760,9 +760,9 @@ $ mc cards --scan-root <W>/cards/vol
 ### client ingest to staging and server
 $ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root <W>/cards/vol
 --- stdout
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,541  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,802  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,150 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
 ingested 20250521_<UUID>
   route   card → local staging <W>/cli/staging → server
@@ -821,7 +821,7 @@ error: already dumped: this card was ingested here as mag 20250521_<UUID> (2 cop
 ### client staging
 $ mc staging
 --- stdout
-local staging <W>/cli/staging  ·  384.2 KB used / <SIZE> free  ·  autoclean on (two backups)
+local staging <W>/cli/staging  ·  <SIZE> used / <SIZE> free  ·  autoclean on (two backups)
   20250521_<UUID>  on the server; kept in staging until a second backup exists (field set)
 --- stderr
 --- exit 0
@@ -844,7 +844,7 @@ $ mc projects new Dusk --require-fps 25 --notes Night unit
 ### client ingest into a local temp
 $ mc ingest <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
 --- stdout
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
 ingested 20250522_<UUID>
   route   card → local staging <W>/cli/staging → server
@@ -877,7 +877,7 @@ WARNING: no field-set backup and the server has not confirmed 20250522_<UUID>: t
 ### client sync
 $ mc sync
 --- stdout
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,589  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,850  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,198 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
 synced    20250522_<UUID>  (local staging)
 kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
@@ -901,9 +901,9 @@ USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pend
 ### client ingest to the field set
 $ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root <W>/usb --no-sync
 --- stdout
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,600  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,861  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,209 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
 ingested 20250523_<UUID>
   route   card → field set (master, then slave) → server
@@ -953,7 +953,7 @@ $ mc sync --scan-root <W>/usb
 --- stdout
 kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
 kept      20250522_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
-         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,600  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,861  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,209 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
 synced    20250523_<UUID>  (field set FIELD-B)
 1 synced, 0 failed
