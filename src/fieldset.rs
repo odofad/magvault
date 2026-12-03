@@ -13,7 +13,6 @@
 
 use crate::discover;
 use crate::error::{Context, Error, Result};
-use crate::ingest::is_mag_folder;
 use crate::textfile::atomic_write;
 use crate::time;
 use crate::util::{self, esc, human};
@@ -86,11 +85,7 @@ pub struct BackupFile {
 /// Set label: upper-case letters, digits and `-`, at most 12 characters (the ext4 label
 /// adds `_M` / `_S` and must stay within 16).
 pub fn valid_label(l: &str) -> bool {
-    let b = l.as_bytes();
-    !b.is_empty()
-        && b.len() <= 12
-        && b[0].is_ascii_alphanumeric()
-        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
+    crate::shared::rules::valid_set_label(l)
 }
 
 impl BackupFile {
@@ -115,39 +110,12 @@ impl BackupFile {
     }
 
     pub fn parse(text: &str) -> std::result::Result<BackupFile, String> {
-        let mut header: BTreeMap<String, String> = BTreeMap::new();
+        let lines = crate::shared::rules::parse_backup_lines(text).map_err(|(_, why)| why)?;
+        let header = lines.header;
         let mut mags = Vec::new();
-        let mut in_mags = false;
-        for (n, raw) in text.lines().enumerate() {
-            let line = raw.strip_suffix('\r').unwrap_or(raw);
-            if line.trim().is_empty() {
-                continue;
-            }
-            if line.starts_with('#') {
-                if line.trim() == "# mags" {
-                    in_mags = true;
-                }
-                continue;
-            }
-            if in_mags {
-                let f: Vec<&str> = line.split(" | ").collect();
-                if f.len() != 3 || line.matches('|').count() != 2 {
-                    return Err(format!("line {}: mag line needs 3 fields separated by ' | '", n + 1));
-                }
-                if !is_mag_folder(f[0]) {
-                    return Err(format!("line {}: {:?} is not a mag folder name", n + 1, esc(f[0])));
-                }
-                let state = match f[1] {
-                    "pending" => MagState::Pending,
-                    "synced" => MagState::Synced,
-                    other => return Err(format!("line {}: state {:?} must be pending or synced", n + 1, esc(other))),
-                };
-                mags.push(MagEntry { folder: f[0].into(), state, updated: f[2].into() });
-            } else if let Some((k, v)) = line.split_once(':') {
-                header.insert(k.trim().into(), v.trim().into());
-            } else {
-                return Err(format!("line {}: expected `key: value`", n + 1));
-            }
+        for (folder, state, updated) in lines.mags {
+            let state = if state == "synced" { MagState::Synced } else { MagState::Pending };
+            mags.push(MagEntry { folder, state, updated });
         }
         let get = |k: &str| header.get(k).cloned().unwrap_or_default();
         if get("format") != FORMAT {
@@ -625,13 +593,8 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
 
 /// `FIELD-A_M` → (`FIELD-A`, master): the filesystem label Prepare gives a set drive.
 pub fn set_member_label(l: &str) -> Option<(String, Role)> {
-    let (set, suffix) = l.rsplit_once('_')?;
-    let role = match suffix {
-        "M" => Role::Master,
-        "S" => Role::Slave,
-        _ => return None,
-    };
-    valid_label(set).then(|| (set.to_string(), role))
+    let (set, suffix) = crate::shared::rules::set_member_label(l)?;
+    Some((set.to_string(), if suffix == "M" { Role::Master } else { Role::Slave }))
 }
 
 /// Whole disks lsblk reports (offered and refused), camera cards left out.

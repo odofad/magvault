@@ -1,0 +1,179 @@
+//! Rules the root helper shares with the main program (rulebook §2): the root helper is a
+//! separate, standalone binary that includes this one file (`#[path]`), so Clean (as root)
+//! and the client always agree on mag folder names, set labels and the field backup file.
+//!
+//! Standard library only, no `crate::` paths: it compiles inside both binaries.
+
+use std::collections::BTreeMap;
+
+/// Mag folder name: `YYYYMMDD_<lowercase UUID>` (45 characters).
+pub fn is_mag_folder(name: &str) -> bool {
+    let b = name.as_bytes();
+    if b.len() != 45 || !b[..8].iter().all(u8::is_ascii_digit) || b[8] != b'_' {
+        return false;
+    }
+    b[9..].iter().enumerate().all(|(i, c)| match i {
+        8 | 13 | 18 | 23 => *c == b'-',
+        _ => c.is_ascii_digit() || (b'a'..=b'f').contains(c),
+    })
+}
+
+/// Set label: upper-case letters, digits and `-`, starting with a letter or digit, at most
+/// 12 characters (the ext4 label adds `_M` / `_S` and must stay within 16).
+pub fn valid_set_label(l: &str) -> bool {
+    let b = l.as_bytes();
+    !b.is_empty()
+        && b.len() <= 12
+        && b[0].is_ascii_alphanumeric()
+        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
+}
+
+/// The ext4 label of a set drive, `<SET>_M` or `<SET>_S`: (set label, `"M"` or `"S"`).
+pub fn set_member_label(l: &str) -> Option<(&str, &str)> {
+    let (set, suffix) = l.rsplit_once('_')?;
+    (matches!(suffix, "M" | "S") && valid_set_label(set)).then_some((set, suffix))
+}
+
+/// A file-system label the helper may write: upper-case letters, digits, `-` and `_`,
+/// starting with a letter or digit, at most 16 characters (ext4).
+pub fn valid_fs_label(l: &str) -> bool {
+    let b = l.as_bytes();
+    !b.is_empty()
+        && b.len() <= 16
+        && b[0].is_ascii_alphanumeric()
+        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-' || *c == b'_')
+}
+
+/// Decode the `\ooo` octal escapes of `/proc/self/mounts` and `mountinfo` (space, tab,
+/// newline and backslash).
+pub fn unescape_octal(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
+            out.push((b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0'));
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The lines of a field backup file (`magvault-backup.txt`), before the header values are
+/// checked: the `key: value` header and the mag lines after `# mags`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackupLines {
+    pub header: BTreeMap<String, String>,
+    /// (mag folder, `pending` or `synced`, updated)
+    pub mags: Vec<(String, String, String)>,
+}
+
+/// Which part of a field backup file is wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackupFault {
+    /// A mag line after `# mags`.
+    MagLine,
+    /// A header line.
+    Header,
+}
+
+/// Split a field backup file into its header and mag lines. The error names the fault
+/// and says what is wrong with which line (control characters escaped).
+pub fn parse_backup_lines(text: &str) -> Result<BackupLines, (BackupFault, String)> {
+    let mut header = BTreeMap::new();
+    let mut mags = Vec::new();
+    let mut in_mags = false;
+    for (n, raw) in text.lines().enumerate() {
+        let line = raw.strip_suffix('\r').unwrap_or(raw);
+        if line.trim().is_empty() {
+            continue;
+        }
+        if line.starts_with('#') {
+            in_mags |= line.trim() == "# mags";
+            continue;
+        }
+        if in_mags {
+            let f: Vec<&str> = line.split(" | ").collect();
+            if f.len() != 3 || line.matches('|').count() != 2 {
+                let why = format!("line {}: mag line needs 3 fields separated by ' | '", n + 1);
+                return Err((BackupFault::MagLine, why));
+            }
+            if !is_mag_folder(f[0]) {
+                let why = format!("line {}: {:?} is not a mag folder name", n + 1, escape(f[0]));
+                return Err((BackupFault::MagLine, why));
+            }
+            if !matches!(f[1], "pending" | "synced") {
+                let why = format!("line {}: state {:?} must be pending or synced", n + 1, escape(f[1]));
+                return Err((BackupFault::MagLine, why));
+            }
+            mags.push((f[0].to_string(), f[1].to_string(), f[2].to_string()));
+        } else if let Some((k, v)) = line.split_once(':') {
+            header.insert(k.trim().to_string(), v.trim().to_string());
+        } else {
+            return Err((BackupFault::Header, format!("line {}: expected `key: value`", n + 1)));
+        }
+    }
+    Ok(BackupLines { header, mags })
+}
+
+/// Control characters as Rust escapes (as `util::esc`, which the helper cannot reach).
+fn escape(s: &str) -> String {
+    s.chars().map(|c| if c.is_control() { c.escape_default().to_string() } else { c.to_string() }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MAG: &str = "20261120_0595c94d-f028-442b-b315-bdcaeff561aa";
+
+    #[test]
+    fn mag_folder_names() {
+        assert!(is_mag_folder(MAG));
+        assert!(!is_mag_folder(&MAG.to_uppercase()), "upper-case hex is not ours");
+        assert!(!is_mag_folder(&MAG.replace('_', "-")));
+        assert!(!is_mag_folder(&MAG[..44]));
+    }
+
+    #[test]
+    fn set_labels_and_their_drive_labels() {
+        assert!(valid_set_label("FIELD-A") && !valid_set_label("-FIELD") && !valid_set_label("field"));
+        assert!(!valid_set_label("ABCDEFGHIJKLM"), "13 characters");
+        assert_eq!(set_member_label("FIELD-A_M"), Some(("FIELD-A", "M")));
+        assert_eq!(set_member_label("FIELD-A_X"), None);
+        assert_eq!(set_member_label("-A_S"), None);
+        // Every drive label of a valid set label is a valid file-system label.
+        for l in ["A", "FIELD-A", "ABCDEFGHIJKL"] {
+            assert!(valid_fs_label(&format!("{l}_M")) && valid_fs_label(&format!("{l}_S")), "{l}");
+        }
+    }
+
+    #[test]
+    fn octal_escapes_are_decoded() {
+        assert_eq!(unescape_octal("/media/op/A7SIII\\040128"), "/media/op/A7SIII 128");
+        assert_eq!(unescape_octal("tab\\011and\\134slash"), "tab\tand\\slash");
+        assert_eq!(unescape_octal("not\\08"), "not\\08");
+    }
+
+    #[test]
+    fn backup_lines_and_their_faults() {
+        let ok = format!(
+            "format: magvault-backup/1\nrole: master\n\n# mags\n# mag_folder | state | updated\n{MAG} | pending | t\n"
+        );
+        let b = parse_backup_lines(&ok).expect("valid");
+        assert_eq!(b.header.get("role").map(String::as_str), Some("master"));
+        assert_eq!(b.mags, vec![(MAG.to_string(), "pending".to_string(), "t".to_string())]);
+        let bad_state = ok.replace("| pending |", "| lost |");
+        assert_eq!(parse_backup_lines(&bad_state).unwrap_err().0, BackupFault::MagLine);
+        let extra_bar = ok.replace("| t\n", "| t | x\n");
+        assert_eq!(parse_backup_lines(&extra_bar).unwrap_err().0, BackupFault::MagLine);
+        let header = ok.replace("role: master", "role master");
+        assert_eq!(
+            parse_backup_lines(&header).unwrap_err(),
+            (BackupFault::Header, "line 2: expected `key: value`".to_string())
+        );
+    }
+}

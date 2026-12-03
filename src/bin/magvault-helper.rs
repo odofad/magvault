@@ -18,6 +18,10 @@
 //! Every argument is validated here; the caller is not trusted. Loop devices are accepted
 //! only when /etc/magvault/allow-loop-devices exists (test machines).
 
+#[path = "../shared/rules.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod rules;
+
 use std::collections::BTreeSet;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -61,21 +65,7 @@ fn read(p: &Path) -> String {
 
 /// Entries of /proc/self/mounts: (source, mount point), octal escapes decoded.
 fn mounts() -> Vec<(String, String)> {
-    let unesc = |s: &str| {
-        let b = s.as_bytes();
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < b.len() {
-            if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
-                out.push((b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0'));
-                i += 4;
-            } else {
-                out.push(b[i]);
-                i += 1;
-            }
-        }
-        String::from_utf8_lossy(&out).into_owned()
-    };
+    let unesc = rules::unescape_octal;
     read(Path::new("/proc/self/mounts"))
         .lines()
         .filter_map(|l| {
@@ -89,43 +79,12 @@ fn under_mount_parents(mp: &str) -> bool {
     MOUNT_PARENTS.iter().any(|p| mp.starts_with(p))
 }
 
-/// `FIELD-A_M` / `FIELD-A_S`: the label Prepare gives a set drive.
-fn is_set_fs_label(l: &str) -> bool {
-    match l.rsplit_once('_') {
-        Some((set, "M" | "S")) => {
-            !set.is_empty()
-                && set.len() <= 12
-                && set.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
-        }
-        _ => false,
-    }
-}
-
-fn valid_fs_label(l: &str) -> bool {
-    let b = l.as_bytes();
-    !b.is_empty()
-        && b.len() <= 16
-        && b[0].is_ascii_alphanumeric()
-        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-' || *c == b'_')
-}
-
 fn valid_user(u: &str) -> bool {
     let b = u.as_bytes();
     !b.is_empty()
         && b.len() <= 32
         && (b[0].is_ascii_lowercase() || b[0] == b'_')
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
-}
-
-fn is_mag_folder(name: &str) -> bool {
-    let b = name.as_bytes();
-    if b.len() != 45 || !b[..8].iter().all(u8::is_ascii_digit) || b[8] != b'_' {
-        return false;
-    }
-    b[9..].iter().enumerate().all(|(i, c)| match i {
-        8 | 13 | 18 | 23 => *c == b'-',
-        _ => c.is_ascii_digit() || (b'a'..=b'f').contains(c),
-    })
 }
 
 struct Backup {
@@ -137,33 +96,17 @@ struct Backup {
 fn parse_backup(root: &Path) -> Backup {
     let text = std::fs::read_to_string(root.join(BACKUP_FILE))
         .unwrap_or_else(|_| die(&format!("{} has no {BACKUP_FILE}", root.display())));
-    let mut b = Backup { role: String::new(), set_id: String::new(), mags: Vec::new() };
-    let mut in_mags = false;
-    let mut format_ok = false;
-    for line in text.lines().map(|l| l.trim_end_matches('\r')) {
-        if line.trim().is_empty() {
-            continue;
-        }
-        if line.starts_with('#') {
-            in_mags |= line.trim() == "# mags";
-            continue;
-        }
-        if in_mags {
-            let f: Vec<&str> = line.split(" | ").collect();
-            if f.len() != 3 || !is_mag_folder(f[0]) || !(f[1] == "pending" || f[1] == "synced") {
-                die(&format!("{}: malformed mag line", root.display()));
-            }
-            b.mags.push((f[0].to_string(), f[1].to_string()));
-        } else if let Some((k, v)) = line.split_once(':') {
-            match k.trim() {
-                "format" => format_ok = v.trim() == "magvault-backup/1",
-                "role" => b.role = v.trim().to_string(),
-                "set_id" => b.set_id = v.trim().to_string(),
-                _ => {}
-            }
-        }
-    }
-    if !format_ok || b.set_id.is_empty() {
+    let lines = rules::parse_backup_lines(&text).unwrap_or_else(|(fault, _)| match fault {
+        rules::BackupFault::MagLine => die(&format!("{}: malformed mag line", root.display())),
+        rules::BackupFault::Header => die(&format!("{}: not a valid {BACKUP_FILE}", root.display())),
+    });
+    let get = |k: &str| lines.header.get(k).cloned().unwrap_or_default();
+    let b = Backup {
+        role: get("role"),
+        set_id: get("set_id"),
+        mags: lines.mags.into_iter().map(|(folder, state, _)| (folder, state)).collect(),
+    };
+    if get("format") != "magvault-backup/1" || b.set_id.is_empty() {
         die(&format!("{}: not a valid {BACKUP_FILE}", root.display()));
     }
     b
@@ -216,7 +159,7 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
 fn usb_format(args: &[String]) {
     let [device, label, blocks] = args else { die("usage: usb-format <device> <fs-label> <blocks>") };
     let (dev, name, size) = check_device(device);
-    if !valid_fs_label(label) {
+    if !rules::valid_fs_label(label) {
         die("invalid filesystem label");
     }
     let blocks: u64 = blocks.parse().unwrap_or_else(|_| die("blocks must be a number"));
@@ -259,7 +202,7 @@ fn usb_format(args: &[String]) {
             for l in String::from_utf8_lossy(&o.stdout).lines() {
                 let mut it = l.split(' ');
                 let (fs, lab) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
-                if fs == "ext4" && is_set_fs_label(lab) {
+                if fs == "ext4" && rules::set_member_label(lab).is_some() {
                     die(&format!(
                         "drive is a field set drive ({lab}) that is not mounted; mount it first (Prepare never formats an unmounted set drive)"
                     ));

@@ -528,8 +528,7 @@ pub fn new_folder_name(shoot_date: &str) -> Result<(String, String)> {
 
 /// Mag folder name: `YYYYMMDD_<full lowercase uuid>`.
 pub fn is_mag_folder(name: &str) -> bool {
-    let b = name.as_bytes();
-    b.len() == 45 && b[..8].iter().all(u8::is_ascii_digit) && b[8] == b'_' && util::uuid_ok(&name[9..])
+    crate::shared::rules::is_mag_folder(name)
 }
 
 pub fn build_record(
