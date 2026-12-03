@@ -1,0 +1,144 @@
+//! The one place for libc calls (rulebook §10): each declaration once, each wrapped in a
+//! safe function with its safety invariant stated next to the `unsafe` block.
+//!
+//! Callers never write `unsafe` or `extern "C"` themselves. The SQLite binding (`db.rs`)
+//! is separate: a coherent binding of its own. The root helper is a separate binary and
+//! keeps its single `geteuid` call (rulebook §2: it stays standalone).
+
+use std::ffi::{c_char, c_int, c_long};
+
+pub const SIGINT: c_int = 2;
+pub const SIGKILL: c_int = 9;
+pub const SIGPIPE: c_int = 13;
+pub const SIGTERM: c_int = 15;
+
+/// `SIG_DFL` for [`set_signal_default`].
+const SIG_DFL: usize = 0;
+
+extern "C" {
+    fn geteuid() -> u32;
+    fn umask(mask: u32) -> u32;
+    fn kill(pid: c_int, sig: c_int) -> c_int;
+    fn signal(signum: c_int, handler: usize) -> usize;
+    fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
+    fn tzset();
+}
+
+/// Is this process running as root (effective uid 0)?
+pub fn is_root() -> bool {
+    // SAFETY: geteuid takes no arguments and cannot fail.
+    unsafe { geteuid() == 0 }
+}
+
+/// Set the file-creation mask; returns the previous one.
+pub fn set_umask(mask: u32) -> u32 {
+    // SAFETY: umask only changes this process's mask and cannot fail.
+    unsafe { umask(mask) }
+}
+
+/// Send `sig` to one process. Returns false if it could not be sent (e.g. it is gone).
+pub fn signal_process(pid: u32, sig: c_int) -> bool {
+    // SAFETY: kill(2) with a positive pid signals that process only; no memory is shared.
+    unsafe { kill(pid as c_int, sig) == 0 }
+}
+
+/// Send `sig` to a whole process group (a child started with `process_group(0)` leads a
+/// group whose id is its pid). Returns false if it could not be sent.
+pub fn signal_group(pgid: u32, sig: c_int) -> bool {
+    // SAFETY: kill(2) with a negative pid signals that process group; no memory is shared.
+    unsafe { kill(-(pgid as c_int), sig) == 0 }
+}
+
+/// Route `signals` to `handler`. The handler must be async-signal-safe (an atomic store).
+pub fn catch_signals(signals: &[c_int], handler: extern "C" fn(c_int)) {
+    for &s in signals {
+        // SAFETY: installs a handler that the caller guarantees is async-signal-safe.
+        unsafe {
+            signal(s, handler as usize);
+        }
+    }
+}
+
+/// Give `sig` its default action back (e.g. SIGPIPE, which Rust ignores by default).
+pub fn set_signal_default(sig: c_int) {
+    // SAFETY: setting a signal's disposition to SIG_DFL has no other effect.
+    unsafe {
+        signal(sig, SIG_DFL);
+    }
+}
+
+#[repr(C)]
+struct Tm {
+    tm_sec: c_int,
+    tm_min: c_int,
+    tm_hour: c_int,
+    tm_mday: c_int,
+    tm_mon: c_int,
+    tm_year: c_int,
+    tm_wday: c_int,
+    tm_yday: c_int,
+    tm_isdst: c_int,
+    tm_gmtoff: c_long,
+    tm_zone: *const c_char,
+}
+
+/// Local (year, month, day, hour, minute, second) of an epoch second in the machine's time
+/// zone, or `None` if libc cannot convert it.
+pub fn localtime(secs: i64) -> Option<(i64, u32, u32, u32, u32, u32)> {
+    let mut tm = Tm {
+        tm_sec: 0,
+        tm_min: 0,
+        tm_hour: 0,
+        tm_mday: 0,
+        tm_mon: 0,
+        tm_year: 0,
+        tm_wday: 0,
+        tm_yday: 0,
+        tm_isdst: 0,
+        tm_gmtoff: 0,
+        tm_zone: std::ptr::null(),
+    };
+    // SAFETY: tzset and localtime_r are thread-safe; localtime_r writes only into `tm`,
+    // which lives for the whole call.
+    let ok = unsafe {
+        tzset();
+        !localtime_r(&secs, &mut tm).is_null()
+    };
+    ok.then(|| {
+        (
+            tm.tm_year as i64 + 1900,
+            tm.tm_mon as u32 + 1,
+            tm.tm_mday as u32,
+            tm.tm_hour as u32,
+            tm.tm_min as u32,
+            tm.tm_sec as u32,
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn umask_round_trips() {
+        let old = set_umask(0o027);
+        assert_eq!(set_umask(old), 0o027);
+    }
+
+    #[test]
+    fn signals_reach_a_child_and_its_group() {
+        use std::os::unix::process::CommandExt;
+        let mut c = std::process::Command::new("sleep").arg("30").process_group(0).spawn().expect("sleep runs");
+        assert!(signal_group(c.id(), SIGKILL), "the group is signalled");
+        let st = c.wait().expect("child reaped");
+        assert!(!st.success(), "killed, not finished");
+        assert!(!signal_process(c.id(), 0), "a reaped child is gone");
+    }
+
+    #[test]
+    fn localtime_converts_epoch() {
+        let (y, mo, d, ..) = localtime(86_400 * 365).expect("libc converts");
+        assert!(y == 1970 || y == 1971, "{y}-{mo}-{d}");
+    }
+}

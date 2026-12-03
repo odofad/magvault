@@ -34,6 +34,7 @@ pub mod reconcile;
 pub mod serve;
 pub mod staging;
 pub mod sync;
+pub mod sys;
 pub mod temps;
 pub mod textfile;
 pub mod time;

@@ -17,8 +17,8 @@ unwrap_calls 33
 errors_matched_by_text 8
 prints_in_core 21
 commands_outside_cmd 17
-unsafe_outside_sys_db 8
-extern_c_outside_sys_db 6
+unsafe_outside_sys_db 1
+extern_c_outside_sys_db 1
 global_statics 11
 dated_comments 14
 modules_without_doc 1

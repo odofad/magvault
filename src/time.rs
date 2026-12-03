@@ -2,7 +2,6 @@
 //! is UTC). Local time is used for the guessed shoot day (a calendar date as the camera
 //! crew saw it) and for what the operator sees (`DisplayStyle`, PLAN.md "Time display").
 
-use std::ffi::{c_char, c_int, c_long};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn now_secs() -> i64 {
@@ -131,60 +130,13 @@ pub fn parse_date(s: &str) -> Option<(i64, u32, u32)> {
     Some((y, m, d))
 }
 
-#[repr(C)]
-struct Tm {
-    tm_sec: c_int,
-    tm_min: c_int,
-    tm_hour: c_int,
-    tm_mday: c_int,
-    tm_mon: c_int,
-    tm_year: c_int,
-    tm_wday: c_int,
-    tm_yday: c_int,
-    tm_isdst: c_int,
-    tm_gmtoff: c_long,
-    tm_zone: *const c_char,
-}
-
-extern "C" {
-    fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
-    fn tzset();
-}
-
 /// Local date and time of an epoch second, using the machine's time zone:
 /// (year, month, day, hour, minute, second).
 pub fn local(secs: i64) -> (i64, u32, u32, u32, u32, u32) {
-    let mut tm = Tm {
-        tm_sec: 0,
-        tm_min: 0,
-        tm_hour: 0,
-        tm_mday: 0,
-        tm_mon: 0,
-        tm_year: 0,
-        tm_wday: 0,
-        tm_yday: 0,
-        tm_isdst: 0,
-        tm_gmtoff: 0,
-        tm_zone: std::ptr::null(),
-    };
-    // SAFETY: tzset/localtime_r are thread-safe libc calls writing into our struct.
-    let ok = unsafe {
-        tzset();
-        !localtime_r(&secs, &mut tm).is_null()
-    };
-    if ok {
-        (
-            tm.tm_year as i64 + 1900,
-            tm.tm_mon as u32 + 1,
-            tm.tm_mday as u32,
-            tm.tm_hour as u32,
-            tm.tm_min as u32,
-            tm.tm_sec as u32,
-        )
-    } else {
+    crate::sys::localtime(secs).unwrap_or_else(|| {
         let t = utc(secs);
         (t.y, t.mo, t.d, t.h, t.mi, t.s)
-    }
+    })
 }
 
 /// Local calendar date of an epoch second, using the machine's time zone.

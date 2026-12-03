@@ -647,13 +647,8 @@ pub fn candidate_disks() -> Result<Vec<Disk>> {
 
 // ---- privileged helper -----------------------------------------------------------------------
 
-extern "C" {
-    fn geteuid() -> u32;
-}
-
 pub fn is_root() -> bool {
-    // SAFETY: plain libc call without arguments.
-    unsafe { geteuid() == 0 }
+    crate::sys::is_root()
 }
 
 /// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks

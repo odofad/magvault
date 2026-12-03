@@ -38,10 +38,6 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
-extern "C" {
-    fn umask(mask: u32) -> u32;
-}
-
 /// `serve.alive` in the results folder: `alive <unix> <pid> <state>` every 2 s while
 /// `magvault serve` runs, `stopped <unix>` when it stops.
 pub const ALIVE_FILE: &str = "serve.alive";
@@ -120,10 +116,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
     let cmd =
         std::env::var("SSH_ORIGINAL_COMMAND").map_err(|_| Error::new("this key only runs the Magvault gate".into()))?;
     // Files a client uploads stay group-readable/writable for the server user.
-    // SAFETY: plain libc call.
-    unsafe {
-        umask(0o007);
-    }
+    crate::sys::set_umask(0o007);
     let mine = spool.join(client);
     if !mine.exists() {
         std::fs::create_dir_all(&mine).ctx("cannot create the client spool")?;

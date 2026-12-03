@@ -470,17 +470,10 @@ enum ClipEnd {
     Stopped,
 }
 
-extern "C" {
-    fn kill(pid: i32, sig: i32) -> i32;
-}
-
 /// Kill ffmpeg's whole process group (it was started as its own group): nothing it started
 /// keeps running or keeps its output pipes open.
 fn kill_group(child: &mut std::process::Child) {
-    // SAFETY: kill(2) with a negative pid signals that process group; no memory is shared.
-    unsafe {
-        kill(-(child.id() as i32), 9);
-    }
+    crate::sys::signal_group(child.id(), crate::sys::SIGKILL);
     let _ = child.kill();
 }
 
