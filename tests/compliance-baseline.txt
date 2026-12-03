@@ -11,12 +11,12 @@ meta_key_literals 4
 positional_row_reads 148
 sql_in_tui_or_cli 6
 hand_written_transactions 1
-ignored_results 98
+ignored_results 96
 ignored_db_writes 19
 unwrap_calls 33
-errors_matched_by_text 8
+errors_matched_by_text 6
 prints_in_core 21
-commands_outside_cmd 17
+commands_outside_cmd 15
 unsafe_outside_sys_db 1
 extern_c_outside_sys_db 1
 global_statics 11

@@ -11,6 +11,7 @@
 //!   password is accepted. Prepare is refused on a drive that holds pending mags; Clean is
 //!   only offered when every mag is synced.
 
+use crate::cmd::Cmd;
 use crate::discover;
 use crate::error::{Context, Error, Result};
 use crate::textfile::atomic_write;
@@ -18,7 +19,7 @@ use crate::time;
 use crate::util::{self, esc, human};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 pub const FILE: &str = "magvault-backup.txt";
 pub const FORMAT: &str = "magvault-backup/1";
@@ -626,6 +627,48 @@ pub fn set_sudo_password(pw: Option<String>) {
     *SUDO_PASSWORD.lock().unwrap() = pw;
 }
 
+/// How the helper is started: directly (already root), or through `sudo -k` (the password
+/// asked every time), from the terminal or with the password the TUI asked for.
+#[derive(Debug, Clone, Copy)]
+enum Launch<'a> {
+    Direct,
+    Sudo,
+    SudoWithPassword(&'a str),
+}
+
+/// Where the helper's stdin and stderr go: the terminal (sudo's prompt, live messages) or
+/// back to Magvault (the TUI, which shows the messages as lines).
+#[derive(Debug, Clone, Copy)]
+enum Io {
+    Terminal,
+    Captured,
+}
+
+/// The helper's command. sudo runs with `LC_ALL=C` so that its refusals are the messages
+/// [`sudo_refused`] knows on any locale (E2). With the TUI's password, sudo reads it from
+/// stdin (`-S`, no prompt text).
+fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
+    let cmd = match launch {
+        Launch::Direct => Cmd::new(helper),
+        Launch::Sudo => Cmd::new("sudo").c_locale().arg("-k").arg(helper),
+        Launch::SudoWithPassword(pw) => {
+            Cmd::new("sudo").c_locale().args(["-k", "-S", "-p", ""]).arg(helper).stdin_bytes(format!("{pw}\n"))
+        }
+    }
+    .args(args);
+    match io {
+        Io::Terminal => cmd.terminal(),
+        Io::Captured => cmd.same_group(),
+    }
+}
+
+/// sudo's own refusal of the password (its messages with `LC_ALL=C`), as opposed to the
+/// helper refusing the request. Matched by wording because sudo's exit code is the same
+/// for both (rulebook §4 exception, kept on purpose).
+fn sudo_refused(stderr: &str) -> bool {
+    ["incorrect password", "Sorry, try again", "no password was provided"].iter().any(|m| stderr.contains(m))
+}
+
 #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
@@ -640,40 +683,21 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     if tui && !is_root() && password.is_none() {
         crate::bail!("sudo needs the password; nothing was written");
     }
-    let mut cmd = if is_root() {
-        Command::new(helper)
-    } else {
-        let mut c = Command::new("sudo");
-        c.arg("-k");
-        if password.is_some() {
-            c.args(["-S", "-p", ""]);
-        }
-        c.arg(helper);
-        c
+    let launch = match (is_root(), password.as_deref()) {
+        (true, _) => Launch::Direct,
+        (false, Some(pw)) => Launch::SudoWithPassword(pw),
+        (false, None) => Launch::Sudo,
     };
-    cmd.args(args).stdout(Stdio::piped());
-    if tui {
-        cmd.stdin(if password.is_some() { Stdio::piped() } else { Stdio::null() }).stderr(Stdio::piped());
-    } else {
-        cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-    }
-    let mut child = cmd.spawn().ctx(format!("cannot run {}", helper.display()))?;
-    if let (Some(pw), Some(mut stdin)) = (password, child.stdin.take()) {
-        use std::io::Write;
-        let _ = stdin.write_all(pw.as_bytes());
-        let _ = stdin.write_all(b"\n");
-    }
-    let out = child.wait_with_output().ctx(format!("cannot run {}", helper.display()))?;
+    let out = helper_cmd(helper, args, launch, if tui { Io::Captured } else { Io::Terminal })
+        .output()
+        .map_err(|e| Error::new(format!("cannot run {}: {}", helper.display(), e.msg())))?;
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
     for l in stderr.lines().filter(|l| !l.trim().is_empty()) {
         crate::say!("{l}");
     }
     crate::log::dbg("helper", &format!("{} → {}", args.first().unwrap_or(&""), out.status));
     if !out.status.success() {
-        if stderr.contains("incorrect password")
-            || stderr.contains("Sorry, try again")
-            || stderr.contains("no password was provided")
-        {
+        if sudo_refused(&stderr) {
             crate::bail!("sudo did not accept the password; nothing was written");
         }
         crate::bail!(
@@ -688,6 +712,26 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sudo_runs_in_the_c_locale_and_its_refusals_are_told_apart() {
+        // Regression (E2): sudo's refusal was recognised only from its English messages, and
+        // sudo ran in the user's locale, so a non-English machine got the generic message.
+        let h = Path::new("/usr/lib/magvault/magvault-helper");
+        let tui =
+            format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::SudoWithPassword("pw"), Io::Captured));
+        let cli = format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::Sudo, Io::Terminal));
+        for c in [&tui, &cli] {
+            assert!(c.contains("program: \"sudo\"") && c.contains("c_locale: true"), "{c}");
+        }
+        assert!(tui.contains("\"-S\"") && !cli.contains("\"-S\""), "{tui}\n{cli}");
+        assert!(cli.contains("terminal: true"), "the CLI prompts on the terminal: {cli}");
+        let root = format!("{:?}", helper_cmd(h, &["usb-clean"], Launch::Direct, Io::Terminal));
+        assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
+        assert!(sudo_refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
+        assert!(sudo_refused("sudo: no password was provided\n"));
+        assert!(!sudo_refused("magvault-helper: drive holds mags pending server sync; Prepare is blocked\n"));
+    }
 
     fn bf(role: Role, mags: &[(&str, MagState)]) -> BackupFile {
         BackupFile {

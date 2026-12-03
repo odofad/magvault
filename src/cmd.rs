@@ -27,6 +27,7 @@ pub struct Cmd {
     envs: Vec<(OsString, OsString)>,
     c_locale: bool,
     own_group: bool,
+    terminal: bool,
     timeout: Option<Duration>,
     stdin: Option<Vec<u8>>,
 }
@@ -59,6 +60,7 @@ impl Cmd {
             args: Vec::new(),
             envs: Vec::new(),
             c_locale: false,
+            terminal: false,
             own_group: true,
             timeout: None,
             stdin: None,
@@ -92,6 +94,15 @@ impl Cmd {
 
     /// Stay in Magvault's process group (receive the terminal's signals).
     pub fn same_group(mut self) -> Cmd {
+        self.own_group = false;
+        self
+    }
+
+    /// Leave stdin and stderr on the terminal: the tool can prompt there (sudo's password)
+    /// and its messages show as they come. Stays in Magvault's process group, since a tool
+    /// that reads the terminal from another group is stopped.
+    pub fn terminal(mut self) -> Cmd {
+        self.terminal = true;
         self.own_group = false;
         self
     }
@@ -138,7 +149,12 @@ impl Cmd {
 
     fn command(&self) -> Command {
         let mut c = Command::new(&self.program);
-        c.args(&self.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        c.args(&self.args).stdout(Stdio::piped());
+        if self.terminal {
+            c.stdin(Stdio::inherit()).stderr(Stdio::inherit());
+        } else {
+            c.stdin(Stdio::piped()).stderr(Stdio::piped());
+        }
         for (k, v) in &self.envs {
             c.env(k, v);
         }
@@ -229,6 +245,12 @@ mod tests {
     fn c_locale_sets_lc_all() {
         let out = Cmd::new("env").c_locale().run().expect("env runs");
         assert!(out.lines().any(|l| l == "LC_ALL=C"), "{out}");
+    }
+
+    #[test]
+    fn terminal_mode_leaves_stderr_on_the_terminal() {
+        let o = Cmd::new("ls").c_locale().arg("/magvault-no-such-path").terminal().output().expect("ls runs");
+        assert!(!o.status.success() && o.stderr.is_empty(), "stderr went to the terminal, not into the output");
     }
 
     #[test]
