@@ -239,6 +239,22 @@ pub fn own_uid() -> Option<u32> {
     std::fs::metadata("/proc/self").map(|m| m.uid()).ok()
 }
 
+/// The one rule for "admin" (D5): the account serve runs as (PLAN.md "Producer key"). Only
+/// its encoder requests are applied, and only it is offered the Encoder in the server TUI.
+pub fn is_admin(uid: u32, serve_uid: Option<u32>) -> bool {
+    serve_uid == Some(uid)
+}
+
+/// The account serve runs as, seen from another process: the owner of serve's heartbeat
+/// file (serve rewrites it every two seconds), else of the database (serve is its writer).
+pub fn serve_uid(cfg: &Config) -> Option<u32> {
+    serve_uid_from(&results_dir(cfg).join(crate::gate::ALIVE_FILE), &cfg.paths.db_file())
+}
+
+fn serve_uid_from(heartbeat: &Path, db: &Path) -> Option<u32> {
+    std::fs::metadata(heartbeat).or_else(|_| std::fs::metadata(db)).map(|m| m.uid()).ok()
+}
+
 /// Unix account name of a uid (from /etc/passwd; "uid N" when not listed).
 pub fn user_name(uid: u32) -> String {
     std::fs::read_to_string("/etc/passwd")
@@ -278,7 +294,7 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
-            Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && Some(owner) != own_uid() => {
+            Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && !is_admin(owner, own_uid()) => {
                 // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
                 // kept only its first clause).
                 log.warn("encoder", &format!("{} by {by} refused: {}", r.action, crate::encoder::NOT_ADMIN));
@@ -923,6 +939,25 @@ crate::text_enum! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_admin_is_the_account_serve_runs_as() {
+        // Regression (D5): the server TUI offered the Encoder to any account that could write
+        // the database (root), while serve applies encoder requests from its own account only.
+        assert!(is_admin(1001, Some(1001)));
+        assert!(!is_admin(0, Some(1001)), "root is not the admin when serve runs as another account");
+        assert!(!is_admin(1001, None));
+        let dir = std::env::temp_dir().join(format!("magvault-d5-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (hb, db) = (dir.join("serve.alive"), dir.join("magvault.sqlite"));
+        assert_eq!(serve_uid_from(&hb, &db), None);
+        std::fs::write(&db, "").unwrap();
+        assert_eq!(serve_uid_from(&hb, &db), own_uid(), "the database owner without a heartbeat");
+        std::fs::write(&hb, "alive 1 2 idle\n").unwrap();
+        assert_eq!(serve_uid_from(&hb, &db), own_uid(), "the heartbeat's owner");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn project_action_names_match_the_action_list() {

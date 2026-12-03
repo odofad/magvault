@@ -156,7 +156,8 @@ pub struct Pending {
 pub struct App {
     pub screen: Screen,
     pub user: String,
-    /// Database not writable by this account (the producer): shown in the header.
+    /// Not the admin (the account serve runs as, `projects::is_admin`): the producer, or
+    /// any other account. The Project manager only; shown in the header.
     pub producer: bool,
     pub data: Data,
     pub sel: usize,
@@ -1290,16 +1291,11 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
 
 // ---- run ----------------------------------------------------------------------------------
 
-/// Is the database read-only for this account (the producer)?
-pub fn read_only(cfg: &Config) -> bool {
-    std::fs::OpenOptions::new().write(true).open(cfg.paths.db_file()).is_err()
-}
-
 pub fn run(cfg: &Config) -> Result<()> {
-    let user = projects::user_name(
-        std::fs::metadata("/proc/self").map(|m| std::os::unix::fs::MetadataExt::uid(&m)).unwrap_or(u32::MAX),
-    );
-    let mut app = App::new(&user, read_only(cfg));
+    let uid = projects::own_uid().unwrap_or(u32::MAX);
+    let user = projects::user_name(uid);
+    // Not the admin (the account serve runs as): the Project manager only, as the producer.
+    let mut app = App::new(&user, !projects::is_admin(uid, projects::serve_uid(cfg)));
     app.set_data(gather(cfg));
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
