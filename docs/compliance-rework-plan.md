@@ -3,6 +3,83 @@
 Date: 2026-12-03. Baseline: `main` at `3b11050` (Phase 2 Slice 4 closed after the `694404b`
 retest; rulebook revised). Feature development is paused until this plan is done.
 
+## Status
+
+**Wave 0 (safety net): done** on 2026-12-03, from `09d2c9f` to the commit that adds this
+note. Wave 1 has not started.
+
+| Step | Result | Commit |
+|---|---|---|
+| Baseline | tag `slice4-closed` on `09d2c9f`, kept locally (this session's git proxy refuses tag pushes) | — |
+| Formatting-only commit | `rustfmt.toml` (`max_width = 120`, `use_small_heuristics = "Max"`), whole tree formatted; `.git-blame-ignore-revs` | `05455ee` |
+| Behaviour recording | `tests/contract/run.sh` and reference copies in `tests/contract/golden/` (see below) | `26db562`, `df11cb2` |
+| Clippy | clean with `-D warnings` | `d601882` |
+| Compliance counter | `tests/compliance.sh` with 25 measures and `tests/compliance-baseline.txt` | `4851c73` |
+| Test entry point | `tests/run.sh fast` and `tests/run.sh full` | `4851c73` |
+| Inventories | `docs/tui-cli-parity.md` (Q7), `docs/formats.md` (Q2), `docs/rework-ignored-results.md` | `5ed4157` |
+
+**Clippy step.**
+- The 4 warnings are fixed without changing any output.
+- `too_many_lines` (over 100), `unwrap_used` (tests exempt) and `fn_params_excessive_bools`
+  are switched on in `Cargo.toml`.
+- The 42 functions that break them today carry
+  `#[expect(..., reason = "rework: wave 5, ...")]`. The one test function over the limit
+  carries the Q6 exemption instead.
+
+**MSRV.** `rust-version = "1.89"`, not 1.82: the code uses `File::lock` (stable in 1.89),
+and ratatui 0.30 itself needs 1.88. Clippy's `incompatible_msrv` lint checks it. The
+rulebook line is corrected.
+
+**Behaviour recording.**
+- One fixed scenario (about 40 s): server, serve, client over the local test gate, a folder
+  field set, Project manager, Job card, gate, and the encoder queue (paused).
+- It records:
+  - every command's stdout, stderr and exit code, and every command's help;
+  - the log wording;
+  - every text file Magvault writes;
+  - the schema and meta keys.
+- Generated IDs, times, paths, account and host are normalised.
+- Test doubles for rsync, ffprobe and ffmpeg make it the same on every machine. Three runs
+  in a row are identical. A one-word change to a log line, or one added `unwrap`, makes the
+  fast suite fail (both were tried).
+- The reference copies were made on the unformatted code. The formatting and clippy
+  commits leave them unchanged.
+- It has only been run as root here. User names are normalised, but a run as `magvault` on
+  elever should be done once to confirm.
+
+**Fast and full suite.**
+- `tests/run.sh fast` (about 1.5 min): rustfmt check, clippy `-D warnings`, unit tests,
+  Phase 0 e2e, behaviour recording, compliance ratchet.
+- `tests/run.sh full`: fast plus Phase 1 e2e as root.
+
+**Compliance baseline** (`tests/compliance.sh --explain` shows the rule behind each line).
+These counts replace the estimates in section 3 where the two differ, because the counter
+defines each measure exactly:
+
+| Measure | Count | Measure | Count |
+|---|---|---|---|
+| rework markers | 42 | ignored results (`let _ =`) | 100 (43 state writes) |
+| functions over 100 / 60 lines | 18 / 44 | ignored database writes | 19 |
+| files over 800 lines | 10 | `.unwrap()` | 33 |
+| state / kind / action literals | 114 / 20 / 56 | errors matched by text | 8 |
+| meta keys outside `db.rs` | 4 | prints in core code | 21 (gate 15) |
+| positional row reads | 148 | `Command::new` outside `cmd.rs` | 17 |
+| SQL in the TUI or CLI | 6 | `unsafe` / `extern "C"` outside `sys.rs`, `db.rs` | 8 / 6 |
+| hand-written transactions | 2 | globals | 11 |
+| dated comments | 14 | modules without `//!` / without unit tests | 1 / 14 |
+| fixed e2e sleeps | 13 | functions with a `bool` parameter | 34 |
+
+**Inventory results.**
+- **TUI vs CLI:** every write action has a CLI command. Six read views have none (G1–G6:
+  status on client and server, card details without ingesting, project details, encoder job
+  details, a mag's clip list). They become new commands in wave 5.
+- **File formats:** 6 have a version line; 19 need one in wave 6 (more than the "about 12"
+  estimated in Q2, because the client caches and the result files count too).
+- **Hardware-test bugs:** every bug fixed since Phase 2 slice 1 already has an e2e guard.
+  Wave 4 adds unit tests where the code allows them.
+
+---
+
 **Goal:** bring all code in line with `docs/coding-rulebook.md`, without changing anything a
 user, client or test can observe, except named defect fixes and the agreed format
 additions. This plan replaces the "Course of action" sections of

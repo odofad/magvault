@@ -93,4 +93,7 @@ All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Sof
 
 - [PLAN.md](PLAN.md) — locked behaviour and rules for every module.
 - [docs/coding-rulebook.md](docs/coding-rulebook.md) — coding standards for maintainable, readable Rust.
+- [docs/compliance-rework-plan.md](docs/compliance-rework-plan.md) — the rework to the rulebook (status at the top); `tests/run.sh fast|full` runs every check.
+- [docs/formats.md](docs/formats.md) — every file format Magvault writes.
+- [docs/tui-cli-parity.md](docs/tui-cli-parity.md) — every TUI action and its CLI command.
 - Phase notes and reports live under `docs/`.
