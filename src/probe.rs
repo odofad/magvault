@@ -218,7 +218,7 @@ pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
 }
 
 static FFPROBE_CONF: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-static FFPROBE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+static FFPROBE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
 /// `ffprobe: <path>` from magvault.conf (set once at config load, before any probe).
 pub fn configure_ffprobe(path: Option<&str>) {
@@ -234,26 +234,47 @@ fn runs(p: &Path) -> bool {
 /// Where ffprobe is: `ffprobe` on PATH, else the `ffprobe:` path from magvault.conf, else
 /// the usual install places (non-interactive sessions often have a short PATH).
 pub fn ffprobe_path() -> Option<PathBuf> {
-    found_once(&FFPROBE, || {
-        let on_path = std::env::var_os("PATH")
-            .map(|p| std::env::split_paths(&p).map(|d| d.join("ffprobe")).collect::<Vec<_>>())
-            .unwrap_or_default();
-        let mut tries: Vec<PathBuf> = on_path.into_iter().filter(|p| p.is_file()).collect();
-        tries.extend(FFPROBE_CONF.get().cloned());
-        tries.extend(["/usr/bin/ffprobe", "/usr/local/bin/ffprobe", "/snap/bin/ffprobe"].map(PathBuf::from));
-        tries.into_iter().find(|p| runs(p))
+    cached_tool(&FFPROBE, || {
+        search_tool(
+            "ffprobe",
+            std::env::var_os("PATH"),
+            FFPROBE_CONF.get(),
+            &["/usr/bin", "/usr/local/bin", "/snap/bin"],
+        )
     })
 }
 
-/// The cached path of a tool, searching with `search` until it is found. Only a found path
-/// is cached: a tool installed while serve runs is picked up at the next look (D1; the docs
-/// and the WARN say jobs wait "until it is installed").
-pub fn found_once(cell: &std::sync::OnceLock<PathBuf>, search: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
-    if let Some(p) = cell.get() {
+/// Where tool `name` is: in the `path_var` folders (PATH), else at `conf` (the config's
+/// path), else in the usual install `places`; the first that runs `-version`.
+pub fn search_tool(
+    name: &str,
+    path_var: Option<std::ffi::OsString>,
+    conf: Option<&PathBuf>,
+    places: &[&str],
+) -> Option<PathBuf> {
+    let mut tries: Vec<PathBuf> = path_var
+        .map(|p| std::env::split_paths(&p).map(|d| d.join(name)).filter(|p| p.is_file()).collect())
+        .unwrap_or_default();
+    tries.extend(conf.cloned());
+    tries.extend(places.iter().map(|d| Path::new(d).join(name)));
+    tries.into_iter().find(|p| runs(p))
+}
+
+/// The cached path of a tool. Only a found path is cached, and it is checked on every look:
+/// a tool installed while serve runs is picked up (D1), and one removed while serve runs is
+/// searched for again instead of being run from a path that is gone (Wave 2 retest: a job
+/// failed with "cannot run /usr/bin/ffmpeg" instead of waiting).
+pub fn cached_tool(
+    cell: &std::sync::Mutex<Option<PathBuf>>,
+    search: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    // A panic while the lock was held leaves at worst a stale path, which is checked below.
+    let mut cached = cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(p) = cached.as_ref().filter(|p| p.is_file()) {
         return Some(p.clone());
     }
-    let found = search()?;
-    Some(cell.get_or_init(|| found).clone())
+    *cached = search();
+    cached.clone()
 }
 
 pub fn ffprobe_available() -> bool {
@@ -465,16 +486,34 @@ mod tests {
     #[test]
     fn a_missing_tool_is_looked_up_again_and_a_found_one_is_cached() {
         // Regression (D1): "not found" was cached for the life of the process.
-        let cell = std::sync::OnceLock::new();
-        assert_eq!(found_once(&cell, || None), None);
+        let cell = std::sync::Mutex::new(None);
+        assert_eq!(cached_tool(&cell, || None), None);
+        assert_eq!(cached_tool(&cell, || Some(PathBuf::from("/bin/sh"))), Some(PathBuf::from("/bin/sh")));
         assert_eq!(
-            found_once(&cell, || Some(PathBuf::from("/usr/bin/ffmpeg"))),
-            Some(PathBuf::from("/usr/bin/ffmpeg"))
+            cached_tool(&cell, || panic!("a found tool that is still there is not searched for again")),
+            Some(PathBuf::from("/bin/sh"))
         );
-        assert_eq!(
-            found_once(&cell, || panic!("a found tool is not searched for again")),
-            Some(PathBuf::from("/usr/bin/ffmpeg"))
-        );
+    }
+
+    #[test]
+    fn a_tool_removed_after_it_was_found_is_searched_for_again() {
+        // Regression (Wave 2 hardware retest): serve kept the ffmpeg path it found at start;
+        // once ffmpeg was renamed, the next job failed with "cannot run /usr/bin/ffmpeg" instead
+        // of staying queued. The worker looks up ffmpeg before each job, as here.
+        let dir = std::env::temp_dir().join(format!("magvault-tool-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tool = dir.join("ffmpeg");
+        // A stand-in that runs `-version` (a link: no file open for writing while tests fork).
+        std::os::unix::fs::symlink("/bin/true", &tool).unwrap();
+        let cell = std::sync::Mutex::new(None);
+        let look = || cached_tool(&cell, || search_tool("ffmpeg", Some(dir.clone().into()), None, &[]));
+        assert_eq!(look(), Some(tool.clone()), "found at serve start");
+        std::fs::rename(&tool, dir.join("ffmpeg.off")).unwrap();
+        assert_eq!(look(), None, "renamed before the next job: missing, so the job stays queued");
+        std::fs::rename(dir.join("ffmpeg.off"), &tool).unwrap();
+        assert_eq!(look(), Some(tool), "restored: found again without a restart");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

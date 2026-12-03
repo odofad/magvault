@@ -62,7 +62,7 @@ pub const DEFAULT_DEVICE: &str = "/dev/dri/renderD128";
 // ---- ffmpeg ---------------------------------------------------------------------------------
 
 static FFMPEG_CONF: OnceLock<PathBuf> = OnceLock::new();
-static FFMPEG: OnceLock<PathBuf> = OnceLock::new();
+static FFMPEG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
 /// `ffmpeg: <path>` from magvault.conf (set once at config load).
 pub fn configure_ffmpeg(path: Option<&str>) {
@@ -72,17 +72,15 @@ pub fn configure_ffmpeg(path: Option<&str>) {
 }
 
 /// Where ffmpeg is: on PATH, else the `ffmpeg:` path, else the usual places (as ffprobe).
-/// Looked up again while not found (D1).
+/// Looked up again while not found (D1), and checked before each job (it may be removed).
 pub fn ffmpeg_path() -> Option<PathBuf> {
-    crate::probe::found_once(&FFMPEG, || {
-        let mut tries: Vec<PathBuf> = std::env::var_os("PATH")
-            .map(|p| std::env::split_paths(&p).map(|d| d.join("ffmpeg")).filter(|p| p.is_file()).collect())
-            .unwrap_or_default();
-        tries.extend(FFMPEG_CONF.get().cloned());
-        tries.extend(["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/snap/bin/ffmpeg"].map(PathBuf::from));
-        tries
-            .into_iter()
-            .find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
+    crate::probe::cached_tool(&FFMPEG, || {
+        crate::probe::search_tool(
+            "ffmpeg",
+            std::env::var_os("PATH"),
+            FFMPEG_CONF.get(),
+            &["/usr/bin", "/usr/local/bin", "/snap/bin"],
+        )
     })
 }
 
@@ -409,6 +407,8 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             );
             live_at = Some(Instant::now());
         }
+        // Looked up before every job: a missing ffmpeg keeps the queue waiting (one WARN each
+        // time it goes missing) instead of failing the next job.
         let Some(ffmpeg) = ffmpeg_found else {
             if !said_missing {
                 log.warn("encoder", FFMPEG_MISSING);
@@ -417,6 +417,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             sleep_unless(&stop, Duration::from_secs(10));
             continue;
         };
+        said_missing = false;
         if paused(&db) {
             sleep_unless(&stop, Duration::from_secs(1));
             continue;
