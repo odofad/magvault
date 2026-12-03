@@ -34,6 +34,23 @@ pub fn set_member_label(l: &str) -> Option<(&str, &str)> {
     (matches!(suffix, "M" | "S") && valid_set_label(set)).then_some((set, suffix))
 }
 
+/// Could this file-system label belong to a field-set drive? Any `<SET>_M` / `<SET>_S` whose
+/// set part is upper-case letters, digits and `-` (at most 12), *without* the stricter
+/// rule that a set label starts with a letter or digit. This is the safety check before a
+/// format: it refuses rather than risk a drive that looks like a set drive (Wave 1
+/// hardware retest: `-W1TEST_M` must still be refused). Labels Magvault writes are checked
+/// with [`set_member_label`] / [`valid_fs_label`].
+pub fn looks_like_set_drive_label(l: &str) -> bool {
+    match l.rsplit_once('_') {
+        Some((set, "M" | "S")) => {
+            !set.is_empty()
+                && set.len() <= 12
+                && set.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
+        }
+        _ => false,
+    }
+}
+
 /// A file-system label the helper may write: upper-case letters, digits, `-` and `_`,
 /// starting with a letter or digit, at most 16 characters (ext4).
 pub fn valid_fs_label(l: &str) -> bool {
@@ -149,6 +166,20 @@ mod tests {
         for l in ["A", "FIELD-A", "ABCDEFGHIJKL"] {
             assert!(valid_fs_label(&format!("{l}_M")) && valid_fs_label(&format!("{l}_S")), "{l}");
         }
+    }
+
+    #[test]
+    fn the_format_guard_treats_any_set_like_label_as_a_set_drive() {
+        // Regression (Wave 1 hardware retest of 1164b02): the guard must stay as broad as
+        // before Wave 1, although Magvault never writes such a label.
+        for l in ["W1TEST_M", "-W1TEST_M", "FIELD-A_S", "--_S"] {
+            assert!(looks_like_set_drive_label(l), "{l}");
+        }
+        for l in ["W1TEST", "W1TEST_X", "_M", "w1test_M", "ABCDEFGHIJKLM_M"] {
+            assert!(!looks_like_set_drive_label(l), "{l}");
+        }
+        // Every label Magvault writes for a set drive is caught by the guard too.
+        assert!(set_member_label("FIELD-A_M").is_some() && looks_like_set_drive_label("FIELD-A_M"));
     }
 
     #[test]

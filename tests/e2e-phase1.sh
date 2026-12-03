@@ -1093,6 +1093,16 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   pass "a master without its slave is 'master only · slave not prepared', not 'master + slave'"
   expect_fail "smaller slave refused" "smaller slave is refused" mc usb prepare-slave --device "$L48" --yes
   [ ! -e $MEDIA/FIELD-L_S ] || fail "something was prepared on the smaller slave"
+  # The helper never formats an unmounted ext4 drive whose label looks like a set drive,
+  # even one Magvault itself would not accept as a set label, and even when udev has not
+  # recorded the label (Wave 1 hardware retest of 1164b02).
+  for lab in W1TEST_M -W1TEST_M FIELD-A_S; do
+    mkfs.ext4 -q -F -L "$lab" "$L48" || fail "mkfs $lab"
+    expect_fail "unmounted set-like drive $lab not formatted" "field set drive ($lab) that is not mounted" \
+      "$HELPER" usb-format "$L48" FIELD-X_M 8192
+    [ "$(blkid -p -o value -s LABEL "$L48")" = "$lab" ] || fail "drive $lab was changed"
+  done
+  wipefs -q -a "$L48"
   mc usb prepare-slave --device "$L96" --yes > "$W/p2.out" 2>&1 || { cat "$W/p2.out"; fail "prepare slave"; }
   grep -q "Will use 67.1 MB to match master. Rest unused." "$W/p2.out" || { cat "$W/p2.out"; fail "limit message"; }
   MS=$MEDIA/FIELD-L_S
