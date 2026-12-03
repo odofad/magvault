@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Count coding-rulebook breaches that can be counted (docs/coding-rulebook.md,
+docs/compliance-rework-plan.md section 3).
+
+Usage:
+  measure.py                 one "<measure> <count>" line per measure
+  measure.py --list <measure> the places behind one count (file:line: text)
+  measure.py --explain        what each measure counts and which rule it belongs to
+
+Production code only, unless a measure says otherwise: a Rust file is cut at its
+`#[cfg(test)]` module (clippy keeps test modules last), and `tests.rs` files are skipped.
+Comments are removed before matching, so a rule quoted in a comment does not count.
+"""
+import os
+import re
+import sys
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def rust_files():
+    out = []
+    for root, dirs, files in os.walk(os.path.join(REPO, "src")):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith(".rs"):
+                out.append(os.path.relpath(os.path.join(root, f), REPO))
+    out.append("build.rs")
+    return out
+
+
+def strip_comments(text):
+    """Blank out // and /* */ comments, keep strings and line numbers."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in text[i:j]))
+            i = j
+        elif c == "r" and re.match(r'r#*"', text[i:i + 10]) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+            hashes = re.match(r'r(#*)"', text[i:]).group(1)
+            end = text.find('"' + hashes, i + len(hashes) + 2)
+            end = n if end < 0 else end + 1 + len(hashes)
+            out.append(text[i:end])
+            i = end
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif c == "'" and re.match(r"'(\\.|[^\\'])'", text[i:i + 4]):
+            m = re.match(r"'(\\.|[^\\'])'", text[i:i + 4])
+            out.append(m.group(0))
+            i += len(m.group(0))
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+_cache = {}
+
+
+def production(path):
+    """(lines of production code with comments removed, raw lines) for a Rust file."""
+    if path in _cache:
+        return _cache[path]
+    with open(os.path.join(REPO, path), encoding="utf-8") as f:
+        raw = f.read()
+    if os.path.basename(path) == "tests.rs":
+        code = ""
+    else:
+        # An inline test module (`#[cfg(test)] mod tests { … }`), not `mod tests;`.
+        m = re.search(r"(?m)^\s*#\[cfg\(test\)\]\s*\n\s*(pub\s+)?mod\s+\w+\s*\{", raw)
+        code = raw[: m.start()] if m else raw
+    stripped = strip_comments(code).split("\n")
+    _cache[path] = (stripped, raw.split("\n"))
+    return _cache[path]
+
+
+def blank_strings(line):
+    return re.sub(r'"(\\.|[^"\\])*"', '""', line)
+
+
+def grep(rx, files=None, exclude=(), in_strings=False):
+    """Matches in production code. Keywords (in_strings=False) are not looked for inside
+    string literals; literal measures (in_strings=True) look only at what is written."""
+    rx = re.compile(rx)
+    hits = []
+    for p in files or rust_files():
+        if p in exclude or any(p.startswith(e) for e in exclude):
+            continue
+        code, raw = production(p)
+        for i, line in enumerate(code):
+            if not in_strings:
+                line = blank_strings(line)
+            for _ in rx.finditer(line):
+                hits.append(f"{p}:{i + 1}: {raw[i].strip()}")
+    return hits
+
+
+def grep_raw(rx, files):
+    rx = re.compile(rx)
+    hits = []
+    for p in files:
+        with open(os.path.join(REPO, p), encoding="utf-8") as f:
+            for i, line in enumerate(f, 1):
+                if rx.search(line):
+                    hits.append(f"{p}:{i}: {line.strip()}")
+    return hits
+
+
+FN = re.compile(r"^(\s*)(pub(\([^)]*\))?\s+)?(const\s+)?(unsafe\s+)?(extern\s+\"C\"\s+)?fn\s+(\w+)")
+
+
+def functions():
+    """(path, start line, length in lines, name) of every production function."""
+    out = []
+    for p in rust_files():
+        code, _ = production(p)
+        i = 0
+        while i < len(code):
+            m = FN.match(code[i])
+            if not m or code[i].rstrip().endswith(";"):
+                i += 1
+                continue
+            depth, seen, j = 0, False, i
+            while j < len(code):
+                depth += code[j].count("{") - code[j].count("}")
+                seen = seen or "{" in code[j]
+                if seen and depth <= 0:
+                    break
+                j += 1
+            out.append((p, i + 1, j - i + 1, m.group(7)))
+            i = i + 1  # nested functions are measured too
+    return out
+
+
+def long_functions(limit):
+    return [f"{p}:{line}: fn {name} ({n} lines)" for p, line, n, name in functions() if n > limit]
+
+
+def long_files():
+    files = [p for p in rust_files()]
+    for root, _, fs in os.walk(os.path.join(REPO, "tests")):
+        if "golden" in root:
+            continue
+        files += [os.path.relpath(os.path.join(root, f), REPO) for f in fs if f.endswith((".sh", ".py", ".rs"))]
+    hits = []
+    for p in sorted(files):
+        with open(os.path.join(REPO, p), encoding="utf-8") as f:
+            n = sum(1 for _ in f)
+        if n > 800:
+            hits.append(f"{p}: {n} lines")
+    return hits
+
+
+def no_module_doc():
+    hits = []
+    for p in rust_files():
+        if os.path.basename(p) in ("tests.rs",) or p == "build.rs":
+            continue
+        with open(os.path.join(REPO, p), encoding="utf-8") as f:
+            head = f.read(4)
+        if not head.startswith("//!"):
+            hits.append(f"{p}: no //! module doc")
+    return hits
+
+
+def no_unit_tests():
+    """Production modules over 100 lines with no #[test] of their own."""
+    hits = []
+    for p in rust_files():
+        if os.path.basename(p) == "tests.rs" or p == "build.rs":
+            continue
+        with open(os.path.join(REPO, p), encoding="utf-8") as f:
+            raw = f.read()
+        if raw.count("\n") > 100 and "#[test]" not in raw:
+            hits.append(f"{p}: {raw.count(chr(10))} lines, no unit test")
+    return hits
+
+
+def e2e_sleeps():
+    files = sorted(os.path.relpath(os.path.join(REPO, "tests", f), REPO) for f in os.listdir(os.path.join(REPO, "tests")) if f.startswith("e2e") and f.endswith(".sh"))
+    return grep_raw(r"^\s*sleep [0-9.]+", files)
+
+
+CORE_PRINT_OK = ("src/main.rs", "src/help.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
+
+MEASURES = {
+    # name: (rule, explanation, function returning the list of places)
+    "rework_markers": ("§1", "#[expect] markers left for the rework (`rework: wave N`)",
+                       lambda: grep_raw(r"rework: wave \d", rust_files())),
+    "functions_over_100_lines": ("§18", "production functions longer than 100 lines (brace to brace)",
+                                 lambda: long_functions(100)),
+    "functions_over_60_lines": ("§18", "production functions longer than 60 lines (aim)",
+                                lambda: long_functions(60)),
+    "files_over_800_lines": ("§18", "source, test and script files over 800 lines", long_files),
+    "state_literals": ("§14", "job / clip / proxy states as string literals",
+                       lambda: grep(r"""['"](queued|running|done|failed|cancelled|pending|ready)['"]""", in_strings=True)),
+    "kind_literals": ("§14", "project kinds as string literals", lambda: grep(r"""['"](real|temp)['"]""", in_strings=True)),
+    "action_literals": ("§14", "request actions as string literals",
+                        lambda: grep(r'"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),
+    "meta_key_literals": ("§14", "meta keys spelled outside src/db.rs",
+                          lambda: grep(r"""['"](schema_version|encoder_paused|encoder_backend|encoder_ffmpeg|encoder_settings)['"]""",
+                                       exclude=("src/db.rs",), in_strings=True)),
+    "positional_row_reads": ("§15", "database rows read by column position (`r[0].s()`)",
+                             lambda: grep(r"\b\w+\[\d+\]\.(s|int|text)\(\)")),
+    "sql_in_tui_or_cli": ("§15", "SQL in the TUI or the CLI",
+                          lambda: grep(r'"\s*(SELECT|INSERT|UPDATE|DELETE)\b', exclude=tuple(p for p in rust_files() if not (p.startswith("src/tui/") or p == "src/main.rs" or p.startswith("src/cli/"))), in_strings=True)),
+    "hand_written_transactions": ("§15", "transactions opened by hand outside src/db.rs (`.begin()`)",
+                                  lambda: grep(r"\.begin\(\)", exclude=("src/db.rs",))),
+    "ignored_results": ("§15/§4", "`let _ =` in production code", lambda: grep(r"\blet _ =")),
+    "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
+    "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
+    "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",
+                               lambda: grep(r"\.0\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
+    "prints_in_core": ("§9", "println!/print!/eprintln!/eprint! outside the CLI, help and output modules",
+                       lambda: grep(r"\b(e?println|e?print)!\(", exclude=CORE_PRINT_OK)),
+    "commands_outside_cmd": ("§10", "external programs started outside src/cmd.rs (`Command::new`)",
+                             lambda: grep(r"\bCommand::new\(", exclude=("src/cmd.rs",))),
+    "unsafe_outside_sys_db": ("§10", "`unsafe` outside src/sys.rs and src/db.rs",
+                              lambda: grep(r"\bunsafe\b", exclude=("src/sys.rs", "src/db.rs"))),
+    "extern_c_outside_sys_db": ("§10", "libc declarations outside src/sys.rs and src/db.rs",
+                                lambda: grep(r'extern "C" \{', exclude=("src/sys.rs", "src/db.rs"), in_strings=True)),
+    "global_statics": ("§19", "`static` items (allowed: output sink, log, tool paths, signal flag)",
+                       lambda: grep(r"^\s*(pub(\([^)]*\))?\s+)?static\s")),
+    "dated_comments": ("§6", "comments citing a hardware-test date",
+                       lambda: grep_raw(r"(?i)hardware[- ]test(ed)? (of `[0-9a-f]+` )?\(?20\d\d", rust_files())),
+    "modules_without_doc": ("§6", "Rust modules without a //! module doc", no_module_doc),
+    "modules_without_unit_tests": ("§7", "production modules over 100 lines with no #[test]", no_unit_tests),
+    "e2e_fixed_sleeps": ("§7", "fixed `sleep` lines in the e2e scripts (poll instead)", e2e_sleeps),
+    "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)",
+                        lambda: grep(r"\bfn \w+(<[^>]*>)?\([^)]*:\s*bool\b")),
+}
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--list"]:
+        name = args[1]
+        for hit in MEASURES[name][2]():
+            print(hit)
+        return
+    if args[:1] == ["--explain"]:
+        for name, (rule, text, _) in MEASURES.items():
+            print(f"{name:28} {rule:7} {text}")
+        return
+    for name, (_, _, fn) in MEASURES.items():
+        print(f"{name} {len(fn())}")
+
+
+if __name__ == "__main__":
+    main()

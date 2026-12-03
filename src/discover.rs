@@ -498,7 +498,7 @@ mod tests {
     /// same folders, file names and metadata strings (tiny files), with the shipped
     /// profiles. Checks layout label, camera guess, model hint, sidecar pairing, and that nothing is dropped.
     #[test]
-    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
+    #[allow(clippy::too_many_lines, reason = "rulebook Q6: test functions are exempt from the length limits")]
     fn reference_cards() {
         let base = std::env::temp_dir().join(format!("mv-refcards-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);

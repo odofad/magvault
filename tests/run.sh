@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The test entry point (rulebook §7, docs/compliance-rework-plan.md Q3).
+#
+#   tests/run.sh fast   per commit (~2 min): rustfmt check, clippy -D warnings, unit tests,
+#                       Phase 0 e2e, the behaviour recording (output, exit codes, log
+#                       wording, file formats) and the compliance ratchet
+#   tests/run.sh full   before every push and at the end of each wave: fast + Phase 1 e2e
+#                       (run as root to include the loop-device field-set sections)
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+mode="${1:-fast}"
+case "$mode" in fast|full) ;; *) echo "usage: tests/run.sh [fast|full]" >&2; exit 2 ;; esac
+step() { printf '\n==== %s\n' "$*"; }
+t0=$(date +%s)
+step "rustfmt";     cargo fmt --check
+step "clippy";      cargo clippy --offline --all-targets --quiet -- -D warnings
+step "unit tests";  out=$(cargo test --offline --quiet 2>&1) || { echo "$out"; exit 1; }
+                    grep "^test result" <<<"$out"
+step "Phase 0 e2e"; bash tests/e2e.sh | tail -1
+step "behaviour recording"; bash tests/contract/run.sh
+step "compliance";  bash tests/compliance.sh
+if [ "$mode" = full ]; then
+  [ "$(id -u)" = 0 ] || echo "NOTE: not root: the Phase 1 e2e skips its loop-device sections"
+  step "Phase 1 e2e"; bash tests/e2e-phase1.sh | tail -1
+fi
+printf '\nALL %s CHECKS PASSED in %s s\n' "$(tr a-z A-Z <<<"$mode")" "$(( $(date +%s) - t0 ))"
