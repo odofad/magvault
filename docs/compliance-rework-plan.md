@@ -5,9 +5,17 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
-**Wave 1 (foundations): done** on 2026-12-03, `d7aaa3b` to `0c6cd48`. Wave 2 has not
-started. **A hardware retest is due before wave 2 ends:** item 8 changed the root helper,
-and item 3 changed how serve, the gate and ingest make libc calls.
+**Wave 2 (defects): started** on 2026-12-03. Scope: the eight planned defects (D3, D1, E1,
+E2, E3, D4, D5, D6, in that order) and all ten optional items A–J listed in the Wave 2
+section; H and I are investigated and reported before any fix.
+
+**Wave 1 (foundations): done** on 2026-12-03, `d7aaa3b` to `0c6cd48`, with two follow-ups
+to the helper's format guard found by the hardware retests:
+- `ade3657`: the guard is broad again (any set-like label, as before wave 1);
+- `eb51722`: the guard judges an unmounted drive by `blkid -p` alone, never udev's records.
+
+Hardware retests: `46332e0` (at `1164b02`), `8732b22` (at `ade3657`, failed on a stale
+udev label) and `28be0fb` (at `eb51722`, passed). Tag `rework-w1` is on `eb51722` (local).
 
 | Item | Result | Commit |
 |---|---|---|
@@ -288,10 +296,23 @@ Effort: 2–3 sessions. No hardware retest; the contract check and the suite cov
 | D6 | serve's start-up line from `backend_line`, reason on the same line |
 | E4, D2 | Waves 3 and 6 (they depend on row types and the request format) |
 
-Also in this wave: the small Slice 4 report items, each as a separate commit only if you
-agree:
-- finished jobs show the profile that actually ran;
-- a readable hint for VAAPI device errors.
+Also in this wave: the small Slice 4 report items, each as a separate commit (agreed
+2026-12-03):
+- A. finished jobs show the profile that actually ran;
+- B. a readable hint for VAAPI device errors.
+
+Added after the wave 1 retests (agreed 2026-12-03), one commit each with a regression test:
+- C. an e2e test of `serve --once` committing a queued upload, and a doc note on when
+  `--once` can see one;
+- D. `usb status` prints "not valid" once for an unprepared drive;
+- E. client-side Clean and Prepare refusals are written to the client log;
+- F. no empty `.incoming/` left on set drives after ingest and Clean;
+- G. the client's encoder message on stderr uses the current wording;
+- J. the Prepare drive picker reads labels with `blkid -p`, as the helper does.
+
+Investigated and reported first, fixed only after review:
+- H. raw lines (df-like output, `…img: OK`) in the client's "Recent activity";
+- I. a 25 fps card reported as "mixed (project requires 25 fps)".
 
 Effort: 1–2 sessions. **Hardware retest** (serve, encoder, helper callers, sudo).
 
