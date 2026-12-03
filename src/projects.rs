@@ -496,11 +496,7 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
     let mut n = 0;
     let mut profile: Option<String> = None;
     for (id, folder) in mags {
-        let has = db.query_one(
-            "SELECT COUNT(*) FROM encoder_jobs WHERE mag_id = ?1 AND type = '320p'",
-            &[id.as_str().into()],
-        )?;
-        if has.and_then(|r| r[0].int()).unwrap_or(0) > 0 {
+        if crate::encoder::queue::has_job(db, id, crate::encoder::queue::JobType::P320)? {
             continue;
         }
         let clips: Vec<String> = db
@@ -518,7 +514,15 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
             "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE mag_id = ?1",
             &[id.as_str().into(), now.into()],
         )?;
-        crate::ingest::insert_proxy_job(db, id, folder, profile.as_deref().unwrap_or_default(), by, now, &clips)?;
+        crate::encoder::queue::create_proxy_job(
+            db,
+            id,
+            folder,
+            profile.as_deref().unwrap_or_default(),
+            by,
+            now,
+            &clips,
+        )?;
         n += 1;
     }
     Ok(n)

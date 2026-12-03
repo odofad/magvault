@@ -361,6 +361,35 @@ pub fn create(db: &Db, j: &NewJob) -> Result<String> {
     Ok(id)
 }
 
+/// Queue the 320p proxy job of a mag (ingest, a serve commit, the Project manager assigning a
+/// temp's mags). The caller is inside a transaction. Returns the job's id.
+///
+/// # Errors
+/// A database error.
+pub fn create_proxy_job(
+    db: &Db,
+    mag_id: &str,
+    folder: &str,
+    profile: &str,
+    requested_by: &str,
+    now: &str,
+    clip_ids: &[String],
+) -> Result<String> {
+    create(
+        db,
+        &NewJob {
+            kind: JobType::P320,
+            mag_id,
+            profile,
+            priority: 0,
+            output_root: format!("proxies/db/{folder}"),
+            requested_by,
+            now,
+            clip_ids,
+        },
+    )
+}
+
 // ---- the worker -------------------------------------------------------------------------------
 
 /// Jobs and clips left running by a stopped serve go back to the queue (done clips stay

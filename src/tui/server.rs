@@ -743,10 +743,7 @@ pub fn gather(cfg: &Config) -> Data {
             temps: d.projects.iter().filter(|p| p.open && p.kind == Kind::Temp).count(),
             temp_mags: d.projects.iter().filter(|p| p.open && p.kind == Kind::Temp).map(|p| p.mags).sum(),
             closed: d.projects.iter().filter(|p| !p.open).count(),
-            queued_jobs: db
-                .query_one("SELECT COUNT(*) FROM encoder_jobs WHERE status = 'queued'", &[])?
-                .and_then(|r| r[0].int())
-                .unwrap_or(0),
+            queued_jobs: crate::encoder::queue::count_queued(&db)?,
         };
         Ok(())
     })();

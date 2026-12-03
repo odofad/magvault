@@ -794,41 +794,6 @@ pub fn write_cards(
     Ok(())
 }
 
-/// A queued 320p job for a mag and its clip list (schema: `encoder_job_clips`, one row per
-/// clip). The caller is inside a transaction.
-pub fn insert_proxy_job(
-    db: &Db,
-    mag_id: &str,
-    folder: &str,
-    profile: &str,
-    requested_by: &str,
-    now_iso: &str,
-    clip_ids: &[String],
-) -> Result<()> {
-    let job_id = util::uuid_v4()?;
-    db.execute(
-        "INSERT INTO encoder_jobs(id, type, mag_id, profile_id, priority, status, clips_total, output_root,
-                                  requested_by, created_at)
-         VALUES (?1, '320p', ?2, ?3, 0, 'queued', ?4, ?5, ?6, ?7)",
-        &[
-            job_id.as_str().into(),
-            mag_id.into(),
-            profile.into(),
-            (clip_ids.len() as i64).into(),
-            format!("proxies/db/{folder}").into(),
-            requested_by.into(),
-            now_iso.into(),
-        ],
-    )?;
-    for clip_id in clip_ids {
-        db.execute(
-            "INSERT INTO encoder_job_clips(job_id, clip_id, status) VALUES (?1, ?2, 'queued')",
-            &[job_id.as_str().into(), clip_id.as_str().into()],
-        )?;
-    }
-    Ok(())
-}
-
 /// One database transaction for a new mag: project (if new: a temp project), mag, clips,
 /// files, and a queued 320p job when the project is real (PLAN.md "Phase 2 decisions": temp
 /// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
@@ -947,7 +912,15 @@ pub fn commit_db(
             )?;
         }
         if queue_proxy {
-            insert_proxy_job(db, &rec.mag_uuid, &rec.folder, proxy_profile, &rec.ingested_by, now_iso, &clip_ids)?;
+            crate::encoder::queue::create_proxy_job(
+                db,
+                &rec.mag_uuid,
+                &rec.folder,
+                proxy_profile,
+                &rec.ingested_by,
+                now_iso,
+                &clip_ids,
+            )?;
         }
         // Publish the folder, then commit. If the commit fails, take the folder back out.
         crate::log::dbg(

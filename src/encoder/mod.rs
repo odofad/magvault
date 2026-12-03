@@ -965,15 +965,16 @@ mod tests {
         let log = Log::new(&dir.join("logs"));
         logged(&log, "job 1a2b3c4d done", queue::mark_done(&db, "1a2b3c4d", 1, "t"));
         assert!(!dir.join("logs").exists(), "a write that works logs nothing");
-        db.exec("ALTER TABLE encoder_jobs RENAME TO encoder_jobz;").unwrap();
-        logged(&log, "job 1a2b3c4d done", queue::mark_done(&db, "1a2b3c4d", 1, "t"));
+        // A database without the schema: the write fails.
+        let bare = Db::open(&dir.join("bare.sqlite")).unwrap();
+        logged(&log, "job 1a2b3c4d done", queue::mark_done(&bare, "1a2b3c4d", 1, "t"));
         let text: String = std::fs::read_dir(dir.join("logs"))
             .unwrap()
             .flatten()
             .map(|e| std::fs::read_to_string(e.path()).unwrap())
             .collect();
         assert!(text.contains("  ERROR  encoder   could not record job 1a2b3c4d done: "), "{text}");
-        assert!(text.contains("no such table: encoder_jobs"), "the database's own reason is kept: {text}");
+        assert!(text.contains("no such table"), "the database's own reason is kept: {text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

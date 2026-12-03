@@ -4,12 +4,12 @@ rework_markers 42
 functions_over_100_lines 18
 functions_over_60_lines 44
 files_over_800_lines 10
-state_literals 67
+state_literals 64
 kind_literals 20
 action_literals 56
 meta_key_literals 0
-positional_row_reads 110
-sql_in_tui_or_cli 6
+positional_row_reads 108
+sql_in_tui_or_cli 5
 hand_written_transactions 1
 ignored_results 78
 ignored_db_writes 1
