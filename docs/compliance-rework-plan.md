@@ -5,8 +5,50 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
-**Wave 0 (safety net): done** on 2026-12-03, from `09d2c9f` to the commit that adds this
-note. Wave 1 has not started.
+**Wave 1 (foundations): done** on 2026-12-03, `a9c5ae5` to `d4c1d2b`. Wave 2 has not
+started. **A hardware retest is due before wave 2 ends:** item 8 changed the root helper,
+and item 3 changed how serve, the gate and ingest make libc calls.
+
+| Item | Result | Commit |
+|---|---|---|
+| 1. `lib.rs` | Every module is declared in `src/lib.rs` (public, for `tests/`). `main.rs` (5 lines) calls `magvault::cli::main()`; the old `main.rs` code is `src/cli.rs`, unchanged (wave 5 splits it) | `a9c5ae5` |
+| 2. `ErrorKind` | `Error` has a kind (11 kinds) and a message. Every existing site is `Error::new` (kind `Other`) with `.msg()` / `.into_msg()`; io errors are `Io` | `b9a9890` |
+| 3. `sys.rs` | Every libc call is behind a safe wrapper. `unsafe` outside `sys.rs` / `db/` went from 8 to 1, and `extern "C"` blocks from 6 to 1 (the 1 left is the helper's `geteuid`) | `7e8640e` |
+| 4. `cmd.rs` | `Cmd`: no shell, `LC_ALL=C` on request, own process group, timeout, stdin, stderr in the error (`ToolMissing` / `ToolFailed`); not used yet | `7ebf9d6` |
+| 5. db helpers | See below | `19e8a43` |
+| 6. Typed vocabulary | `text_enum!` and the state, type, status and action enums, tied by tests to the schema's `CHECK` lists and to the action lists; the project kind stays `ingest::Kind` until wave 3 | `19e8a43` |
+| 7. `tui/widgets.rs` | Both TUIs use it, and the copies are gone. Server popups now size from wrapped lines (D3), as the client's already did | `46843f3` |
+| 8. `shared/rules.rs` | See below | `d4c1d2b` |
+
+**Item 5 (db helpers).**
+- `Db::transaction` rolls back on any error, including a failed `COMMIT`.
+- `query_as` with `FromRow` / `NamedRow` reads columns by name. NULL is explicit: `text()`
+  refuses it, `opt_text()` returns `None`.
+- `SQLITE_BUSY` and `SQLITE_LOCKED` are kind `Busy`.
+- Meta keys are constants in `db::meta_key`.
+- `db.rs` passed 800 lines, so it is now `db/mod.rs` and `db/schema.rs`.
+
+**Item 8 (`shared/rules.rs`).**
+- It holds the mag folder name, set and drive labels, file-system labels, octal unescaping
+  and the backup-file line format. The helper includes the file; the main program uses it.
+- The helper now also refuses three malformed inputs the main program already refused:
+  extra `|` in a mag line, a header line that isn't `key: value`, and a set label not
+  starting with a letter or digit.
+
+**Notes.**
+- **No callers moved yet.** Waves 2–5 move callers onto `Cmd`, `transaction`, `FromRow` and
+  the enums; Wave 1 only adds them (with tests).
+- **The counter changed in four ways**, each in the commit that needed it:
+  - `ignored_results` counts only `let _ =` without a comment (rulebook §15 allows
+    commented cleanup);
+  - errors matched by text are found through `.msg()` too;
+  - `text_enum!` definitions are not counted as string literals;
+  - `src/db/` counts as the database binding.
+- **Unit tests:** 104 → 126. The fast and full suites passed before the push.
+
+**Wave 0 (safety net): done** on 2026-12-03, from `09d2c9f` to `d084231` (wave 0's
+references updated after the rebase), with the follow-up `c50ae09`, which normalises the
+byte counts that depend on the machine; checked on elever as `magvault`.
 
 | Step | Result | Commit |
 |---|---|---|
