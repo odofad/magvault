@@ -5,20 +5,20 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
-**Wave 1 (foundations): done** on 2026-12-03, `a9c5ae5` to `d4c1d2b`. Wave 2 has not
+**Wave 1 (foundations): done** on 2026-12-03, `d7aaa3b` to `0c6cd48`. Wave 2 has not
 started. **A hardware retest is due before wave 2 ends:** item 8 changed the root helper,
 and item 3 changed how serve, the gate and ingest make libc calls.
 
 | Item | Result | Commit |
 |---|---|---|
-| 1. `lib.rs` | Every module is declared in `src/lib.rs` (public, for `tests/`). `main.rs` (5 lines) calls `magvault::cli::main()`; the old `main.rs` code is `src/cli.rs`, unchanged (wave 5 splits it) | `a9c5ae5` |
-| 2. `ErrorKind` | `Error` has a kind (11 kinds) and a message. Every existing site is `Error::new` (kind `Other`) with `.msg()` / `.into_msg()`; io errors are `Io` | `b9a9890` |
-| 3. `sys.rs` | Every libc call is behind a safe wrapper. `unsafe` outside `sys.rs` / `db/` went from 8 to 1, and `extern "C"` blocks from 6 to 1 (the 1 left is the helper's `geteuid`) | `7e8640e` |
-| 4. `cmd.rs` | `Cmd`: no shell, `LC_ALL=C` on request, own process group, timeout, stdin, stderr in the error (`ToolMissing` / `ToolFailed`); not used yet | `7ebf9d6` |
-| 5. db helpers | See below | `19e8a43` |
-| 6. Typed vocabulary | `text_enum!` and the state, type, status and action enums, tied by tests to the schema's `CHECK` lists and to the action lists; the project kind stays `ingest::Kind` until wave 3 | `19e8a43` |
-| 7. `tui/widgets.rs` | Both TUIs use it, and the copies are gone. Server popups now size from wrapped lines (D3), as the client's already did | `46843f3` |
-| 8. `shared/rules.rs` | See below | `d4c1d2b` |
+| 1. `lib.rs` | Every module is declared in `src/lib.rs` (public, for `tests/`). `main.rs` (5 lines) calls `magvault::cli::main()`; the old `main.rs` code is `src/cli.rs`, unchanged (wave 5 splits it) | `d7aaa3b` |
+| 2. `ErrorKind` | `Error` has a kind (11 kinds) and a message. Every existing site is `Error::new` (kind `Other`) with `.msg()` / `.into_msg()`; io errors are `Io` | `e031ba8` |
+| 3. `sys.rs` | Every libc call is behind a safe wrapper. `unsafe` outside `sys.rs` / `db/` went from 8 to 1, and `extern "C"` blocks from 6 to 1 (the 1 left is the helper's `geteuid`) | `1c90168` |
+| 4. `cmd.rs` | `Cmd`: no shell, `LC_ALL=C` on request, own process group, timeout, stdin, stderr in the error (`ToolMissing` / `ToolFailed`); not used yet | `26500a8` |
+| 5. db helpers | See below | `33dda7e` |
+| 6. Typed vocabulary | `text_enum!` and the state, type, status and action enums, tied by tests to the schema's `CHECK` lists and to the action lists; the project kind stays `ingest::Kind` until wave 3 | `33dda7e` |
+| 7. `tui/widgets.rs` | Both TUIs use it, and the copies are gone. Server popups now size from wrapped lines (D3), as the client's already did | `a6ef6b8` |
+| 8. `shared/rules.rs` | See below | `0c6cd48` |
 
 **Item 5 (db helpers).**
 - `Db::transaction` rolls back on any error, including a failed `COMMIT`.
