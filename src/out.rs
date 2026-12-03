@@ -31,6 +31,7 @@ pub fn active() -> bool {
 pub fn send(m: Msg) -> bool {
     match SINK.lock().unwrap().as_ref() {
         Some(tx) => {
+            // The TUI has closed its receiver: there is no screen to show the line on.
             let _ = tx.send(m);
             true
         }

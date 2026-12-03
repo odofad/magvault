@@ -254,6 +254,7 @@ pub fn record_dump(cc: &ClientConfig, fingerprint: &str, identity: &str, folder:
         set: set.map(String::from),
         identity: Some(identity.replace('|', "/")),
     });
+    // Best effort: the dump record only drives the already-dumped check and labels.
     let _ = save_dumps(cc, &v);
 }
 
@@ -266,6 +267,7 @@ pub fn record_server(cc: &ClientConfig, folder: &str, set: Option<&str>) {
             d.set = Some(s.to_string());
         }
     }
+    // Best effort: the dump record only drives the already-dumped check and labels.
     let _ = save_dumps(cc, &v);
 }
 
@@ -275,6 +277,7 @@ pub fn record_set_cleaned(cc: &ClientConfig, label: &str) {
     for d in v.iter_mut().filter(|d| d.set.as_deref() == Some(label)) {
         d.set = None;
     }
+    // Best effort: the dump record only drives the already-dumped check and labels.
     let _ = save_dumps(cc, &v);
 }
 

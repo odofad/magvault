@@ -45,6 +45,7 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> R
         t.commit(folder)?;
         t.wait_committed(folder, cc.committer_wait)
     })();
+    // Cleanup of the rsync file list; a leftover is harmless.
     let _ = std::fs::remove_file(&list);
     r
 }

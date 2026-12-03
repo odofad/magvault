@@ -89,6 +89,12 @@ pub fn results_dir(cfg: &Config) -> PathBuf {
     cfg.paths.incoming.join(".producer-results")
 }
 
+/// Give a file the mode its readers need (`0o640`: serve's group; `0o660`: a request).
+fn set_mode(path: &Path, mode: u32) {
+    // The umask's mode applies when this fails; the file itself is written.
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+}
+
 /// One Project manager request.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Request {
@@ -240,7 +246,7 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     std::fs::write(&tmp, req.render()).map_err(|e| {
         Error::new(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display()))
     })?;
-    let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o660));
+    set_mode(&tmp, 0o660);
     std::fs::rename(&tmp, dir.join(format!("{}.req", req.id)))
         .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
     Ok(())
@@ -358,14 +364,13 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             },
         };
         if crate::util::uuid_ok(&stem) {
-            let _ = atomic_write(&results.join(format!("{stem}.result")), render_outcome(&outcome).as_bytes());
-            if let Ok(m) = std::fs::metadata(results.join(format!("{stem}.result"))) {
-                let mut p = m.permissions();
-                p.set_mode(0o640);
-                let _ = std::fs::set_permissions(results.join(format!("{stem}.result")), p);
+            // The TUI waits for this answer: a failed write is logged, not ignored.
+            if let Err(e) = atomic_write(&results.join(format!("{stem}.result")), render_outcome(&outcome).as_bytes()) {
+                log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
             }
+            set_mode(&results.join(format!("{stem}.result")), 0o640);
         }
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
         n += 1;
     }
     n
@@ -682,7 +687,7 @@ pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
     let path = results.join(PRODUCERS_FILE);
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         atomic_write(&path, text.as_bytes())?;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640));
+        set_mode(&path, 0o640);
     }
     Ok(())
 }
@@ -739,13 +744,13 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
             };
             if crate::util::uuid_ok(&stem) {
                 let dir = results.join(&label);
-                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
                 let out = dir.join(format!("jobcard-{stem}.result"));
                 if atomic_write(&out, render_outcome(&outcome).as_bytes()).is_ok() {
-                    let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o640));
+                    set_mode(&out, 0o640);
                 }
             }
-            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
             n += 1;
         }
     }
@@ -796,7 +801,7 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     let path = results.join("assignments.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         atomic_write(&path, text.as_bytes())?;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640));
+        set_mode(&path, 0o640);
     }
     Ok(())
 }

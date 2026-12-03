@@ -11,7 +11,7 @@ meta_key_literals 0
 positional_row_reads 0
 sql_in_tui_or_cli 0
 hand_written_transactions 0
-ignored_results 76
+ignored_results 0
 ignored_db_writes 0
 unwrap_calls 33
 errors_matched_by_text 6

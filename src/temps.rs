@@ -150,7 +150,9 @@ pub fn load(cc: &ClientConfig) -> Vec<Temp> {
         })
         .collect();
     if save(cc, &temps).is_ok() {
+        // The old file was migrated into the new one; a leftover is ignored when read.
         let _ = std::fs::remove_file(old);
+        // Migrated with the old file; a leftover is ignored when read.
         let _ = std::fs::remove_file(cc.dir.join("requirements.local"));
     }
     temps
@@ -167,6 +169,7 @@ pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: boo
     let before = local.len();
     local.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
     if online && local.len() != before {
+        // Pruning only; the server list wins on the next read anyway.
         let _ = save(cc, &local);
     }
     let mut all: Vec<Known> = server

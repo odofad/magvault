@@ -170,6 +170,7 @@ pub fn model_matches(hint: &str, model: &str) -> bool {
 fn read_head(path: &Path, max: u64) -> Vec<u8> {
     let mut v = Vec::new();
     if let Ok(f) = std::fs::File::open(path) {
+        // A partial read is still a hint; an unreadable file gives no hint.
         let _ = f.take(max).read_to_end(&mut v);
     }
     v
@@ -180,8 +181,10 @@ fn read_ends(path: &Path, n: u64) -> Vec<u8> {
     let Ok(mut f) = std::fs::File::open(path) else { return Vec::new() };
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);
     let mut v = Vec::new();
+    // A partial read is still a hint; an unreadable file gives no hint.
     let _ = (&mut f).take(n).read_to_end(&mut v);
     if len > 2 * n && f.seek(SeekFrom::Start(len - n)).is_ok() {
+        // A partial read is still a hint; an unreadable file gives no hint.
         let _ = f.take(n).read_to_end(&mut v);
     }
     v

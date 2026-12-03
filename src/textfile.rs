@@ -82,6 +82,7 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
 
 pub fn sync_dir(dir: &Path) {
     if let Ok(d) = File::open(dir) {
+        // Durability hint after a rename; the rename itself already succeeded.
         let _ = d.sync_all();
     }
 }

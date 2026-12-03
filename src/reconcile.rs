@@ -271,12 +271,14 @@ fn write_card(
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
                 if n.starts_with("magcard.") && n.ends_with(".backup") && n != name {
+                    // Pruning older card backups; one left behind is harmless.
                     let _ = std::fs::remove_file(e.path());
                 }
             }
         }
     }
     atomic_write(card_path, text.as_bytes())?;
+    // Closing the file releases the lock anyway.
     let _ = lock.unlock();
     Ok(())
 }

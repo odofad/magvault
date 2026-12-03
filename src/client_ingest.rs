@@ -476,11 +476,14 @@ pub fn put_on_set(
         interrupt::check()?;
         std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the master")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {
+            // Undo on failure; the error below is reported, and leftovers are cleaned with incoming/.
             let _ = std::fs::rename(&mt, &sm.dir);
             return Err(Error::new(format!("cannot move the mag into place on the slave: {e}")));
         }
         if let Err(e) = fieldset::add_pending(set, folder) {
+            // Undo on failure; the error below is reported, and leftovers are cleaned with incoming/.
             let _ = std::fs::rename(&mt, &sm.dir);
+            // Undo on failure; the error below is reported, and leftovers are cleaned with incoming/.
             let _ = std::fs::rename(&stt, &ss.dir);
             return Err(e);
         }

@@ -46,6 +46,7 @@ enum Bg {
 fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf]) {
     let (tx, cc, roots) = (tx.clone(), cc.clone(), roots.to_vec());
     std::thread::spawn(move || {
+        // The TUI has quit: nobody is waiting for this result.
         let _ = tx.send(Bg::Snapshot(data::gather(&cc, &roots)));
     });
 }
@@ -54,6 +55,7 @@ fn spawn_probe(tx: &Sender<Bg>, path: PathBuf, cameras: Vec<crate::profiles::Cam
     let tx = tx.clone();
     std::thread::spawn(move || {
         let r = data::preview(&path, &cameras);
+        // The TUI has quit: nobody is waiting for this result.
         let _ = tx.send(Bg::Preview(path, r));
     });
 }
@@ -72,6 +74,7 @@ where
         fieldset::set_sudo_password(None);
         let ok = r.is_ok();
         interrupt::reset();
+        // The TUI has quit: nobody is waiting for this result.
         let _ = tx.send(Bg::Done(r, if ok { prepared } else { None }));
     });
 }
@@ -166,6 +169,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                             Some(t) => t.jobcard(&project, &req).map_err(|e| e.into_msg()),
                         };
                         let r = r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m });
+                        // The TUI has quit: nobody is waiting for this result.
                         let _ = tx.send(Bg::JobCard(label, r));
                     });
                 }

@@ -52,6 +52,7 @@ static FFMPEG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 /// `ffmpeg: <path>` from magvault.conf (set once at config load).
 pub fn configure_ffmpeg(path: Option<&str>) {
     if let Some(p) = path.map(str::trim).filter(|p| !p.is_empty()) {
+        // Set once at config load; a second load keeps the first value.
         let _ = FFMPEG_CONF.set(PathBuf::from(p));
     }
 }
@@ -316,6 +317,7 @@ impl Worker {
     pub fn stop(mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(h) = self.handle.take() {
+            // The worker logs its own errors; a panic there has nothing to hand back.
             let _ = h.join();
         }
     }
@@ -428,6 +430,7 @@ enum ClipEnd {
 /// keeps running or keeps its output pipes open.
 fn kill_group(child: &mut std::process::Child) {
     crate::sys::signal_group(child.id(), crate::sys::SIGKILL);
+    // The process group was killed above; the child may be gone already.
     let _ = child.kill();
 }
 
@@ -457,6 +460,7 @@ fn encode_clip(
     let stderr = child.stderr.take().expect("piped");
     let err_thread = std::thread::spawn(move || {
         let mut s = String::new();
+        // What was read is kept; ffmpeg's exit status says the rest.
         let _ = std::io::Read::read_to_string(&mut BufReader::new(stderr), &mut s);
         s
     });
@@ -468,6 +472,7 @@ fn encode_clip(
                 (line.strip_prefix("out_time_us=").or_else(|| line.strip_prefix("out_time_ms=")), dur)
             {
                 if let Ok(us) = v.trim().parse::<i64>() {
+                    // The encode loop has stopped listening (done or cancelled).
                     let _ = tx.send((us as f64 / 1000.0 / d as f64).clamp(0.0, 1.0));
                 }
             }
@@ -493,9 +498,11 @@ fn encode_clip(
         match child.try_wait() {
             Ok(Some(st)) if st.success() => break ClipEnd::Done,
             Ok(Some(st)) => {
+                // The progress reader only feeds progress; a panic there loses only progress.
                 let _ = out_thread.join();
                 let err = err_thread.join().unwrap_or_default();
                 let first = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("no error output").to_string();
+                // Cleanup of the partial output; a leftover is replaced by the next run.
                 let _ = std::fs::remove_file(out_tmp);
                 return ClipEnd::Failed(format!(
                     "ffmpeg {}: {first}",
@@ -506,10 +513,14 @@ fn encode_clip(
             Err(e) => break ClipEnd::Failed(format!("ffmpeg: {e}")),
         }
     };
+    // Reaping only; the clip's result is already decided.
     let _ = child.wait();
+    // The progress reader only feeds progress; a panic there loses only progress.
     let _ = out_thread.join();
+    // Its text is only used on failure, which was handled above.
     let _ = err_thread.join();
     if !matches!(end, ClipEnd::Done) {
+        // Cleanup of the partial output; a leftover is replaced by the next run.
         let _ = std::fs::remove_file(out_tmp);
     }
     end

@@ -432,6 +432,7 @@ impl Db {
     }
 
     pub fn rollback(&self) {
+        // Rolling back after an error: the first error is the one reported.
         let _ = self.exec("ROLLBACK;");
     }
 }

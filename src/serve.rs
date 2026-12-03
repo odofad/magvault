@@ -44,6 +44,7 @@ pub fn results_dir(cfg: &Config) -> PathBuf {
 fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
     if !p.exists() {
         std::fs::create_dir_all(p).ctx(format!("cannot create {}", p.display()))?;
+        // The setgid default of the parent applies when this fails; serve keeps working.
         let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
     }
     Ok(())
@@ -52,6 +53,7 @@ fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
 fn write_readable(path: &Path, text: &str) -> Result<()> {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, text).ctx(format!("cannot write {}", tmp.display()))?;
+    // The umask's mode applies when this fails; the file is still written.
     let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o640));
     std::fs::rename(&tmp, path).ctx(format!("cannot write {}", path.display()))?;
     Ok(())
@@ -79,6 +81,7 @@ impl Heartbeat {
             while !s2.load(Ordering::SeqCst) {
                 let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), st2.lock().unwrap());
                 for p in &p2 {
+                    // The heartbeat is rewritten every 2 s; one missed beat is within its 10 s margin.
                     let _ = write_readable(p, &line);
                 }
                 for _ in 0..20 {
@@ -101,9 +104,11 @@ impl Drop for Heartbeat {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() {
+            // The heartbeat thread only writes files; a panic there has nothing to hand back.
             let _ = t.join();
         }
         for p in &self.paths {
+            // Best effort at shutdown: without it the heartbeat goes stale and reads as down.
             let _ = write_readable(p, &format!("stopped {}\n", time::now_secs()));
         }
     }
@@ -151,6 +156,7 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
             continue;
         }
         let text = std::fs::read_to_string(&reading).unwrap_or_default();
+        // The lines were read; a leftover file would be read again and logged twice.
         let _ = std::fs::remove_file(&reading);
         for line in text.lines() {
             let mut w = line.splitn(3, ' ');
@@ -325,14 +331,20 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     let marker = spool.join(client).join(format!(".{folder}.ready"));
     let rdir = results.join(client);
     let result_path = rdir.join(format!("{folder}.result"));
-    let _ = mkdir_mode(&rdir, 0o2750);
-    let _ = write_readable(&result_path, &format!("{}\n", crate::gate::CommitAnswer::Verifying));
+    // The client reads the result to know where its commit stands: a failed write is logged
+    // (it would wait until its timeout without a word).
+    let answer = |text: String| {
+        if let Err(e) = mkdir_mode(&rdir, 0o2750).and_then(|()| write_readable(&result_path, &text)) {
+            log.error("serve", &format!("cannot write the result of {folder} for client {client}: {}", e.msg()), &[]);
+        }
+    };
+    answer(format!("{}\n", crate::gate::CommitAnswer::Verifying));
     match commit_upload(cfg, db, log, &dir, folder) {
         Ok(msg) => {
             // The mapping first: a client reads it right after "committed" (pull-back of
             // a mag that named a merged temp).
             let _ = crate::projects::export_assignments(db, results);
-            let _ = write_readable(&result_path, &format!("{}\n", crate::gate::CommitAnswer::Committed));
+            answer(format!("{}\n", crate::gate::CommitAnswer::Committed));
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
             log.info("ingest", &format!("Mag {folder} committed from client {client} · {msg}"));
         }
@@ -343,16 +355,18 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
         }
         Err(e) => {
             let first = e.msg().lines().next().unwrap_or("").to_string();
-            let _ = write_readable(&result_path, &format!("error: {}\n", esc(&first)));
+            answer(format!("error: {}\n", esc(&first)));
             log.debug("serve", &format!("commit {folder} from client {client}: rejected: {}", esc(&first)));
             let context: Vec<String> =
                 e.msg().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
             log.error("ingest", &format!("Upload {folder} from client {client} refused; nothing committed"), &context);
             if dir.exists() {
+                // The refused upload is dropped; a leftover is replaced by the client's next upload.
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
     }
+    // The request was handled; a leftover marker is answered again from the result.
     let _ = std::fs::remove_file(&marker);
 }
 
@@ -363,6 +377,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     if crate::mag::store::folder_exists(db, folder)? {
         if final_dir.is_dir() {
             if dir.exists() {
+                // A duplicate upload of a committed mag; a leftover is replaced by the next one.
                 let _ = std::fs::remove_dir_all(dir);
             }
             return Ok("already committed".into());

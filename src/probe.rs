@@ -223,6 +223,7 @@ static FFPROBE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 /// `ffprobe: <path>` from magvault.conf (set once at config load, before any probe).
 pub fn configure_ffprobe(path: Option<&str>) {
     if let Some(p) = path.map(str::trim).filter(|p| !p.is_empty()) {
+        // Set once at config load; a second load keeps the first value.
         let _ = FFPROBE_CONF.set(PathBuf::from(p));
     }
 }

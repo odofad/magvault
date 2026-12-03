@@ -47,6 +47,7 @@ pub fn fetch(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Assig
     let path = cc.dir.join(CACHE);
     if let Some(t) = t {
         if let Ok(text) = t.assignments() {
+            // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&path, text.as_bytes());
             return parse(&text);
         }

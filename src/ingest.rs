@@ -609,6 +609,7 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
         std::thread::sleep(Duration::from_millis(100));
     };
     for t in [out_thread, err_thread].into_iter().flatten() {
+        // A reader thread that panicked only loses the tool's output, not its exit status.
         let _ = t.join();
     }
     crate::log::dbg(
@@ -637,7 +638,9 @@ fn relay_rsync_progress(mut o: std::process::ChildStdout, label: &'static str) {
         }
         if !crate::out::active() {
             let mut so = std::io::stdout();
+            // Progress echo to the terminal; a closed stdout must not stop the copy.
             let _ = so.write_all(&buf[..n]);
+            // Progress echo to the terminal; a closed stdout must not stop the copy.
             let _ = so.flush();
             continue;
         }
@@ -1086,10 +1089,14 @@ impl Staged {
     /// out; on failure it is deleted. The lock file goes last.
     pub fn finish(self, committed: bool) {
         if !committed && self.dir.exists() {
+            // Cleanup; a leftover is reported by warn_stale_incoming on the next ingest.
             let _ = std::fs::remove_dir_all(&self.dir);
         }
+        // Cleanup of the rsync file list; a leftover is harmless.
         let _ = std::fs::remove_file(&self.list);
+        // Cleanup; an unheld lock file is not reported as a running ingest.
         let _ = std::fs::remove_file(&self.lock_path);
+        // Closing the file releases the lock anyway.
         let _ = self.lock.unlock();
     }
 }

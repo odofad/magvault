@@ -36,7 +36,9 @@ pub fn stop_child(child: &mut std::process::Child) {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
+    // The child may have exited already; it is reaped just below.
     let _ = child.kill();
+    // Reaping only; the caller already reports the interruption.
     let _ = child.wait();
 }
 

@@ -135,6 +135,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
     let mine = spool.join(client);
     if !mine.exists() {
         std::fs::create_dir_all(&mine).ctx("cannot create the client spool")?;
+        // The group's setgid default applies when this fails; serve still reads the folder.
         let _ = std::fs::set_permissions(&mine, std::fs::Permissions::from_mode(0o2770));
     }
     let words: Vec<&str> = cmd.split_whitespace().collect();

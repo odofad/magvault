@@ -103,6 +103,7 @@ impl Transport {
             .ctx("cannot reach the server")?;
         if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
             use std::io::Write;
+            // A gate that exits early fails the call itself, which is reported.
             let _ = stdin.write_all(text.as_bytes());
         }
         let out = child.wait_with_output().ctx("cannot reach the server")?;
@@ -375,6 +376,7 @@ pub fn queue_issue(level: Level, msg: &str) {
         crate::gate::clean_line(msg)
     );
     use std::io::Write;
+    // Best effort: the issue is already in the client log; only its copy for the server is lost.
     let _ = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -404,11 +406,14 @@ pub fn flush_issues(t: &Transport) {
     // Not through `call` (its DEBUG line would queue another line while sending).
     let ok = t.call_input("log", Some(&text)).is_ok();
     if ok {
+        // Already sent; a leftover file is sent again next time (the server log may show it twice).
         let _ = std::fs::remove_file(&sending);
     } else {
         // Put the lines back in front of anything queued meanwhile.
         let newer = std::fs::read_to_string(&path).unwrap_or_default();
+        // Best effort: the lines stay in the sending file, which is retried next time.
         let _ = std::fs::write(&path, format!("{}{newer}", std::fs::read_to_string(&sending).unwrap_or_default()));
+        // Already sent; a leftover file is sent again next time (the server log may show it twice).
         let _ = std::fs::remove_file(&sending);
     }
 }
@@ -516,6 +521,7 @@ pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<Se
                     format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
                 })
                 .collect();
+            // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&cameras_cache(cc), text.as_bytes());
             return Some(v);
         }
@@ -544,6 +550,7 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
     if let Some(t) = t {
         if let Ok(r) = t.requirements() {
             let text: String = r.iter().map(|(id, q)| format!("{id} | {}\n", q.render())).collect();
+            // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&req_cache_path(cc), text.as_bytes());
             server = Some(r);
         }
@@ -562,6 +569,7 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
     let path = cc.dir.join("role.cache");
     if let Some(t) = t {
         if let Ok(p) = t.producer() {
+            // The cache only serves offline use; the fresh answer is returned either way.
             let _ = atomic_write(&path, if p { b"producer\n" } else { b"operator\n" });
             return Some(p);
         }
@@ -581,6 +589,7 @@ pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
     if let Some(t) = t {
         if let Ok(p) = t.projects() {
             let text: String = p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())).collect();
+            // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&cache_path(cc), text.as_bytes());
             server = Some(p);
         }
