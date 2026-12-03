@@ -31,9 +31,22 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Encoder actions (admin only), applied by serve.
-pub const ACTIONS: &[&str] = &["encoder-pause", "encoder-resume", "job-retry", "job-cancel", "job-requeue", "job-priority", "job-new"];
+/// `encoder-open`: sent by the server TUI when the producer presses `t`, so that serve refuses
+/// and logs it like any other encoder action from the producer (hardware test 2026-12-03).
+/// serve's answer to an encoder request that is not the admin's.
+pub const NOT_ADMIN: &str = "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only";
+/// The gate's and the client's answer: client keys never reach the Encoder.
+pub const NOT_CLIENT: &str = "the Encoder is on the server, for the admin; client keys (producer or not) cannot use it";
+
+pub const ACTIONS: &[&str] = &["encoder-open", "encoder-pause", "encoder-resume", "job-retry", "job-cancel", "job-requeue", "job-priority", "job-new"];
 
 const META_PAUSED: &str = "encoder_paused";
+/// What the running serve's worker uses: the backend line, whether ffmpeg was found, and the
+/// settings it read at start (hardware test 2026-12-03: `encoder status` worked the backend
+/// out from the config file, as the caller, so it could differ from serve).
+const META_LIVE: &str = "encoder_backend";
+const META_LIVE_FFMPEG: &str = "encoder_ffmpeg";
+const META_LIVE_SETTINGS: &str = "encoder_settings";
 pub const DEFAULT_DEVICE: &str = "/dev/dri/renderD128";
 
 // ---- ffmpeg ---------------------------------------------------------------------------------
@@ -127,6 +140,76 @@ pub fn backend(cfg: &Config) -> Result<Backend> {
     match why {
         Some(w) => Ok(Backend { cpu, gpu: None, device: s.device, why_cpu: Some(w) }),
         None => Ok(Backend { gpu: find(&s.gpu_profile), cpu, device: s.device, why_cpu: None }),
+    }
+}
+
+/// One line for a backend: "GPU · <profile> · <device>" or "CPU · <profile> (GPU not usable: …)".
+pub fn backend_line(b: &Backend) -> String {
+    match (&b.gpu, &b.why_cpu) {
+        (Some(g), _) => format!("GPU · {} · {}", g.id, b.device.display()),
+        (None, Some(why)) => format!("CPU · {} (GPU not usable: {why})", b.cpu.id),
+        (None, None) => format!("CPU · {}", b.cpu.id),
+    }
+}
+
+fn settings_key(cfg: &Config) -> String {
+    match settings(cfg) {
+        Ok(s) => format!("encoder: {} · CPU {} · GPU {} · {}", if s.gpu { "gpu" } else { "cpu" }, s.cpu_profile, s.gpu_profile, s.device.display()),
+        Err(e) => e.0,
+    }
+}
+
+fn set_meta(db: &Db, key: &str, value: &str) {
+    let _ = db.execute(
+        "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        &[key.into(), value.into()],
+    );
+}
+
+fn meta(db: &Db, key: &str) -> Option<String> {
+    db.query_one("SELECT value FROM meta WHERE key = ?1", &[key.into()]).ok().flatten().map(|r| r[0].s())
+}
+
+/// The encoder as `encoder status` and the TUI show it.
+/// Record what this serve uses (before its heartbeat says it is alive, so `encoder status`
+/// never shows the previous serve's backend).
+pub fn record_live(cfg: &Config, db: &Db) {
+    set_meta_if(db, META_LIVE_SETTINGS, &settings_key(cfg));
+    set_meta_if(db, META_LIVE, &match backend(cfg) {
+        Ok(b) => backend_line(&b),
+        Err(e) => format!("not usable: {}", e.0),
+    });
+    set_meta_if(db, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
+}
+
+pub struct Live {
+    /// The backend line: serve's own while serve runs, else worked out from the config.
+    pub backend: String,
+    /// serve is running and reported its backend.
+    pub from_serve: bool,
+    pub ffmpeg_missing: bool,
+    /// magvault.conf changed since serve started: what it says now (a restart applies it).
+    pub config_changed: Option<String>,
+}
+
+pub fn live(cfg: &Config, db: &Db) -> Live {
+    let from_config = || match backend(cfg) {
+        Ok(b) => backend_line(&b),
+        Err(e) => format!("not usable: {}", e.0),
+    };
+    let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)) == "serve alive";
+    match (alive, meta(db, META_LIVE)) {
+        (true, Some(line)) => {
+            let now = settings_key(cfg);
+            let then = meta(db, META_LIVE_SETTINGS).unwrap_or_default();
+            Live {
+                backend: line,
+                from_serve: true,
+                ffmpeg_missing: meta(db, META_LIVE_FFMPEG).as_deref() == Some("missing"),
+                config_changed: (now != then).then_some(now),
+            }
+        }
+        _ => Live { backend: from_config(), from_serve: false, ffmpeg_missing: ffmpeg_path().is_none(), config_changed: None },
     }
 }
 
@@ -237,10 +320,22 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         }
     }
     let _ = db.execute("UPDATE encoder_job_clips SET status = 'queued' WHERE status = 'running'", &[]);
+    let mut live_at = Some(Instant::now());
     let mut said_missing = false;
     let mut said_cpu = false;
     while !stop.load(Ordering::SeqCst) {
-        let Some(ffmpeg) = ffmpeg_path() else {
+        let ffmpeg_found = ffmpeg_path();
+        set_meta_if(&db, META_LIVE_FFMPEG, if ffmpeg_found.is_some() { "ok" } else { "missing" });
+        // The backend serve would use for the next job, also while paused or idle (every 10 s;
+        // each job also records the one it got).
+        if live_at.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
+            set_meta_if(&db, META_LIVE, &match backend(&cfg) {
+                Ok(b) => backend_line(&b),
+                Err(e) => format!("not usable: {}", e.0),
+            });
+            live_at = Some(Instant::now());
+        }
+        let Some(ffmpeg) = ffmpeg_found else {
             if !said_missing {
                 log.warn("encoder", FFMPEG_MISSING);
                 said_missing = true;
@@ -269,11 +364,19 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
                 continue;
             }
         };
+        set_meta_if(&db, META_LIVE, &backend_line(&be));
         if let (Some(why), false) = (&be.why_cpu, said_cpu) {
             log.warn("encoder", &format!("GPU not used, 320p jobs run on the CPU profile {}: {why}", be.cpu.id));
             said_cpu = true;
         }
         run_job(&cfg, &db, &log, &be, &ffmpeg, &job, &stop);
+    }
+}
+
+/// Write a meta value only when it changed (the worker loop runs every second).
+fn set_meta_if(db: &Db, key: &str, value: &str) {
+    if meta(db, key).as_deref() != Some(value) {
+        set_meta(db, key, value);
     }
 }
 
@@ -392,6 +495,20 @@ fn encode_clip(
     end
 }
 
+/// Remove `dir` and its parents while they are empty, stopping at `keep` (never removed).
+fn prune_empty(dir: &Path, keep: &Path) {
+    let mut d = dir;
+    while d.starts_with(keep) && d != keep {
+        if std::fs::remove_dir(d).is_err() {
+            break;
+        }
+        match d.parent() {
+            Some(p) => d = p,
+            None => break,
+        }
+    }
+}
+
 fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &str, stop: &AtomicBool) {
     let now = || time::iso_utc(time::now_secs());
     let Ok(Some(row)) = db.query_one(
@@ -422,9 +539,11 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
             }
         }
     };
-    let out_dir = match output_root.split_once('/') {
-        Some(("proxies", rest)) => cfg.paths.proxies.join(rest),
-        Some(("custom_encode", rest)) => cfg.paths.custom_encode.join(rest),
+    // `keep`: the folder that is never removed when empty folders are cleaned up after a clip
+    // that was not encoded (proxies/db, custom_encode).
+    let (out_dir, keep) = match output_root.split_once('/') {
+        Some(("proxies", rest)) => (cfg.paths.proxies.join(rest), cfg.paths.proxies.join(rest.split('/').next().unwrap_or(rest))),
+        Some(("custom_encode", rest)) => (cfg.paths.custom_encode.join(rest), cfg.paths.custom_encode.clone()),
         _ => {
             fail_job(db, job, &format!("bad output root {output_root:?}"));
             return;
@@ -511,6 +630,12 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 other => other,
             }
         };
+        if !matches!(result, ClipEnd::Done) {
+            // Hardware test 2026-12-03: a cancelled job left its empty folders behind.
+            if let Some(dir) = out_dir.join(&c.rel).parent() {
+                prune_empty(dir, &keep);
+            }
+        }
         match result {
             ClipEnd::Done => {
                 done += 1;
@@ -661,6 +786,7 @@ fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
     let set_meta = |v: &str| db.execute("INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", &[META_PAUSED.into(), v.into()]);
     match r.action.as_str() {
+        "encoder-open" => Ok("the Encoder is open to the admin".into()),
         "encoder-pause" => {
             if paused(db) {
                 crate::bail!("the encoder queue is already paused");
@@ -736,11 +862,18 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
         }
         "job-new" => {
             let mag = db
-                .query_one("SELECT id, folder, status FROM mags WHERE id = ?1 OR folder = ?1", &[r.mag.as_str().into()])?
+                .query_one(
+                    "SELECT m.id, m.folder, m.status, p.kind, p.name FROM mags m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id = ?1 OR m.folder = ?1",
+                    &[r.mag.as_str().into()],
+                )?
                 .ok_or_else(|| Error(format!("no mag {}", r.mag)))?;
             let (mag_id, folder) = (mag[0].s(), mag[1].s());
             if mag[2].s() != "online" {
                 crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag[2].s());
+            }
+            // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
+            if mag[3].s() != "real" {
+                crate::bail!("mag {folder} is in the temp project {}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)", mag[4].s());
             }
             let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
             let p = profiles.iter().find(|e| e.id == r.profile).ok_or_else(|| Error(format!("no valid encoder profile {:?}", r.profile)))?;
@@ -802,6 +935,23 @@ mod tests {
             _ => include_str!("../share/encoders/hevc-hq.enc"),
         };
         parse_encoder(Path::new(&format!("{name}.enc")), text).unwrap()
+    }
+
+    #[test]
+    fn prune_removes_only_empty_folders_below_keep() {
+        let t = std::env::temp_dir().join(format!("mv-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&t);
+        let keep = t.join("custom_encode");
+        std::fs::create_dir_all(keep.join("MAG/hevc-hq/PRIVATE/AVCHD/STREAM")).unwrap();
+        std::fs::create_dir_all(keep.join("MAG/default-320p/A")).unwrap();
+        std::fs::write(keep.join("MAG/default-320p/A/C1.MP4.mp4"), b"x").unwrap();
+        prune_empty(&keep.join("MAG/hevc-hq/PRIVATE/AVCHD/STREAM"), &keep);
+        assert!(!keep.join("MAG/hevc-hq").exists(), "empty job folders removed");
+        assert!(keep.join("MAG/default-320p/A/C1.MP4.mp4").exists(), "a folder with output stays");
+        std::fs::remove_file(keep.join("MAG/default-320p/A/C1.MP4.mp4")).unwrap();
+        prune_empty(&keep.join("MAG/default-320p/A"), &keep);
+        assert!(keep.is_dir() && !keep.join("MAG").exists(), "up to, not including, keep");
+        let _ = std::fs::remove_dir_all(&t);
     }
 
     #[test]

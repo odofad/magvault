@@ -8,7 +8,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 | 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Closed** (hardware-tested 2026-12-02: `8f053b3`, `4fd5e5b`) |
 | 3 | Producer key and Job card | **Closed** (hardware-tested 2026-12-02: `c044c85`, fixes `6bf6b2f`) |
-| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | Implemented; **ready for hardware test** (real VAAPI on elever) |
+| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | Hardware-tested 2026-12-03 (`5d6f535`, GPU on elever); fixes, **ready for retest** |
 | 5 | Dashboards and telemetry; Library stub | — |
 | 6 | Key manager TUI | — |
 
@@ -878,13 +878,19 @@ vaapi_device: /dev/dri/renderD128
 - **Admin only.** serve accepts an encoder request only when the request file is owned by
   the account serve runs as (`magvault`). A request from the producer
   (`magvault-producer`) is refused: "Encoder actions are for the admin (the account serve
-  runs as); the producer has the Project manager only", logged `WARN encoder`. The
-  producer's dashboard does not offer `t`, and `t` explains why.
+  runs as); the producer has the Project manager only", logged `WARN encoder` with that
+  whole reason. The producer's dashboard does not offer `t`; `t` explains why and sends an
+  `encoder-open` request, so serve refuses and logs the attempt too.
+- **Client keys never reach the Encoder** (producer key or not). `magvault encoder` on a
+  client config is refused and logged in the client log; `encoder …` or `magvault encoder
+  …` through the SSH gate is refused and queued for the server log (`WARN client <label>
+  Encoder by client [producer] key <label> refused: … (command: …)`).
 
 ### Ad-hoc jobs (`custom_encode/`)
 
-1. **Mag:** any online mag with clips (folder or UUID on the CLI). The TUI lists them newest
-   first with their project.
+1. **Mag:** any online mag with clips in a **real** project (folder or UUID on the CLI). The
+   TUI lists them newest first with their project. serve refuses a temp-project mag ("ad-hoc
+   jobs are for mags of real projects"), as 320p jobs are only queued for real projects.
 2. **Files or whole mag:** `--file` per clip (relative path, as the mag stores it), or none
    for the whole mag. In the TUI: a "whole mag" row and one row per clip; Space toggles, `a`
    all, `x` none.
@@ -901,8 +907,9 @@ logged as an asset (PLAN.md "Pure encoder output").
   (priority, clips), Failed (the reason in red), Finished (latest). The title says running or
   PAUSED and the queue depth.
 - **Right pane:** the selected job (mag, project, profile, clips, status, priority, output
-  folder; `d` adds the UUID); the backend line (GPU or CPU and why, or "ffmpeg not found");
+  folder; `d` adds the UUID); the backend line (what the running serve uses, see below);
   the default profiles; the proxy rules.
+- The cursor stays on the selected job when the queue re-sorts (after `+` / `-`).
 - Keys as in the table above, plus `e` ("The Profile Editor comes in Phase 5"), F1 help and
   Esc. The screen refreshes every 2 s.
 - The dashboard's Encoder line shows the queued count, PAUSED, and the running job's
@@ -921,7 +928,13 @@ Restart serve after the group change (a running process keeps its old groups). `
 encoder status` then shows `encoder  GPU · default-320p-gpu · /dev/dri/renderD128`. If it
 says `CPU … (GPU not usable: …)`, the reason is the device check.
 
-Existing installs: run `magvault init` again (it only fills in what is missing) to install
+serve reads the encoder settings at start. `encoder status` (and the TUI) show **what the
+running serve uses**, recorded by serve itself; a later change to magvault.conf is shown as
+"magvault.conf changed since serve started (…); restart serve to use it". Without serve,
+status says "serve is not running; from magvault.conf: …".
+
+Existing installs: run `magvault init --config <config dir>` again (for the server:
+`magvault init --config /home/magvault/config`; it only fills in what is missing) to install
 `default-320p-gpu.enc`. The new magvault.conf keys are optional; the defaults apply without
 them.
 
@@ -966,6 +979,47 @@ run as root.
    the GPU.
 5. Remove magvault from group render (or set `vaapi_device: /dev/dri/none`), restart serve:
    one WARN, jobs on the CPU.
+
+### Fixes after the hardware test of `5d6f535` (2026-12-03)
+
+Report: `docs/tests/phase2-slice4-encoder-5d6f535-20261203.md`. Every step passed on
+elever's GPU (Radeon PRO WX 2100). Encode behaviour and the VAAPI path are unchanged.
+
+1. **The TUI cursor followed the row, not the job.**
+   - **Bug:** `+` re-sorted the queue, the cursor stayed on the row, and a second `+` raised
+     another job.
+   - **Fix:** after every refresh the cursor goes back to the selected job (by UUID), as the
+     Project manager does for projects.
+2. **Encoder refusals were not logged on every route.**
+   - Client config (`magvault encoder …` on rafiki): logged in the client log, `WARN
+     encoder encoder pause refused: the Encoder is on the server, for the admin; client keys
+     (producer or not) cannot use it (this config directory is a client)`.
+   - SSH gate (`encoder …` / `magvault encoder …`): the gate queues `Encoder by client
+     [producer] key <label> refused: … (command: …)` for the server log, as for Job card
+     refusals. The caller sees "command refused by the Magvault gate: the Encoder is on the
+     server, for the admin".
+   - serve (the producer account): the log line now has the whole reason.
+   - The producer's `t` in the server TUI now goes through serve (`encoder-open`), so it is
+     refused and logged too; its popup is titled "Encoder".
+3. **The ad-hoc picker offered temp-project mags.** It lists real-project mags only, and
+   serve refuses a temp-project mag from the CLI.
+4. **`encoder status` worked the backend out from the config file, as the caller.** It
+   showed GPU while serve was still on the CPU, and "Permission denied" for the producer.
+   Now serve records its backend (at start, before its heartbeat, and for every job) and
+   status shows that, with a note when magvault.conf has changed since serve started.
+5. **A cancelled job left empty folders.** After a clip that was not encoded (cancelled,
+   failed, stopped), its empty output folders are removed up to `custom_encode/` (or
+   `proxies/db/`); folders with output are kept.
+
+The e2e checks each of these (the cursor with the keyboard bot: `+` twice on one job across a
+re-sort).
+
+Not changed (noted in the report): the ad-hoc confirm popup can push its button out of view
+with a long destination (`y` still works); finished rows name the job's profile, not the
+backend that ran it; the ffmpeg exit code text for a bad device.
+
+Results: 104 unit tests (was 102); Phase 0 e2e 39 checks; Phase 1 e2e 135 checks as root
+without a usable GPU (was 129; one fewer with a usable render device).
 
 ### Not in this slice
 

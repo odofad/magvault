@@ -661,7 +661,13 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             }
             Ok(ExitCode::SUCCESS)
         }
-        "reconcile" | "serve" | "project-log" | "encoder" => {
+        "encoder" => {
+            // Hardware test 2026-12-03: this refusal was not logged on the client.
+            let what = std::iter::once("encoder".to_string()).chain(cli.positional.iter().cloned()).collect::<Vec<_>>().join(" ");
+            log::Log::new(&cc.logs).warn("encoder", &format!("{} refused: {} (this config directory is a client)", util::esc(&what), encoder::NOT_CLIENT));
+            bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
+        }
+        "reconcile" | "serve" | "project-log" => {
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
@@ -1052,18 +1058,17 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             cli.reject_unknown(&[])?;
             let db = db()?;
             let paused = encoder::paused(&db);
-            match encoder::backend(cfg) {
-                Ok(b) => {
-                    let how = match (&b.gpu, &b.why_cpu) {
-                        (Some(g), _) => format!("GPU · {} · {}", g.id, b.device.display()),
-                        (None, Some(why)) => format!("CPU · {} (GPU not usable: {why})", b.cpu.id),
-                        (None, None) => format!("CPU · {}", b.cpu.id),
-                    };
-                    println!("encoder  {how}");
-                }
-                Err(e) => println!("encoder  not usable: {}", e.0),
+            // What the running serve uses (not the caller's reading of the config).
+            let live = encoder::live(cfg, &db);
+            if live.from_serve {
+                println!("encoder  {}", live.backend);
+            } else {
+                println!("encoder  serve is not running; from magvault.conf: {}", live.backend);
             }
-            if encoder::ffmpeg_path().is_none() {
+            if let Some(now) = &live.config_changed {
+                println!("         magvault.conf changed since serve started ({now}); restart serve to use it");
+            }
+            if live.ffmpeg_missing {
                 println!("WARNING  {}", encoder::FFMPEG_MISSING);
             }
             println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });

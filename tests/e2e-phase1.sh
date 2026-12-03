@@ -924,16 +924,41 @@ pass "queue: priority orders waiting jobs, cancel a waiting job, re-queue cancel
 # The producer cannot use the Encoder: a request owned by another account is refused by serve.
 PRQ=$(python3 -I -c "import uuid; print(uuid.uuid4())")
 printf 'format: magvault-request/1\nrequest_id: %s\naction: encoder-pause\n' "$PRQ" > "$W/$PRQ.req"
+POQ=$(python3 -I -c "import uuid; print(uuid.uuid4())")   # what the producer's t sends
+printf 'format: magvault-request/1\nrequest_id: %s\naction: encoder-open\n' "$POQ" > "$W/$POQ.req"
 if [ "$(id -u)" = 0 ]; then
-  chown 65534 "$W/$PRQ.req"; mv "$W/$PRQ.req" "$SRV/mags/.incoming/.producer/"   # owned by another account before serve sees it
-  for _ in $(seq 50); do [ -e "$SRV/mags/.incoming/.producer-results/$PRQ.result" ] && break; sleep 0.1; done
-  grep -q "Encoder actions are for the admin" "$SRV/mags/.incoming/.producer-results/$PRQ.result" || { cat "$SRV/mags/.incoming/.producer-results/$PRQ.result"; fail "producer encoder request not refused"; }
-  grep -q "WARN   encoder   .*refused: Encoder actions are for the admin" "$SRV"/logs/*.log || fail "refusal not logged"
+  NOBODY=$(id -un 65534)
+  for q in "$PRQ" "$POQ"; do
+    chown 65534 "$W/$q.req"; mv "$W/$q.req" "$SRV/mags/.incoming/.producer/"   # owned by another account before serve sees it
+    for _ in $(seq 50); do [ -e "$SRV/mags/.incoming/.producer-results/$q.result" ] && break; sleep 0.1; done
+    grep -q "Encoder actions are for the admin" "$SRV/mags/.incoming/.producer-results/$q.result" || { cat "$SRV/mags/.incoming/.producer-results/$q.result"; fail "producer encoder request not refused"; }
+  done
+  for a in encoder-pause encoder-open; do
+    grep -q "WARN   encoder   $a by $NOBODY refused: Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only$" "$SRV"/logs/*.log || fail "$a refusal not logged with its whole reason"
+  done
   [ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "producer paused the queue"
-  pass "an Encoder request from another account (the producer) is refused by serve and logged"
+  pass "an Encoder request from another account (the producer, also its TUI's t) is refused by serve and logged with the whole reason"
 else
-  rm -f "$W/$PRQ.req"
+  rm -f "$W/$PRQ.req" "$W/$POQ.req"
   echo "   (producer refusal needs root to own a request as another account: not run)"
+fi
+
+# Client keys never reach the Encoder; every refusal is logged (client log, or the server log
+# through the gate's queue), producer key or not.
+expect_fail "a client config refuses encoder" "\`encoder\` is a server command; this config directory is a client" mc encoder pause
+grep -q "WARN   encoder   encoder pause refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)" "$CLI"/logs/*.log || fail "client refusal not in the client log"
+expect_fail "the gate refuses encoder (producer key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "encoder pause" dit-a
+expect_fail "the gate refuses magvault encoder (normal key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "magvault encoder cancel 1234abcd" dit-b
+sleep 2.5   # serve drains the gate's lines every 2 s
+grep -q "WARN   client    dit-a  Encoder by client producer key dit-a refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder pause)" "$SRV"/logs/*.log || fail "gate refusal (producer key) not in the server log"
+grep -q "WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder cancel 1234abcd)" "$SRV"/logs/*.log || fail "gate refusal (normal key) not in the server log"
+[ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "a client changed the queue"
+pass "client keys: encoder refused on the client and by the gate, each refusal logged (client log / server log)"
+TM=$(sql "select m.folder from mags m join projects p on p.id=m.project_id where p.kind='temp' and m.status='online' and exists (select 1 from clips c where c.mag_id=m.id) limit 1")
+if [ -n "$TM" ]; then
+  expect_fail "no ad-hoc job on a temp-project mag" "ad-hoc jobs are for mags of real projects" ms encoder new "$TM" --profile default-320p
+else
+  echo "   (no online temp-project mag with clips here: temp refusal not run)"
 fi
 
 # GPU → CPU fallback, and cancelling a running job: a stand-in ffmpeg on serve's PATH that
@@ -947,11 +972,19 @@ exec "$REAL_FF" "\$@"
 EOF
 chmod +x "$W/ffwrap/ffmpeg"
 kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
+grep -q "^encoder  serve is not running; from magvault.conf: " <<<"$(ms encoder status)" || { ms encoder status; fail "status without serve"; }
 sed -i 's|^vaapi_device:.*|vaapi_device: /dev/null|' "$SCFG/magvault.conf"
 PATH="$W/ffwrap:$PATH" "$MV" --config "$SCFG" serve > "$W/serve-enc.log" 2>&1 &
 SERVE_PID=$!
 wait_serve
 grep -q "^encoder  GPU · default-320p-gpu · /dev/null$" <<<"$(PATH="$W/ffwrap:$PATH" ms encoder status)" || { ms encoder status; fail "GPU backend with the stand-in device"; }
+# encoder status shows what serve uses: a config change without a restart is only noted.
+sed -i 's|^vaapi_device:.*|vaapi_device: /dev/dri/none|' "$SCFG/magvault.conf"
+st=$(ms encoder status)
+grep -q "^encoder  GPU · default-320p-gpu · /dev/null$" <<<"$st" && grep -q "^         magvault.conf changed since serve started (encoder: gpu · CPU default-320p · GPU default-320p-gpu · /dev/dri/none); restart serve to use it$" <<<"$st" || { echo "$st"; fail "status: serve's backend, and the config change noted"; }
+sed -i 's|^vaapi_device:.*|vaapi_device: /dev/null|' "$SCFG/magvault.conf"
+grep -q "changed since serve started" <<<"$(ms encoder status)" && fail "config back: no note"
+pass "encoder status: serve's live backend (not the caller's reading of the config); a config change is noted until serve restarts; without serve it says so"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 grep -q "WARN   encoder   320p job ${J320:0:8} for $EF: GPU encode failed (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI)); rerunning the job on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN"
@@ -959,16 +992,18 @@ grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the CP
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU rerun output"
 pass "GPU → CPU: a VAAPI failure is logged as WARN and the job is rerun on the CPU profile (done)"
 touch "$W/ffslow"
-ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)
+ms encoder new "$EF" --profile hevc-hq --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)
 wait_job "$JS" running 10
 grep -q "cancel requested (the running clip stops)" <<<"$(ms encoder cancel "${JS:0:8}")" || fail "cancel running"
 t0=$(date +%s); wait_job "$JS" cancelled 10
 [ $(( $(date +%s) - t0 )) -lt 8 ] || fail "cancel took too long"
 [ -z "$(find "$SRV/custom_encode" -name '.*.partial')" ] || fail "cancelled clip left its temp file"
+[ ! -e "$SRV/custom_encode/$EF/hevc-hq" ] || { find "$SRV/custom_encode/$EF/hevc-hq"; fail "cancelled job left empty folders"; }
+[ -d "$SRV/custom_encode/$EF/default-320p" ] || fail "cleanup removed another job's output"
 pgrep -f "sleep 30" >/dev/null && { pgrep -af "sleep 30"; fail "the cancelled ffmpeg's process group is still running"; }
 grep -q "INFO   encoder   custom job ${JS:0:8} for $EF cancelled (0 of 1 clip(s) done)" "$SRV"/logs/*.log || fail "cancel not logged"
 rm -f "$W/ffslow"
-pass "cancel a running job: ffmpeg (its whole process group) stopped within seconds, temp file removed, logged"
+pass "cancel a running job: ffmpeg (its whole process group) stopped within seconds, temp file and empty folders removed, logged"
 
 kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
 sed -i 's|^vaapi_device:.*|vaapi_device: /dev/dri/renderD128|' "$SCFG/magvault.conf"
@@ -976,15 +1011,27 @@ sed -i 's|^vaapi_device:.*|vaapi_device: /dev/dri/renderD128|' "$SCFG/magvault.c
 SERVE_PID=$!
 wait_serve
 
-# Server TUI: t opens the Encoder; p pauses and resumes; n starts an ad-hoc job.
+# Server TUI: t opens the Encoder; + twice raises the same job although the queue re-sorts
+# (hardware test 2026-12-03); p pauses and resumes; n starts an ad-hoc job.
+ms encoder pause >/dev/null
+ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4 >/dev/null; JX=$(job_of "$EF" custom)
+sleep 1.1
+ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JY=$(job_of "$EF" custom)
 cat > "$W/enc.script" <<TUI
 wait t  Encoder
 send t
-wait Queue · running
+wait Queue · PAUSED · depth 2
 wait Rules: aspect kept, exact fps,
+down
+send +
+wait for $EF: priority 1
+send +
+wait for $EF: priority 2
+send p
+wait encoder queue resumed
+wait Queue · running
 send p
 wait encoder queue paused
-wait Queue · PAUSED
 send p
 wait encoder queue resumed
 send n
@@ -1015,10 +1062,11 @@ exit 0
 TUI
 rm -f "$ENC/broken.enc"
 python3 "$REPO/tests/tui_pty.py" "$W/enc.script" -- "$MV" --config "$SCFG" ui > "$W/enc.out" 2>&1 || { cat "$W/enc.out"; fail "Encoder TUI"; }
-JT=$(job_of "$EF" custom); wait_job "$JT" done
+[ "$(sql "select priority from encoder_jobs where id='$JY'")|$(sql "select priority from encoder_jobs where id='$JX'")" = "2|0" ] || fail "TUI: the second + changed another job"
+JT=$(job_of "$EF" custom); wait_job "$JT" done; wait_job "$JX" done; wait_job "$JY" done
 [ "$(sql "select clips_total, requested_by from encoder_jobs where id='$JT'")" = "2|$ME" ] || fail "TUI job"
 grep -q "INFO   encoder   encoder-pause by $ME: encoder queue paused" "$SRV"/logs/*.log || fail "TUI pause not logged"
-pass "Encoder TUI: t opens the queue; p pause / resume; n mag → files → profile → custom job through serve"
+pass "Encoder TUI: t opens the queue; + + raises the same job across the re-sort; p pause / resume; n mag → files → profile → custom job through serve"
 else
   echo "   (ffmpeg / ffprobe not installed: Encoder section not run)"
   ms encoder resume >/dev/null

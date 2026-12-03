@@ -367,7 +367,8 @@ request that serve applies and logs; it is for the admin (the account serve runs
 the producer.
 
 USAGE
-  magvault encoder [status]               backend (GPU / CPU and why), paused or running,
+  magvault encoder [status]               what the running serve uses (GPU / CPU and why),
+                                          paused or running,
                                           running / waiting / failed / latest done jobs
   magvault encoder pause | resume         a running job finishes; no new job starts
   magvault encoder retry <job>            a failed or cancelled job (done clips are kept)

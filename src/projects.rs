@@ -264,8 +264,10 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
             Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && Some(owner) != own_uid() => {
-                log.warn("encoder", &format!("{} by {by} refused: Encoder actions are for the admin", r.action));
-                Outcome { ok: false, message: "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only".into(), project: String::new() }
+                // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
+                // kept only its first clause).
+                log.warn("encoder", &format!("{} by {by} refused: {}", r.action, crate::encoder::NOT_ADMIN));
+                Outcome { ok: false, message: crate::encoder::NOT_ADMIN.into(), project: String::new() }
             }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {

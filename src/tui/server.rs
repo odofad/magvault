@@ -108,6 +108,8 @@ pub enum Popup {
     /// y sends the request(s).
     Confirm { text: Vec<String>, reqs: Vec<Request> },
     Message(Vec<String>),
+    /// A message with its own title.
+    Notice(String, Vec<String>),
     Help,
     /// New ad-hoc job: 0 mag, 1 files, 2 profile.
     NewJob(NewJob),
@@ -178,12 +180,18 @@ impl App {
     pub fn set_data(&mut self, d: Data) {
         // Keep the selection on the same project when it is still listed.
         let id = self.selected().map(|p| p.id.clone());
+        // The same for the selected encoder job: a priority change re-sorts the queue, and the
+        // cursor must stay on that job, not on its old row (hardware test 2026-12-03).
+        let job = self.selected_job().map(|j| j.id.clone());
         self.data = d;
         self.sel = id
             .and_then(|id| self.data.projects.iter().position(|p| p.id == id))
             .unwrap_or(self.sel)
             .min(self.data.projects.len().saturating_sub(1));
-        self.jsel = self.jsel.min(self.data.jobs.len().saturating_sub(1));
+        self.jsel = job
+            .and_then(|id| self.data.jobs.iter().position(|j| j.id == id))
+            .unwrap_or(self.jsel)
+            .min(self.data.jobs.len().saturating_sub(1));
     }
 
     pub fn selected(&self) -> Option<&Project> {
@@ -225,8 +233,13 @@ impl App {
                     Some(Action::Refresh)
                 }
                 KeyCode::Char('t') if self.producer => {
-                    self.popup = Some(Popup::Message(vec!["The Encoder is for the admin (magvault); this account has the Project manager only.".into()]));
-                    None
+                    self.popup = Some(Popup::Notice("Encoder".into(), vec!["The Encoder is for the admin (magvault); this account has the Project manager only.".into()]));
+                    // serve refuses it and logs the attempt (hardware test 2026-12-03), as for
+                    // the CLI; its answer lands in the status line.
+                    if self.pending.is_some() {
+                        return None;
+                    }
+                    Some(Action::Submit(vec![Request::new("encoder-open").ok()?]))
                 }
                 KeyCode::Char('t') => {
                     self.screen = Screen::Encoder;
@@ -486,7 +499,7 @@ impl App {
     fn popup_key(&mut self, p: Popup, k: KeyEvent) -> Option<Action> {
         match p {
             Popup::NewJob(nj) => self.newjob_key(nj, k),
-            Popup::Message(_) | Popup::Help => None,
+            Popup::Message(_) | Popup::Notice(..) | Popup::Help => None,
             Popup::Confirm { reqs, text } => match k.code {
                 KeyCode::Char('y') => Some(Action::Submit(reqs)),
                 KeyCode::Esc | KeyCode::Char('n') => None,
@@ -664,7 +677,7 @@ pub fn gather(cfg: &Config) -> Data {
         d.mags = db
             .query(
                 "SELECT m.id, m.folder, p.name, p.kind, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) n
-                 FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.status = 'online' AND n > 0 ORDER BY m.folder DESC",
+                 FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.status = 'online' AND p.kind = 'real' AND n > 0 ORDER BY m.folder DESC",
                 &[],
             )?
             .into_iter()
@@ -687,19 +700,19 @@ pub fn gather(cfg: &Config) -> Data {
     }
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     d.profiles = encs.iter().map(|e| (e.id.clone(), e.kind.clone(), e.summary())).collect();
-    d.backend = match crate::encoder::backend(cfg) {
-        Ok(b) => match (&b.gpu, &b.why_cpu) {
-            (Some(g), _) => format!("GPU · {} · {}", g.id, b.device.display()),
-            (None, Some(why)) => format!("CPU · {} (GPU not usable: {why})", b.cpu.id),
-            (None, None) => format!("CPU · {}", b.cpu.id),
-        },
-        Err(e) => format!("not usable: {}", e.0),
-    };
+    if let Ok(db) = Db::open_readonly(&cfg.paths.db_file()) {
+        // What the running serve uses, not this account's reading of the config.
+        let live = crate::encoder::live(cfg, &db);
+        d.backend = if live.from_serve { live.backend } else { format!("serve not running; from magvault.conf: {}", live.backend) };
+        if let Some(now) = live.config_changed {
+            d.backend = format!("{} · magvault.conf changed ({now}): restart serve to use it", d.backend);
+        }
+        if live.ffmpeg_missing {
+            d.backend = format!("{} · ffmpeg not found: jobs stay queued", d.backend);
+        }
+    }
     if let Ok(s) = crate::encoder::settings(cfg) {
         d.defaults = vec![format!("320p CPU  {}", s.cpu_profile), format!("320p GPU  {}", s.gpu_profile)];
-    }
-    if crate::encoder::ffmpeg_path().is_none() {
-        d.backend = format!("{} · ffmpeg not found: jobs stay queued", d.backend);
     }
     d
 }
@@ -1020,7 +1033,14 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
             l.push(Line::styled("  any key closes", dim()));
-            ("Project manager".into(), l, 96)
+            (if _app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
+        }
+        Popup::Notice(title, m) => {
+            let mut l = vec![Line::raw("")];
+            l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
+            l.push(Line::raw(""));
+            l.push(Line::styled("  any key closes", dim()));
+            (title.clone(), l, 96)
         }
         Popup::Help if _app.screen == Screen::Encoder => (
             "Help · Encoder".into(),
@@ -1435,9 +1455,12 @@ mod tests {
     fn encoder_is_admin_only() {
         let mut a = app();
         assert!(!screen(&a, 120, 36).contains("t  Encoder"));
-        assert!(press(&mut a, &[ch('t')]).is_empty());
+        // The producer stays on the dashboard; serve gets the attempt (it refuses and logs it).
+        let acts = press(&mut a, &[ch('t')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "encoder-open"), "{acts:?}");
         assert_eq!(a.screen, Screen::Dashboard);
-        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Encoder is for the admin")));
+        assert!(matches!(&a.popup, Some(Popup::Notice(t, m)) if t == "Encoder" && m[0].contains("Encoder is for the admin")));
+        assert!(screen(&a, 120, 36).contains("Encoder"));
         let mut a = admin();
         assert!(screen(&a, 120, 36).contains("t  Encoder"));
         assert_eq!(press(&mut a, &[ch('t')]), vec![Action::Refresh]);
@@ -1498,5 +1521,34 @@ mod tests {
         assert!(text[1].contains("custom_encode/2026-12-02_A001/prores-lt/"), "{text:?}");
         assert_eq!((reqs[0].action.as_str(), reqs[0].mag.as_str(), reqs[0].profile.as_str()), ("job-new", "2026-12-02_A001", "prores-lt"));
         assert_eq!(reqs[0].files, vec!["A001/C002.mov".to_string()]);
+    }
+
+    #[test]
+    fn encoder_cursor_follows_the_job_after_a_resort() {
+        // Hardware test 2026-12-03: `+` re-sorted the queue and a second `+` raised another job.
+        let mut a = admin();
+        let mut d = a.data.clone();
+        d.jobs = vec![job(1, "320p", "queued", "A"), job(2, "320p", "queued", "B"), job(3, "320p", "queued", "C")];
+        a.set_data(d.clone());
+        press(&mut a, &[ch('t'), key(KeyCode::Down)]);
+        let b = a.selected_job().unwrap().id.clone();
+        let acts = press(&mut a, &[ch('+')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(1)));
+        // serve answered; the refresh lists B first now.
+        a.pending = None;
+        let mut d2 = d.clone();
+        d2.jobs[1].priority = 1;
+        d2.jobs.swap(0, 1);
+        a.set_data(d2);
+        assert_eq!(a.selected_job().unwrap().id, b, "the cursor stays on B");
+        assert_eq!(a.jsel, 0);
+        let acts = press(&mut a, &[ch('+')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(2)), "{acts:?}");
+        // A job that left the list: the cursor keeps its row.
+        a.pending = None;
+        let mut d3 = d.clone();
+        d3.jobs.remove(1);
+        a.set_data(d3);
+        assert_eq!(a.jsel, 0);
     }
 }

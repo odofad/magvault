@@ -260,6 +260,14 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             println!("{}", serve_state(results));
             Ok(())
         }
+        // Hardware test 2026-12-03: an encoder command from a client key (producer or not) was
+        // refused without a line anywhere. Queue it for the server log, as Job card refusals.
+        ["encoder", ..] | ["magvault", "encoder", ..] => {
+            let what = clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
+            let role = if is_producer(results, client) { "producer key" } else { "key" };
+            queue_lines(&mine, &[(Level::Warn, format!("Encoder by client {role} {client} refused: {} (command: {what})", crate::encoder::NOT_CLIENT))]);
+            Err(Error(format!("command refused by the Magvault gate: {}", crate::encoder::NOT_CLIENT)))
+        }
         _ => Err(Error("command refused by the Magvault gate".into())),
     }
 }
