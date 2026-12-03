@@ -7,6 +7,7 @@ pub mod cardinfo;
 pub mod catalog;
 pub mod client;
 pub mod client_ingest;
+pub mod cmd;
 pub mod config;
 pub mod db;
 pub mod discover;

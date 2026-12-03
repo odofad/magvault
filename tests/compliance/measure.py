@@ -193,6 +193,20 @@ def e2e_sleeps():
     return grep_raw(r"^\s*sleep [0-9.]+", files)
 
 
+def uncommented_ignores():
+    """`let _ =` is allowed for best-effort cleanup with a comment (rulebook §15)."""
+    hits = []
+    for h in grep(r"\blet _ ="):
+        path, line, _ = h.split(":", 2)
+        raw = production(path)[1]
+        i = int(line) - 1
+        here, above = raw[i], raw[i - 1].strip() if i > 0 else ""
+        if "//" in here.split("let _ =", 1)[1] or above.startswith("//"):
+            continue
+        hits.append(h)
+    return hits
+
+
 CORE_PRINT_OK = ("src/main.rs", "src/cli.rs", "src/help.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
 
 MEASURES = {
@@ -218,7 +232,7 @@ MEASURES = {
                           lambda: grep(r'"\s*(SELECT|INSERT|UPDATE|DELETE)\b', exclude=tuple(p for p in rust_files() if not (p.startswith("src/tui/") or p in ("src/main.rs", "src/cli.rs") or p.startswith("src/cli/"))), in_strings=True)),
     "hand_written_transactions": ("§15", "transactions opened by hand outside src/db.rs (`.begin()`)",
                                   lambda: grep(r"\.begin\(\)", exclude=("src/db.rs",))),
-    "ignored_results": ("§15/§4", "`let _ =` in production code", lambda: grep(r"\blet _ =")),
+    "ignored_results": ("§15/§4", "`let _ =` without a comment saying why (same or previous line)", lambda: uncommented_ignores()),
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
     "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",
