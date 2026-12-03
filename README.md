@@ -82,8 +82,12 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Phase 2 paused.** Slices 1–4 implemented (temp projects, Project manager, Producer key + Job card, Encoder). Feature work is paused for the compliance rework.
 
 **Compliance rework** (to `docs/coding-rulebook.md`)
-- Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract (verified on elever as magvault), TUI/CLI parity list, formats inventory.
-- Wave 1 not started. Full plan: `docs/compliance-rework-plan.md`.
+- Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract, inventories.
+- Wave 1 (foundations) done on 2026-12-03 (`eb51722`, tag `rework-w1`). `lib.rs`, `ErrorKind`, `sys.rs`, `Cmd`, db helpers, typed vocabulary, shared widgets, `shared/rules.rs`.
+- Wave 2 (defects) done on 2026-12-03 (`6a4483a`, tag `rework-w2`). D1–D6, E1–E3, A–J and retest fixes. Compliance counts improved; hardware retests passed.
+- Wave 3 (data layer) in progress. Step 1 (`meta`) done (`45ef4d3`). Next: `encoder_jobs` owned by `encoder::queue`.
+
+Full plan and status: `docs/compliance-rework-plan.md`.
 
 Decisions and the slice plan: `docs/phase2.md`.
 
