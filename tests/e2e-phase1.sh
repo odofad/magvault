@@ -990,7 +990,7 @@ grep -q "changed since serve started" <<<"$(ms encoder status)" && fail "config 
 pass "encoder status: serve's live backend (not the caller's reading of the config); a config change is noted until serve restarts; without serve it says so"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
-grep -q "WARN   encoder   320p job ${J320:0:8} for $EF: GPU encode failed (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI)); rerunning the job on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN"
+grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: GPU encode failed (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI) (the VAAPI device /dev/null could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)); rerunning the job on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN, with the device hint"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the CPU (default-320p)" "$SRV"/logs/*.log || fail "fallback job not done on the CPU"
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU rerun output"
 [ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p ] || fail "fallback job: profile"

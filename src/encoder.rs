@@ -583,6 +583,24 @@ fn encode_clip(
     end
 }
 
+/// ffmpeg's own words when the VAAPI device cannot be opened. Matched by wording because
+/// ffmpeg's exit code does not say why it failed (rulebook §4 exception, kept on purpose).
+const VAAPI_DEVICE_ERRORS: &[&str] =
+    &["Device creation failed", "Failed to initialise VAAPI", "No VA display found", "vaInitialize failed"];
+
+/// A VAAPI encode's failure, with a hint when the device could not be opened (Slice 4
+/// report: "ffmpeg exit 187: Device creation failed: -542398533." is accurate but hard to read).
+fn with_vaapi_hint(err: String, device: &Path) -> String {
+    if VAAPI_DEVICE_ERRORS.iter().any(|m| err.contains(m)) {
+        format!(
+            "{err} (the VAAPI device {} could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)",
+            device.display()
+        )
+    } else {
+        err
+    }
+}
+
 /// Remove `dir` and its parents while they are empty, stopping at `keep` (never removed).
 fn prune_empty(dir: &Path, keep: &Path) {
     let mut d = dir;
@@ -749,6 +767,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                         Ok(()) => ClipEnd::Done,
                         Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),
                     },
+                    ClipEnd::Failed(e) if p.vaapi() => ClipEnd::Failed(with_vaapi_hint(e, &be.device)),
                     other => other,
                 }
             };
@@ -1214,6 +1233,19 @@ crate::text_enum! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vaapi_device_failure_gets_a_hint() {
+        let dev = Path::new("/dev/dri/renderD128");
+        let e = with_vaapi_hint("ffmpeg exit 187: Device creation failed: -542398533.".into(), dev);
+        assert_eq!(
+            e,
+            "ffmpeg exit 187: Device creation failed: -542398533. (the VAAPI device /dev/dri/renderD128 could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)"
+        );
+        // Any other failure keeps ffmpeg's words alone.
+        let other = "ffmpeg exit 1: C0001.MP4: Invalid data found when processing input";
+        assert_eq!(with_vaapi_hint(other.into(), dev), other);
+    }
 
     #[test]
     fn a_failed_state_write_is_logged_as_an_error() {
