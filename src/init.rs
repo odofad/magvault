@@ -221,6 +221,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_files_init_writes_hold_only_known_keys() {
+        // E3: a fresh install must not warn about its own config files.
+        let none = |text: &str, known: &[&str]| {
+            let w = config::unknown_keys(Path::new("f"), text, known);
+            assert!(w.is_empty(), "{w:?}");
+        };
+        none(&path_conf(Path::new("/srv/magvault")), config::SERVER_PATH_KEYS);
+        none(MAGVAULT_CONF, config::SERVER_SETTINGS_KEYS);
+        none(&client_path_conf(Path::new("/home/op/mv"), Some("elever")), config::CLIENT_PATH_KEYS);
+        none(CLIENT_MAGVAULT_CONF, config::CLIENT_SETTINGS_KEYS);
+        // The commented-out keys in the templates are known too, once uncommented.
+        none(
+            &MAGVAULT_CONF.replace("# ffprobe:", "ffprobe:").replace("# ffmpeg:", "ffmpeg:"),
+            config::SERVER_SETTINGS_KEYS,
+        );
+        none(&CLIENT_MAGVAULT_CONF.replace("# ffprobe:", "ffprobe:"), config::CLIENT_SETTINGS_KEYS);
+    }
+
+    #[test]
     fn starter_cameras_are_every_profile_in_share() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("share/cameras");
         let mut in_share: Vec<String> = std::fs::read_dir(&dir)

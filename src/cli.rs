@@ -383,6 +383,7 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
     let cfg = config::load(dir)?;
     let debug = cli.debug || config::debug_setting(&cfg.settings, &cfg.dir.join("magvault.conf"))?;
     log::configure(&cfg.paths.logs, debug);
+    warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
     match cmd {
         "ingest" => {
             let mut a = base_args(&mut cli)?;
@@ -486,9 +487,19 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
     }
 }
 
+/// Unknown config keys (E3): one WARN each in the log and one WARNING line each on stderr,
+/// at the start of every command.
+fn warn_unknown_keys(logs: &std::path::Path, warnings: &[String]) {
+    for w in warnings {
+        log::Log::new(logs).warn("config", w);
+        crate::say!("WARNING: {w}");
+    }
+}
+
 fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cc = config::load_client(dir)?;
     log::configure(&cc.logs, cli.debug || cc.debug);
+    warn_unknown_keys(&cc.logs, &cc.unknown_keys);
     client::start_issues(&cc);
     let r = client_command_inner(cmd, cli, &cc);
     client::finish_issues(&cc);

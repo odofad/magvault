@@ -23,6 +23,67 @@ pub const REQUIRED_ROOTS: &[&str] = &[
     "telemetry_disk",
 ];
 
+/// Every key the server's `path.conf` may hold (E3: any other key is reported).
+pub const SERVER_PATH_KEYS: &[&str] = &[
+    "format",
+    "mode",
+    "mags",
+    "incoming",
+    "proxies",
+    "bins",
+    "db",
+    "logs",
+    "cameras",
+    "encoders",
+    "custom_encode",
+    "telemetry_live",
+    "telemetry_disk",
+];
+/// Every key the server's `magvault.conf` may hold.
+pub const SERVER_SETTINGS_KEYS: &[&str] = &[
+    "format",
+    "log_retention_days",
+    "default_profile_320p",
+    "encoder",
+    "default_profile_320p_gpu",
+    "vaapi_device",
+    "debug",
+    "ffprobe",
+    "ffmpeg",
+    "producer_keys",
+];
+/// Every key the client's `path.conf` may hold.
+pub const CLIENT_PATH_KEYS: &[&str] = &[
+    "format",
+    "mode",
+    "staging",
+    "logs",
+    "cameras",
+    "server_transport",
+    "server_host",
+    "server_user",
+    "server_key",
+    "local_spool",
+    "local_results",
+    "local_label",
+    "usb_helper",
+];
+/// Every key the client's `magvault.conf` may hold.
+pub const CLIENT_SETTINGS_KEYS: &[&str] =
+    &["format", "debug", "committer_wait", "staging_autoclean", "date_format", "time_format", "ffprobe", "ffmpeg"];
+
+/// One warning per key of `text` that `known` does not list, each key once, in file order
+/// (E3: a misspelled key used to fall back to the default without a word).
+pub fn unknown_keys(file: &Path, text: &str, known: &[&str]) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    for (k, _) in textfile::parse_config(text) {
+        if !known.contains(&k.as_str()) && !seen.contains(&k) {
+            seen.push(k);
+        }
+    }
+    seen.into_iter().map(|k| format!("{}: unknown key {k:?} ignored (check the spelling)", file.display())).collect()
+}
+
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub mags: PathBuf,
@@ -59,6 +120,8 @@ pub struct Config {
     pub paths: Paths,
     /// `magvault.conf` key/values.
     pub settings: BTreeMap<String, String>,
+    /// Unknown keys in `path.conf` and `magvault.conf`, one warning each (logged at start).
+    pub unknown_keys: Vec<String>,
 }
 
 impl Config {
@@ -127,6 +190,7 @@ pub fn load(dir: &Path) -> Result<Config> {
     let path_conf = dir.join("path.conf");
     let text = std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
     let kv: BTreeMap<String, String> = textfile::parse_config(&text).into_iter().collect();
+    let mut unknown = unknown_keys(&path_conf, &text, SERVER_PATH_KEYS);
 
     let missing: Vec<&str> =
         REQUIRED_ROOTS.iter().copied().filter(|k| kv.get(*k).is_none_or(|v| v.is_empty())).collect();
@@ -158,10 +222,11 @@ pub fn load(dir: &Path) -> Result<Config> {
     if mv_conf.exists() {
         let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         settings.extend(textfile::parse_config(&text));
+        unknown.extend(unknown_keys(&mv_conf, &text, SERVER_SETTINGS_KEYS));
     }
     crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
     crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
-    Ok(Config { dir, paths, settings })
+    Ok(Config { dir, paths, settings, unknown_keys: unknown })
 }
 
 /// Create the directory roots that Phase 0 writes to (and the others, so a fresh install
@@ -266,6 +331,8 @@ pub struct ClientConfig {
     pub staging_autoclean: bool,
     /// `date_format` / `time_format` (PLAN.md "Time display").
     pub display: crate::time::DisplayStyle,
+    /// Unknown keys in `path.conf` and `magvault.conf`, one warning each (logged at start).
+    pub unknown_keys: Vec<String>,
 }
 
 pub const DEFAULT_COMMITTER_WAIT: u64 = 120;
@@ -285,6 +352,7 @@ impl ClientConfig {
             committer_wait: DEFAULT_COMMITTER_WAIT,
             staging_autoclean: true,
             display: Default::default(),
+            unknown_keys: Vec::new(),
         }
     }
 }
@@ -306,6 +374,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let path_conf = dir.join("path.conf");
     let text = std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
     let kv: BTreeMap<String, String> = textfile::parse_config(&text).into_iter().collect();
+    let mut unknown = unknown_keys(&path_conf, &text, CLIENT_PATH_KEYS);
     let get = |k: &str| kv.get(k).filter(|v| !v.is_empty()).cloned();
     let missing: Vec<&str> = ["staging", "logs", "cameras"].into_iter().filter(|k| get(k).is_none()).collect();
     if !missing.is_empty() {
@@ -334,6 +403,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     if mv_conf.exists() {
         let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         settings.extend(textfile::parse_config(&text));
+        unknown.extend(unknown_keys(&mv_conf, &text, CLIENT_SETTINGS_KEYS));
     }
     let debug = debug_setting(&settings, &mv_conf)?;
     crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
@@ -365,6 +435,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         server,
         usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
+        unknown_keys: unknown,
     };
     Ok(cfg)
 }
@@ -379,4 +450,30 @@ pub fn check_not_tmp(what: &str, p: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_keys_are_reported_once_each_and_known_ones_not() {
+        // Regression (E3): a misspelled key fell back to the default without a word.
+        let f = Path::new("/srv/magvault/config/magvault.conf");
+        let text = "format: magvault/1\nvaapi_devcie: /dev/dri/renderD129\n# ffmpeg: /x\nencoder: gpu\nvaapi_devcie: again\nautoclean_trehsold = 3\n";
+        assert_eq!(
+            unknown_keys(f, text, SERVER_SETTINGS_KEYS),
+            vec![
+                "/srv/magvault/config/magvault.conf: unknown key \"vaapi_devcie\" ignored (check the spelling)"
+                    .to_string(),
+                "/srv/magvault/config/magvault.conf: unknown key \"autoclean_trehsold\" ignored (check the spelling)"
+                    .to_string(),
+            ]
+        );
+        assert!(unknown_keys(f, "format: magvault/1\nencoder: cpu\nproducer_keys: dit-a\n", SERVER_SETTINGS_KEYS)
+            .is_empty());
+        // The test-only client transport keys are known keys.
+        let local = "mode: client\nserver_transport: local\nlocal_spool: s\nlocal_results: r\nlocal_label: dit-a\n";
+        assert!(unknown_keys(f, local, CLIENT_PATH_KEYS).is_empty());
+    }
 }

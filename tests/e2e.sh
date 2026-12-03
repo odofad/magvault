@@ -64,6 +64,19 @@ pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
 pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
+echo "== unknown config keys (E3)"
+printf 'vaapi_devcie: /dev/dri/renderD129\n' >> "$CFG/magvault.conf"
+printf 'telemetry_dsik: x\n' >> "$CFG/path.conf"
+warns() { cat "$DATA"/logs/*.log | grep -cE "  WARN   config    .*: unknown key \"$1\" ignored \(check the spelling\)$" || true; }
+mv_ reconcile --all > "$W/e3.out" 2> "$W/e3.err" || { cat "$W/e3.err"; fail "a command with unknown config keys"; }
+[ "$(warns vaapi_devcie)" = 1 ] && [ "$(warns telemetry_dsik)" = 1 ] || { cat "$DATA"/logs/*.log; fail "one WARN per unknown key"; }
+grep -qx "WARNING: $CFG/magvault.conf: unknown key \"vaapi_devcie\" ignored (check the spelling)" "$W/e3.err" \
+  && grep -qx "WARNING: $CFG/path.conf: unknown key \"telemetry_dsik\" ignored (check the spelling)" "$W/e3.err" || { cat "$W/e3.err"; fail "unknown keys on stderr"; }
+sed -i '/^vaapi_devcie:/d' "$CFG/magvault.conf"; sed -i '/^telemetry_dsik:/d' "$CFG/path.conf"
+mv_ reconcile --all > /dev/null 2> "$W/e3b.err"
+[ "$(warns vaapi_devcie)" = 1 ] && [ ! -s "$W/e3b.err" ] || fail "warned again once the keys were removed"
+pass "one WARN (log) and one WARNING (stderr) per unknown config key; none once fixed"
+
 echo "== build a fake card"
 CARD="$W/cards/A7SIII_128"
 mkdir -p "$CARD/DCIM/100MSDCF" "$CARD/PRIVATE/M4ROOT/CLIP" "$CARD/MISC"
