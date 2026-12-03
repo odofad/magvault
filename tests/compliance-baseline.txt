@@ -4,7 +4,7 @@ rework_markers 41
 functions_over_100_lines 17
 functions_over_60_lines 44
 files_over_800_lines 10
-state_literals 36
+state_literals 35
 kind_literals 7
 action_literals 56
 meta_key_literals 0

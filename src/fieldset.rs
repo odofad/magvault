@@ -50,18 +50,12 @@ impl Role {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MagState {
-    Pending,
-    Synced,
-}
-
-impl MagState {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            MagState::Pending => "pending",
-            MagState::Synced => "synced",
-        }
+crate::text_enum! {
+    /// A mag's state in a set's `magvault-backup.txt` (the root helper checks the same two
+    /// words, in `shared/rules.rs`).
+    pub enum MagState {
+        Pending = "pending",
+        Synced = "synced",
     }
 }
 
@@ -115,7 +109,8 @@ impl BackupFile {
         let header = lines.header;
         let mut mags = Vec::new();
         for (folder, state, updated) in lines.mags {
-            let state = if state == "synced" { MagState::Synced } else { MagState::Pending };
+            // The line was checked (shared::rules): pending or synced.
+            let state = state.parse().unwrap_or(MagState::Pending);
             mags.push(MagEntry { folder, state, updated });
         }
         let get = |k: &str| header.get(k).cloned().unwrap_or_default();
