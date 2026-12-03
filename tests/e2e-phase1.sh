@@ -967,7 +967,9 @@ fi
 mkdir -p "$W/ffwrap"; REAL_FF=$(command -v ffmpeg)
 cat > "$W/ffwrap/ffmpeg" <<EOF
 #!/bin/sh
-case " \$* " in *" h264_vaapi "*) echo "Device creation failed: -22 (stand-in ffmpeg: no VAAPI)" >&2; exit 1;; esac
+# With \$W/ffgpuok a VAAPI encode "succeeds": an empty output file (the last argument).
+case " \$* " in *" h264_vaapi "*) if [ -e "$W/ffgpuok" ]; then for a; do last="\$a"; done; : > "\$last"; exit 0; fi
+  echo "Device creation failed: -22 (stand-in ffmpeg: no VAAPI)" >&2; exit 1;; esac
 [ -e "$W/ffslow" ] && [ " \$1" != " -version" ] && sleep 30
 exec "$REAL_FF" "\$@"
 EOF
@@ -991,7 +993,20 @@ wait_job "$J320" done
 grep -q "WARN   encoder   320p job ${J320:0:8} for $EF: GPU encode failed (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI)); rerunning the job on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the CPU (default-320p)" "$SRV"/logs/*.log || fail "fallback job not done on the CPU"
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU rerun output"
+[ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p ] || fail "fallback job: profile"
 pass "GPU → CPU: a VAAPI failure is logged as WARN and the job is rerun on the CPU profile (done)"
+# A finished job names the profile it ran with (Slice 4 report): queued as the CPU default,
+# done on the GPU profile.
+touch "$W/ffgpuok"
+ms encoder requeue "${J320:0:8}" >/dev/null
+wait_job "$J320" done
+rm -f "$W/ffgpuok"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu)" "$SRV"/logs/*.log || fail "stand-in GPU run"
+grep -q "^${J320:0:8}  320p   $EF  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
+ms encoder requeue "${J320:0:8}" >/dev/null
+wait_job "$J320" done
+[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU proxy restored"
+pass "a finished job names the profile it ran with (GPU), and the CPU after a fallback"
 touch "$W/ffslow"
 ms encoder new "$EF" --profile hevc-hq --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)
 wait_job "$JS" running 10

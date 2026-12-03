@@ -673,8 +673,8 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         log,
         &format!("job {} running", short(job)),
         "UPDATE encoder_jobs SET status = 'running', started_at = ?2, finished_at = NULL, error = NULL, attempts = attempts + 1, clips_done = ?3,
-                progress = ?4 WHERE id = ?1",
-        &[job.into(), now().into(), done_before.into(), (done_before * 100 / total).into()],
+                progress = ?4, profile_id = ?5 WHERE id = ?1",
+        &[job.into(), now().into(), done_before.into(), (done_before * 100 / total).into(), profile.id.as_str().into()],
     );
     let started = Instant::now();
     let backend_name = |p: &EncoderProfile| if p.vaapi() { "GPU" } else { "CPU" };
@@ -761,6 +761,13 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     );
                     on_gpu = false;
                     profile = be.cpu.clone();
+                    record(
+                        db,
+                        log,
+                        &format!("job {} on the CPU profile", short(job)),
+                        "UPDATE encoder_jobs SET profile_id = ?2 WHERE id = ?1",
+                        &[job.into(), profile.id.as_str().into()],
+                    );
                     attempt(&profile)
                 }
                 other => other,
@@ -903,6 +910,8 @@ pub struct Job {
     pub status: String,
     pub folder: String,
     pub project: String,
+    /// The profile the job last ran with (a 320p job follows the backend: the GPU profile, or
+    /// the CPU one after a fallback); the requested one until it first runs.
     pub profile: String,
     pub priority: i64,
     pub clips_total: i64,
