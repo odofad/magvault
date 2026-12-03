@@ -1095,6 +1095,30 @@ else
   ms encoder resume >/dev/null
 fi
 
+echo "== serve --once commits an upload queued while serve is down"
+# A client waits for a live committer before it uploads, so the upload is queued here the
+# way the gate queues it (files in the client's spool folder, then \`commit\`).
+kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
+out=$(mc ingest "$CARD" "${ING[@]}" --force --no-sync 2>&1) || { echo "$out"; fail "--once: staged ingest"; }
+FO=$(awk '/^ingested /{print $2}' <<<"$out"); [ -n "$FO" ] && [ -d "$CLI/staging/$FO" ] || { echo "$out"; fail "--once: mag not staged"; }
+SPOOL="$SRV/mags/.incoming/.clients"; RES="$SRV/mags/.incoming/.results"
+gate1() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SPOOL" --results "$RES" --client dit-a; }
+mkdir -p "$SPOOL/dit-a/$FO" && cp -a "$CLI/staging/$FO/." "$SPOOL/dit-a/$FO/"
+[ "$(gate1 "commit $FO")" = queued ] || fail "--once: gate did not queue the commit"
+[ "$(gate1 "status $FO" | head -1)" = queued ] || fail "--once: not queued before the pass"
+"$MV" --config "$SCFG" serve --once > "$W/once.out" 2>&1 || { cat "$W/once.out"; fail "serve --once"; }
+[ -d "$SRV/mags/$FO" ] && [ ! -e "$SPOOL/dit-a/.$FO.ready" ] || { cat "$W/once.out"; fail "serve --once did not commit the queued upload"; }
+grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log || fail "--once: commit not logged"
+st=$(gate1 "status $FO")
+[ "$(sed -n 1p <<<"$st")" = committed ] && grep -q "^serve down: stopped at " <<<"$(sed -n 2p <<<"$st")" || { echo "$st"; fail "--once: result, and the heartbeat left as stopped"; }
+pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped)"
+"$MV" --config "$SCFG" serve > "$W/serve4.log" 2>&1 &
+SERVE_PID=$!
+wait_serve
+mc sync > "$W/s-once.out" 2>&1 || { cat "$W/s-once.out"; fail "--once: client sync afterwards"; }
+grep -q "synced    $FO" "$W/s-once.out" || { cat "$W/s-once.out"; fail "--once: the client did not record the mag as synced"; }
+pass "the client then records the mag as synced (serve answers 'already committed')"
+
 # ---------------------------------------------------------------------------------------
 if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >/dev/null && losetup -f >/dev/null 2>&1; then
   echo "== root: Prepare and Clean on loop devices (real ext4 field set)"

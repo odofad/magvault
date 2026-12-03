@@ -32,7 +32,7 @@ tests/e2e-phase1.sh        # Phase 1; run as root to include the loop-device Pre
 ```sh
 # server
 magvault --config /srv/magvault/config serve            # commits client uploads; Ctrl-C stops
-magvault --config /srv/magvault/config serve --once     # one pass (tests, cron)
+magvault --config /srv/magvault/config serve --once     # one pass, then exit (tests, cron; see below)
 magvault --config /srv/magvault/config projects         # open projects, requirements, warnings
 magvault --config /srv/magvault/config project-log ACME # the project log
 
@@ -138,6 +138,13 @@ is alive (busy verifying a large mag still sends heartbeats).
 
 Update the server (gate + serve) before the clients: a new client treats an old gate
 (no committer line) as "committer down".
+
+`serve --once` runs one pass (requests, exports, every queued commit) and exits; its
+heartbeat then reads `stopped`. It commits only what is already queued in the spool: a
+client waits for a live committer *before* it uploads, so a client never queues an upload
+while serve is down. In practice `--once` picks up commits queued while a long-running
+serve was alive (for example one stopped mid-queue), or uploads queued by hand as the e2e
+test does. It is not a substitute for a running serve (Wave 1 hardware retest, 46332e0).
 
 ## Client issues on the server log
 
