@@ -79,7 +79,8 @@ pub struct Snapshot {
     /// This client's key is a producer key (may change the Job card); None: never known.
     pub producer: Option<bool>,
     pub cameras: Vec<CameraProfile>,
-    pub activity: Vec<String>,
+    /// The newest entries of the newest daily log, newest first.
+    pub activity: Vec<LogEntry>,
     /// How dates and times are shown (magvault.conf).
     pub display: DisplayStyle,
 }
@@ -190,15 +191,60 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     }
 }
 
-/// The newest lines of the newest log file, newest first.
-fn recent_log(logs: &Path, n: usize) -> Vec<String> {
+/// One entry of a daily log: its line, and the indented context lines written under it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LogEntry {
+    pub line: String,
+    pub context: Vec<String>,
+}
+
+/// A daily log file's name: `YYYY-MM-DD.log` (what `log::Log` writes). Any other `*.log` in
+/// the folder is not Magvault's (Wave 2 item H: such a file was shown as "Recent activity").
+pub fn is_daily_log(name: &str) -> bool {
+    let b = name.as_bytes();
+    b.len() == 14
+        && name.ends_with(".log")
+        && b[..10].iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// A log entry line: `2026-11-26T23:33:41Z  INFO   module    message`.
+fn is_entry(line: &str) -> bool {
+    let b = line.as_bytes();
+    let stamp = b.len() > 22
+        && b[..20].iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == b'-',
+            10 => *c == b'T',
+            13 | 16 => *c == b':',
+            19 => *c == b'Z',
+            _ => c.is_ascii_digit(),
+        })
+        && &line[20..22] == "  ";
+    stamp && line[22..].split(' ').next().is_some_and(|l| matches!(l, "DEBUG" | "INFO" | "WARN" | "ERROR"))
+}
+
+/// The entries of a daily log's text, oldest first. Indented lines are the context of the
+/// entry above; a line that is neither is not shown.
+pub fn log_entries(text: &str) -> Vec<LogEntry> {
+    let mut out: Vec<LogEntry> = Vec::new();
+    for l in text.lines() {
+        if is_entry(l) {
+            out.push(LogEntry { line: l.to_string(), context: Vec::new() });
+        } else if let (Some(c), Some(e)) = (l.strip_prefix("  "), out.last_mut()) {
+            e.context.push(c.to_string());
+        }
+    }
+    out
+}
+
+/// The newest `n` entries of the newest daily log, newest first.
+pub fn recent_log(logs: &Path, n: usize) -> Vec<LogEntry> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(logs)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "log")).collect())
+        .map(|rd| rd.flatten().filter(|e| is_daily_log(&e.file_name().to_string_lossy())).map(|e| e.path()).collect())
         .unwrap_or_default();
     files.sort();
     let Some(last) = files.last() else { return Vec::new() };
     let text = std::fs::read_to_string(last).unwrap_or_default();
-    text.lines().rev().take(n).map(str::to_string).collect()
+    log_entries(&text).into_iter().rev().take(n).collect()
 }
 
 /// Probe a card for the preview (same probe and guesses as `ingest`, nothing printed).

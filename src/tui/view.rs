@@ -7,7 +7,7 @@
 use super::app::{
     set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU,
 };
-use super::data::{DriveRow, ServerState};
+use super::data::{DriveRow, LogEntry, ServerState};
 use super::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
@@ -62,11 +62,18 @@ pub fn scrub(s: &str, tech: bool) -> String {
     out.join(" ")
 }
 
-/// A log line `2026-11-26T23:33:41Z  INFO   ingest    message` for the screen.
-fn activity(raw: &str, tech: bool) -> Line<'static> {
-    if tech {
-        return Line::raw(format!(" {raw}"));
+/// A log entry for the screen: its line, then its context lines indented under it.
+fn activity(e: &LogEntry, tech: bool) -> Vec<Line<'static>> {
+    let mut out = vec![if tech { Line::raw(format!(" {}", e.line)) } else { entry_line(&e.line) }];
+    for c in &e.context {
+        let text = if tech { c.clone() } else { scrub(c, false) };
+        out.push(Line::styled(format!("          {text}"), dim()));
     }
+    out
+}
+
+/// A log line `2026-11-26T23:33:41Z  INFO   ingest    message` for the screen.
+fn entry_line(raw: &str) -> Line<'static> {
     let parts: Vec<&str> = raw.split_whitespace().collect();
     if parts.len() < 4 || parts[0].len() < 16 || !parts[0].ends_with('Z') {
         return Line::raw(format!(" {}", scrub(raw, false)));
@@ -325,7 +332,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let lines: Vec<Line> = if app.snap.activity.is_empty() {
         vec![Line::styled(" nothing logged yet", dim())]
     } else {
-        app.snap.activity.iter().map(|a| activity(a, tech)).collect()
+        app.snap.activity.iter().flat_map(|a| activity(a, tech)).collect()
     };
     f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
     f.render_widget(
