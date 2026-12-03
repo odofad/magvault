@@ -13,6 +13,7 @@ cli: INFO   sync      Mag 20250521_<UUID> committed on the server (local test ga
 cli: INFO   sync      Mag 20250522_<UUID> committed on the server (from local staging)
 cli: INFO   sync      Mag 20250523_<UUID> committed on the server; marked synced on field set FIELD-B
 cli: WARN   encoder   encoder status refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)
+cli: WARN   fieldset  Clean of FIELD-B refused: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when every mag is synced
 cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_<UUID>: the only copies are <W>/cli/staging/20250522_<UUID> and the card. Keep the card until `magvault sync` succeeds.
 cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250521_<UUID>): forced (--force, or confirmed in the TUI)
 cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250522_<UUID>): forced (--force, or confirmed in the TUI)

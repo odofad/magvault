@@ -465,13 +465,22 @@ fn clean_not_offered_while_pending_offered_when_synced() {
     assert!(shown.contains("USB set         TESTSET1  master + slave 320.0 GB · valid · 1 pending sync"), "{shown}");
     assert!(!shown.contains("c Clean ]"), "{shown}");
     to_targets_row(&mut app, 2);
-    assert!(press(&mut app, &[ch('c')]).is_empty());
+    // The refusal is shown and handed to the runtime for the log (Wave 1 retest).
+    let acts = press(&mut app, &[ch('c')]);
+    assert!(
+        matches!(acts.as_slice(), [Action::Refused(l)] if l == "Clean of TESTSET1 refused: 1 mag(s) on TESTSET1 are pending server sync; Clean is only offered when every mag is synced"),
+        "{acts:?}"
+    );
     assert!(
         matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("pending server sync; Clean is only offered when every mag is synced"))
     );
     press(&mut app, &[key(KeyCode::Esc)]);
     // Prepare is blocked on the set too.
-    press(&mut app, &[ch('o')]);
+    let acts = press(&mut app, &[ch('o')]);
+    assert!(
+        matches!(acts.as_slice(), [Action::Refused(l)] if l.starts_with("Prepare of TESTSET1 refused: TESTSET1 holds 1 mag(s) pending server sync")),
+        "{acts:?}"
+    );
     assert!(
         matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare is blocked until every mag is synced"))
     );

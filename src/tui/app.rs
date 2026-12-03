@@ -271,6 +271,8 @@ pub enum Action {
     SudoCancelled(String),
     /// The operator left Prepare (confirmation or picker) with Esc: logged to the daily log.
     PrepareCancelled(String),
+    /// Prepare or Clean refused (pending mags, nothing to clean, …): logged as WARN.
+    Refused(String),
     /// Save the temp project screen: create (`id` None) or edit a local temp.
     SaveTemp {
         id: Option<String>,
@@ -1059,14 +1061,8 @@ impl App {
                     None
                 }
             },
-            KeyCode::Char('o') => {
-                self.open_prepare();
-                None
-            }
-            KeyCode::Char('c') => {
-                self.open_clean();
-                None
-            }
+            KeyCode::Char('o') => self.open_prepare(),
+            KeyCode::Char('c') => self.open_clean(),
             _ => None,
         }
     }
@@ -1223,15 +1219,16 @@ impl App {
         Some(Action::Probe(path))
     }
 
-    fn open_prepare(&mut self) {
+    fn open_prepare(&mut self) -> Option<Action> {
         // On a set row: a set waiting for its slave continues at step 2; a set with pending
         // mags or a complete set is not prepared again.
         if self.pane == Pane::Targets {
             if let Some(TargetRow::Set(i)) = self.targets().get(self.target_sel).cloned() {
                 let s = self.snap.sets[i].clone();
                 if let Err(e) = fieldset::prepare_allowed_set(&s) {
+                    let line = crate::usb::refusal(&format!("Prepare of {}", s.label), e.msg());
                     self.popup = Some(Popup::Message(vec![e.into_msg()]));
-                    return;
+                    return Some(Action::Refused(line));
                 }
                 match (&s.master, &s.slave) {
                     (Some(m), None) => {
@@ -1254,7 +1251,7 @@ impl App {
                         )]))
                     }
                 }
-                return;
+                return None;
             }
         }
         let mut st =
@@ -1268,9 +1265,10 @@ impl App {
         }
         self.popup = Some(Popup::Prepare(st));
         self.update_prepare_note();
+        None
     }
 
-    fn open_clean(&mut self) {
+    fn open_clean(&mut self) -> Option<Action> {
         let set = match self.targets().get(self.target_sel).cloned() {
             Some(TargetRow::Set(i)) if self.pane == Pane::Targets => Some(self.snap.sets[i].clone()),
             _ if self.snap.sets.len() == 1 => Some(self.snap.sets[0].clone()),
@@ -1279,11 +1277,17 @@ impl App {
         let Some(set) = set else {
             self.popup =
                 Some(Popup::Message(vec!["Select a field set row in Targets (Tab to Targets, ↑↓), then c.".into()]));
-            return;
+            return None;
         };
         match fieldset::clean_allowed(&set) {
-            Ok(()) => self.popup = Some(Popup::Clean { label: set.label.clone(), mags: set.mags.len() }),
-            Err(e) => self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.msg())])),
+            Ok(()) => {
+                self.popup = Some(Popup::Clean { label: set.label.clone(), mags: set.mags.len() });
+                None
+            }
+            Err(e) => {
+                self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.msg())]));
+                Some(Action::Refused(crate::usb::refusal(&format!("Clean of {}", set.label), e.msg())))
+            }
         }
     }
 

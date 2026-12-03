@@ -1151,6 +1151,9 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   expect_fail "Prepare blocked while pending (Magvault)" "Prepare is blocked" mc usb prepare-master --device "$L64" --label FIELD-X --yes
   expect_fail "Prepare blocked while pending (helper)" "pending server sync" "$HELPER" usb-format "$L64" FIELD-X_M 16384
   expect_fail "Clean refused while pending" "pending server sync" mc usb clean --set FIELD-L --yes
+  grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (master) holds 1 mag(s) pending server sync" "$CLI"/logs/*.log \
+    && grep -q "WARN   fieldset  Clean of FIELD-L refused: 1 mag(s) on FIELD-L are pending server sync" "$CLI"/logs/*.log || fail "client-side refusals not logged"
+  pass "client-side Prepare and Clean refusals are logged as WARN (Wave 1 retest)"
   mc sync --set FIELD-L > "$W/s4.out" 2>&1 || { cat "$W/s4.out"; fail "sync loop set"; }
   grep -q "^$F8 | synced | " "$MM/magvault-backup.txt" && grep -q "^$F8 | synced | " "$MS/magvault-backup.txt" || fail "not synced"
   id_before=$(grep ^set_id "$MM/magvault-backup.txt")

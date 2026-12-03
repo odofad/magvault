@@ -127,13 +127,24 @@ fn disk_by_path(path: &str) -> Result<Disk> {
     }
 }
 
+/// The log line of a refused Prepare or Clean, the same from the CLI and the TUI.
+pub fn refusal(what: &str, why: &str) -> String {
+    format!("{what} refused: {why}")
+}
+
+/// A Prepare or Clean check: a refusal is logged as WARN before it is returned (Wave 1
+/// retest: client-side refusals were printed but not written to the client log).
+fn checked<T>(log: &Log, what: &str, r: Result<T>) -> Result<T> {
+    r.inspect_err(|e| log.warn("fieldset", &refusal(what, e.msg())))
+}
+
 /// Master: format the whole drive; its size becomes the set size.
 pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     if !fieldset::valid_label(label) {
         crate::bail!("set label {label:?}: use A-Z, 0-9 and '-', at most 12 characters (e.g. FIELD-A)");
     }
-    fieldset::prepare_allowed(disk.backup.as_ref())?;
+    checked(&log, &format!("Prepare of {}", disk.path), fieldset::prepare_allowed(disk.backup.as_ref()))?;
     let blocks = fieldset::master_blocks(disk.size)?;
     let set_size = blocks * fieldset::BLOCK;
     crate::say!();
@@ -186,7 +197,7 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
     if disk.mounts.iter().any(|m| m == mroot) {
         crate::bail!("{} is the master of this set", disk.path);
     }
-    fieldset::prepare_allowed(disk.backup.as_ref())?;
+    checked(&log, &format!("Prepare of {}", disk.path), fieldset::prepare_allowed(disk.backup.as_ref()))?;
     let (blocks, unused) = fieldset::slave_plan(master.set_size, disk.size)?;
     crate::say!();
     crate::say!("  The slave must be the same size or larger than the master ({}).", human(master.set_size));
@@ -301,14 +312,19 @@ fn unlisted(root: &Path, set: &FieldSet) -> Vec<String> {
 pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf]) -> Result<()> {
     let log = Log::new(&cc.logs);
     let set = fieldset::choose_set(fieldset::sets(&fieldset::drives(scan_roots)), label)?;
-    fieldset::clean_allowed(&set)?;
+    let what = format!("Clean of {}", set.label);
+    checked(&log, &what, fieldset::clean_allowed(&set))?;
     let (m, s) = set.roots()?;
     let stray: Vec<String> = [m, s].iter().flat_map(|r| unlisted(r, &set)).collect();
     if !stray.is_empty() {
-        crate::bail!(
-            "{} holds mag folder(s) that are not in its list ({}); they may not be on the server. Not cleaning.",
-            set.label,
-            stray.join(", ")
+        return checked(
+            &log,
+            &what,
+            Err(Error::new(format!(
+                "{} holds mag folder(s) that are not in its list ({}); they may not be on the server. Not cleaning.",
+                set.label,
+                stray.join(", ")
+            ))),
         );
     }
     crate::say!("Clean field backup set · {}", set.label);

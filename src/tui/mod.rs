@@ -156,6 +156,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 Action::Probe(path) => spawn_probe(&tx, path, app.snap.cameras.clone()),
                 Action::Cancel => interrupt::request(),
                 Action::PrepareCancelled(what) => log.info("usb", &what),
+                Action::Refused(line) => log.warn("fieldset", &line),
                 Action::JobCardRefused { label, why } => log.warn("project", &jobcard_log_line(&label, Err(&why))),
                 Action::JobCard { project, label, req } => {
                     let (tx, cc2) = (tx.clone(), cc.clone());
