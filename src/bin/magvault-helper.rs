@@ -216,6 +216,8 @@ fn usb_format(args: &[String]) {
             die(&format!("disk is mounted at {mp}, outside /media, /run/media, /mnt"));
         }
         let p = Path::new(mp);
+        // The backup file's state word; the standalone helper cannot use the crate's enums.
+        // §14 allowed: the word of fieldset::MagState::Pending.
         if p.join(BACKUP_FILE).exists() && parse_backup(p).mags.iter().any(|(_, s)| s == "pending") {
             die("drive holds mags pending server sync; Prepare is blocked until every mag is synced");
         }

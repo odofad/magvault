@@ -790,6 +790,7 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
             }
             TargetRow::Server => {
                 let st = match &app.snap.server {
+                    // §14 allowed: the server state's on-screen word, not a stored state.
                     ServerState::Ready(_) => "ready".to_string(),
                     ServerState::CommitterDown(..) => {
                         format!("{} — the mag waits locally", crate::client::COMMITTER_DOWN)

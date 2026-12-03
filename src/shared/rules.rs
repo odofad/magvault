@@ -151,6 +151,8 @@ pub fn parse_backup_lines(text: &str) -> Result<BackupLines, (BackupFault, Strin
                 let why = format!("line {}: {:?} is not a mag folder name", n + 1, escape(f[0]));
                 return Err((BackupFault::MagLine, why));
             }
+            // Shared with the standalone helper, which cannot use the crate's enums.
+            // §14 allowed: the words of fieldset::MagState.
             if !matches!(f[1], "pending" | "synced") {
                 let why = format!("line {}: state {:?} must be pending or synced", n + 1, escape(f[1]));
                 return Err((BackupFault::MagLine, why));

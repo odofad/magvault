@@ -1029,6 +1029,7 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             if live.ffmpeg_missing {
                 println!("WARNING  {}", encoder::FFMPEG_MISSING);
             }
+            // §14 allowed: the queue's on-screen word (not paused), not a job state.
             println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });
             for j in encoder::queue::jobs(&db, 10)? {
                 println!("{}", job_line(&j));

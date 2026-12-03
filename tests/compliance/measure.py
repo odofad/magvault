@@ -91,6 +91,10 @@ def blank_strings(line):
 
 
 TEXT_ENUM_VARIANT = re.compile(r'^\s*[A-Z]\w* = "[^"]*",?\s*$')
+ALLOWED = "§14 allowed:"
+# The schema's CHECK lists and migrations define the stored words; tests tie each enum to them
+# (db::schema typed_vocabulary_matches_the_schema_checks).
+SCHEMA = ("src/db/schema.rs",)
 
 
 def grep(rx, files=None, exclude=(), in_strings=False):
@@ -105,6 +109,10 @@ def grep(rx, files=None, exclude=(), in_strings=False):
         for i, line in enumerate(code):
             # A text_enum! definition (`Queued = "queued",`) is the one place a name is spelled.
             if in_strings and TEXT_ENUM_VARIANT.match(line):
+                continue
+            # A literal justified in place (rulebook §14): `// §14 allowed: <why>` on the same
+            # or the previous line.
+            if in_strings and (ALLOWED in raw[i] or (i > 0 and ALLOWED in raw[i - 1])):
                 continue
             if not in_strings:
                 line = blank_strings(line)
@@ -225,8 +233,9 @@ MEASURES = {
                                 lambda: long_functions(60)),
     "files_over_800_lines": ("§18", "source, test and script files over 800 lines", long_files),
     "state_literals": ("§14", "job / clip / proxy states as string literals",
-                       lambda: grep(r"""['"](queued|running|done|failed|cancelled|pending|ready)['"]""", in_strings=True)),
-    "kind_literals": ("§14", "project kinds as string literals", lambda: grep(r"""['"](real|temp)['"]""", in_strings=True)),
+                       lambda: grep(r"""['"](queued|running|done|failed|cancelled|pending|ready)['"]""", exclude=SCHEMA, in_strings=True)),
+    "kind_literals": ("§14", "project kinds as string literals",
+                      lambda: grep(r"""['"](real|temp)['"]""", exclude=SCHEMA, in_strings=True)),
     "action_literals": ("§14", "request actions as string literals",
                         # A column read by name (`text("requirements")`) is not an action.
                         lambda: grep(r'(?<!text\()(?<!opt_text\()"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),

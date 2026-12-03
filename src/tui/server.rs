@@ -975,6 +975,7 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     let skip = sel_line.saturating_sub(h.saturating_sub(3));
     let title = format!(
         "Queue · {} · depth {}",
+        // §14 allowed: the queue's on-screen word (not paused), not a job state.
         if app.data.paused { "PAUSED" } else { "running" },
         app.data.jobs.iter().filter(|j| j.status == JobStatus::Queued).count()
     );
