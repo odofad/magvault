@@ -12,6 +12,7 @@ use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
 use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
 use crate::config::Config;
 use crate::db::Db;
+use crate::encoder::queue::{JobStatus, JobType};
 use crate::error::Result;
 use crate::ingest::Kind;
 use crate::projects::{self, Outcome, Project, Request};
@@ -329,10 +330,10 @@ impl App {
             KeyCode::Char(c @ ('r' | 'c' | 'u' | '+' | '-')) => {
                 let j = self.selected_job()?.clone();
                 let ok = match c {
-                    'r' => j.status == "failed" || j.status == "cancelled",
-                    'c' => j.status == "queued" || j.status == "running",
-                    'u' => j.status == "done" || j.status == "failed" || j.status == "cancelled",
-                    _ => j.status == "queued" || j.status == "running",
+                    'r' => matches!(j.status, JobStatus::Failed | JobStatus::Cancelled),
+                    'c' => matches!(j.status, JobStatus::Queued | JobStatus::Running),
+                    'u' => matches!(j.status, JobStatus::Done | JobStatus::Failed | JobStatus::Cancelled),
+                    _ => matches!(j.status, JobStatus::Queued | JobStatus::Running),
                 };
                 if !ok {
                     let what = match c {
@@ -902,7 +903,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         .data
         .jobs
         .iter()
-        .filter(|j| j.status == "running")
+        .filter(|j| j.status == JobStatus::Running)
         .map(|j| format!("{} {}%", j.folder, j.progress))
         .collect::<Vec<_>>();
     l.push(Line::raw(format!(
@@ -924,10 +925,10 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     let mut last = "";
     let mut sel_line = 0;
     for (i, j) in app.data.jobs.iter().enumerate() {
-        let g = match j.status.as_str() {
-            "running" => "Active",
-            "queued" => "Waiting",
-            "failed" => "Failed",
+        let g = match j.status {
+            JobStatus::Running => "Active",
+            JobStatus::Queued => "Waiting",
+            JobStatus::Failed => "Failed",
             _ => "Finished (latest)",
         };
         if g != last {
@@ -942,8 +943,8 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
         }
         let mark = if i == app.jsel { "▶ " } else { "  " };
         let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.folder, j.project, j.profile);
-        match j.status.as_str() {
-            "running" => {
+        match j.status {
+            JobStatus::Running => {
                 l.push(Line::raw(head));
                 l.push(Line::raw(format!(
                     "     {} {:>3}%  {}/{} clip(s){}",
@@ -954,8 +955,10 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
                     if j.cancel_requested { " · cancelling" } else { "" }
                 )));
             }
-            "queued" => l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total))),
-            "failed" => {
+            JobStatus::Queued => {
+                l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total)))
+            }
+            JobStatus::Failed => {
                 l.push(Line::styled(format!("{head}  ✖"), warn()));
                 l.push(Line::styled(format!("     {}", j.error.chars().take(100).collect::<String>()), warn()));
             }
@@ -976,7 +979,7 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     let title = format!(
         "Queue · {} · depth {}",
         if app.data.paused { "PAUSED" } else { "running" },
-        app.data.jobs.iter().filter(|j| j.status == "queued").count()
+        app.data.jobs.iter().filter(|j| j.status == JobStatus::Queued).count()
     );
     f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
 
@@ -996,7 +999,7 @@ fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
         if j.attempts > 1 {
             d.push(Line::raw(format!("  Runs     {}", j.attempts)));
         }
-        if j.kind == "custom" {
+        if j.kind == JobType::Custom {
             d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
             d.push(Line::styled("  as an asset.", dim()));
         }
@@ -1576,8 +1579,8 @@ mod tests {
     fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encoder::queue::Job {
         crate::encoder::queue::Job {
             id: format!("aa{n:02x}0000-0000-4000-8000-000000000000"),
-            kind: kind.into(),
-            status: status.into(),
+            kind: kind.parse().unwrap(),
+            status: status.parse().unwrap(),
             folder: folder.into(),
             project: "ACME".into(),
             profile: if kind == "320p" { "default-320p".into() } else { "prores-lt".into() },

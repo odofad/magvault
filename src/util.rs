@@ -186,7 +186,8 @@ macro_rules! text_enum {
         }
         impl std::fmt::Display for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str(self.as_str())
+                // `pad` honours a width (`{:<6}`), as a `&str` does.
+                f.pad(self.as_str())
             }
         }
     };

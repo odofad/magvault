@@ -1001,16 +1001,17 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
 
 /// One job line for `magvault encoder` (and its status).
 fn job_line(j: &encoder::queue::Job) -> String {
-    let what = match j.status.as_str() {
-        "running" => format!(
+    use encoder::queue::JobStatus;
+    let what = match j.status {
+        JobStatus::Running => format!(
             "running {:>3}%  {}/{} clip(s){}",
             j.progress,
             j.clips_done,
             j.clips_total,
             if j.cancel_requested { "  · cancelling" } else { "" }
         ),
-        "queued" => format!("waiting  prio {:+}  {} clip(s)", j.priority, j.clips_total),
-        "failed" => format!("FAILED   {}", j.error),
+        JobStatus::Queued => format!("waiting  prio {:+}  {} clip(s)", j.priority, j.clips_total),
+        JobStatus::Failed => format!("FAILED   {}", j.error),
         st => format!("{st:<8} {}/{} clip(s)  {}", j.clips_done, j.clips_total, j.finished_at),
     };
     format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.folder, util::esc(&j.project), j.profile)

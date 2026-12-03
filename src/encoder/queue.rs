@@ -11,8 +11,10 @@ use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::{Error, Result};
 
 crate::text_enum! {
-    /// `encoder_jobs.status`.
+    /// `encoder_jobs.status`. A new job is queued.
+    #[derive(Default)]
     pub enum JobStatus {
+        #[default]
         Queued = "queued",
         Running = "running",
         Done = "done",
@@ -33,7 +35,9 @@ crate::text_enum! {
 
 crate::text_enum! {
     /// `encoder_jobs.type`: 320p proxy, HQ proxy, ad-hoc (`custom_encode/`).
+    #[derive(Default)]
     pub enum JobType {
+        #[default]
         P320 = "320p",
         Hq = "hq",
         Custom = "custom",
@@ -50,8 +54,8 @@ fn s(v: impl std::fmt::Display) -> Value {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Job {
     pub id: String,
-    pub kind: String,
-    pub status: String,
+    pub kind: JobType,
+    pub status: JobStatus,
     pub folder: String,
     pub project: String,
     /// The profile the job last ran with (a 320p job follows the backend: the GPU profile, or
@@ -76,8 +80,8 @@ impl FromRow for Job {
         let int = |c: &str| r.opt_int(c).map(|v| v.unwrap_or(0));
         Ok(Job {
             id: r.text("id")?,
-            kind: r.text("type")?,
-            status: r.text("status")?,
+            kind: r.parse("type")?,
+            status: r.parse("status")?,
             folder: text("folder")?,
             project: text("project")?,
             profile: r.text("profile_id")?,
@@ -116,12 +120,11 @@ pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
             s(JobStatus::Cancelled),
         ],
     )?;
-    let finished = [JobStatus::Done.as_str(), JobStatus::Cancelled.as_str()];
     let mut done = 0;
     Ok(rows
         .into_iter()
         .filter(|j| {
-            if finished.contains(&j.status.as_str()) {
+            if matches!(j.status, JobStatus::Done | JobStatus::Cancelled) {
                 done += 1;
                 done <= done_n
             } else {
@@ -690,7 +693,10 @@ mod tests {
             [(a.as_str(), "queued"), (b.as_str(), "cancelled")]
         );
         assert_eq!((v[0].profile.as_str(), v[0].project.as_str()), ("default-320p-gpu", "ACME"));
-        assert!(jobs(&db, 0).unwrap().iter().all(|j| j.status != "cancelled"), "finished jobs: the last done_n only");
+        assert!(
+            jobs(&db, 0).unwrap().iter().all(|j| j.status != JobStatus::Cancelled),
+            "finished jobs: the last done_n only"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 }
