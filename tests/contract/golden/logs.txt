@@ -23,7 +23,7 @@ srv:   size differs from manifest: INFO.TXT (8 vs 10 bytes)
 srv: ERROR  system    Integrity problem in mag 20250520_<UUID>
 srv: INFO   encoder   320p proxy job queued for 20250520_<UUID> (2 clips, profile default-320p)
 srv: INFO   encoder   encoder-pause by <USER>: encoder queue paused (a running job finishes; no new job starts)
-srv: INFO   encoder   encoder: CPU (default-320p) · encoder: cpu
+srv: INFO   encoder   encoder: CPU · default-320p (encoder: cpu in magvault.conf)
 srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_<UUID> cancelled
 srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
 srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_<UUID>: priority 3

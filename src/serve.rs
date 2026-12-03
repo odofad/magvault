@@ -198,14 +198,16 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     } else {
         let s = crate::encoder::settings(cfg)?;
         match crate::encoder::backend(cfg) {
-            Ok(b) => {
-                let how = match (&b.gpu, &b.why_cpu) {
-                    (Some(g), _) => format!("GPU ({} on {})", g.id, b.device.display()),
-                    (None, Some(_)) => format!("CPU ({}; GPU not usable, see the next line)", b.cpu.id),
-                    (None, None) => format!("CPU ({})", b.cpu.id),
-                };
-                log.info("encoder", &format!("encoder: {how}{}", if s.gpu { "" } else { " · encoder: cpu" }));
-            }
+            // The same wording as `encoder status` and the TUI, with the reason the GPU is
+            // not used on this line (D6).
+            Ok(b) => log.info(
+                "encoder",
+                &format!(
+                    "encoder: {}{}",
+                    crate::encoder::backend_line(&b),
+                    if s.gpu { "" } else { " (encoder: cpu in magvault.conf)" }
+                ),
+            ),
             Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.msg())),
         }
         if crate::encoder::ffmpeg_path().is_none() {

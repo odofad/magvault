@@ -1011,6 +1011,12 @@ sed -i 's|^vaapi_device:.*|vaapi_device: /dev/dri/renderD128|' "$SCFG/magvault.c
 "$MV" --config "$SCFG" serve > "$W/serve3.log" 2>&1 &
 SERVE_PID=$!
 wait_serve
+# serve's start-up line uses encoder status's wording, the reason on the same line (D6).
+bl=$(ms encoder status | sed -n 's/^encoder  //p' | head -1)
+[ -n "$bl" ] && grep -qF "INFO   encoder   encoder: $bl" "$SRV"/logs/*.log || { ms encoder status; grep "encoder: " "$SRV"/logs/*.log; fail "start-up backend line"; }
+grep -qF "INFO   encoder   encoder: GPU · default-320p-gpu · /dev/null" "$SRV"/logs/*.log || fail "start-up line with the stand-in device"
+grep -q "see the next line" "$SRV"/logs/*.log && fail "start-up line points to another line"
+pass "serve's start-up line: the backend as encoder status shows it, reason included ($bl)"
 
 # Server TUI: t opens the Encoder; + twice raises the same job although the queue re-sorts
 # (hardware test 2026-12-03); p pauses and resumes; n starts an ad-hoc job.
