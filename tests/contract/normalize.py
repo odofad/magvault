@@ -46,6 +46,10 @@ RULES = [
 
 
 def sort_uuid_runs(text: str) -> str:
+    # A last line without "\n" must not be glued to another line by the sort.
+    no_final_newline = bool(text) and not text.endswith("\n")
+    if no_final_newline:
+        text += "\n"
     out, run = [], []
     for line in text.splitlines(keepends=True):
         if line.startswith("<UUID>"):
@@ -55,7 +59,8 @@ def sort_uuid_runs(text: str) -> str:
         run = []
         out.append(line)
     out.extend(sorted(run))
-    return "".join(out)
+    joined = "".join(out)
+    return joined[:-1] if no_final_newline else joined
 
 
 def normalise(text: str, work: str, user: str, host: str) -> str:
