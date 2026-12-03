@@ -1,5 +1,7 @@
-//! The `mags` and `clips` tables. Only this module reads or writes them (rulebook §15);
-//! states are the enums below, bound as parameters (§14), and rows are read by column name.
+//! The `mags` and `clips` tables, a mag's `files` and a clip's tags and people
+//! (`clip_tags`, `clip_people`). Only this module reads or writes them (rulebook §15); states
+//! and roles are the enums below, bound as parameters (§14), and rows are read by column
+//! name.
 
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
@@ -23,6 +25,14 @@ crate::text_enum! {
         Pending = "pending",
         Ready = "ready",
         Failed = "failed",
+    }
+}
+
+crate::text_enum! {
+    /// `clip_people.role`.
+    pub enum PersonRole {
+        CameraOperator = "camera_operator",
+        DirectorProducer = "director_producer",
     }
 }
 
@@ -375,6 +385,101 @@ pub fn set_mag_proxy_status(db: &Db, mag: &str, status: ProxyStatus, now: &str) 
     .map(drop)
 }
 
+// ---- files, tags and people --------------------------------------------------------------
+
+/// A file of a mag, as its manifest lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    pub rel: String,
+    pub size: u64,
+    pub sha256: String,
+    pub mtime: String,
+}
+
+impl FromRow for File {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(File {
+            rel: r.text("relative_path")?,
+            size: r.opt_int("size")?.unwrap_or(0).max(0) as u64,
+            sha256: text(r, "sha256")?,
+            mtime: text(r, "mtime")?,
+        })
+    }
+}
+
+/// A mag's files, by path.
+///
+/// # Errors
+/// A database error.
+pub fn files_of(db: &Db, mag: &str) -> Result<Vec<File>> {
+    db.query_as(
+        "SELECT relative_path, size, sha256, mtime FROM files WHERE mag_id = ?1 ORDER BY relative_path",
+        &[mag.into()],
+    )
+}
+
+/// A file to insert (ingest's commit).
+pub struct NewFile<'a> {
+    pub mag_id: &'a str,
+    pub rel: &'a str,
+    pub size: u64,
+    pub mtime: &'a str,
+    pub sha256: &'a str,
+    pub role: crate::probe::Role,
+    /// The clip the file is (media), if any.
+    pub clip_id: Option<&'a str>,
+}
+
+/// # Errors
+/// A database error.
+pub fn insert_file(db: &Db, f: &NewFile) -> Result<()> {
+    db.execute(
+        "INSERT INTO files(mag_id, relative_path, size, mtime, sha256, role, clip_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        &[
+            f.mag_id.into(),
+            f.rel.into(),
+            f.size.into(),
+            f.mtime.into(),
+            f.sha256.into(),
+            f.role.as_str().into(),
+            Value::from(f.clip_id),
+        ],
+    )
+    .map(drop)
+}
+
+struct Name {
+    name: String,
+}
+
+impl FromRow for Name {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Name { name: r.text("name")? })
+    }
+}
+
+/// A clip's tags, by name (letter case ignored).
+///
+/// # Errors
+/// A database error.
+pub fn tags_of(db: &Db, clip: &str) -> Result<Vec<String>> {
+    let rows: Vec<Name> = db
+        .query_as("SELECT tag AS name FROM clip_tags WHERE clip_id = ?1 ORDER BY tag COLLATE NOCASE", &[clip.into()])?;
+    Ok(rows.into_iter().map(|n| n.name).collect())
+}
+
+/// A clip's people in a role, by name (letter case ignored).
+///
+/// # Errors
+/// A database error.
+pub fn people_of(db: &Db, clip: &str, role: PersonRole) -> Result<Vec<String>> {
+    let rows: Vec<Name> = db.query_as(
+        "SELECT name FROM clip_people WHERE clip_id = ?1 AND role = ?2 ORDER BY name COLLATE NOCASE",
+        &[clip.into(), s(role)],
+    )?;
+    Ok(rows.into_iter().map(|n| n.name).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -472,6 +577,41 @@ mod tests {
         move_project(&db, "p2", "p1", "t2").unwrap();
         assert_eq!(of_project(&db, "p1").unwrap().len(), 2);
         assert!(!count_by_project(&db).unwrap().contains_key("p2"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn files_tags_and_people_are_written_and_read_in_order() {
+        let (db, dir) = db("files");
+        mag(&db, "m1", "p1", "20261203_B");
+        clip(&db, "c1", "m1", "CLIP/C0001.MP4", None);
+        for (rel, clip) in [("XML/C0001M01.XML", None), ("CLIP/C0001.MP4", Some("c1"))] {
+            let f = NewFile {
+                mag_id: "m1",
+                rel,
+                size: 7,
+                mtime: "2026-12-03T09:00:00Z",
+                sha256: "ab",
+                role: if clip.is_some() { crate::probe::Role::Media } else { crate::probe::Role::Sidecar },
+                clip_id: clip,
+            };
+            insert_file(&db, &f).unwrap();
+        }
+        let files = files_of(&db, "m1").unwrap();
+        assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["CLIP/C0001.MP4", "XML/C0001M01.XML"]);
+        assert_eq!((files[0].size, files[0].mtime.as_str()), (7, "2026-12-03T09:00:00Z"));
+        // Logging is written by a later phase; the rows here are what it will write.
+        db.exec(
+            "INSERT INTO tags(name, created_at) VALUES ('night', 't'), ('Aerial', 't');
+             INSERT INTO people(name, created_at) VALUES ('wium', 't'), ('Ana', 't');
+             INSERT INTO clip_tags(clip_id, tag) VALUES ('c1', 'night'), ('c1', 'Aerial');
+             INSERT INTO clip_people(clip_id, role, name) VALUES ('c1', 'camera_operator', 'wium'),
+                    ('c1', 'camera_operator', 'Ana'), ('c1', 'director_producer', 'wium');",
+        )
+        .unwrap();
+        assert_eq!(tags_of(&db, "c1").unwrap(), ["Aerial", "night"], "letter case ignored");
+        assert_eq!(people_of(&db, "c1", PersonRole::CameraOperator).unwrap(), ["Ana", "wium"]);
+        assert_eq!(people_of(&db, "c1", PersonRole::DirectorProducer).unwrap(), ["wium"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

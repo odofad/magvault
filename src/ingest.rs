@@ -860,18 +860,17 @@ pub fn commit_db(
             clip_ids.push(id);
         }
         for f in entries {
-            let clip = f.clip.map(|i| clip_ids[i].clone());
-            db.execute(
-                "INSERT INTO files(mag_id, relative_path, size, mtime, sha256, role, clip_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                &[
-                    rec.mag_uuid.as_str().into(),
-                    f.rel.as_str().into(),
-                    f.size.into(),
-                    time::iso_utc(f.mtime).into(),
-                    f.sha256.as_str().into(),
-                    f.role.as_str().into(),
-                    clip.into(),
-                ],
+            mags::insert_file(
+                db,
+                &mags::NewFile {
+                    mag_id: &rec.mag_uuid,
+                    rel: &f.rel,
+                    size: f.size,
+                    mtime: &time::iso_utc(f.mtime),
+                    sha256: &f.sha256,
+                    role: f.role,
+                    clip_id: f.clip.map(|i| clip_ids[i].as_str()),
+                },
             )?;
         }
         if queue_proxy {

@@ -8,7 +8,7 @@ state_literals 40
 kind_literals 9
 action_literals 56
 meta_key_literals 0
-positional_row_reads 5
+positional_row_reads 0
 sql_in_tui_or_cli 0
 hand_written_transactions 1
 ignored_results 77

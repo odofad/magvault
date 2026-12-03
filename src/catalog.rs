@@ -1,7 +1,7 @@
 //! A mag as the database knows it, and the magcard rendered from it
 //! (database is authoritative for metadata: PLAN.md "Conflict handling").
 
-use crate::db::{Db, Value};
+use crate::db::Db;
 use crate::error::Result;
 use crate::magcard::{LoggingRow, MagCard, ManifestRow, FORMAT};
 
@@ -92,13 +92,9 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(project) = crate::projects::store::by_id(db, &m.project_id)? else {
         return Ok(None);
     };
-    let manifest = db
-        .query(
-            "SELECT relative_path, size, sha256, mtime FROM files WHERE mag_id = ?1 ORDER BY relative_path",
-            &[mag_id.into()],
-        )?
+    let manifest = crate::mag::store::files_of(db, mag_id)?
         .into_iter()
-        .map(|r| ManifestRow { rel: r[0].s(), size: r[1].int().unwrap_or(0) as u64, sha256: r[2].s(), mtime: r[3].s() })
+        .map(|f| ManifestRow { rel: f.rel, size: f.size, sha256: f.sha256, mtime: f.mtime })
         .collect();
     Ok(Some(MagRecord {
         project_status: project.status().as_str().to_string(),
@@ -128,17 +124,10 @@ fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
     let clips = crate::mag::store::clips_of(db, mag_id)?;
     let mut out = Vec::new();
     for c in clips {
-        let id = c.id.clone();
-        let list = |sql: &str| -> Result<String> {
-            let rows = db.query(sql, &[Value::from(id.as_str())])?;
-            Ok(rows.into_iter().map(|r| r[0].s()).collect::<Vec<_>>().join("; "))
-        };
-        let tags = list("SELECT tag FROM clip_tags WHERE clip_id = ?1 ORDER BY tag COLLATE NOCASE")?;
-        let ops = list(
-            "SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'camera_operator' ORDER BY name COLLATE NOCASE",
-        )?;
-        let dirs =
-            list("SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'director_producer' ORDER BY name COLLATE NOCASE")?;
+        use crate::mag::store::{people_of, tags_of, PersonRole};
+        let tags = tags_of(db, &c.id)?.join("; ");
+        let ops = people_of(db, &c.id, PersonRole::CameraOperator)?.join("; ");
+        let dirs = people_of(db, &c.id, PersonRole::DirectorProducer)?.join("; ");
         let row = LoggingRow {
             rel: c.relative_path,
             rating: c.rating.map(|r| r.to_string()).unwrap_or_default(),
