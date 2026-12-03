@@ -17,7 +17,7 @@
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
 
 use crate::config::Config;
-use crate::db::Db;
+use crate::db::{Db, Value};
 use crate::error::{Error, Result};
 use crate::log::Log;
 use crate::profiles::{EncoderProfile, RateControl};
@@ -178,8 +178,20 @@ fn settings_key(cfg: &Config) -> String {
     }
 }
 
-fn set_meta(db: &Db, key: &str, value: &str) {
-    let _ = db.execute(
+/// A write of the encoder's state (jobs, job clips, proxy status, serve's live values). A
+/// failure is logged as an ERROR, never ignored (D4: an ignored failure could leave a job
+/// "running" with no log line until serve restarted). `what` names the change.
+fn record(db: &Db, log: &Log, what: &str, sql: &str, params: &[Value]) {
+    if let Err(e) = db.execute(sql, params) {
+        log.error("encoder", &format!("could not record {what}: {}", e.msg()), &[]);
+    }
+}
+
+fn set_meta(db: &Db, log: &Log, key: &str, value: &str) {
+    record(
+        db,
+        log,
+        &format!("{key} = {value}"),
         "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         &[key.into(), value.into()],
     );
@@ -192,17 +204,18 @@ fn meta(db: &Db, key: &str) -> Option<String> {
 /// The encoder as `encoder status` and the TUI show it.
 /// Record what this serve uses (before its heartbeat says it is alive, so `encoder status`
 /// never shows the previous serve's backend).
-pub fn record_live(cfg: &Config, db: &Db) {
-    set_meta_if(db, META_LIVE_SETTINGS, &settings_key(cfg));
+pub fn record_live(cfg: &Config, db: &Db, log: &Log) {
+    set_meta_if(db, log, META_LIVE_SETTINGS, &settings_key(cfg));
     set_meta_if(
         db,
+        log,
         META_LIVE,
         &match backend(cfg) {
             Ok(b) => backend_line(&b),
             Err(e) => format!("not usable: {}", e.msg()),
         },
     );
-    set_meta_if(db, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
+    set_meta_if(db, log, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
 }
 
 pub struct Live {
@@ -369,18 +382,25 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             log.info("encoder", &format!("{n} job(s) that were running when serve stopped are queued again"));
         }
     }
-    let _ = db.execute("UPDATE encoder_job_clips SET status = 'queued' WHERE status = 'running'", &[]);
+    record(
+        &db,
+        &log,
+        "the clips left running as queued",
+        "UPDATE encoder_job_clips SET status = 'queued' WHERE status = 'running'",
+        &[],
+    );
     let mut live_at = Some(Instant::now());
     let mut said_missing = false;
     let mut said_cpu = false;
     while !stop.load(Ordering::SeqCst) {
         let ffmpeg_found = ffmpeg_path();
-        set_meta_if(&db, META_LIVE_FFMPEG, if ffmpeg_found.is_some() { "ok" } else { "missing" });
+        set_meta_if(&db, &log, META_LIVE_FFMPEG, if ffmpeg_found.is_some() { "ok" } else { "missing" });
         // The backend serve would use for the next job, also while paused or idle (every 10 s;
         // each job also records the one it got).
         if live_at.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
             set_meta_if(
                 &db,
+                &log,
                 META_LIVE,
                 &match backend(&cfg) {
                     Ok(b) => backend_line(&b),
@@ -416,12 +436,12 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         let be = match backend(&cfg) {
             Ok(b) => b,
             Err(e) => {
-                fail_job(&db, &job, &format!("encoder setup: {}", e.msg()));
+                fail_job(&db, &log, &job, &format!("encoder setup: {}", e.msg()));
                 log.error("encoder", &format!("job {} failed: encoder setup: {}", short(&job), e.msg()), &[]);
                 continue;
             }
         };
-        set_meta_if(&db, META_LIVE, &backend_line(&be));
+        set_meta_if(&db, &log, META_LIVE, &backend_line(&be));
         if let (Some(why), false) = (&be.why_cpu, said_cpu) {
             log.warn("encoder", &format!("GPU not used, 320p jobs run on the CPU profile {}: {why}", be.cpu.id));
             said_cpu = true;
@@ -431,9 +451,9 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
 }
 
 /// Write a meta value only when it changed (the worker loop runs every second).
-fn set_meta_if(db: &Db, key: &str, value: &str) {
+fn set_meta_if(db: &Db, log: &Log, key: &str, value: &str) {
     if meta(db, key).as_deref() != Some(value) {
-        set_meta(db, key, value);
+        set_meta(db, log, key, value);
     }
 }
 
@@ -448,8 +468,11 @@ pub fn paused(db: &Db) -> bool {
         .is_some_and(|r| r[0].s() == "yes")
 }
 
-fn fail_job(db: &Db, job: &str, err: &str) {
-    let _ = db.execute(
+fn fail_job(db: &Db, log: &Log, job: &str, err: &str) {
+    record(
+        db,
+        log,
+        &format!("job {} failed", short(job)),
         "UPDATE encoder_jobs SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1",
         &[job.into(), err.into(), time::iso_utc(time::now_secs()).into()],
     );
@@ -585,7 +608,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     };
     let (kind, profile_id, output_root, folder) = (row[0].s(), row[1].s(), row[2].s(), row[3].s());
     if row[4].int().unwrap_or(0) != 0 {
-        let _ = db.execute(
+        record(
+            db,
+            log,
+            &format!("job {} cancelled", short(job)),
             "UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1",
             &[job.into(), now().into()],
         );
@@ -602,7 +628,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         match encs.iter().find(|e| e.id == profile_id) {
             Some(p) => (p.clone(), false),
             None => {
-                fail_job(db, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
+                fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
                 log.error(
                     "encoder",
                     &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)),
@@ -620,7 +646,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         }
         Some(("custom_encode", rest)) => (cfg.paths.custom_encode.join(rest), cfg.paths.custom_encode.clone()),
         _ => {
-            fail_job(db, job, &format!("bad output root {output_root:?}"));
+            fail_job(db, log, job, &format!("bad output root {output_root:?}"));
             return;
         }
     };
@@ -642,7 +668,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         .unwrap_or(clips.len() as i64)
         .max(1);
     let done_before = total - clips.len() as i64;
-    let _ = db.execute(
+    record(
+        db,
+        log,
+        &format!("job {} running", short(job)),
         "UPDATE encoder_jobs SET status = 'running', started_at = ?2, finished_at = NULL, error = NULL, attempts = attempts + 1, clips_done = ?3,
                 progress = ?4 WHERE id = ?1",
         &[job.into(), now().into(), done_before.into(), (done_before * 100 / total).into()],
@@ -664,7 +693,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     let mut done = done_before;
     for c in &clips {
         let src = cfg.paths.mags.join(&folder).join(&c.rel);
-        let _ = db.execute(
+        record(
+            db,
+            log,
+            &format!("clip {} running", c.rel),
             "UPDATE encoder_job_clips SET status = 'running', error = NULL WHERE job_id = ?1 AND clip_id = ?2",
             &[job.into(), c.id.as_str().into()],
         );
@@ -687,12 +719,23 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     Ok(a) => a,
                     Err(e) => return ClipEnd::Failed(e.into_msg()),
                 };
+                let progress_failed = std::cell::Cell::new(false);
                 let progress = |f: f64| -> bool {
                     let pct = (((done as f64) + f) * 100.0 / total as f64) as i64;
-                    let _ = db.execute(
+                    let w = db.execute(
                         "UPDATE encoder_jobs SET progress = ?2 WHERE id = ?1",
                         &[job.into(), pct.min(99).into()],
                     );
+                    // Progress is written many times a second: its first failure is logged.
+                    if let Err(e) = w {
+                        if !progress_failed.replace(true) {
+                            log.error(
+                                "encoder",
+                                &format!("could not record the progress of job {}: {}", short(job), e.msg()),
+                                &[],
+                            );
+                        }
+                    }
                     // false = cancel requested
                     db.query_one("SELECT cancel_requested FROM encoder_jobs WHERE id = ?1", &[job.into()])
                         .ok()
@@ -732,28 +775,43 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         match result {
             ClipEnd::Done => {
                 done += 1;
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("clip {} done", c.rel),
                     "UPDATE encoder_job_clips SET status = 'done' WHERE job_id = ?1 AND clip_id = ?2",
                     &[job.into(), c.id.as_str().into()],
                 );
                 if kind == "320p" {
-                    let _ = db.execute(
+                    record(
+                        db,
+                        log,
+                        &format!("the proxy of {} ready", c.rel),
                         "UPDATE clips SET proxy_status = 'ready', updated_at = ?2 WHERE id = ?1",
                         &[c.id.as_str().into(), now().into()],
                     );
                 }
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("job {} progress", short(job)),
                     "UPDATE encoder_jobs SET clips_done = ?2, progress = ?3 WHERE id = ?1",
                     &[job.into(), done.into(), (done * 100 / total).into()],
                 );
             }
             ClipEnd::Failed(e) => {
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("clip {} failed", c.rel),
                     "UPDATE encoder_job_clips SET status = 'failed', error = ?3 WHERE job_id = ?1 AND clip_id = ?2",
                     &[job.into(), c.id.as_str().into(), e.as_str().into()],
                 );
                 if kind == "320p" {
-                    let _ = db.execute(
+                    record(
+                        db,
+                        log,
+                        &format!("the proxy of {} failed", c.rel),
                         "UPDATE clips SET proxy_status = 'failed', updated_at = ?2 WHERE id = ?1",
                         &[c.id.as_str().into(), now().into()],
                     );
@@ -762,11 +820,17 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 failed.push(format!("{}: {e}", c.rel));
             }
             ClipEnd::Cancelled => {
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("the clips of job {} queued", short(job)),
                     "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
                     &[job.into()],
                 );
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("job {} cancelled", short(job)),
                     "UPDATE encoder_jobs SET status = 'cancelled', cancel_requested = 0, finished_at = ?2 WHERE id = ?1",
                     &[job.into(), now().into()],
                 );
@@ -777,11 +841,17 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 return;
             }
             ClipEnd::Stopped => {
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("the clips of job {} queued", short(job)),
                     "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
                     &[job.into()],
                 );
-                let _ = db.execute(
+                record(
+                    db,
+                    log,
+                    &format!("job {} queued again", short(job)),
                     "UPDATE encoder_jobs SET status = 'queued', progress = ?2 WHERE id = ?1",
                     &[job.into(), (done * 100 / total).into()],
                 );
@@ -796,7 +866,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     let secs = started.elapsed().as_secs();
     let used = backend_name(&profile);
     if failed.is_empty() {
-        let _ = db.execute(
+        record(
+            db,
+            log,
+            &format!("job {} done", short(job)),
             "UPDATE encoder_jobs SET status = 'done', progress = 100, clips_done = ?2, finished_at = ?3, error = NULL WHERE id = ?1",
             &[job.into(), done.into(), now().into()],
         );
@@ -810,7 +883,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         );
     } else {
         let err = format!("{} of {total} clip(s) failed; first: {}", failed.len(), failed[0]);
-        let _ = db.execute(
+        record(
+            db,
+            log,
+            &format!("job {} failed", short(job)),
             "UPDATE encoder_jobs SET status = 'failed', clips_done = ?2, finished_at = ?3, error = ?4 WHERE id = ?1",
             &[job.into(), done.into(), now().into(), err.as_str().into()],
         );
@@ -1129,6 +1205,29 @@ crate::text_enum! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_state_write_is_logged_as_an_error() {
+        // Regression (D4): job-state writes ignored their errors, so a failed update could
+        // leave a job "running" with no log line until serve restarted.
+        let dir = std::env::temp_dir().join(format!("magvault-d4-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("t.sqlite")).unwrap();
+        let log = Log::new(&dir.join("logs"));
+        db.exec("CREATE TABLE encoder_jobs(id TEXT, status TEXT);").unwrap();
+        record(&db, &log, "job 1a2b3c4d done", "UPDATE encoder_jobs SET status = 'done' WHERE id = ?1", &["x".into()]);
+        assert!(!dir.join("logs").exists(), "a write that works logs nothing");
+        record(&db, &log, "job 1a2b3c4d done", "UPDATE encoder_jobz SET status = 'done' WHERE id = ?1", &["x".into()]);
+        let text: String = std::fs::read_dir(dir.join("logs"))
+            .unwrap()
+            .flatten()
+            .map(|e| std::fs::read_to_string(e.path()).unwrap())
+            .collect();
+        assert!(text.contains("  ERROR  encoder   could not record job 1a2b3c4d done: "), "{text}");
+        assert!(text.contains("encoder_jobz"), "the database's own reason is kept: {text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn encoder_action_names_match_the_action_list() {

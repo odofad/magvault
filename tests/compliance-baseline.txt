@@ -11,8 +11,8 @@ meta_key_literals 4
 positional_row_reads 148
 sql_in_tui_or_cli 6
 hand_written_transactions 1
-ignored_results 96
-ignored_db_writes 19
+ignored_results 78
+ignored_db_writes 1
 unwrap_calls 33
 errors_matched_by_text 6
 prints_in_core 21

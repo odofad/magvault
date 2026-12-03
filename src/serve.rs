@@ -189,7 +189,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
     interrupt::install();
     if !once {
-        crate::encoder::record_live(cfg, &db);
+        crate::encoder::record_live(cfg, &db, &log);
     }
     let beat = Heartbeat::start(&[&results, &crate::projects::results_dir(cfg)]);
     // The encoder worker (its own thread and database connection); not for `--once`.
