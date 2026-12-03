@@ -20,9 +20,10 @@ cleanup() {
   [ -n "${SERVE_PID:-}" ] && kill "$SERVE_PID" 2>/dev/null || true
   [ -n "${SERVE_PID:-}" ] && { wait "$SERVE_PID" 2>/dev/null || true; }
   if [ -n "${LOOPS:-}" ]; then
-    for m in $MEDIA/FIELD-L_M $MEDIA/FIELD-L_S $MEDIA/FIELD-T_M $MEDIA/FIELD-T_S; do mountpoint -q "$m" 2>/dev/null && umount "$m"; rmdir "$m" 2>/dev/null || true; done
+    for m in $MEDIA/FIELD-L_M $MEDIA/FIELD-L_S $MEDIA/FIELD-T_M $MEDIA/FIELD-T_S $MEDIA/FIELD-X_M; do mountpoint -q "$m" 2>/dev/null && umount "$m"; rmdir "$m" 2>/dev/null || true; done
     for l in $LOOPS; do losetup -d "$l" 2>/dev/null || true; done
   fi
+  [ "${UDEV_PAUSED:-}" = 1 ] && udevadm control --start-exec-queue
   [ "${MADE_ALLOW:-}" = 1 ] && rm -f /etc/magvault/allow-loop-devices
   true
 }
@@ -1077,7 +1078,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   echo "== root: Prepare and Clean on loop devices (real ext4 field set)"
   mkdir -p /etc/magvault
   [ -e /etc/magvault/allow-loop-devices ] || { touch /etc/magvault/allow-loop-devices; MADE_ALLOW=1; }
-  for m in $MEDIA/FIELD-L_M $MEDIA/FIELD-L_S $MEDIA/FIELD-T_M $MEDIA/FIELD-T_S; do [ -e "$m" ] && fail "$m already exists; remove it first"; done
+  for m in $MEDIA/FIELD-L_M $MEDIA/FIELD-L_S $MEDIA/FIELD-T_M $MEDIA/FIELD-T_S $MEDIA/FIELD-X_M; do [ -e "$m" ] && fail "$m already exists; remove it first"; done
   truncate -s 64M "$W/m64.img"; truncate -s 96M "$W/s96.img"; truncate -s 48M "$W/s48.img"
   L64=$(losetup -f --show "$W/m64.img"); L96=$(losetup -f --show "$W/s96.img"); L48=$(losetup -f --show "$W/s48.img")
   LOOPS="$L64 $L96 $L48"
@@ -1094,8 +1095,10 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   expect_fail "smaller slave refused" "smaller slave is refused" mc usb prepare-slave --device "$L48" --yes
   [ ! -e $MEDIA/FIELD-L_S ] || fail "something was prepared on the smaller slave"
   # The helper never formats an unmounted ext4 drive whose label looks like a set drive,
-  # even one Magvault itself would not accept as a set label, and even when udev has not
-  # recorded the label (Wave 1 hardware retest of 1164b02).
+  # even one Magvault itself would not accept as a set label, and it judges the label on
+  # the drive, not udev's records (Wave 1 retests of 1164b02 and ade3657). udev is paused
+  # so its records are stale for the whole check; the loop device is reused on purpose.
+  if command -v udevadm >/dev/null && udevadm control --stop-exec-queue 2>/dev/null; then UDEV_PAUSED=1; fi
   for lab in W1TEST_M -W1TEST_M FIELD-A_S; do
     mkfs.ext4 -q -F -L "$lab" "$L48" || fail "mkfs $lab"
     expect_fail "unmounted set-like drive $lab not formatted" "field set drive ($lab) that is not mounted" \
@@ -1103,6 +1106,17 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
     [ "$(blkid -p -o value -s LABEL "$L48")" = "$lab" ] || fail "drive $lab was changed"
   done
   wipefs -q -a "$L48"
+  mx=$("$HELPER" usb-format "$L48" FIELD-X_M 8192 2>&1) || { echo "$mx"; fail "blank reused drive not formatted"; }
+  [ "$mx" = "$MEDIA/FIELD-X_M" ] && mountpoint -q "$mx" || { echo "$mx"; fail "blank drive not mounted at $MEDIA/FIELD-X_M"; }
+  [ "$(blkid -p -o value -s LABEL "$L48")" = FIELD-X_M ] || fail "blank drive label"
+  umount "$mx" && rmdir "$mx" || fail "unmount $mx"
+  wipefs -q -a "$L48"
+  if [ -n "${UDEV_PAUSED:-}" ]; then
+    udevadm control --start-exec-queue; UDEV_PAUSED=
+    pass "a reused blank drive formats while udev still records its old set-like label"
+  else
+    pass "a reused blank drive formats (no udev here: the stale-label case is not exercised)"
+  fi
   mc usb prepare-slave --device "$L96" --yes > "$W/p2.out" 2>&1 || { cat "$W/p2.out"; fail "prepare slave"; }
   grep -q "Will use 67.1 MB to match master. Rest unused." "$W/p2.out" || { cat "$W/p2.out"; fail "limit message"; }
   MS=$MEDIA/FIELD-L_S

@@ -112,36 +112,35 @@ fn parse_backup(root: &Path) -> Backup {
     b
 }
 
-/// (file system, label) of a disk and its partitions, from two sources: lsblk (the udev
-/// database) and `blkid -p`, which reads each device's own superblock. udev can lag just
-/// after a format, or not run at all; the format guard must not depend on it (Wave 1
-/// hardware retest: an ext4 drive labelled like a set drive was formatted when udev did
-/// not report its label).
-fn fs_labels(dev: &Path) -> Vec<(String, String)> {
-    let out = |name: &str, args: &[&str], on: &Path| -> String {
-        Command::new(tool(name))
+/// Why an unmounted drive must not be formatted, if it must not: each of the disk and its
+/// partitions (listed by lsblk, from the kernel) is probed with `blkid -p`, which reads the
+/// device itself. udev's records are not consulted: they can lag or be absent, and showed
+/// both a missing and a stale label in the Wave 1 retests. The verdict per device is
+/// [`rules::unmounted_drive_refusal`]; anything unclear refuses.
+fn unmounted_refusal(dev: &Path) -> Option<String> {
+    let out = |name: &str, args: &[&str], on: &Path| -> (Option<i32>, String) {
+        match Command::new(tool(name))
             .args(args)
             .arg(on)
             .env_clear()
             .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
             .env("LC_ALL", "C")
             .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-            .unwrap_or_default()
+        {
+            Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
+            Err(_) => (None, String::new()),
+        }
     };
-    let mut found: Vec<(String, String)> = out("lsblk", &["-n", "-r", "-o", "FSTYPE,LABEL"], dev)
-        .lines()
-        .map(|l| {
-            let mut it = l.split(' ');
-            (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string())
-        })
-        .collect();
-    for d in out("lsblk", &["-n", "-r", "-o", "PATH"], dev).lines() {
-        let probe = out("blkid", &["-p", "-o", "export"], Path::new(d));
-        let get = |k: &str| probe.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").to_string();
-        found.push((get("TYPE="), get("LABEL=")));
+    let (code, listed) = out("lsblk", &["-n", "-r", "-o", "PATH"], dev);
+    if code != Some(0) {
+        return Some("cannot list the drive's partitions (lsblk failed); Prepare refused".into());
     }
-    found
+    let mut devices = vec![dev.to_path_buf()];
+    devices.extend(listed.lines().map(PathBuf::from).filter(|p| p != dev));
+    devices.iter().find_map(|d| {
+        let (code, export) = out("blkid", &["-p", "-o", "export"], d);
+        rules::unmounted_drive_refusal(code, &export)
+    })
 }
 
 /// A whole disk that may be formatted: /dev/sdX (USB or removable) or, on test machines, a
@@ -225,12 +224,8 @@ fn usb_format(args: &[String]) {
     // while mounted, so its list was checked above. Unmounted, refuse: it is a set that is
     // simply not mounted, not a blank drive.
     if ours.is_empty() {
-        for (fs, lab) in fs_labels(&dev) {
-            if fs == "ext4" && rules::looks_like_set_drive_label(&lab) {
-                die(&format!(
-                    "drive is a field set drive ({lab}) that is not mounted; mount it first (Prepare never formats an unmounted set drive)"
-                ));
-            }
+        if let Some(why) = unmounted_refusal(&dev) {
+            die(&why);
         }
     }
     for mp in &ours {

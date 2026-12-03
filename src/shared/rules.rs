@@ -51,6 +51,35 @@ pub fn looks_like_set_drive_label(l: &str) -> bool {
     }
 }
 
+/// The format guard's verdict on one device (the disk or one of its partitions) of an
+/// unmounted drive, from `blkid -p -o export`, which reads the device itself rather than
+/// udev's records (those can be stale in either direction: Wave 1 retests of 1164b02 and
+/// ade3657). `exit` is blkid's exit code, `None` when it could not run. Returns the reason
+/// to refuse, or `None` to allow. A probe that did not give a clear answer refuses.
+pub fn unmounted_drive_refusal(exit: Option<i32>, export: &str) -> Option<String> {
+    match exit {
+        Some(0) => {
+            let get = |k: &str| export.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("");
+            let (fs, lab) = (get("TYPE="), get("LABEL="));
+            (fs == "ext4" && looks_like_set_drive_label(lab)).then(|| {
+                format!(
+                    "drive is a field set drive ({lab}) that is not mounted; mount it first (Prepare never formats an unmounted set drive)"
+                )
+            })
+        }
+        Some(2) => None,
+        Some(8) => Some(
+            "drive has conflicting file-system signatures; Prepare never formats a drive it cannot identify".into(),
+        ),
+        Some(n) => Some(format!(
+            "cannot identify the drive (blkid -p exit {n}); Prepare never formats a drive it cannot identify"
+        )),
+        None => Some(
+            "cannot identify the drive (blkid did not run); Prepare never formats a drive it cannot identify".into(),
+        ),
+    }
+}
+
 /// A file-system label the helper may write: upper-case letters, digits, `-` and `_`,
 /// starting with a letter or digit, at most 16 characters (ext4).
 pub fn valid_fs_label(l: &str) -> bool {
@@ -180,6 +209,29 @@ mod tests {
         }
         // Every label Magvault writes for a set drive is caught by the guard too.
         assert!(set_member_label("FIELD-A_M").is_some() && looks_like_set_drive_label("FIELD-A_M"));
+    }
+
+    #[test]
+    fn the_format_guard_decides_on_the_device_probe_alone() {
+        // blkid -p found a file system: refuse only an ext4 set-like label, named as read.
+        for l in ["W1TEST_M", "-W1TEST_M", "FIELD-A_S"] {
+            let why = unmounted_drive_refusal(
+                Some(0),
+                &format!("UUID=x\nVERSION=1.0\nLABEL={l}\nTYPE=ext4\nUSAGE=filesystem\n"),
+            );
+            assert!(why.unwrap().contains(&format!("field set drive ({l}) that is not mounted")), "{l}");
+        }
+        assert_eq!(unmounted_drive_refusal(Some(0), "LABEL=CAMERA\nTYPE=ext4\n"), None);
+        assert_eq!(unmounted_drive_refusal(Some(0), "LABEL=FIELD-A_M\nTYPE=vfat\n"), None);
+        assert_eq!(unmounted_drive_refusal(Some(0), "LABEL_FATBOOT=FIELD-A_M\nTYPE=vfat\n"), None);
+        assert_eq!(unmounted_drive_refusal(Some(0), "PTUUID=1234\nPTTYPE=dos\n"), None);
+        // Nothing on the device: blank, allowed.
+        assert_eq!(unmounted_drive_refusal(Some(2), ""), None);
+        // Conflicting signatures, any other failure, or no blkid: refused, never "blank".
+        assert!(unmounted_drive_refusal(Some(8), "").unwrap().contains("conflicting file-system signatures"));
+        for e in [Some(1), Some(4), Some(-1), None] {
+            assert!(unmounted_drive_refusal(e, "").unwrap().contains("cannot identify the drive"), "{e:?}");
+        }
     }
 
     #[test]
