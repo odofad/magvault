@@ -455,6 +455,7 @@ fl() { PATH="$REPO/tests/fake-lsblk:$PATH" FAKE_LSBLK_FILE="$W/lsblk.txt" "$@"; 
 st=$(fl mc usb status)
 grep -q "^USB drive /dev/zero has an existing ZFS signature; wipe it first (wipefs), then Prepare$" <<<"$st" || { echo "$st"; fail "status: ZFS disk reason"; }
 grep -q "^USB drive /dev/random .*not valid  ·  \[usb prepare\]" <<<"$st" || { echo "$st"; fail "status: clean USB disk (RM=0, TRAN=usb) not offered"; }
+[ "$(grep "^USB drive /dev/random " <<<"$st" | grep -o "not valid" | wc -l)" = 1 ] || { echo "$st"; fail "status: 'not valid' said more than once"; }
 grep -qE "/dev/full|mmcblk|/dev/urandom|EOS" <<<"$st" && { echo "$st"; fail "status offers a camera card / card reader"; }
 grep -q "^USB drive /dev/null is the master of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare$" <<<"$st" || { echo "$st"; fail "status: unmounted set drive"; }
 grep -q "/dev/null.*\[usb prepare\]" <<<"$st" && { echo "$st"; fail "unmounted set drive offered for Prepare"; }

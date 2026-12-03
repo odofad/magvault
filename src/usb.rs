@@ -62,7 +62,8 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     if scan_roots.is_empty() {
         for c in fieldset::candidates().unwrap_or_default() {
             match &c.disk {
-                Ok(d) if d.backup.is_none() => crate::out!("USB drive {}  ·  not valid  ·  [usb prepare]", d.line()),
+                // d.line() already ends with the state ("not valid"): said once (Wave 1 retest).
+                Ok(d) if d.backup.is_none() => crate::out!("USB drive {}  ·  [usb prepare]", d.line()),
                 Ok(_) => {}
                 Err(why) => crate::out!("USB drive {why}"),
             }
