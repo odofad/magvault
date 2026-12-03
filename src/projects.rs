@@ -118,7 +118,7 @@ impl Request {
             job: get("job"),
             priority: match get("priority").as_str() {
                 "" => None,
-                p => Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} is not a number")))?),
+                p => Some(p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} is not a number")))?),
             },
             mag: get("mag"),
             profile: get("profile"),
@@ -194,11 +194,11 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     }
     let tmp = dir.join(format!("{}.tmp", req.id));
     std::fs::write(&tmp, req.render()).map_err(|e| {
-        Error(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display()))
+        Error::new(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display()))
     })?;
     let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o660));
     std::fs::rename(&tmp, dir.join(format!("{}.req", req.id)))
-        .map_err(|e| Error(format!("cannot queue the request: {e}")))?;
+        .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
     Ok(())
 }
 
@@ -294,8 +294,8 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
                 Err(e) => {
                     let module =
                         if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
-                    log.warn(module, &format!("{} by {by} refused: {}", r.action, e.0));
-                    Outcome { ok: false, message: e.0, project: r.project.clone() }
+                    log.warn(module, &format!("{} by {by} refused: {}", r.action, e.msg()));
+                    Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
                 }
             },
         };
@@ -360,7 +360,7 @@ pub fn list(db: &Db) -> Result<Vec<Project>> {
 }
 
 pub fn get(db: &Db, id: &str) -> Result<Project> {
-    list(db)?.into_iter().find(|p| p.id == id).ok_or_else(|| Error(format!("project {id} not found")))
+    list(db)?.into_iter().find(|p| p.id == id).ok_or_else(|| Error::new(format!("project {id} not found")))
 }
 
 /// A project by UUID or exact name (one match).
@@ -372,13 +372,13 @@ pub fn find(db: &Db, key: &str) -> Result<Project> {
     let named: Vec<&Project> = all.iter().filter(|p| p.name == key).collect();
     match named.as_slice() {
         [one] => Ok((*one).clone()),
-        [] => Err(Error(format!("no project {key:?}"))),
+        [] => Err(Error::new(format!("no project {key:?}"))),
         many => {
             // An open one is what is meant when only one of them is open.
             let open: Vec<&&Project> = many.iter().filter(|p| p.open).collect();
             match open.as_slice() {
                 [one] => Ok((**one).clone()),
-                _ => Err(Error(format!(
+                _ => Err(Error::new(format!(
                     "{} projects are named {key:?}; use the UUID ({})",
                     many.len(),
                     many.iter().map(|p| format!("{} {}", p.id, p.label())).collect::<Vec<_>>().join(", ")
@@ -453,7 +453,7 @@ fn check_name(name: &str) -> Result<String> {
 fn need_fps(r: &Option<Requirements>) -> Result<Requirements> {
     match r {
         Some(r) if r.fps.is_some() => Ok(*r),
-        _ => Err(Error("a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional".into())),
+        _ => Err(Error::new("a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional".into())),
     }
 }
 
@@ -540,12 +540,12 @@ fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now:
 fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
     for (id, folder) in mags {
         let r = catalog::load_record(db, id)
-            .and_then(|rec| rec.ok_or_else(|| Error("not in the database".into())))
+            .and_then(|rec| rec.ok_or_else(|| Error::new("not in the database".into())))
             .and_then(|rec| crate::reconcile::rewrite_from_db(&cfg.paths.mags.join(folder), &rec));
         if let Err(e) = r {
             log.warn(
                 "project",
-                &format!("magcard of {folder} not rewritten ({}); run `magvault reconcile {folder}`", e.0),
+                &format!("magcard of {folder} not rewritten ({}); run `magvault reconcile {folder}`", e.msg()),
             );
         }
     }
@@ -760,7 +760,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             add_log(db, &p.id, "INFO", &format!("Reopened by {by}"), now)?;
             Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
         }
-        a => Err(Error(format!("unknown action {a:?}"))),
+        a => Err(Error::new(format!("unknown action {a:?}"))),
     }
 }
 
@@ -838,8 +838,8 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                         Outcome { ok: true, message, project }
                     }
                     Err(e) => {
-                        log.warn("project", &format!("Job card by {by} refused: {}", e.0));
-                        Outcome { ok: false, message: e.0, project: r.project.clone() }
+                        log.warn("project", &format!("Job card by {by} refused: {}", e.msg()));
+                        Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
                     }
                 },
             };
@@ -871,11 +871,11 @@ pub fn gate_jobcard(
     r.project = project.into();
     r.requirements = Some(req);
     let dir = spool_mine.join(JOBCARD_DIR);
-    std::fs::create_dir_all(&dir).map_err(|e| Error(format!("cannot create {}: {e}", dir.display())))?;
+    std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
     let tmp = dir.join(format!("{}.tmp", r.id));
-    std::fs::write(&tmp, r.render()).map_err(|e| Error(format!("cannot write the request: {e}")))?;
+    std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
-        .map_err(|e| Error(format!("cannot queue the request: {e}")))?;
+        .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
     let out = results.join(client).join(format!("jobcard-{}.result", r.id));
     let end = std::time::Instant::now() + timeout;
     loop {
@@ -918,12 +918,12 @@ mod tests {
         r.requirements = Some(Requirements { fps: Some(25), ..Default::default() });
         assert_eq!(Request::parse(&r.render()).unwrap(), r);
         let bad = r.render().replace("action: create", "action: drop");
-        assert!(Request::parse(&bad).unwrap_err().0.contains("unknown action"));
+        assert!(Request::parse(&bad).unwrap_err().msg().contains("unknown action"));
         let bad = r.render() + "project: ../etc\n";
         assert!(Request::parse(&bad).is_err());
         let bad = r.render().replace("Night unit", "Night | unit");
         assert!(Request::parse(&bad).is_err());
-        assert!(Request::parse("action: create\n").unwrap_err().0.contains("magvault-request/1"));
+        assert!(Request::parse("action: create\n").unwrap_err().msg().contains("magvault-request/1"));
     }
 
     #[test]

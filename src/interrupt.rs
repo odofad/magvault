@@ -83,7 +83,7 @@ pub fn error() -> Error {
         SIGTERM => "SIGTERM",
         _ => "SIGINT",
     };
-    Error(format!("interrupted by operator ({name}); nothing committed"))
+    Error::new(format!("interrupted by operator ({name}); nothing committed"))
 }
 
 /// `Err` if a signal has arrived.

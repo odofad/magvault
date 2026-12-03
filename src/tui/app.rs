@@ -1230,7 +1230,7 @@ impl App {
             if let Some(TargetRow::Set(i)) = self.targets().get(self.target_sel).cloned() {
                 let s = self.snap.sets[i].clone();
                 if let Err(e) = fieldset::prepare_allowed_set(&s) {
-                    self.popup = Some(Popup::Message(vec![e.0]));
+                    self.popup = Some(Popup::Message(vec![e.into_msg()]));
                     return;
                 }
                 match (&s.master, &s.slave) {
@@ -1283,7 +1283,7 @@ impl App {
         };
         match fieldset::clean_allowed(&set) {
             Ok(()) => self.popup = Some(Popup::Clean { label: set.label.clone(), mags: set.mags.len() }),
-            Err(e) => self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.0)])),
+            Err(e) => self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.msg())])),
         }
     }
 
@@ -1305,7 +1305,7 @@ impl App {
                 (Err(why), _) => Some(why.clone()),
                 (Ok(_), PrepStep::Master) => None,
                 (Ok(d), PrepStep::Slave { set_size, .. }) => match fieldset::slave_plan(*set_size, d.size) {
-                    Err(e) => Some(format!("Refused: {}", e.0)),
+                    Err(e) => Some(format!("Refused: {}", e.msg())),
                     Ok((_, 0)) => None,
                     Ok(_) => Some(format!("Will use {} to match master. Rest unused.", human(*set_size))),
                 },
@@ -1396,7 +1396,7 @@ impl App {
                                     notes: f.notes.trim().to_string(),
                                 });
                             }
-                            Err(e) => f.error = Some(e.0),
+                            Err(e) => f.error = Some(e.into_msg()),
                         }
                     }
                     _ => {}

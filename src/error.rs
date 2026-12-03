@@ -1,15 +1,78 @@
-//! Single error type for the whole program: a message for the operator.
+//! Single error type for the whole program: a message for the operator and a kind that
+//! callers can match on (rulebook §4: never match an error by its wording).
+//!
+//! The message is what the operator reads and what the logs record; it is part of the
+//! observable contract. The kind is for code: a caller that must react to one failure
+//! (the committer is down, the caller is not the admin, …) checks [`Error::kind`].
+//! Errors made with [`Error::new`], `bail!` or `.ctx()` are [`ErrorKind::Other`] until
+//! their call site is given a kind (compliance rework, wave 5).
 
 use std::fmt;
 
+/// What went wrong, for callers that react to a specific failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// Not classified yet: the default for every existing call site.
+    Other,
+    /// A named thing (project, mag, job, profile, file) does not exist.
+    NotFound,
+    /// Refused by a rule (serve, the gate, a lock, a requirement).
+    Refused,
+    /// An Encoder action from an account that is not the admin.
+    NotAdmin,
+    /// The gate answers but `magvault serve` (the committer) is not running.
+    CommitterDown,
+    /// A file does not match its manifest or hash.
+    Integrity,
+    /// The database stayed busy past its timeout.
+    Busy,
+    /// A required external tool (rsync, ffprobe, ffmpeg, sudo, …) is missing.
+    ToolMissing,
+    /// An external tool ran and failed or timed out.
+    ToolFailed,
+    /// A file system or other I/O error.
+    Io,
+    /// Text that could not be parsed (a card, a request, a config file).
+    Parse,
+}
+
+/// An error: what the operator reads, and its kind.
 #[derive(Debug)]
-pub struct Error(pub String);
+pub struct Error {
+    kind: ErrorKind,
+    msg: String,
+}
+
+impl Error {
+    /// An error of kind [`ErrorKind::Other`].
+    pub fn new(msg: String) -> Error {
+        Error { kind: ErrorKind::Other, msg }
+    }
+
+    /// An error of the given kind.
+    pub fn with(kind: ErrorKind, msg: impl Into<String>) -> Error {
+        Error { kind, msg: msg.into() }
+    }
+
+    pub fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+
+    /// The operator-facing message.
+    pub fn msg(&self) -> &str {
+        &self.msg
+    }
+
+    pub fn into_msg(self) -> String {
+        self.msg
+    }
+}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.msg)
     }
 }
 
@@ -17,23 +80,45 @@ impl std::error::Error for Error {}
 
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
-        Error(e.to_string())
+        Error::with(ErrorKind::Io, e.to_string())
     }
 }
 
-/// Return early with a formatted error.
+/// Return early with a formatted error (kind [`ErrorKind::Other`]).
 #[macro_export]
 macro_rules! bail {
-    ($($arg:tt)*) => { return Err($crate::error::Error(format!($($arg)*))) };
+    ($($arg:tt)*) => { return Err($crate::error::Error::new(format!($($arg)*))) };
 }
 
 /// Attach context to io/other errors.
 pub trait Context<T> {
+    /// # Errors
+    /// The original error, its message prefixed with `what` (kind [`ErrorKind::Other`]).
     fn ctx<S: Into<String>>(self, what: S) -> Result<T>;
 }
 
 impl<T, E: fmt::Display> Context<T> for std::result::Result<T, E> {
     fn ctx<S: Into<String>>(self, what: S) -> Result<T> {
-        self.map_err(|e| Error(format!("{}: {}", what.into(), e)))
+        self.map_err(|e| Error::new(format!("{}: {}", what.into(), e)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_is_kept_and_kind_defaults_to_other() {
+        let e = Error::new("no project \"X\"".to_string());
+        assert_eq!((e.kind(), e.msg()), (ErrorKind::Other, "no project \"X\""));
+        assert_eq!(e.to_string(), "no project \"X\"");
+    }
+
+    #[test]
+    fn io_errors_are_kind_io_and_ctx_keeps_the_wording() {
+        let io: Result<()> = Err(std::io::Error::new(std::io::ErrorKind::NotFound, "gone").into());
+        assert_eq!(io.as_ref().map_err(Error::kind).unwrap_err(), ErrorKind::Io);
+        let c: Result<()> = Err::<(), _>("gone").ctx("cannot read card");
+        assert_eq!(c.unwrap_err().msg(), "cannot read card: gone");
     }
 }

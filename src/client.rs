@@ -118,7 +118,7 @@ impl Transport {
         let out = match self.call("ping") {
             Ok(o) => o,
             Err(e) => {
-                queue_issue(Level::Warn, &format!("cannot reach the server: {}", first_line(&e.0)));
+                queue_issue(Level::Warn, &format!("cannot reach the server: {}", first_line(e.msg())));
                 return Err(e);
             }
         };
@@ -185,8 +185,8 @@ impl Transport {
         // A refusal comes back as the gate's own error line ("error: …"): keep only the
         // reason, so it is printed once (hardware test 2026-12-02: "error: error: …").
         let out = self.call(&format!("jobcard {project} {}", req.render())).map_err(|e| {
-            let m = e.0.trim_start_matches("server gate refused `jobcard`: ");
-            Error(m.strip_prefix("error: ").unwrap_or(m).to_string())
+            let m = e.msg().trim_start_matches("server gate refused `jobcard`: ");
+            Error::new(m.strip_prefix("error: ").unwrap_or(m).to_string())
         })?;
         Ok(out.strip_prefix("ok ").unwrap_or(&out).to_string())
     }
@@ -206,7 +206,7 @@ impl Transport {
     pub fn cameras(&self) -> Result<Option<Vec<ServerCamera>>> {
         let out = match self.call("cameras") {
             Ok(o) => o,
-            Err(e) if e.0.contains("command refused") => return Ok(None),
+            Err(e) if e.msg().contains("command refused") => return Ok(None),
             Err(e) => return Err(e),
         };
         let v = parse_cameras(&out);
@@ -610,7 +610,7 @@ pub fn choose_project(
 ) -> Result<ingest::ProjectChoice> {
     let p = if let Some(id) = &a.project_id {
         let k = known.iter().find(|k| &k.id == id).ok_or_else(|| {
-            Error(format!("project {id} is not an open project known to this client (connect once to refresh)"))
+            Error::new(format!("project {id} is not an open project known to this client (connect once to refresh)"))
         })?;
         ingest::ProjectChoice::Existing { id: k.id.clone(), name: k.name.clone(), status: "open".into(), kind: k.kind }
     } else {
@@ -624,16 +624,17 @@ pub fn choose_project(
     };
     let p = match p {
         ingest::ProjectChoice::Existing { id, .. } if known.iter().any(|k| k.id == id && k.local()) => {
-            let t =
-                temps::get(cc, &id).ok_or_else(|| Error(format!("temp project {id} vanished from {}", temps::FILE)))?;
+            let t = temps::get(cc, &id)
+                .ok_or_else(|| Error::new(format!("temp project {id} vanished from {}", temps::FILE)))?;
             ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
         }
         ingest::ProjectChoice::New { name, .. } => {
             let req = a.requirements.unwrap_or_default();
-            let name = temps::check(known, &name, &req, "", None).map_err(|e| match e.0.contains("frame rate") {
-                true => Error(ingest::FPS_NEEDED.into()),
-                false => e,
-            })?;
+            let name =
+                temps::check(known, &name, &req, "", None).map_err(|e| match e.msg().contains("frame rate") {
+                    true => Error::new(ingest::FPS_NEEDED.into()),
+                    false => e,
+                })?;
             return Ok(ingest::ProjectChoice::New { id: crate::util::uuid_v4()?, name, req, notes: String::new() });
         }
         p => p,
@@ -743,11 +744,11 @@ mod tests {
             p => panic!("{p:?}"),
         }
         // A new name: a new temp, FPS required; a name in another case is in use.
-        assert!(pick(&args("Dusk", None)).unwrap_err().0.contains("--require-fps"));
+        assert!(pick(&args("Dusk", None)).unwrap_err().msg().contains("--require-fps"));
         assert!(
             matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
         );
-        assert!(pick(&args("night", Some("25"))).unwrap_err().0.contains("already used"));
+        assert!(pick(&args("night", Some("25"))).unwrap_err().msg().contains("already used"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

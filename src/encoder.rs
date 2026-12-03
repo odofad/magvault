@@ -137,8 +137,9 @@ pub fn backend(cfg: &Config) -> Result<Backend> {
     let s = settings(cfg)?;
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     let find = |id: &str| encs.iter().find(|e| e.id == id).cloned();
-    let cpu = find(&s.cpu_profile)
-        .ok_or_else(|| Error(format!("CPU profile {} not found in {}", s.cpu_profile, cfg.paths.encoders.display())))?;
+    let cpu = find(&s.cpu_profile).ok_or_else(|| {
+        Error::new(format!("CPU profile {} not found in {}", s.cpu_profile, cfg.paths.encoders.display()))
+    })?;
     if cpu.vaapi() {
         crate::bail!("default_profile_320p {} is a VAAPI profile; it must be the CPU profile (libx264)", cpu.id);
     }
@@ -174,7 +175,7 @@ fn settings_key(cfg: &Config) -> String {
             s.gpu_profile,
             s.device.display()
         ),
-        Err(e) => e.0,
+        Err(e) => e.into_msg(),
     }
 }
 
@@ -199,7 +200,7 @@ pub fn record_live(cfg: &Config, db: &Db) {
         META_LIVE,
         &match backend(cfg) {
             Ok(b) => backend_line(&b),
-            Err(e) => format!("not usable: {}", e.0),
+            Err(e) => format!("not usable: {}", e.msg()),
         },
     );
     set_meta_if(db, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
@@ -218,7 +219,7 @@ pub struct Live {
 pub fn live(cfg: &Config, db: &Db) -> Live {
     let from_config = || match backend(cfg) {
         Ok(b) => backend_line(&b),
-        Err(e) => format!("not usable: {}", e.0),
+        Err(e) => format!("not usable: {}", e.msg()),
     };
     let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)) == "serve alive";
     match (alive, meta(db, META_LIVE)) {
@@ -359,7 +360,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let db = match Db::open(&cfg.paths.db_file()) {
         Ok(d) => d,
         Err(e) => {
-            log.error("encoder", &format!("encoder not started: {}", e.0), &[]);
+            log.error("encoder", &format!("encoder not started: {}", e.msg()), &[]);
             return;
         }
     };
@@ -384,7 +385,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
                 META_LIVE,
                 &match backend(&cfg) {
                     Ok(b) => backend_line(&b),
-                    Err(e) => format!("not usable: {}", e.0),
+                    Err(e) => format!("not usable: {}", e.msg()),
                 },
             );
             live_at = Some(Instant::now());
@@ -416,8 +417,8 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         let be = match backend(&cfg) {
             Ok(b) => b,
             Err(e) => {
-                fail_job(&db, &job, &format!("encoder setup: {}", e.0));
-                log.error("encoder", &format!("job {} failed: encoder setup: {}", short(&job), e.0), &[]);
+                fail_job(&db, &job, &format!("encoder setup: {}", e.msg()));
+                log.error("encoder", &format!("job {} failed: encoder setup: {}", short(&job), e.msg()), &[]);
                 continue;
             }
         };
@@ -692,7 +693,7 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 let tmp = out.with_file_name(format!(".{name}.partial"));
                 let args = match ffmpeg_args(p, &src, &tmp, wh, &be.device) {
                     Ok(a) => a,
-                    Err(e) => return ClipEnd::Failed(e.0),
+                    Err(e) => return ClipEnd::Failed(e.into_msg()),
                 };
                 let progress = |f: f64| -> bool {
                     let pct = (((done as f64) + f) * 100.0 / total as f64) as i64;
@@ -899,8 +900,8 @@ pub fn find_job(db: &Db, key: &str) -> Result<String> {
     let rows = db.query("SELECT id FROM encoder_jobs WHERE id LIKE ?1 || '%'", &[key.into()])?;
     match rows.as_slice() {
         [one] => Ok(one[0].s()),
-        [] => Err(Error(format!("no encoder job {key}"))),
-        _ => Err(Error(format!("{key} matches {} jobs; give more of the UUID", rows.len()))),
+        [] => Err(Error::new(format!("no encoder job {key}"))),
+        _ => Err(Error::new(format!("{key} matches {} jobs; give more of the UUID", rows.len()))),
     }
 }
 
@@ -912,7 +913,7 @@ fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
             "SELECT status, type, (SELECT folder FROM mags WHERE id = mag_id) FROM encoder_jobs WHERE id = ?1",
             &[id.into()],
         )?
-        .ok_or_else(|| Error(format!("no encoder job {id}")))?;
+        .ok_or_else(|| Error::new(format!("no encoder job {id}")))?;
     Ok((r[0].s(), r[1].s(), r[2].s()))
 }
 
@@ -973,7 +974,9 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                     db.execute("UPDATE encoder_jobs SET cancel_requested = 1 WHERE id = ?1", &[r.job.as_str().into()])?;
                     Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&r.job)))
                 }
-                _ => Err(Error(format!("job {} is {st}; only a queued or running job is cancelled", short(&r.job)))),
+                _ => {
+                    Err(Error::new(format!("job {} is {st}; only a queued or running job is cancelled", short(&r.job))))
+                }
             }
         }
         "job-requeue" => {
@@ -1002,7 +1005,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             if st != "queued" && st != "running" {
                 crate::bail!("job {} is {st}; priority only matters for a waiting job", short(&r.job));
             }
-            let p = r.priority.ok_or_else(|| Error("job-priority needs a priority".into()))?;
+            let p = r.priority.ok_or_else(|| Error::new("job-priority needs a priority".into()))?;
             if !(-9..=9).contains(&p) {
                 crate::bail!("priority {p} must be between -9 and 9 (0 is normal)");
             }
@@ -1015,7 +1018,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                     "SELECT m.id, m.folder, m.status, p.kind, p.name FROM mags m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id = ?1 OR m.folder = ?1",
                     &[r.mag.as_str().into()],
                 )?
-                .ok_or_else(|| Error(format!("no mag {}", r.mag)))?;
+                .ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
             let (mag_id, folder) = (mag[0].s(), mag[1].s());
             if mag[2].s() != "online" {
                 crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag[2].s());
@@ -1028,7 +1031,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             let p = profiles
                 .iter()
                 .find(|e| e.id == r.profile)
-                .ok_or_else(|| Error(format!("no valid encoder profile {:?}", r.profile)))?;
+                .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", r.profile)))?;
             let clips: Vec<(String, String)> = db
                 .query(
                     "SELECT id, relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
@@ -1047,7 +1050,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                             .iter()
                             .find(|c| &c.1 == f)
                             .map(|c| c.0.clone())
-                            .ok_or_else(|| Error(format!("{f} is not a clip of mag {folder}")))
+                            .ok_or_else(|| Error::new(format!("{f} is not a clip of mag {folder}")))
                     })
                     .collect::<Result<_>>()?
             };
@@ -1083,7 +1086,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 p.id
             ))
         }
-        a => Err(Error(format!("unknown encoder action {a:?}"))),
+        a => Err(Error::new(format!("unknown encoder action {a:?}"))),
     }
 }
 
@@ -1165,7 +1168,7 @@ mod tests {
         assert!(!s.contains("-crf") && !s.contains("-preset"), "{s}");
         assert!(ffmpeg_args(&prof("default-320p-gpu"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
             .unwrap_err()
-            .0
+            .msg()
             .contains("source size unknown"));
         let hq = ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
             .unwrap()

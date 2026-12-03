@@ -644,9 +644,9 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
     if name.is_empty() {
         return Err("a project needs a name".into());
     }
-    crate::textfile::check_card_field("project name", &name).map_err(|e| e.0)?;
-    crate::textfile::check_card_field("project notes", &f.notes).map_err(|e| e.0)?;
-    let new = |a: &str| Request::new(a).map_err(|e| e.0);
+    crate::textfile::check_card_field("project name", &name).map_err(|e| e.into_msg())?;
+    crate::textfile::check_card_field("project notes", &f.notes).map_err(|e| e.into_msg())?;
+    let new = |a: &str| Request::new(a).map_err(|e| e.into_msg());
     match (f.mode, &f.project) {
         (FormMode::Create, _) => {
             if f.req.fps.is_none() {
@@ -748,7 +748,7 @@ pub fn gather(cfg: &Config) -> Data {
         Ok(())
     })();
     if let Err(e) = r {
-        d.error = Some(e.0);
+        d.error = Some(e.into_msg());
     }
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     d.profiles = encs.iter().map(|e| (e.id.clone(), e.kind.clone(), e.summary())).collect();
@@ -1362,11 +1362,13 @@ pub fn run(cfg: &Config) -> Result<()> {
                 app.set_data(gather(cfg));
                 last_refresh = Instant::now();
             }
-            terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error(format!("terminal: {e}")))?;
-            if !event::poll(Duration::from_millis(250)).map_err(|e| crate::error::Error(format!("terminal: {e}")))? {
+            terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+            if !event::poll(Duration::from_millis(250))
+                .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?
+            {
                 continue;
             }
-            let Event::Key(k) = event::read().map_err(|e| crate::error::Error(format!("terminal: {e}")))? else {
+            let Event::Key(k) = event::read().map_err(|e| crate::error::Error::new(format!("terminal: {e}")))? else {
                 continue;
             };
             if k.kind != KeyEventKind::Press {
@@ -1389,7 +1391,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                         match projects::submit(cfg, r) {
                             Ok(()) => sent.push(r.clone()),
                             Err(e) => {
-                                err = Some(e.0);
+                                err = Some(e.into_msg());
                                 break;
                             }
                         }

@@ -206,7 +206,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
                 };
                 log.info("encoder", &format!("encoder: {how}{}", if s.gpu { "" } else { " · encoder: cpu" }));
             }
-            Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.0)),
+            Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.msg())),
         }
         if crate::encoder::ffmpeg_path().is_none() {
             crate::say!("WARNING: {}", crate::encoder::FFMPEG_MISSING);
@@ -343,10 +343,11 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
             return;
         }
         Err(e) => {
-            let first = e.0.lines().next().unwrap_or("").to_string();
+            let first = e.msg().lines().next().unwrap_or("").to_string();
             let _ = write_readable(&result_path, &format!("error: {}\n", esc(&first)));
             log.debug("serve", &format!("commit {folder} from client {client}: rejected: {}", esc(&first)));
-            let context: Vec<String> = e.0.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+            let context: Vec<String> =
+                e.msg().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
             log.error("ingest", &format!("Upload {folder} from client {client} refused; nothing committed"), &context);
             if dir.exists() {
                 let _ = std::fs::remove_dir_all(&dir);
@@ -376,7 +377,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
         crate::bail!("upload {folder} is missing");
     }
     let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
-    let card = MagCard::parse(&text).map_err(|e| Error(format!("magcard.txt: {e}")))?;
+    let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;
     if rec.folder != folder || folder[9..] != rec.mag_uuid || folder[..8] != rec.shoot_date.replace('-', "") {
         crate::bail!("magcard does not match the folder name {folder}");
@@ -394,7 +395,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     let cam = cams
         .iter()
         .find(|c| c.id == cam_id)
-        .ok_or_else(|| Error(format!("camera profile {cam_id:?} is not on the server")))?;
+        .ok_or_else(|| Error::new(format!("camera profile {cam_id:?} is not on the server")))?;
     for (what, v, list) in [
         ("format", &rec.file_format, &cam.file_formats),
         ("gamma", &rec.gamma, &cam.gamma),
@@ -411,7 +412,8 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     let by_rel: BTreeMap<&str, &magcard::ManifestRow> = rec.manifest.iter().map(|m| (m.rel.as_str(), m)).collect();
     let mut entries = Vec::with_capacity(probe.files.len());
     for f in &probe.files {
-        let m = by_rel.get(f.rel.as_str()).ok_or_else(|| Error(format!("{} is not in the manifest", esc(&f.rel))))?;
+        let m =
+            by_rel.get(f.rel.as_str()).ok_or_else(|| Error::new(format!("{} is not in the manifest", esc(&f.rel))))?;
         entries.push(FileEntry {
             rel: f.rel.clone(),
             size: m.size,
@@ -480,11 +482,11 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
                     status: "open".into(),
                     kind: ingest::Kind::parse(&t[3].s()).unwrap_or(ingest::Kind::Real),
                 }),
-                _ => Err(Error(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", r[1].s()))),
+                _ => Err(Error::new(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", r[1].s()))),
             },
-            None => Err(Error(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+            None => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
         },
-        Some(r) => Err(Error(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+        Some(r) => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
         None => Ok(ProjectChoice::New {
             id: uuid.into(),
             name: name.into(),

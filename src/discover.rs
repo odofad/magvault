@@ -387,7 +387,7 @@ pub fn find_cards(vols: &[Volume], cams: &[CameraProfile]) -> Vec<Card> {
                 card.camera = guess_camera(&p, cams, &hints).ok().map(|c| (c.id.clone(), c.name.clone()));
                 card.model_hint = crate::camera_meta::describe(&hints);
             }
-            Err(e) => card.problem = Some(e.0.lines().next().unwrap_or("").to_string()),
+            Err(e) => card.problem = Some(e.msg().lines().next().unwrap_or("").to_string()),
         }
         cards.push(card);
     }

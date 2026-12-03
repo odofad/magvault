@@ -138,7 +138,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         Some(t) => match t.ping() {
             Ok(crate::client::ServerStatus::Ready) => ServerState::Ready(t.describe()),
             Ok(crate::client::ServerStatus::CommitterDown(why)) => ServerState::CommitterDown(t.describe(), why),
-            Err(e) => ServerState::Offline(t.describe(), e.0.lines().next().unwrap_or("").to_string()),
+            Err(e) => ServerState::Offline(t.describe(), e.msg().lines().next().unwrap_or("").to_string()),
         },
     };
     let online = matches!(server, ServerState::Ready(_) | ServerState::CommitterDown(..));
@@ -204,7 +204,7 @@ fn recent_log(logs: &Path, n: usize) -> Vec<String> {
 /// Probe a card for the preview (same probe and guesses as `ingest`, nothing printed).
 pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String> {
     let ffprobe = probe::ffprobe_available();
-    let p = probe::probe(path, ffprobe).map_err(|e| e.0)?;
+    let p = probe::probe(path, ffprobe).map_err(|e| e.into_msg())?;
     if p.files.is_empty() {
         return Err(format!("{} contains no files", path.display()));
     }

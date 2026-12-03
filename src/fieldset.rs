@@ -176,9 +176,11 @@ impl BackupFile {
     /// `Ok(None)` = no `magvault-backup.txt` (a not-valid drive).
     pub fn load(root: &Path) -> Result<Option<BackupFile>> {
         match std::fs::read_to_string(root.join(FILE)) {
-            Ok(t) => BackupFile::parse(&t).map(Some).map_err(|e| Error(format!("{}: {e}", root.join(FILE).display()))),
+            Ok(t) => {
+                BackupFile::parse(&t).map(Some).map_err(|e| Error::new(format!("{}: {e}", root.join(FILE).display())))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error(format!("cannot read {}: {e}", root.join(FILE).display()))),
+            Err(e) => Err(Error::new(format!("cannot read {}: {e}", root.join(FILE).display()))),
         }
     }
 
@@ -253,9 +255,9 @@ impl FieldSet {
         match (&self.status, &self.master, &self.slave) {
             (SetStatus::Valid, Some(m), Some(s)) => Ok((m, s)),
             (SetStatus::Incomplete(r), ..) | (SetStatus::Inconsistent(r), ..) => {
-                Err(Error(format!("field set {} is not usable: {r}", self.label)))
+                Err(Error::new(format!("field set {} is not usable: {r}", self.label)))
             }
-            _ => Err(Error(format!("field set {} is not usable", self.label))),
+            _ => Err(Error::new(format!("field set {} is not usable", self.label))),
         }
     }
 }
@@ -270,7 +272,7 @@ pub fn drives(scan_roots: &[PathBuf]) -> Vec<Drive> {
     let mut seen = std::collections::BTreeSet::new();
     vols.into_iter()
         .filter(|v| seen.insert(v.mount.clone()))
-        .map(|v| Drive { backup: BackupFile::load(&v.mount).map_err(|e| e.0), mount: v.mount })
+        .map(|v| Drive { backup: BackupFile::load(&v.mount).map_err(|e| e.into_msg()), mount: v.mount })
         .collect()
 }
 
@@ -339,14 +341,17 @@ pub fn choose_set(all: Vec<FieldSet>, label: Option<&str>) -> Result<FieldSet> {
             .iter()
             .find(|s| s.label == l)
             .cloned()
-            .ok_or_else(|| Error(format!("no field set labelled {l} is mounted\n  {}", describe(&all))));
+            .ok_or_else(|| Error::new(format!("no field set labelled {l} is mounted\n  {}", describe(&all))));
     }
     let valid: Vec<_> = all.iter().filter(|s| s.status == SetStatus::Valid).collect();
     match valid.as_slice() {
         [one] => Ok((*one).clone()),
-        [] if all.is_empty() => Err(Error("no field backup set is mounted".into())),
-        [] => Err(Error(format!("no usable field backup set is mounted\n  {}", describe(&all)))),
-        _ => Err(Error(format!("several field sets are mounted; pick one with --set <label>\n  {}", describe(&all)))),
+        [] if all.is_empty() => Err(Error::new("no field backup set is mounted".into())),
+        [] => Err(Error::new(format!("no usable field backup set is mounted\n  {}", describe(&all)))),
+        _ => Err(Error::new(format!(
+            "several field sets are mounted; pick one with --set <label>\n  {}",
+            describe(&all)
+        ))),
     }
 }
 
@@ -354,7 +359,7 @@ pub fn choose_set(all: Vec<FieldSet>, label: Option<&str>) -> Result<FieldSet> {
 pub fn save_list(set: &FieldSet, mags: &[MagEntry]) -> Result<()> {
     let (m, s) = set.roots()?;
     for root in [m, s] {
-        let mut b = BackupFile::load(root)?.ok_or_else(|| Error(format!("{} lost its {FILE}", root.display())))?;
+        let mut b = BackupFile::load(root)?.ok_or_else(|| Error::new(format!("{} lost its {FILE}", root.display())))?;
         b.mags = mags.to_vec();
         b.save(root)?;
     }
@@ -760,7 +765,7 @@ mod tests {
         let set = master_blocks(64 * 1024 * 1024).unwrap() * BLOCK;
         assert_eq!(set, 64 * 1024 * 1024);
         let err = slave_plan(set, 48 * 1024 * 1024).unwrap_err();
-        assert!(err.0.contains("smaller slave is refused"), "{}", err.0);
+        assert!(err.msg().contains("smaller slave is refused"), "{}", err.msg());
         assert_eq!(slave_plan(set, set).unwrap(), (set / BLOCK, 0));
         assert_eq!(slave_plan(set, 96 * 1024 * 1024).unwrap(), (set / BLOCK, 32 * 1024 * 1024));
     }
@@ -770,7 +775,7 @@ mod tests {
         assert!(prepare_allowed(None).is_ok());
         assert!(prepare_allowed(Some(&bf(Role::Master, &[(F1, MagState::Synced)]))).is_ok());
         let e = prepare_allowed(Some(&bf(Role::Slave, &[(F1, MagState::Pending)]))).unwrap_err();
-        assert!(e.0.contains("Prepare is blocked"));
+        assert!(e.msg().contains("Prepare is blocked"));
     }
 
     fn drive(name: &str, b: BackupFile) -> Drive {
@@ -784,14 +789,14 @@ mod tests {
         let all = sets(&[drive("FIELD-A_M", m.clone()), drive("FIELD-A_S", s.clone())]);
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].status, SetStatus::Valid);
-        assert!(clean_allowed(&all[0]).unwrap_err().0.contains("pending"));
+        assert!(clean_allowed(&all[0]).unwrap_err().msg().contains("pending"));
 
         let synced = |r| bf(r, &[(F1, MagState::Synced)]);
         let all = sets(&[drive("A", synced(Role::Master)), drive("B", synced(Role::Slave))]);
         assert!(clean_allowed(&all[0]).is_ok());
 
         let empty = sets(&[drive("A", bf(Role::Master, &[])), drive("B", bf(Role::Slave, &[]))]);
-        assert!(clean_allowed(&empty[0]).unwrap_err().0.contains("nothing to clean"));
+        assert!(clean_allowed(&empty[0]).unwrap_err().msg().contains("nothing to clean"));
 
         let only_master = sets(&[drive("A", m.clone())]);
         assert_eq!(

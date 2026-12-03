@@ -110,17 +110,17 @@ fn pick_disk(disks: &[Disk], exclude: Option<&str>, what: &str) -> Result<Option
     if a.is_empty() || a.eq_ignore_ascii_case("q") {
         return Ok(None);
     }
-    let n: usize = a.parse().map_err(|_| Error("not a number".into()))?;
-    list.get(n.wrapping_sub(1)).map(|d| Some((*d).clone())).ok_or_else(|| Error("no such drive".into()))
+    let n: usize = a.parse().map_err(|_| Error::new("not a number".into()))?;
+    list.get(n.wrapping_sub(1)).map(|d| Some((*d).clone())).ok_or_else(|| Error::new("no such drive".into()))
 }
 
 fn disk_by_path(path: &str) -> Result<Disk> {
-    let want = std::fs::canonicalize(path).map_err(|_| Error(format!("{path} not found")))?;
+    let want = std::fs::canonicalize(path).map_err(|_| Error::new(format!("{path} not found")))?;
     let found =
         fieldset::candidates()?.into_iter().find(|c| std::fs::canonicalize(&c.path).ok().as_ref() == Some(&want));
     match found {
-        Some(c) => c.disk.map_err(Error),
-        None => Err(Error(format!(
+        Some(c) => c.disk.map_err(Error::new),
+        None => Err(Error::new(format!(
             "{path} is not a USB or removable whole disk that can be prepared (camera cards and SD slots are never prepared)"
         ))),
     }
@@ -206,7 +206,7 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
     let fs_label = format!("{}{}", master.label, Role::Slave.suffix());
     let mount = fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()])?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
-    let mb = BackupFile::load(mroot)?.ok_or_else(|| Error("the master lost its magvault-backup.txt".into()))?;
+    let mb = BackupFile::load(mroot)?.ok_or_else(|| Error::new("the master lost its magvault-backup.txt".into()))?;
     let b = BackupFile { role: Role::Slave, created: time::iso_utc(time::now_secs()), host: util::hostname(), ..mb };
     b.save(&root)?;
     log.info(
@@ -231,8 +231,8 @@ pub fn waiting_master(scan_roots: &[PathBuf], label: Option<&str>) -> Result<Fie
         .collect();
     match sets.as_slice() {
         [one] => Ok(one.clone()),
-        [] => Err(Error("no master without a slave is mounted; prepare the master first (smaller drive)".into())),
-        _ => Err(Error("several masters are waiting for a slave; pick one with --set <label>".into())),
+        [] => Err(Error::new("no master without a slave is mounted; prepare the master first (smaller drive)".into())),
+        _ => Err(Error::new("several masters are waiting for a slave; pick one with --set <label>".into())),
     }
 }
 
@@ -279,7 +279,7 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
         let master = waiting_master(scan_roots, Some(&label))?;
         match prepare_slave(cc, &slave_disk, &master, false) {
             Ok(_) => return Ok(()),
-            Err(e) if e.0.contains("smaller slave is refused") => crate::say!("  REFUSED: {}", e.0),
+            Err(e) if e.msg().contains("smaller slave is refused") => crate::say!("  REFUSED: {}", e.msg()),
             Err(e) => return Err(e),
         }
     }

@@ -145,7 +145,7 @@ pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done>
 
     let mut pointer = None;
     if write_pointer {
-        let p = config::home_pointer().ok_or_else(|| crate::error::Error("HOME is not set".into()))?;
+        let p = config::home_pointer().ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
         if let Some(parent) = p.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -206,7 +206,7 @@ pub fn run_client(dir: &Path, root: Option<&Path>, server: Option<&str>, write_p
     install_shipped(&cc.cameras, STARTER_CAMERAS, &mut created, &mut notes)?;
     let mut pointer = None;
     if write_pointer {
-        let p = config::home_pointer().ok_or_else(|| crate::error::Error("HOME is not set".into()))?;
+        let p = config::home_pointer().ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
         if let Some(parent) = p.parent() {
             std::fs::create_dir_all(parent)?;
         }

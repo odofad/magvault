@@ -228,8 +228,10 @@ pub fn create(cc: &ClientConfig, known: &[Known], name: &str, req: Requirements,
 }
 
 fn editable(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Vec<Temp>> {
-    let k =
-        known.iter().find(|k| k.id == id).ok_or_else(|| Error(format!("project {id} is not known to this client")))?;
+    let k = known
+        .iter()
+        .find(|k| k.id == id)
+        .ok_or_else(|| Error::new(format!("project {id} is not known to this client")))?;
     if let Some(why) = k.lock.why() {
         crate::bail!("{} cannot be changed here: {why}", k.label());
     }
@@ -316,10 +318,10 @@ mod tests {
         let server = vec![("cce28b9f-0000-4000-8000-000000000001".to_string(), "ACME".to_string(), Kind::Real)];
         let known = merge(&cc, server.clone(), true);
         assert!(
-            create(&cc, &known, "acme ", fps(25), "").unwrap_err().0.contains("already used by ACME"),
+            create(&cc, &known, "acme ", fps(25), "").unwrap_err().msg().contains("already used by ACME"),
             "names compare without case"
         );
-        assert!(create(&cc, &known, "Night", Requirements::default(), "").unwrap_err().0.contains("frame rate"));
+        assert!(create(&cc, &known, "Night", Requirements::default(), "").unwrap_err().msg().contains("frame rate"));
         assert!(create(&cc, &known, "Bad | name", fps(25), "").is_err());
         let t = create(&cc, &known, " Night ", fps(25), "B unit").unwrap();
         assert_eq!((t.name.as_str(), t.notes.as_str()), ("Night", "B unit"));
@@ -331,13 +333,13 @@ mod tests {
         let e = edit(&cc, &known, &t.id, "Night", fps(50), "").unwrap();
         assert_eq!(e.req.fps, Some(50));
         assert!(edit(&cc, &known, &t.id, "ACME", fps(50), "").is_err());
-        assert!(edit(&cc, &known, &server[0].0, "X", fps(25), "").unwrap_err().0.contains("Project manager"));
+        assert!(edit(&cc, &known, &server[0].0, "X", fps(25), "").unwrap_err().msg().contains("Project manager"));
         // A mag locks it.
         mark_mag(&cc, &t.id, "20261202_aaaa").unwrap();
         let known = merge(&cc, server.clone(), true);
         assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::Pending(1));
-        assert!(edit(&cc, &known, &t.id, "Night2", fps(25), "").unwrap_err().0.contains("locked"));
-        assert!(delete(&cc, &known, &t.id).unwrap_err().0.contains("locked"));
+        assert!(edit(&cc, &known, &t.id, "Night2", fps(25), "").unwrap_err().msg().contains("locked"));
+        assert!(delete(&cc, &known, &t.id).unwrap_err().msg().contains("locked"));
         // The server lists it: server-owned, dropped from the local file.
         let mut s2 = server.clone();
         s2.push((t.id.clone(), "Night".into(), Kind::Temp));

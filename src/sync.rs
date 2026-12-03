@@ -26,7 +26,7 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> R
     t.wait_ready(cc.committer_wait, "sync")?;
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
         .ctx(format!("{folder} has no readable magcard.txt"))?;
-    let card = MagCard::parse(&text).map_err(|e| Error(format!("{folder}: magcard.txt: {e}")))?;
+    let card = MagCard::parse(&text).map_err(|e| Error::new(format!("{folder}: magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;
     if rec.folder != folder {
         crate::bail!("{folder}: magcard belongs to {}", rec.folder);
@@ -60,17 +60,19 @@ fn precheck(cams: Option<&[client::ServerCamera]>, mag_dir: &Path, folder: &str)
     let Some(cams) = cams else { return Ok(()) };
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
         .ctx(format!("{folder} has no readable magcard.txt"))?;
-    let card = MagCard::parse(&text).map_err(|e| Error(format!("{folder}: magcard.txt: {e}")))?;
+    let card = MagCard::parse(&text).map_err(|e| Error::new(format!("{folder}: magcard.txt: {e}")))?;
     let g = |k: &str| card.get(k).unwrap_or("").to_string();
     client::check_server_camera(cams, &g("camera_profile_id"), &g("file_format"), &g("gamma"), &g("gamut"))
-        .map_err(|why| Error(format!("not uploaded: {why}")))
+        .map_err(|why| Error::new(format!("not uploaded: {why}")))
 }
 
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -> Result<Report> {
     let log = Log::new(&cc.logs);
-    let t = Transport::new(cc).ok_or_else(|| Error("no server configured (server_host in path.conf)".into()))?;
-    t.ping().map_err(|e| Error(format!("the server is not reachable; nothing synced, mags stay pending ({})", e.0)))?;
+    let t = Transport::new(cc).ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
+    t.ping().map_err(|e| {
+        Error::new(format!("the server is not reachable; nothing synced, mags stay pending ({})", e.msg()))
+    })?;
     // A committer that stays down ends the whole sync (each mag would wait again).
     let mut committer_down = false;
     interrupt::install();
@@ -104,7 +106,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 rep.synced += 1;
             }
             Err(e) => {
-                committer_down = e.0.contains(crate::client::COMMITTER_DOWN);
+                committer_down = e.msg().contains(crate::client::COMMITTER_DOWN);
                 fail(&log, &mut rep, &folder, &e)
             }
         }
@@ -175,7 +177,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                     }
                 }
                 Err(e) => {
-                    committer_down = e.0.contains(crate::client::COMMITTER_DOWN);
+                    committer_down = e.msg().contains(crate::client::COMMITTER_DOWN);
                     fail(&log, &mut rep, &folder, &e)
                 }
             }
@@ -194,15 +196,15 @@ fn fail(log: &Log, rep: &mut Report, folder: &str, e: &Error) {
     if !interrupt::requested() {
         crate::client::queue_issue(
             crate::log::Level::Error,
-            &format!("sync: Mag {folder} failed, stays pending: {}", e.0.lines().next().unwrap_or("")),
+            &format!("sync: Mag {folder} failed, stays pending: {}", e.msg().lines().next().unwrap_or("")),
         );
     }
-    crate::out!("FAILED    {folder}  {}", esc(e.0.lines().next().unwrap_or("")));
+    crate::out!("FAILED    {folder}  {}", esc(e.msg().lines().next().unwrap_or("")));
     log.write(
         crate::log::Level::Error,
         "sync",
         &format!("Mag {folder} not synced; stays pending"),
-        &e.0.lines().map(String::from).collect::<Vec<_>>(),
+        &e.msg().lines().map(String::from).collect::<Vec<_>>(),
     );
     rep.failed += 1;
 }

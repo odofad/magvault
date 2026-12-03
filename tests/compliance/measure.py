@@ -222,7 +222,7 @@ MEASURES = {
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
     "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",
-                               lambda: grep(r"\.0\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
+                               lambda: grep(r"\.(0|msg\(\))\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
     "prints_in_core": ("§9", "println!/print!/eprintln!/eprint! outside the CLI, help and output modules",
                        lambda: grep(r"\b(e?println|e?print)!\(", exclude=CORE_PRINT_OK)),
     "commands_outside_cmd": ("§10", "external programs started outside src/cmd.rs (`Command::new`)",

@@ -67,7 +67,7 @@ where
     std::thread::spawn(move || {
         interrupt::reset();
         fieldset::set_sudo_password(password.map(|s| s.0));
-        let r = f().map_err(|e| e.0);
+        let r = f().map_err(crate::error::Error::into_msg);
         fieldset::set_sudo_password(None);
         let ok = r.is_ok();
         interrupt::reset();
@@ -161,7 +161,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                     std::thread::spawn(move || {
                         let r = match client::Transport::new(&cc2) {
                             None => Err("no server configured".to_string()),
-                            Some(t) => t.jobcard(&project, &req).map_err(|e| e.0),
+                            Some(t) => t.jobcard(&project, &req).map_err(|e| e.into_msg()),
                         };
                         let r = r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m });
                         let _ = tx.send(Bg::JobCard(label, r));
@@ -181,14 +181,14 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                         let what = if id.is_some() { "edited" } else { "created" };
                         log.info("project", &format!("temp project {} {what} (requires {})", t.name, t.req.display()));
                     }
-                    app.temp_saved(r.map_err(|e| e.0), id.is_some());
+                    app.temp_saved(r.map_err(|e| e.into_msg()), id.is_some());
                 }
                 Action::DeleteTemp { id } => {
                     let r = crate::temps::delete(cc, &app.snap.projects, &id);
                     if let Ok(t) = &r {
                         log.info("project", &format!("temp project {} deleted", t.name));
                     }
-                    app.temp_deleted(r.map_err(|e| e.0));
+                    app.temp_deleted(r.map_err(|e| e.into_msg()));
                 }
                 Action::Pull(args) => {
                     let src = args.base.source.clone();
@@ -210,7 +210,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                             s.push_str(&format!(", waiting for both drives: {}", r.waiting.join(", ")));
                         }
                         if r.failed > 0 {
-                            return Err(crate::error::Error(s));
+                            return Err(crate::error::Error::new(s));
                         }
                         Ok(s)
                     });

@@ -242,7 +242,7 @@ pub struct Outcome {
 pub fn require_tool(name: &str, args: &[&str], why: &str) -> Result<()> {
     match Command::new(name).args(args).output() {
         Ok(o) if o.status.success() => Ok(()),
-        _ => Err(Error(format!("`{name}` not found or not working: {why}"))),
+        _ => Err(Error::new(format!("`{name}` not found or not working: {why}"))),
     }
 }
 
@@ -345,7 +345,7 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
             (d.clone(), "given")
         }
         None => probe::guess_shoot_day(probe)
-            .ok_or_else(|| Error("cannot guess the shoot day; pass --shoot-date YYYY-MM-DD".into()))?,
+            .ok_or_else(|| Error::new("cannot guess the shoot day; pass --shoot-date YYYY-MM-DD".into()))?,
     };
     let notes = a.notes.clone().unwrap_or_default();
     check_card_field("--notes", &notes)?;
@@ -1108,7 +1108,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
 }
 
 pub fn log_failure(log: &Log, src: &Path, e: &Error) {
-    let context: Vec<String> = e.0.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    let context: Vec<String> = e.msg().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
     log.error("ingest", &format!("Ingest of {} failed; nothing committed", src.display()), &context);
 }
 
@@ -1203,7 +1203,7 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
 fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
     if let Some(id) = cfg.setting("default_profile_320p") {
         return encs.iter().find(|e| e.id == id && e.kind == "320p").ok_or_else(|| {
-            Error(format!(
+            Error::new(format!(
                 "default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}",
                 cfg.paths.encoders.display()
             ))
@@ -1212,11 +1212,11 @@ fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<
     let list: Vec<&EncoderProfile> = encs.iter().filter(|e| e.kind == "320p").collect();
     match list.as_slice() {
         [one] => Ok(one),
-        [] => Err(Error(format!(
+        [] => Err(Error::new(format!(
             "no valid encoder profile with `type: 320p` in {}; the 320p proxy job cannot be queued",
             cfg.paths.encoders.display()
         ))),
-        many => Err(Error(format!(
+        many => Err(Error::new(format!(
             "several 320p encoder profiles ({}); set default_profile_320p in magvault.conf",
             many.iter().map(|e| e.id.as_str()).collect::<Vec<_>>().join(", ")
         ))),
@@ -1242,9 +1242,9 @@ fn choose_camera<'a>(
         Some(id) => cams
             .iter()
             .find(|c| &c.id == id)
-            .ok_or_else(|| Error(format!("camera profile {id:?} not found (available: {})", available()))),
+            .ok_or_else(|| Error::new(format!("camera profile {id:?} not found (available: {})", available()))),
         None => crate::discover::guess_camera(probe, cams, hints).map_err(|why| {
-            Error(format!("camera missing: {why}; pass --camera <profile id> (available: {})", available()))
+            Error::new(format!("camera missing: {why}; pass --camera <profile id> (available: {})", available()))
         }),
     }
 }
@@ -1256,7 +1256,7 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
     if let Some(id) = &a.project_id {
         let row = db
             .query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[id.as_str().into()])?
-            .ok_or_else(|| Error(format!("project {id} not found")))?;
+            .ok_or_else(|| Error::new(format!("project {id} not found")))?;
         if row[2].s() != "open" {
             crate::bail!("project {} [{id}] is closed; closed projects do not receive new mags", row[1].s());
         }
@@ -1314,9 +1314,9 @@ pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> 
         (ProjectChoice::New { id, name, notes, .. }, Some(r)) if r.fps.is_some() => {
             Ok(ProjectChoice::New { id, name, req: *r, notes })
         }
-        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error(FPS_NEEDED.into())),
-        (ProjectChoice::New { .. }, Some(_)) => Err(Error(FPS_NEEDED.into())),
-        (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error(format!(
+        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::new(FPS_NEEDED.into())),
+        (ProjectChoice::New { .. }, Some(_)) => Err(Error::new(FPS_NEEDED.into())),
+        (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error::new(format!(
             "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
             p.name(),
             current.display(),
@@ -1364,7 +1364,7 @@ pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
                 })
             }
             many => {
-                return Err(Error(format!(
+                return Err(Error::new(format!(
                     "{} open {} projects are named {name:?}; pick one with --project-id ({})",
                     many.len(),
                     kind.as_str(),

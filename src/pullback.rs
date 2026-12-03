@@ -76,7 +76,7 @@ fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<St
     }
     let bdir = dir.join(crate::reconcile::BACKUP_DIR);
     std::fs::create_dir_all(&bdir)
-        .map_err(|e| crate::error::Error(format!("cannot create {}: {e}", bdir.display())))?;
+        .map_err(|e| crate::error::Error::new(format!("cannot create {}: {e}", bdir.display())))?;
     atomic_write(
         &bdir.join(format!("magcard.{}.backup", crate::time::backup_stamp(crate::time::now_secs()))),
         text.as_bytes(),
@@ -136,7 +136,7 @@ pub fn apply(
                 Ok(None) => {}
                 Err(e) => log.warn(
                     "sync",
-                    &format!("Mag {folder}: magcard not updated to the server's project ({place}): {}", e.0),
+                    &format!("Mag {folder}: magcard not updated to the server's project ({place}): {}", e.msg()),
                 ),
             }
         }

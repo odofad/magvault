@@ -76,7 +76,7 @@ pub fn free_bytes(path: &Path) -> Result<u64> {
         .lines()
         .nth(1)
         .and_then(|l| l.trim().parse().ok())
-        .ok_or_else(|| crate::error::Error(format!("cannot parse df output for {}", path.display())))
+        .ok_or_else(|| crate::error::Error::new(format!("cannot parse df output for {}", path.display())))
 }
 
 pub fn human(bytes: u64) -> String {

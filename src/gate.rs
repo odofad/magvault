@@ -118,7 +118,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         crate::bail!("invalid client label");
     }
     let cmd =
-        std::env::var("SSH_ORIGINAL_COMMAND").map_err(|_| Error("this key only runs the Magvault gate".into()))?;
+        std::env::var("SSH_ORIGINAL_COMMAND").map_err(|_| Error::new("this key only runs the Magvault gate".into()))?;
     // Files a client uploads stay group-readable/writable for the server user.
     // SAFETY: plain libc call.
     unsafe {
@@ -147,7 +147,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                 crate::bail!("only uploads are allowed");
             }
             let err = Command::new(rrsync).arg("-wo").arg(&mine).exec();
-            Err(Error(format!("cannot run {}: {err}", rrsync.display())))
+            Err(Error::new(format!("cannot run {}: {err}", rrsync.display())))
         }
         ["ping"] => {
             println!("magvault-gate ok {client}");
@@ -203,7 +203,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                     .map(|n| format!(" (project {})", clean_line(&n)))
                     .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
                 queue_lines(&mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
-                Err(Error(why))
+                Err(Error::new(why))
             };
             if !crate::util::uuid_ok(project) {
                 return refuse("not a project UUID".into());
@@ -279,9 +279,9 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                     ),
                 )],
             );
-            Err(Error(format!("command refused by the Magvault gate: {}", crate::encoder::NOT_CLIENT)))
+            Err(Error::new(format!("command refused by the Magvault gate: {}", crate::encoder::NOT_CLIENT)))
         }
-        _ => Err(Error("command refused by the Magvault gate".into())),
+        _ => Err(Error::new("command refused by the Magvault gate".into())),
     }
 }
 

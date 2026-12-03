@@ -101,7 +101,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
             }
             let value = match inline {
                 Some(v) => v,
-                None => args.next().ok_or_else(|| Error(format!("{name} needs a value")))?,
+                None => args.next().ok_or_else(|| Error::new(format!("{name} needs a value")))?,
             };
             if name == "--config" {
                 cli.config = Some(value);
@@ -146,7 +146,7 @@ impl Cli {
 fn base_args(cli: &mut Cli) -> Result<ingest::Args> {
     let (fps, res, gop) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
     let requirements = if fps.is_some() || res.is_some() || gop.is_some() {
-        Some(cardinfo::Requirements::from_flags(fps.as_deref(), res.as_deref(), gop.as_deref()).map_err(Error)?)
+        Some(cardinfo::Requirements::from_flags(fps.as_deref(), res.as_deref(), gop.as_deref()).map_err(Error::new)?)
     } else {
         None
     };
@@ -217,8 +217,8 @@ fn source_or_card(
     eprint!("pick a card [number; Enter cancels]: ");
     let mut line = String::new();
     std::io::BufRead::read_line(&mut std::io::stdin().lock(), &mut line)?;
-    let n: usize = line.trim().parse().map_err(|_| Error("cancelled; nothing was written".into()))?;
-    let c = cards.get(n.wrapping_sub(1)).ok_or_else(|| Error("no such card".into()))?;
+    let n: usize = line.trim().parse().map_err(|_| Error::new("cancelled; nothing was written".into()))?;
+    let c = cards.get(n.wrapping_sub(1)).ok_or_else(|| Error::new("no such card".into()))?;
     if let Some(p) = &c.problem {
         bail!("that card cannot be ingested: {p}");
     }
@@ -277,7 +277,7 @@ fn run() -> Result<ExitCode> {
             if !cli.positional.is_empty() {
                 bail!("init takes no positional arguments");
             }
-            let dir = cli.config.clone().ok_or_else(|| Error("init needs --config <dir>".into()))?;
+            let dir = cli.config.clone().ok_or_else(|| Error::new("init needs --config <dir>".into()))?;
             let done = match mode.as_deref() {
                 None | Some("server") => {
                     if server.is_some() {
@@ -306,9 +306,9 @@ fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         "gate" => {
-            let spool = cli.take("--spool").ok_or_else(|| Error("gate needs --spool".into()))?;
-            let results = cli.take("--results").ok_or_else(|| Error("gate needs --results".into()))?;
-            let client = cli.take("--client").ok_or_else(|| Error("gate needs --client".into()))?;
+            let spool = cli.take("--spool").ok_or_else(|| Error::new("gate needs --spool".into()))?;
+            let results = cli.take("--results").ok_or_else(|| Error::new("gate needs --results".into()))?;
+            let client = cli.take("--client").ok_or_else(|| Error::new("gate needs --client".into()))?;
             let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into());
             cli.reject_unknown(&[])?;
             gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync))?;
@@ -549,13 +549,15 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                     usb::prepare_interactive(&cc, &roots)?;
                 }
                 "prepare-master" => {
-                    let device = cli.take("--device").ok_or_else(|| Error("prepare-master needs --device".into()))?;
-                    let label = cli.take("--label").ok_or_else(|| Error("prepare-master needs --label".into()))?;
+                    let device =
+                        cli.take("--device").ok_or_else(|| Error::new("prepare-master needs --device".into()))?;
+                    let label = cli.take("--label").ok_or_else(|| Error::new("prepare-master needs --label".into()))?;
                     cli.reject_unknown(&["--yes", "-y"])?;
                     usb::prepare_master_cmd(&cc, &device, &label, yes)?;
                 }
                 "prepare-slave" => {
-                    let device = cli.take("--device").ok_or_else(|| Error("prepare-slave needs --device".into()))?;
+                    let device =
+                        cli.take("--device").ok_or_else(|| Error::new("prepare-slave needs --device".into()))?;
                     let set = cli.take("--set");
                     cli.reject_unknown(&["--yes", "-y"])?;
                     usb::prepare_slave_cmd(&cc, &device, set.as_deref(), yes, &roots)?;
@@ -709,7 +711,7 @@ pub fn main() -> ExitCode {
         Ok(code) => code,
         Err(e) => {
             // Errors can quote card file names and labels: escape control characters per line.
-            let mut lines = e.0.lines();
+            let mut lines = e.msg().lines();
             eprintln!("error: {}", util::esc(lines.next().unwrap_or("")));
             for l in lines {
                 eprintln!("{}", util::esc(l));
@@ -736,7 +738,7 @@ fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     };
     let flags = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<cardinfo::Requirements> {
         let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
-        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
         Ok(cardinfo::Requirements {
             fps: given.fps.or(base.fps),
             res: given.res.or(base.res),
@@ -805,7 +807,7 @@ fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
 fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let all = cli.flag(&["--all"]);
     let wait = match cli.take("--wait") {
-        Some(w) => w.parse::<u64>().map_err(|_| Error(format!("--wait {w:?}: whole seconds")))?,
+        Some(w) => w.parse::<u64>().map_err(|_| Error::new(format!("--wait {w:?}: whole seconds")))?,
         None => 30,
     };
     let reqs = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<Option<cardinfo::Requirements>> {
@@ -813,7 +815,7 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         if f.is_none() && r.is_none() && g.is_none() {
             return Ok(None);
         }
-        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
         Ok(Some(cardinfo::Requirements {
             fps: given.fps.or(base.fps),
             res: given.res.or(base.res),
@@ -847,7 +849,7 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     };
     let pos = cli.positional.clone();
     let arg = |i: usize, what: &str| -> Result<String> {
-        pos.get(i).cloned().ok_or_else(|| Error(format!("projects {} needs {what}", pos[0])))
+        pos.get(i).cloned().ok_or_else(|| Error::new(format!("projects {} needs {what}", pos[0])))
     };
     if pos.len() > 2 {
         bail!("projects {}: too many arguments (quote names with spaces)", pos[0]);
@@ -861,7 +863,8 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         "merge" => {
             let db = db()?;
             req.project = projects::find(&db, &arg(1, "the temp project")?)?.id;
-            let into = cli.take("--into").ok_or_else(|| Error("projects merge needs --into <real project>".into()))?;
+            let into =
+                cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
             req.target = projects::find(&db, &into)?.id;
         }
         "approve" => {
@@ -870,13 +873,14 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
         "rename" => {
             req.project = projects::find(&db()?, &arg(1, "the project")?)?.id;
-            req.name = cli.take("--name").ok_or_else(|| Error("projects rename needs --name <new name>".into()))?;
+            req.name =
+                cli.take("--name").ok_or_else(|| Error::new("projects rename needs --name <new name>".into()))?;
         }
         "requirements" => {
             let p = projects::find(&db()?, &arg(1, "the project")?)?;
             req.project = p.id;
             req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
-                Error("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
+                Error::new("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
             })?);
         }
         _ => req.project = projects::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
@@ -950,7 +954,8 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
                     k.label()
                 );
             }
-            let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
+            let given =
+                cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
             let new = cardinfo::Requirements {
                 fps: given.fps.or(cur.fps),
                 res: given.res.or(cur.res),
@@ -959,12 +964,12 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
             if new.fps.is_none() {
                 bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
             }
-            let t = t.ok_or_else(|| Error("no server configured (server_host in path.conf)".into()))?;
+            let t = t.ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
             let log = log::Log::new(&cc.logs);
             let msg = match t.jobcard(&k.id, &new) {
                 Ok(m) => m,
                 Err(e) => {
-                    log.warn("project", &crate::tui::jobcard_log_line(&k.label(), Err(&e.0)));
+                    log.warn("project", &crate::tui::jobcard_log_line(&k.label(), Err(e.msg())));
                     return Err(e);
                 }
             };
@@ -1000,7 +1005,7 @@ fn job_line(j: &encoder::Job) -> String {
 /// a new ad-hoc job to custom_encode/).
 fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let wait = match cli.take("--wait") {
-        Some(w) => w.parse::<u64>().map_err(|_| Error(format!("--wait {w:?}: whole seconds")))?,
+        Some(w) => w.parse::<u64>().map_err(|_| Error::new(format!("--wait {w:?}: whole seconds")))?,
         None => 30,
     };
     let db = || db::Db::open_readonly(&cfg.paths.db_file());
@@ -1037,19 +1042,20 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
     };
     let arg = |i: usize, what: &str| -> Result<String> {
-        pos.get(i).cloned().ok_or_else(|| Error(format!("encoder {sub} needs {what}")))
+        pos.get(i).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))
     };
     match sub {
         "retry" | "cancel" | "requeue" => req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?,
         "priority" => {
             req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?;
             let p = arg(2, "a priority (-9 to 9)")?;
-            req.priority =
-                Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} must be a number from -9 to 9")))?);
+            req.priority = Some(
+                p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} must be a number from -9 to 9")))?,
+            );
         }
         "new" => {
             req.mag = arg(1, "a mag (folder or UUID)")?;
-            req.profile = cli.take("--profile").ok_or_else(|| Error("encoder new needs --profile <id>".into()))?;
+            req.profile = cli.take("--profile").ok_or_else(|| Error::new("encoder new needs --profile <id>".into()))?;
             req.files = cli.take_all("--file");
         }
         _ => {}
@@ -1081,15 +1087,15 @@ mod cli_tests {
     fn unknown_options_are_named_as_unknown() {
         // At the end of the command (was "--bogus needs a value").
         let cli = parse(&["ingest", "/card", "--bogus"]).unwrap();
-        let e = cli.reject_unknown(&["--yes"]).unwrap_err().0;
+        let e = cli.reject_unknown(&["--yes"]).unwrap_err().into_msg();
         assert!(e.contains("unknown option --bogus for `ingest`"), "{e}");
         // In the middle: it does not swallow the next argument.
         let cli = parse(&["ingest", "--bogus", "/card", "--project", "X"]).unwrap();
         assert_eq!(cli.positional, vec!["/card".to_string()]);
-        assert!(cli.reject_unknown(&[]).unwrap_err().0.contains("unknown option --bogus"));
+        assert!(cli.reject_unknown(&[]).unwrap_err().msg().contains("unknown option --bogus"));
         // A known option still needs its value.
-        assert!(parse(&["ingest", "/card", "--project"]).err().unwrap().0.contains("--project needs a value"));
-        assert!(parse(&["ingest", "--yes=1"]).err().unwrap().0.contains("does not take a value"));
+        assert!(parse(&["ingest", "/card", "--project"]).err().unwrap().msg().contains("--project needs a value"));
+        assert!(parse(&["ingest", "--yes=1"]).err().unwrap().msg().contains("does not take a value"));
     }
 
     #[test]

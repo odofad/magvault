@@ -102,7 +102,7 @@ pub fn resolve_dir(arg: Option<&str>) -> Result<PathBuf> {
             }
         }
     }
-    Err(Error(
+    Err(Error::new(
         "no config directory: pass --config <dir>, set MAGVAULT_CONFIG, or write the path into \
          ~/.config/magvault/config-dir (see `magvault init`)"
             .into(),
@@ -230,7 +230,7 @@ pub fn read_mode(dir: &Path) -> Result<Mode> {
     match mode.as_deref() {
         None | Some("") | Some("server") => Ok(Mode::Server),
         Some("client") => Ok(Mode::Client),
-        Some(other) => Err(Error(format!("{}: mode {other:?} must be server or client", path_conf.display()))),
+        Some(other) => Err(Error::new(format!("{}: mode {other:?} must be server or client", path_conf.display()))),
     }
 }
 
@@ -314,7 +314,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let server = match get("server_transport").as_deref() {
         Some("local") => {
             let need = |k: &str| {
-                get(k).ok_or_else(|| Error(format!("{}: server_transport local needs {k}", path_conf.display())))
+                get(k).ok_or_else(|| Error::new(format!("{}: server_transport local needs {k}", path_conf.display())))
             };
             Some(ServerLink::Local {
                 spool: resolve(&dir, &need("local_spool")?),
@@ -341,7 +341,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let committer_wait = match settings.get("committer_wait").map(|s| s.trim()).filter(|s| !s.is_empty()) {
         None => DEFAULT_COMMITTER_WAIT,
         Some(v) => v.parse().map_err(|_| {
-            Error(format!("{}: committer_wait must be a number of seconds, not {v:?}", mv_conf.display()))
+            Error::new(format!("{}: committer_wait must be a number of seconds, not {v:?}", mv_conf.display()))
         })?,
     };
     let staging_autoclean = match settings.get("staging_autoclean").map(|s| s.trim()) {
@@ -353,7 +353,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         settings.get("date_format").map(String::as_str),
         settings.get("time_format").map(String::as_str),
     )
-    .map_err(|e| Error(format!("{}: {e}", mv_conf.display())))?;
+    .map_err(|e| Error::new(format!("{}: {e}", mv_conf.display())))?;
     let cfg = ClientConfig {
         debug,
         committer_wait,

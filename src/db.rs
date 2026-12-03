@@ -141,7 +141,7 @@ impl Drop for Db {
 }
 
 fn cstring(s: &str) -> Result<CString> {
-    CString::new(s).map_err(|_| Error("text contains a NUL byte".into()))
+    CString::new(s).map_err(|_| Error::new("text contains a NUL byte".into()))
 }
 
 impl Db {
@@ -165,7 +165,7 @@ impl Db {
         let rc = unsafe { sqlite3_open_v2(p.as_ptr(), &mut raw, flags, ptr::null()) };
         let db = Db { raw };
         if rc != SQLITE_OK {
-            return Err(Error(format!("cannot open database {}: {}", path.display(), db.errmsg())));
+            return Err(Error::new(format!("cannot open database {}: {}", path.display(), db.errmsg())));
         }
         // SAFETY: open handle.
         unsafe {
@@ -198,7 +198,7 @@ impl Db {
                 unsafe { sqlite3_free(err as *mut c_void) };
                 m
             };
-            return Err(Error(format!("database error: {msg}")));
+            return Err(Error::new(format!("database error: {msg}")));
         }
         Ok(())
     }
@@ -209,7 +209,7 @@ impl Db {
         // SAFETY: valid handle and SQL; stmt finalized below on every path.
         let rc = unsafe { sqlite3_prepare_v2(self.raw, c.as_ptr(), -1, &mut stmt, ptr::null_mut()) };
         if rc != SQLITE_OK {
-            return Err(Error(format!("database error: {} (in: {})", self.errmsg(), first_line(sql))));
+            return Err(Error::new(format!("database error: {} (in: {})", self.errmsg(), first_line(sql))));
         }
         let result = (|| {
             for (i, p) in params.iter().enumerate() {
@@ -229,7 +229,7 @@ impl Db {
                     }
                 };
                 if rc != SQLITE_OK {
-                    return Err(Error(format!("database bind error: {}", self.errmsg())));
+                    return Err(Error::new(format!("database bind error: {}", self.errmsg())));
                 }
             }
             loop {
@@ -262,7 +262,9 @@ impl Db {
                         on_row(row);
                     }
                     SQLITE_DONE => break,
-                    _ => return Err(Error(format!("database error: {} (in: {})", self.errmsg(), first_line(sql)))),
+                    _ => {
+                        return Err(Error::new(format!("database error: {} (in: {})", self.errmsg(), first_line(sql))))
+                    }
                 }
             }
             Ok(unsafe { sqlite3_changes(self.raw) } as usize)
@@ -303,7 +305,7 @@ impl Db {
     pub fn next_seq(&self) -> Result<i64> {
         self.execute("UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'catalog_seq'", &[])?;
         let row = self.query_one("SELECT value FROM meta WHERE key = 'catalog_seq'", &[])?;
-        row.and_then(|r| r[0].int()).ok_or_else(|| Error("meta.catalog_seq missing".into()))
+        row.and_then(|r| r[0].int()).ok_or_else(|| Error::new("meta.catalog_seq missing".into()))
     }
 }
 

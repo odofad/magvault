@@ -44,7 +44,7 @@ impl Via {
             "staging" => Ok(Via::Staging),
             "set" => Ok(Via::Set),
             "direct" => Ok(Via::Direct),
-            other => Err(Error(format!("--via {other:?} must be staging, set or direct"))),
+            other => Err(Error::new(format!("--via {other:?} must be staging, set or direct"))),
         }
     }
 }
@@ -128,7 +128,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             .as_ref()
             .expect("online implies a transport")
             .wait_ready(cc.committer_wait, "direct ingest")
-            .map_err(|e| Error(format!("{}; nothing copied", e.0)))?;
+            .map_err(|e| Error::new(format!("{}; nothing copied", e.msg())))?;
     }
     let mut set: Option<FieldSet> = None;
     if a.via == Via::Set || a.mirror_set {
@@ -314,19 +314,19 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                 Err(e) if a.via == Via::Direct => return Err(e),
                 Err(e) if interrupt::requested() => return Err(e),
                 Err(e) => {
-                    crate::say!("warning: server sync failed: {}", esc(e.0.lines().next().unwrap_or("")));
+                    crate::say!("warning: server sync failed: {}", esc(e.msg().lines().next().unwrap_or("")));
                     crate::client::queue_issue(
                         Level::Error,
                         &format!(
                             "ingest: Mag {folder} not synced, stays pending: {}",
-                            e.0.lines().next().unwrap_or("")
+                            e.msg().lines().next().unwrap_or("")
                         ),
                     );
                     log.write(
                         Level::Warn,
                         "sync",
                         &format!("Mag {folder} not synced; stays pending"),
-                        std::slice::from_ref(&e.0),
+                        std::slice::from_ref(&e.into_msg()),
                     );
                 }
             }
@@ -372,7 +372,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             if !interrupt::requested() {
                 crate::client::queue_issue(
                     Level::Error,
-                    &format!("ingest failed: {}", e.0.lines().next().unwrap_or("")),
+                    &format!("ingest failed: {}", e.msg().lines().next().unwrap_or("")),
                 );
             }
             Err(e)
@@ -477,7 +477,7 @@ pub fn put_on_set(
         std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the master")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {
             let _ = std::fs::rename(&mt, &sm.dir);
-            return Err(Error(format!("cannot move the mag into place on the slave: {e}")));
+            return Err(Error::new(format!("cannot move the mag into place on the slave: {e}")));
         }
         if let Err(e) = fieldset::add_pending(set, folder) {
             let _ = std::fs::rename(&mt, &sm.dir);
