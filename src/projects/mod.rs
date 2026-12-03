@@ -39,7 +39,47 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use store::{Kind, Project, ProjectStatus};
 
-pub const ACTIONS: &[&str] = &["create", "merge", "approve", "rename", "requirements", "close", "reopen"];
+crate::text_enum! {
+    /// A request's `action:`. The Project manager's actions (a Job card change is
+    /// `requirements` too), then the admin's Encoder actions; serve applies both. A request
+    /// built in code starts as `create` (`Request::default()`).
+    #[derive(Default)]
+    pub enum RequestAction {
+        #[default]
+        Create = "create",
+        Merge = "merge",
+        Approve = "approve",
+        Rename = "rename",
+        Requirements = "requirements",
+        Close = "close",
+        Reopen = "reopen",
+        EncoderOpen = "encoder-open",
+        EncoderPause = "encoder-pause",
+        EncoderResume = "encoder-resume",
+        JobRetry = "job-retry",
+        JobCancel = "job-cancel",
+        JobRequeue = "job-requeue",
+        JobPriority = "job-priority",
+        JobNew = "job-new",
+    }
+}
+
+impl RequestAction {
+    /// An Encoder action (admin only).
+    pub fn is_encoder(self) -> bool {
+        matches!(
+            self,
+            RequestAction::EncoderOpen
+                | RequestAction::EncoderPause
+                | RequestAction::EncoderResume
+                | RequestAction::JobRetry
+                | RequestAction::JobCancel
+                | RequestAction::JobRequeue
+                | RequestAction::JobPriority
+                | RequestAction::JobNew
+        )
+    }
+}
 
 pub fn spool_dir(cfg: &Config) -> PathBuf {
     cfg.paths.incoming.join(".producer")
@@ -53,7 +93,7 @@ pub fn results_dir(cfg: &Config) -> PathBuf {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Request {
     pub id: String,
-    pub action: String,
+    pub action: RequestAction,
     /// The project acted on (all actions but `create`).
     pub project: String,
     /// `merge`: the real project the temp goes into.
@@ -64,7 +104,7 @@ pub struct Request {
     pub requirements: Option<Requirements>,
     /// `create`.
     pub notes: String,
-    /// Encoder actions (admin only, `encoder::ACTIONS`): the job, a priority, and for
+    /// Encoder actions (admin only, [`RequestAction::is_encoder`]): the job, a priority, and for
     /// `job-new` the mag, the profile and the files (none = the whole mag).
     pub job: String,
     pub priority: Option<i64>,
@@ -74,8 +114,8 @@ pub struct Request {
 }
 
 impl Request {
-    pub fn new(action: &str) -> Result<Request> {
-        Ok(Request { id: crate::util::uuid_v4()?, action: action.into(), ..Default::default() })
+    pub fn new(action: RequestAction) -> Result<Request> {
+        Ok(Request { id: crate::util::uuid_v4()?, action, ..Default::default() })
     }
 
     pub fn render(&self) -> String {
@@ -110,12 +150,15 @@ impl Request {
         if get("format") != "magvault-request/1" {
             crate::bail!("not a magvault-request/1 file");
         }
-        let r = Request {
+        // The action is checked after the other fields, as it always was (the same first error).
+        let action = get("action");
+        let mut r = Request {
             id: get("request_id"),
-            action: get("action"),
+            action: RequestAction::Create,
             project: get("project"),
             target: get("target"),
             name: get("name"),
+            // §14 allowed: the request file's `requirements:` key, not the action.
             requirements: kv.iter().find(|(k, _)| k == "requirements").map(|(_, v)| Requirements::parse(v)),
             notes: get("notes"),
             job: get("job"),
@@ -138,9 +181,7 @@ impl Request {
         }
         check_card_field("mag", &r.mag)?;
         check_card_field("profile", &r.profile)?;
-        if !ACTIONS.contains(&r.action.as_str()) && !crate::encoder::ACTIONS.contains(&r.action.as_str()) {
-            crate::bail!("unknown action {:?}", r.action);
-        }
+        r.action = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
         for (what, v) in [("project", &r.project), ("target", &r.target)] {
             if !v.is_empty() && !crate::util::uuid_ok(v) {
                 crate::bail!("{what} is not a project UUID");
@@ -297,7 +338,7 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
-            Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && !is_admin(owner, own_uid()) => {
+            Ok(r) if r.action.is_encoder() && !is_admin(owner, own_uid()) => {
                 // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
                 // kept only its first clause).
                 log.warn("encoder", &format!("{} by {by} refused: {}", r.action, crate::encoder::NOT_ADMIN));
@@ -305,14 +346,12 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
-                    let module =
-                        if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    let module = if r.action.is_encoder() { "encoder" } else { "project" };
                     log.info(module, &format!("{} by {by}: {message}", r.action));
                     Outcome { ok: true, message, project }
                 }
                 Err(e) => {
-                    let module =
-                        if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    let module = if r.action.is_encoder() { "encoder" } else { "project" };
                     log.warn(module, &format!("{} by {by} refused: {}", r.action, e.msg()));
                     Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
                 }
@@ -464,11 +503,11 @@ type Applied = (String, String, Vec<(String, String)>);
 
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
-    if crate::encoder::ACTIONS.contains(&r.action.as_str()) {
+    if r.action.is_encoder() {
         return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
     }
-    match r.action.as_str() {
-        "create" => {
+    match r.action {
+        RequestAction::Create => {
             let name = check_name(&r.name)?;
             let req = need_fps(&r.requirements)?;
             real_name_free(db, &name, "")?;
@@ -489,7 +528,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             info_log(db, &id, &format!("Real project created by {by} (requires {})", req.display()), now)?;
             Ok((format!("real project {name} created (requires {})", req.display()), id, Vec::new()))
         }
-        "merge" => {
+        RequestAction::Merge => {
             let t = open_project(db, &r.project)?;
             if t.kind != Kind::Temp {
                 crate::bail!("{} is a real project; only a temp project is merged", t.label());
@@ -525,7 +564,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 mags,
             ))
         }
-        "approve" => {
+        RequestAction::Approve => {
             let t = open_project(db, &r.project)?;
             if t.kind != Kind::Temp {
                 crate::bail!("{} is already a real project", t.label());
@@ -561,7 +600,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 mags,
             ))
         }
-        "rename" => {
+        RequestAction::Rename => {
             let p = open_project(db, &r.project)?;
             let name = check_name(&r.name)?;
             if name == p.name {
@@ -573,7 +612,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             let mags = mags_of(db, &p.id)?;
             Ok((format!("{} renamed to {name}{}", p.label(), p.kind.suffix()), p.id, mags))
         }
-        "requirements" => {
+        RequestAction::Requirements => {
             let p = open_project(db, &r.project)?;
             let req = need_fps(&r.requirements)?;
             if req == p.requirements {
@@ -586,7 +625,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             )?;
             Ok((format!("{} now requires {}", p.label(), req.display()), p.id, Vec::new()))
         }
-        "close" => {
+        RequestAction::Close => {
             let p = open_project(db, &r.project)?;
             if p.kind == Kind::Temp && p.mags > 0 {
                 crate::bail!(
@@ -599,7 +638,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             info_log(db, &p.id, &format!("Closed by {by}"), now)?;
             Ok((format!("{} closed (hidden from ingest)", p.label()), p.id, Vec::new()))
         }
-        "reopen" => {
+        RequestAction::Reopen => {
             let p = store::get(db, &r.project)?;
             if p.open {
                 crate::bail!("{} is already open", p.label());
@@ -614,7 +653,8 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             info_log(db, &p.id, &format!("Reopened by {by}"), now)?;
             Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
         }
-        a => Err(Error::new(format!("unknown action {a:?}"))),
+        // Encoder actions went to encoder::apply_tx above.
+        a => Err(Error::new(format!("unknown action {:?}", a.as_str()))),
     }
 }
 
@@ -675,7 +715,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                     message: "request_id does not match the file name".into(),
                     project: String::new(),
                 },
-                Ok(r) if r.action != "requirements" => {
+                Ok(r) if r.action != RequestAction::Requirements => {
                     Outcome { ok: false, message: "the Job card only changes requirements".into(), project: r.project }
                 }
                 Ok(r) if !producers.contains(&label) => {
@@ -721,7 +761,7 @@ pub fn gate_jobcard(
     req: Requirements,
     timeout: Duration,
 ) -> Result<Outcome> {
-    let mut r = Request::new("requirements")?;
+    let mut r = Request::new(RequestAction::Requirements)?;
     r.project = project.into();
     r.requirements = Some(req);
     let dir = spool_mine.join(JOBCARD_DIR);
@@ -761,20 +801,6 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     Ok(())
 }
 
-crate::text_enum! {
-    /// Project manager requests applied by serve; [`ACTIONS`] lists the same names. A Job
-    /// card change is `requirements` too.
-    pub enum ProjectAction {
-        Create = "create",
-        Merge = "merge",
-        Approve = "approve",
-        Rename = "rename",
-        Requirements = "requirements",
-        Close = "close",
-        Reopen = "reopen",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -799,14 +825,37 @@ mod tests {
     }
 
     #[test]
-    fn project_action_names_match_the_action_list() {
-        let names: Vec<&str> = ProjectAction::ALL.iter().map(|a| a.as_str()).collect();
-        assert_eq!(names, ACTIONS);
+    fn request_actions_are_the_words_of_the_request_format() {
+        // `action:` in magvault-request/1 files (rulebook §8): never renamed.
+        let words: Vec<&str> = RequestAction::ALL.iter().map(|a| a.as_str()).collect();
+        assert_eq!(
+            words,
+            [
+                "create",
+                "merge",
+                "approve",
+                "rename",
+                "requirements",
+                "close",
+                "reopen",
+                "encoder-open",
+                "encoder-pause",
+                "encoder-resume",
+                "job-retry",
+                "job-cancel",
+                "job-requeue",
+                "job-priority",
+                "job-new"
+            ]
+        );
+        let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
+        assert_eq!(encoder.len(), 8);
+        assert!(encoder.iter().all(|a| a.starts_with("encoder-") || a.starts_with("job-")));
     }
 
     #[test]
     fn request_roundtrip_and_validation() {
-        let mut r = Request::new("create").unwrap();
+        let mut r = Request::new(RequestAction::Create).unwrap();
         r.name = "Night unit".into();
         r.notes = "B cam".into();
         r.requirements = Some(Requirements { fps: Some(25), ..Default::default() });

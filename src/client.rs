@@ -198,6 +198,7 @@ impl Transport {
 
     /// Requirements of open projects on the server (`uuid | fps=25 res=HD`).
     pub fn requirements(&self) -> Result<BTreeMap<String, Requirements>> {
+        // §14 allowed: the gate verb `requirements` (a list), not a request action.
         Ok(parse_requirements(&self.call("requirements")?))
     }
 

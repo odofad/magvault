@@ -841,7 +841,9 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             }
             return Ok(());
         }
-        Some(a) if projects::ACTIONS.contains(&a) => projects::Request::new(a)?,
+        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| !a.is_encoder()) => {
+            projects::Request::new(a.parse()?)?
+        }
         Some(other) => {
             bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)")
         }
@@ -853,29 +855,30 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     if pos.len() > 2 {
         bail!("projects {}: too many arguments (quote names with spaces)", pos[0]);
     }
-    match req.action.as_str() {
-        "create" => {
+    use projects::RequestAction as A;
+    match req.action {
+        A::Create => {
             req.name = arg(1, "a name")?;
             req.requirements = reqs(cli, Default::default())?;
             req.notes = cli.take("--notes").unwrap_or_default();
         }
-        "merge" => {
+        A::Merge => {
             let db = db()?;
             req.project = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
             let into =
                 cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
             req.target = projects::store::find(&db, &into)?.id;
         }
-        "approve" => {
+        A::Approve => {
             req.project = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
             req.name = cli.take("--name").unwrap_or_default();
         }
-        "rename" => {
+        A::Rename => {
             req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id;
             req.name =
                 cli.take("--name").ok_or_else(|| Error::new("projects rename needs --name <new name>".into()))?;
         }
-        "requirements" => {
+        A::Requirements => {
             let p = projects::store::find(&db()?, &arg(1, "the project")?)?;
             req.project = p.id;
             req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
@@ -887,7 +890,7 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     cli.reject_unknown(&[])?;
     let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
     println!("{}", util::esc(&o.message));
-    if req.action == "create" {
+    if req.action == A::Create {
         println!("  project {}", o.project);
     }
     Ok(())
@@ -1036,8 +1039,8 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             }
             return Ok(());
         }
-        "pause" | "resume" => projects::Request::new(&format!("encoder-{sub}"))?,
-        "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(&format!("job-{sub}"))?,
+        "pause" | "resume" => projects::Request::new(format!("encoder-{sub}").parse()?)?,
+        "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(format!("job-{sub}").parse()?)?,
         other => {
             bail!("unknown encoder action {other:?} (status, pause, resume, retry, cancel, requeue, priority, new)")
         }

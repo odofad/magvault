@@ -16,7 +16,7 @@ use crate::encoder::queue::{JobStatus, JobType};
 use crate::error::Result;
 use crate::ingest::Kind;
 use crate::projects::store::{LogLine, Project};
-use crate::projects::{self, Outcome, Request};
+use crate::projects::{self, Outcome, Request, RequestAction};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -258,7 +258,7 @@ impl App {
                     if self.pending.is_some() {
                         return None;
                     }
-                    Some(Action::Submit(vec![Request::new("encoder-open").ok()?]))
+                    Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]))
                 }
                 KeyCode::Char('t') => {
                     self.screen = Screen::Encoder;
@@ -276,7 +276,7 @@ impl App {
         self.data.jobs.get(self.jsel)
     }
 
-    fn job_request(&self, action: &str) -> Option<Request> {
+    fn job_request(&self, action: RequestAction) -> Option<Request> {
         let j = self.selected_job()?;
         let mut r = Request::new(action).ok()?;
         r.job = j.id.clone();
@@ -302,7 +302,8 @@ impl App {
             }
             _ if self.busy() => None,
             KeyCode::Char('p') => {
-                let r = Request::new(if self.data.paused { "encoder-resume" } else { "encoder-pause" }).ok()?;
+                use RequestAction::{EncoderPause, EncoderResume};
+                let r = Request::new(if self.data.paused { EncoderResume } else { EncoderPause }).ok()?;
                 Some(Action::Submit(vec![r]))
             }
             KeyCode::Char('e') => {
@@ -347,14 +348,14 @@ impl App {
                     return None;
                 }
                 match c {
-                    'r' => Some(Action::Submit(vec![self.job_request("job-retry")?])),
+                    'r' => Some(Action::Submit(vec![self.job_request(RequestAction::JobRetry)?])),
                     'c' => {
                         self.popup = Some(Popup::Confirm {
                             text: vec![
                                 format!("Cancel {}?", short(&j)),
                                 "A running clip stops; clips already done stay.".into(),
                             ],
-                            reqs: vec![self.job_request("job-cancel")?],
+                            reqs: vec![self.job_request(RequestAction::JobCancel)?],
                         });
                         None
                     }
@@ -364,13 +365,13 @@ impl App {
                                 format!("Re-queue {}?", short(&j)),
                                 format!("All {} clip(s) are encoded again; the old output is replaced.", j.clips_total),
                             ],
-                            reqs: vec![self.job_request("job-requeue")?],
+                            reqs: vec![self.job_request(RequestAction::JobRequeue)?],
                         });
                         None
                     }
                     _ => {
                         let p = (j.priority + if c == '+' { 1 } else { -1 }).clamp(-9, 9);
-                        let mut r = self.job_request("job-priority")?;
+                        let mut r = self.job_request(RequestAction::JobPriority)?;
                         r.priority = Some(p);
                         Some(Action::Submit(vec![r]))
                     }
@@ -429,7 +430,7 @@ impl App {
             (2, KeyCode::Enter) => {
                 let (_, folder, _, _) = self.data.mags.get(nj.msel)?.clone();
                 let (pid, _, summary) = self.data.profiles.get(nj.psel)?.clone();
-                let mut r = Request::new("job-new").ok()?;
+                let mut r = Request::new(RequestAction::JobNew).ok()?;
                 r.mag = folder.clone();
                 r.profile = pid.clone();
                 if !nj.whole {
@@ -524,7 +525,7 @@ impl App {
                         }
                     }
                     ('c', _, _) => {
-                        let action = if p.open { "close" } else { "reopen" };
+                        let action = if p.open { RequestAction::Close } else { RequestAction::Reopen };
                         let mut r = Request::new(action).ok()?;
                         r.project = p.id.clone();
                         let what = if p.open {
@@ -576,7 +577,7 @@ impl App {
                 }
                 KeyCode::Enter => {
                     let target = &into[sel];
-                    let mut r = Request::new("merge").ok()?;
+                    let mut r = Request::new(RequestAction::Merge).ok()?;
                     r.project = temp.id.clone();
                     r.target = target.id.clone();
                     let mut text = vec![
@@ -651,20 +652,20 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
     }
     crate::textfile::check_card_field("project name", &name).map_err(|e| e.into_msg())?;
     crate::textfile::check_card_field("project notes", &f.notes).map_err(|e| e.into_msg())?;
-    let new = |a: &str| Request::new(a).map_err(|e| e.into_msg());
+    let new = |a: RequestAction| Request::new(a).map_err(|e| e.into_msg());
     match (f.mode, &f.project) {
         (FormMode::Create, _) => {
             if f.req.fps.is_none() {
                 return Err("a frame rate is required (24, 25, 30, 50 or 60)".into());
             }
-            let mut r = new("create")?;
+            let mut r = new(RequestAction::Create)?;
             r.name = name;
             r.requirements = Some(f.req);
             r.notes = f.notes.trim().to_string();
             Ok(vec![r])
         }
         (FormMode::Approve, Some(p)) => {
-            let mut r = new("approve")?;
+            let mut r = new(RequestAction::Approve)?;
             r.project = p.id.clone();
             if name != p.name {
                 r.name = name;
@@ -677,13 +678,13 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
             }
             let mut v = Vec::new();
             if name != p.name {
-                let mut r = new("rename")?;
+                let mut r = new(RequestAction::Rename)?;
                 r.project = p.id.clone();
                 r.name = name;
                 v.push(r);
             }
             if f.req != p.requirements {
-                let mut r = new("requirements")?;
+                let mut r = new(RequestAction::Requirements)?;
                 r.project = p.id.clone();
                 r.requirements = Some(f.req);
                 v.push(r);
@@ -1549,7 +1550,7 @@ mod tests {
         // Close / reopen asks first.
         press(&mut a, &[key(KeyCode::Down), ch('c')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Confirm { text, reqs }) if text[0].starts_with("Reopen Old?") && reqs[0].action == "reopen")
+            matches!(&a.popup, Some(Popup::Confirm { text, reqs }) if text[0].starts_with("Reopen Old?") && reqs[0].action == RequestAction::Reopen)
         );
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty() && a.popup.is_none());
     }
@@ -1558,7 +1559,7 @@ mod tests {
     fn answers_and_busy() {
         let mut a = app();
         press(&mut a, &[ch('m')]);
-        a.pending = Some(Pending { reqs: vec![Request::new("close").unwrap()], since: Instant::now() });
+        a.pending = Some(Pending { reqs: vec![Request::new(RequestAction::Close).unwrap()], since: Instant::now() });
         assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
         press(&mut a, &[ch('n')]);
         assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Waiting for serve")));
@@ -1622,7 +1623,10 @@ mod tests {
         assert!(!screen(&a, 120, 36).contains("t  Encoder"));
         // The producer stays on the dashboard; serve gets the attempt (it refuses and logs it).
         let acts = press(&mut a, &[ch('t')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "encoder-open"), "{acts:?}");
+        assert!(
+            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderOpen),
+            "{acts:?}"
+        );
         assert_eq!(a.screen, Screen::Dashboard);
         assert!(
             matches!(&a.popup, Some(Popup::Notice(t, m)) if t == "Encoder" && m[0].contains("Encoder is for the admin"))
@@ -1671,7 +1675,7 @@ mod tests {
         // Retry the failed one; re-queue the done one.
         a.pending = None;
         let acts = press(&mut a, &[key(KeyCode::Down), ch('r')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "job-retry"));
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRetry));
         a.pending = None;
         press(&mut a, &[key(KeyCode::Down), ch('u')]);
         assert!(
@@ -1679,7 +1683,7 @@ mod tests {
         );
         press(&mut a, &[key(KeyCode::Esc)]);
         let acts = press(&mut a, &[ch('p')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == "encoder-pause"));
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderPause));
         a.pending = None;
         press(&mut a, &[ch('e')]);
         assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Profile Editor comes in Phase 5")));

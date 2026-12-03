@@ -184,6 +184,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             print!("{}", std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default());
             Ok(())
         }
+        // §14 allowed: the gate verb `requirements` (a list), not a request action.
         ["requirements"] => {
             print!("{}", std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default());
             Ok(())

@@ -42,17 +42,6 @@ pub const NOT_ADMIN: &str =
 /// The gate's and the client's answer: client keys never reach the Encoder.
 pub const NOT_CLIENT: &str = "the Encoder is on the server, for the admin; client keys (producer or not) cannot use it";
 
-pub const ACTIONS: &[&str] = &[
-    "encoder-open",
-    "encoder-pause",
-    "encoder-resume",
-    "job-retry",
-    "job-cancel",
-    "job-requeue",
-    "job-priority",
-    "job-new",
-];
-
 pub const DEFAULT_DEVICE: &str = "/dev/dri/renderD128";
 
 // ---- ffmpeg ---------------------------------------------------------------------------------
@@ -783,23 +772,24 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
 /// Apply one encoder request inside serve's transaction. Returns the message.
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
-    match r.action.as_str() {
-        "encoder-open" => Ok("the Encoder is open to the admin".into()),
-        "encoder-pause" => {
+    use crate::projects::RequestAction as A;
+    match r.action {
+        A::EncoderOpen => Ok("the Encoder is open to the admin".into()),
+        A::EncoderPause => {
             if paused(db) {
                 crate::bail!("the encoder queue is already paused");
             }
             db.pause_encoder()?;
             Ok("encoder queue paused (a running job finishes; no new job starts)".into())
         }
-        "encoder-resume" => {
+        A::EncoderResume => {
             if !paused(db) {
                 crate::bail!("the encoder queue is not paused");
             }
             db.resume_encoder()?;
             Ok("encoder queue resumed".into())
         }
-        "job-retry" => {
+        A::JobRetry => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
             if !matches!(st, JobStatus::Failed | JobStatus::Cancelled) {
                 crate::bail!("job {} is {st}; only a failed or cancelled job is retried", short(&r.job));
@@ -807,7 +797,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             queue::retry(db, &r.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} queued again (clips already done are kept)", short(&r.job)))
         }
-        "job-cancel" => {
+        A::JobCancel => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
             match st {
                 JobStatus::Queued => {
@@ -823,7 +813,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 }
             }
         }
-        "job-requeue" => {
+        A::JobRequeue => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
             if matches!(st, JobStatus::Running | JobStatus::Queued) {
                 crate::bail!("job {} is {st}; re-queue is for a finished, failed or cancelled job", short(&r.job));
@@ -831,7 +821,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             queue::requeue(db, &r.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} re-queued (every clip is encoded again)", short(&r.job)))
         }
-        "job-priority" => {
+        A::JobPriority => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
             if !matches!(st, JobStatus::Queued | JobStatus::Running) {
                 crate::bail!("job {} is {st}; priority only matters for a waiting job", short(&r.job));
@@ -843,7 +833,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             queue::set_priority(db, &r.job, p)?;
             Ok(format!("{kind} job {} for {folder}: priority {p}", short(&r.job)))
         }
-        "job-new" => {
+        A::JobNew => {
             let mag = crate::mag::store::by_id_or_folder(db, &r.mag)?
                 .ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
             let (mag_id, folder) = (mag.id, mag.folder);
@@ -901,21 +891,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 p.id
             ))
         }
-        a => Err(Error::new(format!("unknown encoder action {a:?}"))),
-    }
-}
-
-crate::text_enum! {
-    /// Encoder requests applied by serve (admin only); [`ACTIONS`] lists the same names.
-    pub enum EncoderAction {
-        Open = "encoder-open",
-        Pause = "encoder-pause",
-        Resume = "encoder-resume",
-        Retry = "job-retry",
-        Cancel = "job-cancel",
-        Requeue = "job-requeue",
-        Priority = "job-priority",
-        New = "job-new",
+        a => Err(Error::new(format!("unknown encoder action {:?}", a.as_str()))),
     }
 }
 
@@ -961,11 +937,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn encoder_action_names_match_the_action_list() {
-        let names: Vec<&str> = EncoderAction::ALL.iter().map(|a| a.as_str()).collect();
-        assert_eq!(names, ACTIONS);
-    }
     use crate::profiles::parse_encoder;
 
     fn prof(name: &str) -> EncoderProfile {

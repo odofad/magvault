@@ -6,7 +6,7 @@ functions_over_60_lines 44
 files_over_800_lines 10
 state_literals 0
 kind_literals 0
-action_literals 56
+action_literals 0
 meta_key_literals 0
 positional_row_reads 0
 sql_in_tui_or_cli 0
