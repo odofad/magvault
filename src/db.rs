@@ -332,16 +332,19 @@ fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
 pub fn ensure_schema(db: &Db) -> Result<()> {
     db.exec("PRAGMA journal_mode = DELETE;")?;
     db.exec(SCHEMA)?;
-    db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?1)", &[SCHEMA_VERSION.to_string().into()])?;
+    db.execute(
+        "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?1)",
+        &[SCHEMA_VERSION.to_string().into()],
+    )?;
     db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('catalog_seq', '0')", &[])?;
-    let mut v = db
-        .query_one("SELECT value FROM meta WHERE key = 'schema_version'", &[])?
-        .and_then(|r| r[0].int())
-        .unwrap_or(0);
+    let mut v =
+        db.query_one("SELECT value FROM meta WHERE key = 'schema_version'", &[])?.and_then(|r| r[0].int()).unwrap_or(0);
     if v == 1 {
         // 1 → 2: project requirements and the project log (PLAN.md "Project requirements
         // warning"). project_log comes from SCHEMA above.
-        migrate(db, || db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT; UPDATE meta SET value = '2' WHERE key = 'schema_version';"))?;
+        migrate(db, || {
+            db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT; UPDATE meta SET value = '2' WHERE key = 'schema_version';")
+        })?;
         v = 2;
     }
     if v == 2 {
@@ -643,8 +646,12 @@ mod tests {
                  INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('p1','Old','open','t','t');").unwrap();
         ensure_schema(&db).unwrap();
         db.execute("UPDATE projects SET requirements = 'res=HD' WHERE id = 'p1'", &[]).unwrap();
-        db.execute("INSERT INTO project_log(project_id, at, level, message) VALUES ('p1','t','WARN','x')", &[]).unwrap();
-        assert_eq!(db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(), "3");
+        db.execute("INSERT INTO project_log(project_id, at, level, message) VALUES ('p1','t','WARN','x')", &[])
+            .unwrap();
+        assert_eq!(
+            db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(),
+            "3"
+        );
         assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='p1'", &[]).unwrap().unwrap()[0].s(), "real");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
@@ -671,7 +678,8 @@ mod tests {
         assert!(rows.iter().all(|r| r[1].s() == "real" && r[2] == Value::Null));
         assert_eq!(rows[0][3].s(), "res=HD", "requirements unchanged; FPS only required for new projects");
         // New rows default to temp; kind is checked.
-        db.execute("INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('c','New','open','t','t')", &[]).unwrap();
+        db.execute("INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('c','New','open','t','t')", &[])
+            .unwrap();
         assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='c'", &[]).unwrap().unwrap()[0].s(), "temp");
         assert!(db.execute("UPDATE projects SET kind='other' WHERE id='c'", &[]).is_err());
         let mode = db.query_one("PRAGMA journal_mode", &[]).unwrap().unwrap()[0].s();

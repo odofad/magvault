@@ -44,9 +44,7 @@ impl Via {
             "staging" => Ok(Via::Staging),
             "set" => Ok(Via::Set),
             "direct" => Ok(Via::Direct),
-            other => Err(Error(format!(
-                "--via {other:?} must be staging, set or direct"
-            ))),
+            other => Err(Error(format!("--via {other:?} must be staging, set or direct"))),
         }
     }
 }
@@ -67,7 +65,13 @@ pub struct ClientArgs {
 /// (recorded on the new mag card as `reingest_of`). The caller logs the warning only once
 /// the whole ingest is confirmed: a later refusal ("confirmation needed", "cancelled")
 /// forced nothing.
-pub fn confirm_not_dumped(cc: &ClientConfig, a: &Args, fingerprint: &str, identity: &str, roots: &[PathBuf]) -> Result<Option<(String, String)>> {
+pub fn confirm_not_dumped(
+    cc: &ClientConfig,
+    a: &Args,
+    fingerprint: &str,
+    identity: &str,
+    roots: &[PathBuf],
+) -> Result<Option<(String, String)>> {
     use crate::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
     let sets = fieldset::sets(&fieldset::drives(roots));
@@ -104,11 +108,7 @@ const MARGIN: u64 = 16 << 20;
 
 pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     let log = Log::new(&cc.logs);
-    ingest::require_tool(
-        "rsync",
-        &["--version"],
-        "rsync is required for every copy (PLAN.md \"Copy method\")",
-    )?;
+    ingest::require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
     config::check_not_tmp("staging", &cc.staging)?;
     if a.via == Via::Direct && a.mirror_set {
         a.via = Via::Set;
@@ -117,14 +117,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     ingest::warn_stale_incoming(&cc.staging.join(".incoming"), &log);
 
     let transport = Transport::new(cc);
-    let online = if a.no_sync {
-        false
-    } else {
-        transport
-            .as_ref()
-            .map(|t| t.ping().is_ok())
-            .unwrap_or(false)
-    };
+    let online = if a.no_sync { false } else { transport.as_ref().map(|t| t.ping().is_ok()).unwrap_or(false) };
     if a.via == Via::Direct && !online {
         crate::bail!("--via direct needs the server, and it is not reachable; use --via staging or --via set");
     }
@@ -138,10 +131,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     }
     let mut set: Option<FieldSet> = None;
     if a.via == Via::Set || a.mirror_set {
-        let s = fieldset::choose_set(
-            fieldset::sets(&fieldset::drives(&a.scan_roots)),
-            a.set_label.as_deref(),
-        )?;
+        let s = fieldset::choose_set(fieldset::sets(&fieldset::drives(&a.scan_roots)), a.set_label.as_deref())?;
         s.roots()?;
         set = Some(s);
     }
@@ -175,15 +165,14 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             ));
         }
     } else if online {
-        cam_note = Some("note        the server does not publish its camera profiles yet; it checks them after the upload".into());
+        cam_note = Some(
+            "note        the server does not publish its camera profiles yet; it checks them after the upload".into(),
+        );
     }
 
     let route = match (a.via, a.mirror_set) {
         (Via::Staging, false) => format!("card → local staging {} → server", cc.staging.display()),
-        (Via::Staging, true) => format!(
-            "card → local staging {} + field set → server",
-            cc.staging.display()
-        ),
+        (Via::Staging, true) => format!("card → local staging {} + field set → server", cc.staging.display()),
         (Via::Set, _) => "card → field set (master, then slave) → server".to_string(),
         (Via::Direct, _) => "card → server (no local copy)".to_string(),
     };
@@ -193,14 +182,12 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     }
     extra.push(match (&transport, online) {
         (Some(t), true) => format!("server      {} (reachable)", t.describe()),
-        (Some(t), false) if a.no_sync => format!(
-            "server      {} (not contacted: --no-sync; mag stays pending)",
-            t.describe()
-        ),
-        (Some(t), false) => format!(
-            "server      {} NOT reachable: the mag stays pending until `magvault sync`",
-            t.describe()
-        ),
+        (Some(t), false) if a.no_sync => {
+            format!("server      {} (not contacted: --no-sync; mag stays pending)", t.describe())
+        }
+        (Some(t), false) => {
+            format!("server      {} NOT reachable: the mag stays pending until `magvault sync`", t.describe())
+        }
         (None, _) => "server      none configured: the mag stays pending".to_string(),
     });
     if set.is_none() {
@@ -251,23 +238,11 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         match a.via {
             Via::Staging => {
                 ingest::check_space(&cc.staging, probe.total_bytes, MARGIN)?;
-                let dir =
-                    put_in_staging(&cc.staging, &folder, |dir, list| fill_from_card(dir, list))?;
-                log.info(
-                    "ingest",
-                    &format!(
-                        "Mag {folder} copied to local staging ({})",
-                        human(probe.total_bytes)
-                    ),
-                );
+                let dir = put_in_staging(&cc.staging, &folder, |dir, list| fill_from_card(dir, list))?;
+                log.info("ingest", &format!("Mag {folder} copied to local staging ({})", human(probe.total_bytes)));
                 if let Some(s) = set.as_mut() {
-                    put_on_set(s, &folder, &entries, |set_dir, list| {
-                        copy_whole_mag(&dir, set_dir, list, &entries)
-                    })?;
-                    log.info(
-                        "fieldset",
-                        &format!("Mag {folder} mirrored to field set {} (pending)", s.label),
-                    );
+                    put_on_set(s, &folder, &entries, |set_dir, list| copy_whole_mag(&dir, set_dir, list, &entries))?;
+                    log.info("fieldset", &format!("Mag {folder} mirrored to field set {} (pending)", s.label));
                 }
                 local = Some(dir);
             }
@@ -276,10 +251,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                 put_on_set(s, &folder, &entries, |dir, list| fill_from_card(dir, list))?;
                 log.info(
                     "fieldset",
-                    &format!(
-                        "Mag {folder} copied to field set {} master and slave (pending)",
-                        s.label
-                    ),
+                    &format!("Mag {folder} copied to field set {} master and slave (pending)", s.label),
                 );
                 local = Some(s.roots()?.0.join(&folder));
             }
@@ -291,12 +263,19 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             crate::temps::mark_mag(cc, project.id(), &folder)?;
         }
         if !check.ok() {
-            let msg = format!("project {}: {} Mag {folder}: {}", project.name(), crate::cardinfo::WARNING, check.line());
+            let msg =
+                format!("project {}: {} Mag {folder}: {}", project.name(), crate::cardinfo::WARNING, check.line());
             log.warn("project", &msg);
             crate::client::queue_issue(Level::Warn, &msg);
         }
         if !d.mixed.is_empty() {
-            log.warn("ingest", &format!("Mag {folder}: card held clips of several cameras ({}); ingested as one mag", d.mixed.join(", ")));
+            log.warn(
+                "ingest",
+                &format!(
+                    "Mag {folder}: card held clips of several cameras ({}); ingested as one mag",
+                    d.mixed.join(", ")
+                ),
+            );
         }
 
         // Then the server.
@@ -310,10 +289,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             match sent {
                 Ok(()) => {
                     synced = true;
-                    log.info(
-                        "sync",
-                        &format!("Mag {folder} committed on the server ({})", t.describe()),
-                    );
+                    log.info("sync", &format!("Mag {folder} committed on the server ({})", t.describe()));
                     if let Some(s) = set.as_mut() {
                         fieldset::mark_synced(s, &folder)?;
                     }
@@ -324,9 +300,12 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                     crate::staging::record_server(cc, &folder, set.as_ref().map(|s| s.label.as_str()));
                     if a.via == Via::Staging {
                         crate::staging::mark_synced(&cc.staging, &folder)?;
-                        let b = crate::staging::Backups { server: true, field_set: set.as_ref().map(|s| s.label.clone()) };
+                        let b =
+                            crate::staging::Backups { server: true, field_set: set.as_ref().map(|s| s.label.clone()) };
                         match crate::staging::autoclean(cc, &folder, &b, &log)? {
-                            crate::staging::Clean::Removed => crate::say!("local staging copy removed: two backups exist (server + field set)"),
+                            crate::staging::Clean::Removed => {
+                                crate::say!("local staging copy removed: two backups exist (server + field set)")
+                            }
                             crate::staging::Clean::Kept(why) => crate::say!("local staging copy kept: {why}"),
                         }
                     }
@@ -334,13 +313,13 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                 Err(e) if a.via == Via::Direct => return Err(e),
                 Err(e) if interrupt::requested() => return Err(e),
                 Err(e) => {
-                    crate::say!(
-                        "warning: server sync failed: {}",
-                        esc(e.0.lines().next().unwrap_or(""))
-                    );
+                    crate::say!("warning: server sync failed: {}", esc(e.0.lines().next().unwrap_or("")));
                     crate::client::queue_issue(
                         Level::Error,
-                        &format!("ingest: Mag {folder} not synced, stays pending: {}", e.0.lines().next().unwrap_or("")),
+                        &format!(
+                            "ingest: Mag {folder} not synced, stays pending: {}",
+                            e.0.lines().next().unwrap_or("")
+                        ),
                     );
                     log.write(
                         Level::Warn,
@@ -378,14 +357,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             }
             crate::out!("ingested {folder}");
             crate::out!("  route   {route}");
-            crate::out!(
-                "  server  {}",
-                if synced {
-                    "committed"
-                } else {
-                    "pending (run `magvault sync`)"
-                }
-            );
+            crate::out!("  server  {}", if synced { "committed" } else { "pending (run `magvault sync`)" });
             if a.via == Via::Staging {
                 crate::out!(
                     "  staging {}",
@@ -397,7 +369,10 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         Err(e) => {
             ingest::log_failure(&log, &src, &e);
             if !interrupt::requested() {
-                crate::client::queue_issue(Level::Error, &format!("ingest failed: {}", e.0.lines().next().unwrap_or("")));
+                crate::client::queue_issue(
+                    Level::Error,
+                    &format!("ingest failed: {}", e.0.lines().next().unwrap_or("")),
+                );
             }
             Err(e)
         }
@@ -406,11 +381,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
 
 /// Write a new mag into `<root>/.incoming/<folder>` with `fill`, then rename it to
 /// `<root>/<folder>`. Leftovers are removed on failure.
-pub fn put_in_staging(
-    root: &Path,
-    folder: &str,
-    fill: impl FnOnce(&Path, &Path) -> Result<()>,
-) -> Result<PathBuf> {
+pub fn put_in_staging(root: &Path, folder: &str, fill: impl FnOnce(&Path, &Path) -> Result<()>) -> Result<PathBuf> {
     let st = Staged::create(&root.join(".incoming"), folder)?;
     let target = root.join(folder);
     let r = (|| -> Result<()> {
@@ -420,7 +391,10 @@ pub fn put_in_staging(
         std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
         fill(&st.dir, &st.list)?;
         interrupt::check()?;
-        crate::log::dbg("ingest", &format!("rename {} → {}", esc(&st.dir.display().to_string()), esc(&target.display().to_string())));
+        crate::log::dbg(
+            "ingest",
+            &format!("rename {} → {}", esc(&st.dir.display().to_string()), esc(&target.display().to_string())),
+        );
         std::fs::rename(&st.dir, &target).ctx(format!("cannot move into {}", root.display()))?;
         Ok(())
     })();
@@ -502,9 +476,7 @@ pub fn put_on_set(
         std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the master")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {
             let _ = std::fs::rename(&mt, &sm.dir);
-            return Err(Error(format!(
-                "cannot move the mag into place on the slave: {e}"
-            )));
+            return Err(Error(format!("cannot move the mag into place on the slave: {e}")));
         }
         if let Err(e) = fieldset::add_pending(set, folder) {
             let _ = std::fs::rename(&mt, &sm.dir);

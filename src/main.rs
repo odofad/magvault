@@ -1,9 +1,9 @@
 //! Magvault command line (Phases 0 and 1). See `magvault --help`.
 
+mod camera_meta;
 mod cardinfo;
 mod catalog;
 mod client;
-mod camera_meta;
 mod client_ingest;
 mod config;
 mod db;
@@ -11,6 +11,7 @@ mod discover;
 mod fieldset;
 #[macro_use]
 mod error;
+mod encoder;
 mod gate;
 mod hash;
 mod hash_consts;
@@ -19,29 +20,27 @@ mod ingest;
 mod init;
 mod interrupt;
 mod log;
-mod out;
 mod magcard;
 mod mhl;
+mod out;
 mod probe;
 mod profiles;
+mod projects;
+mod pullback;
 mod reconcile;
 mod serve;
 mod staging;
 mod sync;
-mod projects;
-mod pullback;
-mod encoder;
 mod temps;
-mod tui;
 mod textfile;
 mod time;
+mod tui;
 mod usb;
 mod util;
 
 use error::{Error, Result};
 use std::path::PathBuf;
 use std::process::ExitCode;
-
 
 struct Cli {
     config: Option<String>,
@@ -109,13 +108,7 @@ fn parse_cli() -> Result<Cli> {
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
-    let mut cli = Cli {
-        config: None,
-        command: None,
-        positional: Vec::new(),
-        opts: Vec::new(),
-        debug: false,
-    };
+    let mut cli = Cli { config: None, command: None, positional: Vec::new(), opts: Vec::new(), debug: false };
     while let Some(a) = args.next() {
         if a == "--" {
             cli.positional.extend(args.by_ref());
@@ -260,13 +253,8 @@ fn source_or_card(
     eprint!("pick a card [number; Enter cancels]: ");
     let mut line = String::new();
     std::io::BufRead::read_line(&mut std::io::stdin().lock(), &mut line)?;
-    let n: usize = line
-        .trim()
-        .parse()
-        .map_err(|_| Error("cancelled; nothing was written".into()))?;
-    let c = cards
-        .get(n.wrapping_sub(1))
-        .ok_or_else(|| Error("no such card".into()))?;
+    let n: usize = line.trim().parse().map_err(|_| Error("cancelled; nothing was written".into()))?;
+    let c = cards.get(n.wrapping_sub(1)).ok_or_else(|| Error("no such card".into()))?;
     if let Some(p) = &c.problem {
         bail!("that card cannot be ingested: {p}");
     }
@@ -274,12 +262,7 @@ fn source_or_card(
 }
 
 fn scan_roots(cli: &mut Cli) -> Vec<PathBuf> {
-    discover::scan_roots(
-        &cli.take_all("--scan-root")
-            .into_iter()
-            .map(PathBuf::from)
-            .collect::<Vec<_>>(),
-    )
+    discover::scan_roots(&cli.take_all("--scan-root").into_iter().map(PathBuf::from).collect::<Vec<_>>())
 }
 
 fn run() -> Result<ExitCode> {
@@ -290,7 +273,8 @@ fn run() -> Result<ExitCode> {
     }
     let Some(cmd) = cli.command.clone() else {
         // No command: the TUI on a terminal with a client config; otherwise the help.
-        let tty = std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout());
+        let tty =
+            std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout());
         let client = config::resolve_dir(cli.config.as_deref())
             .ok()
             .and_then(|d| config::read_mode(&d).ok().map(|m| (d, m)))
@@ -328,20 +312,13 @@ fn run() -> Result<ExitCode> {
             if !cli.positional.is_empty() {
                 bail!("init takes no positional arguments");
             }
-            let dir = cli
-                .config
-                .clone()
-                .ok_or_else(|| Error("init needs --config <dir>".into()))?;
+            let dir = cli.config.clone().ok_or_else(|| Error("init needs --config <dir>".into()))?;
             let done = match mode.as_deref() {
                 None | Some("server") => {
                     if server.is_some() {
                         bail!("--server is only for --mode client");
                     }
-                    init::run(
-                        &PathBuf::from(&dir),
-                        root.as_deref(),
-                        cli.flag(&["--write-pointer"]),
-                    )?
+                    init::run(&PathBuf::from(&dir), root.as_deref(), cli.flag(&["--write-pointer"]))?
                 }
                 Some("client") => init::run_client(
                     &PathBuf::from(&dir),
@@ -364,25 +341,12 @@ fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         "gate" => {
-            let spool = cli
-                .take("--spool")
-                .ok_or_else(|| Error("gate needs --spool".into()))?;
-            let results = cli
-                .take("--results")
-                .ok_or_else(|| Error("gate needs --results".into()))?;
-            let client = cli
-                .take("--client")
-                .ok_or_else(|| Error("gate needs --client".into()))?;
-            let rrsync = cli
-                .take("--rrsync")
-                .unwrap_or_else(|| "/usr/bin/rrsync".into());
+            let spool = cli.take("--spool").ok_or_else(|| Error("gate needs --spool".into()))?;
+            let results = cli.take("--results").ok_or_else(|| Error("gate needs --results".into()))?;
+            let client = cli.take("--client").ok_or_else(|| Error("gate needs --client".into()))?;
+            let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into());
             cli.reject_unknown(&[])?;
-            gate::run(
-                &PathBuf::from(spool),
-                &PathBuf::from(results),
-                &client,
-                &PathBuf::from(rrsync),
-            )?;
+            gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync))?;
             Ok(ExitCode::SUCCESS)
         }
         "cards" => {
@@ -391,9 +355,7 @@ fn run() -> Result<ExitCode> {
             let mut client_cfg = None;
             let cams = match config::resolve_dir(cli.config.as_deref()) {
                 Ok(dir) => match config::read_mode(&dir)? {
-                    config::Mode::Server => {
-                        profiles::load_cameras(&config::load(&dir)?.paths.cameras).profiles
-                    }
+                    config::Mode::Server => profiles::load_cameras(&config::load(&dir)?.paths.cameras).profiles,
                     config::Mode::Client => {
                         let cc = config::load_client(&dir)?;
                         let cams = profiles::load_cameras(&cc.cameras).profiles;
@@ -413,7 +375,15 @@ fn run() -> Result<ExitCode> {
                 let sets = fieldset::sets(&fieldset::drives(&roots));
                 cards
                     .iter()
-                    .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &cc.staging, &sets))
+                    .map(|c| {
+                        staging::card_status(
+                            &ledger,
+                            c.fingerprint.as_deref(),
+                            c.identity.as_deref(),
+                            &cc.staging,
+                            &sets,
+                        )
+                    })
                     .collect::<Vec<_>>()
             });
             for (i, c) in cards.iter().enumerate() {
@@ -471,8 +441,7 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             if !all && cli.positional.is_empty() {
                 bail!("reconcile needs one or more mag folders/UUIDs, or --all");
             }
-            let reports =
-                reconcile::run(&cfg, &cli.positional, all, cli.flag(&["--verify-hashes"]))?;
+            let reports = reconcile::run(&cfg, &cli.positional, all, cli.flag(&["--verify-hashes"]))?;
             let mut bad = false;
             for r in &reports {
                 let folder = util::esc(&r.folder);
@@ -512,12 +481,20 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             cli.reject_unknown(&[])?;
             let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
             let db = db::Db::open_readonly(&cfg.paths.db_file())?;
-            let rows = db.query("SELECT id, name, requirements FROM projects WHERE id = ?1 OR name = ?1", &[key.as_str().into()])?;
-            let [p] = rows.as_slice() else {
-                bail!("{} project(s) match {key:?}; use the UUID", rows.len())
-            };
-            println!("project {}  requires {}", util::esc(&p[1].s()), cardinfo::Requirements::parse(&p[2].s()).display());
-            let log = db.query("SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id", &[p[0].s().into()])?;
+            let rows = db.query(
+                "SELECT id, name, requirements FROM projects WHERE id = ?1 OR name = ?1",
+                &[key.as_str().into()],
+            )?;
+            let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
+            println!(
+                "project {}  requires {}",
+                util::esc(&p[1].s()),
+                cardinfo::Requirements::parse(&p[2].s()).display()
+            );
+            let log = db.query(
+                "SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id",
+                &[p[0].s().into()],
+            )?;
             if log.is_empty() {
                 println!("  (nothing logged)");
             }
@@ -528,15 +505,17 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
         }
         "ui" => {
             cli.reject_unknown(&[])?;
-            if !(std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout())) {
+            if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
+                && std::io::IsTerminal::is_terminal(&std::io::stdout()))
+            {
                 bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
             }
             tui::server::run(&cfg)?;
             Ok(ExitCode::SUCCESS)
         }
-        "sync" | "usb" | "staging" | "jobcard" => bail!(
-            "`{cmd}` is a client command; this config directory is a server (no `mode: client`)"
-        ),
+        "sync" | "usb" | "staging" | "jobcard" => {
+            bail!("`{cmd}` is a client command; this config directory is a server (no `mode: client`)")
+        }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
 }
@@ -556,8 +535,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
         "ingest" => {
             let mut base = base_args(&mut cli)?;
             let roots = scan_roots(&mut cli);
-            let via =
-                client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
+            let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
             let set_label = cli.take("--set");
             cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--force"])?;
             let cams = profiles::load_cameras(&cc.cameras).profiles;
@@ -588,19 +566,11 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                     format!(", waiting for both drives: {}", rep.waiting.join(", "))
                 }
             );
-            Ok(if rep.failed > 0 || !rep.waiting.is_empty() {
-                ExitCode::from(1)
-            } else {
-                ExitCode::SUCCESS
-            })
+            Ok(if rep.failed > 0 || !rep.waiting.is_empty() { ExitCode::from(1) } else { ExitCode::SUCCESS })
         }
         "usb" => {
             let roots = scan_roots(&mut cli);
-            let sub = cli
-                .positional
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "status".into());
+            let sub = cli.positional.first().cloned().unwrap_or_else(|| "status".into());
             let yes = cli.flag(&["--yes", "-y"]);
             match sub.as_str() {
                 "status" => {
@@ -635,7 +605,9 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
         "ui" => {
             let roots = scan_roots(&mut cli);
             cli.reject_unknown(&[])?;
-            if !(std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout())) {
+            if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
+                && std::io::IsTerminal::is_terminal(&std::io::stdout()))
+            {
                 bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
             }
             tui::run(&cc, roots)?;
@@ -663,8 +635,14 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
         }
         "encoder" => {
             // Hardware test 2026-12-03: this refusal was not logged on the client.
-            let what = std::iter::once("encoder".to_string()).chain(cli.positional.iter().cloned()).collect::<Vec<_>>().join(" ");
-            log::Log::new(&cc.logs).warn("encoder", &format!("{} refused: {} (this config directory is a client)", util::esc(&what), encoder::NOT_CLIENT));
+            let what = std::iter::once("encoder".to_string())
+                .chain(cli.positional.iter().cloned())
+                .collect::<Vec<_>>()
+                .join(" ");
+            log::Log::new(&cc.logs).warn(
+                "encoder",
+                &format!("{} refused: {} (this config directory is a client)", util::esc(&what), encoder::NOT_CLIENT),
+            );
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
         }
         "reconcile" | "serve" | "project-log" => {
@@ -691,7 +669,10 @@ fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
         println!("  empty");
     }
     for f in all {
-        let b = staging::Backups { server: synced.contains(&f), field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()) };
+        let b = staging::Backups {
+            server: synced.contains(&f),
+            field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
+        };
         let state = match staging::clean_rule(&b) {
             Ok(()) => "two backups (server + field set); cleaned by autoclean or `staging clean`".to_string(),
             Err(why) => why,
@@ -710,11 +691,17 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
         None => {
             let mut n = 0;
             for f in staging::mags(&cc.staging) {
-                let b = staging::Backups { server: synced.contains(&f), field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()) };
+                let b = staging::Backups {
+                    server: synced.contains(&f),
+                    field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
+                };
                 match staging::clean_rule(&b) {
                     Ok(()) => {
                         staging::remove(&cc.staging, &f)?;
-                        log.info("staging", &format!("Mag {f} removed from local staging by the operator: two backups exist"));
+                        log.info(
+                            "staging",
+                            &format!("Mag {f} removed from local staging by the operator: two backups exist"),
+                        );
                         println!("removed   {f}  (two backups)");
                         n += 1;
                     }
@@ -730,7 +717,8 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
             if !synced.contains(f) {
                 bail!("{f} is not on the server yet: staging is the only copy besides the card; never removed (run `magvault sync`)");
             }
-            let b = staging::Backups { server: true, field_set: staging::set_holding(&sets, f).map(|s| s.label.clone()) };
+            let b =
+                staging::Backups { server: true, field_set: staging::set_holding(&sets, f).map(|s| s.label.clone()) };
             if b.count() < 2 {
                 eprintln!("{f} is on the server only: after this the server holds the only Magvault copy.");
                 if !yes && !util::confirm("Remove it from local staging?")? {
@@ -738,7 +726,10 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
                 }
             }
             staging::remove(&cc.staging, f)?;
-            log.info("staging", &format!("Mag {f} removed from local staging by the operator ({} backup(s))", b.count()));
+            log.info(
+                "staging",
+                &format!("Mag {f} removed from local staging by the operator ({} backup(s))", b.count()),
+            );
             println!("removed   {f}");
         }
     }
@@ -779,7 +770,11 @@ fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     let flags = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<cardinfo::Requirements> {
         let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
         let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
-        Ok(cardinfo::Requirements { fps: given.fps.or(base.fps), res: given.res.or(base.res), gop: given.gop.or(base.gop) })
+        Ok(cardinfo::Requirements {
+            fps: given.fps.or(base.fps),
+            res: given.res.or(base.res),
+            gop: given.gop.or(base.gop),
+        })
     };
     let sub = cli.positional.first().cloned();
     match (sub.as_deref(), cli.positional.len()) {
@@ -887,7 +882,11 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             return Ok(None);
         }
         let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
-        Ok(Some(cardinfo::Requirements { fps: given.fps.or(base.fps), res: given.res.or(base.res), gop: given.gop.or(base.gop) }))
+        Ok(Some(cardinfo::Requirements {
+            fps: given.fps.or(base.fps),
+            res: given.res.or(base.res),
+            gop: given.gop.or(base.gop),
+        }))
     };
     let db = || db::Db::open_readonly(&cfg.paths.db_file());
     let sub = cli.positional.first().cloned();
@@ -897,7 +896,10 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             let db = db()?;
             for p in projects::list(&db)?.into_iter().filter(|p| all || p.open) {
                 let warns = db
-                    .query_one("SELECT COUNT(*) FROM project_log WHERE project_id = ?1 AND level = 'WARN'", &[p.id.as_str().into()])?
+                    .query_one(
+                        "SELECT COUNT(*) FROM project_log WHERE project_id = ?1 AND level = 'WARN'",
+                        &[p.id.as_str().into()],
+                    )?
                     .and_then(|r| r[0].int())
                     .unwrap_or(0);
                 let log = if warns > 0 { format!("  · {warns} warning(s) in the project log") } else { String::new() };
@@ -907,7 +909,9 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             return Ok(());
         }
         Some(a) if projects::ACTIONS.contains(&a) => projects::Request::new(a)?,
-        Some(other) => bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)"),
+        Some(other) => {
+            bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)")
+        }
     };
     let pos = cli.positional.clone();
     let arg = |i: usize, what: &str| -> Result<String> {
@@ -939,7 +943,9 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         "requirements" => {
             let p = projects::find(&db()?, &arg(1, "the project")?)?;
             req.project = p.id;
-            req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| Error("projects requirements needs --require-fps, --require-resolution or --require-gop".into()))?);
+            req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
+                Error("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
+            })?);
         }
         _ => req.project = projects::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
     }
@@ -1007,10 +1013,17 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
                 return Ok(());
             }
             if k.local() {
-                bail!("{} is a local temp project (not on the server yet); change it with `magvault projects edit`", k.label());
+                bail!(
+                    "{} is a local temp project (not on the server yet); change it with `magvault projects edit`",
+                    k.label()
+                );
             }
             let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error)?;
-            let new = cardinfo::Requirements { fps: given.fps.or(cur.fps), res: given.res.or(cur.res), gop: given.gop.or(cur.gop) };
+            let new = cardinfo::Requirements {
+                fps: given.fps.or(cur.fps),
+                res: given.res.or(cur.res),
+                gop: given.gop.or(cur.gop),
+            };
             if new.fps.is_none() {
                 bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
             }
@@ -1027,14 +1040,22 @@ fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
             println!("{}", util::esc(&msg));
             Ok(())
         }
-        _ => bail!("usage: magvault jobcard [<project>] [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]"),
+        _ => bail!(
+            "usage: magvault jobcard [<project>] [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]"
+        ),
     }
 }
 
 /// One job line for `magvault encoder` (and its status).
 fn job_line(j: &encoder::Job) -> String {
     let what = match j.status.as_str() {
-        "running" => format!("running {:>3}%  {}/{} clip(s){}", j.progress, j.clips_done, j.clips_total, if j.cancel_requested { "  · cancelling" } else { "" }),
+        "running" => format!(
+            "running {:>3}%  {}/{} clip(s){}",
+            j.progress,
+            j.clips_done,
+            j.clips_total,
+            if j.cancel_requested { "  · cancelling" } else { "" }
+        ),
         "queued" => format!("waiting  prio {:+}  {} clip(s)", j.priority, j.clips_total),
         "failed" => format!("FAILED   {}", j.error),
         st => format!("{st:<8} {}/{} clip(s)  {}", j.clips_done, j.clips_total, j.finished_at),
@@ -1079,15 +1100,20 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
         "pause" | "resume" => projects::Request::new(&format!("encoder-{sub}"))?,
         "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(&format!("job-{sub}"))?,
-        other => bail!("unknown encoder action {other:?} (status, pause, resume, retry, cancel, requeue, priority, new)"),
+        other => {
+            bail!("unknown encoder action {other:?} (status, pause, resume, retry, cancel, requeue, priority, new)")
+        }
     };
-    let arg = |i: usize, what: &str| -> Result<String> { pos.get(i).cloned().ok_or_else(|| Error(format!("encoder {sub} needs {what}"))) };
+    let arg = |i: usize, what: &str| -> Result<String> {
+        pos.get(i).cloned().ok_or_else(|| Error(format!("encoder {sub} needs {what}")))
+    };
     match sub {
         "retry" | "cancel" | "requeue" => req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?,
         "priority" => {
             req.job = encoder::find_job(&db()?, &arg(1, "a job")?)?;
             let p = arg(2, "a priority (-9 to 9)")?;
-            req.priority = Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} must be a number from -9 to 9")))?);
+            req.priority =
+                Some(p.parse::<i64>().map_err(|_| Error(format!("priority {p:?} must be a number from -9 to 9")))?);
         }
         "new" => {
             req.mag = arg(1, "a mag (folder or UUID)")?;
@@ -1096,7 +1122,13 @@ fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
         _ => {}
     }
-    if pos.len() > match sub { "priority" => 3, "pause" | "resume" => 1, _ => 2 } {
+    if pos.len()
+        > match sub {
+            "priority" => 3,
+            "pause" | "resume" => 1,
+            _ => 2,
+        }
+    {
         bail!("encoder {sub}: too many arguments");
     }
     cli.reject_unknown(&[])?;

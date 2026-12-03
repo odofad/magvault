@@ -4,11 +4,13 @@
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
 
-use super::app::{set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU};
-use crate::staging::DumpStatus;
+use super::app::{
+    set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU,
+};
 use super::data::{DriveRow, ServerState};
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
+use crate::staging::DumpStatus;
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -98,7 +100,8 @@ fn activity(raw: &str, tech: bool) -> Line<'static> {
     let time = &parts[0][11..16];
     let level = parts[1];
     let after_level = raw.find(level).map(|i| i + level.len()).unwrap_or(0);
-    let after_module = raw[after_level..].find(parts[2]).map(|i| after_level + i + parts[2].len()).unwrap_or(after_level);
+    let after_module =
+        raw[after_level..].find(parts[2]).map(|i| after_level + i + parts[2].len()).unwrap_or(after_level);
     let msg = scrub(raw[after_module..].trim(), false);
     let mark = match level {
         "WARN" => "⚠ ",
@@ -180,8 +183,12 @@ fn dashboard_next(app: &App) -> String {
         (ServerState::CommitterDown(..), p) if p > 0 => {
             format!("{p} mag(s) wait for the server. Its committer is down: ask for `magvault serve` to be started.")
         }
-        (ServerState::CommitterDown(..), _) => "The server's committer is down: ingest still copies locally; sync waits.".into(),
-        (ServerState::Offline(..), p) if p > 0 => format!("{p} mag(s) wait for the server. Connect, then press y to sync."),
+        (ServerState::CommitterDown(..), _) => {
+            "The server's committer is down: ingest still copies locally; sync waits.".into()
+        }
+        (ServerState::Offline(..), p) if p > 0 => {
+            format!("{p} mag(s) wait for the server. Connect, then press y to sync.")
+        }
         (ServerState::Ready(_), p) if p > 0 => format!("{p} mag(s) wait for the server. Press y to sync."),
         _ if !app.snap.cards.is_empty() => format!("{} card(s) detected. Press i to ingest.", app.snap.cards.len()),
         _ => "Insert a camera card, then press i to ingest.".into(),
@@ -253,7 +260,8 @@ pub fn draw(f: &mut Frame, app: &App) {
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let tech = app.show_tech;
-    let [head, body, foot] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    let [head, body, foot] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     header(f, head, "Dashboard", app);
     let menu_w = if area.width >= 150 { 30 } else { 26 };
     let [menu, right] = Layout::horizontal([Constraint::Length(menu_w), Constraint::Fill(1)]).areas(body);
@@ -273,12 +281,18 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [next, top, recent] =
         Layout::vertical([Constraint::Length(3), Constraint::Length(9), Constraint::Fill(1)]).areas(right);
     f.render_widget(
-        Paragraph::new(Line::styled(format!(" {}", dashboard_next(app)), Style::default().add_modifier(Modifier::BOLD)))
-            .block(pane("Next", false)),
+        Paragraph::new(Line::styled(
+            format!(" {}", dashboard_next(app)),
+            Style::default().add_modifier(Modifier::BOLD),
+        ))
+        .block(pane("Next", false)),
         next,
     );
     let [srv, local] = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(top);
-    let mut s = vec![Line::raw(""), Line::styled(format!(" {}", server_text(&app.snap.server, false)), server_style(&app.snap.server))];
+    let mut s = vec![
+        Line::raw(""),
+        Line::styled(format!(" {}", server_text(&app.snap.server, false)), server_style(&app.snap.server)),
+    ];
     match &app.snap.server {
         ServerState::Ready(_) => s.push(Line::raw(" Uploads are verified and committed.")),
         ServerState::CommitterDown(_, why) => {
@@ -314,7 +328,12 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let mut l = vec![
         Line::raw(""),
         Line::raw(staged),
-        Line::raw(format!("                 {}  {} used / {} free", space_bar(used, free, 16), human(used), human(free))),
+        Line::raw(format!(
+            "                 {}  {} used / {} free",
+            space_bar(used, free, 16),
+            human(used),
+            human(free)
+        )),
     ];
     if tech {
         l.push(Line::styled(format!("                 {}", app.snap.staging.display()), dim()));
@@ -356,7 +375,8 @@ fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
 }
 
 fn jobcard(f: &mut Frame, area: Rect, app: &App) {
-    let [head, body, foot] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    let [head, body, foot] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     header(f, head, "Job card", app);
     let [left, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
     let list = app.projects();
@@ -396,18 +416,22 @@ fn jobcard(f: &mut Frame, area: Rect, app: &App) {
         d.push(Line::styled("  Sending the change to the server …", warn()));
     }
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Job card", false)), right);
-    f.render_widget(Paragraph::new(" ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help").style(dim()), foot);
+    f.render_widget(
+        Paragraph::new(" ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help")
+            .style(dim()),
+        foot,
+    );
 }
 
 fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
-    let [head, body, foot] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    let [head, body, foot] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let (title, text) = match s {
         Stub::Logging => ("Logging", "Logging comes in Phase 3 (PLAN.md roadmap)."),
         Stub::Library => ("Library", "Library comes in Phase 3 (PLAN.md roadmap)."),
-        Stub::ServerDashboard => (
-            "Server dashboard",
-            "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).",
-        ),
+        Stub::ServerDashboard => {
+            ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
+        }
         Stub::Settings => ("Settings", "Settings come in Phase 5 (PLAN.md roadmap). Until then: magvault.conf."),
     };
     header(f, head, title, app);
@@ -497,7 +521,11 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
         let name = c.camera.as_ref().map(|(_, n)| n.clone()).unwrap_or_else(|| "camera not recognised".into());
         let size = human(c.bytes);
         let pad = inner_w.saturating_sub(name.chars().count() + size.chars().count()).max(1);
-        l.push(Line::raw(format!("{}{name}{}{size}", sel(app.pane == Pane::Detected && i == app.card_sel), " ".repeat(pad))));
+        l.push(Line::raw(format!(
+            "{}{name}{}{size}",
+            sel(app.pane == Pane::Detected && i == app.card_sel),
+            " ".repeat(pad)
+        )));
         if tech {
             l.push(Line::styled(format!("  {} · {}", c.volume.device, c.volume.fstype), dim()));
             l.push(Line::styled(format!("  {}", c.volume.mount.display()), dim()));
@@ -551,7 +579,10 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
                 .and_then(|c| c.camera.as_ref().map(|(_, n)| n.clone()))
                 .unwrap_or_else(|| card_label(s));
             l.push(Line::raw(format!(" Card         {name} · {}", human(p.total))));
-            l.push(Line::styled(format!("              {}", if tech { s.display().to_string() } else { card_label(s) }), dim()));
+            l.push(Line::styled(
+                format!("              {}", if tech { s.display().to_string() } else { card_label(s) }),
+                dim(),
+            ));
             l.push(Line::raw(""));
             let shoot = sm.shoot_range(&st).unwrap_or_else(|| "unknown".into());
             l.push(Line::raw(format!(" Shoot date   {shoot}")));
@@ -578,14 +609,24 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
             l.push(Line::raw(""));
             match chosen_dump(app) {
                 Some(d @ DumpStatus::Matches { folder }) => {
-                    l.push(Line::from(vec![Span::raw(" Dump status  "), Span::styled("● ", dump_style(d)), Span::raw(d.text())]));
+                    l.push(Line::from(vec![
+                        Span::raw(" Dump status  "),
+                        Span::styled("● ", dump_style(d)),
+                        Span::raw(d.text()),
+                    ]));
                     let which = if tech { format!("mag {folder}") } else { "a mag".to_string() };
                     for w in wrap_indent(&format!("The files match {which} ingested here from another volume (an image or copy of this card). This card itself was not dumped here."), card_in, "              ") {
                         l.push(Line::styled(w, dim()));
                     }
                 }
-                Some(d) => l.push(Line::from(vec![Span::raw(" Dump status  "), Span::styled("● ", dump_style(d)), Span::raw(d.text())])),
-                None if !app.snap.cards.iter().any(|c| &c.volume.mount == s) => l.push(Line::styled(" Dump status  not checked (typed path)", dim())),
+                Some(d) => l.push(Line::from(vec![
+                    Span::raw(" Dump status  "),
+                    Span::styled("● ", dump_style(d)),
+                    Span::raw(d.text()),
+                ])),
+                None if !app.snap.cards.iter().any(|c| &c.volume.mount == s) => {
+                    l.push(Line::styled(" Dump status  not checked (typed path)", dim()))
+                }
                 None => {}
             }
             if !p.ffprobe {
@@ -596,7 +637,14 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
             }
             if !p.mixed.is_empty() {
                 l.push(Line::raw(""));
-                for w in wrap_indent(&format!("⚠ More than one camera on this card: {}. One mag is one camera; Pull asks first.", p.mixed.join(", ")), card_in, " ") {
+                for w in wrap_indent(
+                    &format!(
+                        "⚠ More than one camera on this card: {}. One mag is one camera; Pull asks first.",
+                        p.mixed.join(", ")
+                    ),
+                    card_in,
+                    " ",
+                ) {
                     l.push(Line::styled(w, warn()));
                 }
             }
@@ -638,7 +686,9 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
                 l.push(Line::raw(w));
             }
         }
-        Some(c) if !c.unchecked.is_empty() => l.push(Line::styled(format!("  not checked: {}", c.unchecked.join(", ")), dim())),
+        Some(c) if !c.unchecked.is_empty() => {
+            l.push(Line::styled(format!("  not checked: {}", c.unchecked.join(", ")), dim()))
+        }
         Some(_) => l.push(Line::styled("  ✓ card meets the requirements", good())),
         None if app.project.is_none() => l.push(Line::styled("  Enter pick · n new temp project", dim())),
         None => {}
@@ -674,7 +724,8 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
     let target_ok = app.route().is_ok() && !missing.iter().any(|m| m.contains("server ready"));
     l.push(Line::raw(if locked { " Inputs locked until verified" } else { " Confirm before pull" }));
     let line1 = format!(" {} camera  {} gamma/gamut", tick(has("camera")), tick(app.camera().is_some()));
-    let line2 = format!(" {} project  {} shoot day  {} target", tick(has("project")), tick(has("shoot day")), tick(target_ok));
+    let line2 =
+        format!(" {} project  {} shoot day  {} target", tick(has("project")), tick(has("shoot day")), tick(target_ok));
     let style = if missing.is_empty() { good() } else { Style::default() };
     l.push(Line::styled(line1, style));
     l.push(Line::styled(line2, style));
@@ -704,7 +755,9 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
                     let set = app.use_set.clone().unwrap_or_default();
                     match (v, m) {
                         (crate::client_ingest::Via::Staging, false) => "card → local staging → server".to_string(),
-                        (crate::client_ingest::Via::Staging, true) => format!("card → local staging + field set {set} → server"),
+                        (crate::client_ingest::Via::Staging, true) => {
+                            format!("card → local staging + field set {set} → server")
+                        }
                         (crate::client_ingest::Via::Set, _) => format!("card → field set {set} → server"),
                         (crate::client_ingest::Via::Direct, _) => "card → server (no local copy)".to_string(),
                     }
@@ -714,7 +767,9 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
             let server = if app.use_server { "" } else { "  · server later (mag stays pending)" };
             f.render_widget(
                 Paragraph::new(vec![
-                    Line::raw(format!(" [ p  PULL ]  {dest}{server}  · originals + magcard.txt + ascmhl/ · SHA-256 verified")),
+                    Line::raw(format!(
+                        " [ p  PULL ]  {dest}{server}  · originals + magcard.txt + ascmhl/ · SHA-256 verified"
+                    )),
                     Line::styled(format!(" Next: {}", ingest_next(app)), Style::default().add_modifier(Modifier::BOLD)),
                 ])
                 .block(pane("Ingest", false)),
@@ -725,7 +780,8 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
 
     // 5 Targets
     let mut l = Vec::new();
-    let first = if app.pane == Pane::Targets { app.target_sel.saturating_sub(target_rows.saturating_sub(1)) } else { 0 };
+    let first =
+        if app.pane == Pane::Targets { app.target_sel.saturating_sub(target_rows.saturating_sub(1)) } else { 0 };
     for (i, t) in targets.iter().enumerate().skip(first).take(target_rows) {
         let cur = sel(app.pane == Pane::Targets && i == app.target_sel);
         let check = |b: bool| if b { "[x]" } else { "[ ]" };
@@ -753,11 +809,17 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
             TargetRow::Server => {
                 let st = match &app.snap.server {
                     ServerState::Ready(_) => "ready".to_string(),
-                    ServerState::CommitterDown(..) => format!("{} — the mag waits locally", crate::client::COMMITTER_DOWN),
+                    ServerState::CommitterDown(..) => {
+                        format!("{} — the mag waits locally", crate::client::COMMITTER_DOWN)
+                    }
                     ServerState::Offline(..) => "offline — the mag waits locally".to_string(),
                     ServerState::NotConfigured => "none configured".into(),
                 };
-                let host = if tech && !app.snap.server.host().is_empty() { format!("  ({})", app.snap.server.host()) } else { String::new() };
+                let host = if tech && !app.snap.server.host().is_empty() {
+                    format!("  ({})", app.snap.server.host())
+                } else {
+                    String::new()
+                };
                 format!("{cur}{} Server          {st}{host}", check(app.use_server))
             }
             TargetRow::Set(k) => {
@@ -817,7 +879,8 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
 
     if log_h > 0 {
         let n = (log_h as usize).saturating_sub(2);
-        let lines: Vec<Line> = app.log.iter().rev().take(n).rev().map(|s| Line::raw(format!(" {}", scrub(s, tech)))).collect();
+        let lines: Vec<Line> =
+            app.log.iter().rev().take(n).rev().map(|s| Line::raw(format!(" {}", scrub(s, tech)))).collect();
         f.render_widget(Paragraph::new(lines).block(pane("Log", false)), logp);
     }
     let keys = if locked {
@@ -830,7 +893,8 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
 
 /// `● hash  ○ copy  ○ verify  ○ server commit` from the current progress label.
 fn pull_stages(stage: &str) -> Line<'static> {
-    const STAGES: [(&str, &str); 4] = [("hash", "hashing"), ("copy", "copying"), ("verify", "verifying"), ("server commit", "server")];
+    const STAGES: [(&str, &str); 4] =
+        [("hash", "hashing"), ("copy", "copying"), ("verify", "verifying"), ("server commit", "server")];
     let s = stage.to_lowercase();
     let cur = STAGES.iter().position(|(_, k)| s.contains(k));
     let mut spans = vec![Span::raw(" ")];
@@ -898,7 +962,9 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  A local temp (T) is changed in Ingest (3 Project, e). r refreshes.".to_string(),
             ],
         ),
-        Screen::Stub(_) => ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()]),
+        Screen::Stub(_) => {
+            ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
+        }
     };
     l.extend(shared);
     (title.to_string(), l)
@@ -937,10 +1003,12 @@ fn job(f: &mut Frame, area: Rect, app: &App, j: &Job) {
         f.render_widget(Paragraph::new(" working…").style(dim()), gauge);
     }
     let n = lines.height as usize;
-    let tail: Vec<Line> = j.lines.iter().rev().take(n).rev().map(|s| Line::raw(format!(" {}", scrub(s, app.show_tech)))).collect();
+    let tail: Vec<Line> =
+        j.lines.iter().rev().take(n).rev().map(|s| Line::raw(format!(" {}", scrub(s, app.show_tech)))).collect();
     f.render_widget(Paragraph::new(tail).wrap(Wrap { trim: false }), lines);
     f.render_widget(
-        Paragraph::new(" Ctrl-C cancels (nothing is committed; a mag already copied stays pending) · d details").style(dim()),
+        Paragraph::new(" Ctrl-C cancels (nothing is committed; a mag already copied stays pending) · d details")
+            .style(dim()),
         foot,
     );
 }
@@ -976,7 +1044,11 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                 ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
             ];
             let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
-            let mut l = vec![Line::raw(""), Line::raw(format!("  {title} (T): not encoded until a producer assigns it")), Line::raw("")];
+            let mut l = vec![
+                Line::raw(""),
+                Line::raw(format!("  {title} (T): not encoded until a producer assigns it")),
+                Line::raw(""),
+            ];
             for (i, (label, val, _)) in rows.iter().enumerate() {
                 l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
             }
@@ -998,7 +1070,11 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                 ("Resolution", v(req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ any ▶")),
                 ("GOP", v(req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ any ▶")),
             ];
-            let mut l = vec![Line::raw(""), Line::raw(format!("  Job card of {} (producer key)", project.label())), Line::raw("")];
+            let mut l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Job card of {} (producer key)", project.label())),
+                Line::raw(""),
+            ];
             for (i, (label, val)) in rows.iter().enumerate() {
                 l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == *row))));
             }
@@ -1038,7 +1114,10 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             let cam = args.base.camera.clone().unwrap_or_default();
             let l = vec![
                 Line::raw(""),
-                Line::styled(format!("  This card holds clips from more than one camera: {}.", models.join(", ")), warn()),
+                Line::styled(
+                    format!("  This card holds clips from more than one camera: {}.", models.join(", ")),
+                    warn(),
+                ),
                 Line::raw(""),
                 Line::raw("  One mag is one camera. Pulling makes the whole card one mag"),
                 Line::raw(format!("  labelled {cam}. The mag card records both models.")),
@@ -1105,7 +1184,11 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             }
             l.push(Line::raw(""));
             l.push(Line::styled(
-                if *field == Field::Project { "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel" } else { "  values from existing profiles only · Enter pick · Esc cancel" },
+                if *field == Field::Project {
+                    "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel"
+                } else {
+                    "  values from existing profiles only · Enter pick · Esc cancel"
+                },
                 dim(),
             ));
             (name.into(), l, 70)
@@ -1139,7 +1222,12 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                     format!("The slave must be the same size or larger than the master ({}).", human(*set_size)),
                 ),
             };
-            let mut l = vec![Line::raw(""), Line::styled(format!("  {intro}"), warn()), Line::raw(""), Line::raw("  Connected drives")];
+            let mut l = vec![
+                Line::raw(""),
+                Line::styled(format!("  {intro}"), warn()),
+                Line::raw(""),
+                Line::raw("  Connected drives"),
+            ];
             if rows.is_empty() {
                 l.push(Line::styled("    no USB drive found (camera cards are never prepared)", dim()));
             }
@@ -1164,14 +1252,24 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             match (&ps.step, disk, ps.confirm) {
                 (PrepStep::Master, Some(d), true) => {
                     l.push(Line::raw(format!("  Master   {}", disk_name(d, tech))));
-                    l.push(Line::raw(format!("  Set size {}   label {}  (e edit)", human(d.size / 4096 * 4096), ps.label)));
-                    l.push(Line::styled(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)), warn()));
+                    l.push(Line::raw(format!(
+                        "  Set size {}   label {}  (e edit)",
+                        human(d.size / 4096 * 4096),
+                        ps.label
+                    )));
+                    l.push(Line::styled(
+                        format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
+                        warn(),
+                    ));
                     l.push(Line::raw("  [ Enter  Confirm size ]  then the sudo password;"));
                     l.push(Line::raw("  then: format ext4, write magvault-backup.txt (master)."));
                 }
                 (PrepStep::Slave { .. }, Some(d), true) => {
                     l.push(Line::raw(format!("  Slave    {}", disk_name(d, tech))));
-                    l.push(Line::styled(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)), warn()));
+                    l.push(Line::styled(
+                        format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
+                        warn(),
+                    ));
                     l.push(Line::raw("  [ Enter  Confirm ]  then the sudo password;"));
                     l.push(Line::raw("  then: limit to the set size, write magvault-backup.txt (slave)."));
                 }
@@ -1179,7 +1277,9 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                     l.push(Line::raw("  Enter  pick as master"));
                     l.push(Line::raw("  Pick the master first. Its size becomes the set size."));
                 }
-                (PrepStep::Slave { .. }, _, _) => l.push(Line::raw("  Enter  pick as slave · a smaller drive is refused")),
+                (PrepStep::Slave { .. }, _, _) => {
+                    l.push(Line::raw("  Enter  pick as slave · a smaller drive is refused"))
+                }
             }
             l.push(Line::raw("  Nothing is written until the sudo password is accepted."));
             if !tech {

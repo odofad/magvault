@@ -67,7 +67,9 @@ impl Gop {
         let c = codec.to_ascii_lowercase();
         let intra_profile = profile.is_some_and(|p| p.to_ascii_lowercase().contains("intra"));
         match c.as_str() {
-            "prores" | "dnxhd" | "mjpeg" | "cfhd" | "jpeg2000" | "rawvideo" | "v210" | "r210" | "ffv1" | "dvvideo" => Some(Gop::Intra),
+            "prores" | "dnxhd" | "mjpeg" | "cfhd" | "jpeg2000" | "rawvideo" | "v210" | "r210" | "ffv1" | "dvvideo" => {
+                Some(Gop::Intra)
+            }
             "h264" | "hevc" | "h265" if intra_profile => Some(Gop::Intra),
             "h264" | "hevc" | "h265" | "mpeg2video" | "mpeg1video" | "mpeg4" | "vp9" | "av1" => Some(Gop::LongGop),
             _ => None,
@@ -110,7 +112,10 @@ pub enum Measure<T> {
     Unknown,
     One(T),
     /// Clips differ: the value most clips have, and every value seen.
-    Mixed { dominant: T, all: Vec<T> },
+    Mixed {
+        dominant: T,
+        all: Vec<T>,
+    },
 }
 
 impl<T: Clone + Ord> Measure<T> {
@@ -203,7 +208,15 @@ pub fn summarize_stored(clips: &[(Option<String>, Option<i64>, Option<i64>)]) ->
         .map(|v| Fps { label: fps_label(v), class: fps_class(v) })
         .collect();
     let res = clips.iter().filter_map(|(_, w, h)| Some(Res::of((*w)?, (*h)?))).collect();
-    Summary { clips: clips.len(), bytes: 0, first: None, last: None, fps: Measure::from(fps), res: Measure::from(res), gop: Measure::Unknown }
+    Summary {
+        clips: clips.len(),
+        bytes: 0,
+        first: None,
+        last: None,
+        fps: Measure::from(fps),
+        res: Measure::from(res),
+        gop: Measure::Unknown,
+    }
 }
 
 impl Summary {
@@ -320,7 +333,8 @@ impl Requirements {
             match &s.fps {
                 Measure::Unknown => c.unchecked.push("frame rate (not reported)".into()),
                 m => {
-                    let bad: Vec<String> = m.values().into_iter().filter(|f| f.class != Some(want)).map(|f| f.label).collect();
+                    let bad: Vec<String> =
+                        m.values().into_iter().filter(|f| f.class != Some(want)).map(|f| f.label).collect();
                     if !bad.is_empty() {
                         c.mismatches.push(format!("frame rate {} (project requires {want} fps)", s.fps_label()));
                     }
@@ -377,7 +391,14 @@ mod tests {
         let mut files = Vec::new();
         let mut cl = Vec::new();
         for (i, (fps, w, h, codec, profile)) in clips.iter().enumerate() {
-            files.push(ProbedFile { rel: format!("C{i}.MP4"), abs: PathBuf::new(), size: 100, mtime: 1_764_243_000 + i as i64 * 600, role: Role::Media, clip: Some(i) });
+            files.push(ProbedFile {
+                rel: format!("C{i}.MP4"),
+                abs: PathBuf::new(),
+                size: 100,
+                mtime: 1_764_243_000 + i as i64 * 600,
+                role: Role::Media,
+                clip: Some(i),
+            });
             cl.push(Clip {
                 file: i,
                 info: MediaInfo {
@@ -426,7 +447,13 @@ mod tests {
         assert_eq!(r.display(), "25 fps · HD · intra");
         let s = summarize(&probe(&[("25/1", 3840, 2160, "h264", Some("High"))]));
         let c = r.check(&s);
-        assert_eq!(c.mismatches, vec!["resolution 4K (project requires HD)".to_string(), "GOP long-GOP (project requires intra)".to_string()]);
+        assert_eq!(
+            c.mismatches,
+            vec![
+                "resolution 4K (project requires HD)".to_string(),
+                "GOP long-GOP (project requires intra)".to_string()
+            ]
+        );
         // Mixed frame rate fails when any clip differs.
         let s = summarize(&probe(&[("25/1", 1920, 1080, "prores", None), ("50/1", 1920, 1080, "prores", None)]));
         assert_eq!(r.check(&s).mismatches, vec!["frame rate 25 fps  mixed (project requires 25 fps)".to_string()]);

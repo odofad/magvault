@@ -1,0 +1,3 @@
+# Rulebook §1: wide lines as the code already uses, so existing lines are not reflowed needlessly.
+max_width = 120
+use_small_heuristics = "Max"

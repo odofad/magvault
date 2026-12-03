@@ -90,16 +90,12 @@ pub fn valid_label(l: &str) -> bool {
     !b.is_empty()
         && b.len() <= 12
         && b[0].is_ascii_alphanumeric()
-        && b.iter()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
+        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
 }
 
 impl BackupFile {
     pub fn pending(&self) -> usize {
-        self.mags
-            .iter()
-            .filter(|m| m.state == MagState::Pending)
-            .count()
+        self.mags.iter().filter(|m| m.state == MagState::Pending).count()
     }
 
     pub fn render(&self) -> String {
@@ -113,12 +109,7 @@ impl BackupFile {
             self.host
         );
         for m in &self.mags {
-            s.push_str(&format!(
-                "{} | {} | {}\n",
-                m.folder,
-                m.state.as_str(),
-                m.updated
-            ));
+            s.push_str(&format!("{} | {} | {}\n", m.folder, m.state.as_str(), m.updated));
         }
         s
     }
@@ -141,34 +132,17 @@ impl BackupFile {
             if in_mags {
                 let f: Vec<&str> = line.split(" | ").collect();
                 if f.len() != 3 || line.matches('|').count() != 2 {
-                    return Err(format!(
-                        "line {}: mag line needs 3 fields separated by ' | '",
-                        n + 1
-                    ));
+                    return Err(format!("line {}: mag line needs 3 fields separated by ' | '", n + 1));
                 }
                 if !is_mag_folder(f[0]) {
-                    return Err(format!(
-                        "line {}: {:?} is not a mag folder name",
-                        n + 1,
-                        esc(f[0])
-                    ));
+                    return Err(format!("line {}: {:?} is not a mag folder name", n + 1, esc(f[0])));
                 }
                 let state = match f[1] {
                     "pending" => MagState::Pending,
                     "synced" => MagState::Synced,
-                    other => {
-                        return Err(format!(
-                            "line {}: state {:?} must be pending or synced",
-                            n + 1,
-                            esc(other)
-                        ))
-                    }
+                    other => return Err(format!("line {}: state {:?} must be pending or synced", n + 1, esc(other))),
                 };
-                mags.push(MagEntry {
-                    folder: f[0].into(),
-                    state,
-                    updated: f[2].into(),
-                });
+                mags.push(MagEntry { folder: f[0].into(), state, updated: f[2].into() });
             } else if let Some((k, v)) = line.split_once(':') {
                 header.insert(k.trim().into(), v.trim().into());
             } else {
@@ -188,9 +162,7 @@ impl BackupFile {
         if !util::uuid_ok(&set_id) {
             return Err("set_id is not a UUID".into());
         }
-        let set_size: u64 = get("set_size")
-            .parse()
-            .map_err(|_| "set_size is not a number".to_string())?;
+        let set_size: u64 = get("set_size").parse().map_err(|_| "set_size is not a number".to_string())?;
         if set_size == 0 || !set_size.is_multiple_of(BLOCK) {
             return Err("set_size must be a positive multiple of 4096".into());
         }
@@ -198,28 +170,15 @@ impl BackupFile {
         if !valid_label(&label) {
             return Err(format!("label {:?} is not a valid set label", esc(&label)));
         }
-        Ok(BackupFile {
-            role,
-            set_id,
-            set_size,
-            label,
-            created: get("created"),
-            host: get("host"),
-            mags,
-        })
+        Ok(BackupFile { role, set_id, set_size, label, created: get("created"), host: get("host"), mags })
     }
 
     /// `Ok(None)` = no `magvault-backup.txt` (a not-valid drive).
     pub fn load(root: &Path) -> Result<Option<BackupFile>> {
         match std::fs::read_to_string(root.join(FILE)) {
-            Ok(t) => BackupFile::parse(&t)
-                .map(Some)
-                .map_err(|e| Error(format!("{}: {e}", root.join(FILE).display()))),
+            Ok(t) => BackupFile::parse(&t).map(Some).map_err(|e| Error(format!("{}: {e}", root.join(FILE).display()))),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error(format!(
-                "cannot read {}: {e}",
-                root.join(FILE).display()
-            ))),
+            Err(e) => Err(Error(format!("cannot read {}: {e}", root.join(FILE).display()))),
         }
     }
 
@@ -268,16 +227,10 @@ impl FieldSet {
     }
 
     pub fn pending(&self) -> Vec<&MagEntry> {
-        self.mags
-            .iter()
-            .filter(|m| m.state == MagState::Pending)
-            .collect()
+        self.mags.iter().filter(|m| m.state == MagState::Pending).collect()
     }
     pub fn synced(&self) -> usize {
-        self.mags
-            .iter()
-            .filter(|m| m.state == MagState::Synced)
-            .count()
+        self.mags.iter().filter(|m| m.state == MagState::Synced).count()
     }
     pub fn line(&self) -> String {
         let status = match &self.status {
@@ -299,9 +252,9 @@ impl FieldSet {
     pub fn roots(&self) -> Result<(&Path, &Path)> {
         match (&self.status, &self.master, &self.slave) {
             (SetStatus::Valid, Some(m), Some(s)) => Ok((m, s)),
-            (SetStatus::Incomplete(r), ..) | (SetStatus::Inconsistent(r), ..) => Err(Error(
-                format!("field set {} is not usable: {r}", self.label),
-            )),
+            (SetStatus::Incomplete(r), ..) | (SetStatus::Inconsistent(r), ..) => {
+                Err(Error(format!("field set {} is not usable: {r}", self.label)))
+            }
             _ => Err(Error(format!("field set {} is not usable", self.label))),
         }
     }
@@ -317,10 +270,7 @@ pub fn drives(scan_roots: &[PathBuf]) -> Vec<Drive> {
     let mut seen = std::collections::BTreeSet::new();
     vols.into_iter()
         .filter(|v| seen.insert(v.mount.clone()))
-        .map(|v| Drive {
-            backup: BackupFile::load(&v.mount).map_err(|e| e.0),
-            mount: v.mount,
-        })
+        .map(|v| Drive { backup: BackupFile::load(&v.mount).map_err(|e| e.0), mount: v.mount })
         .collect()
 }
 
@@ -343,14 +293,8 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
     }
     let mut out = Vec::new();
     for (set_id, members) in groups {
-        let masters: Vec<_> = members
-            .iter()
-            .filter(|(_, b)| b.role == Role::Master)
-            .collect();
-        let slaves: Vec<_> = members
-            .iter()
-            .filter(|(_, b)| b.role == Role::Slave)
-            .collect();
+        let masters: Vec<_> = members.iter().filter(|(_, b)| b.role == Role::Master).collect();
+        let slaves: Vec<_> = members.iter().filter(|(_, b)| b.role == Role::Slave).collect();
         let first = members[0].1;
         let mut set = FieldSet {
             set_id,
@@ -358,10 +302,7 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
             set_size: first.set_size,
             master: masters.first().map(|(d, _)| d.mount.clone()),
             slave: slaves.first().map(|(d, _)| d.mount.clone()),
-            mags: masters
-                .first()
-                .map(|(_, b)| b.mags.clone())
-                .unwrap_or_else(|| first.mags.clone()),
+            mags: masters.first().map(|(_, b)| b.mags.clone()).unwrap_or_else(|| first.mags.clone()),
             status: SetStatus::Valid,
         };
         set.status = if masters.len() > 1 || slaves.len() > 1 {
@@ -372,7 +313,9 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
             // Mags are only written to a complete set, so a master with mags has a slave
             // somewhere; an empty master may not have one yet (the slave step was
             // cancelled). `usb status` says "slave not mounted" when it sees the slave drive.
-            SetStatus::Incomplete(if masters[0].1.mags.is_empty() { SLAVE_NOT_PREPARED } else { "slave not mounted" }.into())
+            SetStatus::Incomplete(
+                if masters[0].1.mags.is_empty() { SLAVE_NOT_PREPARED } else { "slave not mounted" }.into(),
+            )
         } else {
             let (m, s) = (masters[0].1, slaves[0].1);
             if m.set_size != s.set_size || m.label != s.label {
@@ -392,28 +335,18 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
 pub fn choose_set(all: Vec<FieldSet>, label: Option<&str>) -> Result<FieldSet> {
     let describe = |v: &[FieldSet]| v.iter().map(|s| s.line()).collect::<Vec<_>>().join("\n  ");
     if let Some(l) = label {
-        return all.iter().find(|s| s.label == l).cloned().ok_or_else(|| {
-            Error(format!(
-                "no field set labelled {l} is mounted\n  {}",
-                describe(&all)
-            ))
-        });
+        return all
+            .iter()
+            .find(|s| s.label == l)
+            .cloned()
+            .ok_or_else(|| Error(format!("no field set labelled {l} is mounted\n  {}", describe(&all))));
     }
-    let valid: Vec<_> = all
-        .iter()
-        .filter(|s| s.status == SetStatus::Valid)
-        .collect();
+    let valid: Vec<_> = all.iter().filter(|s| s.status == SetStatus::Valid).collect();
     match valid.as_slice() {
         [one] => Ok((*one).clone()),
         [] if all.is_empty() => Err(Error("no field backup set is mounted".into())),
-        [] => Err(Error(format!(
-            "no usable field backup set is mounted\n  {}",
-            describe(&all)
-        ))),
-        _ => Err(Error(format!(
-            "several field sets are mounted; pick one with --set <label>\n  {}",
-            describe(&all)
-        ))),
+        [] => Err(Error(format!("no usable field backup set is mounted\n  {}", describe(&all)))),
+        _ => Err(Error(format!("several field sets are mounted; pick one with --set <label>\n  {}", describe(&all)))),
     }
 }
 
@@ -421,8 +354,7 @@ pub fn choose_set(all: Vec<FieldSet>, label: Option<&str>) -> Result<FieldSet> {
 pub fn save_list(set: &FieldSet, mags: &[MagEntry]) -> Result<()> {
     let (m, s) = set.roots()?;
     for root in [m, s] {
-        let mut b = BackupFile::load(root)?
-            .ok_or_else(|| Error(format!("{} lost its {FILE}", root.display())))?;
+        let mut b = BackupFile::load(root)?.ok_or_else(|| Error(format!("{} lost its {FILE}", root.display())))?;
         b.mags = mags.to_vec();
         b.save(root)?;
     }
@@ -432,11 +364,7 @@ pub fn save_list(set: &FieldSet, mags: &[MagEntry]) -> Result<()> {
 pub fn add_pending(set: &mut FieldSet, folder: &str) -> Result<()> {
     let mut mags = set.mags.clone();
     mags.retain(|m| m.folder != folder);
-    mags.push(MagEntry {
-        folder: folder.into(),
-        state: MagState::Pending,
-        updated: time::iso_utc(time::now_secs()),
-    });
+    mags.push(MagEntry { folder: folder.into(), state: MagState::Pending, updated: time::iso_utc(time::now_secs()) });
     save_list(set, &mags)?;
     set.mags = mags;
     Ok(())
@@ -510,7 +438,11 @@ pub fn clean_allowed(set: &FieldSet) -> Result<()> {
     set.roots()?;
     let p = set.pending().len();
     if p > 0 {
-        crate::bail!("{} mag(s) on {} are pending server sync; Clean is only offered when every mag is synced", p, set.label);
+        crate::bail!(
+            "{} mag(s) on {} are pending server sync; Clean is only offered when every mag is synced",
+            p,
+            set.label
+        );
     }
     if set.mags.is_empty() {
         crate::bail!("{} holds no mags; nothing to clean", set.label);
@@ -534,33 +466,16 @@ pub struct Disk {
 impl Disk {
     pub fn line(&self) -> String {
         let state = match &self.backup {
-            Some(b) => format!(
-                "set {} {} · {} pending",
-                b.label,
-                b.role.as_str(),
-                b.pending()
-            ),
+            Some(b) => format!("set {} {} · {} pending", b.label, b.role.as_str(), b.pending()),
             None => "not valid".into(),
         };
-        let mounts: Vec<String> = self
-            .mounts
-            .iter()
-            .map(|m| esc(&m.display().to_string()))
-            .collect();
+        let mounts: Vec<String> = self.mounts.iter().map(|m| esc(&m.display().to_string())).collect();
         format!(
             "{}  {}  {}  {}  {}",
             self.path,
             human(self.size),
-            if self.label.is_empty() {
-                "-".into()
-            } else {
-                esc(&self.label)
-            },
-            if mounts.is_empty() {
-                "not mounted".into()
-            } else {
-                mounts.join(", ")
-            },
+            if self.label.is_empty() { "-".into() } else { esc(&self.label) },
+            if mounts.is_empty() { "not mounted".into() } else { mounts.join(", ") },
             state
         )
     }
@@ -627,16 +542,10 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
         if !ok_kind || size == 0 {
             continue;
         }
-        let family: Vec<&BTreeMap<String, String>> = rows
-            .iter()
-            .filter(|c| c.get("NAME") == Some(&name) || c.get("PKNAME") == Some(&name))
-            .collect();
-        let mounts: Vec<PathBuf> = family
-            .iter()
-            .filter_map(|c| c.get("MOUNTPOINT"))
-            .filter(|m| !m.is_empty())
-            .map(PathBuf::from)
-            .collect();
+        let family: Vec<&BTreeMap<String, String>> =
+            rows.iter().filter(|c| c.get("NAME") == Some(&name) || c.get("PKNAME") == Some(&name)).collect();
+        let mounts: Vec<PathBuf> =
+            family.iter().filter_map(|c| c.get("MOUNTPOINT")).filter(|m| !m.is_empty()).map(PathBuf::from).collect();
         if name.starts_with("mmcblk") || is_card_reader_model(&g("MODEL")) || mounts.iter().any(|m| is_camera(m)) {
             continue;
         }
@@ -675,12 +584,7 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
             continue;
         }
         let backup = mounts.iter().find_map(|m| BackupFile::load(m).ok().flatten());
-        let label = family
-            .iter()
-            .filter_map(|c| c.get("LABEL"))
-            .find(|l| !l.is_empty())
-            .cloned()
-            .unwrap_or_default();
+        let label = family.iter().filter_map(|c| c.get("LABEL")).find(|l| !l.is_empty()).cloned().unwrap_or_default();
         // A member of a prepared field set (ext4 labelled `<SET>_M` / `<SET>_S` by Prepare)
         // whose list cannot be read is never offered for Prepare: unmounted, it is simply a
         // set that is not mounted; mounted without its list, it needs a look first.
@@ -760,7 +664,10 @@ pub fn set_sudo_password(pw: Option<String>) {
 
 pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
-    crate::log::dbg("helper", &format!("{} {}{}", helper.display(), args.join(" "), if is_root() { "" } else { " (via sudo)" }));
+    crate::log::dbg(
+        "helper",
+        &format!("{} {}{}", helper.display(), args.join(" "), if is_root() { "" } else { " (via sudo)" }),
+    );
     // TUI: no terminal to prompt on. sudo reads the password from stdin (-S, no prompt
     // text) and the helper's messages come back as lines.
     let tui = crate::out::active();
@@ -798,7 +705,10 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     }
     crate::log::dbg("helper", &format!("{} → {}", args.first().unwrap_or(&""), out.status));
     if !out.status.success() {
-        if stderr.contains("incorrect password") || stderr.contains("Sorry, try again") || stderr.contains("no password was provided") {
+        if stderr.contains("incorrect password")
+            || stderr.contains("Sorry, try again")
+            || stderr.contains("no password was provided")
+        {
             crate::bail!("sudo did not accept the password; nothing was written");
         }
         crate::bail!(
@@ -824,11 +734,7 @@ mod tests {
             host: "laptop".into(),
             mags: mags
                 .iter()
-                .map(|(f, s)| MagEntry {
-                    folder: f.to_string(),
-                    state: *s,
-                    updated: "2026-11-26T20:00:00Z".into(),
-                })
+                .map(|(f, s)| MagEntry { folder: f.to_string(), state: *s, updated: "2026-11-26T20:00:00Z".into() })
                 .collect(),
         }
     }
@@ -837,20 +743,14 @@ mod tests {
 
     #[test]
     fn backup_file_roundtrip_and_validation() {
-        let b = bf(
-            Role::Master,
-            &[(F1, MagState::Pending), (F2, MagState::Synced)],
-        );
+        let b = bf(Role::Master, &[(F1, MagState::Pending), (F2, MagState::Synced)]);
         let back = BackupFile::parse(&b.render()).unwrap();
         assert_eq!(back, b);
         assert_eq!(back.pending(), 1);
         assert!(BackupFile::parse(&b.render().replace("role: master", "role: primary")).is_err());
         assert!(BackupFile::parse(&b.render().replace("| pending |", "| maybe |")).is_err());
         assert!(BackupFile::parse(&b.render().replace(F1, "../../etc")).is_err());
-        assert!(
-            BackupFile::parse(&b.render().replace("format: magvault-backup/1", "format: x"))
-                .is_err()
-        );
+        assert!(BackupFile::parse(&b.render().replace("format: magvault-backup/1", "format: x")).is_err());
     }
 
     #[test]
@@ -860,10 +760,7 @@ mod tests {
         let err = slave_plan(set, 48 * 1024 * 1024).unwrap_err();
         assert!(err.0.contains("smaller slave is refused"), "{}", err.0);
         assert_eq!(slave_plan(set, set).unwrap(), (set / BLOCK, 0));
-        assert_eq!(
-            slave_plan(set, 96 * 1024 * 1024).unwrap(),
-            (set / BLOCK, 32 * 1024 * 1024)
-        );
+        assert_eq!(slave_plan(set, 96 * 1024 * 1024).unwrap(), (set / BLOCK, 32 * 1024 * 1024));
     }
 
     #[test]
@@ -875,10 +772,7 @@ mod tests {
     }
 
     fn drive(name: &str, b: BackupFile) -> Drive {
-        Drive {
-            mount: PathBuf::from(format!("/media/op/{name}")),
-            backup: Ok(Some(b)),
-        }
+        Drive { mount: PathBuf::from(format!("/media/op/{name}")), backup: Ok(Some(b)) }
     }
 
     #[test]
@@ -891,20 +785,11 @@ mod tests {
         assert!(clean_allowed(&all[0]).unwrap_err().0.contains("pending"));
 
         let synced = |r| bf(r, &[(F1, MagState::Synced)]);
-        let all = sets(&[
-            drive("A", synced(Role::Master)),
-            drive("B", synced(Role::Slave)),
-        ]);
+        let all = sets(&[drive("A", synced(Role::Master)), drive("B", synced(Role::Slave))]);
         assert!(clean_allowed(&all[0]).is_ok());
 
-        let empty = sets(&[
-            drive("A", bf(Role::Master, &[])),
-            drive("B", bf(Role::Slave, &[])),
-        ]);
-        assert!(clean_allowed(&empty[0])
-            .unwrap_err()
-            .0
-            .contains("nothing to clean"));
+        let empty = sets(&[drive("A", bf(Role::Master, &[])), drive("B", bf(Role::Slave, &[]))]);
+        assert!(clean_allowed(&empty[0]).unwrap_err().0.contains("nothing to clean"));
 
         let only_master = sets(&[drive("A", m.clone())]);
         assert_eq!(
@@ -918,9 +803,15 @@ mod tests {
         // 2026-12-02: Esc on the slave confirmation left RETEST1 as master only).
         let new_master = sets(&[drive("A", bf(Role::Master, &[]))]);
         assert_eq!(new_master[0].status, SetStatus::Incomplete(SLAVE_NOT_PREPARED.into()));
-        assert!(new_master[0].line().contains("  ·  master only  ·  ") && new_master[0].line().contains("NOT USABLE: slave not prepared (or not connected)"));
+        assert!(
+            new_master[0].line().contains("  ·  master only  ·  ")
+                && new_master[0].line().contains("NOT USABLE: slave not prepared (or not connected)")
+        );
         let only_slave = sets(&[drive("B", bf(Role::Slave, &[]))]);
-        assert!(only_slave[0].line().contains("  ·  slave only  ·  ") && only_slave[0].line().contains("NOT USABLE: master not mounted"));
+        assert!(
+            only_slave[0].line().contains("  ·  slave only  ·  ")
+                && only_slave[0].line().contains("NOT USABLE: master not mounted")
+        );
 
         let differ = sets(&[drive("A", m), drive("B", bf(Role::Slave, &[]))]);
         assert!(matches!(differ[0].status, SetStatus::Inconsistent(_)));
@@ -967,7 +858,11 @@ NAME="loop0" PATH="/dev/loop0" SIZE="67108864" TYPE="loop" RM="0" HOTPLUG="0" TR
         let camera = |m: &Path| m == Path::new("/media/rafiki/A7S");
         let c = classify_disks(t, false, &camera);
         let paths: Vec<&str> = c.iter().map(|c| c.path.as_str()).collect();
-        assert_eq!(paths, vec!["/dev/sda", "/dev/sdb", "/dev/sdc", "/dev/sde"], "no NVMe, SD slot, card reader, camera card, loop");
+        assert_eq!(
+            paths,
+            vec!["/dev/sda", "/dev/sdb", "/dev/sdc", "/dev/sde"],
+            "no NVMe, SD slot, card reader, camera card, loop"
+        );
         assert_eq!(
             c[0].disk.as_ref().unwrap_err(),
             "/dev/sda has an existing ZFS signature; wipe it first (wipefs), then Prepare"
@@ -995,12 +890,17 @@ NAME="sdk" PATH="/dev/sdk" SIZE="1000204886016" TYPE="disk" RM="0" HOTPLUG="0" T
         let c = classify_disks(t, false, &|_: &Path| false);
         let e = |i: usize| c[i].disk.as_ref().unwrap_err().clone();
         assert_eq!(e(0), "/dev/sdg is the master of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare");
-        assert!(e(1).starts_with("/dev/sdh is the slave of field set TESTSET1: set not mounted."), "partition label counts");
-        assert!(e(2).contains("labelled as the master of field set OLD but has no readable magvault-backup.txt"), "mounted without its list");
+        assert!(
+            e(1).starts_with("/dev/sdh is the slave of field set TESTSET1: set not mounted."),
+            "partition label counts"
+        );
+        assert!(
+            e(2).contains("labelled as the master of field set OLD but has no readable magvault-backup.txt"),
+            "mounted without its list"
+        );
         assert!(c[3].disk.is_ok(), "an ordinary ext4 label stays preparable");
         assert!(c[4].disk.is_ok(), "only ext4 set labels count");
         assert_eq!(set_member_label("FIELD-A_S").map(|(s, r)| (s, r.as_str())), Some(("FIELD-A".into(), "slave")));
         assert_eq!(set_member_label("lower_M"), None);
     }
 }
-

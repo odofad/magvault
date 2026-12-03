@@ -325,7 +325,13 @@ pub fn status_of(d: &Dump, staging: &Path, sets: &[FieldSet]) -> DumpStatus {
 
 /// Status of a detected card: its fingerprint and its volume identity must both match a
 /// recorded mag for "dumped"; a fingerprint match alone is `Matches` (yellow, with a note).
-pub fn card_status(ledger: &[Dump], fingerprint: Option<&str>, identity: Option<&str>, staging: &Path, sets: &[FieldSet]) -> DumpStatus {
+pub fn card_status(
+    ledger: &[Dump],
+    fingerprint: Option<&str>,
+    identity: Option<&str>,
+    staging: &Path,
+    sets: &[FieldSet],
+) -> DumpStatus {
     let Some(fp) = fingerprint else { return DumpStatus::NotDumped };
     let same = ledger.iter().rev().filter(|d| d.fingerprint == fp);
     if let Some(d) = same.clone().find(|d| identity.is_some() && d.identity.as_deref() == identity) {
@@ -390,7 +396,13 @@ mod tests {
         let staging = std::env::temp_dir().join(format!("mv-dump-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&staging);
         std::fs::create_dir_all(staging.join(F1)).unwrap();
-        let d = |server, set: Option<&str>, folder: &str| Dump { fingerprint: "f".repeat(64), folder: folder.into(), server, set: set.map(String::from), identity: Some("disk:AAAA-1111:64000".into()) };
+        let d = |server, set: Option<&str>, folder: &str| Dump {
+            fingerprint: "f".repeat(64),
+            folder: folder.into(),
+            server,
+            set: set.map(String::from),
+            identity: Some("disk:AAAA-1111:64000".into()),
+        };
         // Staging only: yellow, not on the server.
         assert_eq!(status_of(&d(false, None, F1), &staging, &[]), DumpStatus::Dumped { copies: 1, server: false });
         // Staging + server: two copies, one on the server → green.
@@ -403,14 +415,23 @@ mod tests {
         // Same files, same volume: this card was ingested here → its real status.
         let ledger = vec![d(true, None, F1)];
         let fp = "f".repeat(64);
-        assert_eq!(card_status(&ledger, Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]), DumpStatus::Safe { copies: 2 });
+        assert_eq!(
+            card_status(&ledger, Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]),
+            DumpStatus::Safe { copies: 2 }
+        );
         // Same files from another volume (an image of the card, a copy): yellow at most.
-        assert_eq!(card_status(&ledger, Some(&fp), Some("image:AAAA-1111:64000"), &staging, &[]), DumpStatus::Matches { folder: F1.into() });
+        assert_eq!(
+            card_status(&ledger, Some(&fp), Some("image:AAAA-1111:64000"), &staging, &[]),
+            DumpStatus::Matches { folder: F1.into() }
+        );
         assert_eq!(card_status(&ledger, Some(&fp), None, &staging, &[]), DumpStatus::Matches { folder: F1.into() });
         // An old ledger line without an identity never gives green.
         let mut old = d(true, None, F1);
         old.identity = None;
-        assert_eq!(card_status(&[old], Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]), DumpStatus::Matches { folder: F1.into() });
+        assert_eq!(
+            card_status(&[old], Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]),
+            DumpStatus::Matches { folder: F1.into() }
+        );
         assert_eq!(matched_folder(&ledger, &fp, "image:x"), Some(F1.to_string()));
         let _ = std::fs::remove_dir_all(&staging);
     }

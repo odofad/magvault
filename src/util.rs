@@ -8,9 +8,7 @@ use std::process::Command;
 /// Random (version 4) UUID, lowercase canonical form.
 pub fn uuid_v4() -> Result<String> {
     let mut b = [0u8; 16];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut b))
-        .ctx("cannot read /dev/urandom")?;
+    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).ctx("cannot read /dev/urandom")?;
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
     let h = crate::hash::hex(&b);

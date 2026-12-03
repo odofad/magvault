@@ -47,11 +47,7 @@ fn tool(name: &str) -> PathBuf {
 }
 
 fn run(name: &str, args: &[&str]) {
-    let st = Command::new(tool(name))
-        .args(args)
-        .env_clear()
-        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-        .status();
+    let st = Command::new(tool(name)).args(args).env_clear().env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin").status();
     match st {
         Ok(s) if s.success() => {}
         Ok(s) => die(&format!("{name} {} failed ({s})", args.join(" "))),
@@ -60,10 +56,7 @@ fn run(name: &str, args: &[&str]) {
 }
 
 fn read(p: &Path) -> String {
-    std::fs::read_to_string(p)
-        .unwrap_or_default()
-        .trim()
-        .to_string()
+    std::fs::read_to_string(p).unwrap_or_default().trim().to_string()
 }
 
 /// Entries of /proc/self/mounts: (source, mount point), octal escapes decoded.
@@ -73,10 +66,7 @@ fn mounts() -> Vec<(String, String)> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < b.len() {
-            if b[i] == b'\\'
-                && i + 3 < b.len()
-                && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
-            {
+            if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
                 out.push((b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0'));
                 i += 4;
             } else {
@@ -103,7 +93,9 @@ fn under_mount_parents(mp: &str) -> bool {
 fn is_set_fs_label(l: &str) -> bool {
     match l.rsplit_once('_') {
         Some((set, "M" | "S")) => {
-            !set.is_empty() && set.len() <= 12 && set.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
+            !set.is_empty()
+                && set.len() <= 12
+                && set.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
         }
         _ => false,
     }
@@ -114,8 +106,7 @@ fn valid_fs_label(l: &str) -> bool {
     !b.is_empty()
         && b.len() <= 16
         && b[0].is_ascii_alphanumeric()
-        && b.iter()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-' || *c == b'_')
+        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-' || *c == b'_')
 }
 
 fn valid_user(u: &str) -> bool {
@@ -123,8 +114,7 @@ fn valid_user(u: &str) -> bool {
     !b.is_empty()
         && b.len() <= 32
         && (b[0].is_ascii_lowercase() || b[0] == b'_')
-        && b.iter()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
 }
 
 fn is_mag_folder(name: &str) -> bool {
@@ -147,11 +137,7 @@ struct Backup {
 fn parse_backup(root: &Path) -> Backup {
     let text = std::fs::read_to_string(root.join(BACKUP_FILE))
         .unwrap_or_else(|_| die(&format!("{} has no {BACKUP_FILE}", root.display())));
-    let mut b = Backup {
-        role: String::new(),
-        set_id: String::new(),
-        mags: Vec::new(),
-    };
+    let mut b = Backup { role: String::new(), set_id: String::new(), mags: Vec::new() };
     let mut in_mags = false;
     let mut format_ok = false;
     for line in text.lines().map(|l| l.trim_end_matches('\r')) {
@@ -190,10 +176,7 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
         die("device must be under /dev");
     }
     let dev = std::fs::canonicalize(arg).unwrap_or_else(|_| die("device not found"));
-    let name = dev
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let name = dev.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     if name.is_empty() || name.contains('/') || !dev.starts_with("/dev") {
         die("not a block device");
     }
@@ -214,16 +197,12 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
         }
     } else {
         let removable = read(&sys.join("removable")) == "1";
-        let usb = std::fs::canonicalize(&sys)
-            .map(|p| p.to_string_lossy().contains("/usb"))
-            .unwrap_or(false);
+        let usb = std::fs::canonicalize(&sys).map(|p| p.to_string_lossy().contains("/usb")).unwrap_or(false);
         if !(removable || usb) {
             die("only removable USB disks can be prepared");
         }
     }
-    let holders = std::fs::read_dir(sys.join("holders"))
-        .map(|d| d.count())
-        .unwrap_or(0);
+    let holders = std::fs::read_dir(sys.join("holders")).map(|d| d.count()).unwrap_or(0);
     if holders > 0 {
         die("disk is in use by device-mapper, LVM or RAID");
     }
@@ -235,16 +214,12 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
 }
 
 fn usb_format(args: &[String]) {
-    let [device, label, blocks] = args else {
-        die("usage: usb-format <device> <fs-label> <blocks>")
-    };
+    let [device, label, blocks] = args else { die("usage: usb-format <device> <fs-label> <blocks>") };
     let (dev, name, size) = check_device(device);
     if !valid_fs_label(label) {
         die("invalid filesystem label");
     }
-    let blocks: u64 = blocks
-        .parse()
-        .unwrap_or_else(|_| die("blocks must be a number"));
+    let blocks: u64 = blocks.parse().unwrap_or_else(|_| die("blocks must be a number"));
     if blocks < 4096 || blocks.saturating_mul(4096) > size {
         die("block count does not fit the disk");
     }
@@ -254,32 +229,20 @@ fn usb_format(args: &[String]) {
         let Ok(c) = std::fs::canonicalize(src) else {
             return false;
         };
-        let n = c
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let n = c.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         n == name
             || (n.starts_with(&name)
-                && n[name.len()..]
-                    .trim_start_matches('p')
-                    .chars()
-                    .all(|c| c.is_ascii_digit())
+                && n[name.len()..].trim_start_matches('p').chars().all(|c| c.is_ascii_digit())
                 && n.len() > name.len())
     };
-    let ours: Vec<String> = mounts()
-        .into_iter()
-        .filter(|(s, _)| s.starts_with("/dev/") && is_ours(s))
-        .map(|(_, m)| m)
-        .collect();
+    let ours: Vec<String> =
+        mounts().into_iter().filter(|(s, _)| s.starts_with("/dev/") && is_ours(s)).map(|(_, m)| m).collect();
     for mp in &ours {
         if !under_mount_parents(mp) {
-            die(&format!(
-                "disk is mounted at {mp}, outside /media, /run/media, /mnt"
-            ));
+            die(&format!("disk is mounted at {mp}, outside /media, /run/media, /mnt"));
         }
         let p = Path::new(mp);
-        if p.join(BACKUP_FILE).exists() && parse_backup(p).mags.iter().any(|(_, s)| s == "pending")
-        {
+        if p.join(BACKUP_FILE).exists() && parse_backup(p).mags.iter().any(|(_, s)| s == "pending") {
             die("drive holds mags pending server sync; Prepare is blocked until every mag is synced");
         }
     }
@@ -307,18 +270,9 @@ fn usb_format(args: &[String]) {
     for mp in &ours {
         run("umount", &[mp]);
     }
-    let uid: u32 = std::env::var("SUDO_UID")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    let gid: u32 = std::env::var("SUDO_GID")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    let user = std::env::var("SUDO_USER")
-        .ok()
-        .filter(|u| valid_user(u))
-        .unwrap_or_else(|| "root".into());
+    let uid: u32 = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let user = std::env::var("SUDO_USER").ok().filter(|u| valid_user(u)).unwrap_or_else(|| "root".into());
     let devs = dev.to_string_lossy().into_owned();
     run("wipefs", &["-a", "-q", &devs]);
     run(
@@ -341,41 +295,30 @@ fn usb_format(args: &[String]) {
     let base = PathBuf::from("/media").join(&user);
     let mp = base.join(label);
     if !base.exists() {
-        std::fs::create_dir_all(&base)
-            .unwrap_or_else(|e| die(&format!("cannot create {}: {e}", base.display())));
+        std::fs::create_dir_all(&base).unwrap_or_else(|e| die(&format!("cannot create {}: {e}", base.display())));
     }
     if mp.exists() {
         let busy = mounts().iter().any(|(_, m)| Path::new(m) == mp);
-        let nonempty = std::fs::read_dir(&mp)
-            .map(|mut d| d.next().is_some())
-            .unwrap_or(true);
+        let nonempty = std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(true);
         if busy || nonempty {
             die(&format!("{} is in use", mp.display()));
         }
     } else {
-        std::fs::create_dir(&mp)
-            .unwrap_or_else(|e| die(&format!("cannot create {}: {e}", mp.display())));
+        std::fs::create_dir(&mp).unwrap_or_else(|e| die(&format!("cannot create {}: {e}", mp.display())));
     }
     let mps = mp.to_string_lossy().into_owned();
-    run(
-        "mount",
-        &["-t", "ext4", "-o", "nosuid,nodev,noexec", &devs, &mps],
-    );
+    run("mount", &["-t", "ext4", "-o", "nosuid,nodev,noexec", &devs, &mps]);
     println!("{mps}");
 }
 
 fn usb_clean(args: &[String]) {
-    let [master, slave] = args else {
-        die("usage: usb-clean <master-mount> <slave-mount>")
-    };
+    let [master, slave] = args else { die("usage: usb-clean <master-mount> <slave-mount>") };
     let all = mounts();
     let check_mount = |arg: &str| -> PathBuf {
         let p = std::fs::canonicalize(arg).unwrap_or_else(|_| die("mount point not found"));
         let s = p.to_string_lossy().into_owned();
         if !under_mount_parents(&s) || !all.iter().any(|(_, m)| *m == s) {
-            die(&format!(
-                "{s} is not a mounted drive under /media, /run/media or /mnt"
-            ));
+            die(&format!("{s} is not a mounted drive under /media, /run/media or /mnt"));
         }
         p
     };
@@ -401,8 +344,7 @@ fn usb_clean(args: &[String]) {
             let p = root.join(folder);
             match std::fs::symlink_metadata(&p) {
                 Ok(md) if md.is_dir() => {
-                    std::fs::remove_dir_all(&p)
-                        .unwrap_or_else(|e| die(&format!("cannot remove {}: {e}", p.display())));
+                    std::fs::remove_dir_all(&p).unwrap_or_else(|e| die(&format!("cannot remove {}: {e}", p.display())));
                     removed += 1;
                 }
                 Ok(_) => die(&format!("{} is not a folder", p.display())),
@@ -422,6 +364,8 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
-        _ => die("usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount>"),
+        _ => die(
+            "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount>",
+        ),
     }
 }

@@ -148,8 +148,10 @@ pub fn parse_camera(path: &Path, text: &str) -> Result<CameraProfile, String> {
 pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> {
     let kv: BTreeMap<String, String> = parse_config(text).into_iter().collect();
     let get = |k: &str| kv.get(k).cloned().unwrap_or_default();
-    let missing: Vec<&str> =
-        ["name", "id", "type", "codec", "height", "rate_control", "audio_codec"].into_iter().filter(|k| get(k).is_empty()).collect();
+    let missing: Vec<&str> = ["name", "id", "type", "codec", "height", "rate_control", "audio_codec"]
+        .into_iter()
+        .filter(|k| get(k).is_empty())
+        .collect();
     if !missing.is_empty() {
         return Err(format!("missing required keys: {}", missing.join(", ")));
     }
@@ -181,12 +183,20 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
     // profile has its own rate control (qp or bitrate).
     if codec.ends_with("_vaapi") {
         if !get("crf").is_empty() || !get("preset").is_empty() || matches!(rate, RateControl::Crf(_)) {
-            return Err(format!("{codec} is a VAAPI encoder: crf and preset are not used; use rate_control: qp (or bitrate)"));
+            return Err(format!(
+                "{codec} is a VAAPI encoder: crf and preset are not used; use rate_control: qp (or bitrate)"
+            ));
         }
     } else if matches!(rate, RateControl::Qp(_)) {
         return Err(format!("rate_control: qp is for VAAPI encoders (h264_vaapi); {codec} uses crf or bitrate"));
     }
-    for (k, v) in [("codec", &codec), ("audio_codec", &get("audio_codec")), ("audio_bitrate", &get("audio_bitrate")), ("preset", &get("preset")), ("bitrate", &get("bitrate"))] {
+    for (k, v) in [
+        ("codec", &codec),
+        ("audio_codec", &get("audio_codec")),
+        ("audio_bitrate", &get("audio_bitrate")),
+        ("preset", &get("preset")),
+        ("bitrate", &get("bitrate")),
+    ] {
         if !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') {
             return Err(format!("{k} {v:?} must be letters, digits, '_', '-' or '.'"));
         }
@@ -294,7 +304,8 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
         let p = parse_encoder(Path::new("default-320p-gpu.enc"), gpu).unwrap();
         assert!(p.vaapi() && p.rate == RateControl::Qp(26) && p.height == Some(320) && p.preset.is_none());
         assert_eq!(p.summary(), "h264_vaapi · 320p · qp 26 · mp4");
-        let cpu = parse_encoder(Path::new("default-320p.enc"), include_str!("../share/encoders/default-320p.enc")).unwrap();
+        let cpu =
+            parse_encoder(Path::new("default-320p.enc"), include_str!("../share/encoders/default-320p.enc")).unwrap();
         assert!(!cpu.vaapi() && cpu.rate == RateControl::Crf(23) && cpu.preset.as_deref() == Some("veryfast"));
         let hq = parse_encoder(Path::new("hevc-hq.enc"), include_str!("../share/encoders/hevc-hq.enc")).unwrap();
         assert!(hq.height.is_none() && hq.rate == RateControl::Bitrate("40M".into()));
@@ -305,8 +316,17 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
         assert!(e(&gpu.replace("qp: 26", "qp: high")).contains("whole number"));
         assert!(e(&gpu.replace("container: mp4", "container: avi")).contains("container"));
         let x264 = include_str!("../share/encoders/default-320p.enc");
-        assert!(parse_encoder(Path::new("default-320p.enc"), &x264.replace("rate_control: crf", "rate_control: qp\nqp: 20")).unwrap_err().contains("VAAPI encoders"));
-        assert!(parse_encoder(Path::new("default-320p.enc"), &x264.replace("codec: libx264", "codec: libx264 -vf x")).is_err(), "no ffmpeg options smuggled in");
+        assert!(parse_encoder(
+            Path::new("default-320p.enc"),
+            &x264.replace("rate_control: crf", "rate_control: qp\nqp: 20")
+        )
+        .unwrap_err()
+        .contains("VAAPI encoders"));
+        assert!(
+            parse_encoder(Path::new("default-320p.enc"), &x264.replace("codec: libx264", "codec: libx264 -vf x"))
+                .is_err(),
+            "no ffmpeg options smuggled in"
+        );
     }
 
     #[test]

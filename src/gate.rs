@@ -109,16 +109,15 @@ pub fn valid_client(l: &str) -> bool {
     !b.is_empty()
         && b.len() <= 32
         && b[0].is_ascii_alphanumeric()
-        && b.iter()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<()> {
     if !valid_client(client) {
         crate::bail!("invalid client label");
     }
-    let cmd = std::env::var("SSH_ORIGINAL_COMMAND")
-        .map_err(|_| Error("this key only runs the Magvault gate".into()))?;
+    let cmd =
+        std::env::var("SSH_ORIGINAL_COMMAND").map_err(|_| Error("this key only runs the Magvault gate".into()))?;
     // Files a client uploads stay group-readable/writable for the server user.
     // SAFETY: plain libc call.
     unsafe {
@@ -173,10 +172,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             Ok(())
         }
         ["projects"] => {
-            print!(
-                "{}",
-                std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default()
-            );
+            print!("{}", std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default());
             Ok(())
         }
         ["requirements"] => {
@@ -197,7 +193,12 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             let refuse = |why: String| -> Result<()> {
                 let name = std::fs::read_to_string(results.join("projects.txt"))
                     .ok()
-                    .and_then(|t| t.lines().find_map(|l| l.strip_prefix(&format!("{project} | ")).map(|r| r.split(" | ").next().unwrap_or(r).to_string())))
+                    .and_then(|t| {
+                        t.lines().find_map(|l| {
+                            l.strip_prefix(&format!("{project} | "))
+                                .map(|r| r.split(" | ").next().unwrap_or(r).to_string())
+                        })
+                    })
                     .map(|n| format!(" (project {})", clean_line(&n)))
                     .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
                 queue_lines(&mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
@@ -217,7 +218,14 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             if st != "serve alive" {
                 return refuse(format!("{st}; nothing was sent"));
             }
-            let o = crate::projects::gate_jobcard(&mine, results, client, project, req, std::time::Duration::from_secs(30))?;
+            let o = crate::projects::gate_jobcard(
+                &mine,
+                results,
+                client,
+                project,
+                req,
+                std::time::Duration::from_secs(30),
+            )?;
             if !o.ok {
                 crate::bail!("refused by serve: {}", o.message);
             }
@@ -235,14 +243,10 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         ["commit", folder] => {
             check_folder(folder)?;
             let dir = mine.join(folder);
-            if !std::fs::symlink_metadata(&dir)
-                .map(|m| m.is_dir())
-                .unwrap_or(false)
-            {
+            if !std::fs::symlink_metadata(&dir).map(|m| m.is_dir()).unwrap_or(false) {
                 crate::bail!("{folder} has not been uploaded");
             }
-            std::fs::write(mine.join(format!(".{folder}.ready")), b"")
-                .ctx("cannot queue the commit")?;
+            std::fs::write(mine.join(format!(".{folder}.ready")), b"").ctx("cannot queue the commit")?;
             println!("queued");
             Ok(())
         }
@@ -250,9 +254,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             check_folder(folder)?;
             if mine.join(format!(".{folder}.ready")).exists() {
                 println!("queued");
-            } else if let Ok(r) =
-                std::fs::read_to_string(results.join(client).join(format!("{folder}.result")))
-            {
+            } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
                 println!("{}", r.trim());
             } else {
                 println!("unknown");
@@ -263,9 +265,19 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         // Hardware test 2026-12-03: an encoder command from a client key (producer or not) was
         // refused without a line anywhere. Queue it for the server log, as Job card refusals.
         ["encoder", ..] | ["magvault", "encoder", ..] => {
-            let what = clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
+            let what =
+                clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
             let role = if is_producer(results, client) { "producer key" } else { "key" };
-            queue_lines(&mine, &[(Level::Warn, format!("Encoder by client {role} {client} refused: {} (command: {what})", crate::encoder::NOT_CLIENT))]);
+            queue_lines(
+                &mine,
+                &[(
+                    Level::Warn,
+                    format!(
+                        "Encoder by client {role} {client} refused: {} (command: {what})",
+                        crate::encoder::NOT_CLIENT
+                    ),
+                )],
+            );
             Err(Error(format!("command refused by the Magvault gate: {}", crate::encoder::NOT_CLIENT)))
         }
         _ => Err(Error("command refused by the Magvault gate".into())),

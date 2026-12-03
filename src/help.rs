@@ -412,7 +412,21 @@ mod tests {
 
     #[test]
     fn top_level_lists_commands_without_flags() {
-        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui", "encoder"] {
+        for c in [
+            "init",
+            "ingest",
+            "reconcile",
+            "serve",
+            "gate",
+            "cards",
+            "sync",
+            "usb",
+            "projects",
+            "project-log",
+            "staging",
+            "ui",
+            "encoder",
+        ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
         }
@@ -423,7 +437,21 @@ mod tests {
 
     #[test]
     fn command_help_has_purpose_and_example() {
-        for c in ["init", "ingest", "reconcile", "serve", "gate", "cards", "sync", "usb", "projects", "project-log", "staging", "ui", "encoder"] {
+        for c in [
+            "init",
+            "ingest",
+            "reconcile",
+            "serve",
+            "gate",
+            "cards",
+            "sync",
+            "usb",
+            "projects",
+            "project-log",
+            "staging",
+            "ui",
+            "encoder",
+        ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");
             assert!(h.contains("\nEXAMPLE\n"), "{c}");

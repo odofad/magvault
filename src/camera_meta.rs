@@ -44,7 +44,8 @@ pub fn read(p: &Probe) -> Vec<Hint> {
         }
     };
     let n = p.clips.len();
-    let picks: Vec<usize> = if n <= MAX_CLIPS { (0..n).collect() } else { (0..MAX_CLIPS).map(|i| i * n / MAX_CLIPS).collect() };
+    let picks: Vec<usize> =
+        if n <= MAX_CLIPS { (0..n).collect() } else { (0..MAX_CLIPS).map(|i| i * n / MAX_CLIPS).collect() };
     for &ci in &picks {
         let clip_file = &p.files[p.clips[ci].file];
         let mut found = false;
@@ -95,7 +96,9 @@ pub fn read(p: &Probe) -> Vec<Hint> {
     let stems: Vec<String> = p
         .clips
         .iter()
-        .map(|c| Path::new(&p.files[c.file].rel).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default())
+        .map(|c| {
+            Path::new(&p.files[c.file].rel).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default()
+        })
         .collect();
     let mut jpgs = 0;
     for f in &p.files {
@@ -225,7 +228,9 @@ fn mvi_model(b: &[u8]) -> Option<String> {
             let t = String::from_utf8_lossy(tok);
             let looks_like_model = t.len() >= 5
                 && t.contains('-')
-                && t.split('-').next().is_some_and(|p| (2..=5).contains(&p.len()) && p.chars().all(|c| c.is_ascii_uppercase()))
+                && t.split('-')
+                    .next()
+                    .is_some_and(|p| (2..=5).contains(&p.len()) && p.chars().all(|c| c.is_ascii_uppercase()))
                 && t.chars().any(|c| c.is_ascii_digit());
             let maker_code = t.split('-').nth(1).is_some_and(|r| r.starts_with("0000"));
             if looks_like_model && !maker_code {
@@ -246,7 +251,9 @@ fn exif_model(b: &[u8]) -> Option<String> {
         b"MM" => false,
         _ => return None,
     };
-    let u16_at = |o: usize| t.get(o..o + 2).map(|x| if le { u16::from_le_bytes([x[0], x[1]]) } else { u16::from_be_bytes([x[0], x[1]]) });
+    let u16_at = |o: usize| {
+        t.get(o..o + 2).map(|x| if le { u16::from_le_bytes([x[0], x[1]]) } else { u16::from_be_bytes([x[0], x[1]]) })
+    };
     let u32_at = |o: usize| {
         t.get(o..o + 4).map(|x| {
             if le {
@@ -314,7 +321,10 @@ pub mod tests {
         let mpg = b"\x00\x00\x01\xbf..MVI_DATA..SONY\x00\x00NEX-VG20E\x00HDR-000010G\x00";
         assert_eq!(mvi_model(mpg).as_deref(), Some("NEX-VG20E"));
         assert_eq!(mvi_model(b"SONY\x00HDR-000010G_MC1"), None);
-        assert_eq!(attr(br#"<MediaProfile systemKind="PXW-FS5 ver.4.020">"#, "systemKind").as_deref(), Some("PXW-FS5 ver.4.020"));
+        assert_eq!(
+            attr(br#"<MediaProfile systemKind="PXW-FS5 ver.4.020">"#, "systemKind").as_deref(),
+            Some("PXW-FS5 ver.4.020")
+        );
         assert_eq!(exif_model(&tiny_jpeg_exif("SONY", "ILCE-7M3")).as_deref(), Some("ILCE-7M3"));
     }
 

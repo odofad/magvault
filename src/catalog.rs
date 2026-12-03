@@ -82,9 +82,7 @@ pub fn card_from_record(r: &MagRecord, camera_model: Option<&str>) -> MagCard {
 pub fn find_mag_id(db: &Db, key: &str) -> Result<Option<String>> {
     let key = key.trim_end_matches('/');
     let key = key.rsplit('/').next().unwrap_or(key);
-    Ok(db
-        .query_one("SELECT id FROM mags WHERE id = ?1 OR folder = ?1", &[key.into()])?
-        .map(|r| r[0].s()))
+    Ok(db.query_one("SELECT id FROM mags WHERE id = ?1 OR folder = ?1", &[key.into()])?.map(|r| r[0].s()))
 }
 
 pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
@@ -98,7 +96,10 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         return Ok(None);
     };
     let manifest = db
-        .query("SELECT relative_path, size, sha256, mtime FROM files WHERE mag_id = ?1 ORDER BY relative_path", &[mag_id.into()])?
+        .query(
+            "SELECT relative_path, size, sha256, mtime FROM files WHERE mag_id = ?1 ORDER BY relative_path",
+            &[mag_id.into()],
+        )?
         .into_iter()
         .map(|r| ManifestRow { rel: r[0].s(), size: r[1].int().unwrap_or(0) as u64, sha256: r[2].s(), mtime: r[3].s() })
         .collect();
@@ -140,7 +141,9 @@ fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
             Ok(rows.into_iter().map(|r| r[0].s()).collect::<Vec<_>>().join("; "))
         };
         let tags = list("SELECT tag FROM clip_tags WHERE clip_id = ?1 ORDER BY tag COLLATE NOCASE")?;
-        let ops = list("SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'camera_operator' ORDER BY name COLLATE NOCASE")?;
+        let ops = list(
+            "SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'camera_operator' ORDER BY name COLLATE NOCASE",
+        )?;
         let dirs =
             list("SELECT name FROM clip_people WHERE clip_id = ?1 AND role = 'director_producer' ORDER BY name COLLATE NOCASE")?;
         let row = LoggingRow {
@@ -188,10 +191,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         project_status: get("project_status"),
         project_kind: get("project_kind"),
         shoot_date: get("shoot_date"),
-        camera_profile_id: card
-            .get("camera_profile_id")
-            .filter(|s| !s.is_empty())
-            .map(str::to_string),
+        camera_profile_id: card.get("camera_profile_id").filter(|s| !s.is_empty()).map(str::to_string),
         file_format: get("file_format"),
         gamma: get("gamma"),
         gamut: get("gamut"),
@@ -214,10 +214,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         crate::bail!("magcard shoot_date {:?} is not a date", rec.shoot_date);
     }
     if crate::time::parse_iso(&rec.ingested_at).is_none() {
-        crate::bail!(
-            "magcard ingested_at {:?} is not a UTC time",
-            rec.ingested_at
-        );
+        crate::bail!("magcard ingested_at {:?} is not a UTC time", rec.ingested_at);
     }
     if rec.manifest.is_empty() {
         crate::bail!("magcard manifest is empty");
@@ -228,10 +225,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
             || m.sha256.len() != 64
             || !m.sha256.bytes().all(|b| b.is_ascii_hexdigit())
         {
-            crate::bail!(
-                "magcard manifest line for {} is malformed",
-                crate::util::esc(&m.rel)
-            );
+            crate::bail!("magcard manifest line for {} is malformed", crate::util::esc(&m.rel));
         }
     }
     Ok(rec)
@@ -243,17 +237,12 @@ pub fn safe_rel(rel: &str) -> Result<()> {
     let bad = rel.is_empty()
         || rel.starts_with('/')
         || rel.chars().any(char::is_control)
-        || rel
-            .split('/')
-            .any(|p| p.is_empty() || p == "." || p == "..")
+        || rel.split('/').any(|p| p.is_empty() || p == "." || p == "..")
         || rel == crate::magcard::FILE_NAME
         || rel.starts_with("ascmhl/")
         || rel.starts_with(".magvault/");
     if bad {
-        crate::bail!(
-            "unsafe or reserved path in manifest: {:?}",
-            crate::util::esc(rel)
-        );
+        crate::bail!("unsafe or reserved path in manifest: {:?}", crate::util::esc(rel));
     }
     Ok(())
 }

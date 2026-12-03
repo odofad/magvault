@@ -136,7 +136,10 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
         let rate = rates.entry(client.clone()).or_default();
         if now / 60 != rate.window {
             if rate.dropped > 0 {
-                log.warn("client", &format!("{client}  {} line(s) from this client dropped (rate limit)", rate.dropped));
+                log.warn(
+                    "client",
+                    &format!("{client}  {} line(s) from this client dropped (rate limit)", rate.dropped),
+                );
             }
             *rate = ClientRate { window: now / 60, ..Default::default() };
         }
@@ -210,10 +213,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     };
     let mut rates = BTreeMap::new();
     if !once {
-        eprintln!(
-            "serving client commits from {} (Ctrl+C to stop)",
-            spool.display()
-        );
+        eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
         log.info("system", "serve started (client commits)");
         if !crate::probe::ffprobe_available() {
             log.warn("system", crate::probe::FFPROBE_MISSING);
@@ -263,14 +263,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
 /// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md
 /// "Producer key": the list includes open temps, marked as temp).
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
-    let rows = db.query(
-        "SELECT id, name, kind FROM projects WHERE status = 'open' ORDER BY name, created_at",
-        &[],
-    )?;
-    let text: String = rows
-        .iter()
-        .map(|r| format!("{} | {} | {}\n", r[0].s(), r[1].s(), r[2].s()))
-        .collect();
+    let rows = db.query("SELECT id, name, kind FROM projects WHERE status = 'open' ORDER BY name, created_at", &[])?;
+    let text: String = rows.iter().map(|r| format!("{} | {} | {}\n", r[0].s(), r[1].s(), r[2].s())).collect();
     let path = results.join("projects.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         write_readable(&path, &text)?;
@@ -325,15 +319,7 @@ fn ready_requests(spool: &Path) -> Vec<(String, String)> {
     out
 }
 
-fn handle(
-    cfg: &Config,
-    db: &Db,
-    log: &Log,
-    spool: &Path,
-    results: &Path,
-    client: &str,
-    folder: &str,
-) {
+fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client: &str, folder: &str) {
     let dir = spool.join(client).join(folder);
     let marker = spool.join(client).join(format!(".{folder}.ready"));
     let rdir = results.join(client);
@@ -347,10 +333,7 @@ fn handle(
             let _ = crate::projects::export_assignments(db, results);
             let _ = write_readable(&result_path, "committed\n");
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
-            log.info(
-                "ingest",
-                &format!("Mag {folder} committed from client {client} · {msg}"),
-            );
+            log.info("ingest", &format!("Mag {folder} committed from client {client} · {msg}"));
         }
         Err(_) if interrupt::requested() => {
             // Server stopping: leave the request queued; it is picked up again on restart.
@@ -361,16 +344,8 @@ fn handle(
             let first = e.0.lines().next().unwrap_or("").to_string();
             let _ = write_readable(&result_path, &format!("error: {}\n", esc(&first)));
             log.debug("serve", &format!("commit {folder} from client {client}: rejected: {}", esc(&first)));
-            let context: Vec<String> =
-                e.0.lines()
-                    .map(|l| l.trim().to_string())
-                    .filter(|l| !l.is_empty())
-                    .collect();
-            log.error(
-                "ingest",
-                &format!("Upload {folder} from client {client} refused; nothing committed"),
-                &context,
-            );
+            let context: Vec<String> = e.0.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+            log.error("ingest", &format!("Upload {folder} from client {client} refused; nothing committed"), &context);
             if dir.exists() {
                 let _ = std::fs::remove_dir_all(&dir);
             }
@@ -383,10 +358,7 @@ fn handle(
 /// reports success again (the client may have missed the first answer).
 pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
     let final_dir = cfg.paths.mags.join(folder);
-    if db
-        .query_one("SELECT id FROM mags WHERE folder = ?1", &[folder.into()])?
-        .is_some()
-    {
+    if db.query_one("SELECT id FROM mags WHERE folder = ?1", &[folder.into()])?.is_some() {
         if final_dir.is_dir() {
             if dir.exists() {
                 let _ = std::fs::remove_dir_all(dir);
@@ -398,30 +370,20 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     if final_dir.exists() {
         crate::bail!("mags/{folder} exists but is not in the database");
     }
-    if !std::fs::symlink_metadata(dir)
-        .map(|m| m.is_dir())
-        .unwrap_or(false)
-    {
+    if !std::fs::symlink_metadata(dir).map(|m| m.is_dir()).unwrap_or(false) {
         crate::bail!("upload {folder} is missing");
     }
-    let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME))
-        .ctx("upload has no readable magcard.txt")?;
+    let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
     let card = MagCard::parse(&text).map_err(|e| Error(format!("magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;
-    if rec.folder != folder
-        || folder[9..] != rec.mag_uuid
-        || folder[..8] != rec.shoot_date.replace('-', "")
-    {
+    if rec.folder != folder || folder[9..] != rec.mag_uuid || folder[..8] != rec.shoot_date.replace('-', "") {
         crate::bail!("magcard does not match the folder name {folder}");
     }
     if !dir.join(crate::mhl::DIR).is_dir() {
         crate::bail!("upload has no ascmhl/");
     }
-    let expected: Vec<(&str, u64, &str)> = rec
-        .manifest
-        .iter()
-        .map(|m| (m.rel.as_str(), m.size, m.sha256.as_str()))
-        .collect();
+    let expected: Vec<(&str, u64, &str)> =
+        rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
     ingest::verify_tree(dir, &expected, "verifying upload")?;
 
     // Camera values must exist in the server's profile (server is authoritative).
@@ -444,13 +406,10 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     let proxy = ingest::proxy_profile_id(cfg)?;
 
     let probe = probe::probe_mag(dir)?;
-    let by_rel: BTreeMap<&str, &magcard::ManifestRow> =
-        rec.manifest.iter().map(|m| (m.rel.as_str(), m)).collect();
+    let by_rel: BTreeMap<&str, &magcard::ManifestRow> = rec.manifest.iter().map(|m| (m.rel.as_str(), m)).collect();
     let mut entries = Vec::with_capacity(probe.files.len());
     for f in &probe.files {
-        let m = by_rel
-            .get(f.rel.as_str())
-            .ok_or_else(|| Error(format!("{} is not in the manifest", esc(&f.rel))))?;
+        let m = by_rel.get(f.rel.as_str()).ok_or_else(|| Error(format!("{} is not in the manifest", esc(&f.rel))))?;
         entries.push(FileEntry {
             rel: f.rel.clone(),
             size: m.size,
@@ -483,16 +442,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     // The server's own requirements check (authoritative; the client showed the warning).
     let req = ingest::project_requirements(db, &project)?;
     let check = req.check(&crate::cardinfo::summarize(&probe));
-    ingest::commit_db(
-        db,
-        &rec,
-        &entries,
-        &probe.clips,
-        &proxy,
-        &project,
-        dir,
-        &final_dir,
-    )?;
+    ingest::commit_db(db, &rec, &entries, &probe.clips, &proxy, &project, dir, &final_dir)?;
     if !check.ok() {
         ingest::log_to_project(db, log, &project, &rec.mag_uuid, folder, &check.line());
     }
@@ -560,10 +510,15 @@ mod tests {
         let log = Log::new(&logs);
         let mut rates = BTreeMap::new();
         drain_client_logs(&spool, &log, &mut rates);
-        let all: String = std::fs::read_dir(&logs).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+        let all: String =
+            std::fs::read_dir(&logs).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
         let lines: Vec<&str> = all.lines().collect();
         assert_eq!(lines.len(), CLIENT_LINES_PER_MINUTE, "{all}");
-        assert!(lines[0].contains("WARN   client    rafiki  [2026-11-27T08:00:00Z] server up, committer down #0"), "{}", lines[0]);
+        assert!(
+            lines[0].contains("WARN   client    rafiki  [2026-11-27T08:00:00Z] server up, committer down #0"),
+            "{}",
+            lines[0]
+        );
         assert!(!all.contains("DEBUG") && !all.contains("BOGUS"), "DEBUG only with debug on; unknown levels dropped");
         assert_eq!(rates["rafiki"].dropped, 20);
         assert!(!spool.join("rafiki").join(crate::gate::CLIENT_LOG).exists(), "drained");

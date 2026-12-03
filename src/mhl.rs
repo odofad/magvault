@@ -95,7 +95,14 @@ pub fn manifest_name(seq: u32, folder: &str, created: i64) -> String {
 
 /// Write generation 0001 and the chain file into `<mag_dir>/ascmhl/`.
 /// Returns the manifest file name.
-pub fn write_initial(mag_dir: &Path, folder: &str, entries: &[Entry], created: i64, hashed_at: i64, hostname: &str) -> Result<String> {
+pub fn write_initial(
+    mag_dir: &Path,
+    folder: &str,
+    entries: &[Entry],
+    created: i64,
+    hashed_at: i64,
+    hostname: &str,
+) -> Result<String> {
     let dir = mag_dir.join(DIR);
     std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
     let name = manifest_name(1, folder, created);

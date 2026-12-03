@@ -249,13 +249,9 @@ pub fn require_tool(name: &str, args: &[&str], why: &str) -> Result<()> {
 /// Canonical source directory. Refuses sources that overlap a Magvault root and folders
 /// that already are Magvault mags (they hold `magcard.txt` / `ascmhl/`).
 pub fn check_source(source: &Path, roots: &[&Path]) -> Result<PathBuf> {
-    let src = std::fs::canonicalize(source)
-        .ctx(format!("source {}", esc(&source.display().to_string())))?;
+    let src = std::fs::canonicalize(source).ctx(format!("source {}", esc(&source.display().to_string())))?;
     if !src.is_dir() {
-        crate::bail!(
-            "source {} is not a directory",
-            esc(&src.display().to_string())
-        );
+        crate::bail!("source {} is not a directory", esc(&src.display().to_string()));
     }
     for root in roots {
         if let Ok(r) = std::fs::canonicalize(root) {
@@ -278,10 +274,7 @@ pub fn check_source(source: &Path, roots: &[&Path]) -> Result<PathBuf> {
         );
     }
     if src.join(crate::fieldset::FILE).exists() {
-        crate::bail!(
-            "source {} is a Magvault field backup drive, not a card",
-            esc(&src.display().to_string())
-        );
+        crate::bail!("source {} is a Magvault field backup drive, not a card", esc(&src.display().to_string()));
     }
     Ok(src)
 }
@@ -290,10 +283,7 @@ pub fn load_cameras_logged(dir: &Path, log: &Log) -> Vec<CameraProfile> {
     let cams = profiles::load_cameras(dir);
     for (p, e) in &cams.invalid {
         crate::say!("warning: camera profile {} ignored: {e}", p.display());
-        log.warn(
-            "ingest",
-            &format!("camera profile {} ignored: {e}", p.display()),
-        );
+        log.warn("ingest", &format!("camera profile {} ignored: {e}", p.display()));
     }
     cams.profiles
 }
@@ -306,18 +296,11 @@ pub fn probe_source(src: &Path) -> Result<Probe> {
     }
     let probe = probe::probe(src, use_ffprobe)?;
     if probe.files.is_empty() {
-        crate::bail!(
-            "nothing to ingest: {} contains no files",
-            esc(&src.display().to_string())
-        );
+        crate::bail!("nothing to ingest: {} contains no files", esc(&src.display().to_string()));
     }
     for c in &probe.clips {
         if let Some(e) = &c.info.probe_error {
-            crate::say!(
-                "warning: ffprobe could not read {}: {}",
-                esc(&probe.files[c.file].rel),
-                esc(e)
-            );
+            crate::say!("warning: ffprobe could not read {}: {}", esc(&probe.files[c.file].rel), esc(e));
         }
     }
     Ok(probe)
@@ -325,16 +308,14 @@ pub fn probe_source(src: &Path) -> Result<Probe> {
 
 /// Camera, format, gamma, gamut, shoot day and notes: from flags, else guessed; values
 /// only from the camera profile (PLAN.md "Camera profiles").
-pub fn choose_details(
-    a: &Args,
-    probe: &Probe,
-    cams: &[CameraProfile],
-    src: &Path,
-) -> Result<Details> {
+pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Path) -> Result<Details> {
     let card_hints = crate::camera_meta::read(probe);
-    let mixed: Vec<String> = if card_hints.len() > 1 { card_hints.iter().map(|h| h.model.clone()).collect() } else { Vec::new() };
+    let mixed: Vec<String> =
+        if card_hints.len() > 1 { card_hints.iter().map(|h| h.model.clone()).collect() } else { Vec::new() };
     let hints = match &a.model {
-        Some(m) => vec![crate::camera_meta::Hint { model: crate::camera_meta::normalise(m), source: "given by the operator" }],
+        Some(m) => {
+            vec![crate::camera_meta::Hint { model: crate::camera_meta::normalise(m), source: "given by the operator" }]
+        }
         None => card_hints,
     };
     let model_hint = crate::camera_meta::describe(&hints).map(|h| h.replace('|', "/"));
@@ -342,18 +323,17 @@ pub fn choose_details(
         check_card_field("model hint", h)?;
     }
     let cam = choose_camera(a, probe, cams, &hints)?.clone();
-    let pick =
-        |what: &str, given: &Option<String>, list: &[String], default: &str| -> Result<String> {
-            let v = given.clone().unwrap_or_else(|| default.to_string());
-            if !list.contains(&v) {
-                crate::bail!(
-                    "{what} {v:?} is not offered by camera profile {} (choose one of: {})",
-                    cam.id,
-                    list.join(", ")
-                );
-            }
-            Ok(v)
-        };
+    let pick = |what: &str, given: &Option<String>, list: &[String], default: &str| -> Result<String> {
+        let v = given.clone().unwrap_or_else(|| default.to_string());
+        if !list.contains(&v) {
+            crate::bail!(
+                "{what} {v:?} is not offered by camera profile {} (choose one of: {})",
+                cam.id,
+                list.join(", ")
+            );
+        }
+        Ok(v)
+    };
     let file_format = pick("format", &a.format, &cam.file_formats, &cam.default_format)?;
     let gamma = pick("gamma", &a.gamma, &cam.gamma, &cam.default_gamma)?;
     let gamut = pick("gamut", &a.gamut, &cam.gamut, &cam.default_gamut)?;
@@ -364,29 +344,14 @@ pub fn choose_details(
             }
             (d.clone(), "given")
         }
-        None => probe::guess_shoot_day(probe).ok_or_else(|| {
-            Error("cannot guess the shoot day; pass --shoot-date YYYY-MM-DD".into())
-        })?,
+        None => probe::guess_shoot_day(probe)
+            .ok_or_else(|| Error("cannot guess the shoot day; pass --shoot-date YYYY-MM-DD".into()))?,
     };
     let notes = a.notes.clone().unwrap_or_default();
     check_card_field("--notes", &notes)?;
-    let source_label = src
-        .file_name()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let source_label = src.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     check_card_field("source folder name", &source_label)?;
-    Ok(Details {
-        cam,
-        file_format,
-        gamma,
-        gamut,
-        shoot_date,
-        shoot_src,
-        notes,
-        source_label,
-        model_hint,
-        mixed,
-    })
+    Ok(Details { cam, file_format, gamma, gamut, shoot_date, shoot_src, notes, source_label, model_hint, mixed })
 }
 
 /// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than
@@ -406,7 +371,9 @@ pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
         return Ok(());
     }
     if a.yes {
-        crate::bail!("{msg}. Nothing copied. Split the card by camera, or pass --mixed-ok to ingest it as one mag anyway.");
+        crate::bail!(
+            "{msg}. Nothing copied. Split the card by camera, or pass --mixed-ok to ingest it as one mag anyway."
+        );
     }
     crate::say!("WARNING: {msg}.");
     if !util::confirm("Ingest the whole card as one mag anyway?")? {
@@ -432,7 +399,11 @@ pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<Stri
         if c.ok() {
             v.push("            card meets the project requirements".to_string());
         } else {
-            v.push(format!("WARNING     {} ({}). Not a hard stop; logged to the project.", cardinfo::WARNING, c.line()));
+            v.push(format!(
+                "WARNING     {} ({}). Not a hard stop; logged to the project.",
+                cardinfo::WARNING,
+                c.line()
+            ));
         }
         if !c.unchecked.is_empty() {
             v.push(format!("            not checked: {}", c.unchecked.join(", ")));
@@ -452,20 +423,9 @@ pub fn log_to_project(db: &Db, log: &Log, project: &ProjectChoice, mag_id: &str,
 }
 
 /// The confirmation summary (stderr). `extra` lines go after the project line.
-pub fn print_summary(
-    src: &Path,
-    probe: &Probe,
-    a: &Args,
-    d: &Details,
-    project: &ProjectChoice,
-    extra: &[String],
-) {
+pub fn print_summary(src: &Path, probe: &Probe, a: &Args, d: &Details, project: &ProjectChoice, extra: &[String]) {
     let media_count = probe.clips.len();
-    let sidecars = probe
-        .files
-        .iter()
-        .filter(|f| f.role == Role::Sidecar)
-        .count();
+    let sidecars = probe.files.iter().filter(|f| f.role == Role::Sidecar).count();
     crate::say!();
     crate::say!("  source      {}", esc(&src.display().to_string()));
     crate::say!(
@@ -477,30 +437,17 @@ pub fn print_summary(
         human(probe.total_bytes)
     );
     let guessed = |given: bool| if given { "" } else { "  (guessed)" };
-    crate::say!(
-        "  camera      {} [{}]{}",
-        d.cam.name,
-        d.cam.id,
-        guessed(a.camera.is_some())
-    );
+    crate::say!("  camera      {} [{}]{}", d.cam.name, d.cam.id, guessed(a.camera.is_some()));
     if let Some(h) = &d.model_hint {
         crate::say!("  model hint  {h}  — confirm, or pass --model <name>");
     }
-    crate::say!(
-        "  format      {}{}",
-        d.file_format,
-        guessed(a.format.is_some())
-    );
+    crate::say!("  format      {}{}", d.file_format, guessed(a.format.is_some()));
     crate::say!("  gamma       {}{}", d.gamma, guessed(a.gamma.is_some()));
     crate::say!("  gamut       {}{}", d.gamut, guessed(a.gamut.is_some()));
     crate::say!(
         "  shoot day   {}{}",
         d.shoot_date,
-        if d.shoot_src == "given" {
-            String::new()
-        } else {
-            format!("  (guessed: {})", d.shoot_src)
-        }
+        if d.shoot_src == "given" { String::new() } else { format!("  (guessed: {})", d.shoot_src) }
     );
     crate::say!("  project     {}", project.summary_line());
     if !d.notes.is_empty() {
@@ -514,7 +461,10 @@ pub fn print_summary(
 
 /// First read of the card: SHA-256 (and C4) of every file (PLAN.md "Hashing").
 pub fn hash_source(probe: &Probe) -> Result<Vec<Hashed>> {
-    crate::log::dbg("hash", &format!("start SHA-256 + C4 of {} file(s), {}", probe.files.len(), human(probe.total_bytes)));
+    crate::log::dbg(
+        "hash",
+        &format!("start SHA-256 + C4 of {} file(s), {}", probe.files.len(), human(probe.total_bytes)),
+    );
     let mut prog = Progress::new("hashing ", probe.total_bytes);
     let mut hashes: Vec<Hashed> = Vec::with_capacity(probe.files.len());
     for f in &probe.files {
@@ -532,10 +482,7 @@ pub fn hash_source(probe: &Probe) -> Result<Vec<Hashed>> {
                 h.bytes
             );
         }
-        hashes.push(Hashed {
-            sha256: h.sha256,
-            c4: h.c4.unwrap_or_default(),
-        });
+        hashes.push(Hashed { sha256: h.sha256, c4: h.c4.unwrap_or_default() });
     }
     prog.finish();
     crate::log::dbg("hash", &format!("end {} file(s) hashed", hashes.len()));
@@ -576,19 +523,13 @@ pub fn file_entries(probe: &Probe, hashes: &[Hashed]) -> Vec<FileEntry> {
 
 pub fn new_folder_name(shoot_date: &str) -> Result<(String, String)> {
     let mag_uuid = util::uuid_v4()?;
-    Ok((
-        format!("{}_{}", shoot_date.replace('-', ""), mag_uuid),
-        mag_uuid,
-    ))
+    Ok((format!("{}_{}", shoot_date.replace('-', ""), mag_uuid), mag_uuid))
 }
 
 /// Mag folder name: `YYYYMMDD_<full lowercase uuid>`.
 pub fn is_mag_folder(name: &str) -> bool {
     let b = name.as_bytes();
-    b.len() == 45
-        && b[..8].iter().all(u8::is_ascii_digit)
-        && b[8] == b'_'
-        && util::uuid_ok(&name[9..])
+    b.len() == 45 && b[..8].iter().all(u8::is_ascii_digit) && b[8] == b'_' && util::uuid_ok(&name[9..])
 }
 
 pub fn build_record(
@@ -633,24 +574,12 @@ pub fn build_record(
 /// Copy `rels` from `src_root` into `dest` with rsync (PLAN.md "Copy method"). Stops on
 /// Ctrl+C / SIGTERM (a SIGTERM to Magvault alone is passed on to rsync).
 pub fn rsync_copy(src_root: &Path, rels: &[&str], dest: &Path, list_file: &Path) -> Result<()> {
-    rsync_to(
-        src_root,
-        rels,
-        &dest.as_os_str().to_string_lossy(),
-        list_file,
-        &[],
-    )
+    rsync_to(src_root, rels, &dest.as_os_str().to_string_lossy(), list_file, &[])
 }
 
 /// rsync into a local directory or a remote `host:path` destination (`extra` = e.g.
 /// `-e ssh …`). The file list is written to `list_file` and NUL-separated.
-pub fn rsync_to(
-    src_root: &Path,
-    rels: &[&str],
-    dest: &str,
-    list_file: &Path,
-    extra: &[String],
-) -> Result<()> {
+pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, extra: &[String]) -> Result<()> {
     let mut list = Vec::new();
     for r in rels {
         list.extend_from_slice(r.as_bytes());
@@ -659,11 +588,7 @@ pub fn rsync_to(
     std::fs::write(list_file, &list).ctx(format!("cannot write {}", list_file.display()))?;
     let mut src_arg = src_root.as_os_str().to_owned();
     src_arg.push("/");
-    let dst_arg = if dest.ends_with('/') {
-        dest.to_string()
-    } else {
-        format!("{dest}/")
-    };
+    let dst_arg = if dest.ends_with('/') { dest.to_string() } else { format!("{dest}/") };
     crate::say!("copying with rsync → {}", esc(&dst_arg));
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
@@ -720,9 +645,7 @@ pub fn rsync_to(
     if !status.success() {
         crate::bail!(
             "rsync failed ({}); nothing committed",
-            status
-                .code()
-                .map_or("killed".into(), |c| format!("exit {c}"))
+            status.code().map_or("killed".into(), |c| format!("exit {c}"))
         );
     }
     Ok(())
@@ -778,11 +701,19 @@ fn internal(rel: &str) -> bool {
 /// exactly the expected files (Magvault's own `magcard.txt`, `ascmhl/`, `.magvault/` are
 /// allowed alongside), each with the expected size and SHA-256.
 pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> Result<()> {
-    crate::log::dbg("verify", &format!("start {} {} file(s) in {}", label.trim(), expected.len(), esc(&dir.display().to_string())));
+    crate::log::dbg(
+        "verify",
+        &format!("start {} {} file(s) in {}", label.trim(), expected.len(), esc(&dir.display().to_string())),
+    );
     let r = verify_tree_inner(dir, expected, label);
     crate::log::dbg(
         "verify",
-        &format!("end {} {}: {}", label.trim(), esc(&dir.display().to_string()), if r.is_ok() { "ok" } else { "MISMATCH" }),
+        &format!(
+            "end {} {}: {}",
+            label.trim(),
+            esc(&dir.display().to_string()),
+            if r.is_ok() { "ok" } else { "MISMATCH" }
+        ),
     );
     r
 }
@@ -790,8 +721,7 @@ pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> R
 fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> Result<()> {
     let copied = probe::walk(dir).ctx("cannot list the copied files")?;
     let copied: Vec<_> = copied.into_iter().filter(|f| !internal(&f.rel)).collect();
-    let want: BTreeMap<&str, (u64, &str)> =
-        expected.iter().map(|(r, s, h)| (*r, (*s, *h))).collect();
+    let want: BTreeMap<&str, (u64, &str)> = expected.iter().map(|(r, s, h)| (*r, (*s, *h))).collect();
     let got: BTreeSet<&str> = copied.iter().map(|f| f.rel.as_str()).collect();
     let mut problems = Vec::new();
     for rel in want.keys().filter(|r| !got.contains(*r)) {
@@ -807,12 +737,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) ->
             continue;
         };
         if f.size != size {
-            problems.push(format!(
-                "size differs: {} ({} vs {} bytes)",
-                esc(&f.rel),
-                f.size,
-                size
-            ));
+            problems.push(format!("size differs: {} ({} vs {} bytes)", esc(&f.rel), f.size, size));
             continue;
         }
         let h = hash::hash_file(&f.abs, false, &mut |n| {
@@ -822,12 +747,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) ->
         interrupt::check()?;
         let h = h.ctx(format!("cannot read copied {}", esc(&f.rel)))?;
         if h.sha256 != sha {
-            problems.push(format!(
-                "SHA-256 mismatch: {} (expected {}, copy {})",
-                esc(&f.rel),
-                sha,
-                h.sha256
-            ));
+            problems.push(format!("SHA-256 mismatch: {} (expected {}, copy {})", esc(&f.rel), sha, h.sha256));
         }
     }
     prog.finish();
@@ -841,10 +761,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) ->
 }
 
 pub fn expected_of(entries: &[FileEntry]) -> Vec<(&str, u64, &str)> {
-    entries
-        .iter()
-        .map(|e| (e.rel.as_str(), e.size, e.sha256.as_str()))
-        .collect()
+    entries.iter().map(|e| (e.rel.as_str(), e.size, e.sha256.as_str())).collect()
 }
 
 /// Write `magcard.txt` and the ASC MHL into `dir`.
@@ -871,16 +788,8 @@ pub fn write_cards(
         }
     }
     atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
-    let mhl_entries: Vec<mhl::Entry> = entries
-        .iter()
-        .zip(c4s)
-        .map(|(e, c4)| mhl::Entry {
-            rel: &e.rel,
-            size: e.size,
-            mtime: e.mtime,
-            c4,
-        })
-        .collect();
+    let mhl_entries: Vec<mhl::Entry> =
+        entries.iter().zip(c4s).map(|(e, c4)| mhl::Entry { rel: &e.rel, size: e.size, mtime: e.mtime, c4 }).collect();
     let now = time::now_secs();
     mhl::write_initial(dir, &rec.folder, &mhl_entries, now, now, &util::hostname())?;
     Ok(())
@@ -888,7 +797,15 @@ pub fn write_cards(
 
 /// A queued 320p job for a mag and its clip list (schema: `encoder_job_clips`, one row per
 /// clip). The caller is inside a transaction.
-pub fn insert_proxy_job(db: &Db, mag_id: &str, folder: &str, profile: &str, requested_by: &str, now_iso: &str, clip_ids: &[String]) -> Result<()> {
+pub fn insert_proxy_job(
+    db: &Db,
+    mag_id: &str,
+    folder: &str,
+    profile: &str,
+    requested_by: &str,
+    now_iso: &str,
+    clip_ids: &[String],
+) -> Result<()> {
     let job_id = util::uuid_v4()?;
     db.execute(
         "INSERT INTO encoder_jobs(id, type, mag_id, profile_id, priority, status, clips_total, output_root,
@@ -985,11 +902,7 @@ pub fn commit_db(
         for c in clips {
             let f = &entries[c.file];
             let id = util::uuid_v4()?;
-            let name = Path::new(&f.rel)
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .into_owned();
+            let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
             db.execute(
                 "INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, duration_ms, fps, width, height,
                                    audio_streams, audio_channels, proxy_status, created_at, updated_at, seq)
@@ -1033,7 +946,10 @@ pub fn commit_db(
             insert_proxy_job(db, &rec.mag_uuid, &rec.folder, proxy_profile, &rec.ingested_by, now_iso, &clip_ids)?;
         }
         // Publish the folder, then commit. If the commit fails, take the folder back out.
-        crate::log::dbg("ingest", &format!("rename {} → {}", esc(&staging.display().to_string()), esc(&final_dir.display().to_string())));
+        crate::log::dbg(
+            "ingest",
+            &format!("rename {} → {}", esc(&staging.display().to_string()), esc(&final_dir.display().to_string())),
+        );
         std::fs::rename(staging, final_dir).ctx(format!(
             "cannot move {} into {}",
             staging.display(),
@@ -1085,13 +1001,11 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     let mut extra = requirement_lines(&req, &summary, &check);
     extra.push(match project.kind() {
         Kind::Real => format!("proxy       320p job queued with profile {}", proxy_profile.id),
-        Kind::Temp => "proxy       none: temp project, encoded once a producer assigns it to a real project".to_string(),
+        Kind::Temp => {
+            "proxy       none: temp project, encoded once a producer assigns it to a real project".to_string()
+        }
     });
-    extra.push(format!(
-        "destination {}/{}_<new uuid>/",
-        cfg.paths.mags.display(),
-        d.shoot_date.replace('-', "")
-    ));
+    extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, &a, &d, &project, &extra);
     confirm_mixed(&a, &d)?;
     if !a.yes && !util::confirm("Pull (verified copy) with these values?")? {
@@ -1124,16 +1038,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
         // Last point where a stop signal is honoured. From here the rename into mags/ and the
         // database commit run to the end; a signal arriving now is held off (PLAN.md Threat model).
         interrupt::check()?;
-        let queued = commit_db(
-            &db,
-            &rec,
-            &entries,
-            &probe.clips,
-            &proxy_profile.id,
-            &project,
-            &st.dir,
-            &final_dir,
-        )?;
+        let queued = commit_db(&db, &rec, &entries, &probe.clips, &proxy_profile.id, &project, &st.dir, &final_dir)?;
         Ok((folder, queued))
     })();
     if let Some(st) = staged {
@@ -1145,7 +1050,13 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
             log_to_project(&db, &log, &project, &folder[9..], folder, &check.line());
         }
         if !d.mixed.is_empty() {
-            log.warn("ingest", &format!("Mag {folder}: card held clips of several cameras ({}); ingested as one mag", d.mixed.join(", ")));
+            log.warn(
+                "ingest",
+                &format!(
+                    "Mag {folder}: card held clips of several cameras ({}); ingested as one mag",
+                    d.mixed.join(", ")
+                ),
+            );
         }
     }
     let media_count = probe.clips.len();
@@ -1190,18 +1101,9 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     }
 }
 
-
 pub fn log_failure(log: &Log, src: &Path, e: &Error) {
-    let context: Vec<String> =
-        e.0.lines()
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect();
-    log.error(
-        "ingest",
-        &format!("Ingest of {} failed; nothing committed", src.display()),
-        &context,
-    );
+    let context: Vec<String> = e.0.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    log.error("ingest", &format!("Ingest of {} failed; nothing committed", src.display()), &context);
 }
 
 /// One ingest's footprint in an `incoming/` folder: the staging folder, its rsync list and
@@ -1294,10 +1196,12 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
 
 fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
     if let Some(id) = cfg.setting("default_profile_320p") {
-        return encs
-            .iter()
-            .find(|e| e.id == id && e.kind == "320p")
-            .ok_or_else(|| Error(format!("default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}", cfg.paths.encoders.display())));
+        return encs.iter().find(|e| e.id == id && e.kind == "320p").ok_or_else(|| {
+            Error(format!(
+                "default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}",
+                cfg.paths.encoders.display()
+            ))
+        });
     }
     let list: Vec<&EncoderProfile> = encs.iter().filter(|e| e.kind == "320p").collect();
     match list.as_slice() {
@@ -1308,10 +1212,7 @@ fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<
         ))),
         many => Err(Error(format!(
             "several 320p encoder profiles ({}); set default_profile_320p in magvault.conf",
-            many.iter()
-                .map(|e| e.id.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
+            many.iter().map(|e| e.id.as_str()).collect::<Vec<_>>().join(", ")
         ))),
     }
 }
@@ -1327,27 +1228,17 @@ fn choose_camera<'a>(
     cams: &'a [CameraProfile],
     hints: &[crate::camera_meta::Hint],
 ) -> Result<&'a CameraProfile> {
-    let available = || {
-        cams.iter()
-            .map(|c| c.id.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
+    let available = || cams.iter().map(|c| c.id.as_str()).collect::<Vec<_>>().join(", ");
     if cams.is_empty() {
         crate::bail!("no valid camera profiles; ingest can only offer values from existing profiles (missing profile? admin only)");
     }
     match &a.camera {
-        Some(id) => cams.iter().find(|c| &c.id == id).ok_or_else(|| {
-            Error(format!(
-                "camera profile {id:?} not found (available: {})",
-                available()
-            ))
-        }),
+        Some(id) => cams
+            .iter()
+            .find(|c| &c.id == id)
+            .ok_or_else(|| Error(format!("camera profile {id:?} not found (available: {})", available()))),
         None => crate::discover::guess_camera(probe, cams, hints).map_err(|why| {
-            Error(format!(
-                "camera missing: {why}; pass --camera <profile id> (available: {})",
-                available()
-            ))
+            Error(format!("camera missing: {why}; pass --camera <profile id> (available: {})", available()))
         }),
     }
 }
@@ -1379,9 +1270,17 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
     }
     let name = project_name_arg(a)?;
     let rows: Vec<Known> = db
-        .query("SELECT id, name, status, kind FROM projects WHERE name = ?1 ORDER BY created_at", &[name.as_str().into()])?
+        .query(
+            "SELECT id, name, status, kind FROM projects WHERE name = ?1 ORDER BY created_at",
+            &[name.as_str().into()],
+        )?
         .into_iter()
-        .map(|r| Known { id: r[0].s(), name: r[1].s(), open: r[2].s() == "open", kind: Kind::parse(&r[3].s()).unwrap_or(Kind::Temp) })
+        .map(|r| Known {
+            id: r[0].s(),
+            name: r[1].s(),
+            open: r[2].s() == "open",
+            kind: Kind::parse(&r[3].s()).unwrap_or(Kind::Temp),
+        })
         .collect();
     let p = pick_project(&name, &rows)?;
     let current = project_requirements(db, &p)?;
@@ -1399,7 +1298,8 @@ pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> 
     }
 }
 
-pub const FPS_NEEDED: &str = "a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)";
+pub const FPS_NEEDED: &str =
+    "a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)";
 
 /// `--require-*` flags: they set a new temp project's requirements (FPS required). An
 /// existing project keeps its own; different flags are refused rather than ignored.
@@ -1421,13 +1321,10 @@ pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> 
 }
 
 pub fn project_name_arg(a: &Args) -> Result<String> {
-    let Some(name) = a
-        .project
-        .as_deref()
-        .map(str::trim)
-        .filter(|n| !n.is_empty())
-    else {
-        crate::bail!("choose a project: --project <name> (an open project, or a new temp project) or --project-id <uuid>");
+    let Some(name) = a.project.as_deref().map(str::trim).filter(|n| !n.is_empty()) else {
+        crate::bail!(
+            "choose a project: --project <name> (an open project, or a new temp project) or --project-id <uuid>"
+        );
     };
     check_card_field("project name", name)?;
     Ok(name.to_string())
@@ -1453,7 +1350,12 @@ pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
         match open.as_slice() {
             [] => continue,
             [one] => {
-                return Ok(ProjectChoice::Existing { id: one.id.clone(), name: one.name.clone(), status: "open".into(), kind })
+                return Ok(ProjectChoice::Existing {
+                    id: one.id.clone(),
+                    name: one.name.clone(),
+                    status: "open".into(),
+                    kind,
+                })
             }
             many => {
                 return Err(Error(format!(
@@ -1468,5 +1370,10 @@ pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
     if !rows.is_empty() {
         crate::bail!("project {name:?} exists but is closed; closed projects are hidden from ingest. Use another name or reopen it first.");
     }
-    Ok(ProjectChoice::New { id: util::uuid_v4()?, name: name.to_string(), req: Requirements::default(), notes: String::new() })
+    Ok(ProjectChoice::New {
+        id: util::uuid_v4()?,
+        name: name.to_string(),
+        req: Requirements::default(),
+        notes: String::new(),
+    })
 }

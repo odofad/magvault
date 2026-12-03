@@ -77,7 +77,9 @@ impl Request {
 
     pub fn render(&self) -> String {
         let mut s = format!("format: magvault-request/1\nrequest_id: {}\naction: {}\n", self.id, self.action);
-        for (k, v) in [("project", &self.project), ("target", &self.target), ("name", &self.name), ("notes", &self.notes)] {
+        for (k, v) in
+            [("project", &self.project), ("target", &self.target), ("name", &self.name), ("notes", &self.notes)]
+        {
             if !v.is_empty() {
                 s.push_str(&format!("{k}: {v}\n"));
             }
@@ -156,7 +158,12 @@ pub struct Outcome {
 }
 
 fn render_outcome(o: &Outcome) -> String {
-    format!("status: {}\nproject: {}\nmessage: {}\n", if o.ok { "ok" } else { "refused" }, o.project, o.message.replace('\n', " "))
+    format!(
+        "status: {}\nproject: {}\nmessage: {}\n",
+        if o.ok { "ok" } else { "refused" },
+        o.project,
+        o.message.replace('\n', " ")
+    )
 }
 
 fn parse_outcome(text: &str) -> Outcome {
@@ -186,9 +193,12 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
         crate::bail!("the producer spool {} does not exist; start serve once as the magvault user", dir.display());
     }
     let tmp = dir.join(format!("{}.tmp", req.id));
-    std::fs::write(&tmp, req.render()).map_err(|e| Error(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display())))?;
+    std::fs::write(&tmp, req.render()).map_err(|e| {
+        Error(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display()))
+    })?;
     let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o660));
-    std::fs::rename(&tmp, dir.join(format!("{}.req", req.id))).map_err(|e| Error(format!("cannot queue the request: {e}")))?;
+    std::fs::rename(&tmp, dir.join(format!("{}.req", req.id)))
+        .map_err(|e| Error(format!("cannot queue the request: {e}")))?;
     Ok(())
 }
 
@@ -205,7 +215,10 @@ pub fn wait(cfg: &Config, id: &str, timeout: Duration) -> Result<Outcome> {
             return Ok(o);
         }
         if std::time::Instant::now() > end {
-            crate::bail!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", timeout.as_secs());
+            crate::bail!(
+                "no answer from serve within {} s; the request stays queued and is applied when serve gets to it",
+                timeout.as_secs()
+            );
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -260,7 +273,9 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let outcome = match Request::parse(&text) {
             Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
-            Ok(r) if r.id != stem => Outcome { ok: false, message: "request_id does not match the file name".into(), project: String::new() },
+            Ok(r) if r.id != stem => {
+                Outcome { ok: false, message: "request_id does not match the file name".into(), project: String::new() }
+            }
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
             Ok(r) if crate::encoder::ACTIONS.contains(&r.action.as_str()) && Some(owner) != own_uid() => {
@@ -271,12 +286,14 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
-                    let module = if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    let module =
+                        if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
                     log.info(module, &format!("{} by {by}: {message}", r.action));
                     Outcome { ok: true, message, project }
                 }
                 Err(e) => {
-                    let module = if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
+                    let module =
+                        if crate::encoder::ACTIONS.contains(&r.action.as_str()) { "encoder" } else { "project" };
                     log.warn(module, &format!("{} by {by} refused: {}", r.action, e.0));
                     Outcome { ok: false, message: e.0, project: r.project.clone() }
                 }
@@ -411,8 +428,15 @@ fn add_log(db: &Db, project: &str, level: &str, msg: &str, now: &str) -> Result<
 
 /// Refuse a real-project name that an open real project already uses (any letter case).
 fn real_name_free(db: &Db, name: &str, except: &str) -> Result<()> {
-    if let Some(p) = list(db)?.into_iter().find(|p| p.open && p.kind == Kind::Real && p.id != except && p.name.to_lowercase() == name.to_lowercase()) {
-        crate::bail!("an open real project is already named {:?} ({}); pick another name, or merge into it", p.name, p.id);
+    if let Some(p) = list(db)?
+        .into_iter()
+        .find(|p| p.open && p.kind == Kind::Real && p.id != except && p.name.to_lowercase() == name.to_lowercase())
+    {
+        crate::bail!(
+            "an open real project is already named {:?} ({}); pick another name, or merge into it",
+            p.name,
+            p.id
+        );
     }
     Ok(())
 }
@@ -456,7 +480,10 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
     let mut n = 0;
     let mut profile: Option<String> = None;
     for (id, folder) in mags {
-        let has = db.query_one("SELECT COUNT(*) FROM encoder_jobs WHERE mag_id = ?1 AND type = '320p'", &[id.as_str().into()])?;
+        let has = db.query_one(
+            "SELECT COUNT(*) FROM encoder_jobs WHERE mag_id = ?1 AND type = '320p'",
+            &[id.as_str().into()],
+        )?;
         if has.and_then(|r| r[0].int()).unwrap_or(0) > 0 {
             continue;
         }
@@ -471,7 +498,10 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
         if profile.is_none() {
             profile = Some(crate::ingest::proxy_profile_id(cfg)?);
         }
-        db.execute("UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE mag_id = ?1", &[id.as_str().into(), now.into()])?;
+        db.execute(
+            "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE mag_id = ?1",
+            &[id.as_str().into(), now.into()],
+        )?;
         crate::ingest::insert_proxy_job(db, id, folder, profile.as_deref().unwrap_or_default(), by, now, &clips)?;
         n += 1;
     }
@@ -513,7 +543,10 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
             .and_then(|rec| rec.ok_or_else(|| Error("not in the database".into())))
             .and_then(|rec| crate::reconcile::rewrite_from_db(&cfg.paths.mags.join(folder), &rec));
         if let Err(e) = r {
-            log.warn("project", &format!("magcard of {folder} not rewritten ({}); run `magvault reconcile {folder}`", e.0));
+            log.warn(
+                "project",
+                &format!("magcard of {folder} not rewritten ({}); run `magvault reconcile {folder}`", e.0),
+            );
         }
     }
 }
@@ -576,10 +609,16 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             }
             let target = open_project(db, &r.target)?;
             if target.kind != Kind::Real {
-                crate::bail!("{} is not a real project; merge into an open real project (approve a temp to make it real)", target.label());
+                crate::bail!(
+                    "{} is not a real project; merge into an open real project (approve a temp to make it real)",
+                    target.label()
+                );
             }
             let mags = mags_of(db, &t.id)?;
-            db.execute("UPDATE mags SET project_id = ?2, updated_at = ?3 WHERE project_id = ?1", &[t.id.as_str().into(), target.id.as_str().into(), now.into()])?;
+            db.execute(
+                "UPDATE mags SET project_id = ?2, updated_at = ?3 WHERE project_id = ?1",
+                &[t.id.as_str().into(), target.id.as_str().into(), now.into()],
+            )?;
             let jobs = queue_jobs(cfg, db, &mags, by, now)?;
             let warned = recheck(db, log, &target, &mags, now)?;
             db.execute(
@@ -587,10 +626,30 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 &[t.id.as_str().into(), now.into(), by.into()],
             )?;
             let n = mags.len();
-            add_log(db, &t.id, "INFO", &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
-            add_log(db, &target.id, "INFO", &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id), now)?;
-            let warn = if warned > 0 { format!("; {warned} mag(s) do not meet its requirements (project log)") } else { String::new() };
-            Ok((format!("{} merged into {}: {n} mag(s), {jobs} 320p job(s) queued{warn}", t.label(), target.name), target.id, mags))
+            add_log(
+                db,
+                &t.id,
+                "INFO",
+                &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id),
+                now,
+            )?;
+            add_log(
+                db,
+                &target.id,
+                "INFO",
+                &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id),
+                now,
+            )?;
+            let warn = if warned > 0 {
+                format!("; {warned} mag(s) do not meet its requirements (project log)")
+            } else {
+                String::new()
+            };
+            Ok((
+                format!("{} merged into {}: {n} mag(s), {jobs} 320p job(s) queued{warn}", t.label(), target.name),
+                target.id,
+                mags,
+            ))
         }
         "approve" => {
             let t = open_project(db, &r.project)?;
@@ -598,7 +657,10 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 crate::bail!("{} is already a real project", t.label());
             }
             if t.requirements.fps.is_none() {
-                crate::bail!("{} has no frame rate; set its requirements first (a real project needs a frame rate)", t.label());
+                crate::bail!(
+                    "{} has no frame rate; set its requirements first (a real project needs a frame rate)",
+                    t.label()
+                );
             }
             let name = if r.name.trim().is_empty() { t.name.clone() } else { check_name(&r.name)? };
             real_name_free(db, &name, &t.id)?;
@@ -609,8 +671,25 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             let mags = mags_of(db, &t.id)?;
             let jobs = queue_jobs(cfg, db, &mags, by, now)?;
             let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
-            add_log(db, &t.id, "INFO", &format!("Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued", mags.len()), now)?;
-            Ok((format!("{} approved as real project {name}{renamed}: {} mag(s), {jobs} 320p job(s) queued", t.label(), mags.len()), t.id, mags))
+            add_log(
+                db,
+                &t.id,
+                "INFO",
+                &format!(
+                    "Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
+                    mags.len()
+                ),
+                now,
+            )?;
+            Ok((
+                format!(
+                    "{} approved as real project {name}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
+                    t.label(),
+                    mags.len()
+                ),
+                t.id,
+                mags,
+            ))
         }
         "rename" => {
             let p = open_project(db, &r.project)?;
@@ -619,7 +698,10 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 crate::bail!("{} already has that name", p.label());
             }
             real_name_free(db, &name, &p.id)?;
-            db.execute("UPDATE projects SET name = ?2, updated_at = ?3 WHERE id = ?1", &[p.id.as_str().into(), name.as_str().into(), now.into()])?;
+            db.execute(
+                "UPDATE projects SET name = ?2, updated_at = ?3 WHERE id = ?1",
+                &[p.id.as_str().into(), name.as_str().into(), now.into()],
+            )?;
             add_log(db, &p.id, "INFO", &format!("Renamed from {} to {name} by {by}", p.name), now)?;
             let mags = mags_of(db, &p.id)?;
             Ok((format!("{} renamed to {name}{}", p.label(), p.kind.suffix()), p.id, mags))
@@ -630,7 +712,10 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             if req == p.requirements {
                 crate::bail!("{} already requires {}", p.label(), req.display());
             }
-            db.execute("UPDATE projects SET requirements = ?2, updated_at = ?3 WHERE id = ?1", &[p.id.as_str().into(), req.render().into(), now.into()])?;
+            db.execute(
+                "UPDATE projects SET requirements = ?2, updated_at = ?3 WHERE id = ?1",
+                &[p.id.as_str().into(), req.render().into(), now.into()],
+            )?;
             add_log(
                 db,
                 &p.id,
@@ -643,9 +728,16 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
         "close" => {
             let p = open_project(db, &r.project)?;
             if p.kind == Kind::Temp && p.mags > 0 {
-                crate::bail!("{} holds {} mag(s); a temp with mags is merged or approved, not closed", p.label(), p.mags);
+                crate::bail!(
+                    "{} holds {} mag(s); a temp with mags is merged or approved, not closed",
+                    p.label(),
+                    p.mags
+                );
             }
-            db.execute("UPDATE projects SET status = 'closed', updated_at = ?2 WHERE id = ?1", &[p.id.as_str().into(), now.into()])?;
+            db.execute(
+                "UPDATE projects SET status = 'closed', updated_at = ?2 WHERE id = ?1",
+                &[p.id.as_str().into(), now.into()],
+            )?;
             add_log(db, &p.id, "INFO", &format!("Closed by {by}"), now)?;
             Ok((format!("{} closed (hidden from ingest)", p.label()), p.id, Vec::new()))
         }
@@ -660,7 +752,10 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             if p.kind == Kind::Real {
                 real_name_free(db, &p.name, &p.id)?;
             }
-            db.execute("UPDATE projects SET status = 'open', updated_at = ?2 WHERE id = ?1", &[p.id.as_str().into(), now.into()])?;
+            db.execute(
+                "UPDATE projects SET status = 'open', updated_at = ?2 WHERE id = ?1",
+                &[p.id.as_str().into(), now.into()],
+            )?;
             add_log(db, &p.id, "INFO", &format!("Reopened by {by}"), now)?;
             Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
         }
@@ -711,7 +806,8 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
             continue;
         }
         let Ok(rd) = std::fs::read_dir(c.path().join(JOBCARD_DIR)) else { continue };
-        let mut reqs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect();
+        let mut reqs: Vec<PathBuf> =
+            rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect();
         reqs.sort();
         for path in reqs {
             let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -719,11 +815,21 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
             let by = format!("client key {label}");
             let outcome = match Request::parse(&text) {
                 Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
-                Ok(r) if r.id != stem => Outcome { ok: false, message: "request_id does not match the file name".into(), project: String::new() },
-                Ok(r) if r.action != "requirements" => Outcome { ok: false, message: "the Job card only changes requirements".into(), project: r.project },
+                Ok(r) if r.id != stem => Outcome {
+                    ok: false,
+                    message: "request_id does not match the file name".into(),
+                    project: String::new(),
+                },
+                Ok(r) if r.action != "requirements" => {
+                    Outcome { ok: false, message: "the Job card only changes requirements".into(), project: r.project }
+                }
                 Ok(r) if !producers.contains(&label) => {
                     log.warn("project", &format!("Job card by {by} refused: not a producer key"));
-                    Outcome { ok: false, message: format!("the key {label} is not a producer key; the Job card is read-only for it"), project: r.project }
+                    Outcome {
+                        ok: false,
+                        message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
+                        project: r.project,
+                    }
                 }
                 Ok(r) => match apply(cfg, db, log, &r, &by) {
                     Ok((message, project)) => {
@@ -752,7 +858,14 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
 }
 
 /// Gate side: queue a Job card request for this client and wait for serve's answer.
-pub fn gate_jobcard(spool_mine: &Path, results: &Path, client: &str, project: &str, req: Requirements, timeout: Duration) -> Result<Outcome> {
+pub fn gate_jobcard(
+    spool_mine: &Path,
+    results: &Path,
+    client: &str,
+    project: &str,
+    req: Requirements,
+    timeout: Duration,
+) -> Result<Outcome> {
     let mut r = Request::new("requirements")?;
     r.project = project.into();
     r.requirements = Some(req);
@@ -760,7 +873,8 @@ pub fn gate_jobcard(spool_mine: &Path, results: &Path, client: &str, project: &s
     std::fs::create_dir_all(&dir).map_err(|e| Error(format!("cannot create {}: {e}", dir.display())))?;
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error(format!("cannot write the request: {e}")))?;
-    std::fs::rename(&tmp, dir.join(format!("{}.req", r.id))).map_err(|e| Error(format!("cannot queue the request: {e}")))?;
+    std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
+        .map_err(|e| Error(format!("cannot queue the request: {e}")))?;
     let out = results.join(client).join(format!("jobcard-{}.result", r.id));
     let end = std::time::Instant::now() + timeout;
     loop {
@@ -781,7 +895,8 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
         "SELECT m.id, p.id, p.name, p.kind FROM mags m JOIN projects p ON p.id = m.project_id ORDER BY m.folder",
         &[],
     )?;
-    let text: String = rows.iter().map(|r| format!("{} | {} | {} | {}\n", r[0].s(), r[1].s(), r[2].s(), r[3].s())).collect();
+    let text: String =
+        rows.iter().map(|r| format!("{} | {} | {} | {}\n", r[0].s(), r[1].s(), r[2].s(), r[3].s())).collect();
     let path = results.join("assignments.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         atomic_write(&path, text.as_bytes())?;
@@ -832,7 +947,8 @@ mod tests {
         assert_eq!(merged_into(&db, t).unwrap(), None);
         add_log(&db, t, "INFO", "Temp project created with mag x (by a@b)", "2026-12-02T10:00:00Z").unwrap();
         assert_eq!(merged_into(&db, t).unwrap(), None);
-        add_log(&db, t, "INFO", &format!("Merged into Night [B] [{r}] by wium: 2 mag(s)"), "2026-12-02T12:00:00Z").unwrap();
+        add_log(&db, t, "INFO", &format!("Merged into Night [B] [{r}] by wium: 2 mag(s)"), "2026-12-02T12:00:00Z")
+            .unwrap();
         assert_eq!(merged_into(&db, t).unwrap().as_deref(), Some(r), "a name with brackets");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);

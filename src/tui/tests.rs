@@ -5,10 +5,10 @@
 use super::app::{Action, App, Pane, Popup, Screen};
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use super::view;
+use crate::cardinfo::Requirements;
 use crate::client_ingest::Via;
 use crate::discover::{Card, Volume};
 use crate::fieldset::{Candidate, Disk, FieldSet, MagEntry, MagState, SetStatus};
-use crate::cardinfo::Requirements;
 use crate::ingest::Kind;
 use crate::profiles::parse_camera;
 use crate::temps::{Known, Lock, Temp};
@@ -61,7 +61,11 @@ fn camera() -> crate::profiles::CameraProfile {
 
 fn card(name: &str) -> Card {
     Card {
-        volume: Volume { mount: PathBuf::from(format!("/media/op/{name}")), device: "/dev/sdd1".into(), fstype: "exfat".into() },
+        volume: Volume {
+            mount: PathBuf::from(format!("/media/op/{name}")),
+            device: "/dev/sdd1".into(),
+            fstype: "exfat".into(),
+        },
         layout: "Sony XAVC (PRIVATE/M4ROOT)".into(),
         camera: Some(("sony-a7siii".into(), "Sony A7S III".into())),
         model_hint: None,
@@ -109,7 +113,14 @@ const TEMP_ID: &str = "cce28b9f-0000-4000-8000-00000000000f";
 
 /// What the TUI's main loop does with `SaveTemp`: the store creates it with this id.
 fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
-    Temp { id: TEMP_ID.into(), name: name.into(), req, created_at: "2026-12-02T10:00:00Z".into(), mags: Vec::new(), notes: notes.into() }
+    Temp {
+        id: TEMP_ID.into(),
+        name: name.into(),
+        req,
+        created_at: "2026-12-02T10:00:00Z".into(),
+        mags: Vec::new(),
+        notes: notes.into(),
+    }
 }
 
 fn snapshot() -> Snapshot {
@@ -140,11 +151,28 @@ fn summary() -> crate::cardinfo::Summary {
         let (_, _, _, lh, lm, _) = crate::time::local(utc);
         utc - ((lh as i64 * 60 + lm as i64) - (h * 60 + m)) * 60
     };
-    let info = || MediaInfo { fps: Some("25/1".into()), width: Some(3840), height: Some(2160), codec: Some("h264".into()), profile: Some("High".into()), ..Default::default() };
-    let f = |rel: &str, t: i64, clip: usize| ProbedFile { rel: rel.into(), abs: PathBuf::new(), size: 25_001_000, mtime: t, role: Role::Media, clip: Some(clip) };
+    let info = || MediaInfo {
+        fps: Some("25/1".into()),
+        width: Some(3840),
+        height: Some(2160),
+        codec: Some("h264".into()),
+        profile: Some("High".into()),
+        ..Default::default()
+    };
+    let f = |rel: &str, t: i64, clip: usize| ProbedFile {
+        rel: rel.into(),
+        abs: PathBuf::new(),
+        size: 25_001_000,
+        mtime: t,
+        role: Role::Media,
+        clip: Some(clip),
+    };
     let p = Probe {
         root: PathBuf::new(),
-        files: vec![f("PRIVATE/M4ROOT/CLIP/C0001.MP4", local(11, 30), 0), f("PRIVATE/M4ROOT/CLIP/C0002.MP4", local(15, 43), 1)],
+        files: vec![
+            f("PRIVATE/M4ROOT/CLIP/C0001.MP4", local(11, 30), 0),
+            f("PRIVATE/M4ROOT/CLIP/C0002.MP4", local(15, 43), 1),
+        ],
         clips: vec![Clip { file: 0, info: info() }, Clip { file: 1, info: info() }],
         total_bytes: 50_002_000,
     };
@@ -191,14 +219,42 @@ fn to_targets_row(app: &mut App, row: usize) {
 fn dashboard_then_ingest_and_back() {
     let mut app = App::new(snapshot(), Vec::new());
     let s = screen(&app, 150, 42, "dashboard");
-    for want in ["MAGVAULT  ·  Dashboard", "1 Modules", "[i] Ingest", "[h] Server dashboard", "[s] Settings", "2 Server", "● server ready", "3 Local media", "4 Recent activity", "Next", "1 card(s) detected. Press i to ingest.", "q quit", "F1 help"] {
+    for want in [
+        "MAGVAULT  ·  Dashboard",
+        "1 Modules",
+        "[i] Ingest",
+        "[h] Server dashboard",
+        "[s] Settings",
+        "2 Server",
+        "● server ready",
+        "3 Local media",
+        "4 Recent activity",
+        "Next",
+        "1 card(s) detected. Press i to ingest.",
+        "q quit",
+        "F1 help",
+    ] {
         assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
     }
     let acts = press(&mut app, &[ch('i')]);
     assert!(matches!(acts.as_slice(), [Action::Refresh]));
     assert_eq!(app.screen, Screen::Ingest);
     let s = screen(&app, 150, 42, "ingest-empty");
-    for want in ["1 Detected", "2 Card", "System time", "3 Project", "4 Details", "5 Targets", "[ p  PULL ]", "Sony A7S III", "A7SIII_128", "Next: Pick a card", "←→ pane", "F1 help", "Esc dashboard"] {
+    for want in [
+        "1 Detected",
+        "2 Card",
+        "System time",
+        "3 Project",
+        "4 Details",
+        "5 Targets",
+        "[ p  PULL ]",
+        "Sony A7S III",
+        "A7SIII_128",
+        "Next: Pick a card",
+        "←→ pane",
+        "F1 help",
+        "Esc dashboard",
+    ] {
         assert!(s.contains(want), "ingest misses {want:?}\n{s}");
     }
     // q does not quit outside the dashboard; Esc returns; q quits there.
@@ -219,7 +275,15 @@ fn one_card_selected_then_pull_uses_the_cli_arguments() {
     let mut app = in_ingest_with_card();
     let s = screen(&app, 150, 42, "ingest-card");
     assert!(s.contains("· selected"), "{s}");
-    for want in ["Shoot date   30/04/2011  11:30 – 15:43", "Clips        2", "Total size   50.0 MB", "Frame rate   25 fps", "Resolution   4K", "GOP          long-GOP", "Dump status  ● not dumped"] {
+    for want in [
+        "Shoot date   30/04/2011  11:30 – 15:43",
+        "Clips        2",
+        "Total size   50.0 MB",
+        "Frame rate   25 fps",
+        "Resolution   4K",
+        "GOP          long-GOP",
+        "Dump status  ● not dumped",
+    ] {
         assert!(s.contains(want), "card summary misses {want:?}\n{s}");
     }
     assert!(!s.contains("C0001.MP4"), "no file list\n{s}");
@@ -232,7 +296,11 @@ fn one_card_selected_then_pull_uses_the_cli_arguments() {
     press(&mut app, &[key(KeyCode::Esc)]);
     // Project pane (→ →): Enter opens the dropdown, Enter picks the open project.
     press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter)]);
-    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new temp project…"), "{:?}", app.popup);
+    assert!(
+        matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new temp project…"),
+        "{:?}",
+        app.popup
+    );
     press(&mut app, &[key(KeyCode::Enter)]);
     assert!(app.missing().is_empty(), "{:?}", app.missing());
     let s = screen(&app, 120, 36, "ingest-ready");
@@ -254,7 +322,8 @@ fn targets_map_to_ingest_routes_and_warn_without_backup() {
     s.sets = vec![set("TESTSET1", None)];
     let mut app = App::new(s, Vec::new());
     press(&mut app, &[ch('i')]);
-    assert!(screen(&app, 150, 42, "targets").contains("[!] No field backup selected: keep the card until the server confirms."));
+    assert!(screen(&app, 150, 42, "targets")
+        .contains("[!] No field backup selected: keep the card until the server confirms."));
     to_targets_row(&mut app, 2); // the set row
     press(&mut app, &[key(KeyCode::Enter)]);
     assert_eq!(app.use_set.as_deref(), Some("TESTSET1"));
@@ -278,7 +347,14 @@ fn prepare_popup_opens_and_esc_returns_to_ingest() {
     to_targets_row(&mut app, 2); // first not-valid drive (NEW_64)
     press(&mut app, &[ch('o')]);
     let s = screen(&app, 150, 42, "prepare-master");
-    for want in ["Prepare USB drive · step 1 of 2 · master", "Mount the smaller drive first and prepare it as master.", "ST500LM021 · 64.0 GB · NEW_64", "ST500LM021 · 128.0 GB · NEW_128", "this drive has an existing ZFS signature", "Esc  Cancel · nothing is written until sudo is accepted"] {
+    for want in [
+        "Prepare USB drive · step 1 of 2 · master",
+        "Mount the smaller drive first and prepare it as master.",
+        "ST500LM021 · 64.0 GB · NEW_64",
+        "ST500LM021 · 128.0 GB · NEW_128",
+        "this drive has an existing ZFS signature",
+        "Esc  Cancel · nothing is written until sudo is accepted",
+    ] {
         assert!(s.contains(want), "prepare popup misses {want:?}\n{s}");
     }
     assert!(!s.contains("/dev/sd"), "device nodes only with d\n{s}");
@@ -288,7 +364,10 @@ fn prepare_popup_opens_and_esc_returns_to_ingest() {
     press(&mut app, &[ch('d')]);
     // Esc closes the popup and stays on Ingest; the runtime only logs it.
     let acts = press(&mut app, &[key(KeyCode::Esc)]);
-    assert!(matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare cancelled; nothing written"), "{acts:?}");
+    assert!(
+        matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare cancelled; nothing written"),
+        "{acts:?}"
+    );
     assert!(app.popup.is_none());
     assert_eq!(app.screen, Screen::Ingest);
 
@@ -330,7 +409,10 @@ fn prepare_refuses_signature_disk_and_smaller_slave() {
     press(&mut app, &[ch('o'), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down)]);
     let s = screen(&app, 150, 42, "prepare-zfs");
     assert!(s.contains("has an existing ZFS signature; wipe it first (wipefs), then Prepare"), "{s}");
-    assert!(press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(), "a refused disk is never prepared");
+    assert!(
+        press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(),
+        "a refused disk is never prepared"
+    );
 
     // The runtime prepared the master on /dev/sdb (64 GB): the popup moves to the slave step.
     let mut s = snapshot();
@@ -384,11 +466,15 @@ fn clean_not_offered_while_pending_offered_when_synced() {
     assert!(!shown.contains("c Clean ]"), "{shown}");
     to_targets_row(&mut app, 2);
     assert!(press(&mut app, &[ch('c')]).is_empty());
-    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("pending server sync; Clean is only offered when every mag is synced")));
+    assert!(
+        matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("pending server sync; Clean is only offered when every mag is synced"))
+    );
     press(&mut app, &[key(KeyCode::Esc)]);
     // Prepare is blocked on the set too.
     press(&mut app, &[ch('o')]);
-    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare is blocked until every mag is synced")));
+    assert!(
+        matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare is blocked until every mag is synced"))
+    );
     press(&mut app, &[key(KeyCode::Esc)]);
 
     // After sync: Clean is offered, opens the popup, Esc cancels, Enter asks the runtime.
@@ -415,7 +501,9 @@ fn details_pickers_offer_profile_values_only_and_new_project() {
         press(&mut app, &[key(KeyCode::Tab)]);
     }
     press(&mut app, &[key(KeyCode::Down), key(KeyCode::Enter)]); // Format
-    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items == &vec!["XAVC S".to_string(), "ProRes RAW".to_string()]));
+    assert!(
+        matches!(&app.popup, Some(Popup::Picker { items, .. }) if items == &vec!["XAVC S".to_string(), "ProRes RAW".to_string()])
+    );
     press(&mut app, &[key(KeyCode::Down), key(KeyCode::Enter)]);
     assert_eq!(app.details.format, "ProRes RAW");
     // Shoot day typed: passed as --shoot-date.
@@ -434,14 +522,20 @@ fn details_pickers_offer_profile_values_only_and_new_project() {
         press(&mut app, &[ch(c)]);
     }
     assert!(press(&mut app, &[key(KeyCode::Enter)]).is_empty(), "no frame rate: not saved");
-    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("frame rate"))));
+    assert!(
+        matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("frame rate")))
+    );
     let acts = press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Enter)]);
     let [Action::SaveTemp { id: None, name, req, notes }] = acts.as_slice() else { panic!("{acts:?}") };
     assert_eq!((name.as_str(), req.render().as_str(), notes.as_str()), ("Night", "fps=24", ""));
     app.temp_saved(Ok(saved("Night", *req, "")), false);
     let acts = press(&mut app, &[ch('p')]);
     let [Action::Pull(a)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!((a.base.project.as_deref(), a.base.project_id.as_deref()), (None, Some(TEMP_ID)), "every project has a UUID");
+    assert_eq!(
+        (a.base.project.as_deref(), a.base.project_id.as_deref()),
+        (None, Some(TEMP_ID)),
+        "every project has a UUID"
+    );
     assert!(a.base.requirements.is_none());
     assert_eq!(a.base.shoot_date.as_deref(), Some("2026-11-20"));
     assert_eq!(a.base.format.as_deref(), Some("ProRes RAW"));
@@ -464,7 +558,13 @@ fn running_step_shows_progress_and_ctrl_c_cancels() {
     });
     app.job_msg(Msg::Progress { label: "copying".into(), done: 25_000_000, total: 50_000_000 });
     let s = screen(&app, 150, 42, "job-progress");
-    for want in ["Pull A7SIII_128", " copying", "25.0 MB / 50.0 MB  (50 %)", "copying with rsync → mag 2026-11-26", "Ctrl-C cancels"] {
+    for want in [
+        "Pull A7SIII_128",
+        " copying",
+        "25.0 MB / 50.0 MB  (50 %)",
+        "copying with rsync → mag 2026-11-26",
+        "Ctrl-C cancels",
+    ] {
         assert!(s.contains(want), "job popup misses {want:?}\n{s}");
     }
     assert!(!s.contains("/home/op") && !s.contains("aaaaaaaa-bbbb"), "paths and UUIDs only with d\n{s}");
@@ -488,7 +588,11 @@ fn committer_down_is_never_shown_as_reachable() {
     s.staging_pending = vec![F1.into()];
     let mut app = App::new(s, Vec::new());
     let d = screen(&app, 150, 42, "dashboard-committer-down");
-    for want in ["◐ server up, committer down", "1 mag(s) wait for the server. Its committer is down", "The server answers but does not commit"] {
+    for want in [
+        "◐ server up, committer down",
+        "1 mag(s) wait for the server. Its committer is down",
+        "The server answers but does not commit",
+    ] {
         assert!(d.contains(want), "dashboard misses {want:?}\n{d}");
     }
     assert!(!d.contains("reachable") && !d.contains("● server ready"), "{d}");
@@ -534,21 +638,30 @@ fn arrows_move_panes_and_f1_helps_on_every_screen() {
     assert_eq!(app.pane, Pane::Targets);
     press(&mut app, &[key(KeyCode::F(1))]);
     let s = screen(&app, 150, 42, "help-ingest");
-    assert!(s.contains("Help · Ingest") && s.contains("red not dumped") && s.contains("While pulling: x aborts"), "{s}");
+    assert!(
+        s.contains("Help · Ingest") && s.contains("red not dumped") && s.contains("While pulling: x aborts"),
+        "{s}"
+    );
 }
 
 #[test]
 fn requirements_warning_is_shown_and_new_project_carries_them() {
     // Existing project requires HD; the card is 4K: warning, not a stop.
     let mut s = snapshot();
-    s.requirements.insert("cce28b9f-0000-4000-8000-000000000001".into(), crate::cardinfo::Requirements::parse("fps=25 res=HD"));
+    s.requirements
+        .insert("cce28b9f-0000-4000-8000-000000000001".into(), crate::cardinfo::Requirements::parse("fps=25 res=HD"));
     let mut app = App::new(s, Vec::new());
     press(&mut app, &[ch('i'), key(KeyCode::Enter)]);
     let path = PathBuf::from("/media/op/A7SIII_128");
     app.set_preview(path.clone(), Ok(preview(&path)));
     press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter), key(KeyCode::Enter)]);
     let sc = screen(&app, 150, 42, "requirements-warning");
-    for want in ["Requires   25 fps · HD", "Camera footage does not meet project", "Not a hard stop. Logged to the project.", "Resolution   4K  (project requires HD)"] {
+    for want in [
+        "Requires   25 fps · HD",
+        "Camera footage does not meet project",
+        "Not a hard stop. Logged to the project.",
+        "Resolution   4K  (project requires HD)",
+    ] {
         assert!(sc.contains(want), "misses {want:?}\n{sc}");
     }
     assert!(sc.contains("Frame rate   25 fps") && !sc.contains("project requires 25 fps"), "{sc}");
@@ -560,13 +673,23 @@ fn requirements_warning_is_shown_and_new_project_carries_them() {
     for c in "Night".chars() {
         press(&mut app, &[ch(c)]);
     }
-    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Down), key(KeyCode::Left)]);
+    press(
+        &mut app,
+        &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Down), key(KeyCode::Left)],
+    );
     press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down)]);
     for c in "B unit".chars() {
         press(&mut app, &[ch(c)]);
     }
     let sc = screen(&app, 150, 42, "temp-project-form");
-    for want in ["New temp project (T): not encoded until a producer assigns it", "Name        Night", "Frame rate  ◀ 25 fps ▶", "Resolution  ◀ SD ▶", "GOP         ◀ none ▶", "Notes       B unit"] {
+    for want in [
+        "New temp project (T): not encoded until a producer assigns it",
+        "Name        Night",
+        "Frame rate  ◀ 25 fps ▶",
+        "Resolution  ◀ SD ▶",
+        "GOP         ◀ none ▶",
+        "Notes       B unit",
+    ] {
         assert!(sc.contains(want), "form misses {want:?}\n{sc}");
     }
     let acts = press(&mut app, &[key(KeyCode::Enter)]);
@@ -602,7 +725,8 @@ fn dump_colours_staging_bar_and_clock() {
     use crate::staging::DumpStatus;
     let mut s = snapshot();
     s.cards = vec![card("A7SIII_128"), card("RED_256"), card("GENERIC_64")];
-    s.dump = vec![DumpStatus::Safe { copies: 2 }, DumpStatus::Dumped { copies: 1, server: false }, DumpStatus::NotDumped];
+    s.dump =
+        vec![DumpStatus::Safe { copies: 2 }, DumpStatus::Dumped { copies: 1, server: false }, DumpStatus::NotDumped];
     s.staging_usage = (122_000_000_000, 258_000_000_000);
     s.staging_synced = vec![F1.into()];
     let mut app = App::new(s, Vec::new());
@@ -634,7 +758,9 @@ fn dump_colours_staging_bar_and_clock() {
     app.use_set = Some("X".into()); // a set target: no warning, the full rule
     app.snap.sets = vec![set("X", None)];
     app.snap.drives.truncate(1);
-    assert!(screen(&app, 150, 42, "autoclean-note").contains("Staging auto-cleans once two backups exist. Can be disabled. Never cleaned if it is the only copy."));
+    assert!(screen(&app, 150, 42, "autoclean-note").contains(
+        "Staging auto-cleans once two backups exist. Can be disabled. Never cleaned if it is the only copy."
+    ));
     assert!(screen(&app, 150, 42, "log-visible").contains("┌ Log"), "the Log fits at 150x42 with four targets");
 }
 
@@ -645,7 +771,17 @@ fn inline_pull_locks_inputs_and_x_aborts() {
     app.start_pull("Pull A7SIII_128");
     app.job_msg(Msg::Progress { label: "copying".into(), done: 18_200_000, total: 42_700_000 });
     let s = screen(&app, 150, 42, "pull-inline");
-    for want in ["Ingesting", "x ABORT", "18.2 MB / 42.7 MB  (43%)", "✓ hash", "● copy", "○ verify", "Inputs locked until verified", "x abort ingest", "2 Card"] {
+    for want in [
+        "Ingesting",
+        "x ABORT",
+        "18.2 MB / 42.7 MB  (43%)",
+        "✓ hash",
+        "● copy",
+        "○ verify",
+        "Inputs locked until verified",
+        "x abort ingest",
+        "2 Card",
+    ] {
         assert!(s.contains(want), "misses {want:?}\n{s}");
     }
     assert!(press(&mut app, &[ch('p'), key(KeyCode::Esc), key(KeyCode::Right)]).is_empty());
@@ -681,7 +817,11 @@ fn already_dumped_card_asks_before_pull_and_matches_are_yellow() {
     app.popup = None;
     t.draw(|f| view::draw(f, &app)).unwrap();
     let buf = t.backend().buffer();
-    let dot = (0..42).flat_map(|y| (0..34).map(move |x| (x, y))).map(|p| buf.cell(p).unwrap()).find(|c| c.symbol() == "●").unwrap();
+    let dot = (0..42)
+        .flat_map(|y| (0..34).map(move |x| (x, y)))
+        .map(|p| buf.cell(p).unwrap())
+        .find(|c| c.symbol() == "●")
+        .unwrap();
     assert_eq!(dot.fg, ratatui::style::Color::Yellow, "never green on a match from another volume");
 }
 
@@ -706,7 +846,11 @@ fn temp_project_names_edit_delete_and_locks() {
         press(&mut app, &[ch(c)]);
     }
     press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Enter)]);
-    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("already used by CardTestFix"))), "{:?}", app.popup);
+    assert!(
+        matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("already used by CardTestFix"))),
+        "{:?}",
+        app.popup
+    );
     assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
     assert!(app.popup.is_none() && app.project.is_none());
     // A real project cannot be edited or deleted on the client.
@@ -715,7 +859,11 @@ fn temp_project_names_edit_delete_and_locks() {
     }
     press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]);
     press(&mut app, &[ch('e')]);
-    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("Project manager")), "{:?}", app.popup);
+    assert!(
+        matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("Project manager")),
+        "{:?}",
+        app.popup
+    );
     press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Delete)]);
     assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("cannot be deleted")));
     press(&mut app, &[key(KeyCode::Esc)]);
@@ -724,7 +872,9 @@ fn temp_project_names_edit_delete_and_locks() {
     app.snap.temp_notes.insert(TEMP_ID.into(), "B unit".into());
     app.temp_saved(Ok(saved("Night", fps25, "B unit")), false);
     press(&mut app, &[ch('e')]);
-    assert!(matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.edit.as_deref() == Some(TEMP_ID) && f.name == "Night" && f.notes == "B unit" && f.req == fps25));
+    assert!(
+        matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.edit.as_deref() == Some(TEMP_ID) && f.name == "Night" && f.notes == "B unit" && f.req == fps25)
+    );
     for c in " 2".chars() {
         press(&mut app, &[ch(c)]);
     }
@@ -735,7 +885,11 @@ fn temp_project_names_edit_delete_and_locks() {
     assert_eq!(app.project.as_ref().map(|p| p.label()).as_deref(), Some("Night 2 (T)"));
     // In the dropdown: (T), requirements, local.
     press(&mut app, &[key(KeyCode::Enter)]);
-    assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, Del delete)"), "{:?}", app.popup);
+    assert!(
+        matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, Del delete)"),
+        "{:?}",
+        app.popup
+    );
     press(&mut app, &[key(KeyCode::Esc)]);
     press(&mut app, &[key(KeyCode::Delete)]);
     assert!(matches!(&app.popup, Some(Popup::DeleteTemp { .. })));
@@ -769,7 +923,8 @@ fn temp_project_names_edit_delete_and_locks() {
 fn job_card_read_only_unless_producer() {
     let mut s = snapshot();
     let real_id = "cce28b9f-0000-4000-8000-000000000001";
-    s.requirements.insert(real_id.into(), Requirements { fps: Some(25), res: Some(crate::cardinfo::Res::Hd), gop: None });
+    s.requirements
+        .insert(real_id.into(), Requirements { fps: Some(25), res: Some(crate::cardinfo::Res::Hd), gop: None });
     s.projects.push(Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::Free });
     s.producer = Some(false);
     let mut app = App::new(s, Vec::new());
@@ -777,7 +932,14 @@ fn job_card_read_only_unless_producer() {
     assert_eq!(press(&mut app, &[ch('j')]).len(), 1, "j opens the Job card (and refreshes)");
     assert_eq!(app.screen, Screen::JobCard);
     let sc = screen(&app, 120, 36, "jobcard");
-    for want in ["▶ CardTestFix", "Night (T)", "Frame rate   25 fps", "Resolution   HD", "GOP          any", "This key: read-only"] {
+    for want in [
+        "▶ CardTestFix",
+        "Night (T)",
+        "Frame rate   25 fps",
+        "Resolution   HD",
+        "GOP          any",
+        "This key: read-only",
+    ] {
         assert!(sc.contains(want), "job card misses {want:?}\n{sc}");
     }
     // A normal key: read-only; the attempt is logged (nothing is sent).
@@ -791,7 +953,10 @@ fn job_card_read_only_unless_producer() {
         super::jobcard_log_line("CardTestFix", Err("this key is not a producer key; the Job card is read-only for it")),
         "Job card of CardTestFix not changed: this key is not a producer key; the Job card is read-only for it"
     );
-    assert_eq!(super::jobcard_log_line("Field", Ok("Field now requires 25 fps · HD")), "Job card of Field: Field now requires 25 fps · HD");
+    assert_eq!(
+        super::jobcard_log_line("Field", Ok("Field now requires 25 fps · HD")),
+        "Job card of Field: Field now requires 25 fps · HD"
+    );
     press(&mut app, &[key(KeyCode::Esc)]);
     // A local temp is changed in Ingest, producer or not (not a refusal: nothing logged).
     app.snap.producer = Some(true);
@@ -807,7 +972,10 @@ fn job_card_read_only_unless_producer() {
     press(&mut app, &[key(KeyCode::Right)]);
     assert!(screen(&app, 120, 36, "jobcard-form").contains("Frame rate  ◀ 30 fps ▶"));
     let acts = press(&mut app, &[key(KeyCode::Enter)]);
-    assert!(matches!(acts.as_slice(), [Action::JobCard { project, req, .. }] if project == real_id && req.render() == "fps=30 res=HD"), "{acts:?}");
+    assert!(
+        matches!(acts.as_slice(), [Action::JobCard { project, req, .. }] if project == real_id && req.render() == "fps=30 res=HD"),
+        "{acts:?}"
+    );
     assert!(app.jc_sending);
     press(&mut app, &[ch('e')]);
     assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("on its way")));

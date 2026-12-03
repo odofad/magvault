@@ -127,7 +127,11 @@ pub enum InputKind {
 pub enum PrepStep {
     Master,
     /// The master of set `label` exists; pick the slave.
-    Slave { label: String, set_size: u64, master_mount: PathBuf },
+    Slave {
+        label: String,
+        set_size: u64,
+        master_mount: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -145,12 +149,25 @@ pub struct PrepareState {
 #[derive(Debug, Clone)]
 pub enum Popup {
     Prepare(PrepareState),
-    Clean { label: String, mags: usize },
-    Picker { field: Field, items: Vec<String>, sel: usize },
-    Input { kind: InputKind, text: String },
+    Clean {
+        label: String,
+        mags: usize,
+    },
+    Picker {
+        field: Field,
+        items: Vec<String>,
+        sel: usize,
+    },
+    Input {
+        kind: InputKind,
+        text: String,
+    },
     Message(Vec<String>),
     /// Sudo password for a Prepare / Clean step (shown as dots).
-    Password { op: SudoOp, text: String },
+    Password {
+        op: SudoOp,
+        text: String,
+    },
     /// F1: keys and rules of the screen it was opened on.
     Help(Screen),
     /// l: the whole ingest log.
@@ -158,13 +175,27 @@ pub enum Popup {
     /// `n` / `e`: the temp project screen (name, FPS, resolution, GOP, notes).
     ProjectForm(ProjectForm),
     /// Delete a local temp project: asked first (PLAN.md "Offline temp project").
-    DeleteTemp { id: String, label: String },
+    DeleteTemp {
+        id: String,
+        label: String,
+    },
     /// Job card change (producer key): rows 0 frame rate, 1 resolution, 2 GOP.
-    JobCard { project: Known, req: Requirements, row: usize, error: Option<String> },
+    JobCard {
+        project: Known,
+        req: Requirements,
+        row: usize,
+        error: Option<String>,
+    },
     /// The card's clips name more than one camera: pull only after a deliberate yes.
-    Mixed { args: Box<ClientArgs>, models: Vec<String> },
+    Mixed {
+        args: Box<ClientArgs>,
+        models: Vec<String>,
+    },
     /// The card is already dumped (or its files match a mag): pull again only after a yes.
-    Redump { args: Box<ClientArgs>, text: String },
+    Redump {
+        args: Box<ClientArgs>,
+        text: String,
+    },
 }
 
 /// The temp project screen. Rows: 0 name, 1 frame rate, 2 resolution, 3 GOP, 4 notes.
@@ -184,7 +215,14 @@ pub const FORM_ROWS: usize = 5;
 
 impl ProjectForm {
     pub fn new() -> ProjectForm {
-        ProjectForm { edit: None, name: String::new(), req: Requirements::default(), notes: String::new(), row: 0, error: None }
+        ProjectForm {
+            edit: None,
+            name: String::new(),
+            req: Requirements::default(),
+            notes: String::new(),
+            row: 0,
+            error: None,
+        }
     }
     /// Rows 0 and 4 take typed text.
     pub fn text_row(&self) -> bool {
@@ -207,9 +245,20 @@ pub enum Action {
     Probe(PathBuf),
     Pull(Box<ClientArgs>),
     Sync,
-    PrepareMaster { disk: Disk, label: String, password: Option<Secret> },
-    PrepareSlave { disk: Disk, label: String, password: Option<Secret> },
-    Clean { label: String, password: Option<Secret> },
+    PrepareMaster {
+        disk: Disk,
+        label: String,
+        password: Option<Secret>,
+    },
+    PrepareSlave {
+        disk: Disk,
+        label: String,
+        password: Option<Secret>,
+    },
+    Clean {
+        label: String,
+        password: Option<Secret>,
+    },
     /// Ctrl-C while a step runs: stop it (nothing committed / written).
     Cancel,
     /// The operator cancelled a sudo prompt (logged; reported to the server log).
@@ -217,13 +266,27 @@ pub enum Action {
     /// The operator left Prepare (confirmation or picker) with Esc: logged to the daily log.
     PrepareCancelled(String),
     /// Save the temp project screen: create (`id` None) or edit a local temp.
-    SaveTemp { id: Option<String>, name: String, req: Requirements, notes: String },
+    SaveTemp {
+        id: Option<String>,
+        name: String,
+        req: Requirements,
+        notes: String,
+    },
     /// Delete a local temp (the operator said yes).
-    DeleteTemp { id: String },
+    DeleteTemp {
+        id: String,
+    },
     /// Send a Job card change (producer key) through the gate; serve answers.
-    JobCard { project: String, label: String, req: Requirements },
+    JobCard {
+        project: String,
+        label: String,
+        req: Requirements,
+    },
     /// A normal key tried to change the Job card (refused here, nothing sent): logged.
-    JobCardRefused { label: String, why: String },
+    JobCardRefused {
+        label: String,
+        why: String,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -281,8 +344,14 @@ pub struct App {
     pub clock: Option<i64>,
 }
 
-pub const MENU: [(char, &str); 6] =
-    [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('l', "Library"), ('h', "Server dashboard"), ('s', "Settings")];
+pub const MENU: [(char, &str); 6] = [
+    ('i', "Ingest"),
+    ('j', "Job card"),
+    ('g', "Logging"),
+    ('l', "Library"),
+    ('h', "Server dashboard"),
+    ('s', "Settings"),
+];
 
 impl App {
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {
@@ -439,7 +508,9 @@ impl App {
                     self.log(format!("mixed cameras   {} (one mag is one camera)", p.mixed.join(", ")));
                 }
                 if !p.ffprobe {
-                    self.log("WARNING         ffprobe not found: frame rate, resolution, GOP and clip times not read".into());
+                    self.log(
+                        "WARNING         ffprobe not found: frame rate, resolution, GOP and clip times not read".into(),
+                    );
                 }
             }
             Err(e) => self.log(format!("probe failed    {e}")),
@@ -490,12 +561,20 @@ impl App {
             return;
         };
         if let Some(why) = k.lock.why() {
-            self.popup = Some(Popup::Message(vec![format!("{} cannot be edited here:", k.label()), format!("  {why}")]));
+            self.popup =
+                Some(Popup::Message(vec![format!("{} cannot be edited here:", k.label()), format!("  {why}")]));
             return;
         }
         let notes = self.snap.temp_notes.get(&k.id).cloned().unwrap_or_default();
         let req = self.snap.requirements.get(&k.id).copied().unwrap_or_default();
-        self.popup = Some(Popup::ProjectForm(ProjectForm { edit: Some(k.id.clone()), name: k.name, req, notes, row: 0, error: None }));
+        self.popup = Some(Popup::ProjectForm(ProjectForm {
+            edit: Some(k.id.clone()),
+            name: k.name,
+            req,
+            notes,
+            row: 0,
+            error: None,
+        }));
     }
 
     /// Delete key: delete a local temp project (asks first).
@@ -505,7 +584,10 @@ impl App {
             return;
         };
         match k.lock.why() {
-            Some(why) => self.popup = Some(Popup::Message(vec![format!("{} cannot be deleted here:", k.label()), format!("  {why}")])),
+            Some(why) => {
+                self.popup =
+                    Some(Popup::Message(vec![format!("{} cannot be deleted here:", k.label()), format!("  {why}")]))
+            }
             None => self.popup = Some(Popup::DeleteTemp { id: k.id.clone(), label: k.label() }),
         }
     }
@@ -513,7 +595,9 @@ impl App {
     /// The temp project was saved (created or edited): choose it.
     pub fn temp_saved(&mut self, r: Result<crate::temps::Temp, String>, edited: bool) {
         match r {
-            Err(e) => self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")])),
+            Err(e) => {
+                self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")]))
+            }
             Ok(t) => {
                 let k = Known { id: t.id.clone(), name: t.name.clone(), kind: ingest::Kind::Temp, lock: Lock::Free };
                 self.snap.projects.retain(|p| p.id != t.id);
@@ -530,7 +614,9 @@ impl App {
     /// The local temp was deleted.
     pub fn temp_deleted(&mut self, r: Result<crate::temps::Temp, String>) {
         match r {
-            Err(e) => self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")])),
+            Err(e) => {
+                self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")]))
+            }
             Ok(t) => {
                 self.snap.projects.retain(|p| p.id != t.id);
                 if self.project.as_ref().is_some_and(|p| p.id == t.id) {
@@ -682,7 +768,12 @@ impl App {
             }
             return None;
         }
-        if k.code == KeyCode::F(1) && !matches!(self.popup, Some(Popup::Password { .. }) | Some(Popup::Input { .. }) | Some(Popup::ProjectForm(_))) {
+        if k.code == KeyCode::F(1)
+            && !matches!(
+                self.popup,
+                Some(Popup::Password { .. }) | Some(Popup::Input { .. }) | Some(Popup::ProjectForm(_))
+            )
+        {
             self.popup = Some(Popup::Help(self.screen));
             return None;
         }
@@ -743,7 +834,10 @@ impl App {
                 let why = if self.jc_sending {
                     Some("A Job card change is on its way to the server; wait for the answer.".to_string())
                 } else if p.local() {
-                    Some(format!("{} is a local temp project (not on the server yet): change it in Ingest (3 Project, e).", p.label()))
+                    Some(format!(
+                        "{} is a local temp project (not on the server yet): change it in Ingest (3 Project, e).",
+                        p.label()
+                    ))
                 } else if self.snap.producer != Some(true) {
                     Some("Only a producer key can change the Job card. This key is read-only for it.".to_string())
                 } else if !online {
@@ -756,7 +850,10 @@ impl App {
                     Some(w) => {
                         self.popup = Some(Popup::Message(vec![w]));
                         if not_producer {
-                            return Some(Action::JobCardRefused { label: p.label(), why: "this key is not a producer key; the Job card is read-only for it".into() });
+                            return Some(Action::JobCardRefused {
+                                label: p.label(),
+                                why: "this key is not a producer key; the Job card is read-only for it".into(),
+                            });
                         }
                     }
                     None => {
@@ -906,7 +1003,8 @@ impl App {
                 None
             }
             KeyCode::BackTab | KeyCode::Left => {
-                self.pane = PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + PANES.len() - 1) % PANES.len()];
+                self.pane =
+                    PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + PANES.len() - 1) % PANES.len()];
                 None
             }
             KeyCode::Char('l') => {
@@ -949,10 +1047,8 @@ impl App {
                     None => self.pull_or_ask_mixed(a),
                 },
                 Err(missing) => {
-                    self.popup = Some(Popup::Message(vec![
-                        "Pull needs:".to_string(),
-                        format!("  {}", missing.join(", ")),
-                    ]));
+                    self.popup =
+                        Some(Popup::Message(vec!["Pull needs:".to_string(), format!("  {}", missing.join(", "))]));
                     None
                 }
             },
@@ -1041,7 +1137,11 @@ impl App {
                     Field::Gamut => self.camera().map(|c| c.gamut.clone()).unwrap_or_default(),
                     Field::Project => Vec::new(),
                     Field::ShootDate => {
-                        let text = if self.details.shoot_date.is_empty() { String::new() } else { self.snap.display.iso_date(&self.details.shoot_date) };
+                        let text = if self.details.shoot_date.is_empty() {
+                            String::new()
+                        } else {
+                            self.snap.display.iso_date(&self.details.shoot_date)
+                        };
                         self.popup = Some(Popup::Input { kind: InputKind::ShootDate, text });
                         return None;
                     }
@@ -1086,7 +1186,8 @@ impl App {
                     Some(TargetRow::Set(i)) => {
                         let s = &self.snap.sets[i];
                         if s.status != SetStatus::Valid {
-                            self.popup = Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
+                            self.popup =
+                                Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
                         } else if self.use_set.as_deref() == Some(&s.label) {
                             self.use_set = None;
                         } else {
@@ -1127,7 +1228,11 @@ impl App {
                 match (&s.master, &s.slave) {
                     (Some(m), None) => {
                         self.popup = Some(Popup::Prepare(PrepareState {
-                            step: PrepStep::Slave { label: s.label.clone(), set_size: s.set_size, master_mount: m.clone() },
+                            step: PrepStep::Slave {
+                                label: s.label.clone(),
+                                set_size: s.set_size,
+                                master_mount: m.clone(),
+                            },
                             sel: 0,
                             label: s.label.clone(),
                             confirm: false,
@@ -1144,7 +1249,8 @@ impl App {
                 return;
             }
         }
-        let mut st = PrepareState { step: PrepStep::Master, sel: 0, label: "FIELD-A".into(), confirm: false, note: None };
+        let mut st =
+            PrepareState { step: PrepStep::Master, sel: 0, label: "FIELD-A".into(), confirm: false, note: None };
         // Preselect the drive under the cursor in Targets.
         if let Some(TargetRow::Drive(i)) = self.targets().get(self.target_sel).cloned() {
             let rows = prepare_rows(&self.snap, &st.step);
@@ -1163,7 +1269,8 @@ impl App {
             _ => None,
         };
         let Some(set) = set else {
-            self.popup = Some(Popup::Message(vec!["Select a field set row in Targets (Tab to Targets, ↑↓), then c.".into()]));
+            self.popup =
+                Some(Popup::Message(vec!["Select a field set row in Targets (Tab to Targets, ↑↓), then c.".into()]));
             return;
         };
         match fieldset::clean_allowed(&set) {
@@ -1202,7 +1309,7 @@ impl App {
         let popup = self.popup.take().expect("popup");
         match popup {
             Popup::Message(_) | Popup::Help(_) | Popup::Log => None, // any key closes
-            Popup::Password { .. } => None,   // handled in password_key
+            Popup::Password { .. } => None,                          // handled in password_key
             Popup::Redump { args, text } => match k.code {
                 KeyCode::Enter => {
                     let mut a = *args;
@@ -1239,7 +1346,11 @@ impl App {
                 f.error = None;
                 match k.code {
                     KeyCode::Esc => {
-                        self.log(if f.edit.is_some() { "edit cancelled".into() } else { "new temp project cancelled".into() });
+                        self.log(if f.edit.is_some() {
+                            "edit cancelled".into()
+                        } else {
+                            "new temp project cancelled".into()
+                        });
                         return None;
                     }
                     KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
@@ -1253,15 +1364,28 @@ impl App {
                         }
                     }
                     KeyCode::Backspace if f.text_row() => {
-                        if f.row == 0 { f.name.pop(); } else { f.notes.pop(); }
+                        if f.row == 0 {
+                            f.name.pop();
+                        } else {
+                            f.notes.pop();
+                        }
                     }
                     KeyCode::Char(c) if f.text_row() && !c.is_control() => {
-                        if f.row == 0 { f.name.push(c) } else { f.notes.push(c) }
+                        if f.row == 0 {
+                            f.name.push(c)
+                        } else {
+                            f.notes.push(c)
+                        }
                     }
                     KeyCode::Enter => {
                         match crate::temps::check(&self.snap.projects, &f.name, &f.req, &f.notes, f.edit.as_deref()) {
                             Ok(name) => {
-                                return Some(Action::SaveTemp { id: f.edit, name, req: f.req, notes: f.notes.trim().to_string() });
+                                return Some(Action::SaveTemp {
+                                    id: f.edit,
+                                    name,
+                                    req: f.req,
+                                    notes: f.notes.trim().to_string(),
+                                });
                             }
                             Err(e) => f.error = Some(e.0),
                         }
@@ -1293,7 +1417,11 @@ impl App {
                             error = Some("nothing changed".to_string());
                         } else {
                             self.jc_sending = true;
-                            self.log(format!("job card        {} → {} (sent to the server)", project.label(), req.display()));
+                            self.log(format!(
+                                "job card        {} → {} (sent to the server)",
+                                project.label(),
+                                req.display()
+                            ));
                             return Some(Action::JobCard { project: project.id.clone(), label: project.label(), req });
                         }
                     }
@@ -1536,7 +1664,10 @@ impl App {
                 }));
                 self.update_prepare_note();
             }
-            None => self.popup = Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")])),
+            None => {
+                self.popup =
+                    Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")]))
+            }
         }
     }
 }

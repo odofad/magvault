@@ -48,15 +48,7 @@ impl Paths {
 
     /// Roots that hold data and must never contain an ingest source.
     pub fn data_roots(&self) -> Vec<&Path> {
-        vec![
-            &self.mags,
-            &self.incoming,
-            &self.proxies,
-            &self.bins,
-            &self.db_dir,
-            &self.logs,
-            &self.custom_encode,
-        ]
+        vec![&self.mags, &self.incoming, &self.proxies, &self.bins, &self.db_dir, &self.logs, &self.custom_encode]
     }
 }
 
@@ -136,7 +128,8 @@ pub fn load(dir: &Path) -> Result<Config> {
     let text = std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
     let kv: BTreeMap<String, String> = textfile::parse_config(&text).into_iter().collect();
 
-    let missing: Vec<&str> = REQUIRED_ROOTS.iter().copied().filter(|k| kv.get(*k).is_none_or(|v| v.is_empty())).collect();
+    let missing: Vec<&str> =
+        REQUIRED_ROOTS.iter().copied().filter(|k| kv.get(*k).is_none_or(|v| v.is_empty())).collect();
     if !missing.is_empty() {
         crate::bail!("{} is missing required keys: {}", path_conf.display(), missing.join(", "));
     }
@@ -203,7 +196,10 @@ pub fn check_incoming(p: &Paths) -> Result<()> {
     let inc = std::fs::canonicalize(&p.incoming).ctx(format!("incoming root {}", p.incoming.display()))?;
     for bad in ["/tmp", "/var/tmp", "/dev/shm"] {
         if inc.starts_with(bad) {
-            crate::bail!("incoming root {} is under {bad}; staging must not live in a temporary filesystem", inc.display());
+            crate::bail!(
+                "incoming root {} is under {bad}; staging must not live in a temporary filesystem",
+                inc.display()
+            );
         }
     }
     let a = std::fs::metadata(&p.mags).ctx(format!("mags root {}", p.mags.display()))?;
@@ -229,19 +225,12 @@ pub enum Mode {
 
 pub fn read_mode(dir: &Path) -> Result<Mode> {
     let path_conf = dir.join("path.conf");
-    let text =
-        std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
-    let mode = textfile::parse_config(&text)
-        .into_iter()
-        .find(|(k, _)| k == "mode")
-        .map(|(_, v)| v);
+    let text = std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
+    let mode = textfile::parse_config(&text).into_iter().find(|(k, _)| k == "mode").map(|(_, v)| v);
     match mode.as_deref() {
         None | Some("") | Some("server") => Ok(Mode::Server),
         Some("client") => Ok(Mode::Client),
-        Some(other) => Err(Error(format!(
-            "{}: mode {other:?} must be server or client",
-            path_conf.display()
-        ))),
+        Some(other) => Err(Error(format!("{}: mode {other:?} must be server or client", path_conf.display()))),
     }
 }
 
@@ -249,18 +238,10 @@ pub fn read_mode(dir: &Path) -> Result<Mode> {
 #[derive(Debug, Clone)]
 pub enum ServerLink {
     /// `ssh <user>@<host>`; the server forces `magvault gate` for this key.
-    Ssh {
-        user: String,
-        host: String,
-        key: Option<PathBuf>,
-    },
+    Ssh { user: String, host: String, key: Option<PathBuf> },
     /// Test transport: run `magvault gate` locally and rsync straight into the spool.
     /// Only for tests on one machine; documented in docs/phase1.md.
-    Local {
-        spool: PathBuf,
-        results: PathBuf,
-        label: String,
-    },
+    Local { spool: PathBuf, results: PathBuf, label: String },
 }
 
 #[derive(Debug, Clone)]
@@ -320,36 +301,19 @@ pub fn debug_setting(settings: &BTreeMap<String, String>, file: &Path) -> Result
 pub const DEFAULT_HELPER: &str = "/usr/lib/magvault/magvault-helper";
 
 pub fn load_client(dir: &Path) -> Result<ClientConfig> {
-    let dir = if dir.is_absolute() {
-        dir.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(dir)
-    };
+    let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     let path_conf = dir.join("path.conf");
-    let text =
-        std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
+    let text = std::fs::read_to_string(&path_conf).ctx(format!("cannot read {}", path_conf.display()))?;
     let kv: BTreeMap<String, String> = textfile::parse_config(&text).into_iter().collect();
     let get = |k: &str| kv.get(k).filter(|v| !v.is_empty()).cloned();
-    let missing: Vec<&str> = ["staging", "logs", "cameras"]
-        .into_iter()
-        .filter(|k| get(k).is_none())
-        .collect();
+    let missing: Vec<&str> = ["staging", "logs", "cameras"].into_iter().filter(|k| get(k).is_none()).collect();
     if !missing.is_empty() {
-        crate::bail!(
-            "{} is missing required keys: {}",
-            path_conf.display(),
-            missing.join(", ")
-        );
+        crate::bail!("{} is missing required keys: {}", path_conf.display(), missing.join(", "));
     }
     let server = match get("server_transport").as_deref() {
         Some("local") => {
             let need = |k: &str| {
-                get(k).ok_or_else(|| {
-                    Error(format!(
-                        "{}: server_transport local needs {k}",
-                        path_conf.display()
-                    ))
-                })
+                get(k).ok_or_else(|| Error(format!("{}: server_transport local needs {k}", path_conf.display())))
             };
             Some(ServerLink::Local {
                 spool: resolve(&dir, &need("local_spool")?),
@@ -362,10 +326,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
             host,
             key: get("server_key").map(|k| resolve(&dir, &k)),
         }),
-        Some(other) => crate::bail!(
-            "{}: server_transport {other:?} must be ssh",
-            path_conf.display()
-        ),
+        Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
     };
     let mv_conf = dir.join("magvault.conf");
     let mut settings = BTreeMap::new();
@@ -401,9 +362,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         logs: resolve(&dir, &get("logs").unwrap()),
         cameras: resolve(&dir, &get("cameras").unwrap()),
         server,
-        usb_helper: get("usb_helper")
-            .map(|h| resolve(&dir, &h))
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
+        usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
     };
     Ok(cfg)
@@ -415,10 +374,7 @@ pub fn check_not_tmp(what: &str, p: &Path) -> Result<()> {
     let c = std::fs::canonicalize(p).ctx(format!("{what} {}", p.display()))?;
     for bad in ["/tmp", "/var/tmp", "/dev/shm"] {
         if c.starts_with(bad) {
-            crate::bail!(
-                "{what} {} is under {bad}; staging must not live in a temporary filesystem",
-                c.display()
-            );
+            crate::bail!("{what} {} is under {bad}; staging must not live in a temporary filesystem", c.display());
         }
     }
     Ok(())

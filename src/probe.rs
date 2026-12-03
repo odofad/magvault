@@ -17,9 +17,8 @@ use std::process::Command;
 /// Extensions treated as media (one media file = one clip in v1). Everything else is a
 /// sidecar (same folder, same stem as a media file) or "other". `mpg`: Sony MPEG-2 PS
 /// (NEX-VG20 `MP_ROOT/…/M2U00001.MPG`).
-const MEDIA_EXT: &[&str] = &[
-    "mov", "mp4", "m4v", "mxf", "avi", "mts", "m2ts", "mkv", "r3d", "braw", "crm", "ari", "insv", "360", "mpg",
-];
+const MEDIA_EXT: &[&str] =
+    &["mov", "mp4", "m4v", "mxf", "avi", "mts", "m2ts", "mkv", "r3d", "braw", "crm", "ari", "insv", "360", "mpg"];
 
 /// Sony clip sidecars: `<clip stem>M01.XML` (NonRealTimeMeta) and `<clip stem>R01.BIM`
 /// sit next to the clip but do not share its stem.
@@ -35,7 +34,8 @@ pub fn find_dir_ci(root: &Path, rel: &str) -> Option<PathBuf> {
     let mut cur = root.to_path_buf();
     for part in rel.split('/').filter(|p| !p.is_empty()) {
         let next = std::fs::read_dir(&cur).ok()?.flatten().find(|e| {
-            e.file_type().map(|t| t.is_dir()).unwrap_or(false) && e.file_name().to_string_lossy().eq_ignore_ascii_case(part)
+            e.file_type().map(|t| t.is_dir()).unwrap_or(false)
+                && e.file_name().to_string_lossy().eq_ignore_ascii_case(part)
         })?;
         cur = next.path();
     }
@@ -150,12 +150,7 @@ pub fn walk(root: &Path) -> Result<Vec<ProbedFile>> {
     Ok(files)
 }
 
-fn walk_dir(
-    root: &Path,
-    dir: &Path,
-    files: &mut Vec<ProbedFile>,
-    problems: &mut Vec<String>,
-) -> Result<()> {
+fn walk_dir(root: &Path, dir: &Path, files: &mut Vec<ProbedFile>, problems: &mut Vec<String>) -> Result<()> {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .ctx(format!("cannot read {}", dir.display()))?
         .collect::<std::io::Result<Vec<_>>>()
@@ -212,9 +207,7 @@ pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
         let sony = SONY_SIDECAR_SUFFIXES
             .iter()
             .find_map(|suf| stem.strip_suffix(suf).filter(|s| !s.is_empty()).map(str::to_string));
-        let hit = by_key
-            .get(&(parent.clone(), stem))
-            .or_else(|| sony.and_then(|s| by_key.get(&(parent, s))));
+        let hit = by_key.get(&(parent.clone(), stem)).or_else(|| sony.and_then(|s| by_key.get(&(parent, s))));
         if let Some(&c) = hit {
             f.role = Role::Sidecar;
             f.clip = Some(c);
@@ -310,7 +303,8 @@ pub fn parse_flat(text: &str) -> MediaInfo {
                 info.height = kv.get(&format!("{p}height")).and_then(|v| v.parse().ok());
                 info.fps = kv.get(&format!("{p}r_frame_rate")).filter(|v| v.as_str() != "0/0").cloned();
                 info.codec = kv.get(&format!("{p}codec_name")).filter(|v| !v.is_empty()).cloned();
-                info.profile = kv.get(&format!("{p}profile")).filter(|v| !v.is_empty() && v.as_str() != "unknown").cloned();
+                info.profile =
+                    kv.get(&format!("{p}profile")).filter(|v| !v.is_empty() && v.as_str() != "unknown").cloned();
             }
             "audio" => audio.push(kv.get(&format!("{p}channels")).cloned().unwrap_or_else(|| "?".into())),
             _ => {}
@@ -328,11 +322,7 @@ pub fn probe_mag(root: &Path) -> Result<Probe> {
     let files = walk(root)?;
     let mut files: Vec<ProbedFile> = files
         .into_iter()
-        .filter(|f| {
-            f.rel != "magcard.txt"
-                && !f.rel.starts_with("ascmhl/")
-                && !f.rel.starts_with(".magvault/")
-        })
+        .filter(|f| f.rel != "magcard.txt" && !f.rel.starts_with("ascmhl/") && !f.rel.starts_with(".magvault/"))
         .collect();
     let mut clips = classify(&mut files);
     if ffprobe_available() {
@@ -341,12 +331,7 @@ pub fn probe_mag(root: &Path) -> Result<Probe> {
         }
     }
     let total_bytes = files.iter().map(|f| f.size).sum();
-    Ok(Probe {
-        root: root.to_path_buf(),
-        files,
-        clips,
-        total_bytes,
-    })
+    Ok(Probe { root: root.to_path_buf(), files, clips, total_bytes })
 }
 
 pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
@@ -374,7 +359,11 @@ pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
 /// - a generic profile (`vendor: Generic`) is only a fallback when no specific profile
 ///   scores;
 /// - the highest score wins; a tie is no guess.
-pub fn guess_camera<'a>(probe: &Probe, cams: &'a [CameraProfile], hints: &[crate::camera_meta::Hint]) -> Option<&'a CameraProfile> {
+pub fn guess_camera<'a>(
+    probe: &Probe,
+    cams: &'a [CameraProfile],
+    hints: &[crate::camera_meta::Hint],
+) -> Option<&'a CameraProfile> {
     let media_names: Vec<String> = probe
         .clips
         .iter()
@@ -384,7 +373,9 @@ pub fn guess_camera<'a>(probe: &Probe, cams: &'a [CameraProfile], hints: &[crate
         [h] => Some(h.model.as_str()),
         _ => None,
     };
-    let names_any = |c: &CameraProfile| hints.iter().any(|h| c.models.iter().any(|m| crate::camera_meta::model_matches(&h.model, m)));
+    let names_any = |c: &CameraProfile| {
+        hints.iter().any(|h| c.models.iter().any(|m| crate::camera_meta::model_matches(&h.model, m)))
+    };
     let score = |c: &CameraProfile| -> u32 {
         if let Some(h) = one_model {
             if c.models.iter().any(|m| crate::camera_meta::model_matches(h, m)) {

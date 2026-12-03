@@ -109,9 +109,19 @@ pub fn parse(text: &str) -> Vec<Temp> {
 }
 
 pub fn render(temps: &[Temp]) -> String {
-    let mut s = String::from("# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes\n");
+    let mut s = String::from(
+        "# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes\n",
+    );
     for t in temps {
-        s.push_str(&format!("{} | {} | {} | {} | {} | {}\n", t.id, t.name, t.req.render(), t.created_at, t.mags.join(","), t.notes));
+        s.push_str(&format!(
+            "{} | {} | {} | {} | {} | {}\n",
+            t.id,
+            t.name,
+            t.req.render(),
+            t.created_at,
+            t.mags.join(","),
+            t.notes
+        ));
     }
     s
 }
@@ -125,7 +135,9 @@ pub fn load(cc: &ClientConfig) -> Vec<Temp> {
     }
     let old = cc.dir.join("projects.local");
     let Ok(text) = std::fs::read_to_string(&old) else { return Vec::new() };
-    let reqs = crate::client::parse_requirements(&std::fs::read_to_string(cc.dir.join("requirements.local")).unwrap_or_default());
+    let reqs = crate::client::parse_requirements(
+        &std::fs::read_to_string(cc.dir.join("requirements.local")).unwrap_or_default(),
+    );
     let temps: Vec<Temp> = crate::client::parse_projects(&text)
         .into_iter()
         .map(|(id, name, _)| Temp {
@@ -159,7 +171,12 @@ pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: boo
     }
     let mut all: Vec<Known> = server
         .into_iter()
-        .map(|(id, name, kind)| Known { id, name, kind, lock: if kind == Kind::Real { Lock::Real } else { Lock::OnServer } })
+        .map(|(id, name, kind)| Known {
+            id,
+            name,
+            kind,
+            lock: if kind == Kind::Real { Lock::Real } else { Lock::OnServer },
+        })
         .collect();
     all.extend(local.into_iter().map(|t| Known {
         id: t.id,
@@ -181,7 +198,9 @@ pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, excep
     if req.fps.is_none() {
         crate::bail!("a temp project needs a frame rate (24, 25, 30, 50 or 60)");
     }
-    if let Some(k) = known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase()) {
+    if let Some(k) =
+        known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase())
+    {
         crate::bail!(
             "the name {:?} is already used by {} on this client; pick another name (no merge by name: the producer merges projects on the server)",
             name,
@@ -209,7 +228,8 @@ pub fn create(cc: &ClientConfig, known: &[Known], name: &str, req: Requirements,
 }
 
 fn editable(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Vec<Temp>> {
-    let k = known.iter().find(|k| k.id == id).ok_or_else(|| Error(format!("project {id} is not known to this client")))?;
+    let k =
+        known.iter().find(|k| k.id == id).ok_or_else(|| Error(format!("project {id} is not known to this client")))?;
     if let Some(why) = k.lock.why() {
         crate::bail!("{} cannot be changed here: {why}", k.label());
     }
@@ -295,7 +315,10 @@ mod tests {
         let cc = cc("ced");
         let server = vec![("cce28b9f-0000-4000-8000-000000000001".to_string(), "ACME".to_string(), Kind::Real)];
         let known = merge(&cc, server.clone(), true);
-        assert!(create(&cc, &known, "acme ", fps(25), "").unwrap_err().0.contains("already used by ACME"), "names compare without case");
+        assert!(
+            create(&cc, &known, "acme ", fps(25), "").unwrap_err().0.contains("already used by ACME"),
+            "names compare without case"
+        );
         assert!(create(&cc, &known, "Night", Requirements::default(), "").unwrap_err().0.contains("frame rate"));
         assert!(create(&cc, &known, "Bad | name", fps(25), "").is_err());
         let t = create(&cc, &known, " Night ", fps(25), "B unit").unwrap();

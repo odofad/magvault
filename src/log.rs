@@ -87,7 +87,8 @@ impl Log {
     pub fn write(&self, level: Level, module: &str, message: &str, context: &[String]) {
         let now = time::now_secs();
         let one_line = |s: &str| crate::util::esc(s);
-        let mut entry = format!("{}  {:<5}  {:<8}  {}\n", time::iso_utc(now), level.as_str(), module, one_line(message));
+        let mut entry =
+            format!("{}  {:<5}  {:<8}  {}\n", time::iso_utc(now), level.as_str(), module, one_line(message));
         for c in context {
             entry.push_str("  ");
             entry.push_str(&one_line(c));

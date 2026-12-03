@@ -268,11 +268,7 @@ pub fn hash_file(path: &Path, with_c4: bool, progress: &mut dyn FnMut(u64) -> bo
             return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "stopped"));
         }
     }
-    Ok(FileHashes {
-        sha256: hex(&s256.finalize()),
-        c4: s512.map(|s| c4_id(&s.finalize())),
-        bytes,
-    })
+    Ok(FileHashes { sha256: hex(&s256.finalize()), c4: s512.map(|s| c4_id(&s.finalize())), bytes })
 }
 
 #[cfg(test)]
@@ -334,9 +330,12 @@ mod tests {
         .unwrap();
         assert_eq!(seen, data.len() as u64);
         let tool = |name: &str| {
-            std::process::Command::new(name).arg(&path).output().ok().filter(|o| o.status.success()).map(|o| {
-                String::from_utf8_lossy(&o.stdout).split_whitespace().next().unwrap_or("").to_string()
-            })
+            std::process::Command::new(name)
+                .arg(&path)
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().next().unwrap_or("").to_string())
         };
         if let Some(s) = tool("sha256sum") {
             assert_eq!(h.sha256, s);

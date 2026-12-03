@@ -18,15 +18,15 @@
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
 
+use crate::cardinfo::Requirements;
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, Result};
 use crate::ingest::{self, Kind};
-use crate::temps;
 use crate::interrupt;
 use crate::log::Level;
+use crate::temps;
 use crate::textfile::atomic_write;
 use crate::util::esc;
-use crate::cardinfo::Requirements;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -47,14 +47,7 @@ pub enum ServerStatus {
 
 pub const COMMITTER_DOWN: &str = "server up, committer down";
 
-const SSH_OPTS: &[&str] = &[
-    "-o",
-    "BatchMode=yes",
-    "-o",
-    "ConnectTimeout=10",
-    "-o",
-    "StrictHostKeyChecking=yes",
-];
+const SSH_OPTS: &[&str] = &["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes"];
 
 impl Transport {
     pub fn new(cc: &ClientConfig) -> Option<Transport> {
@@ -91,20 +84,9 @@ impl Transport {
                 c.args(Self::ssh_base(user, host, key)).arg(cmd);
                 c
             }
-            ServerLink::Local {
-                spool,
-                results,
-                label,
-            } => {
-                let mut c =
-                    Command::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
-                c.arg("gate")
-                    .arg("--spool")
-                    .arg(spool)
-                    .arg("--results")
-                    .arg(results)
-                    .arg("--client")
-                    .arg(label);
+            ServerLink::Local { spool, results, label } => {
+                let mut c = Command::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
+                c.arg("gate").arg("--spool").arg(spool).arg("--results").arg(results).arg("--client").arg(label);
                 c.env("SSH_ORIGINAL_COMMAND", cmd);
                 c
             }
@@ -175,7 +157,10 @@ impl Transport {
                         let msg = format!(
                             "{COMMITTER_DOWN} for {wait} s ({why}); {what} stopped waiting, the mag stays pending here (run `magvault sync` once `magvault serve` runs on the server)"
                         );
-                        queue_issue(Level::Error, &format!("timeout: {COMMITTER_DOWN} for {wait} s; {what} gave up, mag pending"));
+                        queue_issue(
+                            Level::Error,
+                            &format!("timeout: {COMMITTER_DOWN} for {wait} s; {what} gave up, mag pending"),
+                        );
                         crate::bail!("{msg}");
                     }
                 }
@@ -229,13 +214,7 @@ impl Transport {
     }
 
     /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.
-    pub fn upload(
-        &self,
-        src_root: &Path,
-        rels: &[&str],
-        folder: &str,
-        list_file: &Path,
-    ) -> Result<()> {
+    pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path) -> Result<()> {
         match &self.link {
             ServerLink::Ssh { user, host, key } => {
                 let mut e = String::from("ssh");
@@ -246,13 +225,7 @@ impl Transport {
                 if let Some(k) = key {
                     e.push_str(&format!(" -i {}", k.display()));
                 }
-                ingest::rsync_to(
-                    src_root,
-                    rels,
-                    &format!("{user}@{host}:{folder}/"),
-                    list_file,
-                    &["-e".into(), e],
-                )
+                ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e])
             }
             ServerLink::Local { spool, label, .. } => {
                 let dest = spool.join(label).join(folder);
@@ -294,21 +267,23 @@ impl Transport {
                 s if s.starts_with("error") => {
                     crate::bail!("the server refused {folder}: {}", esc(s))
                 }
-                other => crate::bail!(
-                    "the server has no commit request for {folder} ({})",
-                    esc(other)
-                ),
+                other => crate::bail!("the server has no commit request for {folder} ({})", esc(other)),
             }
             match &serve {
                 ServerStatus::Ready => down_since = None,
                 ServerStatus::CommitterDown(why) => {
                     let since = *down_since.get_or_insert_with(|| {
-                        crate::say!("WARNING: {COMMITTER_DOWN} ({why}); waiting up to {wait} s for the commit of {folder}");
+                        crate::say!(
+                            "WARNING: {COMMITTER_DOWN} ({why}); waiting up to {wait} s for the commit of {folder}"
+                        );
                         queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; commit of {folder} waiting"));
                         Instant::now()
                     });
                     if since.elapsed() >= Duration::from_secs(wait) {
-                        queue_issue(Level::Error, &format!("timeout: {COMMITTER_DOWN} for {wait} s; {folder} uploaded but not committed"));
+                        queue_issue(
+                            Level::Error,
+                            &format!("timeout: {COMMITTER_DOWN} for {wait} s; {folder} uploaded but not committed"),
+                        );
                         crate::bail!(
                             "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here (run `magvault sync` once `magvault serve` runs)"
                         );
@@ -316,9 +291,7 @@ impl Transport {
                 }
             }
             if start.elapsed() > Duration::from_secs(6 * 3600) {
-                crate::bail!(
-                    "no answer from the server for {folder} after 6 hours; it stays pending"
-                );
+                crate::bail!("no answer from the server for {folder} after 6 hours; it stays pending");
             }
             if last_note.elapsed() > Duration::from_secs(30) {
                 crate::say!("waiting for the server to verify {folder} ({st}) …");
@@ -372,11 +345,7 @@ static ISSUES: std::sync::Mutex<Option<Issues>> = std::sync::Mutex::new(None);
 
 /// Start the client-issue queue for this run; DEBUG lines are queued too (log forwarder).
 pub fn start_issues(cc: &ClientConfig) {
-    *ISSUES.lock().unwrap() = Some(Issues {
-        path: cc.dir.join(ISSUES_FILE),
-        recent: Default::default(),
-        dropped: 0,
-    });
+    *ISSUES.lock().unwrap() = Some(Issues { path: cc.dir.join(ISSUES_FILE), recent: Default::default(), dropped: 0 });
     crate::log::set_forward(Some(|level, module, msg| queue_issue(level, &format!("{module}: {msg}"))));
 }
 
@@ -479,7 +448,9 @@ pub struct ServerCamera {
 /// never contain commas).
 pub fn render_cameras(cams: &[crate::profiles::CameraProfile]) -> String {
     cams.iter()
-        .map(|c| format!("{} | {} | {} | {}\n", c.id, c.file_formats.join(", "), c.gamma.join(", "), c.gamut.join(", ")))
+        .map(|c| {
+            format!("{} | {} | {} | {}\n", c.id, c.file_formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
+        })
         .collect()
 }
 
@@ -489,14 +460,25 @@ pub fn parse_cameras(text: &str) -> Vec<ServerCamera> {
         .filter_map(|l| {
             let p: Vec<&str> = l.split(" | ").collect();
             let [id, f, g, m] = p.as_slice() else { return None };
-            crate::profiles::valid_id(id).then(|| ServerCamera { id: id.to_string(), formats: list(f), gamma: list(g), gamut: list(m) })
+            crate::profiles::valid_id(id).then(|| ServerCamera {
+                id: id.to_string(),
+                formats: list(f),
+                gamma: list(g),
+                gamut: list(m),
+            })
         })
         .collect()
 }
 
 /// Camera values a mag will carry, checked against the server's profiles before anything
 /// is uploaded (the server checks again on commit; it is authoritative).
-pub fn check_server_camera(cams: &[ServerCamera], id: &str, format: &str, gamma: &str, gamut: &str) -> std::result::Result<(), String> {
+pub fn check_server_camera(
+    cams: &[ServerCamera],
+    id: &str,
+    format: &str,
+    gamma: &str,
+    gamut: &str,
+) -> std::result::Result<(), String> {
     let Some(c) = cams.iter().find(|c| c.id == id) else {
         return Err(format!(
             "camera profile {id:?} is not on the server (the server has: {}); ask the admin to install it there, or pick a profile the server has",
@@ -505,7 +487,10 @@ pub fn check_server_camera(cams: &[ServerCamera], id: &str, format: &str, gamma:
     };
     for (what, v, list) in [("format", format, &c.formats), ("gamma", gamma, &c.gamma), ("gamut", gamut, &c.gamut)] {
         if !list.iter().any(|x| x == v) {
-            return Err(format!("{what} {v:?} is not offered by the server's camera profile {id} (server: {})", list.join(", ")));
+            return Err(format!(
+                "{what} {v:?} is not offered by the server's camera profile {id} (server: {})",
+                list.join(", ")
+            ));
         }
     }
     Ok(())
@@ -522,7 +507,9 @@ pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<Se
         if let Ok(Some(v)) = t.cameras() {
             let text: String = v
                 .iter()
-                .map(|c| format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", ")))
+                .map(|c| {
+                    format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
+                })
                 .collect();
             let _ = atomic_write(&cameras_cache(cc), text.as_bytes());
             return Some(v);
@@ -556,7 +543,8 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
             server = Some(r);
         }
     }
-    let mut all = server.unwrap_or_else(|| parse_requirements(&std::fs::read_to_string(req_cache_path(cc)).unwrap_or_default()));
+    let mut all =
+        server.unwrap_or_else(|| parse_requirements(&std::fs::read_to_string(req_cache_path(cc)).unwrap_or_default()));
     for t in temps::load(cc) {
         all.entry(t.id).or_insert(t.req);
     }
@@ -593,7 +581,8 @@ pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
         }
     }
     let online = server.is_some();
-    let list = server.unwrap_or_else(|| std::fs::read_to_string(cache_path(cc)).map(|t| parse_projects(&t)).unwrap_or_default());
+    let list = server
+        .unwrap_or_else(|| std::fs::read_to_string(cache_path(cc)).map(|t| parse_projects(&t)).unwrap_or_default());
     temps::merge(cc, list, online)
 }
 
@@ -617,10 +606,9 @@ pub fn choose_project(
     reqs: &BTreeMap<String, Requirements>,
 ) -> Result<ingest::ProjectChoice> {
     let p = if let Some(id) = &a.project_id {
-        let k = known
-            .iter()
-            .find(|k| &k.id == id)
-            .ok_or_else(|| Error(format!("project {id} is not an open project known to this client (connect once to refresh)")))?;
+        let k = known.iter().find(|k| &k.id == id).ok_or_else(|| {
+            Error(format!("project {id} is not an open project known to this client (connect once to refresh)"))
+        })?;
         ingest::ProjectChoice::Existing { id: k.id.clone(), name: k.name.clone(), status: "open".into(), kind: k.kind }
     } else {
         let name = ingest::project_name_arg(a)?;
@@ -633,7 +621,8 @@ pub fn choose_project(
     };
     let p = match p {
         ingest::ProjectChoice::Existing { id, .. } if known.iter().any(|k| k.id == id && k.local()) => {
-            let t = temps::get(cc, &id).ok_or_else(|| Error(format!("temp project {id} vanished from {}", temps::FILE)))?;
+            let t =
+                temps::get(cc, &id).ok_or_else(|| Error(format!("temp project {id} vanished from {}", temps::FILE)))?;
             ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
         }
         ingest::ProjectChoice::New { name, .. } => {
@@ -684,8 +673,12 @@ mod tests {
         let list = parse_cameras(&render_cameras(&[cam]));
         assert_eq!(list[0].formats, vec!["XAVC S".to_string(), "ProRes RAW".to_string()]);
         assert!(check_server_camera(&list, "sony-a7siii", "XAVC S", "S-Log3", "S-Gamut3.Cine").is_ok());
-        assert!(check_server_camera(&list, "sony-fx6", "XAVC S", "S-Log3", "S-Gamut3.Cine").unwrap_err().contains("not on the server"));
-        assert!(check_server_camera(&list, "sony-a7siii", "XAVC S", "HLG", "S-Gamut3.Cine").unwrap_err().contains("gamma \"HLG\""));
+        assert!(check_server_camera(&list, "sony-fx6", "XAVC S", "S-Log3", "S-Gamut3.Cine")
+            .unwrap_err()
+            .contains("not on the server"));
+        assert!(check_server_camera(&list, "sony-a7siii", "XAVC S", "HLG", "S-Gamut3.Cine")
+            .unwrap_err()
+            .contains("gamma \"HLG\""));
         let r = parse_requirements("cce28b9f-0000-4000-8000-000000000001 | fps=25 res=HD\nnot-a-uuid | fps=25\n");
         assert_eq!(r.len(), 1);
     }
@@ -698,14 +691,32 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let cc = ClientConfig::for_tests(&dir);
         // Phase 1 server lines (no kind) are real; Phase 2 lines carry it.
-        let p = parse_projects("cce28b9f-0000-4000-8000-000000000001 | Old\ncce28b9f-0000-4000-8000-000000000002 | A | b | temp\n");
+        let p = parse_projects(
+            "cce28b9f-0000-4000-8000-000000000001 | Old\ncce28b9f-0000-4000-8000-000000000002 | A | b | temp\n",
+        );
         assert_eq!(p[0].2, Kind::Real);
         assert_eq!((p[1].1.as_str(), p[1].2), ("A | b", Kind::Temp));
-        let local = crate::temps::create(&cc, &[], "Local", Requirements { fps: Some(25), ..Default::default() }, "n").unwrap();
+        let local =
+            crate::temps::create(&cc, &[], "Local", Requirements { fps: Some(25), ..Default::default() }, "n").unwrap();
         let known = vec![
-            Known { id: "cce28b9f-0000-4000-8000-000000000001".into(), name: "Night".into(), kind: Kind::Real, lock: Lock::Real },
-            Known { id: "cce28b9f-0000-4000-8000-000000000002".into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::OnServer },
-            Known { id: "cce28b9f-0000-4000-8000-000000000003".into(), name: "Day".into(), kind: Kind::Temp, lock: Lock::OnServer },
+            Known {
+                id: "cce28b9f-0000-4000-8000-000000000001".into(),
+                name: "Night".into(),
+                kind: Kind::Real,
+                lock: Lock::Real,
+            },
+            Known {
+                id: "cce28b9f-0000-4000-8000-000000000002".into(),
+                name: "Night".into(),
+                kind: Kind::Temp,
+                lock: Lock::OnServer,
+            },
+            Known {
+                id: "cce28b9f-0000-4000-8000-000000000003".into(),
+                name: "Day".into(),
+                kind: Kind::Temp,
+                lock: Lock::OnServer,
+            },
             Known { id: local.id.clone(), name: "Local".into(), kind: Kind::Temp, lock: Lock::Free },
         ];
         let reqs = BTreeMap::new();
@@ -716,16 +727,23 @@ mod tests {
         };
         let pick = |a: &ingest::Args| choose_project(&cc, a, &known, &reqs);
         // Real first, then a known temp.
-        assert!(matches!(pick(&args("Night", None)).unwrap(), ingest::ProjectChoice::Existing { kind: Kind::Real, .. }));
+        assert!(matches!(
+            pick(&args("Night", None)).unwrap(),
+            ingest::ProjectChoice::Existing { kind: Kind::Real, .. }
+        ));
         assert!(matches!(pick(&args("Day", None)).unwrap(), ingest::ProjectChoice::Existing { kind: Kind::Temp, .. }));
         // A local temp is sent as new, with its stored requirements and notes.
         match pick(&args("Local", None)).unwrap() {
-            ingest::ProjectChoice::New { id, req, notes, .. } => assert_eq!((id, req.render(), notes), (local.id.clone(), "fps=25".into(), "n".into())),
+            ingest::ProjectChoice::New { id, req, notes, .. } => {
+                assert_eq!((id, req.render(), notes), (local.id.clone(), "fps=25".into(), "n".into()))
+            }
             p => panic!("{p:?}"),
         }
         // A new name: a new temp, FPS required; a name in another case is in use.
         assert!(pick(&args("Dusk", None)).unwrap_err().0.contains("--require-fps"));
-        assert!(matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50)));
+        assert!(
+            matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
+        );
         assert!(pick(&args("night", Some("25"))).unwrap_err().0.contains("already used"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -743,7 +761,10 @@ mod tests {
 
     #[test]
     fn rsync_progress2_lines() {
-        assert_eq!(ingest::parse_progress2("     1,000,000  50%    1.00MB/s    0:00:01 (xfr#1, to-chk=1/2)"), Some((1_000_000, 2_000_000)));
+        assert_eq!(
+            ingest::parse_progress2("     1,000,000  50%    1.00MB/s    0:00:01 (xfr#1, to-chk=1/2)"),
+            Some((1_000_000, 2_000_000))
+        );
         assert_eq!(ingest::parse_progress2("        32,768 100%  1.00MB/s"), Some((32_768, 32_768)));
         assert_eq!(ingest::parse_progress2("sending incremental file list"), None);
     }

@@ -54,13 +54,17 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
     let mut reports = Vec::new();
     for id in ids {
         let rec = catalog::load_record(&db, &id)?.expect("id came from the database");
-        let model = rec.camera_profile_id.as_ref().and_then(|p| cams.iter().find(|c| &c.id == p)).map(|c| c.name.clone());
+        let model =
+            rec.camera_profile_id.as_ref().and_then(|p| cams.iter().find(|c| &c.id == p)).map(|c| c.name.clone());
         let rep = check_one(cfg, &rec, model.as_deref(), verify_hashes)?;
         if !rep.integrity.is_empty() {
             log.error("system", &format!("Integrity problem in mag {}", rep.folder), &rep.integrity);
         }
         if !rep.rewritten.is_empty() {
-            log.info("system", &format!("magcard.txt of {} rewritten from database ({})", rep.folder, rep.rewritten.join(", ")));
+            log.info(
+                "system",
+                &format!("magcard.txt of {} rewritten from database ({})", rep.folder, rep.rewritten.join(", ")),
+            );
         }
         for n in &rep.notes {
             log.warn("system", &format!("{}: {n}", rep.folder));
@@ -199,7 +203,10 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
         return Ok(rep);
     }
     if !rep.integrity.is_empty() {
-        rep.notes.push(format!("metadata differs ({}) but the card is left as is until the integrity problem is resolved", differs.join(", ")));
+        rep.notes.push(format!(
+            "metadata differs ({}) but the card is left as is until the integrity problem is resolved",
+            differs.join(", ")
+        ));
         return Ok(rep);
     }
     write_card(&dir, &card_path, rec, camera_model, Some(&card), true)?;
@@ -223,7 +230,14 @@ pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
 }
 
 /// Back up the current card (if any) and write a fresh one from the database.
-fn write_card(dir: &Path, card_path: &Path, rec: &MagRecord, camera_model: Option<&str>, old: Option<&MagCard>, backup: bool) -> Result<()> {
+fn write_card(
+    dir: &Path,
+    card_path: &Path,
+    rec: &MagRecord,
+    camera_model: Option<&str>,
+    old: Option<&MagCard>,
+    backup: bool,
+) -> Result<()> {
     let bdir = dir.join(BACKUP_DIR);
     std::fs::create_dir_all(&bdir).ctx(format!("cannot create {}", bdir.display()))?;
     let lock = std::fs::OpenOptions::new()

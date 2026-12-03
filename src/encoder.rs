@@ -34,11 +34,21 @@ use std::time::{Duration, Instant};
 /// `encoder-open`: sent by the server TUI when the producer presses `t`, so that serve refuses
 /// and logs it like any other encoder action from the producer (hardware test 2026-12-03).
 /// serve's answer to an encoder request that is not the admin's.
-pub const NOT_ADMIN: &str = "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only";
+pub const NOT_ADMIN: &str =
+    "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only";
 /// The gate's and the client's answer: client keys never reach the Encoder.
 pub const NOT_CLIENT: &str = "the Encoder is on the server, for the admin; client keys (producer or not) cannot use it";
 
-pub const ACTIONS: &[&str] = &["encoder-open", "encoder-pause", "encoder-resume", "job-retry", "job-cancel", "job-requeue", "job-priority", "job-new"];
+pub const ACTIONS: &[&str] = &[
+    "encoder-open",
+    "encoder-pause",
+    "encoder-resume",
+    "job-retry",
+    "job-cancel",
+    "job-requeue",
+    "job-priority",
+    "job-new",
+];
 
 const META_PAUSED: &str = "encoder_paused";
 /// What the running serve's worker uses: the backend line, whether ffmpeg was found, and the
@@ -70,7 +80,9 @@ pub fn ffmpeg_path() -> Option<PathBuf> {
                 .unwrap_or_default();
             tries.extend(FFMPEG_CONF.get().cloned());
             tries.extend(["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/snap/bin/ffmpeg"].map(PathBuf::from));
-            tries.into_iter().find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
+            tries
+                .into_iter()
+                .find(|p| Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false))
         })
         .clone()
 }
@@ -125,7 +137,8 @@ pub fn backend(cfg: &Config) -> Result<Backend> {
     let s = settings(cfg)?;
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     let find = |id: &str| encs.iter().find(|e| e.id == id).cloned();
-    let cpu = find(&s.cpu_profile).ok_or_else(|| Error(format!("CPU profile {} not found in {}", s.cpu_profile, cfg.paths.encoders.display())))?;
+    let cpu = find(&s.cpu_profile)
+        .ok_or_else(|| Error(format!("CPU profile {} not found in {}", s.cpu_profile, cfg.paths.encoders.display())))?;
     if cpu.vaapi() {
         crate::bail!("default_profile_320p {} is a VAAPI profile; it must be the CPU profile (libx264)", cpu.id);
     }
@@ -154,7 +167,13 @@ pub fn backend_line(b: &Backend) -> String {
 
 fn settings_key(cfg: &Config) -> String {
     match settings(cfg) {
-        Ok(s) => format!("encoder: {} · CPU {} · GPU {} · {}", if s.gpu { "gpu" } else { "cpu" }, s.cpu_profile, s.gpu_profile, s.device.display()),
+        Ok(s) => format!(
+            "encoder: {} · CPU {} · GPU {} · {}",
+            if s.gpu { "gpu" } else { "cpu" },
+            s.cpu_profile,
+            s.gpu_profile,
+            s.device.display()
+        ),
         Err(e) => e.0,
     }
 }
@@ -175,10 +194,14 @@ fn meta(db: &Db, key: &str) -> Option<String> {
 /// never shows the previous serve's backend).
 pub fn record_live(cfg: &Config, db: &Db) {
     set_meta_if(db, META_LIVE_SETTINGS, &settings_key(cfg));
-    set_meta_if(db, META_LIVE, &match backend(cfg) {
-        Ok(b) => backend_line(&b),
-        Err(e) => format!("not usable: {}", e.0),
-    });
+    set_meta_if(
+        db,
+        META_LIVE,
+        &match backend(cfg) {
+            Ok(b) => backend_line(&b),
+            Err(e) => format!("not usable: {}", e.0),
+        },
+    );
     set_meta_if(db, META_LIVE_FFMPEG, if ffmpeg_path().is_some() { "ok" } else { "missing" });
 }
 
@@ -209,7 +232,12 @@ pub fn live(cfg: &Config, db: &Db) -> Live {
                 config_changed: (now != then).then_some(now),
             }
         }
-        _ => Live { backend: from_config(), from_serve: false, ffmpeg_missing: ffmpeg_path().is_none(), config_changed: None },
+        _ => Live {
+            backend: from_config(),
+            from_serve: false,
+            ffmpeg_missing: ffmpeg_path().is_none(),
+            config_changed: None,
+        },
     }
 }
 
@@ -221,19 +249,34 @@ pub fn even_width(src_w: i64, src_h: i64, h: u32) -> u32 {
 
 /// The ffmpeg command line for one clip (without the program name). `src_wh`: the source
 /// size (needed for VAAPI scaling). `device`: the render device for a VAAPI profile.
-pub fn ffmpeg_args(p: &EncoderProfile, src: &Path, out: &Path, src_wh: Option<(i64, i64)>, device: &Path) -> Result<Vec<String>> {
-    let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-y", "-loglevel", "error"].iter().map(|s| s.to_string()).collect();
+pub fn ffmpeg_args(
+    p: &EncoderProfile,
+    src: &Path,
+    out: &Path,
+    src_wh: Option<(i64, i64)>,
+    device: &Path,
+) -> Result<Vec<String>> {
+    let mut a: Vec<String> =
+        ["-hide_banner", "-nostdin", "-y", "-loglevel", "error"].iter().map(|s| s.to_string()).collect();
     if p.vaapi() {
         a.extend(["-vaapi_device".to_string(), device.display().to_string()]);
     }
     a.extend(["-i".to_string(), src.display().to_string()]);
     // First video stream, every audio stream (each keeps its channels: no -ac), nothing else.
-    a.extend(["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0", "-fps_mode", "passthrough"].iter().map(|s| s.to_string()));
+    a.extend(
+        ["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0", "-fps_mode", "passthrough"]
+            .iter()
+            .map(|s| s.to_string()),
+    );
     let vf = if p.vaapi() {
         // PLAN.md: 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source.
         match (p.height, src_wh) {
-            (Some(h), Some((w0, h0))) if w0 > 0 && h0 > 0 => format!("format=nv12,hwupload,scale_vaapi=w={}:h={h}", even_width(w0, h0, h)),
-            (Some(_), _) => crate::bail!("source size unknown (ffprobe found no video size); the GPU needs it to scale"),
+            (Some(h), Some((w0, h0))) if w0 > 0 && h0 > 0 => {
+                format!("format=nv12,hwupload,scale_vaapi=w={}:h={h}", even_width(w0, h0, h))
+            }
+            (Some(_), _) => {
+                crate::bail!("source size unknown (ffprobe found no video size); the GPU needs it to scale")
+            }
             (None, _) => "format=nv12,hwupload".to_string(),
         }
     } else {
@@ -262,7 +305,14 @@ pub fn ffmpeg_args(p: &EncoderProfile, src: &Path, out: &Path, src_wh: Option<(i
     if muxer == "mp4" || muxer == "mov" {
         a.extend(["-movflags".to_string(), "+faststart".to_string()]);
     }
-    a.extend(["-f".to_string(), muxer.to_string(), "-progress".to_string(), "pipe:1".to_string(), "-nostats".to_string(), out.display().to_string()]);
+    a.extend([
+        "-f".to_string(),
+        muxer.to_string(),
+        "-progress".to_string(),
+        "pipe:1".to_string(),
+        "-nostats".to_string(),
+        out.display().to_string(),
+    ]);
     Ok(a)
 }
 
@@ -329,10 +379,14 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         // The backend serve would use for the next job, also while paused or idle (every 10 s;
         // each job also records the one it got).
         if live_at.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
-            set_meta_if(&db, META_LIVE, &match backend(&cfg) {
-                Ok(b) => backend_line(&b),
-                Err(e) => format!("not usable: {}", e.0),
-            });
+            set_meta_if(
+                &db,
+                META_LIVE,
+                &match backend(&cfg) {
+                    Ok(b) => backend_line(&b),
+                    Err(e) => format!("not usable: {}", e.0),
+                },
+            );
             live_at = Some(Instant::now());
         }
         let Some(ffmpeg) = ffmpeg_found else {
@@ -348,7 +402,10 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             continue;
         }
         let next = db
-            .query_one("SELECT id FROM encoder_jobs WHERE status = 'queued' ORDER BY priority DESC, created_at, id LIMIT 1", &[])
+            .query_one(
+                "SELECT id FROM encoder_jobs WHERE status = 'queued' ORDER BY priority DESC, created_at, id LIMIT 1",
+                &[],
+            )
             .ok()
             .flatten()
             .map(|r| r[0].s());
@@ -385,7 +442,10 @@ pub fn short(id: &str) -> &str {
 }
 
 pub fn paused(db: &Db) -> bool {
-    db.query_one("SELECT value FROM meta WHERE key = ?1", &[META_PAUSED.into()]).ok().flatten().is_some_and(|r| r[0].s() == "yes")
+    db.query_one("SELECT value FROM meta WHERE key = ?1", &[META_PAUSED.into()])
+        .ok()
+        .flatten()
+        .is_some_and(|r| r[0].s() == "yes")
 }
 
 fn fail_job(db: &Db, job: &str, err: &str) {
@@ -434,7 +494,14 @@ fn encode_clip(
 ) -> ClipEnd {
     // Its own process group: a Ctrl-C on serve's terminal reaches serve, which stops the
     // worker (the job goes back to the queue), not ffmpeg directly (which would fail the clip).
-    let mut child = match Command::new(ffmpeg).args(args).process_group(0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+    let mut child = match Command::new(ffmpeg)
+        .args(args)
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
         Ok(c) => c,
         Err(e) => return ClipEnd::Failed(format!("cannot run {}: {e}", ffmpeg.display())),
     };
@@ -449,7 +516,9 @@ fn encode_clip(
     let dur = duration_ms.filter(|d| *d > 0);
     let out_thread = std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(|l| l.ok()) {
-            if let (Some(v), Some(d)) = (line.strip_prefix("out_time_us=").or_else(|| line.strip_prefix("out_time_ms=")), dur) {
+            if let (Some(v), Some(d)) =
+                (line.strip_prefix("out_time_us=").or_else(|| line.strip_prefix("out_time_ms=")), dur)
+            {
                 if let Ok(us) = v.trim().parse::<i64>() {
                     let _ = tx.send((us as f64 / 1000.0 / d as f64).clamp(0.0, 1.0));
                 }
@@ -480,7 +549,10 @@ fn encode_clip(
                 let err = err_thread.join().unwrap_or_default();
                 let first = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("no error output").to_string();
                 let _ = std::fs::remove_file(out_tmp);
-                return ClipEnd::Failed(format!("ffmpeg {}: {first}", st.code().map(|c| format!("exit {c}")).unwrap_or_else(|| "killed".into())));
+                return ClipEnd::Failed(format!(
+                    "ffmpeg {}: {first}",
+                    st.code().map(|c| format!("exit {c}")).unwrap_or_else(|| "killed".into())
+                ));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(100)),
             Err(e) => break ClipEnd::Failed(format!("ffmpeg: {e}")),
@@ -519,7 +591,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     };
     let (kind, profile_id, output_root, folder) = (row[0].s(), row[1].s(), row[2].s(), row[3].s());
     if row[4].int().unwrap_or(0) != 0 {
-        let _ = db.execute("UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1", &[job.into(), now().into()]);
+        let _ = db.execute(
+            "UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1",
+            &[job.into(), now().into()],
+        );
         return;
     }
     // Profile: 320p jobs follow the backend (GPU profile when usable); others use theirs.
@@ -534,7 +609,11 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
             Some(p) => (p.clone(), false),
             None => {
                 fail_job(db, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
-                log.error("encoder", &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)), &[]);
+                log.error(
+                    "encoder",
+                    &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)),
+                    &[],
+                );
                 return;
             }
         }
@@ -542,7 +621,9 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     // `keep`: the folder that is never removed when empty folders are cleaned up after a clip
     // that was not encoded (proxies/db, custom_encode).
     let (out_dir, keep) = match output_root.split_once('/') {
-        Some(("proxies", rest)) => (cfg.paths.proxies.join(rest), cfg.paths.proxies.join(rest.split('/').next().unwrap_or(rest))),
+        Some(("proxies", rest)) => {
+            (cfg.paths.proxies.join(rest), cfg.paths.proxies.join(rest.split('/').next().unwrap_or(rest)))
+        }
         Some(("custom_encode", rest)) => (cfg.paths.custom_encode.join(rest), cfg.paths.custom_encode.clone()),
         _ => {
             fail_job(db, job, &format!("bad output root {output_root:?}"));
@@ -559,7 +640,13 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         .into_iter()
         .map(|r| ClipTodo { id: r[0].s(), rel: r[1].s(), duration_ms: r[2].int(), wh: r[3].int().zip(r[4].int()) })
         .collect();
-    let total = db.query_one("SELECT clips_total FROM encoder_jobs WHERE id = ?1", &[job.into()]).ok().flatten().and_then(|r| r[0].int()).unwrap_or(clips.len() as i64).max(1);
+    let total = db
+        .query_one("SELECT clips_total FROM encoder_jobs WHERE id = ?1", &[job.into()])
+        .ok()
+        .flatten()
+        .and_then(|r| r[0].int())
+        .unwrap_or(clips.len() as i64)
+        .max(1);
     let done_before = total - clips.len() as i64;
     let _ = db.execute(
         "UPDATE encoder_jobs SET status = 'running', started_at = ?2, finished_at = NULL, error = NULL, attempts = attempts + 1, clips_done = ?3,
@@ -570,14 +657,23 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
     let backend_name = |p: &EncoderProfile| if p.vaapi() { "GPU" } else { "CPU" };
     log.info(
         "encoder",
-        &format!("{kind} job {} for {folder} started: {} clip(s), {} profile {}", short(job), clips.len(), backend_name(&profile), profile.id),
+        &format!(
+            "{kind} job {} for {folder} started: {} clip(s), {} profile {}",
+            short(job),
+            clips.len(),
+            backend_name(&profile),
+            profile.id
+        ),
     );
     let mut on_gpu = gpu_first;
     let mut failed: Vec<String> = Vec::new();
     let mut done = done_before;
     for c in &clips {
         let src = cfg.paths.mags.join(&folder).join(&c.rel);
-        let _ = db.execute("UPDATE encoder_job_clips SET status = 'running', error = NULL WHERE job_id = ?1 AND clip_id = ?2", &[job.into(), c.id.as_str().into()]);
+        let _ = db.execute(
+            "UPDATE encoder_job_clips SET status = 'running', error = NULL WHERE job_id = ?1 AND clip_id = ?2",
+            &[job.into(), c.id.as_str().into()],
+        );
         let result = if !src.is_file() {
             ClipEnd::Failed(format!("source file missing: {}", c.rel))
         } else {
@@ -599,7 +695,10 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                 };
                 let progress = |f: f64| -> bool {
                     let pct = (((done as f64) + f) * 100.0 / total as f64) as i64;
-                    let _ = db.execute("UPDATE encoder_jobs SET progress = ?2 WHERE id = ?1", &[job.into(), pct.min(99).into()]);
+                    let _ = db.execute(
+                        "UPDATE encoder_jobs SET progress = ?2 WHERE id = ?1",
+                        &[job.into(), pct.min(99).into()],
+                    );
                     // false = cancel requested
                     db.query_one("SELECT cancel_requested FROM encoder_jobs WHERE id = ?1", &[job.into()])
                         .ok()
@@ -639,9 +738,15 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         match result {
             ClipEnd::Done => {
                 done += 1;
-                let _ = db.execute("UPDATE encoder_job_clips SET status = 'done' WHERE job_id = ?1 AND clip_id = ?2", &[job.into(), c.id.as_str().into()]);
+                let _ = db.execute(
+                    "UPDATE encoder_job_clips SET status = 'done' WHERE job_id = ?1 AND clip_id = ?2",
+                    &[job.into(), c.id.as_str().into()],
+                );
                 if kind == "320p" {
-                    let _ = db.execute("UPDATE clips SET proxy_status = 'ready', updated_at = ?2 WHERE id = ?1", &[c.id.as_str().into(), now().into()]);
+                    let _ = db.execute(
+                        "UPDATE clips SET proxy_status = 'ready', updated_at = ?2 WHERE id = ?1",
+                        &[c.id.as_str().into(), now().into()],
+                    );
                 }
                 let _ = db.execute(
                     "UPDATE encoder_jobs SET clips_done = ?2, progress = ?3 WHERE id = ?1",
@@ -654,24 +759,42 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     &[job.into(), c.id.as_str().into(), e.as_str().into()],
                 );
                 if kind == "320p" {
-                    let _ = db.execute("UPDATE clips SET proxy_status = 'failed', updated_at = ?2 WHERE id = ?1", &[c.id.as_str().into(), now().into()]);
+                    let _ = db.execute(
+                        "UPDATE clips SET proxy_status = 'failed', updated_at = ?2 WHERE id = ?1",
+                        &[c.id.as_str().into(), now().into()],
+                    );
                 }
                 log.warn("encoder", &format!("{kind} job {} for {folder}: {} failed: {e}", short(job), c.rel));
                 failed.push(format!("{}: {e}", c.rel));
             }
             ClipEnd::Cancelled => {
-                let _ = db.execute("UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'", &[job.into()]);
+                let _ = db.execute(
+                    "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
+                    &[job.into()],
+                );
                 let _ = db.execute(
                     "UPDATE encoder_jobs SET status = 'cancelled', cancel_requested = 0, finished_at = ?2 WHERE id = ?1",
                     &[job.into(), now().into()],
                 );
-                log.info("encoder", &format!("{kind} job {} for {folder} cancelled ({done} of {total} clip(s) done)", short(job)));
+                log.info(
+                    "encoder",
+                    &format!("{kind} job {} for {folder} cancelled ({done} of {total} clip(s) done)", short(job)),
+                );
                 return;
             }
             ClipEnd::Stopped => {
-                let _ = db.execute("UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'", &[job.into()]);
-                let _ = db.execute("UPDATE encoder_jobs SET status = 'queued', progress = ?2 WHERE id = ?1", &[job.into(), (done * 100 / total).into()]);
-                log.info("encoder", &format!("{kind} job {} for {folder} stopped with serve; queued again", short(job)));
+                let _ = db.execute(
+                    "UPDATE encoder_job_clips SET status = 'queued' WHERE job_id = ?1 AND status = 'running'",
+                    &[job.into()],
+                );
+                let _ = db.execute(
+                    "UPDATE encoder_jobs SET status = 'queued', progress = ?2 WHERE id = ?1",
+                    &[job.into(), (done * 100 / total).into()],
+                );
+                log.info(
+                    "encoder",
+                    &format!("{kind} job {} for {folder} stopped with serve; queued again", short(job)),
+                );
                 return;
             }
         }
@@ -683,7 +806,14 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
             "UPDATE encoder_jobs SET status = 'done', progress = 100, clips_done = ?2, finished_at = ?3, error = NULL WHERE id = ?1",
             &[job.into(), done.into(), now().into()],
         );
-        log.info("encoder", &format!("{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s", short(job), profile.id));
+        log.info(
+            "encoder",
+            &format!(
+                "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s",
+                short(job),
+                profile.id
+            ),
+        );
     } else {
         let err = format!("{} of {total} clip(s) failed; first: {}", failed.len(), failed[0]);
         let _ = db.execute(
@@ -777,14 +907,22 @@ pub fn find_job(db: &Db, key: &str) -> Result<String> {
 
 fn job_row(db: &Db, id: &str) -> Result<(String, String, String)> {
     let r = db
-        .query_one("SELECT status, type, (SELECT folder FROM mags WHERE id = mag_id) FROM encoder_jobs WHERE id = ?1", &[id.into()])?
+        .query_one(
+            "SELECT status, type, (SELECT folder FROM mags WHERE id = mag_id) FROM encoder_jobs WHERE id = ?1",
+            &[id.into()],
+        )?
         .ok_or_else(|| Error(format!("no encoder job {id}")))?;
     Ok((r[0].s(), r[1].s(), r[2].s()))
 }
 
 /// Apply one encoder request inside serve's transaction. Returns the message.
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
-    let set_meta = |v: &str| db.execute("INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", &[META_PAUSED.into(), v.into()]);
+    let set_meta = |v: &str| {
+        db.execute(
+            "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            &[META_PAUSED.into(), v.into()],
+        )
+    };
     match r.action.as_str() {
         "encoder-open" => Ok("the Encoder is open to the admin".into()),
         "encoder-pause" => {
@@ -806,7 +944,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             if st != "failed" && st != "cancelled" {
                 crate::bail!("job {} is {st}; only a failed or cancelled job is retried", short(&r.job));
             }
-            db.execute("UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1 AND status <> 'done'", &[r.job.as_str().into()])?;
+            db.execute(
+                "UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1 AND status <> 'done'",
+                &[r.job.as_str().into()],
+            )?;
             if kind == "320p" {
                 db.execute(
                     "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1 AND status = 'queued')",
@@ -820,7 +961,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             let (st, kind, folder) = job_row(db, &r.job)?;
             match st.as_str() {
                 "queued" => {
-                    db.execute("UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1", &[r.job.as_str().into(), now.into()])?;
+                    db.execute(
+                        "UPDATE encoder_jobs SET status = 'cancelled', finished_at = ?2 WHERE id = ?1",
+                        &[r.job.as_str().into(), now.into()],
+                    )?;
                     Ok(format!("{kind} job {} for {folder} cancelled", short(&r.job)))
                 }
                 "running" => {
@@ -835,7 +979,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             if st == "running" || st == "queued" {
                 crate::bail!("job {} is {st}; re-queue is for a finished, failed or cancelled job", short(&r.job));
             }
-            db.execute("UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1", &[r.job.as_str().into()])?;
+            db.execute(
+                "UPDATE encoder_job_clips SET status = 'queued', error = NULL WHERE job_id = ?1",
+                &[r.job.as_str().into()],
+            )?;
             if kind == "320p" {
                 db.execute(
                     "UPDATE clips SET proxy_status = 'pending', updated_at = ?2 WHERE id IN (SELECT clip_id FROM encoder_job_clips WHERE job_id = ?1)",
@@ -876,9 +1023,15 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 crate::bail!("mag {folder} is in the temp project {}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)", mag[4].s());
             }
             let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-            let p = profiles.iter().find(|e| e.id == r.profile).ok_or_else(|| Error(format!("no valid encoder profile {:?}", r.profile)))?;
+            let p = profiles
+                .iter()
+                .find(|e| e.id == r.profile)
+                .ok_or_else(|| Error(format!("no valid encoder profile {:?}", r.profile)))?;
             let clips: Vec<(String, String)> = db
-                .query("SELECT id, relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path", &[mag_id.as_str().into()])?
+                .query(
+                    "SELECT id, relative_path FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
+                    &[mag_id.as_str().into()],
+                )?
                 .into_iter()
                 .map(|c| (c[0].s(), c[1].s()))
                 .collect();
@@ -887,7 +1040,13 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             } else {
                 r.files
                     .iter()
-                    .map(|f| clips.iter().find(|c| &c.1 == f).map(|c| c.0.clone()).ok_or_else(|| Error(format!("{f} is not a clip of mag {folder}"))))
+                    .map(|f| {
+                        clips
+                            .iter()
+                            .find(|c| &c.1 == f)
+                            .map(|c| c.0.clone())
+                            .ok_or_else(|| Error(format!("{f} is not a clip of mag {folder}")))
+                    })
                     .collect::<Result<_>>()?
             };
             if chosen.is_empty() {
@@ -909,7 +1068,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 ],
             )?;
             for c in &chosen {
-                db.execute("INSERT INTO encoder_job_clips(job_id, clip_id, status) VALUES (?1, ?2, 'queued')", &[id.as_str().into(), c.as_str().into()])?;
+                db.execute(
+                    "INSERT INTO encoder_job_clips(job_id, clip_id, status) VALUES (?1, ?2, 'queued')",
+                    &[id.as_str().into(), c.as_str().into()],
+                )?;
             }
             Ok(format!(
                 "custom job {} for {folder} queued: {} clip(s), profile {}, to custom_encode/{folder}/{}/ (not a proxy)",
@@ -965,7 +1127,14 @@ mod tests {
 
     #[test]
     fn cpu_args_follow_the_proxy_rules() {
-        let a = ffmpeg_args(&prof("default-320p"), Path::new("/m/A001.MOV"), Path::new("/p/.A001.MOV.mp4.partial"), Some((3840, 2160)), Path::new("/dev/dri/renderD128")).unwrap();
+        let a = ffmpeg_args(
+            &prof("default-320p"),
+            Path::new("/m/A001.MOV"),
+            Path::new("/p/.A001.MOV.mp4.partial"),
+            Some((3840, 2160)),
+            Path::new("/dev/dri/renderD128"),
+        )
+        .unwrap();
         let s = a.join(" ");
         assert!(s.contains("-i /m/A001.MOV -map 0:v:0 -map 0:a? "), "{s}");
         assert!(s.contains("-fps_mode passthrough"), "frame rate exact: {s}");
@@ -977,13 +1146,28 @@ mod tests {
 
     #[test]
     fn vaapi_args_scale_on_the_gpu_with_a_computed_width() {
-        let a = ffmpeg_args(&prof("default-320p-gpu"), Path::new("/m/C0001.MP4"), Path::new("/p/o"), Some((1920, 1080)), Path::new("/dev/dri/renderD128")).unwrap();
+        let a = ffmpeg_args(
+            &prof("default-320p-gpu"),
+            Path::new("/m/C0001.MP4"),
+            Path::new("/p/o"),
+            Some((1920, 1080)),
+            Path::new("/dev/dri/renderD128"),
+        )
+        .unwrap();
         let s = a.join(" ");
         assert!(s.contains("-vaapi_device /dev/dri/renderD128 -i /m/C0001.MP4"), "{s}");
-        assert!(s.contains("-vf format=nv12,hwupload,scale_vaapi=w=568:h=320 -c:v h264_vaapi -rc_mode CQP -qp 26"), "{s}");
+        assert!(
+            s.contains("-vf format=nv12,hwupload,scale_vaapi=w=568:h=320 -c:v h264_vaapi -rc_mode CQP -qp 26"),
+            "{s}"
+        );
         assert!(!s.contains("-crf") && !s.contains("-preset"), "{s}");
-        assert!(ffmpeg_args(&prof("default-320p-gpu"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d")).unwrap_err().0.contains("source size unknown"));
-        let hq = ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d")).unwrap().join(" ");
+        assert!(ffmpeg_args(&prof("default-320p-gpu"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
+            .unwrap_err()
+            .0
+            .contains("source size unknown"));
+        let hq = ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
+            .unwrap()
+            .join(" ");
         assert!(hq.contains("-vf format=yuv420p -c:v libx265 -b:v 40M -preset medium"), "source size, no scale: {hq}");
     }
 

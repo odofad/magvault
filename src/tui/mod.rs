@@ -12,9 +12,9 @@
 pub mod app;
 pub mod data;
 pub mod server;
-pub mod view;
 #[cfg(test)]
 mod tests;
+pub mod view;
 
 use crate::client;
 use crate::client_ingest;

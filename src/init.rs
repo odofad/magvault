@@ -27,7 +27,12 @@ pub struct Done {
 /// Install shipped profiles (PLAN.md "Profile updates"): every missing file is written;
 /// an existing file is never overwritten. A local file that differs from the shipped one
 /// is reported, so the operator can replace it by hand.
-fn install_shipped(folder: &Path, files: &[(&str, &str)], created: &mut Vec<PathBuf>, notes: &mut Vec<String>) -> Result<()> {
+fn install_shipped(
+    folder: &Path,
+    files: &[(&str, &str)],
+    created: &mut Vec<PathBuf>,
+    notes: &mut Vec<String>,
+) -> Result<()> {
     std::fs::create_dir_all(folder).ctx(format!("cannot create {}", folder.display()))?;
     for (name, text) in files {
         let p = folder.join(name);
@@ -175,32 +180,16 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
 }
 
 /// `magvault init --mode client`: client config directory, staging, logs, starter profiles.
-pub fn run_client(
-    dir: &Path,
-    root: Option<&Path>,
-    server: Option<&str>,
-    write_pointer: bool,
-) -> Result<Done> {
-    let dir = if dir.is_absolute() {
-        dir.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(dir)
-    };
+pub fn run_client(dir: &Path, root: Option<&Path>, server: Option<&str>, write_pointer: bool) -> Result<Done> {
+    let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
     let mut created = Vec::new();
     let pc = dir.join("path.conf");
     if !pc.exists() {
         let Some(root) = root else {
-            crate::bail!(
-                "{} does not exist yet; pass --root <data directory> so init can write it",
-                pc.display()
-            );
+            crate::bail!("{} does not exist yet; pass --root <data directory> so init can write it", pc.display());
         };
-        let root = if root.is_absolute() {
-            root.to_path_buf()
-        } else {
-            std::env::current_dir()?.join(root)
-        };
+        let root = if root.is_absolute() { root.to_path_buf() } else { std::env::current_dir()?.join(root) };
         atomic_write(&pc, client_path_conf(&root, server).as_bytes())?;
         created.push(pc);
     }
@@ -217,8 +206,7 @@ pub fn run_client(
     install_shipped(&cc.cameras, STARTER_CAMERAS, &mut created, &mut notes)?;
     let mut pointer = None;
     if write_pointer {
-        let p =
-            config::home_pointer().ok_or_else(|| crate::error::Error("HOME is not set".into()))?;
+        let p = config::home_pointer().ok_or_else(|| crate::error::Error("HOME is not set".into()))?;
         if let Some(parent) = p.parent() {
             std::fs::create_dir_all(parent)?;
         }

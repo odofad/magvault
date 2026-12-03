@@ -30,7 +30,8 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     };
     let mut sets = sets;
     for s in &mut sets {
-        let slave_seen = unmounted.iter().any(|e| e.contains(&format!("is the slave of field set {}: set not mounted", s.label)));
+        let slave_seen =
+            unmounted.iter().any(|e| e.contains(&format!("is the slave of field set {}: set not mounted", s.label)));
         if s.status == SetStatus::Incomplete(fieldset::SLAVE_NOT_PREPARED.into()) && slave_seen {
             s.status = SetStatus::Incomplete("slave not mounted".into());
         }
@@ -51,13 +52,8 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
         crate::out!("    set id {}  ·  {actions}", s.set_id);
         for (role, root) in [("master", &s.master), ("slave", &s.slave)] {
             if let Some(r) = root {
-                let free = util::free_bytes(r)
-                    .map(human)
-                    .unwrap_or_else(|_| "?".into());
-                crate::out!(
-                    "    {role:<6} {}  ({free} free)",
-                    esc(&r.display().to_string())
-                );
+                let free = util::free_bytes(r).map(human).unwrap_or_else(|_| "?".into());
+                crate::out!("    {role:<6} {}  ({free} free)", esc(&r.display().to_string()));
             }
         }
     }
@@ -73,18 +69,12 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
         }
     } else {
         let in_roots = |m: &Path| scan_roots.iter().any(|r| m.starts_with(r));
-        for d in drives
-            .iter()
-            .filter(|d| !matches!(d.backup, Ok(Some(_))) && in_roots(&d.mount))
-        {
+        for d in drives.iter().filter(|d| !matches!(d.backup, Ok(Some(_))) && in_roots(&d.mount)) {
             let why = match &d.backup {
                 Err(e) => format!("not valid ({})", esc(e)),
                 _ => "not valid".into(),
             };
-            crate::out!(
-                "USB drive {}  ·  {why}  ·  [usb prepare]",
-                esc(&d.mount.display().to_string())
-            );
+            crate::out!("USB drive {}  ·  {why}  ·  [usb prepare]", esc(&d.mount.display().to_string()));
         }
     }
     Ok(())
@@ -94,7 +84,9 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
 /// the input (Ctrl-D): the popup is cancelled.
 fn ask(prompt: &str) -> Result<Option<String>> {
     if !std::io::stdin().is_terminal() {
-        crate::bail!("this step needs a terminal; use `magvault usb prepare-master` / `prepare-slave` with --device and --yes");
+        crate::bail!(
+            "this step needs a terminal; use `magvault usb prepare-master` / `prepare-slave` with --device and --yes"
+        );
     }
     eprint!("{prompt}");
     std::io::stderr().flush().ok();
@@ -106,10 +98,7 @@ fn ask(prompt: &str) -> Result<Option<String>> {
 }
 
 fn pick_disk(disks: &[Disk], exclude: Option<&str>, what: &str) -> Result<Option<Disk>> {
-    let list: Vec<&Disk> = disks
-        .iter()
-        .filter(|d| Some(d.path.as_str()) != exclude)
-        .collect();
+    let list: Vec<&Disk> = disks.iter().filter(|d| Some(d.path.as_str()) != exclude).collect();
     if list.is_empty() {
         crate::bail!("no removable drive found");
     }
@@ -117,24 +106,18 @@ fn pick_disk(disks: &[Disk], exclude: Option<&str>, what: &str) -> Result<Option
     for (i, d) in list.iter().enumerate() {
         crate::say!("  {:>2}  {}", i + 1, d.line());
     }
-    let a = ask(&format!(
-        "  Pick the {what} [number; Enter or Esc cancels]: "
-    ))?
-    .unwrap_or_default();
+    let a = ask(&format!("  Pick the {what} [number; Enter or Esc cancels]: "))?.unwrap_or_default();
     if a.is_empty() || a.eq_ignore_ascii_case("q") {
         return Ok(None);
     }
     let n: usize = a.parse().map_err(|_| Error("not a number".into()))?;
-    list.get(n.wrapping_sub(1))
-        .map(|d| Some((*d).clone()))
-        .ok_or_else(|| Error("no such drive".into()))
+    list.get(n.wrapping_sub(1)).map(|d| Some((*d).clone())).ok_or_else(|| Error("no such drive".into()))
 }
 
 fn disk_by_path(path: &str) -> Result<Disk> {
     let want = std::fs::canonicalize(path).map_err(|_| Error(format!("{path} not found")))?;
-    let found = fieldset::candidates()?
-        .into_iter()
-        .find(|c| std::fs::canonicalize(&c.path).ok().as_ref() == Some(&want));
+    let found =
+        fieldset::candidates()?.into_iter().find(|c| std::fs::canonicalize(&c.path).ok().as_ref() == Some(&want));
     match found {
         Some(c) => c.disk.map_err(Error),
         None => Err(Error(format!(
@@ -147,9 +130,7 @@ fn disk_by_path(path: &str) -> Result<Disk> {
 pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     if !fieldset::valid_label(label) {
-        crate::bail!(
-            "set label {label:?}: use A-Z, 0-9 and '-', at most 12 characters (e.g. FIELD-A)"
-        );
+        crate::bail!("set label {label:?}: use A-Z, 0-9 and '-', at most 12 characters (e.g. FIELD-A)");
     }
     fieldset::prepare_allowed(disk.backup.as_ref())?;
     let blocks = fieldset::master_blocks(disk.size)?;
@@ -158,20 +139,13 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
     crate::say!("  {SMALLER_FIRST}");
     crate::say!("  Master  {} · {}", disk.path, human(disk.size));
     crate::say!("  Set size {}", human(set_size));
-    crate::say!(
-        "  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4, write {} (master).",
-        disk.path,
-        fieldset::FILE
-    );
+    crate::say!("  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4, write {} (master).", disk.path, fieldset::FILE);
     crate::say!("  Nothing is written until the sudo password is accepted.");
     if !yes && !util::confirm("  Confirm size and prepare the master?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let fs_label = format!("{label}{}", Role::Master.suffix());
-    let mount = fieldset::run_helper(
-        &cc.usb_helper,
-        &["usb-format", &disk.path, &fs_label, &blocks.to_string()],
-    )?;
+    let mount = fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()])?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
     let b = BackupFile {
         role: Role::Master,
@@ -192,21 +166,12 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
             human(set_size)
         ),
     );
-    crate::say!(
-        "  master ready: {label} at {} (set size {})",
-        root.display(),
-        human(set_size)
-    );
+    crate::say!("  master ready: {label} at {} (set size {})", root.display(), human(set_size));
     Ok(root)
 }
 
 /// Slave: same size or larger than the master; a larger slave is limited to the set size.
-pub fn prepare_slave(
-    cc: &ClientConfig,
-    disk: &Disk,
-    master: &FieldSet,
-    yes: bool,
-) -> Result<PathBuf> {
+pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: bool) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     let Some(mroot) = &master.master else {
         crate::bail!("a slave cannot be prepared before its master exists (mount the master)")
@@ -215,10 +180,7 @@ pub fn prepare_slave(
         crate::bail!("field set {} already has a slave mounted", master.label);
     }
     if !master.mags.is_empty() {
-        crate::bail!(
-            "the master of {} already holds mags; a slave can only be added to an empty master",
-            master.label
-        );
+        crate::bail!("the master of {} already holds mags; a slave can only be added to an empty master", master.label);
     }
     if disk.mounts.iter().any(|m| m == mroot) {
         crate::bail!("{} is the master of this set", disk.path);
@@ -226,16 +188,10 @@ pub fn prepare_slave(
     fieldset::prepare_allowed(disk.backup.as_ref())?;
     let (blocks, unused) = fieldset::slave_plan(master.set_size, disk.size)?;
     crate::say!();
-    crate::say!(
-        "  The slave must be the same size or larger than the master ({}).",
-        human(master.set_size)
-    );
+    crate::say!("  The slave must be the same size or larger than the master ({}).", human(master.set_size));
     crate::say!("  Slave  {} · {}", disk.path, human(disk.size));
     if unused > 0 {
-        crate::say!(
-            "  Will use {} to match master. Rest unused.",
-            human(master.set_size)
-        );
+        crate::say!("  Will use {} to match master. Rest unused.", human(master.set_size));
     }
     crate::say!(
         "  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4 limited to {}, write {} (slave).",
@@ -248,19 +204,10 @@ pub fn prepare_slave(
         crate::bail!("cancelled; nothing was written to the slave");
     }
     let fs_label = format!("{}{}", master.label, Role::Slave.suffix());
-    let mount = fieldset::run_helper(
-        &cc.usb_helper,
-        &["usb-format", &disk.path, &fs_label, &blocks.to_string()],
-    )?;
+    let mount = fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()])?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
-    let mb = BackupFile::load(mroot)?
-        .ok_or_else(|| Error("the master lost its magvault-backup.txt".into()))?;
-    let b = BackupFile {
-        role: Role::Slave,
-        created: time::iso_utc(time::now_secs()),
-        host: util::hostname(),
-        ..mb
-    };
+    let mb = BackupFile::load(mroot)?.ok_or_else(|| Error("the master lost its magvault-backup.txt".into()))?;
+    let b = BackupFile { role: Role::Slave, created: time::iso_utc(time::now_secs()), host: util::hostname(), ..mb };
     b.save(&root)?;
     log.info(
         "fieldset",
@@ -272,11 +219,7 @@ pub fn prepare_slave(
             human(master.set_size)
         ),
     );
-    crate::say!(
-        "  slave ready: set {} is complete (master + slave, {})",
-        master.label,
-        human(master.set_size)
-    );
+    crate::say!("  slave ready: set {} is complete (master + slave, {})", master.label, human(master.set_size));
     Ok(root)
 }
 
@@ -288,12 +231,8 @@ pub fn waiting_master(scan_roots: &[PathBuf], label: Option<&str>) -> Result<Fie
         .collect();
     match sets.as_slice() {
         [one] => Ok(one.clone()),
-        [] => Err(Error(
-            "no master without a slave is mounted; prepare the master first (smaller drive)".into(),
-        )),
-        _ => Err(Error(
-            "several masters are waiting for a slave; pick one with --set <label>".into(),
-        )),
+        [] => Err(Error("no master without a slave is mounted; prepare the master first (smaller drive)".into())),
+        _ => Err(Error("several masters are waiting for a slave; pick one with --set <label>".into())),
     }
 }
 
@@ -327,11 +266,7 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
         crate::say!("cancelled; nothing was written");
         return Ok(());
     };
-    let label = if label.is_empty() {
-        "FIELD-A".to_string()
-    } else {
-        label.to_uppercase()
-    };
+    let label = if label.is_empty() { "FIELD-A".to_string() } else { label.to_uppercase() };
     prepare_master(cc, &master_disk, &label, false)?;
     loop {
         crate::say!();
@@ -362,12 +297,7 @@ fn unlisted(root: &Path, set: &FieldSet) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn clean(
-    cc: &ClientConfig,
-    label: Option<&str>,
-    yes: bool,
-    scan_roots: &[PathBuf],
-) -> Result<()> {
+pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf]) -> Result<()> {
     let log = Log::new(&cc.logs);
     let set = fieldset::choose_set(fieldset::sets(&fieldset::drives(scan_roots)), label)?;
     fieldset::clean_allowed(&set)?;
@@ -381,46 +311,22 @@ pub fn clean(
         );
     }
     crate::say!("Clean field backup set · {}", set.label);
-    crate::say!(
-        "  All mags on {} are on the server. Wipe master and slave?",
-        set.label
-    );
-    crate::say!(
-        "  Deletes the {} mag folder(s) on both drives.",
-        set.mags.len()
-    );
-    crate::say!(
-        "  Keeps the set: {}, set id, size limit and the master / slave roles. No re-prepare.",
-        fieldset::FILE
-    );
-    crate::say!(
-        "  After clean the set is empty, still valid, ready for new mags. This action is logged."
-    );
+    crate::say!("  All mags on {} are on the server. Wipe master and slave?", set.label);
+    crate::say!("  Deletes the {} mag folder(s) on both drives.", set.mags.len());
+    crate::say!("  Keeps the set: {}, set id, size limit and the master / slave roles. No re-prepare.", fieldset::FILE);
+    crate::say!("  After clean the set is empty, still valid, ready for new mags. This action is logged.");
     crate::say!("  Nothing is deleted until the sudo password is accepted.");
     if !yes && !util::confirm("  Wipe master and slave?")? {
         crate::bail!("cancelled; nothing was deleted");
     }
-    let out = fieldset::run_helper(
-        &cc.usb_helper,
-        &[
-            "usb-clean",
-            &m.display().to_string(),
-            &s.display().to_string(),
-        ],
-    )?;
+    let out = fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()])?;
     fieldset::save_list(&set, &[])?;
     crate::staging::record_set_cleaned(cc, &set.label);
     let n = set.mags.len();
     log.info(
         "fieldset",
-        &format!(
-            "Field set {} cleaned: {n} mag(s) removed from master and slave ({})",
-            set.label, out
-        ),
+        &format!("Field set {} cleaned: {n} mag(s) removed from master and slave ({})", set.label, out),
     );
-    crate::out!(
-        "cleaned   {}  ({n} mag(s) removed; set still valid and empty)",
-        set.label
-    );
+    crate::out!("cleaned   {}  ({n} mag(s) removed; set still valid and empty)", set.label);
     Ok(())
 }

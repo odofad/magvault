@@ -73,20 +73,13 @@ pub fn scan_roots(args: &[PathBuf]) -> Vec<PathBuf> {
     }
     std::env::var("MAGVAULT_SCAN_ROOTS")
         .ok()
-        .map(|v| {
-            v.split(':')
-                .filter(|s| !s.is_empty())
-                .map(PathBuf::from)
-                .collect()
-        })
+        .map(|v| v.split(':').filter(|s| !s.is_empty()).map(PathBuf::from).collect())
         .unwrap_or_default()
 }
 
 pub fn volumes(roots: &[PathBuf]) -> Vec<Volume> {
     if roots.is_empty() {
-        return std::fs::read_to_string("/proc/self/mountinfo")
-            .map(|t| parse_mountinfo(&t))
-            .unwrap_or_default();
+        return std::fs::read_to_string("/proc/self/mountinfo").map(|t| parse_mountinfo(&t)).unwrap_or_default();
     }
     let mut out = Vec::new();
     for root in roots {
@@ -100,11 +93,7 @@ pub fn volumes(roots: &[PathBuf]) -> Vec<Volume> {
             .map(|e| e.path())
             .collect();
         dirs.sort();
-        out.extend(dirs.into_iter().map(|mount| Volume {
-            mount,
-            device: "-".into(),
-            fstype: "directory".into(),
-        }));
+        out.extend(dirs.into_iter().map(|mount| Volume { mount, device: "-".into(), fstype: "directory".into() }));
     }
     out
 }
@@ -150,9 +139,16 @@ pub fn identity_of_path(src: &Path, roots: &[PathBuf]) -> String {
     match vols.iter().find(|v| {
         let m = std::fs::canonicalize(&v.mount).unwrap_or_else(|_| v.mount.clone());
         // A scan-root folder is a volume only when it is the source itself.
-        if v.device.starts_with("/dev/") { src_c.starts_with(&m) } else { src_c == m }
+        if v.device.starts_with("/dev/") {
+            src_c.starts_with(&m)
+        } else {
+            src_c == m
+        }
     }) {
-        Some(v) if v.device.starts_with("/dev/") && std::fs::canonicalize(&v.mount).ok().as_deref() != Some(src_c.as_path()) => {
+        Some(v)
+            if v.device.starts_with("/dev/")
+                && std::fs::canonicalize(&v.mount).ok().as_deref() != Some(src_c.as_path()) =>
+        {
             // The source is a folder inside a mounted volume (not the card root): its path.
             format!("folder:{}", src_c.display())
         }
@@ -167,10 +163,7 @@ fn unescape_mount(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'\\'
-            && i + 3 < b.len()
-            && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
-        {
+        if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
             out.push((b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0'));
             i += 4;
         } else {
@@ -199,17 +192,11 @@ pub fn parse_mountinfo(text: &str) -> Vec<Volume> {
         if fstype == "autofs" {
             continue;
         }
-        let under = MOUNT_PARENTS
-            .iter()
-            .any(|p| mount.starts_with(p) && mount != Path::new(p));
+        let under = MOUNT_PARENTS.iter().any(|p| mount.starts_with(p) && mount != Path::new(p));
         if under {
             // A mount point listed again (mounted over) shows only the top mount.
             out.retain(|v: &Volume| v.mount != mount);
-            out.push(Volume {
-                mount,
-                device,
-                fstype,
-            });
+            out.push(Volume { mount, device, fstype });
         }
     }
     // One device mounted at several places (automount plus a manual mount) is one card:
@@ -235,10 +222,7 @@ fn child_names(dir: &Path) -> Vec<(String, bool)> {
         .map(|rd| {
             rd.flatten()
                 .map(|e| {
-                    (
-                        e.file_name().to_string_lossy().into_owned(),
-                        e.file_type().map(|t| t.is_dir()).unwrap_or(false),
-                    )
+                    (e.file_name().to_string_lossy().into_owned(), e.file_type().map(|t| t.is_dir()).unwrap_or(false))
                 })
                 .collect()
         })
@@ -246,10 +230,7 @@ fn child_names(dir: &Path) -> Vec<(String, bool)> {
 }
 
 fn has_dir(dir: &Path, name: &str) -> Option<PathBuf> {
-    child_names(dir)
-        .into_iter()
-        .find(|(n, d)| *d && n.eq_ignore_ascii_case(name))
-        .map(|(n, _)| dir.join(n))
+    child_names(dir).into_iter().find(|(n, d)| *d && n.eq_ignore_ascii_case(name)).map(|(n, _)| dir.join(n))
 }
 
 /// Camera media trees, named for the operator. A card is labelled by the trees that hold
@@ -289,24 +270,15 @@ pub fn layout_of(root: &Path, cams: &[CameraProfile]) -> Option<String> {
     if !live.is_empty() {
         return Some(live.join(" + "));
     }
-    if top
-        .iter()
-        .any(|(n, d)| *d && n.to_uppercase().ends_with(".RDM"))
-    {
+    if top.iter().any(|(n, d)| *d && n.to_uppercase().ends_with(".RDM")) {
         return Some("RED (.RDM)".into());
     }
-    if top
-        .iter()
-        .any(|(n, d)| !*d && n.to_lowercase().ends_with(".braw"))
-    {
+    if top.iter().any(|(n, d)| !*d && n.to_lowercase().ends_with(".braw")) {
         return Some("Blackmagic RAW (.braw)".into());
     }
     if let Some(dcim) = has_dir(root, "DCIM") {
-        let subs: Vec<String> = child_names(&dcim)
-            .into_iter()
-            .filter(|(_, d)| *d)
-            .map(|(n, _)| n.to_uppercase())
-            .collect();
+        let subs: Vec<String> =
+            child_names(&dcim).into_iter().filter(|(_, d)| *d).map(|(n, _)| n.to_uppercase()).collect();
         let any = |f: &dyn Fn(&str) -> bool| subs.iter().any(|s| f(s));
         if any(&|s| s.ends_with("GOPRO")) {
             return Some("GoPro (DCIM/…GOPRO)".into());
@@ -442,16 +414,9 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
         fixture(
             &base.join("A7SIII_128"),
-            &[
-                "DCIM/100MSDCF/DSC00001.JPG",
-                "PRIVATE/M4ROOT/CLIP/C0001.MP4",
-                "PRIVATE/M4ROOT/CLIP/C0001M01.XML",
-            ],
+            &["DCIM/100MSDCF/DSC00001.JPG", "PRIVATE/M4ROOT/CLIP/C0001.MP4", "PRIVATE/M4ROOT/CLIP/C0001M01.XML"],
         );
-        fixture(
-            &base.join("C300_CFAST"),
-            &["CONTENTS/CLIPS001/A001C001_220101AB_CANON.MXF"],
-        );
+        fixture(&base.join("C300_CFAST"), &["CONTENTS/CLIPS001/A001C001_220101AB_CANON.MXF"]);
         fixture(&base.join("EOS_R5"), &["DCIM/100CANON/MVI_0001.MP4"]);
         fixture(&base.join("GENERIC_64"), &["DCIM/100ABCDE/IMG_0001.MOV"]);
         fixture(&base.join("FIELD-A_M"), &[fieldset::FILE]);
@@ -470,16 +435,10 @@ mod tests {
         assert_eq!(s.layout, "Sony XAVC (PRIVATE/M4ROOT)");
         assert_eq!(s.camera.as_ref().unwrap().0, "sony-a7siii");
         assert_eq!(s.files, 3);
-        assert_eq!(
-            by_name("C300_CFAST").unwrap().layout,
-            "Canon XF (CONTENTS/CLIPS001)"
-        );
+        assert_eq!(by_name("C300_CFAST").unwrap().layout, "Canon XF (CONTENTS/CLIPS001)");
         assert_eq!(by_name("EOS_R5").unwrap().layout, "Canon (DCIM/…CANON)");
         assert_eq!(by_name("GENERIC_64").unwrap().layout, "Generic DCIM");
-        assert!(
-            by_name("FIELD-A_M").is_none(),
-            "field backup drives are not cards"
-        );
+        assert!(by_name("FIELD-A_M").is_none(), "field backup drives are not cards");
         assert!(by_name("Documents").is_none());
         assert_eq!(cards.len(), 4);
         let _ = fs::remove_dir_all(&base);
@@ -547,8 +506,16 @@ mod tests {
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, bytes).unwrap();
         };
-        let nrt = |model: &str| format!(r#"<?xml version="1.0"?><NonRealTimeMeta><Device manufacturer="Sony" modelName="{model}" serialNo="4294967295"/></NonRealTimeMeta>"#);
-        let mediapro = |kind: &str| format!(r#"<MediaProfile><Properties><System systemId="04C461FFFE1806E4" systemKind="{kind}"/></Properties></MediaProfile>"#);
+        let nrt = |model: &str| {
+            format!(
+                r#"<?xml version="1.0"?><NonRealTimeMeta><Device manufacturer="Sony" modelName="{model}" serialNo="4294967295"/></NonRealTimeMeta>"#
+            )
+        };
+        let mediapro = |kind: &str| {
+            format!(
+                r#"<MediaProfile><Properties><System systemId="04C461FFFE1806E4" systemKind="{kind}"/></Properties></MediaProfile>"#
+            )
+        };
         // FDR-AX3 (firmware FDR-AX53): XAVC S + AVCHD.
         put("AX3/PRIVATE/M4ROOT/CLIP/C0001.MP4", b"mp4");
         put("AX3/PRIVATE/M4ROOT/CLIP/C0001M01.XML", nrt("FDR-AX53").as_bytes());
@@ -583,7 +550,10 @@ mod tests {
         put("A7III/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG", &crate::camera_meta::tests::tiny_jpeg_exif("SONY", "ILCE-7M3"));
         put("A7III/PRIVATE/AVCHD/BDMV/INDEX.BDM", b"DSLR-00002G_MC1");
         // Panasonic AG-CX350: PANA_GRP MOV with embedded XML, P2 MXF + CLIP XML, AVCHD, empty DCIM.
-        put("CX350/PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV", b"moov<ClipMain><Device><ModelName>AG-CX350</ModelName></Device></ClipMain>");
+        put(
+            "CX350/PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV",
+            b"moov<ClipMain><Device><ModelName>AG-CX350</ModelName></Device></ClipMain>",
+        );
         put("CX350/CONTENTS/AVCLIP/001GW5GN.MXF", b"mxf");
         put("CX350/CONTENTS/CLIP/001GW5GN.XML", b"<P2Main><Device><ModelName>CX350</ModelName></Device></P2Main>");
         put("CX350/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS", b"LSLX64G");
@@ -619,7 +589,8 @@ mod tests {
         let fx6 = check("FX6", "Sony XDCAM (XDROOT)", Some("sony-ilme-fx6"), Some("ILME-FX6V (clip sidecar XML)"));
         // No junk filter: SALVAGE.TMP is copied like any other file on the card.
         assert!(fx6.files.iter().any(|f| f.rel == "XDROOT/General/Sony/SALVAGE.TMP" && f.role == probe::Role::Other));
-        let side: Vec<_> = fx6.files.iter().filter(|f| f.role == probe::Role::Sidecar).map(|f| f.rel.as_str()).collect();
+        let side: Vec<_> =
+            fx6.files.iter().filter(|f| f.role == probe::Role::Sidecar).map(|f| f.rel.as_str()).collect();
         assert_eq!(side, ["XDROOT/Clip/PDTV-FX6_3985M01.XML", "XDROOT/Clip/PDTV-FX6_3986M01.XML"], "M01.XML paired");
         assert!(fx6.files.iter().filter(|f| f.role == probe::Role::Sidecar).all(|f| f.clip.is_some()));
         check(
@@ -629,7 +600,11 @@ mod tests {
             Some("NEX-VG20E (MPEG MVI_DATA)"),
         );
         let fs7 = check("FS7", "Sony XDCAM (XDROOT)", Some("sony-pxw-fs7"), Some("PXW-FS7 (clip sidecar XML)"));
-        assert_eq!(fs7.files.iter().filter(|f| f.role == probe::Role::Sidecar).count(), 2, "M01.XML and R01.BIM paired");
+        assert_eq!(
+            fs7.files.iter().filter(|f| f.role == probe::Role::Sidecar).count(),
+            2,
+            "M01.XML and R01.BIM paired"
+        );
         check("A7III", "Sony XAVC (PRIVATE/M4ROOT)", Some("sony-ilce-7m3"), Some("ILCE-7M3 (clip sidecar XML)"));
         check(
             "CX350",
@@ -655,4 +630,3 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 }
-

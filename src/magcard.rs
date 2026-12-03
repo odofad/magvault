@@ -174,7 +174,8 @@ impl MagCard {
                     if f.len() != 4 || line.matches('|').count() != 3 {
                         return Err(format!("line {lineno}: manifest line needs 4 fields separated by ' | '"));
                     }
-                    let size = f[1].parse::<u64>().map_err(|_| format!("line {lineno}: size {:?} is not a number", f[1]))?;
+                    let size =
+                        f[1].parse::<u64>().map_err(|_| format!("line {lineno}: size {:?} is not a number", f[1]))?;
                     card.manifest.push(ManifestRow { rel: f[0].into(), size, sha256: f[2].into(), mtime: f[3].into() });
                 }
                 Sec::Logging => {
@@ -218,7 +219,12 @@ mod tests {
             sha256: "ab".repeat(32),
             mtime: "2025-05-20T14:02:11Z".into(),
         });
-        c.logging.push(LoggingRow { rel: "DCIM/x.MOV".into(), rating: "4".into(), tags: "a; b".into(), ..Default::default() });
+        c.logging.push(LoggingRow {
+            rel: "DCIM/x.MOV".into(),
+            rating: "4".into(),
+            tags: "a; b".into(),
+            ..Default::default()
+        });
         let text = c.render().unwrap();
         let back = MagCard::parse(&text).unwrap();
         assert_eq!(back.manifest, c.manifest);

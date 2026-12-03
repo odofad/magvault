@@ -150,7 +150,10 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     let all_drives = fieldset::drives(scan_roots);
     let sets = fieldset::sets(&all_drives);
     let ledger = staging::dumps(cc);
-    let dump = cards.iter().map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &cc.staging, &sets)).collect();
+    let dump = cards
+        .iter()
+        .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &cc.staging, &sets))
+        .collect();
     let drives = if scan_roots.is_empty() {
         fieldset::candidates()
             .unwrap_or_default()
@@ -210,5 +213,13 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
     let camera = discover::guess_camera(&p, cameras, &hints).map(|c| c.id.clone());
     let model_hint = crate::camera_meta::describe(&hints);
     let shoot = probe::guess_shoot_day(&p).map(|(d, src)| (d, src.to_string()));
-    Ok(Preview { summary: crate::cardinfo::summarize(&p), total: p.total_bytes, camera, shoot, model_hint, mixed, ffprobe })
+    Ok(Preview {
+        summary: crate::cardinfo::summarize(&p),
+        total: p.total_bytes,
+        camera,
+        shoot,
+        model_hint,
+        mixed,
+        ffprobe,
+    })
 }

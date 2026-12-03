@@ -75,8 +75,12 @@ fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<St
         return Ok(None);
     }
     let bdir = dir.join(crate::reconcile::BACKUP_DIR);
-    std::fs::create_dir_all(&bdir).map_err(|e| crate::error::Error(format!("cannot create {}: {e}", bdir.display())))?;
-    atomic_write(&bdir.join(format!("magcard.{}.backup", crate::time::backup_stamp(crate::time::now_secs()))), text.as_bytes())?;
+    std::fs::create_dir_all(&bdir)
+        .map_err(|e| crate::error::Error(format!("cannot create {}: {e}", bdir.display())))?;
+    atomic_write(
+        &bdir.join(format!("magcard.{}.backup", crate::time::backup_stamp(crate::time::now_secs()))),
+        text.as_bytes(),
+    )?;
     card.set("project_uuid", a.project.clone());
     card.set("project_name", a.name.clone());
     card.set("project_kind", a.kind.as_str());
@@ -101,7 +105,12 @@ fn mag_dirs(root: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// Apply the mapping to staging and to every mounted field-set drive.
-pub fn apply(cc: &ClientConfig, map: &BTreeMap<String, Assignment>, scan_roots: &[PathBuf], log: &Log) -> Vec<Rewritten> {
+pub fn apply(
+    cc: &ClientConfig,
+    map: &BTreeMap<String, Assignment>,
+    scan_roots: &[PathBuf],
+    log: &Log,
+) -> Vec<Rewritten> {
     let mut places: Vec<(String, PathBuf)> = vec![("local staging".into(), cc.staging.clone())];
     for s in crate::fieldset::sets(&crate::fieldset::drives(scan_roots)) {
         for (role, root) in [("master", &s.master), ("slave", &s.slave)] {
@@ -118,11 +127,17 @@ pub fn apply(cc: &ClientConfig, map: &BTreeMap<String, Assignment>, scan_roots: 
         for (folder, dir) in mag_dirs(&root) {
             match apply_one(&dir, map) {
                 Ok(Some(project)) => {
-                    log.info("sync", &format!("Mag {folder}: magcard now in project {project} ({place}; previous card backed up)"));
+                    log.info(
+                        "sync",
+                        &format!("Mag {folder}: magcard now in project {project} ({place}; previous card backed up)"),
+                    );
                     out.push(Rewritten { folder, place: place.clone(), project });
                 }
                 Ok(None) => {}
-                Err(e) => log.warn("sync", &format!("Mag {folder}: magcard not updated to the server's project ({place}): {}", e.0)),
+                Err(e) => log.warn(
+                    "sync",
+                    &format!("Mag {folder}: magcard not updated to the server's project ({place}): {}", e.0),
+                ),
             }
         }
     }
@@ -167,7 +182,10 @@ mod tests {
         map.insert(MAG.to_string(), Assignment { project: REAL.into(), name: "ACME".into(), kind: Kind::Real });
         assert_eq!(apply_one(&dir, &map).unwrap().as_deref(), Some("ACME"));
         let after = MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap();
-        assert_eq!((after.get("project_uuid"), after.get("project_name"), after.get("project_kind")), (Some(REAL), Some("ACME"), Some("real")));
+        assert_eq!(
+            (after.get("project_uuid"), after.get("project_name"), after.get("project_kind")),
+            (Some(REAL), Some("ACME"), Some("real"))
+        );
         assert_eq!((after.get("notes"), after.get("project_requirements")), (Some("keep me"), None));
         let backups: Vec<_> = std::fs::read_dir(dir.join(crate::reconcile::BACKUP_DIR)).unwrap().flatten().collect();
         assert_eq!(backups.len(), 1);
