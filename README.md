@@ -43,7 +43,7 @@ No Magvault accounts. Access is the Unix user:
 ## Roadmap
 
 **Phase 0 – Foundation** *(closed)*  
-Config, schema, manual-path verified ingest (hash at ingest), mag card + ASC MHL, conflict handling. Tested on hardware. See `docs/phase0-report.md`.
+Config, schema, manual-path verified ingest (hash at ingest), mag card + ASC MHL, conflict handling. Tested on hardware. See `docs/tests/phase0-report.md`.
 
 **Phase 1 – Client ingest & field backups** *(closed)*  
 Card discovery (multiple readers/cameras). Field backup sets: matched master + slave, smaller-first prepare popup (ext4), Clean wipes mags but keeps the set. Reconnect-and-sync, pending-sync safety. Hardware tested. See `docs/phase1.md`.
@@ -75,7 +75,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 ## Status
 
-**Phase 0 closed** (2026-11-26). Manual-path ingest and reconcile work on hardware. Report: `docs/phase0-report.md`.
+**Phase 0 closed** (2026-11-26). Manual-path ingest and reconcile work on hardware. Report: `docs/tests/phase0-report.md`.
 
 **Phase 1 closed.** Card discovery, client ingest, SSH gate, field backup sets, and the terminal UI all passed hardware review. See `docs/phase1.md`.
 

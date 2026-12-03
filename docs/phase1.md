@@ -167,7 +167,7 @@ duration), hash at ingest, every verify (start / end, ok or MISMATCH), the renam
 incoming into place, helper calls (arguments and result; never the sudo password). On a
 client, DEBUG lines are also sent to the server log through the client-issues path.
 
-## Camera identification (fixes from docs/camera-identification-findings.md)
+## Camera identification (fixes from docs/audits/camera-identification-findings.md)
 
 - **Sidecars; no junk filter.** Sony `<clip>M01.XML` and `<clip>R01.BIM` next to a clip
   are its sidecars (FX6, FS7, FS5, XAVC S). PLAN.md "Mag rules": every file on the card

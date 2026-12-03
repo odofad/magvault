@@ -1,6 +1,6 @@
 //! Minimal SQLite access through the C API (system libsqlite3) and the Magvault schema.
 //!
-//! Schema: PLAN.md "SQLite schema" as refined by docs/technical-review-and-spec.md §7.1
+//! Schema: PLAN.md "SQLite schema" as refined by docs/audits/technical-review-and-spec.md §7.1
 //! and PLAN.md "Implementation defaults" (camera is a profile id or empty, no `archived`
 //! status, cold-pull requests link to their export, relative paths only).
 

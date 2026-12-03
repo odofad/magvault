@@ -349,7 +349,7 @@ pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
 
 /// Guess the camera profile: every `card_layout` folder present at the card root, and/or
 /// `filename_pattern` matching a media file. Highest score wins; a tie means no guess.
-/// Camera guess from the card (docs/camera-identification-findings.md):
+/// Camera guess from the card (docs/audits/camera-identification-findings.md):
 ///
 /// - a profile whose `model:` names a model hint read next to live media scores 10 (the
 ///   strongest evidence; a card with clips of several cameras gives no such score); a

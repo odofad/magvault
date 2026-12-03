@@ -235,7 +235,7 @@ fn has_dir(dir: &Path, name: &str) -> Option<PathBuf> {
 
 /// Camera media trees, named for the operator. A card is labelled by the trees that hold
 /// media (all of them, joined by " + "), so an empty `PRIVATE/M4ROOT` left by a format
-/// does not hide `PRIVATE/XDROOT` (docs/camera-identification-findings.md).
+/// does not hide `PRIVATE/XDROOT` (docs/audits/camera-identification-findings.md).
 const MEDIA_TREES: &[(&str, &str)] = &[
     ("CONTENTS/AVCLIP", "Panasonic P2 (CONTENTS)"),
     ("CONTENTS/VIDEO", "Panasonic P2 (CONTENTS)"),
@@ -494,7 +494,7 @@ mod tests {
         assert!(guess_camera(&p, &one, &[]).unwrap_err().contains("layout: Generic DCIM"));
         let _ = fs::remove_dir_all(&base);
     }
-    /// The seven reference cards of docs/camera-identification-findings.md in miniature:
+    /// The seven reference cards of docs/audits/camera-identification-findings.md in miniature:
     /// same folders, file names and metadata strings (tiny files), with the shipped
     /// profiles. Checks layout label, camera guess, model hint, sidecar pairing, and that nothing is dropped.
     #[test]
