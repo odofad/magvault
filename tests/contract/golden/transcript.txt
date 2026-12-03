@@ -1,0 +1,1147 @@
+### help
+$ magvault --help
+--- stdout
+magvault — archive and retrieval for camera media mags
+
+USAGE
+  magvault                       the terminal UI (client config, on a terminal)
+  magvault [--config <dir>] <command> [options]
+  magvault <command> --help      purpose, flags and an example for one command
+  magvault help <command>        the same
+
+SERVER COMMANDS (config without `mode: client`)
+  init        create a config directory, data roots, starter profiles and the database
+  ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
+  reconcile   compare magcards with the database (database wins for metadata)
+  serve       commit mags uploaded by clients; runs the encoder queue
+  encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
+  gate        forced command for a client's SSH key (not run by hand)
+  project-log requirement warnings and other notes logged to a project
+
+CLIENT COMMANDS (config with `mode: client`)
+  ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
+              and Encoder
+  init        create a client config (init --mode client)
+  ingest      card to local staging, field set or server; sent to the server
+  sync        send pending mags to the server and mark them synced
+  usb         field backup sets: status, prepare, clean
+  staging     local staging: what waits, what is on the server, clear by hand
+  jobcard     a project's requirements (Job card); a producer key may change them
+
+BOTH
+  cards       list detected camera cards
+  projects    projects and requirements; Project manager requests (server)
+
+GLOBAL
+  --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
+                   else /etc/magvault/config-dir)
+  --verbose, --debug   DEBUG lines in the daily log for this run (else `debug: yes` in magvault.conf)
+  --version        print the version
+--- stderr
+--- exit 0
+
+### version
+$ magvault --version
+--- stdout
+magvault 0.1.0
+--- stderr
+--- exit 0
+
+### help --version
+$ magvault help --version
+--- stdout
+magvault 0.1.0
+--- stderr
+--- exit 0
+
+### help cards
+$ magvault help cards
+--- stdout
+magvault cards — list detected camera cards
+
+Checks mounted filesystems under /media, /run/media and /mnt for camera layouts and shows
+each card with its layout, guessed camera, file count and size. Field backup drives and
+mag folders are never listed.
+
+FLAGS
+  --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
+
+EXAMPLE
+  magvault cards
+--- stderr
+--- exit 0
+
+### help encoder
+$ magvault help encoder
+--- stdout
+magvault encoder — the encoder queue (server, admin)
+
+serve runs one job at a time: highest priority first, then oldest. Every change is a
+request that serve applies and logs; it is for the admin (the account serve runs as), not
+the producer.
+
+USAGE
+  magvault encoder [status]               what the running serve uses (GPU / CPU and why),
+                                          paused or running,
+                                          running / waiting / failed / latest done jobs
+  magvault encoder pause | resume         a running job finishes; no new job starts
+  magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
+  magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
+  magvault encoder requeue <job>          a finished job again, every clip
+  magvault encoder priority <job> <n>     -9 to 9 (0 normal); higher runs first
+  magvault encoder new <mag> --profile <id> [--file <relative path>]...
+                                          ad-hoc job: the whole mag or some clips, to
+                                          custom_encode/<mag>/<profile>/ (not a proxy)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+A job is named by the first 8 or more characters of its UUID (from status).
+
+EXAMPLE
+  magvault encoder new <TODAYC>_4bfb9afb --profile hevc-hq --file A001/C001.MP4
+--- stderr
+--- exit 0
+
+### help gate
+$ magvault help gate
+--- stdout
+magvault gate — forced command for a client's SSH key
+
+Reads SSH_ORIGINAL_COMMAND and allows only: upload into this client's spool (rrsync -wo),
+commit <folder>, status <folder>, projects, requirements, cameras, ping, log. Everything
+else is refused. Put it in
+the client's authorized_keys line; it is not run by hand.
+
+FLAGS
+  --spool <dir>      the server's client spool (mags/.incoming/.clients)
+  --results <dir>    the server's results folder (mags/.incoming/.results)
+  --client <label>   this client's name (letters, digits, '-')
+  --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
+
+EXAMPLE
+  restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client dit-a" ssh-ed25519 AAAA… dit-a
+--- stderr
+--- exit 0
+
+### help ingest
+$ magvault help ingest
+--- stdout
+magvault ingest — verified copy of a camera card
+
+Probes the card (the path given, or the one detected card), shows the guesses, asks before
+copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ with
+magcard.txt, ASC MHL and database rows (a queued 320p job only for a real project; temp
+projects are not encoded until a producer assigns them). Client: to local staging (or the
+field set), then to the server, which verifies again and commits.
+
+USAGE
+  magvault ingest [<card path>] --project <name> [options]
+
+FLAGS
+  --project <name>       the open real project with this name, else a known temp project
+                         (T), else a NEW temp project (needs --require-fps). Ingest never
+                         creates a real project (that is the Project manager's job)
+  --project-id <uuid>    an existing open project (real or temp)
+  --camera <id>          camera profile (default: guessed from the card)
+  --format <v>           file format from the camera profile (default: profile default)
+  --gamma <v>            gamma from the camera profile
+  --gamut <v>            gamut from the camera profile
+  --shoot-date <date>    YYYY-MM-DD (default: earliest media date)
+  --notes <text>         mag-level notes
+  --model <name>         camera model as you name it (default: the model the card's live
+                         media names, shown as "model hint"; stored on the mag card)
+  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (required)
+  --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
+  --require-gop <g>      NEW temp project: intra or long-GOP (optional)
+                         (a card that does not meet the project's requirements is
+                         ingested with a warning; the mismatch is logged to the project)
+  --mixed-ok             accept a card whose clips name more than one camera (otherwise
+                         ingest asks, and --yes refuses)
+  --force                (client) ingest a card this client already dumped again, as a new
+                         mag (otherwise ingest warns "already dumped" and asks; --yes
+                         refuses)
+  --yes, -y              accept the guesses and the single detected card; no prompts
+  --scan-root <dir>      look for cards in the folders of <dir> instead of mounts (repeatable)
+
+CLIENT ONLY
+  --via staging|set|direct   staging (default): card → local staging → server;
+                             set: card → field set master → slave → server;
+                             direct: card → server, no local copy
+  --mirror-set               also copy to the field backup set
+  --set <label>              which field set, if several are mounted
+  --no-sync                  do not contact the server now; the mag stays pending
+
+EXAMPLE
+  magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025
+--- stderr
+--- exit 0
+
+### help init
+$ magvault help init
+--- stdout
+magvault init — create a config directory
+
+Creates path.conf, the data roots, starter profiles and (server) the database. Running it
+again on an existing config only fills in what is missing.
+
+FLAGS
+  --root <dir>        data directory for a new path.conf (required the first time)
+  --mode client       create a client config (local staging, logs, server link) instead
+  --server <host>     client: server host written to path.conf
+  --write-pointer     remember the config dir in ~/.config/magvault/config-dir
+
+EXAMPLE
+  magvault --config /srv/magvault/config init --root /srv/magvault --write-pointer
+--- stderr
+--- exit 0
+
+### help jobcard
+$ magvault help jobcard
+--- stdout
+magvault jobcard — the Job card: what the producer requires of a project (client)
+
+Shows the requirements (frame rate, resolution, GOP) of the open projects this client
+knows, so the field operator can set up the gear before shooting. Read-only for normal
+keys. A producer key (marked on the server) may change the requirements of an open
+project: the gate checks the key, serve applies the change and logs it with the key's
+label. It never creates a project. A local temp project is changed with `projects edit`.
+
+USAGE
+  magvault jobcard                         every open project's Job card, and this key's role
+  magvault jobcard <project>               one project (name or UUID)
+  magvault jobcard <project> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]
+                                           producer key: change it (values not given stay)
+
+EXAMPLE
+  magvault jobcard "Night unit" --require-fps 50
+--- stderr
+--- exit 0
+
+### help magvault
+$ magvault help magvault
+--- stdout
+--- stderr
+error: unknown command "magvault" (see `magvault --help`)
+--- exit 1
+
+### help projects
+$ magvault help projects
+--- stdout
+magvault projects — projects and requirements; the Project manager on the command line
+
+SERVER (read-only database; every change is a request that serve applies and logs with
+the account that sent it; the answer is printed, or the reason it was refused):
+  magvault projects [--all]                 open projects (--all: closed too), (T) = temp
+  magvault projects create <name> --require-fps <n> [--require-resolution <r>]
+                        [--require-gop <g>] [--notes <text>]      a real project
+  magvault projects merge <temp> --into <real>   the temp's mags move to the real project
+                        (320p jobs queued, cards rewritten); the temp is closed
+  magvault projects approve <temp> [--name <new name>]   the temp becomes a real project
+  magvault projects rename <project> --name <new name>
+  magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>]
+                        [--require-gop <g>]          later ingests only; old mags stay
+  magvault projects close <project> | reopen <project>
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+A project is named by UUID or exact name. serve must be running.
+
+CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
+projects this client created that the server does not have yet.
+
+Client temp projects (T). Name and frame rate are required; a name already used by
+any project this client knows (any letter case) is refused. A temp can be edited or
+deleted only while it is local and has no mags; once a mag is assigned it is locked, and
+after it reaches the server the producer renames or merges it in the Project manager.
+Real projects are made only in the Project manager on the server.
+
+USAGE
+  magvault projects
+  magvault projects new <name> --require-fps <n> [--require-resolution <r>]
+                        [--require-gop <g>] [--notes <text>]
+  magvault projects edit <name|uuid> [--name <new name>] [--require-fps <n>]
+                        [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
+  magvault projects delete <name|uuid> [--yes]
+
+EXAMPLE
+  magvault projects new "Night unit" --require-fps 25 --require-resolution HD
+--- stderr
+--- exit 0
+
+### help reconcile
+$ magvault help reconcile
+--- stdout
+magvault reconcile — compare magcards with the database
+
+The database wins for metadata: a differing magcard is backed up and rewritten. Manifest,
+file and orphan-folder differences are reported (exit code 1), never repaired.
+
+USAGE
+  magvault reconcile <mag folder>... | --all [--verify-hashes]
+
+FLAGS
+  --all              every mag, plus folders in mags/ that have no database record
+  --verify-hashes    re-hash files against the stored SHA-256
+
+EXAMPLE
+  magvault reconcile --all --verify-hashes
+--- stderr
+--- exit 0
+
+### help serve
+$ magvault help serve
+--- stdout
+magvault serve — commit mags uploaded by clients
+
+Watches the client spool (mags/.incoming/.clients), verifies each upload against the
+SHA-256 in its magcard, then commits it like a server ingest. Publishes the open-project
+list for clients. Applies Project manager and Encoder requests. Runs the encoder queue in
+its own thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when
+the VAAPI device works, else CPU; a GPU failure is rerun on the CPU), ad-hoc jobs into
+custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
+
+SETTINGS (magvault.conf)
+  encoder: gpu|cpu                 default gpu
+  default_profile_320p             CPU profile (default-320p)
+  default_profile_320p_gpu         VAAPI profile (default-320p-gpu)
+  vaapi_device                     default /dev/dri/renderD128
+  ffmpeg                           path, when ffmpeg is not on PATH
+
+FLAGS
+  --once    one pass, then exit
+
+EXAMPLE
+  magvault --config /srv/magvault/config serve
+--- stderr
+--- exit 0
+
+### help staging
+$ magvault help staging
+--- stdout
+magvault staging — local staging (client)
+
+Lists the mags in local staging: pending (waiting for the server; staging is the only
+copy besides the card), or on the server (kept until a second backup exists). Autoclean
+removes a staged mag once two backups exist (server + field set); `staging_autoclean: no`
+in magvault.conf turns that off. `clean` removes by hand: every mag with two backups, or
+one named mag that the server has confirmed (asks first). A pending mag is never removed.
+
+USAGE
+  magvault staging
+  magvault staging clean [<mag folder>] [--yes]
+
+FLAGS
+  --yes, -y           do not ask before removing a named mag
+  --scan-root <dir>   field-set drives as folders in <dir> (tests; repeatable)
+
+EXAMPLE
+  magvault staging clean
+--- stderr
+--- exit 0
+
+### help sync
+$ magvault help sync
+--- stdout
+magvault sync — send pending mags to the server (client)
+
+Checks each pending mag's camera values against the server's profiles (nothing is
+uploaded when the server would refuse them), re-verifies it (local staging and mounted
+field sets) against its stored SHA-256, uploads it and waits for the server to commit.
+Then a set mag is marked synced on both drives; a staged mag is marked on the server and
+removed from staging once two backups exist (server + field set). Exit code 1 if anything
+failed or a set needs both drives mounted.
+
+FLAGS
+  --set <label>       only this field set
+  --scan-root <dir>   field-set drives as folders in <dir> (tests; repeatable)
+
+EXAMPLE
+  magvault sync
+--- stderr
+--- exit 0
+
+### help ui
+$ magvault help ui
+--- stdout
+magvault ui — the terminal UI
+
+Server (no `mode: client`): a read-only dashboard and the Project manager (m). The
+producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
+database is read-only for that account, and every change is a request that serve applies
+and logs with the account (the admin sees the same screens). Project manager keys:
+n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
+temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
+The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
+failed jobs and the default profiles; p pause / resume, r retry, c cancel, u re-queue,
++/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor (Phase 5).
+
+Client:
+
+Client dashboard (server connection, local staging and field sets, recent activity) and
+the Ingest screen: detected cards, project, camera details, targets (local staging,
+server, field set as one row), Pull; the Prepare popup (o) and the Clean popup (c). It
+runs the same code as `ingest`, `sync`, `usb prepare-master/-slave` and `usb clean`,
+inside the TUI: a progress bar while copying, the sudo password asked in a prompt (never
+logged). `magvault` with no command opens it on a terminal.
+
+KEYS
+  Esc back to the dashboard (closes a popup)   q quit (dashboard only)
+  ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
+  dashboard: i Ingest, j Job card, g Logging, l Library, h server dashboard,
+             s Settings (later phases), r refresh
+  job card: ↑↓ project, e change it (producer key only), r refresh
+  ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
+          r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
+          e edit, Del delete a local temp that has no mags (delete asks first)
+  both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
+  while a pull runs: x or Ctrl-C aborts it
+
+FLAGS
+  --scan-root <dir>   cards and field drives as folders in <dir> (tests, demos; repeatable)
+
+EXAMPLE
+  magvault ui
+--- stderr
+--- exit 0
+
+### help usb
+$ magvault help usb
+--- stdout
+magvault usb — field backup sets (client)
+
+A set is one master and one slave USB drive. Prepare formats the whole drive as ext4
+(sudo); Clean deletes the mags of a fully synced set and keeps the set.
+
+USAGE
+  magvault usb status
+  magvault usb prepare                                      interactive: master, then slave
+  magvault usb prepare-master --device <dev> --label <SET> [--yes]
+  magvault usb prepare-slave  --device <dev> [--set <SET>] [--yes]
+  magvault usb clean [--set <SET>] [--yes]
+
+FLAGS
+  --device <dev>      whole USB disk, e.g. /dev/sdb (never an SD card slot or camera card)
+  --label <SET>       set label: A-Z, 0-9, '-', up to 12 characters
+  --set <SET>         which set (if several are mounted)
+  --yes, -y           skip the confirmation (sudo still asks for the password)
+  --scan-root <dir>   drives as folders in <dir> (tests; repeatable)
+
+Rules: mount the smaller drive first and prepare it as master; a smaller slave is refused,
+a larger one is limited to the master's size; Prepare is blocked while mags are pending;
+Clean only when every mag is synced and both drives are mounted.
+
+EXAMPLE
+  magvault usb prepare-master --device /dev/sdb --label FIELD-A
+--- stderr
+--- exit 0
+
+### help: unknown command
+$ magvault help bogus
+--- stdout
+--- stderr
+error: unknown command "bogus" (see `magvault --help`)
+--- exit 1
+
+### unknown command
+$ magvault --config <W>/none bogus
+--- stdout
+--- stderr
+error: cannot read <W>/none/path.conf: No such file or directory (os error 2)
+--- exit 1
+
+### server init
+$ ms init --root <W>/srv
+--- stdout
+created <W>/server/path.conf
+created <W>/server/magvault.conf
+created <W>/server/cameras/generic-avchd.cam
+created <W>/server/cameras/panasonic-ag-cx350.cam
+created <W>/server/cameras/sony-a7siii.cam
+created <W>/server/cameras/sony-fdr-ax33.cam
+created <W>/server/cameras/sony-fdr-ax53.cam
+created <W>/server/cameras/sony-ilce-7m3.cam
+created <W>/server/cameras/sony-ilme-fx6.cam
+created <W>/server/cameras/sony-pxw-fs5.cam
+created <W>/server/cameras/sony-pxw-fs7.cam
+created <W>/server/cameras/sony-vg20.cam
+created <W>/server/encoders/default-320p.enc
+created <W>/server/encoders/default-320p-gpu.enc
+created <W>/server/encoders/hevc-hq.enc
+created <W>/srv/db/magvault.sqlite
+config directory ready: <W>/server
+--- stderr
+--- exit 0
+
+### server init again
+$ ms init
+--- stdout
+config directory ready: <W>/server
+--- stderr
+--- exit 0
+
+### client init
+$ mc init --mode client --root <W>/cli
+--- stdout
+created <W>/client/path.conf
+created <W>/client/magvault.conf
+created <W>/client/cameras/generic-avchd.cam
+created <W>/client/cameras/panasonic-ag-cx350.cam
+created <W>/client/cameras/sony-a7siii.cam
+created <W>/client/cameras/sony-fdr-ax33.cam
+created <W>/client/cameras/sony-fdr-ax53.cam
+created <W>/client/cameras/sony-ilce-7m3.cam
+created <W>/client/cameras/sony-ilme-fx6.cam
+created <W>/client/cameras/sony-pxw-fs5.cam
+created <W>/client/cameras/sony-pxw-fs7.cam
+created <W>/client/cameras/sony-vg20.cam
+config directory ready: <W>/client
+--- stderr
+--- exit 0
+
+### server command in a client config
+$ mc reconcile --all
+--- stdout
+--- stderr
+error: `reconcile` is a server command; this config directory is a client (`mode: client`)
+--- exit 1
+
+### client command in a server config
+$ ms sync
+--- stdout
+--- stderr
+error: `sync` is a client command; this config directory is a server (no `mode: client`)
+--- exit 1
+
+### projects without serve
+$ ms projects create Early --require-fps 25 --wait 1
+--- stdout
+--- stderr
+error: serve down: not running; the Project manager needs serve running (nothing was sent)
+--- exit 1
+
+### encoder pause
+$ ms encoder pause
+--- stdout
+encoder queue paused (a running job finishes; no new job starts)
+--- stderr
+--- exit 0
+
+### encoder status (paused, nothing queued)
+$ ms encoder status
+--- stdout
+encoder  CPU · default-320p
+queue    PAUSED (p resumes)
+--- stderr
+--- exit 0
+
+### projects create Field
+$ ms projects create Field --require-fps 25 --require-resolution HD --notes Main unit
+--- stdout
+real project Field created (requires 25 fps · HD)
+  project <UUID>
+--- stderr
+--- exit 0
+
+### projects create Spare
+$ ms projects create Spare --require-fps 50
+--- stdout
+real project Spare created (requires 50 fps)
+  project <UUID>
+--- stderr
+--- exit 0
+
+### projects create: no frame rate
+$ ms projects create NoFps
+--- stdout
+--- stderr
+error: refused by serve: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
+--- exit 1
+
+### projects create: name in use
+$ ms projects create field --require-fps 25
+--- stdout
+--- stderr
+error: refused by serve: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
+--- exit 1
+
+### projects rename
+$ ms projects rename Spare --name Spare2
+--- stdout
+Spare renamed to Spare2
+--- stderr
+--- exit 0
+
+### projects requirements
+$ ms projects requirements Spare2 --require-fps 30 --require-gop long-GOP
+--- stdout
+Spare2 now requires 30 fps · long-GOP
+--- stderr
+--- exit 0
+
+### projects close
+$ ms projects close Spare2
+--- stdout
+Spare2 closed (hidden from ingest)
+--- stderr
+--- exit 0
+
+### projects reopen
+$ ms projects reopen Spare2
+--- stdout
+Spare2 reopened
+--- stderr
+--- exit 0
+
+### projects list
+$ ms projects
+--- stdout
+<UUID>  Field  requires 25 fps · HD
+<UUID>  Spare2  requires 30 fps · long-GOP
+--- stderr
+--- exit 0
+
+### projects list --all
+$ ms projects --all
+--- stdout
+<UUID>  Field  requires 25 fps · HD
+<UUID>  Spare2  requires 30 fps · long-GOP
+--- stderr
+--- exit 0
+
+### ingest: no confirmation without a terminal
+$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii
+--- stdout
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-20  (guessed: earliest media creation time)
+  project     Field [<UUID>]
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps · HD
+  WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+  proxy       320p job queued with profile default-320p
+  destination <W>/srv/mags/20250520_<new uuid>/
+
+error: confirmation needed but stdin is not a terminal; re-run with --yes after checking the values
+--- exit 1
+
+### ingest: bad shoot date
+$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
+--- stdout
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+error: --shoot-date "2025-02-30" must be a real date in the form YYYY-MM-DD
+--- exit 1
+
+### ingest: new temp needs a frame rate
+$ ms ingest <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --yes
+--- stdout
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+error: a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)
+--- exit 1
+
+### server ingest
+$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes Stage left --yes
+--- stdout
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+6 files copied (test double)
+ingested 20250520_<UUID>
+  folder  <W>/srv/mags/20250520_<UUID>
+  files   6 (2 clips) · 380.0 KB
+  proxy   320p job queued
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-20
+  project     Field [<UUID>]
+  notes       Stage left
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps · HD
+  WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+  proxy       320p job queued with profile default-320p
+  destination <W>/srv/mags/20250520_<new uuid>/
+
+copying with rsync → <W>/srv/mags/.incoming/20250520_<UUID>/
+WARNING: Camera footage does not meet project requirements. resolution 4K  mixed (project requires HD); logged to project Field
+--- exit 0
+
+### reconcile one
+$ ms reconcile 20250520_<UUID>
+--- stdout
+ok        20250520_<UUID>
+--- stderr
+--- exit 0
+
+### reconcile all
+$ ms reconcile --all --verify-hashes
+--- stdout
+ok        20250520_<UUID>
+--- stderr
+--- exit 0
+
+### reconcile: integrity problem
+$ ms reconcile 20250520_<UUID>
+--- stdout
+INTEGRITY 20250520_<UUID>  size differs from manifest: INFO.TXT (8 vs 10 bytes)
+--- stderr
+--- exit 1
+
+### project-log
+$ ms project-log Field
+--- stdout
+project Field  requires 25 fps · HD
+<TIME>  INFO   Real project created by <USER> (requires 25 fps · HD)
+<TIME>  WARN   Camera footage does not meet project requirements. Mag 20250520_<UUID>: resolution 4K  mixed (project requires HD)
+--- stderr
+--- exit 0
+
+### encoder status (one 320p job waiting)
+$ ms encoder status
+--- stdout
+encoder  CPU · default-320p
+queue    PAUSED (p resumes)
+<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+--- stderr
+--- exit 0
+
+### client projects
+$ mc projects
+--- stdout
+<UUID>  Field  requires 25 fps · HD
+<UUID>  Spare2  requires 30 fps · long-GOP
+--- stderr
+--- exit 0
+
+### client projects new
+$ mc projects new Dawn --require-fps 50 --require-resolution HD --notes B cam
+--- stdout
+<UUID>  Dawn (T)  requires 50 fps · HD  · local temp, not on the server yet
+--- stderr
+--- exit 0
+
+### client projects new: name in use
+$ mc projects new field --require-fps 25
+--- stdout
+--- stderr
+error: the name "field" is already used by Field on this client; pick another name (no merge by name: the producer merges projects on the server)
+--- exit 1
+
+### client projects edit
+$ mc projects edit Dawn --name Dawn2 --require-fps 25
+--- stdout
+<UUID>  Dawn2 (T)  requires 25 fps · HD
+--- stderr
+--- exit 0
+
+### client projects delete
+$ mc projects delete Dawn2 --yes
+--- stdout
+deleted Dawn2 (T)
+--- stderr
+--- exit 0
+
+### client cards
+$ mc cards --scan-root <W>/cards/vol
+--- stdout
+ 1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
+    dump: not dumped [red]
+--- stderr
+--- exit 0
+
+### client ingest to staging and server
+$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root <W>/cards/vol
+--- stdout
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+6 files copied (test double)
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,541  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,802  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,150 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+9 files copied (test double)
+ingested 20250521_<UUID>
+  route   card → local staging <W>/cli/staging → server
+  server  committed
+  staging kept
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-21
+  project     Field [<UUID>]
+  route       card → local staging <W>/cli/staging → server
+  server      local test gate (dit-a) (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps · HD
+  WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+
+copying with rsync → <W>/cli/staging/.incoming/20250521_<UUID>/
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250521_<UUID>/
+local staging copy kept: on the server; kept in staging until a second backup exists (field set)
+--- exit 0
+
+### client ingest: already dumped
+$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
+--- stdout
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-21
+  project     Field [<UUID>]
+  route       card → local staging <W>/cli/staging → server
+  server      local test gate (dit-a) (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps · HD
+  WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+
+WARNING: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server).
+error: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
+--- exit 1
+
+### client staging
+$ mc staging
+--- stdout
+local staging <W>/cli/staging  ·  384.2 KB used / <SIZE> free  ·  autoclean on (two backups)
+  20250521_<UUID>  on the server; kept in staging until a second backup exists (field set)
+--- stderr
+--- exit 0
+
+### client staging clean: one backup only
+$ mc staging clean --yes
+--- stdout
+kept      20250521_<UUID>  (on the server; kept in staging until a second backup exists (field set))
+0 removed
+--- stderr
+--- exit 0
+
+### client projects new Dusk
+$ mc projects new Dusk --require-fps 25 --notes Night unit
+--- stdout
+<UUID>  Dusk (T)  requires 25 fps  · local temp, not on the server yet
+--- stderr
+--- exit 0
+
+### client ingest into a local temp
+$ mc ingest <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
+--- stdout
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+6 files copied (test double)
+ingested 20250522_<UUID>
+  route   card → local staging <W>/cli/staging → server
+  server  pending (run `magvault sync`)
+  staging kept
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-22
+  project     Dusk (T)  NEW temp project (requires 25 fps); not encoded until a producer assigns it
+  route       card → local staging <W>/cli/staging → server
+  server      local test gate (dit-a) (not contacted: --no-sync; mag stays pending)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps
+              card meets the project requirements
+
+WARNING: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server).
+copying with rsync → <W>/cli/staging/.incoming/20250522_<UUID>/
+WARNING: no field-set backup and the server has not confirmed 20250522_<UUID>: the only copies are <W>/cli/staging/20250522_<UUID> and the card. Keep the card until `magvault sync` succeeds.
+--- exit 0
+
+### client sync
+$ mc sync
+--- stdout
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,589  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,850  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,198 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+9 files copied (test double)
+synced    20250522_<UUID>  (local staging)
+kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20250522_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+1 synced, 0 failed
+--- stderr
+sync 20250522_<UUID> (local staging) …
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250522_<UUID>/
+--- exit 0
+
+### usb status
+$ mc usb status --scan-root <W>/usb
+--- stdout
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pending, 0 synced
+    set id <UUID>  ·  empty, ready for new mags
+    master <W>/usb/FIELD-B_M  (<SIZE> free)
+    slave  <W>/usb/FIELD-B_S  (<SIZE> free)
+--- stderr
+--- exit 0
+
+### client ingest to the field set
+$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root <W>/usb --no-sync
+--- stdout
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        230,025  60%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        230,044  60%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        380,044 100%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
+6 files copied (test double)
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,600  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,861  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,209 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+9 files copied (test double)
+ingested 20250523_<UUID>
+  route   card → field set (master, then slave) → server
+  server  pending (run `magvault sync`)
+--- stderr
+probing <W>/cards/vol/A7SIII_128 …
+
+  source      <W>/cards/vol/A7SIII_128
+  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  camera      Sony A7S III [sony-a7siii]
+  format      ProRes RAW  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2025-05-23
+  project     Field [<UUID>]
+  route       card → field set (master, then slave) → server
+  field set   USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pending, 0 synced
+  server      local test gate (dit-a) (not contacted: --no-sync; mag stays pending)
+  card        25 fps · 4K  mixed · long-GOP
+  requires    25 fps · HD
+  WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+
+WARNING: already dumped: this card was ingested here as mag 20250522_<UUID> (2 copies · on server).
+copying with rsync → <W>/usb/FIELD-B_M/.incoming/20250523_<UUID>/
+copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_<UUID>/
+--- exit 0
+
+### usb status (pending)
+$ mc usb status --scan-root <W>/usb
+--- stdout
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 1 pending, 0 synced
+    set id <UUID>  ·  1 pending · selectable · Prepare blocked until synced (`magvault sync`)
+    master <W>/usb/FIELD-B_M  (<SIZE> free)
+    slave  <W>/usb/FIELD-B_S  (<SIZE> free)
+--- stderr
+--- exit 0
+
+### usb clean refused while pending
+$ mc usb clean --set FIELD-B --yes --scan-root <W>/usb
+--- stdout
+--- stderr
+error: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when every mag is synced
+--- exit 1
+
+### client sync (field set)
+$ mc sync --scan-root <W>/usb
+--- stdout
+kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20250522_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+         30,000   7%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         30,010   7%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         30,025   7%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        230,025  59%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        230,044  59%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        380,044  98%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        381,600  99%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        383,861  99%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        384,209 100%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
+9 files copied (test double)
+synced    20250523_<UUID>  (field set FIELD-B)
+1 synced, 0 failed
+--- stderr
+sync 20250523_<UUID> (field set FIELD-B) …
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250523_<UUID>/
+--- exit 0
+
+### usb status (synced)
+$ mc usb status --scan-root <W>/usb
+--- stdout
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 0 pending, 1 synced
+    set id <UUID>  ·  all synced · [usb clean] available
+    master <W>/usb/FIELD-B_M  (<SIZE> free)
+    slave  <W>/usb/FIELD-B_S  (<SIZE> free)
+--- stderr
+--- exit 0
+
+### jobcard list
+$ mc jobcard
+--- stdout
+this key: operator (the Job card is read-only)
+Dusk (T)  frame rate  25 fps · resolution  any · GOP         any
+Field  frame rate  25 fps · resolution  HD · GOP         any
+Spare2  frame rate  30 fps · resolution  any · GOP         long-GOP
+--- stderr
+--- exit 0
+
+### jobcard: normal key refused
+$ mc jobcard Field --require-fps 50
+--- stdout
+--- stderr
+error: the key dit-a is not a producer key; the Job card is read-only for it
+--- exit 1
+
+### jobcard: producer key
+$ mc jobcard Field --require-gop long-GOP
+--- stdout
+Field now requires 25 fps · HD · long-GOP
+--- stderr
+--- exit 0
+
+### gate ping
+$ gate ping dit-a
+--- stdout
+magvault-gate ok dit-a
+serve alive
+--- stderr
+--- exit 0
+
+### gate role (producer)
+$ gate role dit-a
+--- stdout
+producer
+--- stderr
+--- exit 0
+
+### gate role (normal key)
+$ gate role dit-b
+--- stdout
+operator
+--- stderr
+--- exit 0
+
+### gate refused command
+$ gate rm -rf / dit-a
+--- stdout
+--- stderr
+error: command refused by the Magvault gate
+--- exit 1
+
+### gate encoder refused
+$ gate encoder pause dit-b
+--- stdout
+--- stderr
+error: command refused by the Magvault gate: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it
+--- exit 1
+
+### client encoder refused
+$ mc encoder status
+--- stdout
+--- stderr
+error: `encoder` is a server command; this config directory is a client (`mode: client`)
+--- exit 1
+
+### projects list (with the temp)
+$ ms projects
+--- stdout
+<UUID>  Dusk (T)  requires 25 fps
+<UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warning(s) in the project log
+<UUID>  Spare2  requires 30 fps · long-GOP
+--- stderr
+--- exit 0
+
+### projects merge Dusk into Field
+$ ms projects merge Dusk --into Field
+--- stdout
+Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
+--- stderr
+--- exit 0
+
+### projects approve: not a temp
+$ ms projects approve Field
+--- stdout
+--- stderr
+error: refused by serve: Field is already a real project
+--- exit 1
+
+### encoder status (jobs waiting)
+$ ms encoder status
+--- stdout
+encoder  CPU · default-320p
+queue    PAUSED (p resumes)
+<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250521_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250523_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+--- stderr
+--- exit 0
+
+### encoder new: unknown profile
+$ ms encoder new 20250520_<UUID> --profile ghost
+--- stdout
+--- stderr
+error: refused by serve: no valid encoder profile "ghost"
+--- exit 1
+
+### encoder new: file not in the mag
+$ ms encoder new 20250520_<UUID> --profile default-320p --file nope.MP4
+--- stdout
+--- stderr
+error: refused by serve: nope.MP4 is not a clip of mag 20250520_<UUID>
+--- exit 1
+
+### encoder new
+$ ms encoder new 20250520_<UUID> --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
+--- stdout
+custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
+--- stderr
+--- exit 0
+
+### encoder priority
+$ ms encoder priority <ID8> 3
+--- stdout
+custom job <ID8> for 20250520_<UUID>: priority 3
+--- stderr
+--- exit 0
+
+### encoder priority: out of range
+$ ms encoder priority <ID8> 12
+--- stdout
+--- stderr
+error: refused by serve: priority 12 must be between -9 and 9 (0 is normal)
+--- exit 1
+
+### encoder cancel
+$ ms encoder cancel <ID8>
+--- stdout
+custom job <ID8> for 20250520_<UUID> cancelled
+--- stderr
+--- exit 0
+
+### encoder retry: unknown job
+$ ms encoder retry <ID8>
+--- stdout
+--- stderr
+error: no encoder job <ID8>
+--- exit 1
+
+### encoder requeue
+$ ms encoder requeue <ID8>
+--- stdout
+custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+--- stderr
+--- exit 0
+
+### encoder status (final)
+$ ms encoder status
+--- stdout
+encoder  CPU · default-320p
+queue    PAUSED (p resumes)
+<ID8>  custom 20250520_<UUID>  Field  default-320p  waiting  prio +3  1 clip(s)
+<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250521_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250523_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+--- stderr
+--- exit 0
+
+### serve (stdout and stderr)
+serving client commits from <W>/srv/mags/.incoming/.clients (Ctrl+C to stop)

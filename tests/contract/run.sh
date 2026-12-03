@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# Behaviour recording (the "contract", docs/compliance-rework-plan.md wave 0).
+#
+# Runs one fixed scenario through the CLI (server, serve, client over the local test
+# gate, a folder field set) and records what a user, client or test can observe:
+#   transcript.txt  every command's stdout, stderr and exit code, plus every command's help
+#   logs.txt        the server and client log lines (wording; time stamps dropped)
+#   files.txt       every text file Magvault wrote (configs, magcards, MHL, lists, exports,
+#                   requests, results, caches)
+#   schema.txt      the database schema and meta keys
+# Generated IDs, times, paths, the account and host names are normalised
+# (tests/contract/normalize.py). The result is compared with tests/contract/golden/.
+#
+#   tests/contract/run.sh            compare; exit 1 on any difference
+#   tests/contract/run.sh --update   write the reference copies (only for an intended
+#                                    change; name the change in the commit message)
+#
+# Deterministic on any machine: fixed file contents and dates, TZ=UTC, LC_ALL=C, the rsync
+# ffprobe and ffmpeg test doubles always (tests/contract/fake-bin), `encoder: cpu` and a
+# paused encoder queue (nothing is encoded).
+# Needs: cargo, python3. No root.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+HERE="$REPO/tests/contract"
+W="$REPO/target/contract-work"
+GOLD="$HERE/golden"
+UPDATE=0
+[ "${1:-}" = "--update" ] && UPDATE=1
+
+rm -rf "$W"
+mkdir -p "$W/out"
+OUT="$W/out"
+cargo build --release --offline --quiet --manifest-path "$REPO/Cargo.toml" 2>/dev/null \
+  || cargo build --release --quiet --manifest-path "$REPO/Cargo.toml"
+MV="$REPO/target/release/magvault"
+# Test doubles for rsync, ffprobe and ffmpeg: the same output on every machine.
+export PATH="$HERE/fake-bin:$REPO/tests/fake-bin:$PATH" TZ=UTC LC_ALL=C
+unset MAGVAULT_CONFIG
+ME=$(id -un)
+HOST=$(hostname)
+RAW="$W/transcript.raw"
+: > "$RAW"
+
+# run <label> <command...>: record stdout, stderr and the exit code (never fails itself).
+run() {
+  local label="$1" rc=0
+  shift
+  "$@" > "$W/o" 2> "$W/e" < /dev/null || rc=$?
+  {
+    local cmd="$*"
+    printf '### %s\n$ %s\n--- stdout\n' "$label" "${cmd//$MV/magvault}"
+    cat "$W/o"
+    printf -- '--- stderr\n'
+    cat "$W/e"
+    printf -- '--- exit %s\n\n' "$rc"
+  } >> "$RAW"
+}
+die() { echo "contract: $*" >&2; exit 2; }
+# Encoder jobs are listed by creation time in whole seconds (then by random UUID): steps
+# that queue a job wait for the next second, so the listing order is the same every run.
+tick() { sleep 1.1; }
+SCFG="$W/server"; SRV="$W/srv"; CCFG="$W/client"; CLI="$W/cli"
+ms() { "$MV" --config "$SCFG" "$@"; }
+mc() { "$MV" --config "$CCFG" "$@"; }
+wait_for() { # wait_for <seconds> <command...>
+  local n=$(( $1 * 10 )); shift
+  for _ in $(seq "$n"); do "$@" && return 0; sleep 0.1; done
+  return 1
+}
+alive() { grep -q '^alive' "$SRV/mags/.incoming/.results/serve.alive" 2>/dev/null \
+  && grep -q '^alive' "$SRV/mags/.incoming/.producer-results/serve.alive" 2>/dev/null; }
+no_client_lines() { [ -z "$(find "$SRV/mags/.incoming/.clients" -name '.client-log*' 2>/dev/null)" ]; }
+
+# Fixed bytes (not random): the same hashes on every run and machine.
+fixed() { python3 -I -c '
+import hashlib, sys
+n, seed, out = int(sys.argv[1]), sys.argv[2].encode(), bytearray()
+block = hashlib.sha256(seed).digest()
+while len(out) < n:
+    block = hashlib.sha256(block).digest(); out += block
+sys.stdout.buffer.write(bytes(out[:n]))' "$1" "$2"; }
+
+# ---- help (every command) -------------------------------------------------------------------
+run "help" "$MV" --help
+run "version" "$MV" --version
+for c in $("$MV" --help | awk '/^  [a-z-]+ {2,}/{print $1}' | sort -u); do
+  run "help $c" "$MV" help "$c"
+done
+run "help: unknown command" "$MV" help bogus
+run "unknown command" "$MV" --config "$W/none" bogus
+
+# ---- server ---------------------------------------------------------------------------------
+run "server init" ms init --root "$SRV"
+run "server init again" ms init
+printf 'encoder: cpu\n' >> "$SCFG/magvault.conf"
+run "client init" mc init --mode client --root "$CLI"
+cat >> "$CCFG/path.conf" <<EOF
+# test only: run the gate locally instead of over SSH
+server_transport: local
+local_spool: $SRV/mags/.incoming/.clients
+local_results: $SRV/mags/.incoming/.results
+local_label: dit-a
+EOF
+run "server command in a client config" mc reconcile --all
+run "client command in a server config" ms sync
+run "projects without serve" ms projects create Early --require-fps 25 --wait 1
+
+"$MV" --config "$SCFG" serve > "$W/serve.out" 2>&1 &
+SERVE=$!
+trap 'kill "$SERVE" 2>/dev/null || true' EXIT
+wait_for 10 alive || die "serve did not start"
+run "encoder pause" ms encoder pause
+run "encoder status (paused, nothing queued)" ms encoder status
+
+run "projects create Field" ms projects create Field --require-fps 25 --require-resolution HD --notes "Main unit"
+run "projects create Spare" ms projects create Spare --require-fps 50
+run "projects create: no frame rate" ms projects create NoFps
+run "projects create: name in use" ms projects create field --require-fps 25
+run "projects rename" ms projects rename Spare --name Spare2
+run "projects requirements" ms projects requirements Spare2 --require-fps 30 --require-gop long-GOP
+run "projects close" ms projects close Spare2
+run "projects reopen" ms projects reopen Spare2
+run "projects list" ms projects
+run "projects list --all" ms projects --all
+
+# A fixed card: two clips, a sidecar and other files, fixed bytes and times.
+CARD="$W/cards/vol/A7SIII_128"
+mkdir -p "$CARD/PRIVATE/M4ROOT/CLIP" "$CARD/DCIM/100MSDCF" "$CARD/MISC"
+fixed 200000 clip1 > "$CARD/PRIVATE/M4ROOT/CLIP/C0001.MP4"
+fixed 150000 clip2 > "$CARD/PRIVATE/M4ROOT/CLIP/C0002.MP4"
+printf '<xml>sidecar</xml>\n' > "$CARD/PRIVATE/M4ROOT/CLIP/C0001M01.XML"
+printf 'card info\n' > "$CARD/INFO.TXT"
+printf 'spaces in name\n' > "$CARD/MISC/ note with spaces .txt"
+fixed 30000 still > "$CARD/DCIM/100MSDCF/DSC00001.JPG"
+find "$CARD" -exec touch -h -d '2025-05-20 14:00:00' {} +
+
+run "ingest: no confirmation without a terminal" ms ingest "$CARD" --project Field --camera sony-a7siii
+run "ingest: bad shoot date" ms ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
+run "ingest: new temp needs a frame rate" ms ingest "$CARD" --project Dusk --camera sony-a7siii --yes
+tick
+run "server ingest" ms ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes "Stage left" --yes
+F1=$(awk '/^ingested /{print $2}' "$W/o")
+[ -n "$F1" ] || die "server ingest failed"
+run "reconcile one" ms reconcile "$F1"
+run "reconcile all" ms reconcile --all --verify-hashes
+cp "$SRV/mags/$F1/INFO.TXT" "$W/info.keep"
+printf 'changed\n' > "$SRV/mags/$F1/INFO.TXT"
+run "reconcile: integrity problem" ms reconcile "$F1"
+cp "$W/info.keep" "$SRV/mags/$F1/INFO.TXT"
+touch -d '2025-05-20 14:00:00' "$SRV/mags/$F1/INFO.TXT"
+run "project-log" ms project-log Field
+run "encoder status (one 320p job waiting)" ms encoder status
+
+# ---- client over the local test gate ---------------------------------------------------------
+run "client projects" mc projects
+run "client projects new" mc projects new Dawn --require-fps 50 --require-resolution HD --notes "B cam"
+run "client projects new: name in use" mc projects new field --require-fps 25
+run "client projects edit" mc projects edit Dawn --name Dawn2 --require-fps 25
+run "client projects delete" mc projects delete Dawn2 --yes
+run "client cards" mc cards --scan-root "$W/cards/vol"
+tick
+run "client ingest to staging and server" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root "$W/cards/vol"
+run "client ingest: already dumped" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
+run "client staging" mc staging
+run "client staging clean: one backup only" mc staging clean --yes
+run "client projects new Dusk" mc projects new Dusk --require-fps 25 --notes "Night unit"
+run "client ingest into a local temp" mc ingest "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
+run "client sync" mc sync
+wait_for 10 no_client_lines || true
+
+# A folder field set (two folders standing in for the drives).
+USB="$W/usb"
+mkdir -p "$USB/FIELD-B_M" "$USB/FIELD-B_S"
+for role in master slave; do
+  d=$([ $role = master ] && echo FIELD-B_M || echo FIELD-B_S)
+  printf 'format: magvault-backup/1\nrole: %s\nset_id: 11111111-2222-4333-8444-555555555555\nset_size: 1073741824\nlabel: FIELD-B\ncreated: 2026-11-26T20:00:00Z\nhost: test\n\n# mags\n# mag_folder | state | updated\n' "$role" > "$USB/$d/magvault-backup.txt"
+done
+run "usb status" mc usb status --scan-root "$USB"
+run "client ingest to the field set" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root "$USB" --no-sync
+run "usb status (pending)" mc usb status --scan-root "$USB"
+run "usb clean refused while pending" mc usb clean --set FIELD-B --yes --scan-root "$USB"
+tick
+run "client sync (field set)" mc sync --scan-root "$USB"
+run "usb status (synced)" mc usb status --scan-root "$USB"
+
+# ---- Job card, producer key, gate --------------------------------------------------------------
+run "jobcard list" mc jobcard
+run "jobcard: normal key refused" mc jobcard Field --require-fps 50
+printf 'producer_keys: dit-a\n' >> "$SCFG/magvault.conf"
+wait_for 10 grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" || die "producer key not published"
+run "jobcard: producer key" mc jobcard Field --require-gop long-GOP
+gate() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client "$2"; }
+run "gate ping" gate "ping" dit-a
+run "gate role (producer)" gate "role" dit-a
+run "gate role (normal key)" gate "role" dit-b
+run "gate refused command" gate "rm -rf /" dit-a
+run "gate encoder refused" gate "encoder pause" dit-b
+run "client encoder refused" mc encoder status
+
+# ---- Project manager on server temps, encoder queue ---------------------------------------------
+run "projects list (with the temp)" ms projects
+tick
+run "projects merge Dusk into Field" ms projects merge Dusk --into Field
+run "projects approve: not a temp" ms projects approve Field
+run "encoder status (jobs waiting)" ms encoder status
+run "encoder new: unknown profile" ms encoder new "$F1" --profile ghost
+run "encoder new: file not in the mag" ms encoder new "$F1" --profile default-320p --file nope.MP4
+tick
+run "encoder new" ms encoder new "$F1" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
+J=$(ms encoder status | awk '$2 == "custom" {print $1; exit}')
+[ -n "$J" ] || die "ad-hoc job not listed"
+run "encoder priority" ms encoder priority "$J" 3
+run "encoder priority: out of range" ms encoder priority "$J" 12
+run "encoder cancel" ms encoder cancel "$J"
+run "encoder retry: unknown job" ms encoder retry ffffffff
+run "encoder requeue" ms encoder requeue "$J"
+run "encoder status (final)" ms encoder status
+
+# ---- stop serve, then record -------------------------------------------------------------------
+wait_for 10 no_client_lines || true
+kill -INT "$SERVE"; wait "$SERVE" 2>/dev/null || true
+trap - EXIT
+python3 -I "$HERE/normalize.py" "$W" "$ME" "$HOST" < "$RAW" > "$OUT/transcript.txt"
+{ echo "### serve (stdout and stderr)"; cat "$W/serve.out"; } | python3 -I "$HERE/normalize.py" "$W" "$ME" "$HOST" >> "$OUT/transcript.txt"
+python3 "$HERE/snapshot.py" "$W" "$OUT" "$ME" "$HOST"
+
+if [ "$UPDATE" = 1 ]; then
+  mkdir -p "$GOLD"
+  cp "$OUT"/*.txt "$GOLD/"
+  echo "contract: reference copies written to tests/contract/golden/"
+  exit 0
+fi
+if diff -ru "$GOLD" "$OUT" > "$W/contract.diff"; then
+  echo "contract: observable behaviour unchanged"
+else
+  cat "$W/contract.diff"
+  echo "contract: FAIL observable behaviour changed (output, exit codes, log wording or file formats)."
+  echo "  If the change is intended: tests/contract/run.sh --update, and name it in the commit message."
+  exit 1
+fi

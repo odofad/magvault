@@ -1,0 +1,1661 @@
+=== <W>/cli/staging/.magvault/synced  (1 file(s))
+20250521_<UUID>
+20250522_<UUID>
+
+=== <W>/cli/staging/20250521_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/cli/staging/20250521_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/cli/staging/20250521_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/cli/staging/20250521_<UUID>/ascmhl/0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/cli/staging/20250521_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/cli/staging/20250521_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250521_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-21
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/cli/staging/20250522_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/cli/staging/20250522_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/cli/staging/20250522_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/cli/staging/20250522_<UUID>/ascmhl/0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/cli/staging/20250522_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/cli/staging/20250522_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250522_<UUID>
+project_uuid: <UUID>
+project_name: Dusk
+project_status: open
+project_kind: temp
+shoot_date: 2025-05-22
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+project_requirements: fps=25
+project_notes: Night unit
+reingest_of: 20250521_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/client/assignments.cache  (1 file(s))
+<UUID> | <UUID> | Dusk | temp
+<UUID> | <UUID> | Field | real<UUID> | <UUID> | Field | real
+<UUID> | <UUID> | Field | real
+
+=== <W>/client/cameras.cache  (1 file(s))
+generic-avchd | AVCHD | Rec.709 | Rec.709
+panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
+sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
+sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709
+sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709
+sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine
+sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709
+sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut
+sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
+sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
+
+=== <W>/client/cameras/generic-avchd.cam  (1 file(s))
+# Magvault camera profile
+name: Generic AVCHD
+id: generic-avchd
+
+vendor: Generic
+model: AVCHD
+card_layout: PRIVATE
+filename_pattern: *.MTS
+
+file_formats: AVCHD
+default_format: AVCHD
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 1920x1080, 1440x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: Fallback when a card is AVCHD-family and no specific model matches. Must not outrank a profile that matches live-media model metadata. Operator confirms.
+
+=== <W>/client/cameras/panasonic-ag-cx350.cam  (1 file(s))
+# Magvault camera profile
+name: Panasonic AG-CX350
+id: panasonic-ag-cx350
+
+vendor: Panasonic
+model: AG-CX350
+card_layout: CONTENTS, PRIVATE/PANA_GRP, PRIVATE/AVCHD
+filename_pattern: *.MXF, *.MOV, *.MTS
+
+file_formats: P2, MOV, AVCHD
+default_format: MOV
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 4
+
+notes: Model may appear as AG-CX350 in MOV XML or CX350 in P2 XML. Same body.
+
+=== <W>/client/cameras/sony-a7siii.cam  (1 file(s))
+# Magvault camera profile
+name: Sony A7S III
+id: sony-a7siii
+
+# Detection
+vendor: Sony
+# model: the string the camera writes in its clip metadata (Sony body code), not the
+# marketing name. No A7S III reference card has been checked yet: card_layout and
+# filename_pattern below are unverified; the model string decides when the card has it.
+model: ILCE-7SM3
+card_layout: DCIM, PRIVATE
+filename_pattern: A001_C*.mov
+
+# Media
+file_formats: ProRes RAW, XAVC S, XAVC HS
+default_format: ProRes RAW
+
+gamma: S-Log3, S-Log2, S-Cinetone, Rec.709
+default_gamma: S-Log3
+
+gamut: S-Gamut3.Cine, S-Gamut3, Rec.709
+default_gamut: S-Gamut3.Cine
+
+# Optional technical hints
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60, 120
+audio_channels: 2, 4
+
+notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair. Detection rules unverified (no reference card yet).
+
+=== <W>/client/cameras/sony-fdr-ax33.cam  (1 file(s))
+# Magvault camera profile
+name: Sony FDR-AX33
+id: sony-fdr-ax33
+
+vendor: Sony
+model: FDR-AX33
+card_layout: PRIVATE, DCIM
+filename_pattern: *.MP4, *.MTS
+
+file_formats: XAVC S 4K, XAVC S HD, AVCHD, MP4
+default_format: XAVC S 4K
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080, 1440x1080, 1280x720
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: 4K Handycam. XAVC S (MP4) and AVCHD (MTS). No S-Log. Not FDR-AX3.
+
+=== <W>/client/cameras/sony-fdr-ax53.cam  (1 file(s))
+# Magvault camera profile
+name: Sony FDR-AX53
+id: sony-fdr-ax53
+
+vendor: Sony
+model: FDR-AX53
+card_layout: PRIVATE/M4ROOT, PRIVATE/AVCHD
+filename_pattern: C????.MP4, *.MTS
+
+file_formats: XAVC S 4K, XAVC S HD, AVCHD
+default_format: XAVC S 4K
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080, 1440x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: User may call this FDR-AX3. Firmware writes FDR-AX53. Do not look for the string AX3.
+
+=== <W>/client/cameras/sony-ilce-7m3.cam  (1 file(s))
+# Magvault camera profile
+name: Sony A7 III
+id: sony-ilce-7m3
+
+vendor: Sony
+model: ILCE-7M3
+card_layout: PRIVATE/M4ROOT
+filename_pattern: C????.MP4
+
+file_formats: XAVC S 4K, XAVC S HD
+default_format: XAVC S HD
+
+gamma: Rec.709, S-Log2, S-Log3
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut3.Cine
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2
+
+notes: Same layout as FDR-AX53. Model string ILCE-7M3 splits them. Layout alone cannot.
+
+=== <W>/client/cameras/sony-ilme-fx6.cam  (1 file(s))
+# Magvault camera profile
+name: Sony ILME-FX6
+id: sony-ilme-fx6
+
+vendor: Sony
+model: ILME-FX6V
+card_layout: XDROOT
+filename_pattern: PDTV-FX6_*.MXF
+
+file_formats: XAVC
+default_format: XAVC
+
+gamma: S-Log3, Rec.709
+default_gamma: S-Log3
+
+gamut: S-Gamut3.Cine, Rec.709
+default_gamut: S-Gamut3.Cine
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 4
+
+notes: Top-level XDROOT. systemKind ILME-FX6V ver.x. Copy SALVAGE.TMP; do not skip it.
+
+=== <W>/client/cameras/sony-pxw-fs5.cam  (1 file(s))
+# Magvault camera profile
+name: Sony PXW-FS5
+id: sony-pxw-fs5
+
+vendor: Sony
+model: PXW-FS5
+card_layout: PRIVATE/XDROOT, PRIVATE/AVCHD
+filename_pattern: Clip????.MXF, *.MTS
+
+file_formats: XAVC QFHD, XAVC HD, AVCHD
+default_format: XAVC HD
+
+gamma: Rec.709, S-Log2
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 25, 50
+audio_channels: 4
+
+notes: systemKind may append ver.x. Empty M4ROOT must not steal the layout.
+
+=== <W>/client/cameras/sony-pxw-fs7.cam  (1 file(s))
+# Magvault camera profile
+name: Sony PXW-FS7
+id: sony-pxw-fs7
+
+vendor: Sony
+model: PXW-FS7
+card_layout: XDROOT
+filename_pattern: A###C###_*.MXF
+
+file_formats: XAVC
+default_format: XAVC
+
+gamma: Rec.709, S-Log3
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut3.Cine
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 4
+
+notes: Top-level XDROOT. Split from FX6 by filename or model string. systemKind may append ver.x.
+
+=== <W>/client/cameras/sony-vg20.cam  (1 file(s))
+# Magvault camera profile
+name: Sony NEX-VG20
+id: sony-vg20
+
+vendor: Sony
+model: NEX-VG20
+card_layout: MP_ROOT
+filename_pattern: *.MPG, *.MTS
+
+file_formats: AVCHD, MPEG-2 PS
+default_format: AVCHD
+
+gamma: Rec.709, CinemaTone
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 1920x1080, 1440x1080, 720x576
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: Tightened. Requires top-level MP_ROOT so it does not claim AX53, FS5, A7 III or CX350. Live model string is NEX-VG20E in MPEG MVI_DATA. Do not trust AVF_INFO leftovers.
+
+=== <W>/client/dumps.txt  (1 file(s))
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250521_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250522_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250523_<UUID> | server | FIELD-B | folder:<W>/cards/vol/A7SIII_128
+
+=== <W>/client/magvault.conf  (1 file(s))
+format: magvault/1
+# Client settings.
+# DEBUG lines in the daily logs (yes|no); --verbose / --debug turn it on for one run.
+debug: no
+# Seconds ingest and sync wait for a server whose committer (magvault serve) is down.
+committer_wait: 120
+# Remove a staged mag once two backups exist (server + field set); never the only copy.
+staging_autoclean: yes
+# What the operator sees (stored values stay ISO / UTC).
+date_format: DD/MM/YYYY
+time_format: 24h
+# ffprobe when it is not on PATH (non-interactive sessions, services):
+# ffprobe: /usr/bin/ffprobe
+
+=== <W>/client/path.conf  (1 file(s))
+format: magvault-client-path/1
+mode: client
+# Local staging: card → staging → server. Mags here are pending until the server
+# confirms, then removed. Never /tmp.
+staging: <W>/cli/staging
+logs: <W>/cli/logs
+# Copies of the server's camera profiles (served by the server in a later phase).
+cameras: cameras
+# Server reached over SSH as server_user; the server forces `magvault gate` for this key.
+server_host: 
+server_user: magvaultclient
+server_key:
+# Root helper for field USB prepare / clean (sudo, password every time).
+usb_helper: /usr/lib/magvault/magvault-helper
+# test only: run the gate locally instead of over SSH
+server_transport: local
+local_spool: <W>/srv/mags/.incoming/.clients
+local_results: <W>/srv/mags/.incoming/.results
+local_label: dit-a
+
+=== <W>/client/projects.cache  (1 file(s))
+<UUID> | Dusk | temp
+<UUID> | Field | real
+<UUID> | Spare2 | real
+
+=== <W>/client/requirements.cache  (1 file(s))
+<UUID> | fps=25
+<UUID> | fps=25 res=HD
+<UUID> | fps=30 gop=long-GOP
+
+=== <W>/client/role.cache  (1 file(s))
+producer
+
+=== <W>/client/temp-projects.txt  (1 file(s))
+# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes
+
+=== <W>/server/cameras/generic-avchd.cam  (1 file(s))
+# Magvault camera profile
+name: Generic AVCHD
+id: generic-avchd
+
+vendor: Generic
+model: AVCHD
+card_layout: PRIVATE
+filename_pattern: *.MTS
+
+file_formats: AVCHD
+default_format: AVCHD
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 1920x1080, 1440x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: Fallback when a card is AVCHD-family and no specific model matches. Must not outrank a profile that matches live-media model metadata. Operator confirms.
+
+=== <W>/server/cameras/panasonic-ag-cx350.cam  (1 file(s))
+# Magvault camera profile
+name: Panasonic AG-CX350
+id: panasonic-ag-cx350
+
+vendor: Panasonic
+model: AG-CX350
+card_layout: CONTENTS, PRIVATE/PANA_GRP, PRIVATE/AVCHD
+filename_pattern: *.MXF, *.MOV, *.MTS
+
+file_formats: P2, MOV, AVCHD
+default_format: MOV
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 4
+
+notes: Model may appear as AG-CX350 in MOV XML or CX350 in P2 XML. Same body.
+
+=== <W>/server/cameras/sony-a7siii.cam  (1 file(s))
+# Magvault camera profile
+name: Sony A7S III
+id: sony-a7siii
+
+# Detection
+vendor: Sony
+# model: the string the camera writes in its clip metadata (Sony body code), not the
+# marketing name. No A7S III reference card has been checked yet: card_layout and
+# filename_pattern below are unverified; the model string decides when the card has it.
+model: ILCE-7SM3
+card_layout: DCIM, PRIVATE
+filename_pattern: A001_C*.mov
+
+# Media
+file_formats: ProRes RAW, XAVC S, XAVC HS
+default_format: ProRes RAW
+
+gamma: S-Log3, S-Log2, S-Cinetone, Rec.709
+default_gamma: S-Log3
+
+gamut: S-Gamut3.Cine, S-Gamut3, Rec.709
+default_gamut: S-Gamut3.Cine
+
+# Optional technical hints
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60, 120
+audio_channels: 2, 4
+
+notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair. Detection rules unverified (no reference card yet).
+
+=== <W>/server/cameras/sony-fdr-ax33.cam  (1 file(s))
+# Magvault camera profile
+name: Sony FDR-AX33
+id: sony-fdr-ax33
+
+vendor: Sony
+model: FDR-AX33
+card_layout: PRIVATE, DCIM
+filename_pattern: *.MP4, *.MTS
+
+file_formats: XAVC S 4K, XAVC S HD, AVCHD, MP4
+default_format: XAVC S 4K
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080, 1440x1080, 1280x720
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: 4K Handycam. XAVC S (MP4) and AVCHD (MTS). No S-Log. Not FDR-AX3.
+
+=== <W>/server/cameras/sony-fdr-ax53.cam  (1 file(s))
+# Magvault camera profile
+name: Sony FDR-AX53
+id: sony-fdr-ax53
+
+vendor: Sony
+model: FDR-AX53
+card_layout: PRIVATE/M4ROOT, PRIVATE/AVCHD
+filename_pattern: C????.MP4, *.MTS
+
+file_formats: XAVC S 4K, XAVC S HD, AVCHD
+default_format: XAVC S 4K
+
+gamma: Rec.709
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080, 1440x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: User may call this FDR-AX3. Firmware writes FDR-AX53. Do not look for the string AX3.
+
+=== <W>/server/cameras/sony-ilce-7m3.cam  (1 file(s))
+# Magvault camera profile
+name: Sony A7 III
+id: sony-ilce-7m3
+
+vendor: Sony
+model: ILCE-7M3
+card_layout: PRIVATE/M4ROOT
+filename_pattern: C????.MP4
+
+file_formats: XAVC S 4K, XAVC S HD
+default_format: XAVC S HD
+
+gamma: Rec.709, S-Log2, S-Log3
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut3.Cine
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2
+
+notes: Same layout as FDR-AX53. Model string ILCE-7M3 splits them. Layout alone cannot.
+
+=== <W>/server/cameras/sony-ilme-fx6.cam  (1 file(s))
+# Magvault camera profile
+name: Sony ILME-FX6
+id: sony-ilme-fx6
+
+vendor: Sony
+model: ILME-FX6V
+card_layout: XDROOT
+filename_pattern: PDTV-FX6_*.MXF
+
+file_formats: XAVC
+default_format: XAVC
+
+gamma: S-Log3, Rec.709
+default_gamma: S-Log3
+
+gamut: S-Gamut3.Cine, Rec.709
+default_gamut: S-Gamut3.Cine
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 4
+
+notes: Top-level XDROOT. systemKind ILME-FX6V ver.x. Copy SALVAGE.TMP; do not skip it.
+
+=== <W>/server/cameras/sony-pxw-fs5.cam  (1 file(s))
+# Magvault camera profile
+name: Sony PXW-FS5
+id: sony-pxw-fs5
+
+vendor: Sony
+model: PXW-FS5
+card_layout: PRIVATE/XDROOT, PRIVATE/AVCHD
+filename_pattern: Clip????.MXF, *.MTS
+
+file_formats: XAVC QFHD, XAVC HD, AVCHD
+default_format: XAVC HD
+
+gamma: Rec.709, S-Log2
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 25, 50
+audio_channels: 4
+
+notes: systemKind may append ver.x. Empty M4ROOT must not steal the layout.
+
+=== <W>/server/cameras/sony-pxw-fs7.cam  (1 file(s))
+# Magvault camera profile
+name: Sony PXW-FS7
+id: sony-pxw-fs7
+
+vendor: Sony
+model: PXW-FS7
+card_layout: XDROOT
+filename_pattern: A###C###_*.MXF
+
+file_formats: XAVC
+default_format: XAVC
+
+gamma: Rec.709, S-Log3
+default_gamma: Rec.709
+
+gamut: Rec.709, S-Gamut3.Cine
+default_gamut: Rec.709
+
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 4
+
+notes: Top-level XDROOT. Split from FX6 by filename or model string. systemKind may append ver.x.
+
+=== <W>/server/cameras/sony-vg20.cam  (1 file(s))
+# Magvault camera profile
+name: Sony NEX-VG20
+id: sony-vg20
+
+vendor: Sony
+model: NEX-VG20
+card_layout: MP_ROOT
+filename_pattern: *.MPG, *.MTS
+
+file_formats: AVCHD, MPEG-2 PS
+default_format: AVCHD
+
+gamma: Rec.709, CinemaTone
+default_gamma: Rec.709
+
+gamut: Rec.709
+default_gamut: Rec.709
+
+typical_resolutions: 1920x1080, 1440x1080, 720x576
+typical_fps: 24, 25, 30, 50, 60
+audio_channels: 2, 6
+
+notes: Tightened. Requires top-level MP_ROOT so it does not claim AX53, FS5, A7 III or CX350. Live model string is NEX-VG20E in MPEG MVI_DATA. Do not trust AVF_INFO leftovers.
+
+=== <W>/server/encoders/default-320p-gpu.enc  (1 file(s))
+# Magvault encoder profile (GPU, AMD VAAPI)
+name: default-320p-gpu
+id: default-320p-gpu
+type: 320p          # 320p | hq | custom
+
+# Video: decoded on the CPU, converted to 8-bit 4:2:0 (nv12), scaled and encoded on the GPU
+codec: h264_vaapi
+height: 320         # width calculated from the probed source to preserve aspect
+rate_control: qp    # VAAPI constant quality: ffmpeg -rc_mode CQP -qp N (crf / preset are not used)
+qp: 26
+
+# Audio
+audio_codec: aac
+audio_bitrate: 128k
+# audio_channels is always source — not stored, not editable
+
+# Container
+container: mp4
+
+notes: Library proxy on the GPU. Same proxy rules as default-320p. Used with `encoder: gpu`; a job that fails on the GPU is rerun once with default-320p.
+
+=== <W>/server/encoders/default-320p.enc  (1 file(s))
+# Magvault encoder profile
+name: default-320p
+id: default-320p
+type: 320p          # 320p | hq | custom
+
+# Video
+codec: libx264
+height: 320         # width calculated to preserve aspect; "source" = no resize
+rate_control: crf   # crf | bitrate (qp: VAAPI only)
+crf: 23
+preset: veryfast
+
+# Audio
+audio_codec: aac
+audio_bitrate: 128k
+# audio_channels is always source — not stored, not editable
+
+# Container
+container: mp4
+
+notes: Library proxy. Queued only after assignment to a real project.
+
+**HQ example**
+
+=== <W>/server/encoders/hevc-hq.enc  (1 file(s))
+name: hevc-hq
+id: hevc-hq
+type: hq
+codec: libx265
+height: source
+rate_control: bitrate
+bitrate: 40M
+preset: medium
+audio_codec: aac
+audio_bitrate: 192k
+container: mp4
+
+**Rules enforced at encode time (not editable)**
+
+=== <W>/server/magvault.conf  (1 file(s))
+format: magvault/1
+# Non-path settings.
+log_retention_days: 30
+default_profile_320p: default-320p
+# Encoder (Phase 2): gpu (AMD VAAPI, falls back to the CPU profile) or cpu.
+encoder: gpu
+default_profile_320p_gpu: default-320p-gpu
+vaapi_device: /dev/dri/renderD128
+# DEBUG lines in the daily logs (yes|no); --verbose / --debug turn it on for one run.
+debug: no
+# ffprobe when it is not on PATH (non-interactive sessions, services):
+# ffprobe: /usr/bin/ffprobe
+# ffmpeg when it is not on PATH:
+# ffmpeg: /usr/bin/ffmpeg
+encoder: cpu
+producer_keys: dit-a
+
+=== <W>/server/path.conf  (1 file(s))
+format: magvault-path/1
+# All roots used by Magvault. Relative paths resolve against this config directory.
+mags: <W>/srv/mags
+# Ingest copies land in `incoming` and are renamed into `mags` once verified.
+# It lives inside the mags dataset (same filesystem, atomic rename). Never /tmp.
+incoming: <W>/srv/mags/.incoming
+proxies: <W>/srv/proxies
+custom_encode: <W>/srv/custom_encode
+bins: <W>/srv/bins
+db: <W>/srv/db
+logs: <W>/srv/logs
+cameras: cameras
+encoders: encoders
+telemetry_live: /dev/shm/magvault-telemetry.json
+telemetry_disk: <W>/srv/state/telemetry-latest.json
+
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (18 file(s))
+status: ok
+project: 
+message: custom job <ID8> for 20250520_<UUID> cancelled
+--- next copy
+status: ok
+project: 
+message: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
+--- next copy
+status: ok
+project: 
+message: custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+--- next copy
+status: ok
+project: 
+message: custom job <ID8> for 20250520_<UUID>: priority 3
+--- next copy
+status: ok
+project: 
+message: encoder queue paused (a running job finishes; no new job starts)
+--- next copy
+status: ok
+project: <UUID>
+message: Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
+--- next copy
+status: ok
+project: <UUID>
+message: Spare renamed to Spare2
+--- next copy
+status: ok
+project: <UUID>
+message: Spare2 closed (hidden from ingest)
+--- next copy
+status: ok
+project: <UUID>
+message: Spare2 now requires 30 fps · long-GOP
+--- next copy
+status: ok
+project: <UUID>
+message: Spare2 reopened
+--- next copy
+status: ok
+project: <UUID>
+message: real project Field created (requires 25 fps · HD)
+--- next copy
+status: ok
+project: <UUID>
+message: real project Spare created (requires 50 fps)
+--- next copy
+status: refused
+project: 
+message: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
+--- next copy
+status: refused
+project: 
+message: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
+--- next copy
+status: refused
+project: 
+message: no valid encoder profile "ghost"
+--- next copy
+status: refused
+project: 
+message: nope.MP4 is not a clip of mag 20250520_<UUID>
+--- next copy
+status: refused
+project: 
+message: priority 12 must be between -9 and 9 (0 is normal)
+--- next copy
+status: refused
+project: <UUID>
+message: Field is already a real project
+
+=== <W>/srv/mags/.incoming/.producer-results/serve.alive  (1 file(s))
+stopped <EPOCH>
+
+=== <W>/srv/mags/.incoming/.results/assignments.txt  (1 file(s))
+<UUID> | <UUID> | Field | real
+<UUID> | <UUID> | Field | real
+<UUID> | <UUID> | Field | real
+<UUID> | <UUID> | Field | real
+
+=== <W>/srv/mags/.incoming/.results/cameras.txt  (1 file(s))
+generic-avchd | AVCHD | Rec.709 | Rec.709
+panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
+sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
+sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709
+sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709
+sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine
+sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709
+sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut
+sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
+sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
+
+=== <W>/srv/mags/.incoming/.results/dit-a/20250521_<UUID>.result  (1 file(s))
+committed
+
+=== <W>/srv/mags/.incoming/.results/dit-a/20250522_<UUID>.result  (1 file(s))
+committed
+
+=== <W>/srv/mags/.incoming/.results/dit-a/20250523_<UUID>.result  (1 file(s))
+committed
+
+=== <W>/srv/mags/.incoming/.results/dit-a/jobcard-<UUID>.result  (1 file(s))
+status: ok
+project: <UUID>
+message: Field now requires 25 fps · HD · long-GOP
+
+=== <W>/srv/mags/.incoming/.results/producers.txt  (1 file(s))
+dit-a
+
+=== <W>/srv/mags/.incoming/.results/projects.txt  (1 file(s))
+<UUID> | Field | real
+<UUID> | Spare2 | real
+
+=== <W>/srv/mags/.incoming/.results/requirements.txt  (1 file(s))
+<UUID> | fps=25 res=HD gop=long-GOP
+<UUID> | fps=30 gop=long-GOP
+
+=== <W>/srv/mags/.incoming/.results/serve.alive  (1 file(s))
+stopped <EPOCH>
+
+=== <W>/srv/mags/20250520_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/srv/mags/20250520_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/srv/mags/20250520_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/srv/mags/20250520_<UUID>/ascmhl/0001_20250520_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/srv/mags/20250520_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250520_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/srv/mags/20250520_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250520_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-20
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: Stage left
+requirements_warning: resolution 4K  mixed (project requires HD)
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/srv/mags/20250521_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/srv/mags/20250521_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/srv/mags/20250521_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/srv/mags/20250521_<UUID>/ascmhl/0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/srv/mags/20250521_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/srv/mags/20250521_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250521_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-21
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/srv/mags/20250522_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250522_<UUID>
+project_uuid: <UUID>
+project_name: Dusk
+project_status: open
+project_kind: temp
+shoot_date: 2025-05-22
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+project_requirements: fps=25
+project_notes: Night unit
+reingest_of: 20250521_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/srv/mags/20250522_<UUID>/.magvault/magcard.lock  (1 file(s))
+
+=== <W>/srv/mags/20250522_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/srv/mags/20250522_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/srv/mags/20250522_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/srv/mags/20250522_<UUID>/ascmhl/0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/srv/mags/20250522_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/srv/mags/20250522_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250522_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-22
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+reingest_of: 20250521_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/srv/mags/20250523_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/srv/mags/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/srv/mags/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/srv/mags/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/srv/mags/20250523_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/usb/FIELD-B_M/magvault-backup.txt  (1 file(s))
+format: magvault-backup/1
+role: master
+set_id: <UUID>
+set_size: 1073741824
+label: FIELD-B
+created: <TIME>
+host: test
+
+# mags
+# mag_folder | state | updated
+20250523_<UUID> | synced | <TIME>
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/usb/FIELD-B_S/magvault-backup.txt  (1 file(s))
+format: magvault-backup/1
+role: slave
+set_id: <UUID>
+set_size: 1073741824
+label: FIELD-B
+created: <TIME>
+host: test
+
+# mags
+# mag_folder | state | updated
+20250523_<UUID> | synced | <TIME>
+

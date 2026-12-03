@@ -1,0 +1,220 @@
+CREATE INDEX clips_by_mag      ON clips(mag_id);
+CREATE INDEX files_by_clip     ON files(clip_id);
+CREATE INDEX jobs_queue        ON encoder_jobs(status, priority DESC, created_at);
+CREATE INDEX mags_by_project   ON mags(project_id);
+CREATE INDEX placements_by_mag ON placements(mag_id);
+CREATE TABLE clip_field_times (
+  clip_id    TEXT NOT NULL REFERENCES clips(id),
+  field      TEXT NOT NULL,
+  edited_at  TEXT NOT NULL,
+  edited_by  TEXT NOT NULL,
+  PRIMARY KEY (clip_id, field)
+);
+CREATE TABLE clip_people (
+  clip_id TEXT NOT NULL REFERENCES clips(id),
+  role    TEXT NOT NULL CHECK (role IN ('camera_operator','director_producer')),
+  name    TEXT NOT NULL REFERENCES people(name),
+  PRIMARY KEY (clip_id, role, name)
+);
+CREATE TABLE clip_tags (
+  clip_id TEXT NOT NULL REFERENCES clips(id),
+  tag     TEXT NOT NULL REFERENCES tags(name),
+  PRIMARY KEY (clip_id, tag)
+);
+CREATE TABLE clips (
+  id                TEXT PRIMARY KEY,
+  mag_id            TEXT NOT NULL REFERENCES mags(id),
+  relative_path     TEXT NOT NULL,
+  original_filename TEXT NOT NULL,
+  size              INTEGER NOT NULL,
+  checksum          TEXT NOT NULL,
+  duration_ms       INTEGER,
+  fps               TEXT,
+  width             INTEGER,
+  height            INTEGER,
+  audio_streams     INTEGER,
+  audio_channels    TEXT,
+  proxy_status      TEXT NOT NULL DEFAULT 'none' CHECK (proxy_status IN ('none','pending','ready','failed')),
+  hq_status         TEXT NOT NULL DEFAULT 'none' CHECK (hq_status IN ('none','pending','ready','failed')),
+  description       TEXT,
+  rating            INTEGER CHECK (rating BETWEEN 1 AND 5),
+  slow_motion       INTEGER NOT NULL DEFAULT 0,
+  technical_note    TEXT,
+  shot_type         TEXT,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  seq               INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (mag_id, relative_path)
+);
+CREATE TABLE cold_pull_requests (
+  id           TEXT PRIMARY KEY,
+  mag_id       TEXT NOT NULL REFERENCES mags(id),
+  zmag_id      TEXT REFERENCES zmags(id),
+  export_id    TEXT REFERENCES exports(id),
+  requested_by TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('pending','dock_needed','pulling','complete','failed','cancelled')),
+  error        TEXT,
+  created_at   TEXT NOT NULL,
+  completed_at TEXT,
+  notes        TEXT
+);
+CREATE TABLE copy_jobs (
+  id               TEXT PRIMARY KEY,
+  kind             TEXT NOT NULL CHECK (kind IN ('zmag_copy','export_copy','incoming_commit')),
+  mag_id           TEXT REFERENCES mags(id),
+  zmag_id          TEXT REFERENCES zmags(id),
+  export_id        TEXT REFERENCES exports(id),
+  status           TEXT NOT NULL CHECK (status IN ('queued','running','done','failed','cancelled')),
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
+  bytes_total      INTEGER,
+  bytes_done       INTEGER NOT NULL DEFAULT 0,
+  attempts         INTEGER NOT NULL DEFAULT 0,
+  requested_by     TEXT NOT NULL,
+  created_at       TEXT NOT NULL,
+  started_at       TEXT,
+  finished_at      TEXT,
+  error            TEXT
+);
+CREATE TABLE encoder_job_clips (
+  job_id  TEXT NOT NULL REFERENCES encoder_jobs(id),
+  clip_id TEXT NOT NULL REFERENCES clips(id),
+  status  TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
+  error   TEXT,
+  PRIMARY KEY (job_id, clip_id)
+);
+CREATE TABLE encoder_jobs (
+  id               TEXT PRIMARY KEY,
+  type             TEXT NOT NULL CHECK (type IN ('320p','hq','custom')),
+  mag_id           TEXT NOT NULL REFERENCES mags(id),
+  profile_id       TEXT NOT NULL,
+  priority         INTEGER NOT NULL DEFAULT 0,
+  status           TEXT NOT NULL CHECK (status IN ('queued','running','done','failed','cancelled')),
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
+  clips_total      INTEGER NOT NULL,
+  clips_done       INTEGER NOT NULL DEFAULT 0,
+  progress         INTEGER NOT NULL DEFAULT 0,
+  output_root      TEXT NOT NULL,
+  attempts         INTEGER NOT NULL DEFAULT 0,
+  requested_by     TEXT NOT NULL,
+  created_at       TEXT NOT NULL,
+  started_at       TEXT,
+  finished_at      TEXT,
+  error            TEXT
+);
+CREATE TABLE export_clips (
+  export_id   TEXT NOT NULL REFERENCES exports(id),
+  clip_id     TEXT NOT NULL REFERENCES clips(id),
+  in_point    TEXT,
+  out_point   TEXT,
+  copy_status TEXT NOT NULL DEFAULT 'pending' CHECK (copy_status IN ('pending','copying','done','failed')),
+  PRIMARY KEY (export_id, clip_id)
+);
+CREATE TABLE exports (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,
+  project_id  TEXT REFERENCES projects(id),
+  created_by  TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  notes       TEXT
+);
+CREATE TABLE files (
+  mag_id         TEXT NOT NULL REFERENCES mags(id),
+  relative_path  TEXT NOT NULL,
+  size           INTEGER NOT NULL,
+  mtime          TEXT NOT NULL,
+  sha256         TEXT NOT NULL,
+  role           TEXT NOT NULL CHECK (role IN ('media','sidecar','other')),
+  clip_id        TEXT REFERENCES clips(id),
+  PRIMARY KEY (mag_id, relative_path)
+);
+CREATE TABLE mags (
+  id                TEXT PRIMARY KEY,
+  project_id        TEXT NOT NULL REFERENCES projects(id),
+  folder            TEXT NOT NULL UNIQUE,
+  shoot_date        TEXT NOT NULL,
+  camera_profile_id TEXT,
+  file_format       TEXT NOT NULL,
+  gamma             TEXT NOT NULL,
+  gamut             TEXT NOT NULL,
+  status            TEXT NOT NULL CHECK (status IN ('ingesting','online','cold','pulling','failed')),
+  logging_complete  INTEGER NOT NULL DEFAULT 0,
+  size_bytes        INTEGER NOT NULL,
+  file_count        INTEGER NOT NULL,
+  source_label      TEXT,
+  ingested_by       TEXT NOT NULL,
+  ingested_at       TEXT NOT NULL,
+  notes             TEXT,
+  updated_at        TEXT NOT NULL,
+  seq               INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE people (
+  name       TEXT PRIMARY KEY COLLATE NOCASE,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE placements (
+  id          TEXT PRIMARY KEY,
+  mag_id      TEXT NOT NULL REFERENCES mags(id),
+  zmag_id     TEXT NOT NULL REFERENCES zmags(id),
+  copy_number INTEGER,
+  status      TEXT NOT NULL CHECK (status IN ('copying','complete','failed','suspect')),
+  copied_at   TEXT,
+  verified_at TEXT,
+  error       TEXT,
+  notes       TEXT,
+  UNIQUE (mag_id, zmag_id)
+);
+CREATE TABLE project_log (
+  id          INTEGER PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES projects(id),
+  mag_id      TEXT,
+  at          TEXT NOT NULL,
+  level       TEXT NOT NULL CHECK (level IN ('INFO','WARN','ERROR')),
+  message     TEXT NOT NULL
+);
+CREATE TABLE projects (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  season_or_year  TEXT,
+  notes           TEXT,
+  status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL,
+  seq             INTEGER NOT NULL DEFAULT 0,
+  -- `fps=25 res=HD gop=intra`; FPS required for projects created from Phase 2 on.
+  requirements    TEXT,
+  -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
+  -- real: created in the Project manager. Projects from schema 2 migrate as real.
+  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
+  approved_at     TEXT,
+  approved_by     TEXT
+);
+CREATE TABLE tags (
+  name       TEXT PRIMARY KEY COLLATE NOCASE,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE zmags (
+  id             TEXT PRIMARY KEY,
+  role           TEXT NOT NULL CHECK (role IN ('primary','backup')),
+  pool_guid      TEXT NOT NULL UNIQUE,
+  station        TEXT NOT NULL DEFAULT 'local',
+  capacity_bytes INTEGER,
+  created_at     TEXT NOT NULL,
+  last_seen_at   TEXT,
+  notes          TEXT
+);
+
+-- meta keys
+catalog_seq
+encoder_backend
+encoder_ffmpeg
+encoder_paused
+encoder_settings
+schema_version
+
+-- schema_version
+3

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+# TEST DOUBLE — NOT ffmpeg. Used only by tests/contract/run.sh (the behaviour recording):
+# serve finds "an ffmpeg" on every machine, so its start-up output is the same everywhere.
+# The scenario keeps the encoder queue paused; an actual encode request fails on purpose.
+import sys
+
+if sys.argv[1:] == ["-version"]:
+    print("ffmpeg version 0.0 (magvault contract test double)")
+    sys.exit(0)
+sys.stderr.write("contract test double: no encoding\n")
+sys.exit(1)
