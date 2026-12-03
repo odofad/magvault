@@ -230,6 +230,12 @@ impl ProjectForm {
     }
 }
 
+impl Default for ProjectForm {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TargetRow {
     Staging,

@@ -193,7 +193,7 @@ def e2e_sleeps():
     return grep_raw(r"^\s*sleep [0-9.]+", files)
 
 
-CORE_PRINT_OK = ("src/main.rs", "src/help.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
+CORE_PRINT_OK = ("src/main.rs", "src/cli.rs", "src/help.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
 
 MEASURES = {
     # name: (rule, explanation, function returning the list of places)
@@ -215,7 +215,7 @@ MEASURES = {
     "positional_row_reads": ("§15", "database rows read by column position (`r[0].s()`)",
                              lambda: grep(r"\b\w+\[\d+\]\.(s|int|text)\(\)")),
     "sql_in_tui_or_cli": ("§15", "SQL in the TUI or the CLI",
-                          lambda: grep(r'"\s*(SELECT|INSERT|UPDATE|DELETE)\b', exclude=tuple(p for p in rust_files() if not (p.startswith("src/tui/") or p == "src/main.rs" or p.startswith("src/cli/"))), in_strings=True)),
+                          lambda: grep(r'"\s*(SELECT|INSERT|UPDATE|DELETE)\b', exclude=tuple(p for p in rust_files() if not (p.startswith("src/tui/") or p in ("src/main.rs", "src/cli.rs") or p.startswith("src/cli/"))), in_strings=True)),
     "hand_written_transactions": ("§15", "transactions opened by hand outside src/db.rs (`.begin()`)",
                                   lambda: grep(r"\.begin\(\)", exclude=("src/db.rs",))),
     "ignored_results": ("§15/§4", "`let _ =` in production code", lambda: grep(r"\blet _ =")),

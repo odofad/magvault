@@ -67,6 +67,12 @@ impl Sha256 {
     }
 }
 
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn compress256(h: &mut [u32; 8], block: &[u8; 64]) {
     let mut w = [0u32; 64];
@@ -154,6 +160,12 @@ impl Sha512 {
         let t = self.total;
         self.update(data);
         self.total = t;
+    }
+}
+
+impl Default for Sha512 {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
