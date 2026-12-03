@@ -947,7 +947,7 @@ fi
 
 # Client keys never reach the Encoder; every refusal is logged (client log, or the server log
 # through the gate's queue), producer key or not.
-expect_fail "a client config refuses encoder" "\`encoder\` is a server command; this config directory is a client" mc encoder pause
+expect_fail "a client config refuses encoder, with the reason the log gives" "\`encoder\` is a server command: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client, \`mode: client\`)" mc encoder pause
 grep -q "WARN   encoder   encoder pause refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)" "$CLI"/logs/*.log || fail "client refusal not in the client log"
 expect_fail "the gate refuses encoder (producer key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "encoder pause" dit-a
 expect_fail "the gate refuses magvault encoder (normal key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "magvault encoder cancel 1234abcd" dit-b

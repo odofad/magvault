@@ -623,7 +623,12 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                 "encoder",
                 &format!("{} refused: {} (this config directory is a client)", util::esc(&what), encoder::NOT_CLIENT),
             );
-            bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
+            // The same reason on stderr as in the log (Slice 4 retest: stderr kept the old,
+            // shorter wording).
+            bail!(
+                "`{cmd}` is a server command: {} (this config directory is a client, `mode: client`)",
+                encoder::NOT_CLIENT
+            )
         }
         "reconcile" | "serve" | "project-log" => {
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")

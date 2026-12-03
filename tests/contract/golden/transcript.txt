@@ -1036,7 +1036,7 @@ error: command refused by the Magvault gate: the Encoder is on the server, for t
 $ mc encoder status
 --- stdout
 --- stderr
-error: `encoder` is a server command; this config directory is a client (`mode: client`)
+error: `encoder` is a server command: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client, `mode: client`)
 --- exit 1
 
 ### projects list (with the temp)
