@@ -300,10 +300,9 @@ mod tests {
     fn typed_vocabulary_matches_the_schema_checks() {
         use crate::catalog::{MagStatus, ProxyStatus};
         use crate::encoder::queue::{JobClipStatus, JobStatus, JobType};
-        use crate::projects::ProjectStatus;
+        use crate::projects::store::{Kind, ProjectStatus};
         assert_eq!(check_values("projects", "status"), names(ProjectStatus::ALL, ProjectStatus::as_str));
-        let kinds = [crate::ingest::Kind::Temp, crate::ingest::Kind::Real];
-        assert_eq!(check_values("projects", "kind"), names(&kinds, crate::ingest::Kind::as_str));
+        assert_eq!(check_values("projects", "kind"), names(Kind::ALL, Kind::as_str));
         assert_eq!(check_values("mags", "status"), names(MagStatus::ALL, MagStatus::as_str));
         assert_eq!(check_values("clips", "proxy_status"), names(ProxyStatus::ALL, ProxyStatus::as_str));
         assert_eq!(check_values("clips", "hq_status"), names(ProxyStatus::ALL, ProxyStatus::as_str));

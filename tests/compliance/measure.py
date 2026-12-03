@@ -228,7 +228,8 @@ MEASURES = {
                        lambda: grep(r"""['"](queued|running|done|failed|cancelled|pending|ready)['"]""", in_strings=True)),
     "kind_literals": ("§14", "project kinds as string literals", lambda: grep(r"""['"](real|temp)['"]""", in_strings=True)),
     "action_literals": ("§14", "request actions as string literals",
-                        lambda: grep(r'"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),
+                        # A column read by name (`text("requirements")`) is not an action.
+                        lambda: grep(r'(?<!text\()(?<!opt_text\()"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),
     "meta_key_literals": ("§14", "meta keys spelled outside src/db.rs",
                           lambda: grep(r"""['"](schema_version|encoder_paused|encoder_backend|encoder_ffmpeg|encoder_settings)['"]""",
                                        exclude=("src/db/",), in_strings=True)),

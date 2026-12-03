@@ -378,7 +378,6 @@ fn run() -> Result<ExitCode> {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cfg = config::load(dir)?;
     let debug = cli.debug || config::debug_setting(&cfg.settings, &cfg.dir.join("magvault.conf"))?;
@@ -448,25 +447,15 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             cli.reject_unknown(&[])?;
             let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
             let db = db::Db::open_readonly(&cfg.paths.db_file())?;
-            let rows = db.query(
-                "SELECT id, name, requirements FROM projects WHERE id = ?1 OR name = ?1",
-                &[key.as_str().into()],
-            )?;
+            let rows = projects::store::by_id_or_name(&db, key)?;
             let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
-            println!(
-                "project {}  requires {}",
-                util::esc(&p[1].s()),
-                cardinfo::Requirements::parse(&p[2].s()).display()
-            );
-            let log = db.query(
-                "SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id",
-                &[p[0].s().into()],
-            )?;
+            println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
+            let log = projects::store::all_log_lines(&db, &p.id)?;
             if log.is_empty() {
                 println!("  (nothing logged)");
             }
             for l in log {
-                println!("{}  {:<5}  {}", l[0].s(), l[1].s(), util::esc(&l[2].s()));
+                println!("{}  {:<5}  {}", l.at, l.level, util::esc(&l.message));
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -844,14 +833,8 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         None => {
             cli.reject_unknown(&["--all"])?;
             let db = db()?;
-            for p in projects::list(&db)?.into_iter().filter(|p| all || p.open) {
-                let warns = db
-                    .query_one(
-                        "SELECT COUNT(*) FROM project_log WHERE project_id = ?1 AND level = 'WARN'",
-                        &[p.id.as_str().into()],
-                    )?
-                    .and_then(|r| r[0].int())
-                    .unwrap_or(0);
+            for p in projects::store::list(&db)?.into_iter().filter(|p| all || p.open) {
+                let warns = projects::store::warning_count(&db, &p.id)?;
                 let log = if warns > 0 { format!("  · {warns} warning(s) in the project log") } else { String::new() };
                 let closed = if p.open { "" } else { "  · closed" };
                 println!("{}  {}  requires {}{closed}{log}", p.id, util::esc(&p.label()), p.requirements.display());
@@ -878,28 +861,28 @@ fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
         "merge" => {
             let db = db()?;
-            req.project = projects::find(&db, &arg(1, "the temp project")?)?.id;
+            req.project = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
             let into =
                 cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
-            req.target = projects::find(&db, &into)?.id;
+            req.target = projects::store::find(&db, &into)?.id;
         }
         "approve" => {
-            req.project = projects::find(&db()?, &arg(1, "the temp project")?)?.id;
+            req.project = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
             req.name = cli.take("--name").unwrap_or_default();
         }
         "rename" => {
-            req.project = projects::find(&db()?, &arg(1, "the project")?)?.id;
+            req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id;
             req.name =
                 cli.take("--name").ok_or_else(|| Error::new("projects rename needs --name <new name>".into()))?;
         }
         "requirements" => {
-            let p = projects::find(&db()?, &arg(1, "the project")?)?;
+            let p = projects::store::find(&db()?, &arg(1, "the project")?)?;
             req.project = p.id;
             req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
                 Error::new("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
             })?);
         }
-        _ => req.project = projects::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
+        _ => req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
     }
     cli.reject_unknown(&[])?;
     let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;

@@ -475,7 +475,7 @@ mod tests {
         name: String,
         seq: i64,
         notes: Option<String>,
-        status: crate::projects::ProjectStatus,
+        status: crate::projects::store::ProjectStatus,
     }
 
     impl FromRow for P {
@@ -487,19 +487,20 @@ mod tests {
     #[test]
     fn rows_are_read_by_column_name_and_null_is_explicit() {
         let (db, dir) = temp_db("named");
-        db.execute(
-            "INSERT INTO projects(id,name,status,created_at,updated_at,seq) VALUES ('a','Field','open','t','t',7)",
-            &[],
+        // A table of its own: the helpers are tested apart from any owner's table.
+        db.exec(
+            "CREATE TABLE t(id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, notes TEXT, seq INTEGER);",
         )
         .unwrap();
-        let p: P = db.query_one_as("SELECT seq, status, notes, name FROM projects", &[]).unwrap().unwrap();
+        db.execute("INSERT INTO t(id,name,status,seq) VALUES ('a','Field','open',7)", &[]).unwrap();
+        let p: P = db.query_one_as("SELECT seq, status, notes, name FROM t", &[]).unwrap().unwrap();
         assert_eq!(
             (p.name.as_str(), p.seq, p.notes, p.status),
-            ("Field", 7, None, crate::projects::ProjectStatus::Open)
+            ("Field", 7, None, crate::projects::store::ProjectStatus::Open)
         );
-        let e = db.query_as::<P>("SELECT name, seq, status FROM projects", &[]).err().unwrap();
+        let e = db.query_as::<P>("SELECT name, seq, status FROM t", &[]).err().unwrap();
         assert_eq!((e.kind(), e.msg()), (ErrorKind::Parse, "database: the query has no column \"notes\""));
-        let row = db.query("SELECT notes FROM projects", &[]).unwrap();
+        let row = db.query("SELECT notes FROM t", &[]).unwrap();
         assert_eq!(row[0][0], Value::Null);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -507,17 +508,12 @@ mod tests {
     #[test]
     fn transaction_commits_on_success_and_rolls_back_on_error() {
         let (db, dir) = temp_db("tx");
-        let ins = |id: &str| {
-            db.execute(
-                "INSERT INTO projects(id,name,status,created_at,updated_at) VALUES (?1,?1,'open','t','t')",
-                &[id.into()],
-            )
-        };
+        db.exec("CREATE TABLE t(id TEXT PRIMARY KEY);").unwrap();
+        let ins = |id: &str| db.execute("INSERT INTO t(id) VALUES (?1)", &[id.into()]);
         db.transaction(|_| ins("kept")).unwrap();
         let e = db.transaction(|_| ins("dropped").and_then(|_| Err::<usize, _>(Error::new("refused".into()))));
         assert_eq!(e.unwrap_err().msg(), "refused");
-        let ids: Vec<String> =
-            db.query("SELECT id FROM projects", &[]).unwrap().into_iter().map(|r| r[0].s()).collect();
+        let ids: Vec<String> = db.query("SELECT id FROM t", &[]).unwrap().into_iter().map(|r| r[0].s()).collect();
         assert_eq!(ids, vec!["kept".to_string()]);
         // The connection is usable again: no transaction was left open.
         db.transaction(|_| ins("again")).unwrap();
@@ -530,15 +526,14 @@ mod tests {
         // serve's next BEGIN failed until it restarted. A deferred foreign-key violation makes
         // COMMIT itself fail (SQLite keeps the transaction open when it does).
         let (db, dir) = temp_db("commitfail");
+        db.exec("CREATE TABLE parent(id TEXT PRIMARY KEY); CREATE TABLE child(parent_id TEXT NOT NULL REFERENCES parent(id));")
+            .unwrap();
         let e = db.transaction(|db| {
             db.exec("PRAGMA defer_foreign_keys = ON;")?;
-            db.execute(
-                "INSERT INTO project_log(project_id,at,level,message) VALUES ('no-such-project','t','INFO','m')",
-                &[],
-            )
+            db.execute("INSERT INTO child(parent_id) VALUES ('no-such-parent')", &[])
         });
         assert!(e.unwrap_err().msg().contains("FOREIGN KEY"), "the COMMIT failed");
-        assert!(db.query("SELECT id FROM project_log", &[]).unwrap().is_empty(), "rolled back");
+        assert!(db.query("SELECT parent_id FROM child", &[]).unwrap().is_empty(), "rolled back");
         db.transaction(|db| db.exec("SELECT 1;")).unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }

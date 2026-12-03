@@ -855,7 +855,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
         "job-new" => {
             let mag = db
                 .query_one(
-                    "SELECT m.id, m.folder, m.status, p.kind, p.name FROM mags m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id = ?1 OR m.folder = ?1",
+                    "SELECT m.id, m.folder, m.status, m.project_id FROM mags m WHERE m.id = ?1 OR m.folder = ?1",
                     &[r.mag.as_str().into()],
                 )?
                 .ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
@@ -864,8 +864,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
                 crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag[2].s());
             }
             // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
-            if mag[3].s() != "real" {
-                crate::bail!("mag {folder} is in the temp project {}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)", mag[4].s());
+            let project = crate::projects::store::by_id(db, &mag[3].s())?;
+            if project.as_ref().map(|p| p.kind) != Some(crate::projects::store::Kind::Real) {
+                let name = project.map(|p| p.name).unwrap_or_default();
+                crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
             }
             let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
             let p = profiles

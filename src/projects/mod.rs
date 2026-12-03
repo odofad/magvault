@@ -26,15 +26,18 @@
 use crate::cardinfo::{self, Requirements};
 use crate::catalog;
 use crate::config::Config;
-use crate::db::{Db, Value};
+use crate::db::Db;
 use crate::error::{Error, Result};
-use crate::ingest::Kind;
+use crate::log::Level;
+
+pub mod store;
 use crate::log::Log;
 use crate::textfile::{atomic_write, check_card_field, parse_config};
 use crate::time;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use store::{Kind, Project, ProjectStatus};
 
 pub const ACTIONS: &[&str] = &["create", "merge", "approve", "rename", "requirements", "close", "reopen"];
 
@@ -329,122 +332,14 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
     n
 }
 
-/// A project row.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Project {
-    pub id: String,
-    pub name: String,
-    pub kind: Kind,
-    pub open: bool,
-    pub requirements: Requirements,
-    pub notes: String,
-    pub created_at: String,
-    pub approved_at: String,
-    pub approved_by: String,
-    pub mags: i64,
-}
-
-impl Project {
-    pub fn label(&self) -> String {
-        format!("{}{}", self.name, self.kind.suffix())
-    }
-}
-
-/// Every project, open real first, then temps, then closed; by name.
-pub fn list(db: &Db) -> Result<Vec<Project>> {
-    let rows = db.query(
-        "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at, p.approved_by,
-                (SELECT COUNT(*) FROM mags m WHERE m.project_id = p.id)
-         FROM projects p ORDER BY p.status <> 'open', p.kind <> 'real', p.name, p.created_at",
-        &[],
-    )?;
-    Ok(rows
-        .into_iter()
-        .map(|r| Project {
-            id: r[0].s(),
-            name: r[1].s(),
-            kind: Kind::parse(&r[2].s()).unwrap_or(Kind::Temp),
-            open: r[3].s() == "open",
-            requirements: Requirements::parse(&r[4].s()),
-            notes: r[5].s(),
-            created_at: r[6].s(),
-            approved_at: r[7].s(),
-            approved_by: r[8].s(),
-            mags: r[9].int().unwrap_or(0),
-        })
-        .collect())
-}
-
-pub fn get(db: &Db, id: &str) -> Result<Project> {
-    list(db)?.into_iter().find(|p| p.id == id).ok_or_else(|| Error::new(format!("project {id} not found")))
-}
-
-/// A project by UUID or exact name (one match).
-pub fn find(db: &Db, key: &str) -> Result<Project> {
-    let all = list(db)?;
-    if let Some(p) = all.iter().find(|p| p.id == key) {
-        return Ok(p.clone());
-    }
-    let named: Vec<&Project> = all.iter().filter(|p| p.name == key).collect();
-    match named.as_slice() {
-        [one] => Ok((*one).clone()),
-        [] => Err(Error::new(format!("no project {key:?}"))),
-        many => {
-            // An open one is what is meant when only one of them is open.
-            let open: Vec<&&Project> = many.iter().filter(|p| p.open).collect();
-            match open.as_slice() {
-                [one] => Ok((**one).clone()),
-                _ => Err(Error::new(format!(
-                    "{} projects are named {key:?}; use the UUID ({})",
-                    many.len(),
-                    many.iter().map(|p| format!("{} {}", p.id, p.label())).collect::<Vec<_>>().join(", ")
-                ))),
-            }
-        }
-    }
-}
-
-/// The last `n` project log lines (newest last).
-pub fn log_lines(db: &Db, id: &str, n: usize) -> Result<Vec<(String, String, String)>> {
-    let mut rows: Vec<(String, String, String)> = db
-        .query(
-            "SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2",
-            &[id.into(), (n as i64).into()],
-        )?
-        .into_iter()
-        .map(|r| (r[0].s(), r[1].s(), r[2].s()))
-        .collect();
-    rows.reverse();
-    Ok(rows)
-}
-
-/// The real project a merged temp went into (from its `project_log` merge line).
-pub fn merged_into(db: &Db, temp: &str) -> Result<Option<String>> {
-    let row = db.query_one(
-        "SELECT message FROM project_log WHERE project_id = ?1 AND message LIKE 'Merged into %' ORDER BY id DESC LIMIT 1",
-        &[temp.into()],
-    )?;
-    Ok(row.and_then(|r| {
-        // "Merged into <name> [<uuid>] by <account>: …": the UUID ends at the last "] by "
-        // (a name may hold brackets; an account name does not hold "] by ").
-        let m = r[0].s();
-        let end = m.rfind("] by ")?;
-        let id = m.get(end.checked_sub(36)?..end)?.to_string();
-        crate::util::uuid_ok(&id).then_some(id)
-    }))
-}
-
-fn add_log(db: &Db, project: &str, level: &str, msg: &str, now: &str) -> Result<()> {
-    db.execute(
-        "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, NULL, ?2, ?3, ?4)",
-        &[project.into(), now.into(), level.into(), msg.into()],
-    )?;
-    Ok(())
+/// An INFO line in a project's log (the Project manager's actions).
+fn info_log(db: &Db, project: &str, msg: &str, now: &str) -> Result<()> {
+    store::add_log(db, project, None, Level::Info, msg, now)
 }
 
 /// Refuse a real-project name that an open real project already uses (any letter case).
 fn real_name_free(db: &Db, name: &str, except: &str) -> Result<()> {
-    if let Some(p) = list(db)?
+    if let Some(p) = store::list(db)?
         .into_iter()
         .find(|p| p.open && p.kind == Kind::Real && p.id != except && p.name.to_lowercase() == name.to_lowercase())
     {
@@ -474,7 +369,7 @@ fn need_fps(r: &Option<Requirements>) -> Result<Requirements> {
 }
 
 fn open_project(db: &Db, id: &str) -> Result<Project> {
-    let p = get(db, id)?;
+    let p = store::get(db, id)?;
     if !p.open {
         crate::bail!("{} is closed", p.label());
     }
@@ -544,10 +439,7 @@ fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now:
         let check = target.requirements.check(&cardinfo::summarize_stored(&clips));
         if !check.ok() {
             let msg = format!("{} Mag {folder}: {}", cardinfo::WARNING, check.line());
-            db.execute(
-                "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, ?2, ?3, 'WARN', ?4)",
-                &[target.id.as_str().into(), id.as_str().into(), now.into(), msg.as_str().into()],
-            )?;
+            store::add_log(db, &target.id, Some(id), Level::Warn, &msg, now)?;
             log.warn("project", &format!("project {}: {msg}", target.name));
             warned += 1;
         }
@@ -586,9 +478,6 @@ type Applied = (String, String, Vec<(String, String)>);
 
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
-    let seq = || -> Result<i64> {
-        Ok(db.query_one("SELECT COALESCE(MAX(seq), 0) + 1 FROM projects", &[])?.and_then(|r| r[0].int()).unwrap_or(1))
-    };
     if crate::encoder::ACTIONS.contains(&r.action.as_str()) {
         return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
     }
@@ -598,20 +487,20 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             let req = need_fps(&r.requirements)?;
             real_name_free(db, &name, "")?;
             let id = crate::util::uuid_v4()?;
-            db.execute(
-                "INSERT INTO projects(id, name, notes, status, kind, created_at, updated_at, seq, requirements, approved_at, approved_by)
-                 VALUES (?1, ?2, ?3, 'open', 'real', ?4, ?4, ?5, ?6, ?4, ?7)",
-                &[
-                    id.as_str().into(),
-                    name.as_str().into(),
-                    Value::from(Some(r.notes.trim()).filter(|n| !n.is_empty())),
-                    now.into(),
-                    seq()?.into(),
-                    req.render().into(),
-                    by.into(),
-                ],
+            store::create(
+                db,
+                &store::NewProject {
+                    id: &id,
+                    name: &name,
+                    kind: Kind::Real,
+                    notes: r.notes.trim(),
+                    requirements: &req,
+                    seq: store::next_seq(db)?,
+                    now,
+                    approved_by: Some(by),
+                },
             )?;
-            add_log(db, &id, "INFO", &format!("Real project created by {by} (requires {})", req.display()), now)?;
+            info_log(db, &id, &format!("Real project created by {by} (requires {})", req.display()), now)?;
             Ok((format!("real project {name} created (requires {})", req.display()), id, Vec::new()))
         }
         "merge" => {
@@ -633,22 +522,12 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             )?;
             let jobs = queue_jobs(cfg, db, &mags, by, now)?;
             let warned = recheck(db, log, &target, &mags, now)?;
-            db.execute(
-                "UPDATE projects SET status = 'closed', approved_at = ?2, approved_by = ?3, updated_at = ?2 WHERE id = ?1",
-                &[t.id.as_str().into(), now.into(), by.into()],
-            )?;
+            store::close_merged(db, &t.id, now, by)?;
             let n = mags.len();
-            add_log(
-                db,
-                &t.id,
-                "INFO",
-                &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id),
-                now,
-            )?;
-            add_log(
+            info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
+            info_log(
                 db,
                 &target.id,
-                "INFO",
                 &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id),
                 now,
             )?;
@@ -676,17 +555,13 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             }
             let name = if r.name.trim().is_empty() { t.name.clone() } else { check_name(&r.name)? };
             real_name_free(db, &name, &t.id)?;
-            db.execute(
-                "UPDATE projects SET kind = 'real', name = ?2, approved_at = ?3, approved_by = ?4, updated_at = ?3 WHERE id = ?1",
-                &[t.id.as_str().into(), name.as_str().into(), now.into(), by.into()],
-            )?;
+            store::approve(db, &t.id, &name, now, by)?;
             let mags = mags_of(db, &t.id)?;
             let jobs = queue_jobs(cfg, db, &mags, by, now)?;
             let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
-            add_log(
+            info_log(
                 db,
                 &t.id,
-                "INFO",
                 &format!(
                     "Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
                     mags.len()
@@ -710,11 +585,8 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                 crate::bail!("{} already has that name", p.label());
             }
             real_name_free(db, &name, &p.id)?;
-            db.execute(
-                "UPDATE projects SET name = ?2, updated_at = ?3 WHERE id = ?1",
-                &[p.id.as_str().into(), name.as_str().into(), now.into()],
-            )?;
-            add_log(db, &p.id, "INFO", &format!("Renamed from {} to {name} by {by}", p.name), now)?;
+            store::rename(db, &p.id, &name, now)?;
+            info_log(db, &p.id, &format!("Renamed from {} to {name} by {by}", p.name), now)?;
             let mags = mags_of(db, &p.id)?;
             Ok((format!("{} renamed to {name}{}", p.label(), p.kind.suffix()), p.id, mags))
         }
@@ -724,14 +596,8 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             if req == p.requirements {
                 crate::bail!("{} already requires {}", p.label(), req.display());
             }
-            db.execute(
-                "UPDATE projects SET requirements = ?2, updated_at = ?3 WHERE id = ?1",
-                &[p.id.as_str().into(), req.render().into(), now.into()],
-            )?;
-            add_log(
-                db,
-                &p.id,
-                "INFO",
+            store::set_requirements(db, &p.id, &req, now)?;
+            info_log(db, &p.id,
                 &format!("Requirements changed from {} to {} by {by}; later ingests are checked against them, old mags are not rewritten", p.requirements.display(), req.display()),
                 now,
             )?;
@@ -746,29 +612,23 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
                     p.mags
                 );
             }
-            db.execute(
-                "UPDATE projects SET status = 'closed', updated_at = ?2 WHERE id = ?1",
-                &[p.id.as_str().into(), now.into()],
-            )?;
-            add_log(db, &p.id, "INFO", &format!("Closed by {by}"), now)?;
+            store::set_status(db, &p.id, ProjectStatus::Closed, now)?;
+            info_log(db, &p.id, &format!("Closed by {by}"), now)?;
             Ok((format!("{} closed (hidden from ingest)", p.label()), p.id, Vec::new()))
         }
         "reopen" => {
-            let p = get(db, &r.project)?;
+            let p = store::get(db, &r.project)?;
             if p.open {
                 crate::bail!("{} is already open", p.label());
             }
-            if let Some(into) = merged_into(db, &p.id)? {
+            if let Some(into) = store::merged_into(db, &p.id)? {
                 crate::bail!("{} was merged into {into}; a merged temp is not reopened", p.label());
             }
             if p.kind == Kind::Real {
                 real_name_free(db, &p.name, &p.id)?;
             }
-            db.execute(
-                "UPDATE projects SET status = 'open', updated_at = ?2 WHERE id = ?1",
-                &[p.id.as_str().into(), now.into()],
-            )?;
-            add_log(db, &p.id, "INFO", &format!("Reopened by {by}"), now)?;
+            store::set_status(db, &p.id, ProjectStatus::Open, now)?;
+            info_log(db, &p.id, &format!("Reopened by {by}"), now)?;
             Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
         }
         a => Err(Error::new(format!("unknown action {a:?}"))),
@@ -903,27 +763,20 @@ pub fn gate_jobcard(
 /// Mag → project, for clients (gate `assignments`; PLAN.md "Assignment pull-back"):
 /// `mag_uuid | project_uuid | project_name | kind` for every mag.
 pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
-    let rows = db.query(
-        "SELECT m.id, p.id, p.name, p.kind FROM mags m JOIN projects p ON p.id = m.project_id ORDER BY m.folder",
-        &[],
-    )?;
-    let text: String =
-        rows.iter().map(|r| format!("{} | {} | {} | {}\n", r[0].s(), r[1].s(), r[2].s(), r[3].s())).collect();
+    let projects: std::collections::BTreeMap<String, Project> =
+        store::list(db)?.into_iter().map(|p| (p.id.clone(), p)).collect();
+    let rows = db.query("SELECT m.id, m.project_id FROM mags m ORDER BY m.folder", &[])?;
+    let mut text = String::new();
+    for r in &rows {
+        let p = projects.get(&r[1].s()).ok_or_else(|| Error::new(format!("mag {} has no project", r[0].s())))?;
+        text.push_str(&format!("{} | {} | {} | {}\n", r[0].s(), p.id, p.name, p.kind));
+    }
     let path = results.join("assignments.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         atomic_write(&path, text.as_bytes())?;
         let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640));
     }
     Ok(())
-}
-
-crate::text_enum! {
-    /// `projects.status`. The kind (temp / real) is [`crate::ingest::Kind`] (it moves here
-    /// in wave 3 of the compliance rework).
-    pub enum ProjectStatus {
-        Open = "open",
-        Closed = "closed",
-    }
 }
 
 crate::text_enum! {
@@ -1001,15 +854,25 @@ mod tests {
         let db = Db::open(&path).unwrap();
         crate::db::ensure_schema(&db).unwrap();
         let (t, r) = ("cce28b9f-0000-4000-8000-0000000000d1", "cce28b9f-0000-4000-8000-0000000000d2");
-        for (id, kind) in [(t, "temp"), (r, "real")] {
-            db.execute("INSERT INTO projects(id, name, status, kind, created_at, updated_at) VALUES (?1, 'x', 'open', ?2, 't', 't')", &[id.into(), kind.into()]).unwrap();
+        for (id, kind) in [(t, Kind::Temp), (r, Kind::Real)] {
+            let req = Requirements::default();
+            let p = store::NewProject {
+                id,
+                name: "x",
+                kind,
+                notes: "",
+                requirements: &req,
+                seq: 1,
+                now: "t",
+                approved_by: None,
+            };
+            store::create(&db, &p).unwrap();
         }
-        assert_eq!(merged_into(&db, t).unwrap(), None);
-        add_log(&db, t, "INFO", "Temp project created with mag x (by a@b)", "2026-12-02T10:00:00Z").unwrap();
-        assert_eq!(merged_into(&db, t).unwrap(), None);
-        add_log(&db, t, "INFO", &format!("Merged into Night [B] [{r}] by wium: 2 mag(s)"), "2026-12-02T12:00:00Z")
-            .unwrap();
-        assert_eq!(merged_into(&db, t).unwrap().as_deref(), Some(r), "a name with brackets");
+        assert_eq!(store::merged_into(&db, t).unwrap(), None);
+        info_log(&db, t, "Temp project created with mag x (by a@b)", "2026-12-02T10:00:00Z").unwrap();
+        assert_eq!(store::merged_into(&db, t).unwrap(), None);
+        info_log(&db, t, &format!("Merged into Night [B] [{r}] by wium: 2 mag(s)"), "2026-12-02T12:00:00Z").unwrap();
+        assert_eq!(store::merged_into(&db, t).unwrap().as_deref(), Some(r), "a name with brackets");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
     }

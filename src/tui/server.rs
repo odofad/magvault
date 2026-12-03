@@ -15,7 +15,8 @@ use crate::db::Db;
 use crate::encoder::queue::{JobStatus, JobType};
 use crate::error::Result;
 use crate::ingest::Kind;
-use crate::projects::{self, Outcome, Project, Request};
+use crate::projects::store::{LogLine, Project};
+use crate::projects::{self, Outcome, Request};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -62,7 +63,7 @@ pub struct Data {
     pub mags: Vec<(String, String, String, i64)>,
     pub projects: Vec<Project>,
     /// Last lines of each project's log (id → lines), for the details pane.
-    pub logs: std::collections::BTreeMap<String, Vec<(String, String, String)>>,
+    pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
     pub counts: Counts,
     pub serve: String,
     pub error: Option<String>,
@@ -724,20 +725,25 @@ pub fn gather(cfg: &Config) -> Data {
     let mut d = Data { serve: crate::gate::serve_state(&projects::results_dir(cfg)), ..Default::default() };
     let r = (|| -> Result<()> {
         let db = Db::open_readonly(&cfg.paths.db_file())?;
-        d.projects = projects::list(&db)?;
+        d.projects = projects::store::list(&db)?;
         for p in &d.projects {
-            d.logs.insert(p.id.clone(), projects::log_lines(&db, &p.id, 8)?);
+            d.logs.insert(p.id.clone(), projects::store::log_lines(&db, &p.id, 8)?);
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
         d.paused = crate::encoder::paused(&db);
+        // Online mags with clips, of real projects (the ad-hoc job's first step).
+        let real: std::collections::BTreeMap<&str, &Project> =
+            d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
         d.mags = db
             .query(
-                "SELECT m.id, m.folder, p.name, p.kind, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) n
-                 FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.status = 'online' AND p.kind = 'real' AND n > 0 ORDER BY m.folder DESC",
+                "SELECT m.id, m.folder, m.project_id, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) n
+                 FROM mags m WHERE m.status = 'online' AND n > 0 ORDER BY m.folder DESC",
                 &[],
             )?
             .into_iter()
-            .map(|r| (r[0].s(), r[1].s(), format!("{}{}", r[2].s(), Kind::parse(&r[3].s()).unwrap_or(Kind::Temp).suffix()), r[4].int().unwrap_or(0)))
+            .filter_map(|r| {
+                real.get(r[2].s().as_str()).map(|p| (r[0].s(), r[1].s(), p.label(), r[3].int().unwrap_or(0)))
+            })
             .collect();
         d.counts = Counts {
             open_real: d.projects.iter().filter(|p| p.open && p.kind == Kind::Real).count(),
@@ -1094,8 +1100,8 @@ fn project_screen(f: &mut Frame, area: Rect, app: &App) {
         d.push(Line::styled("  Project log (latest)", Style::default().add_modifier(Modifier::BOLD)));
         match app.data.logs.get(&p.id) {
             Some(lines) if !lines.is_empty() => {
-                for (at, level, msg) in lines {
-                    let st = if level == "WARN" { warn() } else { Style::default() };
+                for LogLine { at, level, message: msg } in lines {
+                    let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
                     d.push(Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st));
                 }
             }

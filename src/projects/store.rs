@@ -1,0 +1,501 @@
+//! The `projects` and `project_log` tables. Only this module reads or writes them (rulebook
+//! §15); kinds and states are the enums below, bound as parameters (§14). The Project
+//! manager (serve), ingest, serve's commits and exports, the catalog, the encoder, the CLI
+//! and the TUI go through these functions.
+//!
+//! A project's mag count is read here with a subquery on `mags`; it moves to the mags owner's
+//! API in wave 3, step 4.
+
+use crate::cardinfo::Requirements;
+use crate::db::{Db, FromRow, NamedRow, Value};
+use crate::error::{Error, Result};
+use crate::log::Level;
+
+crate::text_enum! {
+    /// `projects.kind` (PLAN.md "Phase 2 schema"): a temp project comes from ingest `n` (or a
+    /// client's upload) and is never encoded; a real project is created in the Project
+    /// manager.
+    pub enum Kind {
+        Temp = "temp",
+        Real = "real",
+    }
+}
+
+impl Kind {
+    /// `temp` / `real` from a card or a server list (an older server or card may hold
+    /// anything else: `None`, and the caller decides).
+    pub fn parse(s: &str) -> Option<Kind> {
+        s.trim().parse().ok()
+    }
+
+    /// The name suffix shown everywhere a project is listed (PLAN.md: temp shows `(T)`).
+    pub fn suffix(self) -> &'static str {
+        match self {
+            Kind::Temp => " (T)",
+            Kind::Real => "",
+        }
+    }
+}
+
+crate::text_enum! {
+    /// `projects.status`.
+    pub enum ProjectStatus {
+        Open = "open",
+        Closed = "closed",
+    }
+}
+
+fn s(v: impl std::fmt::Display) -> Value {
+    v.to_string().into()
+}
+
+/// A project row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+    pub open: bool,
+    pub requirements: Requirements,
+    pub notes: String,
+    pub created_at: String,
+    pub approved_at: String,
+    pub approved_by: String,
+    pub mags: i64,
+}
+
+impl Project {
+    pub fn label(&self) -> String {
+        format!("{}{}", self.name, self.kind.suffix())
+    }
+
+    pub fn status(&self) -> ProjectStatus {
+        if self.open {
+            ProjectStatus::Open
+        } else {
+            ProjectStatus::Closed
+        }
+    }
+}
+
+impl FromRow for Project {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        let text = |c: &str| r.opt_text(c).map(Option::unwrap_or_default);
+        Ok(Project {
+            id: r.text("id")?,
+            name: text("name")?,
+            kind: Kind::parse(&text("kind")?).unwrap_or(Kind::Temp),
+            open: text("status")? == ProjectStatus::Open.as_str(),
+            requirements: Requirements::parse(&text("requirements")?),
+            notes: text("notes")?,
+            created_at: text("created_at")?,
+            approved_at: text("approved_at")?,
+            approved_by: text("approved_by")?,
+            mags: r.opt_int("mags")?.unwrap_or(0),
+        })
+    }
+}
+
+const SELECT_PROJECT: &str =
+    "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at,
+        p.approved_by, (SELECT COUNT(*) FROM mags m WHERE m.project_id = p.id) AS mags
+   FROM projects p";
+
+/// Every project, open real first, then temps, then closed; by name.
+///
+/// # Errors
+/// A database error.
+pub fn list(db: &Db) -> Result<Vec<Project>> {
+    db.query_as(
+        &format!("{SELECT_PROJECT} ORDER BY p.status <> ?1, p.kind <> ?2, p.name, p.created_at"),
+        &[s(ProjectStatus::Open), s(Kind::Real)],
+    )
+}
+
+/// # Errors
+/// A database error.
+pub fn by_id(db: &Db, id: &str) -> Result<Option<Project>> {
+    db.query_one_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1"), &[id.into()])
+}
+
+/// The projects with this exact name, oldest first.
+///
+/// # Errors
+/// A database error.
+pub fn by_name(db: &Db, name: &str) -> Result<Vec<Project>> {
+    db.query_as(&format!("{SELECT_PROJECT} WHERE p.name = ?1 ORDER BY p.created_at"), &[name.into()])
+}
+
+/// The projects whose UUID or name is `key` (`project-log`).
+///
+/// # Errors
+/// A database error.
+pub fn by_id_or_name(db: &Db, key: &str) -> Result<Vec<Project>> {
+    db.query_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1 OR p.name = ?1"), &[key.into()])
+}
+
+/// # Errors
+/// No such project, or a database error.
+pub fn get(db: &Db, id: &str) -> Result<Project> {
+    list(db)?.into_iter().find(|p| p.id == id).ok_or_else(|| Error::new(format!("project {id} not found")))
+}
+
+/// A project by UUID or exact name (one match).
+///
+/// # Errors
+/// No match, several matches, or a database error.
+pub fn find(db: &Db, key: &str) -> Result<Project> {
+    let all = list(db)?;
+    if let Some(p) = all.iter().find(|p| p.id == key) {
+        return Ok(p.clone());
+    }
+    let named: Vec<&Project> = all.iter().filter(|p| p.name == key).collect();
+    match named.as_slice() {
+        [one] => Ok((*one).clone()),
+        [] => Err(Error::new(format!("no project {key:?}"))),
+        many => {
+            // An open one is what is meant when only one of them is open.
+            let open: Vec<&&Project> = many.iter().filter(|p| p.open).collect();
+            match open.as_slice() {
+                [one] => Ok((**one).clone()),
+                _ => Err(Error::new(format!(
+                    "{} projects are named {key:?}; use the UUID ({})",
+                    many.len(),
+                    many.iter().map(|p| format!("{} {}", p.id, p.label())).collect::<Vec<_>>().join(", ")
+                ))),
+            }
+        }
+    }
+}
+
+/// An open project for clients' lists (`projects.txt`, `requirements.txt`).
+#[derive(Debug, Clone)]
+pub struct OpenProject {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub requirements: String,
+}
+
+impl FromRow for OpenProject {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        let text = |c: &str| r.opt_text(c).map(Option::unwrap_or_default);
+        Ok(OpenProject {
+            id: r.text("id")?,
+            name: text("name")?,
+            kind: text("kind")?,
+            requirements: text("requirements")?,
+        })
+    }
+}
+
+/// Open projects by name, then age (`projects.txt`).
+///
+/// # Errors
+/// A database error.
+pub fn open_by_name(db: &Db) -> Result<Vec<OpenProject>> {
+    db.query_as(
+        "SELECT id, name, kind, requirements FROM projects WHERE status = ?1 ORDER BY name, created_at",
+        &[s(ProjectStatus::Open)],
+    )
+}
+
+/// Open projects that set requirements, by UUID (`requirements.txt`).
+///
+/// # Errors
+/// A database error.
+pub fn open_with_requirements(db: &Db) -> Result<Vec<OpenProject>> {
+    db.query_as(
+        "SELECT id, name, kind, requirements FROM projects
+          WHERE status = ?1 AND requirements IS NOT NULL AND requirements != '' ORDER BY id",
+        &[s(ProjectStatus::Open)],
+    )
+}
+
+/// The next project sequence number.
+///
+/// # Errors
+/// A database error.
+pub fn next_seq(db: &Db) -> Result<i64> {
+    struct Seq {
+        n: i64,
+    }
+    impl FromRow for Seq {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Seq { n: r.int("n")? })
+        }
+    }
+    let seq: Option<Seq> = db.query_one_as("SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM projects", &[])?;
+    Ok(seq.map_or(1, |s| s.n))
+}
+
+/// A project to create: a real one (the Project manager, `approved` by its creator) or a
+/// temp one (ingest, a client's upload).
+pub struct NewProject<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub kind: Kind,
+    pub notes: &'a str,
+    pub requirements: &'a Requirements,
+    pub seq: i64,
+    pub now: &'a str,
+    /// `approved_at` / `approved_by` (now, by): a real project created in the Project manager.
+    pub approved_by: Option<&'a str>,
+}
+
+/// Create an open project. Empty notes and requirements are stored as NULL (notes as given:
+/// the Project manager trims them, ingest keeps a client's notes as they came).
+///
+/// # Errors
+/// A database error.
+pub fn create(db: &Db, p: &NewProject) -> Result<()> {
+    let req = p.requirements.render();
+    let opt = |v: &str| Value::from(Some(v).filter(|v| !v.is_empty()));
+    db.execute(
+        "INSERT INTO projects(id, name, notes, status, kind, created_at, updated_at, seq, requirements, approved_at, approved_by)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8, ?9, ?10)",
+        &[
+            p.id.into(),
+            p.name.into(),
+            opt(p.notes),
+            s(ProjectStatus::Open),
+            s(p.kind),
+            p.now.into(),
+            p.seq.into(),
+            opt(&req),
+            Value::from(p.approved_by.map(|_| p.now)),
+            Value::from(p.approved_by),
+        ],
+    )
+    .map(drop)
+}
+
+/// A merged temp: closed, with who merged it and when.
+///
+/// # Errors
+/// A database error.
+pub fn close_merged(db: &Db, id: &str, now: &str, by: &str) -> Result<()> {
+    db.execute(
+        "UPDATE projects SET status = ?4, approved_at = ?2, approved_by = ?3, updated_at = ?2 WHERE id = ?1",
+        &[id.into(), now.into(), by.into(), s(ProjectStatus::Closed)],
+    )
+    .map(drop)
+}
+
+/// A temp approved as a real project (under `name`).
+///
+/// # Errors
+/// A database error.
+pub fn approve(db: &Db, id: &str, name: &str, now: &str, by: &str) -> Result<()> {
+    db.execute(
+        "UPDATE projects SET kind = ?5, name = ?2, approved_at = ?3, approved_by = ?4, updated_at = ?3 WHERE id = ?1",
+        &[id.into(), name.into(), now.into(), by.into(), s(Kind::Real)],
+    )
+    .map(drop)
+}
+
+/// # Errors
+/// A database error.
+pub fn rename(db: &Db, id: &str, name: &str, now: &str) -> Result<()> {
+    db.execute("UPDATE projects SET name = ?2, updated_at = ?3 WHERE id = ?1", &[id.into(), name.into(), now.into()])
+        .map(drop)
+}
+
+/// # Errors
+/// A database error.
+pub fn set_requirements(db: &Db, id: &str, req: &Requirements, now: &str) -> Result<()> {
+    db.execute(
+        "UPDATE projects SET requirements = ?2, updated_at = ?3 WHERE id = ?1",
+        &[id.into(), req.render().into(), now.into()],
+    )
+    .map(drop)
+}
+
+/// Close or reopen.
+///
+/// # Errors
+/// A database error.
+pub fn set_status(db: &Db, id: &str, status: ProjectStatus, now: &str) -> Result<()> {
+    db.execute("UPDATE projects SET status = ?2, updated_at = ?3 WHERE id = ?1", &[id.into(), s(status), now.into()])
+        .map(drop)
+}
+
+// ---- project_log ------------------------------------------------------------------------------
+
+/// One project log line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogLine {
+    pub at: String,
+    pub level: String,
+    pub message: String,
+}
+
+impl FromRow for LogLine {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(LogLine { at: r.text("at")?, level: r.text("level")?, message: r.text("message")? })
+    }
+}
+
+/// Add a line to a project's log (`mag`: the mag it is about, if any).
+///
+/// # Errors
+/// A database error.
+pub fn add_log(db: &Db, project: &str, mag: Option<&str>, level: Level, msg: &str, now: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, ?2, ?3, ?4, ?5)",
+        &[project.into(), Value::from(mag), now.into(), level.as_str().into(), msg.into()],
+    )
+    .map(drop)
+}
+
+/// The last `n` log lines (newest last).
+///
+/// # Errors
+/// A database error.
+pub fn log_lines(db: &Db, id: &str, n: usize) -> Result<Vec<LogLine>> {
+    let mut rows: Vec<LogLine> = db.query_as(
+        "SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2",
+        &[id.into(), (n as i64).into()],
+    )?;
+    rows.reverse();
+    Ok(rows)
+}
+
+/// Every log line, oldest first (`project-log`).
+///
+/// # Errors
+/// A database error.
+pub fn all_log_lines(db: &Db, id: &str) -> Result<Vec<LogLine>> {
+    db.query_as("SELECT at, level, message FROM project_log WHERE project_id = ?1 ORDER BY id", &[id.into()])
+}
+
+/// How many WARN lines a project's log holds.
+///
+/// # Errors
+/// A database error.
+pub fn warning_count(db: &Db, id: &str) -> Result<i64> {
+    struct Count {
+        n: i64,
+    }
+    impl FromRow for Count {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Count { n: r.int("n")? })
+        }
+    }
+    let c: Option<Count> = db.query_one_as(
+        "SELECT COUNT(*) AS n FROM project_log WHERE project_id = ?1 AND level = ?2",
+        &[id.into(), Level::Warn.as_str().into()],
+    )?;
+    Ok(c.map_or(0, |c| c.n))
+}
+
+/// The real project a merged temp went into (from its `project_log` merge line).
+///
+/// # Errors
+/// A database error.
+pub fn merged_into(db: &Db, temp: &str) -> Result<Option<String>> {
+    struct Message {
+        text: String,
+    }
+    impl FromRow for Message {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Message { text: r.text("message")? })
+        }
+    }
+    let row: Option<Message> = db.query_one_as(
+        "SELECT message FROM project_log WHERE project_id = ?1 AND message LIKE 'Merged into %' ORDER BY id DESC LIMIT 1",
+        &[temp.into()],
+    )?;
+    Ok(row.and_then(|r| {
+        // "Merged into <name> [<uuid>] by <account>: …": the UUID ends at the last "] by "
+        // (a name may hold brackets; an account name does not hold "] by ").
+        let m = r.text;
+        let end = m.rfind("] by ")?;
+        let id = m.get(end.checked_sub(36)?..end)?.to_string();
+        crate::util::uuid_ok(&id).then_some(id)
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn db(name: &str) -> (Db, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("magvault-store-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("t.sqlite")).unwrap();
+        crate::db::ensure_schema(&db).unwrap();
+        (db, dir)
+    }
+
+    fn add(db: &Db, id: &str, name: &str, kind: Kind, req: &str, by: Option<&str>) {
+        let req = Requirements::parse(req);
+        let p = NewProject {
+            id,
+            name,
+            kind,
+            notes: "",
+            requirements: &req,
+            seq: next_seq(db).unwrap(),
+            now: "2026-12-03T10:00:00Z",
+            approved_by: by,
+        };
+        create(db, &p).unwrap();
+    }
+
+    #[test]
+    fn projects_are_created_listed_found_and_changed() {
+        let (db, dir) = db("life");
+        add(&db, "t1", "Night", Kind::Temp, "", None);
+        add(&db, "r1", "ACME", Kind::Real, "fps=25", Some("magvault-producer"));
+        add(&db, "r2", "Zulu", Kind::Real, "fps=24 res=HD", Some("magvault-producer"));
+        assert_eq!(next_seq(&db).unwrap(), 4);
+        let order: Vec<String> = list(&db).unwrap().into_iter().map(|p| p.label()).collect();
+        assert_eq!(order, ["ACME", "Zulu", "Night (T)"], "open real first, then temps; by name");
+        let acme = find(&db, "ACME").unwrap();
+        assert_eq!((acme.kind, acme.open, acme.approved_by.as_str()), (Kind::Real, true, "magvault-producer"));
+        assert_eq!(acme.requirements, Requirements::parse("fps=25"));
+        let night = by_id(&db, "t1").unwrap().unwrap();
+        assert_eq!((night.approved_at.as_str(), night.requirements), ("", Requirements::default()), "NULLs read empty");
+        approve(&db, "t1", "Night Shoot", "t2", "magvault-producer").unwrap();
+        assert_eq!(get(&db, "t1").unwrap().label(), "Night Shoot");
+        rename(&db, "r2", "Yankee", "t3").unwrap();
+        set_requirements(&db, "r2", &Requirements::parse("fps=50"), "t3").unwrap();
+        set_status(&db, "r2", ProjectStatus::Closed, "t4").unwrap();
+        let r2 = get(&db, "r2").unwrap();
+        assert_eq!((r2.name.as_str(), r2.open, r2.status()), ("Yankee", false, ProjectStatus::Closed));
+        assert_eq!(r2.requirements, Requirements::parse("fps=50"));
+        assert_eq!(by_name(&db, "ACME").unwrap().len(), 1);
+        assert_eq!(by_id_or_name(&db, "r2").unwrap().len(), 1);
+        let open: Vec<String> =
+            open_by_name(&db).unwrap().into_iter().map(|p| format!("{} {}", p.name, p.kind)).collect();
+        assert_eq!(open, ["ACME real", "Night Shoot real"]);
+        assert_eq!(open_with_requirements(&db).unwrap().len(), 1, "Night Shoot sets none");
+        close_merged(&db, "t1", "t5", "wium").unwrap();
+        assert!(!get(&db, "t1").unwrap().open);
+        assert!(find(&db, "nope").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_project_log_is_written_read_and_counted() {
+        let (db, dir) = db("log");
+        add(&db, "t1", "Night", Kind::Temp, "", None);
+        add(&db, "r1", "ACME", Kind::Real, "fps=25", Some("p"));
+        add_log(&db, "t1", None, Level::Info, "Temp project created with mag x (by a@b)", "t1").unwrap();
+        add_log(&db, "t1", Some("m1"), Level::Warn, "Camera footage does not meet project requirements.", "t2")
+            .unwrap();
+        assert_eq!(warning_count(&db, "t1").unwrap(), 1);
+        assert_eq!(merged_into(&db, "t1").unwrap(), None);
+        let target = "cce28b9f-0000-4000-8000-0000000000d2";
+        add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by wium: 1 mag(s)"), "t3").unwrap();
+        assert_eq!(merged_into(&db, "t1").unwrap().as_deref(), Some(target));
+        let last = log_lines(&db, "t1", 2).unwrap();
+        assert_eq!(last.iter().map(|l| l.at.as_str()).collect::<Vec<_>>(), ["t2", "t3"], "the newest, oldest first");
+        assert_eq!(last[0].level, "WARN");
+        assert_eq!(all_log_lines(&db, "t1").unwrap().len(), 3);
+        assert!(all_log_lines(&db, "r1").unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

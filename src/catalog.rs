@@ -87,12 +87,15 @@ pub fn find_mag_id(db: &Db, key: &str) -> Result<Option<String>> {
 
 pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(m) = db.query_one(
-        "SELECT m.id, m.folder, p.id, p.name, p.status, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
-                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, p.kind
-           FROM mags m JOIN projects p ON p.id = m.project_id WHERE m.id = ?1",
+        "SELECT m.id, m.folder, m.project_id, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
+                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status
+           FROM mags m WHERE m.id = ?1",
         &[mag_id.into()],
     )?
     else {
+        return Ok(None);
+    };
+    let Some(project) = crate::projects::store::by_id(db, &m[2].s())? else {
         return Ok(None);
     };
     let manifest = db
@@ -106,21 +109,21 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     Ok(Some(MagRecord {
         mag_uuid: m[0].s(),
         folder: m[1].s(),
-        project_uuid: m[2].s(),
-        project_name: m[3].s(),
-        project_status: m[4].s(),
-        project_kind: m[16].s(),
-        shoot_date: m[5].s(),
-        camera_profile_id: m[6].text().map(str::to_string).filter(|s| !s.is_empty()),
-        file_format: m[7].s(),
-        gamma: m[8].s(),
-        gamut: m[9].s(),
-        source_label: m[10].s(),
-        ingested_by: m[11].s(),
-        ingested_at: m[12].s(),
-        updated_at: m[13].s(),
-        notes: m[14].s(),
-        status: m[15].s(),
+        project_status: project.status().as_str().to_string(),
+        project_kind: project.kind.as_str().to_string(),
+        project_uuid: project.id,
+        project_name: project.name,
+        shoot_date: m[3].s(),
+        camera_profile_id: m[4].text().map(str::to_string).filter(|s| !s.is_empty()),
+        file_format: m[5].s(),
+        gamma: m[6].s(),
+        gamut: m[7].s(),
+        source_label: m[8].s(),
+        ingested_by: m[9].s(),
+        ingested_at: m[10].s(),
+        updated_at: m[11].s(),
+        notes: m[12].s(),
+        status: m[13].s(),
         manifest,
         logging: load_logging(db, mag_id)?,
     }))

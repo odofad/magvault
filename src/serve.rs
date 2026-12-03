@@ -267,18 +267,15 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
 /// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md
 /// "Producer key": the list includes open temps, marked as temp).
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
-    let rows = db.query("SELECT id, name, kind FROM projects WHERE status = 'open' ORDER BY name, created_at", &[])?;
-    let text: String = rows.iter().map(|r| format!("{} | {} | {}\n", r[0].s(), r[1].s(), r[2].s())).collect();
+    let rows = crate::projects::store::open_by_name(db)?;
+    let text: String = rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)).collect();
     let path = results.join("projects.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         write_readable(&path, &text)?;
     }
     // Requirements of open projects: `uuid | fps=25 res=HD` (only projects that set some).
-    let rows = db.query(
-        "SELECT id, requirements FROM projects WHERE status = 'open' AND requirements IS NOT NULL AND requirements != '' ORDER BY id",
-        &[],
-    )?;
-    let text: String = rows.iter().map(|r| format!("{} | {}\n", r[0].s(), r[1].s())).collect();
+    let rows = crate::projects::store::open_with_requirements(db)?;
+    let text: String = rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)).collect();
     let path = results.join("requirements.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         write_readable(&path, &text)?;
@@ -467,28 +464,25 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
 /// (no auto-merge): two clients may each upload a temp with the same name, and the
 /// producer merges them in the Project manager.
 pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Result<ProjectChoice> {
-    match db.query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[uuid.into()])? {
-        Some(r) if r[2].s() == "open" => Ok(ProjectChoice::Existing {
-            id: r[0].s(),
-            name: r[1].s(),
-            status: "open".into(),
-            kind: ingest::Kind::parse(&r[3].s()).unwrap_or(ingest::Kind::Temp),
-        }),
+    use crate::projects::store;
+    let existing = |p: store::Project| ProjectChoice::Existing {
+        status: p.status().as_str().into(),
+        id: p.id,
+        name: p.name,
+        kind: p.kind,
+    };
+    match store::by_id(db, uuid)? {
+        Some(p) if p.open => Ok(existing(p)),
         // A temp the producer merged: its mags went into the real project, and so does this
         // one (the merge is recorded in the temp's project log).
-        Some(r) if r[3].s() == "temp" => match crate::projects::merged_into(db, uuid)? {
-            Some(target) => match db.query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[target.as_str().into()])? {
-                Some(t) if t[2].s() == "open" => Ok(ProjectChoice::Existing {
-                    id: t[0].s(),
-                    name: t[1].s(),
-                    status: "open".into(),
-                    kind: ingest::Kind::parse(&t[3].s()).unwrap_or(ingest::Kind::Real),
-                }),
-                _ => Err(Error::new(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", r[1].s()))),
+        Some(p) if p.kind == ingest::Kind::Temp => match store::merged_into(db, uuid)? {
+            Some(target) => match store::by_id(db, &target)? {
+                Some(t) if t.open => Ok(existing(t)),
+                _ => Err(Error::new(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", p.name))),
             },
-            None => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+            None => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", p.name))),
         },
-        Some(r) => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", r[1].s()))),
+        Some(p) => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", p.name))),
         None => Ok(ProjectChoice::New {
             id: uuid.into(),
             name: name.into(),

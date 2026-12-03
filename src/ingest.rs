@@ -68,37 +68,8 @@ pub struct Args {
     pub force: bool,
 }
 
-/// PLAN.md "Phase 2 schema": a temp project comes from ingest `n` (or a client's upload)
-/// and is never encoded; a real project is created in the Project manager.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Temp,
-    Real,
-}
-
-impl Kind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Kind::Temp => "temp",
-            Kind::Real => "real",
-        }
-    }
-    /// `temp` / `real`; anything else (an older server or card) is read as given by `default`.
-    pub fn parse(s: &str) -> Option<Kind> {
-        match s.trim() {
-            "temp" => Some(Kind::Temp),
-            "real" => Some(Kind::Real),
-            _ => None,
-        }
-    }
-    /// The name suffix shown everywhere a project is listed (PLAN.md: temp shows `(T)`).
-    pub fn suffix(self) -> &'static str {
-        match self {
-            Kind::Temp => " (T)",
-            Kind::Real => "",
-        }
-    }
-}
+/// The project kind (owned by the projects store; named here as before).
+pub use crate::projects::store::Kind;
 
 #[derive(Debug, Clone)]
 pub enum ProjectChoice {
@@ -415,10 +386,14 @@ pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<Stri
 /// The mismatch in the project log (database) and the daily log (server side).
 pub fn log_to_project(db: &Db, log: &Log, project: &ProjectChoice, mag_id: &str, folder: &str, line: &str) {
     let msg = format!("{} Mag {folder}: {line}", cardinfo::WARNING);
-    let _ = db.execute(
-        "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, ?2, ?3, 'WARN', ?4)",
-        &[project.id().into(), mag_id.into(), time::iso_utc(time::now_secs()).into(), msg.as_str().into()],
-    );
+    let now = time::iso_utc(time::now_secs());
+    if let Err(e) = crate::projects::store::add_log(db, project.id(), Some(mag_id), Level::Warn, &msg, &now) {
+        log.error(
+            "project",
+            &format!("project {}: could not write to the project log: {}", project.name(), e.msg()),
+            &[],
+        );
+    }
     log.warn("project", &format!("project {}: {msg}", project.name()));
 }
 
@@ -820,28 +795,20 @@ pub fn commit_db(
         let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
         if let ProjectChoice::New { id, name, req, notes } = project {
-            let r = req.render();
-            db.execute(
-                "INSERT INTO projects(id, name, status, kind, created_at, updated_at, seq, requirements, notes)
-                 VALUES (?1, ?2, 'open', 'temp', ?3, ?3, ?4, ?5, ?6)",
-                &[
-                    id.into(),
-                    name.into(),
-                    now_iso.into(),
-                    seq.into(),
-                    Value::from(Some(r.as_str()).filter(|r| !r.is_empty())),
-                    Value::from(Some(notes.as_str()).filter(|n| !n.is_empty())),
-                ],
-            )?;
-            db.execute(
-                "INSERT INTO project_log(project_id, mag_id, at, level, message) VALUES (?1, ?2, ?3, 'INFO', ?4)",
-                &[
-                    id.into(),
-                    rec.mag_uuid.as_str().into(),
-                    now_iso.into(),
-                    format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by).into(),
-                ],
-            )?;
+            use crate::projects::store;
+            let p = store::NewProject {
+                id,
+                name,
+                kind: Kind::Temp,
+                notes,
+                requirements: req,
+                seq,
+                now: now_iso,
+                approved_by: None,
+            };
+            store::create(db, &p)?;
+            let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
+            store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)?;
         }
         db.execute(
             "INSERT INTO mags(id, project_id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
@@ -1226,39 +1193,29 @@ fn choose_camera<'a>(
 /// project, which needs `--require-fps`; ingest never creates a real project).
 pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
     if let Some(id) = &a.project_id {
-        let row = db
-            .query_one("SELECT id, name, status, kind FROM projects WHERE id = ?1", &[id.as_str().into()])?
-            .ok_or_else(|| Error::new(format!("project {id} not found")))?;
-        if row[2].s() != "open" {
-            crate::bail!("project {} [{id}] is closed; closed projects do not receive new mags", row[1].s());
+        let row =
+            crate::projects::store::by_id(db, id)?.ok_or_else(|| Error::new(format!("project {id} not found")))?;
+        if !row.open {
+            crate::bail!("project {} [{id}] is closed; closed projects do not receive new mags", row.name);
         }
         if let Some(name) = &a.project {
-            if &row[1].s() != name {
-                crate::bail!("--project {name:?} does not match the name of project {id} ({:?})", row[1].s());
+            if &row.name != name {
+                crate::bail!("--project {name:?} does not match the name of project {id} ({:?})", row.name);
             }
         }
         let p = ProjectChoice::Existing {
-            id: row[0].s(),
-            name: row[1].s(),
-            status: row[2].s(),
-            kind: Kind::parse(&row[3].s()).unwrap_or(Kind::Temp),
+            status: row.status().as_str().into(),
+            id: row.id,
+            name: row.name,
+            kind: row.kind,
         };
         let current = project_requirements(db, &p)?;
         return with_requirements(p, a, &current);
     }
     let name = project_name_arg(a)?;
-    let rows: Vec<Known> = db
-        .query(
-            "SELECT id, name, status, kind FROM projects WHERE name = ?1 ORDER BY created_at",
-            &[name.as_str().into()],
-        )?
+    let rows: Vec<Known> = crate::projects::store::by_name(db, &name)?
         .into_iter()
-        .map(|r| Known {
-            id: r[0].s(),
-            name: r[1].s(),
-            open: r[2].s() == "open",
-            kind: Kind::parse(&r[3].s()).unwrap_or(Kind::Temp),
-        })
+        .map(|p| Known { id: p.id, name: p.name, open: p.open, kind: p.kind })
         .collect();
     let p = pick_project(&name, &rows)?;
     let current = project_requirements(db, &p)?;
@@ -1269,10 +1226,9 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
 pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> {
     match p {
         ProjectChoice::New { req, .. } => Ok(*req),
-        ProjectChoice::Existing { id, .. } => Ok(db
-            .query_one("SELECT requirements FROM projects WHERE id = ?1", &[id.as_str().into()])?
-            .and_then(|r| r[0].text().map(Requirements::parse))
-            .unwrap_or_default()),
+        ProjectChoice::Existing { id, .. } => {
+            Ok(crate::projects::store::by_id(db, id)?.map(|p| p.requirements).unwrap_or_default())
+        }
     }
 }
 

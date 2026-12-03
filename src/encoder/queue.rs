@@ -106,10 +106,10 @@ impl FromRow for Job {
 /// A database error.
 pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
     let rows: Vec<Job> = db.query_as(
-        "SELECT j.id, j.type, j.status, m.folder, p.name AS project, j.profile_id, j.priority, j.clips_total,
+        "SELECT j.id, j.type, j.status, m.folder, m.project_id AS project, j.profile_id, j.priority, j.clips_total,
                 j.clips_done, j.progress, j.attempts, j.cancel_requested, j.error, j.created_at, j.started_at,
                 j.finished_at, j.output_root
-         FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id JOIN projects p ON p.id = m.project_id
+         FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id
          ORDER BY CASE j.status WHEN ?1 THEN 0 WHEN ?2 THEN 1 WHEN ?3 THEN 2 ELSE 3 END,
                   CASE WHEN j.status IN (?4, ?5) THEN j.finished_at END DESC, j.priority DESC, j.created_at, j.id",
         &[
@@ -120,9 +120,16 @@ pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
             s(JobStatus::Cancelled),
         ],
     )?;
+    // The project's name, from its owner (the query read the project's id).
+    let names: std::collections::BTreeMap<String, String> =
+        crate::projects::store::list(db)?.into_iter().map(|p| (p.id, p.name)).collect();
     let mut done = 0;
     Ok(rows
         .into_iter()
+        .map(|mut j| {
+            j.project = names.get(&j.project).cloned().unwrap_or_default();
+            j
+        })
         .filter(|j| {
             if matches!(j.status, JobStatus::Done | JobStatus::Cancelled) {
                 done += 1;
@@ -620,9 +627,20 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let db = Db::open(&dir.join("t.sqlite")).unwrap();
         crate::db::ensure_schema(&db).unwrap();
+        let req = crate::cardinfo::Requirements::default();
+        let p = crate::projects::store::NewProject {
+            id: "p",
+            name: "ACME",
+            kind: crate::projects::store::Kind::Real,
+            notes: "",
+            requirements: &req,
+            seq: 1,
+            now: "t",
+            approved_by: None,
+        };
+        crate::projects::store::create(&db, &p).unwrap();
         db.exec(
-            "INSERT INTO projects(id, name, status, kind, created_at, updated_at) VALUES ('p', 'ACME', 'open', 'real', 't', 't');
-             INSERT INTO mags(id, project_id, folder, shoot_date, file_format, gamma, gamut, status, size_bytes, file_count,
+            "INSERT INTO mags(id, project_id, folder, shoot_date, file_format, gamma, gamut, status, size_bytes, file_count,
                               ingested_by, ingested_at, updated_at)
              VALUES ('m', 'p', 'MAG1', '2026-12-03', 'XAVC', 'S-Log3', 'S-Gamut3', 'online', 1, 2, 'op', 't', 't');
              INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, created_at, updated_at)
