@@ -79,6 +79,12 @@ pub fn free_bytes(path: &Path) -> Result<u64> {
         .ok_or_else(|| crate::error::Error::new(format!("cannot parse df output for {}", path.display())))
 }
 
+/// Remove `dir` when it is an empty folder; keep it otherwise.
+pub fn remove_if_empty(dir: &Path) {
+    // An error means not empty (another ingest is using it), gone or not a folder: kept.
+    let _ = std::fs::remove_dir(dir);
+}
+
 pub fn human(bytes: u64) -> String {
     const U: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
     let mut v = bytes as f64;

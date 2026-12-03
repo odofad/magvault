@@ -424,7 +424,7 @@ F5=$(awk '/^ingested /{print $2}' "$W/i5.out")
 diff -r "$USB/FIELD-B_M/$F5" "$USB/FIELD-B_S/$F5" >/dev/null || fail "master and slave copies differ"
 for d in FIELD-B_M FIELD-B_S; do grep -q "^$F5 | pending | " "$USB/$d/magvault-backup.txt" || fail "$d not pending"; done
 grep -q "WARNING: no field-set backup" "$W/i5.err" && fail "no-backup warning shown although the set holds a copy"
-[ -z "$(ls -A "$USB/FIELD-B_M/.incoming" | grep -v '^$' || true)" ] || fail "leftovers in master .incoming"
+[ ! -e "$USB/FIELD-B_M/.incoming" ] || { ls -A "$USB/FIELD-B_M/.incoming"; fail "leftovers (or an empty incoming/) on the master"; }
 pass "same mag on master and slave, pending on both, no false warning"
 grep -q "1 pending · selectable · Prepare blocked" <<<"$(mc usb status --scan-root "$USB")" || fail "pending status"
 expect_fail "clean refused while pending" "pending server sync; Clean is only offered" mc usb clean --set FIELD-B --yes --scan-root "$USB"
@@ -1148,6 +1148,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   pass "larger slave limited to the master size (same filesystem size), same set id"
   mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-L --no-sync > "$W/i8.out" 2>/dev/null || fail "ingest to loop set"
   F8=$(awk '/^ingested /{print $2}' "$W/i8.out")
+  [ ! -e "$MM/.incoming" ] && [ ! -e "$MS/.incoming" ] || { ls -la "$MM" "$MS"; fail "ingest left an incoming/ folder on the set"; }
   expect_fail "Prepare blocked while pending (Magvault)" "Prepare is blocked" mc usb prepare-master --device "$L64" --label FIELD-X --yes
   expect_fail "Prepare blocked while pending (helper)" "pending server sync" "$HELPER" usb-format "$L64" FIELD-X_M 16384
   expect_fail "Clean refused while pending" "pending server sync" mc usb clean --set FIELD-L --yes
@@ -1157,8 +1158,10 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   mc sync --set FIELD-L > "$W/s4.out" 2>&1 || { cat "$W/s4.out"; fail "sync loop set"; }
   grep -q "^$F8 | synced | " "$MM/magvault-backup.txt" && grep -q "^$F8 | synced | " "$MS/magvault-backup.txt" || fail "not synced"
   id_before=$(grep ^set_id "$MM/magvault-backup.txt")
+  mkdir "$MM/.incoming" "$MS/.incoming"   # left empty by an ingest before this fix
   mc usb clean --set FIELD-L --yes > "$W/c1.out" 2>&1 || { cat "$W/c1.out"; fail "clean"; }
   [ ! -e "$MM/$F8" ] && [ ! -e "$MS/$F8" ] || fail "mag folders not deleted"
+  [ ! -e "$MM/.incoming" ] && [ ! -e "$MS/.incoming" ] || fail "Clean left an empty incoming/ folder"
   for r in "$MM" "$MS"; do
     [ "$(grep ^set_id "$r/magvault-backup.txt")" = "$id_before" ] || fail "set id changed"
     grep -q "^set_size: 67108864$" "$r/magvault-backup.txt" || fail "size limit lost"

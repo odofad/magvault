@@ -338,6 +338,10 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     }
     let out = fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()])?;
     fieldset::save_list(&set, &[])?;
+    // An empty incoming/ folder left by earlier ingests goes too (Wave 1 retest).
+    for r in [m, s] {
+        util::remove_if_empty(&r.join(".incoming"));
+    }
     crate::staging::record_set_cleaned(cc, &set.label);
     let n = set.mags.len();
     log.info(
