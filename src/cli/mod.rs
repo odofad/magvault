@@ -5,6 +5,7 @@ mod args;
 mod client;
 mod encoder;
 pub mod help;
+mod init;
 mod projects;
 mod server;
 mod staging;
@@ -58,39 +59,7 @@ fn run() -> Result<ExitCode> {
     }
     match cmd.as_str() {
         "init" => {
-            let root = cli.take("--root").map(PathBuf::from);
-            let mode = cli.take("--mode");
-            let server = cli.take("--server");
-            cli.reject_unknown(&["--write-pointer"])?;
-            if !cli.positional.is_empty() {
-                bail!("init takes no positional arguments");
-            }
-            let dir = cli.config.clone().ok_or_else(|| Error::new("init needs --config <dir>".into()))?;
-            let done = match mode.as_deref() {
-                None | Some("server") => {
-                    if server.is_some() {
-                        bail!("--server is only for --mode client");
-                    }
-                    init::run(&PathBuf::from(&dir), root.as_deref(), cli.flag(&["--write-pointer"]))?
-                }
-                Some("client") => init::run_client(
-                    &PathBuf::from(&dir),
-                    root.as_deref(),
-                    server.as_deref(),
-                    cli.flag(&["--write-pointer"]),
-                )?,
-                Some(other) => bail!("--mode {other:?} must be server or client"),
-            };
-            for p in &done.created {
-                println!("created {}", p.display());
-            }
-            for n in &done.notes {
-                println!("{n}");
-            }
-            if let Some(p) = done.pointer {
-                println!("pointer {} → {dir}", p.display());
-            }
-            println!("config directory ready: {dir}");
+            self::init::run(&mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "gate" => {
