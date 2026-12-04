@@ -22,6 +22,12 @@
 //!
 //! The same blocks are used by client ingest (`client_ingest.rs`, Phase 1) and by the
 //! server commit of client uploads (`serve.rs`).
+//!
+//! Files, one per stage: `check` (tools, source, probe, details, requirements, space),
+//! `verify` (hashing, and the copy checked against it), `copy` (rsync), `cards` (the record,
+//! `magcard.txt`, the ASC MHL), `commit` (the transaction and the 320p profile); and
+//! `project` (the project an ingest goes to), `naming` (mag folder names), `guard` (the
+//! locked staging folder). The shared types and the server ingest ([`run`]) are here.
 
 mod cards;
 mod check;
@@ -194,8 +200,6 @@ pub struct Outcome {
     /// A 320p job was queued (real project with clips).
     pub proxy_queued: bool,
 }
-
-// ---- building blocks -----------------------------------------------------------------
 
 // ---- server (Phase 0) ingest ------------------------------------------------------------
 
