@@ -2,7 +2,7 @@
 //! camera card, a card reader, the system disk or a drive of a set that is not mounted; loop
 //! devices only where `ALLOW_LOOP` exists (tests).
 
-use super::{BackupFile, Role, FILE};
+use super::set::{BackupFile, Role, FILE};
 use crate::discover;
 use crate::error::{Context, Result};
 use crate::util::{esc, human};
