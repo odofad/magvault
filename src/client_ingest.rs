@@ -72,7 +72,7 @@ pub fn confirm_not_dumped(
     identity: &str,
     roots: &[PathBuf],
 ) -> Result<Option<(String, String)>> {
-    use crate::staging::{self, DumpStatus};
+    use crate::client::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
     let sets = fieldset::sets(&fieldset::drives(roots));
     let status = staging::card_status(&ledger, Some(fingerprint), Some(identity), &cc.staging, &sets);
@@ -205,7 +205,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     extra.extend(cam_note);
     ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra);
     ingest::confirm_mixed(&a.base, &d)?;
-    let fingerprint = crate::staging::probe_fingerprint(&probe.files);
+    let fingerprint = crate::client::staging::probe_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
     let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots)?;
     if !a.base.yes && !util::confirm("Pull (verified copy) with these values?")? {
@@ -259,7 +259,13 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
             Via::Direct => {}
         }
         if local.is_some() {
-            crate::staging::record_dump(cc, &fingerprint, &identity, &folder, set.as_ref().map(|s| s.label.as_str()));
+            crate::client::staging::record_dump(
+                cc,
+                &fingerprint,
+                &identity,
+                &folder,
+                set.as_ref().map(|s| s.label.as_str()),
+            );
             // The mag exists: a local temp project is locked from now on.
             crate::client::temps::mark_mag(cc, project.id(), &folder)?;
         }
@@ -295,19 +301,21 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                         fieldset::mark_synced(s, &folder)?;
                     }
                     if local.is_none() {
-                        crate::staging::record_dump(cc, &fingerprint, &identity, &folder, None);
+                        crate::client::staging::record_dump(cc, &fingerprint, &identity, &folder, None);
                         crate::client::temps::mark_mag(cc, project.id(), &folder)?;
                     }
-                    crate::staging::record_server(cc, &folder, set.as_ref().map(|s| s.label.as_str()));
+                    crate::client::staging::record_server(cc, &folder, set.as_ref().map(|s| s.label.as_str()));
                     if a.via == Via::Staging {
-                        crate::staging::mark_synced(&cc.staging, &folder)?;
-                        let b =
-                            crate::staging::Backups { server: true, field_set: set.as_ref().map(|s| s.label.clone()) };
-                        match crate::staging::autoclean(cc, &folder, &b, &log)? {
-                            crate::staging::Clean::Removed => {
+                        crate::client::staging::mark_synced(&cc.staging, &folder)?;
+                        let b = crate::client::staging::Backups {
+                            server: true,
+                            field_set: set.as_ref().map(|s| s.label.clone()),
+                        };
+                        match crate::client::staging::autoclean(cc, &folder, &b, &log)? {
+                            crate::client::staging::Clean::Removed => {
                                 crate::say!("local staging copy removed: two backups exist (server + field set)")
                             }
-                            crate::staging::Clean::Kept(why) => crate::say!("local staging copy kept: {why}"),
+                            crate::client::staging::Clean::Kept(why) => crate::say!("local staging copy kept: {why}"),
                         }
                     }
                 }
@@ -548,7 +556,7 @@ mod tests {
         let (fp, id) = ("d".repeat(64), "disk:AAAA-1111:64000");
         let yes = Args { yes: true, ..Default::default() };
         assert_eq!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).unwrap(), None, "a card not dumped here");
-        crate::staging::record_dump(&cc, &fp, id, EARLIER, None);
+        crate::client::staging::record_dump(&cc, &fp, id, EARLIER, None);
         assert!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).is_err(), "--yes alone refuses");
         let forced = Args { force: true, ..yes.clone() };
         let (earlier, warning) = confirm_not_dumped(&cc, &forced, &fp, id, &[]).unwrap().unwrap();

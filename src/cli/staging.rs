@@ -1,6 +1,7 @@
 //! `magvault staging [clean [<mag folder>]]` on a client (PLAN.md "Client staging cache").
 
 use super::args::{scan_roots, Cli};
+use crate::client::staging;
 use crate::error::Result;
 use crate::*;
 use std::path::PathBuf;
@@ -116,12 +117,12 @@ mod tests {
         for f in [F1, F2] {
             std::fs::create_dir_all(cc.staging.join(f)).unwrap();
         }
-        crate::staging::mark_synced(&cc.staging, F1).unwrap();
+        crate::client::staging::mark_synced(&cc.staging, F1).unwrap();
         staging_clean(&cc, &[], None, true).unwrap();
-        assert_eq!(crate::staging::mags(&cc.staging), [F1, F2], "one backup each at most: both kept");
+        assert_eq!(crate::client::staging::mags(&cc.staging), [F1, F2], "one backup each at most: both kept");
         assert!(staging_clean(&cc, &[], Some(&F2.to_string()), true).is_err(), "pending: staging is the only copy");
         staging_clean(&cc, &[], Some(&F1.to_string()), true).unwrap();
-        assert_eq!(crate::staging::mags(&cc.staging), [F2]);
+        assert_eq!(crate::client::staging::mags(&cc.staging), [F2]);
         assert!(staging_clean(&cc, &[], Some(&F1.to_string()), true).is_err(), "no longer in staging");
         let _ = std::fs::remove_dir_all(&cc.dir);
     }

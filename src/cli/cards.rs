@@ -2,6 +2,7 @@
 //! (PLAN.md "Card dump status").
 
 use super::args::{scan_roots, Cli};
+use crate::client::staging;
 use crate::error::Result;
 use crate::*;
 

@@ -127,7 +127,7 @@ fn snapshot() -> Snapshot {
     let mut s = Snapshot::empty(PathBuf::from("/home/op/mvclient/staging"));
     s.server = ServerState::Ready("magvaultclient@courage".into());
     s.cards = vec![card("A7SIII_128")];
-    s.dump = vec![crate::staging::DumpStatus::NotDumped];
+    s.dump = vec![crate::client::staging::DumpStatus::NotDumped];
     s.cameras = vec![camera()];
     s.projects = vec![real("cce28b9f-0000-4000-8000-000000000001", "CardTestFix")];
     s.drives = vec![
@@ -731,7 +731,7 @@ fn mixed_camera_card_asks_before_pull() {
 
 #[test]
 fn dump_colours_staging_bar_and_clock() {
-    use crate::staging::DumpStatus;
+    use crate::client::staging::DumpStatus;
     let mut s = snapshot();
     s.cards = vec![card("A7SIII_128"), card("RED_256"), card("GENERIC_64")];
     s.dump =
@@ -801,7 +801,7 @@ fn inline_pull_locks_inputs_and_x_aborts() {
 
 #[test]
 fn already_dumped_card_asks_before_pull_and_matches_are_yellow() {
-    use crate::staging::DumpStatus;
+    use crate::client::staging::DumpStatus;
     let mut app = in_ingest_with_card();
     app.snap.dump = vec![DumpStatus::Safe { copies: 2 }];
     let path = PathBuf::from("/media/op/A7SIII_128");

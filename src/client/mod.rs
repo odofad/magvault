@@ -18,6 +18,7 @@
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
 
+pub mod staging;
 pub mod temps;
 
 use crate::cardinfo::Requirements;

@@ -9,6 +9,7 @@
 //! PLAN.md "Client staging cache"). Anything that fails stays pending.
 
 use crate::catalog;
+use crate::client::staging;
 use crate::client::{self, Transport};
 use crate::config::ClientConfig;
 use crate::error::{Context, Error, Result};
@@ -17,7 +18,6 @@ use crate::ingest;
 use crate::interrupt;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
-use crate::staging;
 use crate::util::esc;
 use std::path::{Path, PathBuf};
 

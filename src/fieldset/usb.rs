@@ -364,7 +364,7 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     for r in [m, s] {
         util::remove_if_empty(&r.join(".incoming"));
     }
-    crate::staging::record_set_cleaned(cc, &set.label);
+    crate::client::staging::record_set_cleaned(cc, &set.label);
     let n = set.mags.len();
     log.info(
         "fieldset",

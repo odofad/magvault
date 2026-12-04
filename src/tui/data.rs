@@ -3,13 +3,13 @@
 //! screens only read it; tests build it by hand.
 
 use crate::cardinfo::{Requirements, Summary};
+use crate::client::staging::{self, DumpStatus};
 use crate::client::{self, Transport};
 use crate::config::ClientConfig;
 use crate::discover::{self, Card};
 use crate::fieldset::{self, Candidate, FieldSet};
 use crate::probe;
 use crate::profiles::{self, CameraProfile};
-use crate::staging::{self, DumpStatus};
 use crate::time::DisplayStyle;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

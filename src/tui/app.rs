@@ -637,7 +637,7 @@ impl App {
 
     /// "already dumped" text when the chosen card was dumped here, or its files match a mag.
     pub fn dumped_note(&self) -> Option<String> {
-        use crate::staging::DumpStatus;
+        use crate::client::staging::DumpStatus;
         let src = self.source.as_ref()?;
         let i = self.snap.cards.iter().position(|c| &c.volume.mount == src)?;
         match self.snap.dump.get(i)? {

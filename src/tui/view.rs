@@ -9,9 +9,9 @@ use super::app::{
 };
 use super::data::{DriveRow, LogEntry, ServerState};
 use super::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
+use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
-use crate::staging::DumpStatus;
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
