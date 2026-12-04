@@ -5,6 +5,7 @@ mod args;
 mod encoder;
 pub mod help;
 mod projects;
+mod staging;
 
 use crate::error::{Error, Result};
 use crate::*;
@@ -120,12 +121,12 @@ fn run() -> Result<ExitCode> {
             }
             // Client: the dump status of each card (PLAN.md "Card dump status").
             let dump = client_cfg.as_ref().map(|cc| {
-                let ledger = staging::dumps(cc);
+                let ledger = crate::staging::dumps(cc);
                 let sets = fieldset::sets(&fieldset::drives(&roots));
                 cards
                     .iter()
                     .map(|c| {
-                        staging::card_status(
+                        crate::staging::card_status(
                             &ledger,
                             c.fingerprint.as_deref(),
                             c.identity.as_deref(),
@@ -139,12 +140,14 @@ fn run() -> Result<ExitCode> {
                 println!("{:>2}  {}", i + 1, c.line());
                 if let Some(d) = dump.as_ref().and_then(|v| v.get(i)) {
                     let colour = match d {
-                        staging::DumpStatus::NotDumped => "red",
-                        staging::DumpStatus::Safe { .. } => "green",
+                        crate::staging::DumpStatus::NotDumped => "red",
+                        crate::staging::DumpStatus::Safe { .. } => "green",
                         _ => "yellow",
                     };
                     let note = match d {
-                        staging::DumpStatus::Matches { folder } => format!(" (mag {folder}, from another volume)"),
+                        crate::staging::DumpStatus::Matches { folder } => {
+                            format!(" (mag {folder}, from another volume)")
+                        }
                         _ => String::new(),
                     };
                     println!("    dump: {} [{colour}]{note}", d.text());
@@ -375,15 +378,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             Ok(ExitCode::SUCCESS)
         }
         "staging" => {
-            let roots = scan_roots(&mut cli);
-            let yes = cli.flag(&["--yes", "-y"]);
-            cli.reject_unknown(&["--yes", "-y"])?;
-            match cli.positional.as_slice() {
-                [] => staging_list(&cc, &roots),
-                [c] if c == "clean" => staging_clean(&cc, &roots, None, yes)?,
-                [c, f] if c == "clean" => staging_clean(&cc, &roots, Some(f), yes)?,
-                _ => bail!("usage: magvault staging [clean [<mag folder>]] (see `magvault staging --help`)"),
-            }
+            self::staging::command(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "encoder" => {
@@ -412,90 +407,6 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
-}
-
-/// `magvault staging`: every staged mag and its state.
-fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
-    let sets = fieldset::sets(&fieldset::drives(roots));
-    let synced = staging::synced(&cc.staging);
-    let all = staging::mags(&cc.staging);
-    let (used, free) = staging::usage(&cc.staging);
-    println!(
-        "local staging {}  ·  {} used / {} free  ·  autoclean {}",
-        cc.staging.display(),
-        util::human(used),
-        util::human(free),
-        if cc.staging_autoclean { "on (two backups)" } else { "off" }
-    );
-    if all.is_empty() {
-        println!("  empty");
-    }
-    for f in all {
-        let b = staging::Backups {
-            server: synced.contains(&f),
-            field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
-        };
-        let state = match staging::clean_rule(&b) {
-            Ok(()) => "two backups (server + field set); cleaned by autoclean or `staging clean`".to_string(),
-            Err(why) => why,
-        };
-        println!("  {f}  {state}");
-    }
-}
-
-/// `magvault staging clean [<folder>]`: the two-backup rule for all; one named mag the server
-/// confirmed may go with one backup (asks first). A pending mag is never removed.
-fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&String>, yes: bool) -> Result<()> {
-    let log = log::Log::new(&cc.logs);
-    let sets = fieldset::sets(&fieldset::drives(roots));
-    let synced = staging::synced(&cc.staging);
-    match folder {
-        None => {
-            let mut n = 0;
-            for f in staging::mags(&cc.staging) {
-                let b = staging::Backups {
-                    server: synced.contains(&f),
-                    field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
-                };
-                match staging::clean_rule(&b) {
-                    Ok(()) => {
-                        staging::remove(&cc.staging, &f)?;
-                        log.info(
-                            "staging",
-                            &format!("Mag {f} removed from local staging by the operator: two backups exist"),
-                        );
-                        println!("removed   {f}  (two backups)");
-                        n += 1;
-                    }
-                    Err(why) => println!("kept      {f}  ({why})"),
-                }
-            }
-            println!("{n} removed");
-        }
-        Some(f) => {
-            if !staging::mags(&cc.staging).contains(f) {
-                bail!("{f} is not in local staging");
-            }
-            if !synced.contains(f) {
-                bail!("{f} is not on the server yet: staging is the only copy besides the card; never removed (run `magvault sync`)");
-            }
-            let b =
-                staging::Backups { server: true, field_set: staging::set_holding(&sets, f).map(|s| s.label.clone()) };
-            if b.count() < 2 {
-                eprintln!("{f} is on the server only: after this the server holds the only Magvault copy.");
-                if !yes && !util::confirm("Remove it from local staging?")? {
-                    bail!("cancelled; nothing removed");
-                }
-            }
-            staging::remove(&cc.staging, f)?;
-            log.info(
-                "staging",
-                &format!("Mag {f} removed from local staging by the operator ({} backup(s))", b.count()),
-            );
-            println!("removed   {f}");
-        }
-    }
-    Ok(())
 }
 
 pub fn main() -> ExitCode {
