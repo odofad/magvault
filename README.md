@@ -66,13 +66,6 @@ Remote zmag stations, split, HQ toggle, separate mouse-first desktop client, pac
 Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 
-## Roadmap — tick-tock
-
-- **Tick (1.0, 2.0):** new architecture. New features, new modules, new rules. Built and tested phase by phase.
-- **Tock (1.5, 2.5):** same architecture, better implementation. Full rewrite for structure and optimisation. No new features. Then held stable: critical and security fixes only.
-- **1.x / 2.x:** small fixes only between a tick and its tock (1.1–1.4x, then 2.1–2.4x).
-- A new feature only on a .0. A clean rebuild only on a .5.
-
 ## Status
 
 **Phase 0 closed** (2026-11-26). Manual-path ingest and reconcile work on hardware. Report: `docs/tests/phase0-report.md`.
