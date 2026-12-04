@@ -209,3 +209,69 @@ fn fail(log: &Log, rep: &mut Report, folder: &str, e: &Error) {
     );
     rep.failed += 1;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    fn fs5() -> client::ServerCamera {
+        client::ServerCamera {
+            id: "sony-pxw-fs5".into(),
+            formats: vec!["XAVC HD".into()],
+            gamma: vec!["Rec.709".into(), "S-Log2".into()],
+            gamut: vec!["Rec.709".into(), "S-Gamut".into()],
+        }
+    }
+
+    /// A staged mag folder whose card names these camera values.
+    fn staged(dir: &Path, gamma: &str) -> PathBuf {
+        let m = dir.join(F1);
+        std::fs::create_dir_all(&m).unwrap();
+        let mut card = MagCard::default();
+        for (k, v) in [
+            ("format", magcard::FORMAT),
+            ("camera_profile_id", "sony-pxw-fs5"),
+            ("file_format", "XAVC HD"),
+            ("gamma", gamma),
+            ("gamut", "S-Gamut"),
+        ] {
+            card.set(k, v);
+        }
+        std::fs::write(m.join(magcard::FILE_NAME), card.render().unwrap()).unwrap();
+        m
+    }
+
+    #[test]
+    fn nothing_is_uploaded_when_the_server_would_refuse_the_camera_values() {
+        let dir = testkit::scratch("sync-precheck");
+        let ok = staged(&dir.join("a"), "S-Log2");
+        let cams = [fs5()];
+        assert!(precheck(Some(&cams), &ok, F1).is_ok());
+        assert!(precheck(None, &ok, F1).is_ok(), "no list from the server: the server's commit decides");
+        let bad = staged(&dir.join("b"), "S-Log3");
+        assert!(precheck(Some(&cams), &bad, F1).is_err(), "a gamma the server's profile does not offer");
+        let other = client::ServerCamera { id: "sony-ilme-fx6".into(), ..fs5() };
+        assert!(precheck(Some(&[other]), &ok, F1).is_err(), "a profile the server does not have");
+        std::fs::remove_file(ok.join(magcard::FILE_NAME)).unwrap();
+        assert!(precheck(Some(&cams), &ok, F1).is_err(), "no card");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_mag_stays_pending_as_one_error_with_its_reason_under_it() {
+        let dir = testkit::scratch("sync-fail");
+        let log = Log::new(&dir);
+        let mut rep = Report { synced: 0, failed: 0, waiting: Vec::new() };
+        fail(&log, &mut rep, F1, &Error::new("upload failed\nrsync: connection reset".into()));
+        assert_eq!(rep.failed, 1);
+        let text = testkit::log_text(&dir);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 3, "{text}");
+        assert!(lines[0].contains("  ERROR  sync ") && lines[0].contains(F1));
+        assert!(lines[1..].iter().all(|l| l.starts_with("  ")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

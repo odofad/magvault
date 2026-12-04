@@ -400,4 +400,135 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    use crate::fieldset::{MagEntry, MagState};
+    use crate::testkit;
+
+    const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const F2: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff";
+    const GIB: u64 = 1 << 30;
+
+    fn backup(role: Role, label: &str, mags: &[(&str, MagState)]) -> BackupFile {
+        BackupFile {
+            role,
+            // One set per label.
+            set_id: format!("cce28b9f-0000-4000-8000-{}", &crate::hash::sha256_hex(label.as_bytes())[..12]),
+            set_size: 8 * GIB,
+            label: label.into(),
+            created: "2026-12-01T10:00:00Z".into(),
+            host: "rafiki".into(),
+            mags: mags
+                .iter()
+                .map(|(f, st)| MagEntry { folder: f.to_string(), state: *st, updated: "2026-12-01T10:00:00Z".into() })
+                .collect(),
+        }
+    }
+
+    fn disk(path: &str, size: u64, backup: Option<BackupFile>) -> Disk {
+        Disk { path: path.into(), size, label: String::new(), model: "TEST".into(), mounts: Vec::new(), backup }
+    }
+
+    /// The WARN lines of the client log in `dir`.
+    fn warnings(dir: &Path) -> Vec<String> {
+        testkit::log_text(dir).lines().filter(|l| l.contains("  WARN ")).map(String::from).collect()
+    }
+
+    #[test]
+    fn given_a_bad_label_or_a_drive_with_pending_mags_when_prepare_master_then_refused() {
+        let dir = testkit::scratch("usb-master");
+        let cc = ClientConfig::for_tests(&dir);
+        for bad in ["field-a", "FIELD-A-TOO-LONG", "A/B", ""] {
+            assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, None), bad, true).is_err(), "{bad:?}");
+        }
+        let pending = backup(Role::Master, "FIELD-A", &[(F1, MagState::Pending)]);
+        assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, Some(pending)), "FIELD-B", true).is_err());
+        let w = warnings(&cc.logs);
+        assert_eq!(w.len(), 1, "the pending-mags refusal is logged (Wave 2 item E): {w:?}");
+        assert!(w[0].contains("  fieldset  Prepare of /dev/sdz refused: "), "{}", w[0]);
+        assert!(prepare_master(&cc, &disk("/dev/sdz", 1 << 20, None), "FIELD-B", true).is_err(), "a drive too small");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_slave_is_only_added_to_a_mounted_empty_master_with_no_slave_and_never_smaller() {
+        let dir = testkit::scratch("usb-slave");
+        let cc = ClientConfig::for_tests(&dir);
+        let master = FieldSet {
+            set_id: "s".into(),
+            label: "FIELD-A".into(),
+            set_size: 8 * GIB,
+            master: Some(dir.join("FIELD-A_M")),
+            slave: None,
+            mags: Vec::new(),
+            status: SetStatus::Incomplete(fieldset::SLAVE_NOT_PREPARED.into()),
+        };
+        let slave_disk = || disk("/dev/sdy", 16 * GIB, None);
+        let refused = [
+            FieldSet { master: None, ..master.clone() },
+            FieldSet { slave: Some(dir.join("FIELD-A_S")), ..master.clone() },
+            FieldSet {
+                mags: vec![MagEntry { folder: F1.into(), state: MagState::Synced, updated: String::new() }],
+                ..master.clone()
+            },
+        ];
+        for m in &refused {
+            assert!(prepare_slave(&cc, &slave_disk(), m, true).is_err(), "{m:?}");
+        }
+        let the_master = Disk { mounts: vec![dir.join("FIELD-A_M")], ..slave_disk() };
+        assert!(prepare_slave(&cc, &the_master, &master, true).is_err(), "the master's own drive");
+        assert!(prepare_slave(&cc, &disk("/dev/sdy", 4 * GIB, None), &master, true).is_err(), "smaller than the set");
+        let pending = backup(Role::Master, "OTHER", &[(F2, MagState::Pending)]);
+        assert!(prepare_slave(&cc, &disk("/dev/sdy", 16 * GIB, Some(pending)), &master, true).is_err());
+        assert_eq!(warnings(&cc.logs).len(), 1, "only the pending-mags refusal is a logged Prepare refusal");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_waiting_master_is_the_one_mounted_without_its_slave() {
+        let dir = testkit::scratch("usb-waiting");
+        let roots = [dir.join("media")];
+        assert!(waiting_master(&roots, None).is_err(), "none mounted");
+        for label in ["FIELD-A", "FIELD-B"] {
+            let root = dir.join("media").join(format!("{label}_M"));
+            std::fs::create_dir_all(&root).unwrap();
+            backup(Role::Master, label, &[]).save(&root).unwrap();
+        }
+        assert!(waiting_master(&roots, None).is_err(), "two waiting: the label picks");
+        assert_eq!(waiting_master(&roots, Some("FIELD-B")).unwrap().label, "FIELD-B");
+        assert!(waiting_master(&roots, Some("FIELD-C")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A field set as two folders under `<dir>/media`, both listing `mags`.
+    fn mounted_set(dir: &Path, label: &str, mags: &[(&str, MagState)]) -> (PathBuf, PathBuf) {
+        let (m, s) = (dir.join("media").join(format!("{label}_M")), dir.join("media").join(format!("{label}_S")));
+        for (root, role) in [(&m, Role::Master), (&s, Role::Slave)] {
+            std::fs::create_dir_all(root).unwrap();
+            backup(role, label, mags).save(root).unwrap();
+            for (f, _) in mags {
+                std::fs::create_dir_all(root.join(f)).unwrap();
+            }
+        }
+        (m, s)
+    }
+
+    #[test]
+    fn given_pending_mags_or_unlisted_mag_folders_when_clean_then_refused_logged_and_nothing_deleted() {
+        let dir = testkit::scratch("usb-clean");
+        let cc = ClientConfig::for_tests(&dir);
+        let roots = [dir.join("media")];
+        let (m, _) = mounted_set(&dir, "UNIT-A", &[(F1, MagState::Pending)]);
+        assert!(clean(&cc, Some("UNIT-A"), true, &roots).is_err(), "a pending mag");
+        assert!(m.join(F1).is_dir());
+        let (m, s) = mounted_set(&dir, "UNIT-B", &[(F1, MagState::Synced)]);
+        std::fs::create_dir_all(s.join(F2)).unwrap();
+        assert!(clean(&cc, Some("UNIT-B"), true, &roots).is_err(), "a mag folder the list does not hold");
+        assert!(m.join(F1).is_dir() && s.join(F2).is_dir(), "nothing deleted");
+        let w = warnings(&cc.logs);
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert!(w[0].contains("  fieldset  Clean of UNIT-A refused: ") && w[1].contains("Clean of UNIT-B refused: "));
+        mounted_set(&dir, "UNIT-C", &[]);
+        assert!(clean(&cc, Some("UNIT-C"), true, &roots).is_err(), "nothing to clean");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

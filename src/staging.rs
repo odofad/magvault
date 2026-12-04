@@ -438,4 +438,75 @@ mod tests {
         assert_eq!(matched_folder(&ledger, &fp, "image:x"), Some(F1.to_string()));
         let _ = std::fs::remove_dir_all(&staging);
     }
+
+    fn client(name: &str) -> ClientConfig {
+        let cc = ClientConfig::for_tests(&crate::testkit::scratch(name));
+        std::fs::create_dir_all(&cc.staging).unwrap();
+        cc
+    }
+
+    #[test]
+    fn autoclean_removes_a_staged_mag_only_with_two_backups_and_autoclean_on() {
+        let cc = client("staging-autoclean");
+        std::fs::create_dir_all(cc.staging.join(F1)).unwrap();
+        mark_synced(&cc.staging, F1).unwrap();
+        let log = Log::new(&cc.logs);
+        let server_only = Backups { server: true, field_set: None };
+        assert!(matches!(autoclean(&cc, F1, &server_only, &log).unwrap(), Clean::Kept(_)));
+        let two = Backups { server: true, field_set: Some("FIELD-A".into()) };
+        let off = ClientConfig { staging_autoclean: false, ..cc.clone() };
+        assert!(matches!(autoclean(&off, F1, &two, &log).unwrap(), Clean::Kept(_)), "autoclean off");
+        assert!(cc.staging.join(F1).is_dir());
+        assert_eq!(crate::testkit::log_text(&cc.logs), "", "keeping is not logged");
+        assert_eq!(autoclean(&cc, F1, &two, &log).unwrap(), Clean::Removed);
+        assert!(!cc.staging.join(F1).exists());
+        assert!(synced(&cc.staging).is_empty(), "its synced entry goes with it");
+        assert_eq!(crate::testkit::log_text(&cc.logs).lines().filter(|l| l.contains("  INFO   staging ")).count(), 1);
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn staged_mags_are_mag_folders_only_and_usage_counts_every_byte_below_staging() {
+        let cc = client("staging-mags");
+        std::fs::create_dir_all(cc.staging.join(F2).join("A")).unwrap();
+        std::fs::create_dir_all(cc.staging.join(F1)).unwrap();
+        std::fs::create_dir_all(cc.staging.join("not-a-mag")).unwrap();
+        std::fs::write(cc.staging.join("20261126_file-not-folder"), b"x").unwrap();
+        std::fs::write(cc.staging.join(F2).join("A/C1.MP4"), vec![0u8; 1000]).unwrap();
+        assert_eq!(mags(&cc.staging), [F1, F2], "sorted");
+        assert_eq!(usage(&cc.staging).0, 1001);
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn the_dump_ledger_records_a_dump_then_the_server_then_a_cleaned_set() {
+        let cc = client("staging-ledger");
+        let fp = "a".repeat(64);
+        record_dump(&cc, &fp, "disk:AAAA|1111:64000", F1, Some("FIELD-A"));
+        record_dump(&cc, &"b".repeat(64), "disk:BBBB:64000", F2, None);
+        let d = dumps(&cc);
+        assert_eq!(d.len(), 2);
+        assert_eq!((d[0].folder.as_str(), d[0].server, d[0].set.as_deref()), (F1, false, Some("FIELD-A")));
+        assert_eq!(d[0].identity.as_deref(), Some("disk:AAAA/1111:64000"), "the separator is replaced");
+        record_dump(&cc, &fp, "disk:CCCC:64000", F1, None);
+        assert_eq!(dumps(&cc).len(), 2, "the same folder again replaces its line");
+        record_server(&cc, F2, Some("FIELD-B"));
+        let d2 = dumps(&cc).into_iter().find(|d| d.folder == F2).unwrap();
+        assert_eq!((d2.server, d2.set.as_deref()), (true, Some("FIELD-B")));
+        record_set_cleaned(&cc, "FIELD-B");
+        assert_eq!(dumps(&cc).into_iter().find(|d| d.folder == F2).unwrap().set, None);
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn ledger_lines_from_before_identities_are_read_and_malformed_ones_skipped() {
+        let cc = client("staging-old-ledger");
+        let fp = "c".repeat(64);
+        let text = format!("{fp} | {F1} | server | -\nnot a line\n{fp} | not-a-mag | - | -\nshort | {F2} | - | -\n");
+        std::fs::write(cc.dir.join(DUMPS_FILE), text).unwrap();
+        let d = dumps(&cc);
+        assert_eq!(d.len(), 1);
+        assert_eq!((d[0].folder.as_str(), d[0].server, d[0].identity.as_deref()), (F1, true, None));
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
 }
