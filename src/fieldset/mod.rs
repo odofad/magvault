@@ -11,9 +11,11 @@
 //!   password is accepted. Prepare is refused on a drive that holds pending mags; Clean is
 //!   only offered when every mag is synced.
 
+mod helper_call;
 pub mod usb;
 
-use crate::cmd::Cmd;
+pub use helper_call::{is_root, run_helper, set_sudo_password};
+
 use crate::discover;
 use crate::error::{Context, Error, Result};
 use crate::textfile::atomic_write;
@@ -606,160 +608,9 @@ pub fn candidate_disks() -> Result<Vec<Disk>> {
     Ok(candidates()?.into_iter().filter_map(|c| c.disk.ok()).collect())
 }
 
-// ---- privileged helper -----------------------------------------------------------------------
-
-pub fn is_root() -> bool {
-    crate::sys::is_root()
-}
-
-/// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
-/// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
-/// Returns the helper's stdout.
-/// The sudo password the TUI asked for, handed to `sudo -S` for the next helper call and
-/// then forgotten. Never logged, never written anywhere.
-static SUDO_PASSWORD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
-pub fn set_sudo_password(pw: Option<String>) {
-    *SUDO_PASSWORD.lock().unwrap() = pw;
-}
-
-/// How the helper is started: directly (already root), or through `sudo -k` (the password
-/// asked every time), from the terminal or with the password the TUI asked for.
-#[derive(Debug, Clone, Copy)]
-enum Launch<'a> {
-    Direct,
-    Sudo,
-    SudoWithPassword(&'a str),
-}
-
-/// Where the helper's stdin and stderr go: the terminal (sudo's prompt, live messages) or
-/// back to Magvault (the TUI, which shows the messages as lines).
-#[derive(Debug, Clone, Copy)]
-enum Io {
-    Terminal,
-    Captured,
-}
-
-/// The helper's command. sudo runs with `LC_ALL=C` so that its refusals are the messages
-/// [`sudo_refused`] knows on any locale (E2). With the TUI's password, sudo reads it from
-/// stdin (`-S`, no prompt text).
-fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
-    let cmd = match launch {
-        Launch::Direct => Cmd::new(helper),
-        Launch::Sudo => Cmd::new("sudo").c_locale().arg("-k").arg(helper),
-        Launch::SudoWithPassword(pw) => {
-            Cmd::new("sudo").c_locale().args(["-k", "-S", "-p", ""]).arg(helper).stdin_bytes(format!("{pw}\n"))
-        }
-    }
-    .args(args);
-    match io {
-        Io::Terminal => cmd.terminal(),
-        Io::Captured => cmd.same_group(),
-    }
-}
-
-/// sudo's own refusals of the password (with `LC_ALL=C`): classic sudo, then sudo-rs (Ubuntu
-/// 25.10+; rafiki runs sudo-rs 0.2.14, Wave 2 hardware retest).
-const SUDO_REFUSALS: &[&str] = &[
-    "incorrect password",
-    "Sorry, try again",
-    "no password was provided",
-    "Authentication failed",
-    "Authentication required but not attempted",
-];
-
-/// sudo refused the password, as opposed to the helper refusing the request. Matched by
-/// wording because sudo's exit code is the same for both (rulebook §4 exception, kept on
-/// purpose).
-fn sudo_refused(stderr: &str) -> bool {
-    SUDO_REFUSALS.iter().any(|m| stderr.contains(m))
-}
-
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
-pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
-    // The helper arguments are device / label / mount paths: fine for the DEBUG log.
-    crate::log::dbg(
-        "helper",
-        &format!("{} {}{}", helper.display(), args.join(" "), if is_root() { "" } else { " (via sudo)" }),
-    );
-    // TUI: no terminal to prompt on. sudo reads the password from stdin (-S, no prompt
-    // text) and the helper's messages come back as lines.
-    let tui = crate::out::active();
-    let password = if tui && !is_root() { SUDO_PASSWORD.lock().unwrap().take() } else { None };
-    if tui && !is_root() && password.is_none() {
-        crate::bail!("sudo needs the password; nothing was written");
-    }
-    let launch = match (is_root(), password.as_deref()) {
-        (true, _) => Launch::Direct,
-        (false, Some(pw)) => Launch::SudoWithPassword(pw),
-        (false, None) => Launch::Sudo,
-    };
-    let out = helper_cmd(helper, args, launch, if tui { Io::Captured } else { Io::Terminal })
-        .output()
-        .map_err(|e| Error::new(format!("cannot run {}: {}", helper.display(), e.msg())))?;
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    for l in stderr.lines().filter(|l| !l.trim().is_empty()) {
-        crate::say!("{l}");
-    }
-    crate::log::dbg("helper", &format!("{} → {}", args.first().unwrap_or(&""), out.status));
-    if !out.status.success() {
-        return Err(helper_failure(&stderr, helper, args.first().unwrap_or(&"")));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
-/// The error of a helper call that failed: sudo's refusal of the password (kind `Refused`,
-/// the short message the TUI shows and the caller logs), or the helper's own failure.
-fn helper_failure(stderr: &str, helper: &Path, verb: &str) -> Error {
-    if sudo_refused(stderr) {
-        return Error::with(crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written");
-    }
-    Error::new(format!(
-        "{} {verb} did not run (sudo password not accepted, or the helper refused; see the message above)",
-        helper.display()
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sudo_runs_in_the_c_locale_and_its_refusals_are_told_apart() {
-        // Regression (E2): sudo's refusal was recognised only from its English messages, and
-        // sudo ran in the user's locale, so a non-English machine got the generic message.
-        let h = Path::new("/usr/lib/magvault/magvault-helper");
-        let tui =
-            format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::SudoWithPassword("pw"), Io::Captured));
-        let cli = format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::Sudo, Io::Terminal));
-        for c in [&tui, &cli] {
-            assert!(c.contains("program: \"sudo\"") && c.contains("c_locale: true"), "{c}");
-        }
-        assert!(tui.contains("\"-S\"") && !cli.contains("\"-S\""), "{tui}\n{cli}");
-        assert!(cli.contains("terminal: true"), "the CLI prompts on the terminal: {cli}");
-        let root = format!("{:?}", helper_cmd(h, &["usb-clean"], Launch::Direct, Io::Terminal));
-        assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
-        assert!(sudo_refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
-        assert!(sudo_refused("sudo: no password was provided\n"));
-        // sudo-rs 0.2.14 (rafiki, Wave 2 hardware retest): the TUI showed the long "did not
-        // run" message. Each line on its own and together, as sudo-rs prints them.
-        assert!(sudo_refused("sudo: Authentication failed, try again.\n"));
-        assert!(sudo_refused("sudo: Authentication required but not attempted\n"));
-        assert!(sudo_refused(
-            "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n"
-        ));
-        assert!(!sudo_refused("magvault-helper: drive holds mags pending server sync; Prepare is blocked\n"));
-        let rs = "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n";
-        let e = helper_failure(rs, h, "usb-clean");
-        assert_eq!(
-            (e.kind(), e.msg()),
-            (crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written")
-        );
-        let e = helper_failure("magvault-helper: drive holds mags pending server sync\n", h, "usb-clean");
-        assert_eq!(e.kind(), crate::error::ErrorKind::Other);
-        assert!(e.msg().starts_with("/usr/lib/magvault/magvault-helper usb-clean did not run"), "{}", e.msg());
-    }
 
     fn bf(role: Role, mags: &[(&str, MagState)]) -> BackupFile {
         BackupFile {
