@@ -21,6 +21,7 @@ use crate::error::{Context, Error, Result};
 use crate::ingest::{self, Kind};
 use crate::interrupt;
 use crate::log::Level;
+use crate::ui::Ui;
 use crate::util::esc;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -132,20 +133,20 @@ impl Transport {
 
     /// Ready, or wait up to `wait` seconds for a committer that is down. `what` names the
     /// waiting step for the messages ("ingest", "sync").
-    pub fn wait_ready(&self, wait: u64, what: &str) -> Result<()> {
+    pub fn wait_ready(&self, wait: u64, what: &str, ui: &dyn Ui) -> Result<()> {
         let start = Instant::now();
         let mut said = false;
         loop {
             match self.ping()? {
                 ServerStatus::Ready => {
                     if said {
-                        crate::say!("server committer is back; continuing");
+                        ui.say("server committer is back; continuing");
                     }
                     return Ok(());
                 }
                 ServerStatus::CommitterDown(why) => {
                     if !said {
-                        crate::say!("WARNING: {COMMITTER_DOWN} ({why}); {what} waits up to {wait} s");
+                        ui.say(&format!("WARNING: {COMMITTER_DOWN} ({why}); {what} waits up to {wait} s"));
                         queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; {what} waiting"));
                         said = true;
                     }
@@ -211,7 +212,7 @@ impl Transport {
     }
 
     /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.
-    pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path) -> Result<()> {
+    pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path, ui: &dyn Ui) -> Result<()> {
         match &self.link {
             ServerLink::Ssh { user, host, key } => {
                 let mut e = String::from("ssh");
@@ -222,19 +223,12 @@ impl Transport {
                 if let Some(k) = key {
                     e.push_str(&format!(" -i {}", k.display()));
                 }
-                ingest::rsync_to(
-                    src_root,
-                    rels,
-                    &format!("{user}@{host}:{folder}/"),
-                    list_file,
-                    &["-e".into(), e],
-                    &crate::out::Out,
-                )
+                ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e], ui)
             }
             ServerLink::Local { spool, label, .. } => {
                 let dest = spool.join(label).join(folder);
                 std::fs::create_dir_all(&dest).ctx(format!("cannot create {}", dest.display()))?;
-                ingest::rsync_copy(src_root, rels, &dest, list_file, &crate::out::Out)
+                ingest::rsync_copy(src_root, rels, &dest, list_file, ui)
             }
         }
     }
@@ -258,7 +252,7 @@ impl Transport {
     /// Wait until the server has verified and committed `folder`. Ctrl+C stops waiting (the
     /// mag stays pending and is picked up by the next sync). A committer that stays down
     /// for `wait` seconds ends the wait with a clear message.
-    pub fn wait_committed(&self, folder: &str, wait: u64) -> Result<()> {
+    pub fn wait_committed(&self, folder: &str, wait: u64, ui: &dyn Ui) -> Result<()> {
         let start = Instant::now();
         let mut last_note = Instant::now();
         let mut down_since: Option<Instant> = None;
@@ -278,9 +272,9 @@ impl Transport {
                 ServerStatus::Ready => down_since = None,
                 ServerStatus::CommitterDown(why) => {
                     let since = *down_since.get_or_insert_with(|| {
-                        crate::say!(
+                        ui.say(&format!(
                             "WARNING: {COMMITTER_DOWN} ({why}); waiting up to {wait} s for the commit of {folder}"
-                        );
+                        ));
                         queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; commit of {folder} waiting"));
                         Instant::now()
                     });
@@ -299,7 +293,7 @@ impl Transport {
                 crate::bail!("no answer from the server for {folder} after 6 hours; it stays pending");
             }
             if last_note.elapsed() > Duration::from_secs(30) {
-                crate::say!("waiting for the server to verify {folder} ({st}) …");
+                ui.say(&format!("waiting for the server to verify {folder} ({st}) …"));
                 last_note = Instant::now();
             }
             crate::out::send(crate::out::Msg::Progress { label: format!("server {st}"), done: 0, total: 0 });

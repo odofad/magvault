@@ -28,6 +28,7 @@ use crate::log::{Level, Log};
 use crate::magcard;
 use crate::mhl;
 use crate::probe::{self, Probe};
+use crate::ui::Ui;
 use crate::util::{esc, human};
 use std::path::{Path, PathBuf};
 
@@ -71,6 +72,7 @@ pub fn confirm_not_dumped(
     fingerprint: &str,
     identity: &str,
     roots: &[PathBuf],
+    ui: &dyn Ui,
 ) -> Result<Option<(String, String)>> {
     use crate::client::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
@@ -89,7 +91,7 @@ pub fn confirm_not_dumped(
             String::new(),
         ),
     };
-    crate::say!("WARNING: {msg}.");
+    ui.say(&format!("WARNING: {msg}."));
     let note = format!("re-ingest of an already dumped card (earlier mag {earlier})");
     if a.force {
         return Ok(Some((earlier, format!("{note}: forced (--force, or confirmed in the TUI)"))));
@@ -97,17 +99,44 @@ pub fn confirm_not_dumped(
     if a.yes {
         crate::bail!("{msg}. Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.{hint}");
     }
-    if !crate::out::confirm("Ingest it again as a new mag?")? {
+    if !ui.confirm("Ingest it again as a new mag?")? {
         crate::bail!("cancelled (already dumped); nothing was written");
     }
     Ok(Some((earlier, format!("{note}: confirmed by the operator"))))
+}
+
+/// What a client ingest did, for the operator: the result lines the command line prints on
+/// stdout and the TUI shows in its job pane.
+#[derive(Debug)]
+pub struct Report {
+    pub folder: String,
+    pub route: String,
+    /// The server has committed the mag.
+    pub synced: bool,
+    /// Via local staging: whether the staging copy is still there (it is removed once two
+    /// backups exist).
+    pub staging_kept: Option<bool>,
+}
+
+impl Report {
+    pub fn lines(&self) -> Vec<String> {
+        let mut v = vec![
+            format!("ingested {}", self.folder),
+            format!("  route   {}", self.route),
+            format!("  server  {}", if self.synced { "committed" } else { "pending (run `magvault sync`)" }),
+        ];
+        if let Some(kept) = self.staging_kept {
+            v.push(format!("  staging {}", if kept { "kept" } else { "removed (two backups)" }));
+        }
+        v
+    }
 }
 
 /// Extra free space kept on client targets (staging, field drives).
 const MARGIN: u64 = 16 << 20;
 
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
+pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> {
     let log = Log::new(&cc.logs);
     ingest::require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
     config::check_not_tmp("staging", &cc.staging)?;
@@ -115,7 +144,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         a.via = Via::Set;
     }
     let src = ingest::check_source(&a.base.source, &[cc.staging.as_path(), cc.logs.as_path()])?;
-    ingest::warn_stale_incoming(&cc.staging.join(".incoming"), &log, &crate::out::Out);
+    ingest::warn_stale_incoming(&cc.staging.join(".incoming"), &log, ui);
 
     let transport = Transport::new(cc);
     let online = if a.no_sync { false } else { transport.as_ref().map(|t| t.ping().is_ok()).unwrap_or(false) };
@@ -127,7 +156,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         transport
             .as_ref()
             .expect("online implies a transport")
-            .wait_ready(cc.committer_wait, "direct ingest")
+            .wait_ready(cc.committer_wait, "direct ingest", ui)
             .map_err(|e| Error::new(format!("{}; nothing copied", e.msg())))?;
     }
     let mut set: Option<FieldSet> = None;
@@ -137,8 +166,8 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         set = Some(s);
     }
 
-    let cams = ingest::load_cameras_logged(&cc.cameras, &log, &crate::out::Out);
-    let probe = ingest::probe_source(&src, &crate::out::Out)?;
+    let cams = ingest::load_cameras_logged(&cc.cameras, &log, ui);
+    let probe = ingest::probe_source(&src, ui)?;
     if !crate::probe::ffprobe_available() {
         log.warn("ingest", crate::probe::FFPROBE_MISSING);
         crate::client::queue_issue(Level::Warn, crate::probe::FFPROBE_MISSING);
@@ -203,12 +232,12 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     }
     extra.extend(ingest::requirement_lines(&req, &summary, &check));
     extra.extend(cam_note);
-    ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, &crate::out::Out);
-    ingest::confirm_mixed(&a.base, &d, &crate::out::Out)?;
+    ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, ui);
+    ingest::confirm_mixed(&a.base, &d, ui)?;
     let fingerprint = crate::client::staging::probe_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
-    let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots)?;
-    if !a.base.yes && !crate::out::confirm("Pull (verified copy) with these values?")? {
+    let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots, ui)?;
+    if !a.base.yes && !ui.confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let mut extras = ingest::CardExtras::new(&d, &project, &check);
@@ -222,15 +251,15 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     interrupt::install();
     client::remember_project(cc, &project)?;
     let result = (|| -> Result<(String, bool)> {
-        let hashes = ingest::hash_source(&probe, &crate::out::Out)?;
+        let hashes = ingest::hash_source(&probe, ui)?;
         let (folder, mag_uuid) = ingest::new_folder_name(&d.shoot_date)?;
         let entries = ingest::file_entries(&probe, &hashes);
         let rec = ingest::build_record(&folder, &mag_uuid, &project, &d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
         let fill_from_card = |dir: &Path, list: &Path| -> Result<()> {
             let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
-            ingest::rsync_copy(&probe.root, &rels, dir, list, &crate::out::Out)?;
-            ingest::verify_tree(dir, &ingest::expected_of(&entries), "verifying", &crate::out::Out)?;
+            ingest::rsync_copy(&probe.root, &rels, dir, list, ui)?;
+            ingest::verify_tree(dir, &ingest::expected_of(&entries), "verifying", ui)?;
             ingest::write_cards(dir, &rec, &d.cam.name, &extras, &entries, &c4s)
         };
 
@@ -242,14 +271,16 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                 let dir = put_in_staging(&cc.staging, &folder, |dir, list| fill_from_card(dir, list))?;
                 log.info("ingest", &format!("Mag {folder} copied to local staging ({})", human(probe.total_bytes)));
                 if let Some(s) = set.as_mut() {
-                    put_on_set(s, &folder, &entries, |set_dir, list| copy_whole_mag(&dir, set_dir, list, &entries))?;
+                    put_on_set(s, &folder, &entries, ui, |set_dir, list| {
+                        copy_whole_mag(&dir, set_dir, list, &entries, ui)
+                    })?;
                     log.info("fieldset", &format!("Mag {folder} mirrored to field set {} (pending)", s.label));
                 }
                 local = Some(dir);
             }
             Via::Set => {
                 let s = set.as_mut().expect("set chosen");
-                put_on_set(s, &folder, &entries, |dir, list| fill_from_card(dir, list))?;
+                put_on_set(s, &folder, &entries, ui, |dir, list| fill_from_card(dir, list))?;
                 log.info(
                     "fieldset",
                     &format!("Mag {folder} copied to field set {} master and slave (pending)", s.label),
@@ -290,8 +321,8 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         if online {
             let t = transport.as_ref().expect("online implies a transport");
             let sent = match &local {
-                Some(dir) => sync::send(t, cc, dir, &folder),
-                None => send_direct(t, cc, &probe, &folder, &rec, &d.cam.name, &extras, &entries, &c4s),
+                Some(dir) => sync::send(t, cc, dir, &folder, ui),
+                None => send_direct(t, cc, &probe, &folder, &rec, &d.cam.name, &extras, &entries, &c4s, ui),
             };
             match sent {
                 Ok(()) => {
@@ -313,16 +344,18 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                         };
                         match crate::client::staging::autoclean(cc, &folder, &b, &log)? {
                             crate::client::staging::Clean::Removed => {
-                                crate::say!("local staging copy removed: two backups exist (server + field set)")
+                                ui.say("local staging copy removed: two backups exist (server + field set)")
                             }
-                            crate::client::staging::Clean::Kept(why) => crate::say!("local staging copy kept: {why}"),
+                            crate::client::staging::Clean::Kept(why) => {
+                                ui.say(&format!("local staging copy kept: {why}"))
+                            }
                         }
                     }
                 }
                 Err(e) if a.via == Via::Direct => return Err(e),
                 Err(e) if interrupt::requested() => return Err(e),
                 Err(e) => {
-                    crate::say!("warning: server sync failed: {}", esc(e.msg().lines().next().unwrap_or("")));
+                    ui.say(&format!("warning: server sync failed: {}", esc(e.msg().lines().next().unwrap_or(""))));
                     crate::client::queue_issue(
                         Level::Error,
                         &format!(
@@ -361,19 +394,11 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                     "no field-set backup and the server has not confirmed {folder}: the only copies are {} and the card. Keep the card until `magvault sync` succeeds.",
                     cc.staging.join(&folder).display()
                 );
-                crate::say!("WARNING: {msg}");
+                ui.say(&format!("WARNING: {msg}"));
                 log.warn("ingest", &msg);
             }
-            crate::out!("ingested {folder}");
-            crate::out!("  route   {route}");
-            crate::out!("  server  {}", if synced { "committed" } else { "pending (run `magvault sync`)" });
-            if a.via == Via::Staging {
-                crate::out!(
-                    "  staging {}",
-                    if cc.staging.join(&folder).is_dir() { "kept" } else { "removed (two backups)" }
-                );
-            }
-            Ok(folder)
+            let staging_kept = (a.via == Via::Staging).then(|| cc.staging.join(&folder).is_dir());
+            Ok(Report { folder, route, synced, staging_kept })
         }
         Err(e) => {
             ingest::log_failure(&log, &src, &e);
@@ -439,12 +464,12 @@ fn same_internal(a: &Path, b: &Path) -> Result<()> {
 }
 
 /// Copy a complete mag folder (originals + magcard + MHL) and verify it.
-fn copy_whole_mag(src: &Path, dir: &Path, list: &Path, entries: &[FileEntry]) -> Result<()> {
+fn copy_whole_mag(src: &Path, dir: &Path, list: &Path, entries: &[FileEntry], ui: &dyn Ui) -> Result<()> {
     let mut rels: Vec<String> = entries.iter().map(|e| e.rel.clone()).collect();
     rels.extend(internal_files(src)?);
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();
-    ingest::rsync_copy(src, &refs, dir, list, &crate::out::Out)?;
-    ingest::verify_tree(dir, &ingest::expected_of(entries), "verifying", &crate::out::Out)?;
+    ingest::rsync_copy(src, &refs, dir, list, ui)?;
+    ingest::verify_tree(dir, &ingest::expected_of(entries), "verifying", ui)?;
     same_internal(src, dir)
 }
 
@@ -456,6 +481,7 @@ pub fn put_on_set(
     set: &mut FieldSet,
     folder: &str,
     entries: &[FileEntry],
+    ui: &dyn Ui,
     fill: impl FnOnce(&Path, &Path) -> Result<()>,
 ) -> Result<()> {
     let (m, s) = set.roots()?;
@@ -480,7 +506,7 @@ pub fn put_on_set(
         fill(&sm.dir, &sm.list)?;
         interrupt::check()?;
         std::fs::create_dir(&ss.dir).ctx(format!("cannot create {}", ss.dir.display()))?;
-        copy_whole_mag(&sm.dir, &ss.dir, &ss.list, entries)?;
+        copy_whole_mag(&sm.dir, &ss.dir, &ss.list, entries, ui)?;
         interrupt::check()?;
         std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the master")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {
@@ -518,18 +544,19 @@ fn send_direct(
     extras: &ingest::CardExtras,
     entries: &[FileEntry],
     c4s: &[String],
+    ui: &dyn Ui,
 ) -> Result<()> {
     let st = Staged::create(&cc.staging.join(".incoming"), folder)?;
     let r = (|| -> Result<()> {
         std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
         ingest::write_cards(&st.dir, rec, cam_name, extras, entries, c4s)?;
         let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
-        t.upload(&probe.root, &rels, folder, &st.list)?;
+        t.upload(&probe.root, &rels, folder, &st.list, ui)?;
         let meta = internal_files(&st.dir)?;
         let meta: Vec<&str> = meta.iter().map(String::as_str).collect();
-        t.upload(&st.dir, &meta, folder, &st.list)?;
+        t.upload(&st.dir, &meta, folder, &st.list, ui)?;
         t.commit(folder)?;
-        t.wait_committed(folder, cc.committer_wait)
+        t.wait_committed(folder, cc.committer_wait, ui)
     })();
     st.finish(false);
     r
@@ -539,6 +566,7 @@ fn send_direct(
 mod tests {
     use super::*;
     use crate::testkit;
+    use crate::ui::tests::Recorder;
 
     const EARLIER: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
@@ -555,15 +583,16 @@ mod tests {
         let cc = client("ci-dumped");
         let (fp, id) = ("d".repeat(64), "disk:AAAA-1111:64000");
         let yes = Args { yes: true, ..Default::default() };
-        assert_eq!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).unwrap(), None, "a card not dumped here");
+        let ui = Recorder::default();
+        assert_eq!(confirm_not_dumped(&cc, &yes, &fp, id, &[], &ui).unwrap(), None, "a card not dumped here");
         crate::client::staging::record_dump(&cc, &fp, id, EARLIER, None);
-        assert!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).is_err(), "--yes alone refuses");
+        assert!(confirm_not_dumped(&cc, &yes, &fp, id, &[], &ui).is_err(), "--yes alone refuses");
         let forced = Args { force: true, ..yes.clone() };
-        let (earlier, warning) = confirm_not_dumped(&cc, &forced, &fp, id, &[]).unwrap().unwrap();
+        let (earlier, warning) = confirm_not_dumped(&cc, &forced, &fp, id, &[], &ui).unwrap().unwrap();
         assert_eq!(earlier, EARLIER, "recorded on the new card as reingest_of");
         assert!(!warning.is_empty());
         assert_eq!(
-            confirm_not_dumped(&cc, &forced, &fp, "image:AAAA-1111:64000", &[]).unwrap().map(|r| r.0),
+            confirm_not_dumped(&cc, &forced, &fp, "image:AAAA-1111:64000", &[], &ui).unwrap().map(|r| r.0),
             Some(EARLIER.to_string()),
             "the same files from another volume name the mag too"
         );

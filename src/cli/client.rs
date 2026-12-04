@@ -38,7 +38,9 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                 no_sync: cli.flag(&["--no-sync"]),
                 scan_roots: roots,
             };
-            client_ingest::run(&cc, a)?;
+            for line in client_ingest::run(&cc, a, &super::ui::Terminal)?.lines() {
+                println!("{line}");
+            }
             Ok(ExitCode::SUCCESS)
         }
         "sync" => {

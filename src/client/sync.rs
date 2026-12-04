@@ -18,12 +18,13 @@ use crate::ingest;
 use crate::interrupt;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
+use crate::ui::Ui;
 use crate::util::esc;
 use std::path::{Path, PathBuf};
 
 /// Verify a local mag copy, upload it, commit, and wait for the server's confirmation.
-pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> Result<()> {
-    t.wait_ready(cc.committer_wait, "sync")?;
+pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: &dyn Ui) -> Result<()> {
+    t.wait_ready(cc.committer_wait, "sync", ui)?;
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
         .ctx(format!("{folder} has no readable magcard.txt"))?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("{folder}: magcard.txt: {e}")))?;
@@ -33,7 +34,7 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> R
     }
     let expected: Vec<(&str, u64, &str)> =
         rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
-    ingest::verify_tree(mag_dir, &expected, "verifying local copy", &crate::out::Out)?;
+    ingest::verify_tree(mag_dir, &expected, "verifying local copy", ui)?;
     let mut rels: Vec<String> = rec.manifest.iter().map(|m| m.rel.clone()).collect();
     rels.extend(crate::client::client_ingest::internal_files(mag_dir)?);
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();
@@ -41,9 +42,9 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> R
     std::fs::create_dir_all(&tmp).ctx(format!("cannot create {}", tmp.display()))?;
     let list = tmp.join(format!(".{folder}.sync-files"));
     let r = (|| -> Result<()> {
-        t.upload(mag_dir, &refs, folder, &list)?;
+        t.upload(mag_dir, &refs, folder, &list, ui)?;
         t.commit(folder)?;
-        t.wait_committed(folder, cc.committer_wait)
+        t.wait_committed(folder, cc.committer_wait, ui)
     })();
     // Cleanup of the rsync file list; a leftover is harmless.
     let _ = std::fs::remove_file(&list);
@@ -88,7 +89,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         }
         let dir = cc.staging.join(&folder);
         crate::say!("sync {folder} (local staging) …");
-        match precheck(cams.as_deref(), &dir, &folder).and_then(|_| send(&t, cc, &dir, &folder)) {
+        match precheck(cams.as_deref(), &dir, &folder).and_then(|_| send(&t, cc, &dir, &folder, &crate::out::Out)) {
             Ok(()) => {
                 staging::mark_synced(&cc.staging, &folder)?;
                 // A mounted field set with the same mag: its copy is on the server too.
@@ -158,7 +159,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 Ok(())
             } else {
                 precheck(cams.as_deref(), &master.join(&folder), &folder)
-                    .and_then(|_| send(&t, cc, &master.join(&folder), &folder))
+                    .and_then(|_| send(&t, cc, &master.join(&folder), &folder, &crate::out::Out))
             };
             match sent {
                 Ok(()) => {

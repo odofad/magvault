@@ -14,6 +14,7 @@ pub mod data;
 pub mod server;
 #[cfg(test)]
 mod tests;
+pub mod ui;
 pub mod view;
 pub mod widgets;
 
@@ -100,7 +101,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
         app.use_server = true;
     }
     // Everything the shared code prints goes to the TUI while it runs.
-    out::set_sink(Some(otx));
+    out::set_sink(Some(otx.clone()));
     interrupt::install();
     spawn_refresh(&tx, cc, &scan_roots);
     let mut terminal = ratatui::init();
@@ -201,9 +202,13 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                     let label = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     app.start_pull(&format!("Pull {label}"));
                     let cc2 = cc.clone();
+                    let pane = ui::JobPane::new(otx.clone());
                     spawn_job(&tx, None, None, move || {
-                        let folder = client_ingest::run(&cc2, *args)?;
-                        Ok(format!("ingested {folder}"))
+                        let report = client_ingest::run(&cc2, *args, &pane)?;
+                        for line in report.lines() {
+                            pane.result(&line);
+                        }
+                        Ok(format!("ingested {}", report.folder))
                     });
                 }
                 Action::Sync => {
