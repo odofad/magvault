@@ -4,6 +4,7 @@
 mod args;
 mod encoder;
 pub mod help;
+mod projects;
 
 use crate::error::{Error, Result};
 use crate::*;
@@ -219,7 +220,7 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             Ok(ExitCode::SUCCESS)
         }
         "projects" => {
-            server_projects(&cfg, &mut cli)?;
+            self::projects::server_projects(&cfg, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "encoder" => {
@@ -230,10 +231,10 @@ fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<Exit
             cli.reject_unknown(&[])?;
             let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
             let db = db::Db::open_readonly(&cfg.paths.db_file())?;
-            let rows = projects::store::by_id_or_name(&db, key)?;
+            let rows = crate::projects::store::by_id_or_name(&db, key)?;
             let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
             println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
-            let log = projects::store::all_log_lines(&db, &p.id)?;
+            let log = crate::projects::store::all_log_lines(&db, &p.id)?;
             if log.is_empty() {
                 println!("  (nothing logged)");
             }
@@ -366,11 +367,11 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             Ok(ExitCode::SUCCESS)
         }
         "projects" => {
-            client_projects(&cc, &mut cli)?;
+            self::projects::client_projects(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "jobcard" => {
-            client_jobcard(&cc, &mut cli)?;
+            self::projects::client_jobcard(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "staging" => {
@@ -510,265 +511,6 @@ pub fn main() -> ExitCode {
             }
             ExitCode::from(1)
         }
-    }
-}
-
-/// Client `magvault projects [new|edit|delete]` (PLAN.md "Offline temp project"): list the
-/// projects this client knows, or create / edit / delete one of its own temp projects.
-fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
-    let t = client::Transport::new(cc);
-    let online = t.as_ref();
-    let known = client::projects(cc, online);
-    let reqs = client::requirements(cc, online);
-    let pick = |key: &str| -> Result<temps::Known> {
-        let m: Vec<&temps::Known> = known.iter().filter(|k| k.id == key || k.name == key).collect();
-        match m.as_slice() {
-            [one] => Ok((*one).clone()),
-            [] => bail!("no project {key:?} known to this client (see `magvault projects`)"),
-            _ => bail!("{} projects are named {key:?}; use the UUID", m.len()),
-        }
-    };
-    let flags = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<cardinfo::Requirements> {
-        let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
-        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
-        Ok(cardinfo::Requirements {
-            fps: given.fps.or(base.fps),
-            res: given.res.or(base.res),
-            gop: given.gop.or(base.gop),
-        })
-    };
-    let sub = cli.positional.first().cloned();
-    match (sub.as_deref(), cli.positional.len()) {
-        (None, _) => {
-            cli.reject_unknown(&[])?;
-            for k in &known {
-                let r = reqs.get(&k.id).copied().unwrap_or_default();
-                let note = match &k.lock {
-                    temps::Lock::Free => "  · local temp, not on the server yet (e edit, delete)".to_string(),
-                    temps::Lock::Pending(n) => format!("  · local temp, {n} mag(s) not on the server yet (locked)"),
-                    _ => String::new(),
-                };
-                println!("{}  {}  requires {}{note}", k.id, util::esc(&k.label()), r.display());
-            }
-        }
-        (Some("new"), 2) => {
-            let req = flags(cli, Default::default())?;
-            let notes = cli.take("--notes").unwrap_or_default();
-            cli.reject_unknown(&[])?;
-            let tp = temps::create(cc, &known, &cli.positional[1], req, &notes)?;
-            log::Log::new(&cc.logs).info("project", &format!("temp project {} created (requires {})", tp.name, tp.req.display()));
-            println!("{}  {} (T)  requires {}  · local temp, not on the server yet", tp.id, util::esc(&tp.name), tp.req.display());
-        }
-        (Some("edit"), 2) => {
-            let k = pick(&cli.positional[1])?;
-            let cur = temps::get(cc, &k.id);
-            if cur.is_none() || !k.lock.editable() {
-                bail!("{} cannot be changed here: {}", k.label(), k.lock.why().unwrap_or_default());
-            }
-            let cur = cur.expect("checked");
-            let req = flags(cli, cur.req)?;
-            let name = cli.take("--name").unwrap_or(cur.name.clone());
-            let notes = cli.take("--notes").unwrap_or(cur.notes.clone());
-            cli.reject_unknown(&[])?;
-            let tp = temps::edit(cc, &known, &k.id, &name, req, &notes)?;
-            log::Log::new(&cc.logs).info("project", &format!("temp project {} edited: name {}, requires {}", cur.name, tp.name, tp.req.display()));
-            println!("{}  {} (T)  requires {}", tp.id, util::esc(&tp.name), tp.req.display());
-        }
-        (Some("delete"), 2) => {
-            let yes = cli.flag(&["--yes", "-y"]);
-            cli.reject_unknown(&["--yes", "-y"])?;
-            let k = pick(&cli.positional[1])?;
-            if let Some(why) = k.lock.why() {
-                bail!("{} cannot be deleted here: {why}", k.label());
-            }
-            if !yes && !util::confirm(&format!("Delete temp project {}?", k.label()))? {
-                bail!("cancelled; nothing deleted");
-            }
-            let tp = temps::delete(cc, &known, &k.id)?;
-            log::Log::new(&cc.logs).info("project", &format!("temp project {} deleted", tp.name));
-            println!("deleted {} (T)", util::esc(&tp.name));
-        }
-        _ => bail!("usage: magvault projects [new <name> --require-fps <n> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
-    }
-    Ok(())
-}
-
-/// Server `magvault projects …` (PLAN.md "Project manager — Phase 2"): list projects from the
-/// database (read-only, so `magvault-producer` can run it), or send a Project manager request
-/// that `serve` applies (the one write path) and print its answer.
-fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
-    let all = cli.flag(&["--all"]);
-    let wait = match cli.take("--wait") {
-        Some(w) => w.parse::<u64>().map_err(|_| Error::new(format!("--wait {w:?}: whole seconds")))?,
-        None => 30,
-    };
-    let reqs = |cli: &mut Cli, base: cardinfo::Requirements| -> Result<Option<cardinfo::Requirements>> {
-        let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
-        if f.is_none() && r.is_none() && g.is_none() {
-            return Ok(None);
-        }
-        let given = cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
-        Ok(Some(cardinfo::Requirements {
-            fps: given.fps.or(base.fps),
-            res: given.res.or(base.res),
-            gop: given.gop.or(base.gop),
-        }))
-    };
-    let db = || db::Db::open_readonly(&cfg.paths.db_file());
-    let sub = cli.positional.first().cloned();
-    let mut req = match sub.as_deref() {
-        None => {
-            cli.reject_unknown(&["--all"])?;
-            let db = db()?;
-            for p in projects::store::list(&db)?.into_iter().filter(|p| all || p.open) {
-                let warns = projects::store::warning_count(&db, &p.id)?;
-                let log = if warns > 0 { format!("  · {warns} warning(s) in the project log") } else { String::new() };
-                let closed = if p.open { "" } else { "  · closed" };
-                println!("{}  {}  requires {}{closed}{log}", p.id, util::esc(&p.label()), p.requirements.display());
-            }
-            return Ok(());
-        }
-        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| !a.is_encoder()) => {
-            projects::Request::new(a.parse()?)?
-        }
-        Some(other) => {
-            bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)")
-        }
-    };
-    let pos = cli.positional.clone();
-    let arg = |i: usize, what: &str| -> Result<String> {
-        pos.get(i).cloned().ok_or_else(|| Error::new(format!("projects {} needs {what}", pos[0])))
-    };
-    if pos.len() > 2 {
-        bail!("projects {}: too many arguments (quote names with spaces)", pos[0]);
-    }
-    use projects::RequestAction as A;
-    match req.action {
-        A::Create => {
-            req.name = arg(1, "a name")?;
-            req.requirements = reqs(cli, Default::default())?;
-            req.notes = cli.take("--notes").unwrap_or_default();
-        }
-        A::Merge => {
-            let db = db()?;
-            req.project = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
-            let into =
-                cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
-            req.target = projects::store::find(&db, &into)?.id;
-        }
-        A::Approve => {
-            req.project = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
-            req.name = cli.take("--name").unwrap_or_default();
-        }
-        A::Rename => {
-            req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id;
-            req.name =
-                cli.take("--name").ok_or_else(|| Error::new("projects rename needs --name <new name>".into()))?;
-        }
-        A::Requirements => {
-            let p = projects::store::find(&db()?, &arg(1, "the project")?)?;
-            req.project = p.id;
-            req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
-                Error::new("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
-            })?);
-        }
-        _ => req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
-    }
-    cli.reject_unknown(&[])?;
-    let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
-    println!("{}", util::esc(&o.message));
-    if req.action == A::Create {
-        println!("  project {}", o.project);
-    }
-    Ok(())
-}
-
-/// The requirement lines of a Job card.
-fn jobcard_lines(r: &cardinfo::Requirements) -> Vec<String> {
-    if r.is_empty() {
-        return vec!["no requirements set (the producer has not set the Job card)".into()];
-    }
-    let v = |o: Option<String>| o.unwrap_or_else(|| "any".into());
-    vec![
-        format!("frame rate  {}", v(r.fps.map(|f| format!("{f} fps")))),
-        format!("resolution  {}", v(r.res.map(|x| x.as_str().to_string()))),
-        format!("GOP         {}", v(r.gop.map(|g| g.as_str().to_string()))),
-    ]
-}
-
-/// Client `magvault jobcard [<project>] [--require-…]` (PLAN.md "Job card (client)"): show
-/// the requirements of open projects; a producer key may change them on an open project
-/// (the gate checks the key, serve applies and logs it with the key's label).
-fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
-    let (f, r, g) = (cli.take("--require-fps"), cli.take("--require-resolution"), cli.take("--require-gop"));
-    cli.reject_unknown(&[])?;
-    let t = client::Transport::new(cc);
-    let known = client::projects(cc, t.as_ref());
-    let reqs = client::requirements(cc, t.as_ref());
-    let role = client::producer_role(cc, t.as_ref());
-    let role_line = match role {
-        Some(true) => "this key: producer (may change the Job card of an open project)",
-        Some(false) => "this key: operator (the Job card is read-only)",
-        None => "this key: not known yet (the server has not been reached)",
-    };
-    let set = f.is_some() || r.is_some() || g.is_some();
-    match cli.positional.as_slice() {
-        [] if !set => {
-            println!("{role_line}");
-            for k in &known {
-                let req = reqs.get(&k.id).copied().unwrap_or_default();
-                println!("{}  {}", util::esc(&k.label()), jobcard_lines(&req).join(" · "));
-            }
-            Ok(())
-        }
-        [key] => {
-            let m: Vec<&temps::Known> = known.iter().filter(|k| &k.id == key || &k.name == key).collect();
-            let k = match m.as_slice() {
-                [one] => *one,
-                [] => bail!("no open project {key:?} known to this client (see `magvault jobcard`)"),
-                _ => bail!("{} projects are named {key:?}; use the UUID", m.len()),
-            };
-            let cur = reqs.get(&k.id).copied().unwrap_or_default();
-            if !set {
-                println!("Job card  {}", util::esc(&k.label()));
-                for l in jobcard_lines(&cur) {
-                    println!("  {l}");
-                }
-                println!("{role_line}");
-                return Ok(());
-            }
-            if k.local() {
-                bail!(
-                    "{} is a local temp project (not on the server yet); change it with `magvault projects edit`",
-                    k.label()
-                );
-            }
-            let given =
-                cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
-            let new = cardinfo::Requirements {
-                fps: given.fps.or(cur.fps),
-                res: given.res.or(cur.res),
-                gop: given.gop.or(cur.gop),
-            };
-            if new.fps.is_none() {
-                bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
-            }
-            let t = t.ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
-            let log = log::Log::new(&cc.logs);
-            let msg = match t.jobcard(&k.id, &new) {
-                Ok(m) => m,
-                Err(e) => {
-                    log.warn("project", &crate::tui::jobcard_log_line(&k.label(), Err(e.msg())));
-                    return Err(e);
-                }
-            };
-            log.info("project", &crate::tui::jobcard_log_line(&k.label(), Ok(&msg)));
-            println!("{}", util::esc(&msg));
-            Ok(())
-        }
-        _ => bail!(
-            "usage: magvault jobcard [<project>] [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]"
-        ),
     }
 }
 
