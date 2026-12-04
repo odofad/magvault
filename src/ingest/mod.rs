@@ -25,6 +25,7 @@
 
 mod check;
 mod copy;
+mod naming;
 mod project;
 mod verify;
 pub use check::{
@@ -32,6 +33,7 @@ pub use check::{
     probe_source, require_tool, requirement_lines,
 };
 pub use copy::{parse_progress2, rsync_copy, rsync_to};
+pub use naming::{is_mag_folder, new_folder_name};
 pub use project::{
     choose_project, log_to_project, pick_project, project_name_arg, project_requirements, with_requirements, Known,
     FPS_NEEDED,
@@ -224,16 +226,6 @@ pub struct Outcome {
 }
 
 // ---- building blocks -----------------------------------------------------------------
-
-pub fn new_folder_name(shoot_date: &str) -> Result<(String, String)> {
-    let mag_uuid = util::uuid_v4()?;
-    Ok((format!("{}_{}", shoot_date.replace('-', ""), mag_uuid), mag_uuid))
-}
-
-/// Mag folder name: `YYYYMMDD_<full lowercase uuid>`.
-pub fn is_mag_folder(name: &str) -> bool {
-    crate::shared::rules::is_mag_folder(name)
-}
 
 pub fn build_record(
     folder: &str,
@@ -759,16 +751,6 @@ mod tests {
         std::fs::write(clips.join("Clip0002.MXF"), b"second clip").unwrap();
         std::fs::write(clips.join("Clip0001M01.XML"), b"<NonRealTimeMeta/>").unwrap();
         card
-    }
-
-    #[test]
-    fn a_new_mag_folder_is_the_compact_shoot_day_and_a_fresh_uuid() {
-        let (folder, uuid) = new_folder_name("2026-12-01").unwrap();
-        assert_eq!(folder, format!("20261201_{uuid}"));
-        assert!(is_mag_folder(&folder));
-        assert_ne!(new_folder_name("2026-12-01").unwrap().1, uuid, "a new UUID each time");
-        assert!(!is_mag_folder("20261201_not-a-uuid"));
-        assert!(!is_mag_folder(&uuid));
     }
 
     #[test]
