@@ -1150,7 +1150,7 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
 }
 
 fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
-    if let Some(id) = cfg.setting("default_profile_320p") {
+    if let Some(id) = cfg.settings.default_profile_320p.as_deref() {
         return encs.iter().find(|e| e.id == id && e.kind == "320p").ok_or_else(|| {
             Error::new(format!(
                 "default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}",
@@ -1734,10 +1734,10 @@ mod tests {
         let encs = profiles::load_encoders(&s.cfg.paths.encoders).profiles;
         assert_eq!(resolve_320p_profile(&s.cfg, &encs).unwrap().id, "default-320p", "init's default_profile_320p");
         for wrong in ["hevc-hq", "no-such-profile"] {
-            s.cfg.settings.insert("default_profile_320p".into(), wrong.into());
+            s.cfg.settings.default_profile_320p = Some(wrong.into());
             assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "{wrong}");
         }
-        s.cfg.settings.remove("default_profile_320p");
+        s.cfg.settings.default_profile_320p = None;
         assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "unset with two 320p profiles (CPU and GPU)");
         let cpu: Vec<EncoderProfile> = encs.iter().filter(|e| e.id == "default-320p").cloned().collect();
         assert_eq!(resolve_320p_profile(&s.cfg, &cpu).unwrap().id, "default-320p", "unset with one");

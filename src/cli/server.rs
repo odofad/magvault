@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cfg = config::load(dir)?;
-    let debug = cli.debug || config::debug_setting(&cfg.settings, &cfg.dir.join("magvault.conf"))?;
+    let debug = cli.debug || config::debug_setting(cfg.settings.debug.as_deref(), &cfg.dir.join("magvault.conf"))?;
     log::configure(&cfg.paths.logs, debug);
     warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
     match cmd {

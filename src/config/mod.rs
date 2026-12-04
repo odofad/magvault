@@ -15,7 +15,7 @@ pub use client::{
     check_not_tmp, load_client, ClientConfig, ServerLink, CLIENT_PATH_KEYS, DEFAULT_COMMITTER_WAIT, DEFAULT_HELPER,
 };
 pub use server::{check_incoming, ensure_roots, load, Config, Paths, REQUIRED_ROOTS, SERVER_PATH_KEYS};
-pub use settings::{debug_setting, unknown_keys, CLIENT_SETTINGS_KEYS, SERVER_SETTINGS_KEYS};
+pub use settings::{debug_setting, unknown_keys, Settings, CLIENT_SETTINGS_KEYS, SERVER_SETTINGS_KEYS};
 
 pub fn home_pointer() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")

@@ -787,10 +787,9 @@ mod tests {
     #[test]
     fn debug_setting_yes_no() {
         let f = Path::new("magvault.conf");
-        let m = |v: &str| std::collections::BTreeMap::from([("debug".to_string(), v.to_string())]);
-        assert!(!crate::config::debug_setting(&Default::default(), f).unwrap());
-        assert!(crate::config::debug_setting(&m("yes"), f).unwrap());
-        assert!(!crate::config::debug_setting(&m("no"), f).unwrap());
-        assert!(crate::config::debug_setting(&m("maybe"), f).is_err());
+        assert!(!crate::config::debug_setting(None, f).unwrap());
+        assert!(crate::config::debug_setting(Some("yes"), f).unwrap());
+        assert!(!crate::config::debug_setting(Some("no"), f).unwrap());
+        assert!(crate::config::debug_setting(Some("maybe"), f).is_err());
     }
 }

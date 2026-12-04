@@ -121,7 +121,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         settings.extend(textfile::parse_config(&text));
         unknown.extend(unknown_keys(&mv_conf, &text, CLIENT_SETTINGS_KEYS));
     }
-    let debug = debug_setting(&settings, &mv_conf)?;
+    let debug = debug_setting(settings.get("debug").map(String::as_str), &mv_conf)?;
     crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
     crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
     let committer_wait = match settings.get("committer_wait").map(|s| s.trim()).filter(|s| !s.is_empty()) {

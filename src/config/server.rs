@@ -1,7 +1,7 @@
 //! A server config directory: `path.conf` (the data roots) and the server's `magvault.conf`
 //! settings, and the checks on the roots (created at init, incoming on the mags filesystem).
 
-use super::{resolve, unknown_keys, SERVER_SETTINGS_KEYS};
+use super::{resolve, unknown_keys, Settings, SERVER_SETTINGS_KEYS};
 use crate::error::{Context, Result};
 use crate::textfile;
 use std::collections::BTreeMap;
@@ -72,16 +72,10 @@ pub struct Config {
     #[allow(dead_code)] // used by later phases (Settings)
     pub dir: PathBuf,
     pub paths: Paths,
-    /// `magvault.conf` key/values.
-    pub settings: BTreeMap<String, String>,
+    /// `magvault.conf`.
+    pub settings: Settings,
     /// Unknown keys in `path.conf` and `magvault.conf`, one warning each (logged at start).
     pub unknown_keys: Vec<String>,
-}
-
-impl Config {
-    pub fn setting(&self, key: &str) -> Option<&str> {
-        self.settings.get(key).map(|s| s.as_str()).filter(|s| !s.is_empty())
-    }
 }
 
 pub fn load(dir: &Path) -> Result<Config> {
@@ -116,15 +110,15 @@ pub fn load(dir: &Path) -> Result<Config> {
         telemetry_disk: get("telemetry_disk"),
     };
 
-    let mut settings = BTreeMap::new();
+    let mut settings = Settings::default();
     let mv_conf = dir.join("magvault.conf");
     if mv_conf.exists() {
         let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
-        settings.extend(textfile::parse_config(&text));
+        settings = Settings::parse(&text);
         unknown.extend(unknown_keys(&mv_conf, &text, SERVER_SETTINGS_KEYS));
     }
-    crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
-    crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
+    crate::probe::configure_ffprobe(settings.ffprobe.as_deref());
+    crate::encoder::configure_ffmpeg(settings.ffmpeg.as_deref());
     Ok(Config { dir, paths, settings, unknown_keys: unknown })
 }
 
@@ -226,8 +220,8 @@ mod tests {
             "format: magvault/1\nencoder: cpu\n# ffmpeg: /opt/ffmpeg\nvaapi_devcie: /dev/dri/x\n",
         );
         let cfg = load(&dir).unwrap();
-        assert_eq!(cfg.setting("encoder"), Some("cpu"));
-        assert_eq!(cfg.setting("ffmpeg"), None, "a commented key is not set");
+        assert_eq!(cfg.settings.encoder.as_deref(), Some("cpu"));
+        assert_eq!(cfg.settings.ffmpeg, None, "a commented key is not set");
         assert_eq!(cfg.unknown_keys.len(), 2, "one per misspelled key, from both files: {:?}", cfg.unknown_keys);
         assert!(cfg.unknown_keys[0].starts_with(&dir.join("path.conf").display().to_string()));
         assert!(cfg.unknown_keys[1].starts_with(&dir.join("magvault.conf").display().to_string()));
@@ -239,7 +233,7 @@ mod tests {
         let dir = crate::testkit::scratch("config-nosettings");
         write(&dir, "path.conf", SERVER_PATHS);
         let cfg = load(&dir).unwrap();
-        assert!(cfg.settings.is_empty());
+        assert_eq!(cfg.settings, Settings::default());
         assert!(cfg.unknown_keys.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
