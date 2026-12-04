@@ -221,7 +221,7 @@ def uncommented_ignores():
     return hits
 
 
-CORE_PRINT_OK = ("src/main.rs", "src/cli.rs", "src/help.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
+CORE_PRINT_OK = ("src/main.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
 
 MEASURES = {
     # name: (rule, explanation, function returning the list of places)

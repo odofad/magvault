@@ -19,7 +19,6 @@ pub mod encoder;
 pub mod gate;
 pub mod hash;
 pub mod hash_consts;
-pub mod help;
 pub mod ingest;
 pub mod init;
 pub mod interrupt;

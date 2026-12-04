@@ -1,6 +1,8 @@
 //! The command line: argument parsing and every command (Phases 0–2). See `magvault --help`.
 //! `src/main.rs` calls [`main`]; wave 5 of the compliance rework splits this file by command.
 
+pub mod help;
+
 use crate::error::{Error, Result};
 use crate::*;
 use std::path::PathBuf;
