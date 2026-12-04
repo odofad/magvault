@@ -2,6 +2,9 @@
 //! `.producer-results`, the database, the project logs, the daily log and the mag cards
 //! (PLAN.md "Project manager"; rulebook §7, Wave 4).
 
+// Setup helpers stop the test where a step fails (clippy.toml allows unwrap in #[test] fns).
+#![allow(clippy::unwrap_used)]
+
 mod common;
 
 use common::*;
