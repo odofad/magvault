@@ -1,0 +1,351 @@
+//! The check stage, before anything is copied: the tools, the source (a card, not a
+//! Magvault folder or root), the probe, the details the operator confirms (camera, format,
+//! gamma, gamut, shoot day), mixed cameras, the project's requirements, the summary, and
+//! the free space.
+
+use super::*;
+
+pub fn require_tool(name: &str, args: &[&str], why: &str) -> Result<()> {
+    match Command::new(name).args(args).output() {
+        Ok(o) if o.status.success() => Ok(()),
+        _ => Err(Error::new(format!("`{name}` not found or not working: {why}"))),
+    }
+}
+
+/// Canonical source directory. Refuses sources that overlap a Magvault root and folders
+/// that already are Magvault mags (they hold `magcard.txt` / `ascmhl/`).
+pub fn check_source(source: &Path, roots: &[&Path]) -> Result<PathBuf> {
+    let src = std::fs::canonicalize(source).ctx(format!("source {}", esc(&source.display().to_string())))?;
+    if !src.is_dir() {
+        crate::bail!("source {} is not a directory", esc(&src.display().to_string()));
+    }
+    for root in roots {
+        if let Ok(r) = std::fs::canonicalize(root) {
+            if src.starts_with(&r) || r.starts_with(&src) {
+                crate::bail!(
+                    "source {} overlaps the Magvault root {}; ingest from a card or a separate folder",
+                    esc(&src.display().to_string()),
+                    r.display()
+                );
+            }
+        }
+    }
+    if src.join(magcard::FILE_NAME).exists() || src.join(mhl::DIR).is_dir() {
+        crate::bail!(
+            "source {} already contains {} or {}/ — it looks like a Magvault mag folder, not a card. \
+             Mags on a field backup set are sent to the server with `magvault sync`.",
+            esc(&src.display().to_string()),
+            magcard::FILE_NAME,
+            mhl::DIR
+        );
+    }
+    if src.join(crate::fieldset::FILE).exists() {
+        crate::bail!("source {} is a Magvault field backup drive, not a card", esc(&src.display().to_string()));
+    }
+    Ok(src)
+}
+
+pub fn load_cameras_logged(dir: &Path, log: &Log) -> Vec<CameraProfile> {
+    let cams = profiles::load_cameras(dir);
+    for (p, e) in &cams.invalid {
+        crate::say!("warning: camera profile {} ignored: {e}", p.display());
+        log.warn("ingest", &format!("camera profile {} ignored: {e}", p.display()));
+    }
+    cams.profiles
+}
+
+pub fn probe_source(src: &Path) -> Result<Probe> {
+    crate::say!("probing {} …", esc(&src.display().to_string()));
+    let use_ffprobe = probe::ffprobe_available();
+    if !use_ffprobe {
+        crate::say!("WARNING: {}", probe::FFPROBE_MISSING);
+    }
+    let probe = probe::probe(src, use_ffprobe)?;
+    if probe.files.is_empty() {
+        crate::bail!("nothing to ingest: {} contains no files", esc(&src.display().to_string()));
+    }
+    for c in &probe.clips {
+        if let Some(e) = &c.info.probe_error {
+            crate::say!("warning: ffprobe could not read {}: {}", esc(&probe.files[c.file].rel), esc(e));
+        }
+    }
+    Ok(probe)
+}
+
+/// Camera, format, gamma, gamut, shoot day and notes: from flags, else guessed; values
+/// only from the camera profile (PLAN.md "Camera profiles").
+pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Path) -> Result<Details> {
+    let card_hints = crate::camera_meta::read(probe);
+    let mixed: Vec<String> =
+        if card_hints.len() > 1 { card_hints.iter().map(|h| h.model.clone()).collect() } else { Vec::new() };
+    let hints = match &a.model {
+        Some(m) => {
+            vec![crate::camera_meta::Hint { model: crate::camera_meta::normalise(m), source: "given by the operator" }]
+        }
+        None => card_hints,
+    };
+    let model_hint = crate::camera_meta::describe(&hints).map(|h| h.replace('|', "/"));
+    if let Some(h) = &model_hint {
+        check_card_field("model hint", h)?;
+    }
+    let cam = choose_camera(a, probe, cams, &hints)?.clone();
+    let pick = |what: &str, given: &Option<String>, list: &[String], default: &str| -> Result<String> {
+        let v = given.clone().unwrap_or_else(|| default.to_string());
+        if !list.contains(&v) {
+            crate::bail!(
+                "{what} {v:?} is not offered by camera profile {} (choose one of: {})",
+                cam.id,
+                list.join(", ")
+            );
+        }
+        Ok(v)
+    };
+    let file_format = pick("format", &a.format, &cam.file_formats, &cam.default_format)?;
+    let gamma = pick("gamma", &a.gamma, &cam.gamma, &cam.default_gamma)?;
+    let gamut = pick("gamut", &a.gamut, &cam.gamut, &cam.default_gamut)?;
+    let (shoot_date, shoot_src) = match &a.shoot_date {
+        Some(d) => {
+            if time::parse_date(d).is_none() {
+                crate::bail!("--shoot-date {d:?} must be a real date in the form YYYY-MM-DD");
+            }
+            (d.clone(), "given")
+        }
+        None => probe::guess_shoot_day(probe)
+            .ok_or_else(|| Error::new("cannot guess the shoot day; pass --shoot-date YYYY-MM-DD".into()))?,
+    };
+    let notes = a.notes.clone().unwrap_or_default();
+    check_card_field("--notes", &notes)?;
+    let source_label = src.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    check_card_field("source folder name", &source_label)?;
+    Ok(Details { cam, file_format, gamma, gamut, shoot_date, shoot_src, notes, source_label, model_hint, mixed })
+}
+
+/// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than
+/// one camera is never ingested silently: the operator is warned and asked; `--yes`
+/// refuses unless `--mixed-ok` is given.
+pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
+    if d.mixed.is_empty() {
+        return Ok(());
+    }
+    let msg = format!(
+        "this card holds clips from more than one camera ({}); one mag is one camera, and the whole card would become one mag labelled {}",
+        d.mixed.join(", "),
+        d.cam.name
+    );
+    if a.mixed_ok {
+        crate::say!("WARNING: {msg} (accepted with --mixed-ok)");
+        return Ok(());
+    }
+    if a.yes {
+        crate::bail!(
+            "{msg}. Nothing copied. Split the card by camera, or pass --mixed-ok to ingest it as one mag anyway."
+        );
+    }
+    crate::say!("WARNING: {msg}.");
+    if !util::confirm("Ingest the whole card as one mag anyway?")? {
+        crate::bail!("cancelled (mixed cameras); nothing was written");
+    }
+    Ok(())
+}
+
+/// The project's requirements and how the card compares (PLAN.md "Project requirements
+/// warning"). Not a hard stop.
+pub fn check_requirements(req: &Requirements, probe: &Probe) -> (Summary, Check) {
+    let s = cardinfo::summarize(probe);
+    let c = req.check(&s);
+    (s, c)
+}
+
+/// Summary lines for the confirmation: the card's frame rate / resolution / GOP and, when
+/// the project has requirements, the result.
+pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<String> {
+    let mut v = vec![format!("card        {} · {} · {}", s.fps_label(), s.res_label(), s.gop_label())];
+    if !req.is_empty() {
+        v.push(format!("requires    {}", req.display()));
+        if c.ok() {
+            v.push("            card meets the project requirements".to_string());
+        } else {
+            v.push(format!(
+                "WARNING     {} ({}). Not a hard stop; logged to the project.",
+                cardinfo::WARNING,
+                c.line()
+            ));
+        }
+        if !c.unchecked.is_empty() {
+            v.push(format!("            not checked: {}", c.unchecked.join(", ")));
+        }
+    }
+    v
+}
+
+/// The confirmation summary (stderr). `extra` lines go after the project line.
+pub fn print_summary(src: &Path, probe: &Probe, a: &Args, d: &Details, project: &ProjectChoice, extra: &[String]) {
+    let media_count = probe.clips.len();
+    let sidecars = probe.files.iter().filter(|f| f.role == Role::Sidecar).count();
+    crate::say!();
+    crate::say!("  source      {}", esc(&src.display().to_string()));
+    crate::say!(
+        "  files       {} ({} clips, {} sidecars, {} other) · {}",
+        probe.files.len(),
+        media_count,
+        sidecars,
+        probe.files.len() - media_count - sidecars,
+        human(probe.total_bytes)
+    );
+    let guessed = |given: bool| if given { "" } else { "  (guessed)" };
+    crate::say!("  camera      {} [{}]{}", d.cam.name, d.cam.id, guessed(a.camera.is_some()));
+    if let Some(h) = &d.model_hint {
+        crate::say!("  model hint  {h}  — confirm, or pass --model <name>");
+    }
+    crate::say!("  format      {}{}", d.file_format, guessed(a.format.is_some()));
+    crate::say!("  gamma       {}{}", d.gamma, guessed(a.gamma.is_some()));
+    crate::say!("  gamut       {}{}", d.gamut, guessed(a.gamut.is_some()));
+    crate::say!(
+        "  shoot day   {}{}",
+        d.shoot_date,
+        if d.shoot_src == "given" { String::new() } else { format!("  (guessed: {})", d.shoot_src) }
+    );
+    crate::say!("  project     {}", project.summary_line());
+    if !d.notes.is_empty() {
+        crate::say!("  notes       {}", d.notes);
+    }
+    for l in extra {
+        crate::say!("  {l}");
+    }
+    crate::say!();
+}
+
+/// Free space on the filesystem of `dir`: `bytes` plus 1 % plus `extra`.
+pub fn check_space(dir: &Path, bytes: u64, extra: u64) -> Result<()> {
+    let need = bytes + bytes / 100 + extra;
+    let avail = util::free_bytes(dir)?;
+    if avail < need {
+        crate::bail!(
+            "not enough space in {}: need {} (card {} + margin), {} free",
+            dir.display(),
+            human(need),
+            human(bytes),
+            human(avail)
+        );
+    }
+    Ok(())
+}
+
+fn choose_camera<'a>(
+    a: &Args,
+    probe: &Probe,
+    cams: &'a [CameraProfile],
+    hints: &[crate::camera_meta::Hint],
+) -> Result<&'a CameraProfile> {
+    let available = || cams.iter().map(|c| c.id.as_str()).collect::<Vec<_>>().join(", ");
+    if cams.is_empty() {
+        crate::bail!("no valid camera profiles; ingest can only offer values from existing profiles (missing profile? admin only)");
+    }
+    match &a.camera {
+        Some(id) => cams
+            .iter()
+            .find(|c| &c.id == id)
+            .ok_or_else(|| Error::new(format!("camera profile {id:?} not found (available: {})", available()))),
+        None => crate::discover::guess_camera(probe, cams, hints).map_err(|why| {
+            Error::new(format!("camera missing: {why}; pass --camera <profile id> (available: {})", available()))
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{card, details, fps};
+    use super::*;
+    use crate::testkit;
+
+    #[test]
+    fn a_card_is_accepted_and_magvault_folders_or_roots_are_refused_as_sources() {
+        let dir = testkit::scratch("ingest-source");
+        let card = card(&dir);
+        let mags = dir.join("mags");
+        std::fs::create_dir_all(mags.join("inside")).unwrap();
+        assert_eq!(check_source(&card, &[&mags]).unwrap(), std::fs::canonicalize(&card).unwrap());
+        assert!(check_source(&dir.join("missing"), &[]).is_err());
+        assert!(check_source(&card.join("PRIVATE/XDROOT/Clip/Clip0001.MXF"), &[]).is_err(), "a file");
+        assert!(check_source(&mags.join("inside"), &[&mags]).is_err(), "inside a Magvault root");
+        assert!(check_source(&dir, &[&mags]).is_err(), "a Magvault root inside the source");
+        for marker in [magcard::FILE_NAME, crate::fieldset::FILE] {
+            let d = dir.join(format!("with-{marker}"));
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(marker), "x").unwrap();
+            assert!(check_source(&d, &[]).is_err(), "{marker}: a mag or a field backup drive, not a card");
+        }
+        let d = dir.join("with-mhl");
+        std::fs::create_dir_all(d.join(mhl::DIR)).unwrap();
+        assert!(check_source(&d, &[]).is_err(), "an ascmhl/ folder: a mag");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn details_default_to_the_camera_profile_and_only_take_values_it_offers() {
+        let s = testkit::server("ingest-details");
+        let card = card(&s.root);
+        let probe = probe::probe(&card, false).unwrap();
+        let cams = profiles::load_cameras(&s.cfg.paths.cameras).profiles;
+        let base =
+            Args { camera: Some("sony-pxw-fs5".into()), shoot_date: Some("2026-12-01".into()), ..Default::default() };
+        let d = choose_details(&base, &probe, &cams, &card).unwrap();
+        assert_eq!(
+            (d.cam.id.as_str(), d.file_format.as_str(), d.gamma.as_str(), d.gamut.as_str()),
+            ("sony-pxw-fs5", "XAVC HD", "Rec.709", "Rec.709"),
+            "the profile's defaults"
+        );
+        assert_eq!((d.shoot_date.as_str(), d.shoot_src, d.source_label.as_str()), ("2026-12-01", "given", "CARD"));
+        let given = Args { gamma: Some("S-Log2".into()), model: Some("PXW-FS5".into()), ..base.clone() };
+        let d = choose_details(&given, &probe, &cams, &card).unwrap();
+        assert_eq!(d.gamma, "S-Log2");
+        assert!(d.model_hint.is_some(), "--model becomes the model hint");
+        for bad in [
+            Args { format: Some("ProRes".into()), ..base.clone() },
+            Args { gamma: Some("S-Log3".into()), ..base.clone() },
+            Args { gamut: Some("S-Gamut3".into()), ..base.clone() },
+            Args { shoot_date: Some("2026-02-30".into()), ..base.clone() },
+            Args { notes: Some("a | b".into()), ..base.clone() },
+            Args { camera: Some("no-such-camera".into()), ..base.clone() },
+        ] {
+            assert!(choose_details(&bad, &probe, &cams, &card).is_err(), "{bad:?}");
+        }
+        assert!(choose_details(&base, &probe, &[], &card).is_err(), "no camera profiles at all");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_of_several_cameras_needs_mixed_ok_when_nobody_is_asked() {
+        let s = testkit::server("ingest-mixed");
+        let mut d = details(&s);
+        let yes = Args { yes: true, ..Default::default() };
+        assert!(confirm_mixed(&yes, &d).is_ok(), "one camera");
+        d.mixed = vec!["PXW-FS5".into(), "ILME-FX6".into()];
+        assert!(confirm_mixed(&yes, &d).is_err(), "--yes alone refuses");
+        assert!(confirm_mixed(&Args { mixed_ok: true, ..yes }, &d).is_ok());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn requirement_lines_add_the_result_only_when_the_project_has_requirements() {
+        let dir = testkit::scratch("ingest-req-lines");
+        let probe = probe::probe(&card(&dir), false).unwrap();
+        let none = Requirements::default();
+        let (summary, check) = check_requirements(&none, &probe);
+        assert!(check.ok());
+        assert_eq!(requirement_lines(&none, &summary, &check).len(), 1, "the card line only");
+        let missing = Check { mismatches: vec!["frame rate".into()], unchecked: vec!["GOP".into()] };
+        let lines = requirement_lines(&fps(25), &summary, &missing);
+        assert_eq!(lines.len(), 4, "card, requires, the warning, what was not checked: {lines:?}");
+        assert!(lines[2].starts_with("WARNING"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ingest_refuses_a_copy_that_would_not_fit() {
+        let dir = testkit::scratch("ingest-space");
+        assert!(check_space(&dir, 0, 0).is_ok());
+        assert!(check_space(&dir, u64::MAX / 200, 0).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
