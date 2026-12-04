@@ -1,8 +1,9 @@
 //! `magvault.conf` settings of a server and of a client, and the unknown-key warning (E3)
 //! for both config files.
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::textfile;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Every key the server's `magvault.conf` may hold.
@@ -86,6 +87,59 @@ impl Settings {
     }
 }
 
+/// How long ingest and sync wait for a server committer that is down, by default (seconds).
+pub const DEFAULT_COMMITTER_WAIT: u64 = 120;
+
+/// The client's `magvault.conf`, checked at load: a bad value stops every client command.
+#[derive(Debug, Clone)]
+pub struct ClientSettings {
+    /// `debug: yes|no` (default no).
+    pub debug: bool,
+    /// `committer_wait` seconds (default [`DEFAULT_COMMITTER_WAIT`]).
+    pub committer_wait: u64,
+    /// `staging_autoclean: yes|no` (default yes).
+    pub staging_autoclean: bool,
+    /// `date_format` / `time_format` (PLAN.md "Time display").
+    pub display: crate::time::DisplayStyle,
+    /// Where ffprobe is, when it is not on PATH.
+    pub ffprobe: Option<String>,
+    /// Where ffmpeg is, when it is not on PATH.
+    pub ffmpeg: Option<String>,
+}
+
+impl ClientSettings {
+    /// The settings in `text` (the client's `magvault.conf`, `file`; empty: every default).
+    /// The checks run in the order the keys are listed above; the first bad value is the error.
+    pub fn parse(text: &str, file: &Path) -> Result<ClientSettings> {
+        let settings: BTreeMap<String, String> = textfile::parse_config(text).into_iter().collect();
+        let debug = debug_setting(settings.get("debug").map(String::as_str), file)?;
+        let committer_wait = match settings.get("committer_wait").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            None => DEFAULT_COMMITTER_WAIT,
+            Some(v) => v.parse().map_err(|_| {
+                Error::new(format!("{}: committer_wait must be a number of seconds, not {v:?}", file.display()))
+            })?,
+        };
+        let staging_autoclean = match settings.get("staging_autoclean").map(|s| s.trim()) {
+            None | Some("") | Some("yes") => true,
+            Some("no") => false,
+            Some(other) => crate::bail!("{}: staging_autoclean must be yes or no, not {other:?}", file.display()),
+        };
+        let display = crate::time::DisplayStyle::parse(
+            settings.get("date_format").map(String::as_str),
+            settings.get("time_format").map(String::as_str),
+        )
+        .map_err(|e| Error::new(format!("{}: {e}", file.display())))?;
+        Ok(ClientSettings {
+            debug,
+            committer_wait,
+            staging_autoclean,
+            display,
+            ffprobe: settings.get("ffprobe").cloned(),
+            ffmpeg: settings.get("ffmpeg").cloned(),
+        })
+    }
+}
+
 /// `debug: yes|no` (default no; `value` is the setting as written).
 pub fn debug_setting(value: Option<&str>, file: &Path) -> Result<bool> {
     match value.map(|s| s.trim()) {
@@ -149,5 +203,12 @@ mod tests {
         assert!(debug_setting(Some(" yes "), f).unwrap());
         assert!(!debug_setting(Some("no"), f).unwrap());
         assert!(debug_setting(Some("maybe"), f).is_err());
+    }
+
+    #[test]
+    fn a_client_without_settings_has_every_default() {
+        let s = ClientSettings::parse("", Path::new("magvault.conf")).unwrap();
+        assert_eq!((s.debug, s.committer_wait, s.staging_autoclean), (false, DEFAULT_COMMITTER_WAIT, true));
+        assert_eq!((s.ffprobe, s.ffmpeg), (None, None));
     }
 }

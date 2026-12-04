@@ -1,7 +1,7 @@
 //! A client config directory (`mode: client`): `path.conf` (staging, logs, cameras, how the
 //! server is reached, the USB helper) and the client's `magvault.conf` settings.
 
-use super::{debug_setting, resolve, unknown_keys, CLIENT_SETTINGS_KEYS};
+use super::{resolve, unknown_keys, ClientSettings, CLIENT_SETTINGS_KEYS};
 use crate::error::{Context, Error, Result};
 use crate::textfile;
 use std::collections::BTreeMap;
@@ -60,8 +60,6 @@ pub struct ClientConfig {
     pub unknown_keys: Vec<String>,
 }
 
-pub const DEFAULT_COMMITTER_WAIT: u64 = 120;
-
 #[cfg(test)]
 impl ClientConfig {
     /// A client config rooted at `dir` (unit tests; nothing is read from disk).
@@ -74,7 +72,7 @@ impl ClientConfig {
             server: None,
             usb_helper: dir.join("helper"),
             debug: false,
-            committer_wait: DEFAULT_COMMITTER_WAIT,
+            committer_wait: super::DEFAULT_COMMITTER_WAIT,
             staging_autoclean: true,
             display: Default::default(),
             unknown_keys: Vec::new(),
@@ -115,31 +113,15 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
     };
     let mv_conf = dir.join("magvault.conf");
-    let mut settings = BTreeMap::new();
+    let mut text = String::new();
     if mv_conf.exists() {
-        let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
-        settings.extend(textfile::parse_config(&text));
+        text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         unknown.extend(unknown_keys(&mv_conf, &text, CLIENT_SETTINGS_KEYS));
     }
-    let debug = debug_setting(settings.get("debug").map(String::as_str), &mv_conf)?;
-    crate::probe::configure_ffprobe(settings.get("ffprobe").map(String::as_str));
-    crate::encoder::configure_ffmpeg(settings.get("ffmpeg").map(String::as_str));
-    let committer_wait = match settings.get("committer_wait").map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        None => DEFAULT_COMMITTER_WAIT,
-        Some(v) => v.parse().map_err(|_| {
-            Error::new(format!("{}: committer_wait must be a number of seconds, not {v:?}", mv_conf.display()))
-        })?,
-    };
-    let staging_autoclean = match settings.get("staging_autoclean").map(|s| s.trim()) {
-        None | Some("") | Some("yes") => true,
-        Some("no") => false,
-        Some(other) => crate::bail!("{}: staging_autoclean must be yes or no, not {other:?}", mv_conf.display()),
-    };
-    let display = crate::time::DisplayStyle::parse(
-        settings.get("date_format").map(String::as_str),
-        settings.get("time_format").map(String::as_str),
-    )
-    .map_err(|e| Error::new(format!("{}: {e}", mv_conf.display())))?;
+    let ClientSettings { debug, committer_wait, staging_autoclean, display, ffprobe, ffmpeg } =
+        ClientSettings::parse(&text, &mv_conf)?;
+    crate::probe::configure_ffprobe(ffprobe.as_deref());
+    crate::encoder::configure_ffmpeg(ffmpeg.as_deref());
     let cfg = ClientConfig {
         debug,
         committer_wait,
@@ -188,7 +170,10 @@ mod tests {
             other => panic!("expected ssh to courage, got {other:?}"),
         }
         assert_eq!(cc.usb_helper, PathBuf::from(DEFAULT_HELPER));
-        assert_eq!((cc.debug, cc.committer_wait, cc.staging_autoclean), (false, DEFAULT_COMMITTER_WAIT, true));
+        assert_eq!(
+            (cc.debug, cc.committer_wait, cc.staging_autoclean),
+            (false, super::super::DEFAULT_COMMITTER_WAIT, true)
+        );
         write(&dir, "path.conf", CLIENT_PATHS);
         assert!(load_client(&dir).unwrap().server.is_none(), "no server_host: no server");
         let _ = std::fs::remove_dir_all(&dir);
