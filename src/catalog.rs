@@ -231,3 +231,110 @@ pub fn safe_rel(rel: &str) -> Result<()> {
 
 /// The mag and clip states (owned by the mags store; named here as before).
 pub use crate::mag::store::{MagStatus, ProxyStatus};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::testkit;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000c2";
+
+    /// A client's card: the record of a mag in a temp project, rendered.
+    fn client_card() -> MagCard {
+        let s = testkit::server("catalog-card");
+        testkit::project(&s.db, P, "Night", Kind::Temp, Some(25));
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
+        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let _ = std::fs::remove_dir_all(&s.root);
+        MagCard::parse(&card_from_record(&rec, Some("Sony PXW-FS5")).render().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_record_rendered_as_a_card_reads_back_as_the_same_record() {
+        let card = client_card();
+        let rec = record_from_card(&card).unwrap();
+        assert_eq!(
+            (rec.mag_uuid.as_str(), rec.project_uuid.as_str(), rec.project_kind.as_str()),
+            (M, P, Kind::Temp.as_str())
+        );
+        assert_eq!(rec.folder, testkit::folder(M));
+        assert_eq!(rec.manifest, card.manifest);
+        assert_eq!(rec.status, MagStatus::Online.as_str(), "an upload is online once committed");
+        let again = card_from_record(&rec, card.get("camera_model"));
+        for k in COMPARED_KEYS {
+            assert_eq!(again.get(k), card.get(k), "{k}");
+        }
+    }
+
+    #[test]
+    fn a_client_card_with_a_bad_value_is_refused_before_anything_is_committed() {
+        type Change = fn(&mut MagCard);
+        let bad: [(&str, Change); 11] = [
+            ("format", |c| c.set("format", "magvault-mag/0")),
+            ("mag uuid", |c| c.set("mag_uuid", "not-a-uuid")),
+            ("project uuid", |c| c.set("project_uuid", "../x")),
+            ("project name", |c| c.set("project_name", "  ")),
+            ("shoot date", |c| c.set("shoot_date", "2026-13-01")),
+            ("ingested at", |c| c.set("ingested_at", "yesterday")),
+            ("field separator", |c| c.header.push(("camera_model_hint".into(), "a | b".into()))),
+            ("empty manifest", |c| c.manifest.clear()),
+            ("unsafe path", |c| c.manifest[0].rel = "../etc/passwd".into()),
+            ("short hash", |c| c.manifest[0].sha256 = "abc".into()),
+            ("bad time", |c| c.manifest[0].mtime = "2026-12-01".into()),
+        ];
+        for (what, change) in bad {
+            let mut card = client_card();
+            change(&mut card);
+            assert!(record_from_card(&card).is_err(), "{what}");
+        }
+    }
+
+    #[test]
+    fn manifest_paths_stay_inside_the_mag_and_off_magvaults_own_files() {
+        for ok in ["A/C1.MP4", "PRIVATE/M4ROOT/CLIP/C0001.MP4", "with space.MOV", ".hidden"] {
+            assert!(safe_rel(ok).is_ok(), "{ok}");
+        }
+        for bad in
+            ["", "/abs", "a//b", "a/./b", "../x", "a/..", "a\nb", "magcard.txt", "ascmhl/0001.mhl", ".magvault/x"]
+        {
+            assert!(safe_rel(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_mag_is_found_by_uuid_or_folder_also_given_as_a_path() {
+        let s = testkit::server("catalog-find");
+        testkit::project(&s.db, P, "Night", Kind::Real, None);
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
+        let folder = testkit::folder(M);
+        for key in [M.to_string(), folder.clone(), format!("{folder}/"), format!("/srv/magvault/mags/{folder}")] {
+            assert_eq!(find_mag_id(&s.db, &key).unwrap().as_deref(), Some(M), "{key}");
+        }
+        assert_eq!(find_mag_id(&s.db, "20261201_unknown").unwrap(), None);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn the_record_holds_the_projects_state_the_manifest_in_path_order_and_only_logged_clips() {
+        let s = testkit::server("catalog-record");
+        testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        testkit::mag(&s.db, M, P, &[("B/C2.MP4", b"two"), ("A/C1.MP4", b"one")]);
+        let rec = load_record(&s.db, M).unwrap().unwrap();
+        assert_eq!((rec.project_name.as_str(), rec.project_kind.as_str()), ("Night", Kind::Real.as_str()));
+        assert_eq!(rec.project_status, crate::projects::store::ProjectStatus::Open.as_str());
+        assert_eq!(rec.manifest.iter().map(|m| m.rel.as_str()).collect::<Vec<_>>(), ["A/C1.MP4", "B/C2.MP4"]);
+        assert!(rec.logging.is_empty(), "no clip is logged yet");
+        // Logging is written by a later phase; this row is what it will write.
+        s.db.exec(&format!("UPDATE clips SET rating = 4 WHERE mag_id = '{M}' AND relative_path = 'B/C2.MP4'")).unwrap();
+        let rec = load_record(&s.db, M).unwrap().unwrap();
+        assert_eq!(rec.logging.len(), 1);
+        assert_eq!(
+            (rec.logging[0].rel.as_str(), rec.logging[0].rating.as_str(), rec.logging[0].slow_motion.as_str()),
+            ("B/C2.MP4", "4", "0")
+        );
+        assert!(load_record(&s.db, "cce28b9f-0000-4000-8000-0000000000ff").unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

@@ -282,3 +282,197 @@ fn write_card(
     let _ = lock.unlock();
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::testkit::{self, Server};
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000b1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000b2";
+
+    /// An install with one real project and one mag on disk whose card matches the database.
+    fn install(name: &str) -> (Server, std::path::PathBuf, MagRecord) {
+        let s = testkit::server(name);
+        testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
+        let rec = catalog::load_record(&s.db, M).unwrap().unwrap();
+        (s, dir, rec)
+    }
+
+    fn card_of(dir: &Path) -> MagCard {
+        MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap()
+    }
+
+    fn write_card_text(dir: &Path, card: &MagCard) {
+        std::fs::write(dir.join(magcard::FILE_NAME), card.render().unwrap()).unwrap();
+    }
+
+    fn backups(dir: &Path) -> usize {
+        std::fs::read_dir(dir.join(BACKUP_DIR))
+            .map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".backup")).count())
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn a_mag_that_matches_its_record_reports_nothing_and_keeps_its_card() {
+        let (s, dir, rec) = install("rec-ok");
+        let before = std::fs::read(dir.join(magcard::FILE_NAME)).unwrap();
+        let rep = check_one(&s.cfg, &rec, None, true).unwrap();
+        assert!(rep.integrity.is_empty() && rep.rewritten.is_empty() && rep.notes.is_empty(), "{rep:?}");
+        assert_eq!(std::fs::read(dir.join(magcard::FILE_NAME)).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn files_that_differ_from_the_manifest_are_integrity_problems_and_nothing_is_rewritten() {
+        let (s, dir, rec) = install("rec-files");
+        std::fs::write(dir.join("A/C1.XML"), b"<y/>").unwrap();
+        assert!(
+            check_one(&s.cfg, &rec, None, false).unwrap().integrity.is_empty(),
+            "same size: only the hash shows it"
+        );
+        assert_eq!(check_one(&s.cfg, &rec, None, true).unwrap().integrity.len(), 1, "SHA-256 differs");
+        std::fs::write(dir.join("A/C1.XML"), b"<longer/>").unwrap();
+        std::fs::write(dir.join("EXTRA.TXT"), b"x").unwrap();
+        std::fs::remove_file(dir.join("A/C1.MP4")).unwrap();
+        let mut card = card_of(&dir);
+        card.set("notes", "edited on the card");
+        write_card_text(&dir, &card);
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert_eq!(rep.integrity.len(), 3, "size differs, not in the manifest, missing: {rep:?}");
+        assert!(rep.rewritten.is_empty(), "the card waits until the files are resolved");
+        assert_eq!(rep.notes.len(), 1, "the metadata difference is noted");
+        assert_eq!(card_of(&dir).get("notes"), Some("edited on the card"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_that_differs_from_the_database_is_rewritten_with_one_backup_kept() {
+        let (s, dir, rec) = install("rec-meta");
+        let mut card = card_of(&dir);
+        card.set("notes", "edited on the card");
+        card.set("camera_model_hint", "PXW-FS5 (live media)");
+        write_card_text(&dir, &card);
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert_eq!(rep.rewritten, ["notes"]);
+        assert!(rep.integrity.is_empty());
+        let now = card_of(&dir);
+        assert_eq!(now.get("notes"), Some(""), "the database wins");
+        assert_eq!(
+            now.get("camera_model_hint"),
+            Some("PXW-FS5 (live media)"),
+            "keys the database has no column for stay"
+        );
+        assert_eq!(backups(&dir), 1);
+        let mut card = card_of(&dir);
+        card.set("gamma", "Rec.709");
+        write_card_text(&dir, &card);
+        std::thread::sleep(std::time::Duration::from_millis(1100)); // backups are named by the second
+        assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["gamma"]);
+        assert_eq!(backups(&dir), 1, "only the newest backup is kept");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_missing_card_is_written_from_the_database_and_an_unreadable_one_replaced() {
+        let (s, dir, rec) = install("rec-card");
+        std::fs::remove_file(dir.join(magcard::FILE_NAME)).unwrap();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert_eq!(rep.rewritten.len(), 1);
+        assert_eq!(card_of(&dir).get("mag_uuid"), Some(M));
+        assert_eq!(backups(&dir), 0, "nothing to back up");
+        std::fs::write(dir.join(magcard::FILE_NAME), "not a magcard\n").unwrap();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert_eq!((rep.rewritten.len(), rep.notes.len()), (1, 1));
+        assert_eq!(card_of(&dir).get("mag_uuid"), Some(M));
+        assert_eq!(backups(&dir), 1, "the unreadable card is kept as the backup");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_manifest_that_differs_is_an_integrity_problem_and_never_rewritten() {
+        let (s, dir, rec) = install("rec-manifest");
+        let mut card = card_of(&dir);
+        card.manifest.pop();
+        write_card_text(&dir, &card);
+        let before = std::fs::read(dir.join(magcard::FILE_NAME)).unwrap();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert_eq!(rep.integrity.len(), 1, "{rep:?}");
+        assert!(rep.rewritten.is_empty());
+        assert_eq!(std::fs::read(dir.join(magcard::FILE_NAME)).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_missing_folder_is_a_problem_only_for_a_mag_the_database_says_is_online() {
+        let (s, dir, mut rec) = install("rec-missing");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().integrity.len(), 1);
+        rec.status = catalog::MagStatus::Cold.as_str().into();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert!(rep.integrity.is_empty());
+        assert_eq!(rep.notes.len(), 1);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn the_camera_model_from_the_profile_is_part_of_the_comparison() {
+        let (s, dir, rec) = install("rec-model");
+        assert_eq!(check_one(&s.cfg, &rec, Some("Sony PXW-FS5"), false).unwrap().rewritten, ["camera_model"]);
+        assert_eq!(card_of(&dir).get("camera_model"), Some("Sony PXW-FS5"));
+        assert!(check_one(&s.cfg, &rec, Some("Sony PXW-FS5"), false).unwrap().rewritten.is_empty(), "settled");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_rewritten_after_assignment_drops_the_new_temp_keys_once_the_project_is_real() {
+        let (s, dir, mut rec) = install("rec-assign");
+        let mut card = card_of(&dir);
+        card.set("project_requirements", "fps=25");
+        card.set("project_notes", "B cam");
+        card.set("camera_model_hint", "PXW-FS5");
+        write_card_text(&dir, &card);
+        rec.project_kind = Kind::Temp.as_str().into();
+        rewrite_from_db(&dir, &rec).unwrap();
+        assert_eq!(card_of(&dir).get("project_notes"), Some("B cam"), "still a temp: kept");
+        rec.project_kind = Kind::Real.as_str().into();
+        rewrite_from_db(&dir, &rec).unwrap();
+        let now = card_of(&dir);
+        assert_eq!((now.get("project_requirements"), now.get("project_notes")), (None, None));
+        assert_eq!(now.get("camera_model_hint"), Some("PXW-FS5"));
+        assert_eq!(backups(&dir), 1);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn reconcile_reports_orphan_folders_and_never_touches_them() {
+        let (s, _dir, _rec) = install("rec-orphan");
+        let orphan = s.cfg.paths.mags.join("20261127_cce28b9f-0000-4000-8000-0000000000ff");
+        std::fs::create_dir_all(&orphan).unwrap();
+        std::fs::write(orphan.join("C1.MP4"), b"x").unwrap();
+        std::fs::write(s.cfg.paths.mags.join("stray-file.txt"), b"x").unwrap();
+        let found = orphan_folders(&s.cfg, &s.db).unwrap();
+        assert_eq!(
+            found.iter().map(|r| r.folder.as_str()).collect::<Vec<_>>(),
+            [orphan.file_name().unwrap().to_str().unwrap()]
+        );
+        assert_eq!(found[0].integrity.len(), 1);
+        let reports = run(&s.cfg, &[], true, true).unwrap();
+        assert_eq!(reports.len(), 2, "the mag and the orphan");
+        assert!(orphan.join("C1.MP4").is_file(), "not adopted, moved or deleted");
+        let text = testkit::log_text(&s.cfg.paths.logs);
+        assert_eq!(text.lines().filter(|l| l.contains("  ERROR  system ")).count(), 1, "{text}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn reconcile_by_name_finds_a_mag_by_uuid_or_folder_and_refuses_an_unknown_one() {
+        let (s, _dir, rec) = install("rec-target");
+        assert_eq!(run(&s.cfg, &[M.into()], false, false).unwrap().len(), 1);
+        assert_eq!(run(&s.cfg, &[format!("/srv/mags/{}/", rec.folder)], false, false).unwrap().len(), 1);
+        assert!(run(&s.cfg, &["20261201_unknown".into()], false, false).is_err());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
