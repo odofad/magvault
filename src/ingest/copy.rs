@@ -165,6 +165,55 @@ pub fn parse_progress2(line: &str) -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::tests::Recorder;
+
+    /// A front end that passes rsync's progress through raw (the command line).
+    #[derive(Default)]
+    struct Raw(Recorder, std::sync::Mutex<Vec<u8>>);
+    impl Ui for Raw {
+        fn say(&self, line: &str) {
+            self.0.say(line);
+        }
+        fn progress_every(&self) -> Option<Duration> {
+            self.0.progress_every()
+        }
+        fn progress(&self, label: &str, done: u64, total: u64) {
+            self.0.progress(label, done, total);
+        }
+        fn progress_end(&self, label: &str, done: u64, total: u64) {
+            self.0.progress_end(label, done, total);
+        }
+        fn pass_through(&self, raw: &[u8]) -> bool {
+            self.1.lock().unwrap().extend_from_slice(raw);
+            true
+        }
+        fn confirm(&self, question: &str) -> Result<bool> {
+            self.0.confirm(question)
+        }
+        fn choose(&self, question: &str, options: &[&str]) -> Result<Option<usize>> {
+            self.0.choose(question, options)
+        }
+    }
+
+    #[test]
+    fn rsync_output_reaches_the_ui_as_lines_and_progress_or_raw_where_the_ui_passes_it_through() {
+        let ui = Recorder::default();
+        let mut pending = String::new();
+        relay(Piece::Line("connection reset".into()), &mut pending, "copying", &ui);
+        // A progress line split over two reads is drawn once it is complete.
+        relay(Piece::Progress(b"   1,000  50%  1.00kB/s".to_vec()), &mut pending, "copying", &ui);
+        assert!(ui.progress.lock().unwrap().is_empty());
+        relay(Piece::Progress(b"  0:00:01\r   2,000 100%".to_vec()), &mut pending, "copying", &ui);
+        assert_eq!(*ui.lines.lock().unwrap(), ["rsync: connection reset"]);
+        assert_eq!(*ui.progress.lock().unwrap(), [("copying".to_string(), 1_000, 2_000)]);
+        assert_eq!(pending, "   2,000 100%", "the unfinished line waits for the next read");
+
+        let raw = Raw::default();
+        let mut pending = String::new();
+        relay(Piece::Progress(b"   1,000  50%\r".to_vec()), &mut pending, "copying", &raw);
+        assert_eq!(*raw.1.lock().unwrap(), b"   1,000  50%\r", "passed through as it came");
+        assert!(raw.0.progress.lock().unwrap().is_empty() && pending.is_empty(), "and not parsed");
+    }
 
     #[test]
     fn rsync_progress_lines_give_the_bytes_and_a_total_from_the_percentage() {

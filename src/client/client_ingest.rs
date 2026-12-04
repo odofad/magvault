@@ -597,7 +597,33 @@ mod tests {
             "the same files from another volume name the mag too"
         );
         assert_eq!(testkit::log_text(&cc.logs), "", "nothing logged here");
+        assert!(ui.questions.lock().unwrap().is_empty(), "--yes asks nothing");
+        assert!(ui.lines.lock().unwrap().iter().all(|l| l.starts_with("WARNING: already dumped: ")));
+
+        // Without --yes the operator is asked, and the answer decides.
+        let asked = Args::default();
+        for (answer, ok) in [(true, true), (false, false)] {
+            let ui = Recorder { answer: Some(answer), ..Default::default() };
+            let r = confirm_not_dumped(&cc, &asked, &fp, id, &[], &ui);
+            assert_eq!(r.is_ok(), ok, "answered {answer}");
+            assert_eq!(*ui.questions.lock().unwrap(), ["Ingest it again as a new mag?"]);
+            if let Ok(Some((_, warning))) = r {
+                assert!(warning.ends_with("confirmed by the operator"), "{warning}");
+            }
+        }
         let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn the_result_lines_name_the_route_and_where_the_copies_are() {
+        let r =
+            Report { folder: "20261201_a".into(), route: "card → server".into(), synced: false, staging_kept: None };
+        assert_eq!(
+            r.lines(),
+            ["ingested 20261201_a", "  route   card → server", "  server  pending (run `magvault sync`)"]
+        );
+        let r = Report { synced: true, staging_kept: Some(false), ..r };
+        assert_eq!(r.lines()[2..], ["  server  committed", "  staging removed (two backups)"]);
     }
 
     #[test]

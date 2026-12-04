@@ -143,7 +143,14 @@ mod tests {
         put("B.XML", b"two");
         let (one, two) = (hash::sha256_hex(b"one"), hash::sha256_hex(b"two"));
         let expected = [("A/C1.MP4", 3, one.as_str()), ("B.XML", 3, two.as_str())];
-        verify_tree(&dir, &expected, "verifying", &Recorder::default()).unwrap();
+        let ui = Recorder::default();
+        verify_tree(&dir, &expected, "verifying", &ui).unwrap();
+        assert_eq!(
+            *ui.ended.lock().unwrap(),
+            [("verifying".to_string(), 6, 6)],
+            "progress over every byte, then ended"
+        );
+        assert!(ui.lines.lock().unwrap().is_empty() && ui.questions.lock().unwrap().is_empty());
         put(magcard::FILE_NAME, b"card");
         put("ascmhl/0001_x.mhl", b"mhl");
         put(".magvault/magcard.20261201-100000.backup", b"old card");

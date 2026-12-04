@@ -98,6 +98,14 @@ fn ingest_card(
         ingest::commit_db(&s.db, &rec, &entries, &probe.clips, "default-320p", project, &st.dir, &final_dir(&folder))
     })();
     st.finish(result.is_ok());
+    // What the operator was shown: hashing and verifying progress over every byte, no lines.
+    let ended = ui.ended.lock().unwrap().clone();
+    let all = probe.total_bytes;
+    assert_eq!(ended.first(), Some(&("hashing ".to_string(), all, all)), "{ended:?}");
+    if result.is_ok() {
+        assert_eq!(ended.get(1), Some(&("verifying".to_string(), all, all)), "{ended:?}");
+    }
+    assert!(ui.lines.lock().unwrap().is_empty());
     Ingested { folder, mag_uuid, result }
 }
 

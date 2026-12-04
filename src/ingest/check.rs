@@ -262,7 +262,7 @@ fn choose_camera<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{card, details, fps};
+    use super::super::tests::{card, details, existing, fps, REAL};
     use super::*;
     use crate::testkit;
     use crate::ui::tests::Recorder;
@@ -332,6 +332,39 @@ mod tests {
         d.mixed = vec!["PXW-FS5".into(), "ILME-FX6".into()];
         assert!(confirm_mixed(&yes, &d, &Recorder::default()).is_err(), "--yes alone refuses");
         assert!(confirm_mixed(&Args { mixed_ok: true, ..yes }, &d, &Recorder::default()).is_ok());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn the_summary_and_the_mixed_card_question_reach_the_operator_through_the_ui() {
+        let s = testkit::server("ingest-summary-ui");
+        let mut d = details(&s);
+        let src = card(&s.root);
+        let probe = probe::probe(&src, false).unwrap();
+        let ui = Recorder::default();
+        print_summary(&src, &probe, &Args::default(), &d, &existing(REAL, Kind::Real), &["route  x".into()], &ui);
+        let lines = ui.lines.lock().unwrap().clone();
+        assert_eq!((lines.first().map(String::as_str), lines.last().map(String::as_str)), (Some(""), Some("")));
+        assert!(lines.contains(&format!("  source      {}", src.display())), "{lines:#?}");
+        assert!(lines.iter().any(|l| l.starts_with("  files       3 (2 clips, 1 sidecars, 0 other) · ")), "{lines:#?}");
+        assert!(lines.contains(&"  gamma       S-Log2  (guessed)".to_string()), "{lines:#?}");
+        assert!(lines.contains(&"  notes       B cam".to_string()), "{lines:#?}");
+        assert!(lines.contains(&"  route  x".to_string()), "{lines:#?}");
+        assert!(ui.questions.lock().unwrap().is_empty(), "the summary asks nothing");
+
+        d.mixed = vec!["PXW-FS5".into(), "ILME-FX6".into()];
+        for (answer, ok) in [(true, true), (false, false)] {
+            let ui = Recorder { answer: Some(answer), ..Default::default() };
+            assert_eq!(confirm_mixed(&Args::default(), &d, &ui).is_ok(), ok, "answered {answer}");
+            assert_eq!(*ui.questions.lock().unwrap(), ["Ingest the whole card as one mag anyway?"]);
+            let warned = ui.lines.lock().unwrap();
+            assert!(
+                warned.len() == 1 && warned[0].starts_with("WARNING: this card holds clips from more than one camera")
+            );
+        }
+        let ui = Recorder::default();
+        confirm_mixed(&Args { mixed_ok: true, ..Default::default() }, &d, &ui).unwrap();
+        assert!(ui.lines.lock().unwrap()[0].ends_with("(accepted with --mixed-ok)"), "warned, not asked");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
