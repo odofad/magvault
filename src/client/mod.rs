@@ -1,18 +1,6 @@
-//! Client → server transport (Phase 1).
-//!
-//! The client only ever talks to `magvault gate` on the server (forced command for its SSH
-//! key): `ping`, `projects`, upload with rsync into its own spool, `commit <folder>`,
-//! `status <folder>`. The server (`magvault serve`) verifies and commits; the client marks a
-//! mag synced (field set) or removes it (local staging) only after `status` says
-//! `committed`.
-//!
-//! `server_transport: local` (test only) runs the gate as a local process and rsyncs
-//! straight into the spool folder; everything else is identical.
-//!
-//! Server status (PLAN.md "Client ↔ server status"): the server is ready only when the
-//! gate answers *and* reports `serve alive`; SSH up with serve down is "server up,
-//! committer down". Ingest and sync wait for a committer that is down for at most
-//! `committer_wait` seconds, then stop with a clear message (the mag stays pending).
+//! The client side: the transport to the server's gate, the client ingest, sync, the
+//! staging cache, temp projects, the caches of what the server publishes, and the issue
+//! queue.
 //!
 //! Client issues (PLAN.md "Client issues on the server log"): operational problems and,
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
@@ -22,319 +10,19 @@ pub mod client_ingest;
 pub mod staging;
 pub mod sync;
 pub mod temps;
+mod transport;
+
+pub use transport::{parse_serve, ServerStatus, Transport, COMMITTER_DOWN};
 
 use crate::cardinfo::Requirements;
-use crate::config::{ClientConfig, ServerLink};
-use crate::error::{Context, Error, Result};
+use crate::config::ClientConfig;
+use crate::error::{Error, Result};
 use crate::ingest::{self, Kind};
-use crate::interrupt;
 use crate::log::Level;
 use crate::textfile::atomic_write;
-use crate::util::esc;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
-
-pub struct Transport {
-    link: ServerLink,
-}
-
-/// What `ping` found when the gate answered.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ServerStatus {
-    /// Gate up and `magvault serve` alive: commits are accepted.
-    Ready,
-    /// Gate up, committer down (the reason from the heartbeat).
-    CommitterDown(String),
-}
-
-pub const COMMITTER_DOWN: &str = "server up, committer down";
-
-const SSH_OPTS: &[&str] = &["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes"];
-
-impl Transport {
-    pub fn new(cc: &ClientConfig) -> Option<Transport> {
-        cc.server.clone().map(|link| Transport { link })
-    }
-
-    pub fn describe(&self) -> String {
-        match &self.link {
-            ServerLink::Ssh { user, host, .. } => format!("{user}@{host}"),
-            ServerLink::Local { label, .. } => format!("local test gate ({label})"),
-        }
-    }
-
-    fn ssh_base(user: &str, host: &str, key: &Option<PathBuf>) -> Vec<String> {
-        let mut v: Vec<String> = SSH_OPTS.iter().map(|s| s.to_string()).collect();
-        if let Some(k) = key {
-            v.push("-i".into());
-            v.push(k.display().to_string());
-        }
-        v.push(format!("{user}@{host}"));
-        v
-    }
-
-    /// Run one gate command; stdout on success.
-    pub fn call(&self, cmd: &str) -> Result<String> {
-        self.call_input(cmd, None)
-    }
-
-    /// Run one gate command with `input` on its stdin (the `log` verb).
-    pub fn call_input(&self, cmd: &str, input: Option<&str>) -> Result<String> {
-        let mut c = match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                let mut c = Command::new("ssh");
-                c.args(Self::ssh_base(user, host, key)).arg(cmd);
-                c
-            }
-            ServerLink::Local { spool, results, label } => {
-                let mut c = Command::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
-                c.arg("gate").arg("--spool").arg(spool).arg("--results").arg(results).arg("--client").arg(label);
-                c.env("SSH_ORIGINAL_COMMAND", cmd);
-                c
-            }
-        };
-        let verb = cmd.split(' ').next().unwrap_or("");
-        if verb != "log" {
-            crate::log::dbg("gate", &format!("call {verb}"));
-        }
-        let mut child = c
-            .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .ctx("cannot reach the server")?;
-        if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-            use std::io::Write;
-            // A gate that exits early fails the call itself, which is reported.
-            let _ = stdin.write_all(text.as_bytes());
-        }
-        let out = child.wait_with_output().ctx("cannot reach the server")?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
-            crate::bail!("server gate refused `{verb}`: {}", esc(err.trim()));
-        }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-    }
-
-    /// `Err`: the gate cannot be reached (offline). Otherwise ready or committer down.
-    pub fn ping(&self) -> Result<ServerStatus> {
-        let out = match self.call("ping") {
-            Ok(o) => o,
-            Err(e) => {
-                queue_issue(Level::Warn, &format!("cannot reach the server: {}", first_line(e.msg())));
-                return Err(e);
-            }
-        };
-        let mut lines = out.lines();
-        if !lines.next().unwrap_or("").starts_with("magvault-gate ok") {
-            crate::bail!("unexpected answer from the server: {}", esc(&out));
-        }
-        let st = parse_serve(lines.next().unwrap_or(""));
-        if let ServerStatus::CommitterDown(why) = &st {
-            queue_issue(Level::Warn, &format!("{COMMITTER_DOWN} ({why})"));
-        }
-        flush_issues(self);
-        Ok(st)
-    }
-
-    /// Ready, or wait up to `wait` seconds for a committer that is down. `what` names the
-    /// waiting step for the messages ("ingest", "sync").
-    pub fn wait_ready(&self, wait: u64, what: &str) -> Result<()> {
-        let start = Instant::now();
-        let mut said = false;
-        loop {
-            match self.ping()? {
-                ServerStatus::Ready => {
-                    if said {
-                        crate::say!("server committer is back; continuing");
-                    }
-                    return Ok(());
-                }
-                ServerStatus::CommitterDown(why) => {
-                    if !said {
-                        crate::say!("WARNING: {COMMITTER_DOWN} ({why}); {what} waits up to {wait} s");
-                        queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; {what} waiting"));
-                        said = true;
-                    }
-                    if start.elapsed() >= Duration::from_secs(wait) {
-                        let msg = format!(
-                            "{COMMITTER_DOWN} for {wait} s ({why}); {what} stopped waiting, the mag stays pending here (run `magvault sync` once `magvault serve` runs on the server)"
-                        );
-                        queue_issue(
-                            Level::Error,
-                            &format!("timeout: {COMMITTER_DOWN} for {wait} s; {what} gave up, mag pending"),
-                        );
-                        crate::bail!("{msg}");
-                    }
-                }
-            }
-            sleep_checked(Duration::from_secs(wait.clamp(1, 5)))?;
-        }
-    }
-
-    /// Open projects on the server: (uuid, name, kind).
-    pub fn projects(&self) -> Result<Vec<(String, String, Kind)>> {
-        Ok(parse_projects(&self.call("projects")?))
-    }
-
-    /// Is this client's key a producer key (may change the Job card)?
-    pub fn producer(&self) -> Result<bool> {
-        Ok(self.call("role")?.trim() == "producer")
-    }
-
-    /// Change an open project's requirements from the Job card (producer keys only); the
-    /// gate waits for serve and returns its message.
-    pub fn jobcard(&self, project: &str, req: &Requirements) -> Result<String> {
-        // A refusal comes back as the gate's own error line ("error: …"): keep only the
-        // reason, so it is printed once (hardware test 2026-12-02: "error: error: …").
-        let out = self.call(&format!("jobcard {project} {}", req.render())).map_err(|e| {
-            let m = e.msg().trim_start_matches("server gate refused `jobcard`: ");
-            Error::new(m.strip_prefix("error: ").unwrap_or(m).to_string())
-        })?;
-        Ok(out.strip_prefix("ok ").unwrap_or(&out).to_string())
-    }
-
-    /// Mag → project on the server (raw `assignments` lines; see `pullback`).
-    pub fn assignments(&self) -> Result<String> {
-        self.call("assignments")
-    }
-
-    /// Requirements of open projects on the server (`uuid | fps=25 res=HD`).
-    pub fn requirements(&self) -> Result<BTreeMap<String, Requirements>> {
-        // §14 allowed: the gate verb `requirements` (a list), not a request action.
-        Ok(parse_requirements(&self.call("requirements")?))
-    }
-
-    /// The server's camera profiles (id with its formats, gammas, gamuts). `None` when the
-    /// server does not publish them yet (older gate, or serve has not run since the update).
-    pub fn cameras(&self) -> Result<Option<Vec<ServerCamera>>> {
-        let out = match self.call("cameras") {
-            Ok(o) => o,
-            Err(e) if e.msg().contains("command refused") => return Ok(None),
-            Err(e) => return Err(e),
-        };
-        let v = parse_cameras(&out);
-        Ok((!v.is_empty()).then_some(v))
-    }
-
-    /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.
-    pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path) -> Result<()> {
-        match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                let mut e = String::from("ssh");
-                for o in SSH_OPTS {
-                    e.push(' ');
-                    e.push_str(o);
-                }
-                if let Some(k) = key {
-                    e.push_str(&format!(" -i {}", k.display()));
-                }
-                ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e])
-            }
-            ServerLink::Local { spool, label, .. } => {
-                let dest = spool.join(label).join(folder);
-                std::fs::create_dir_all(&dest).ctx(format!("cannot create {}", dest.display()))?;
-                ingest::rsync_copy(src_root, rels, &dest, list_file)
-            }
-        }
-    }
-
-    pub fn commit(&self, folder: &str) -> Result<()> {
-        let out = self.call(&format!("commit {folder}"))?;
-        if out != crate::gate::CommitAnswer::Queued.as_str() {
-            crate::bail!("server did not queue {folder}: {}", esc(&out));
-        }
-        Ok(())
-    }
-
-    /// The commit state of `folder` and the committer state.
-    pub fn status(&self, folder: &str) -> Result<(String, ServerStatus)> {
-        let out = self.call(&format!("status {folder}"))?;
-        let mut lines = out.lines();
-        let st = lines.next().unwrap_or("").trim().to_string();
-        Ok((st, parse_serve(lines.next().unwrap_or(""))))
-    }
-
-    /// Wait until the server has verified and committed `folder`. Ctrl+C stops waiting (the
-    /// mag stays pending and is picked up by the next sync). A committer that stays down
-    /// for `wait` seconds ends the wait with a clear message.
-    pub fn wait_committed(&self, folder: &str, wait: u64) -> Result<()> {
-        let start = Instant::now();
-        let mut last_note = Instant::now();
-        let mut down_since: Option<Instant> = None;
-        loop {
-            interrupt::check()?;
-            let (st, serve) = self.status(folder)?;
-            use crate::gate::CommitAnswer;
-            match st.parse::<CommitAnswer>() {
-                Ok(CommitAnswer::Committed) => return Ok(()),
-                Ok(CommitAnswer::Queued | CommitAnswer::Verifying) => {}
-                _ if st.starts_with("error") => {
-                    crate::bail!("the server refused {folder}: {}", esc(&st))
-                }
-                _ => crate::bail!("the server has no commit request for {folder} ({})", esc(&st)),
-            }
-            match &serve {
-                ServerStatus::Ready => down_since = None,
-                ServerStatus::CommitterDown(why) => {
-                    let since = *down_since.get_or_insert_with(|| {
-                        crate::say!(
-                            "WARNING: {COMMITTER_DOWN} ({why}); waiting up to {wait} s for the commit of {folder}"
-                        );
-                        queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; commit of {folder} waiting"));
-                        Instant::now()
-                    });
-                    if since.elapsed() >= Duration::from_secs(wait) {
-                        queue_issue(
-                            Level::Error,
-                            &format!("timeout: {COMMITTER_DOWN} for {wait} s; {folder} uploaded but not committed"),
-                        );
-                        crate::bail!(
-                            "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here (run `magvault sync` once `magvault serve` runs)"
-                        );
-                    }
-                }
-            }
-            if start.elapsed() > Duration::from_secs(6 * 3600) {
-                crate::bail!("no answer from the server for {folder} after 6 hours; it stays pending");
-            }
-            if last_note.elapsed() > Duration::from_secs(30) {
-                crate::say!("waiting for the server to verify {folder} ({st}) …");
-                last_note = Instant::now();
-            }
-            crate::out::send(crate::out::Msg::Progress { label: format!("server {st}"), done: 0, total: 0 });
-            sleep_checked(Duration::from_secs(2))?;
-        }
-    }
-}
-
-fn sleep_checked(d: Duration) -> Result<()> {
-    let end = Instant::now() + d;
-    while Instant::now() < end {
-        interrupt::check()?;
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    Ok(())
-}
-
-fn first_line(s: &str) -> String {
-    s.lines().next().unwrap_or("").to_string()
-}
-
-/// The gate's committer line: `serve alive` or `serve down: …` (an old gate without the
-/// line counts as down: nobody vouches for the committer).
-pub fn parse_serve(line: &str) -> ServerStatus {
-    let l = line.trim();
-    if l == "serve alive" {
-        ServerStatus::Ready
-    } else if let Some(why) = l.strip_prefix("serve down: ") {
-        ServerStatus::CommitterDown(why.to_string())
-    } else {
-        ServerStatus::CommitterDown("the server does not report its committer".into())
-    }
-}
 
 // ---- client issues → server log ----------------------------------------------------------
 
@@ -680,6 +368,7 @@ pub fn project_requirements(p: &ingest::ProjectChoice, reqs: &BTreeMap<String, R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn server_camera_list_roundtrip_and_check() {
@@ -766,17 +455,6 @@ mod tests {
         );
         assert!(pick(&args("night", Some("25"))).unwrap_err().msg().contains("already used"));
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn committer_line_decides_ready() {
-        assert_eq!(parse_serve("serve alive"), ServerStatus::Ready);
-        assert_eq!(
-            parse_serve("serve down: no heartbeat for 40 s"),
-            ServerStatus::CommitterDown("no heartbeat for 40 s".into())
-        );
-        // An answer without the committer line is never "ready".
-        assert!(matches!(parse_serve(""), ServerStatus::CommitterDown(_)));
     }
 
     #[test]
