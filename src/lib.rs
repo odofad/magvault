@@ -1,5 +1,5 @@
 //! Magvault: archive and retrieval for camera media mags. The `magvault` binary is a thin
-//! entry point (`src/main.rs`) into [`cli::main`]; every module lives in this library so
+//! entry point (`src/main.rs`) into [`cli::run`]; every module lives in this library so
 //! integration tests in `tests/` can reach it (rulebook §2, §7).
 
 pub mod camera_meta;

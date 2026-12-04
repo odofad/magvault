@@ -1,5 +1,7 @@
-//! The command line: argument parsing and every command (Phases 0–2). See `magvault --help`.
-//! `src/main.rs` calls [`main`]; wave 5 of the compliance rework splits this file by command.
+//! The command line (see `magvault --help`). `src/main.rs` calls [`run`]; `dispatch` sends
+//! each command to its group: `args` (the parser), `init`, `cards`, `server` (a server config
+//! directory, and the gate), `client` (a client config directory), and one file per command
+//! group (`projects`, `encoder`, `staging`, `usb`); `help` holds the help texts.
 
 mod args;
 mod cards;
@@ -18,7 +20,8 @@ use std::process::ExitCode;
 
 use args::parse_cli;
 
-fn run() -> Result<ExitCode> {
+/// Parse the arguments and run the command.
+fn dispatch() -> Result<ExitCode> {
     let mut cli = parse_cli()?;
     if cli.flag(&["--version"]) {
         println!("magvault {}", env!("CARGO_PKG_VERSION"));
@@ -88,9 +91,10 @@ fn warn_unknown_keys(logs: &std::path::Path, warnings: &[String]) {
     }
 }
 
-pub fn main() -> ExitCode {
+/// The `magvault` binary: an error is printed here (`error: …`) with exit code 1.
+pub fn run() -> ExitCode {
     interrupt::default_sigpipe();
-    match run() {
+    match dispatch() {
         Ok(code) => code,
         Err(e) => {
             // Errors can quote card file names and labels: escape control characters per line.
