@@ -6,6 +6,7 @@ mod encoder;
 pub mod help;
 mod projects;
 mod staging;
+mod usb;
 
 use crate::error::{Error, Result};
 use crate::*;
@@ -282,7 +283,6 @@ fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Result<ExitCode
     r
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> Result<ExitCode> {
     let cc = cc.clone();
     match cmd {
@@ -323,39 +323,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             Ok(if rep.failed > 0 || !rep.waiting.is_empty() { ExitCode::from(1) } else { ExitCode::SUCCESS })
         }
         "usb" => {
-            let roots = scan_roots(&mut cli);
-            let sub = cli.positional.first().cloned().unwrap_or_else(|| "status".into());
-            let yes = cli.flag(&["--yes", "-y"]);
-            match sub.as_str() {
-                "status" => {
-                    cli.reject_unknown(&[])?;
-                    usb::status(&roots)?;
-                }
-                "prepare" => {
-                    cli.reject_unknown(&[])?;
-                    usb::prepare_interactive(&cc, &roots)?;
-                }
-                "prepare-master" => {
-                    let device =
-                        cli.take("--device").ok_or_else(|| Error::new("prepare-master needs --device".into()))?;
-                    let label = cli.take("--label").ok_or_else(|| Error::new("prepare-master needs --label".into()))?;
-                    cli.reject_unknown(&["--yes", "-y"])?;
-                    usb::prepare_master_cmd(&cc, &device, &label, yes)?;
-                }
-                "prepare-slave" => {
-                    let device =
-                        cli.take("--device").ok_or_else(|| Error::new("prepare-slave needs --device".into()))?;
-                    let set = cli.take("--set");
-                    cli.reject_unknown(&["--yes", "-y"])?;
-                    usb::prepare_slave_cmd(&cc, &device, set.as_deref(), yes, &roots)?;
-                }
-                "clean" => {
-                    let set = cli.take("--set");
-                    cli.reject_unknown(&["--yes", "-y"])?;
-                    usb::clean(&cc, set.as_deref(), yes, &roots)?;
-                }
-                other => bail!("unknown usb command {other:?} (status, prepare, prepare-master, prepare-slave, clean)"),
-            }
+            self::usb::command(&cc, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "ui" => {
