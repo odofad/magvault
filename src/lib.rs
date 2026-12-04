@@ -44,3 +44,165 @@ pub mod time;
 pub mod tui;
 pub mod usb;
 pub mod util;
+
+/// Fixtures for the unit tests: scratch folders, a server install made by `magvault init`,
+/// and projects and mags written through their stores. Nothing here is a test double; each
+/// test sets up its own install and removes nothing it did not create.
+#[cfg(test)]
+pub mod testkit {
+    use crate::cardinfo::Requirements;
+    use crate::config::Config;
+    use crate::db::Db;
+    use crate::ingest::Kind;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+    /// A new, empty folder for one test under the system temp folder.
+    pub fn scratch(name: &str) -> PathBuf {
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("magvault-unit-{name}-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A server install: `magvault init` with its config in `<root>/config` and every data
+    /// root under `<root>/data` (starter camera and encoder profiles, schema).
+    pub struct Server {
+        pub root: PathBuf,
+        pub cfg: Config,
+        pub db: Db,
+    }
+
+    pub fn server(name: &str) -> Server {
+        let root = scratch(name);
+        crate::init::run(&root.join("config"), Some(&root.join("data")), false).unwrap();
+        let cfg = crate::config::load(&root.join("config")).unwrap();
+        let db = Db::open(&cfg.paths.db_file()).unwrap();
+        crate::db::ensure_schema(&db).unwrap();
+        Server { root, cfg, db }
+    }
+
+    /// An open project. `fps` is its required frame rate (none: no requirements).
+    pub fn project(db: &Db, id: &str, name: &str, kind: Kind, fps: Option<u32>) {
+        let req = Requirements { fps, ..Default::default() };
+        let p = crate::projects::store::NewProject {
+            id,
+            name,
+            kind,
+            notes: "",
+            requirements: &req,
+            seq: crate::projects::store::next_seq(db).unwrap(),
+            now: "2026-12-01T10:00:00Z",
+            approved_by: None,
+        };
+        crate::projects::store::create(db, &p).unwrap();
+    }
+
+    /// The folder name of a mag: `20261201_<id>`.
+    pub fn folder(id: &str) -> String {
+        format!("20261201_{id}")
+    }
+
+    /// A mag of `project` with these files (relative path, content): a database record
+    /// whose manifest holds each file's size and SHA-256, and a clip for each `.MP4`. Nothing
+    /// is written to disk (see [`mag_on_disk`]).
+    pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
+        use crate::mag::store as mags;
+        let folder = folder(id);
+        let now = "2026-12-01T10:00:00Z";
+        let total: u64 = files.iter().map(|f| f.1.len() as u64).sum();
+        mags::insert(
+            db,
+            &mags::NewMag {
+                id,
+                project_id: project,
+                folder: &folder,
+                shoot_date: "2026-12-01",
+                camera_profile_id: Some("sony-pxw-fs5"),
+                file_format: "XAVC",
+                gamma: "S-Log3",
+                gamut: "S-Gamut3.Cine",
+                size_bytes: total,
+                file_count: files.len() as i64,
+                source_label: "CARD1",
+                ingested_by: "op@host",
+                now,
+                notes: "",
+                seq: 1,
+            },
+        )
+        .unwrap();
+        for (i, (rel, bytes)) in files.iter().enumerate() {
+            let sha = crate::hash::sha256_hex(bytes);
+            let clip = rel.ends_with(".MP4").then(|| format!("{id}-clip{i}"));
+            if let Some(c) = &clip {
+                mags::insert_clip(
+                    db,
+                    &mags::NewClip {
+                        id: c,
+                        mag_id: id,
+                        relative_path: rel,
+                        original_filename: Path::new(rel).file_name().unwrap().to_str().unwrap(),
+                        size: bytes.len() as u64,
+                        checksum: &sha,
+                        duration_ms: Some(1000),
+                        fps: Some("25"),
+                        width: Some(1920),
+                        height: Some(1080),
+                        audio_streams: Some(1),
+                        audio_channels: Some("2"),
+                        proxy_status: mags::ProxyStatus::None,
+                        now,
+                        seq: 1,
+                    },
+                )
+                .unwrap();
+            }
+            let role = if clip.is_some() { crate::probe::Role::Media } else { crate::probe::Role::Other };
+            mags::insert_file(
+                db,
+                &mags::NewFile {
+                    mag_id: id,
+                    rel,
+                    size: bytes.len() as u64,
+                    mtime: now,
+                    sha256: &sha,
+                    role,
+                    clip_id: clip.as_deref(),
+                },
+            )
+            .unwrap();
+        }
+    }
+
+    /// [`mag`], plus its folder in `mags/`: the files and a `magcard.txt` rendered from the
+    /// database record. Returns the folder's path.
+    pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        mag(&s.db, id, project, files);
+        let dir = s.cfg.paths.mags.join(folder(id));
+        for (rel, bytes) in files {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, bytes).unwrap();
+        }
+        let rec = crate::catalog::load_record(&s.db, id).unwrap().unwrap();
+        let card = crate::catalog::card_from_record(&rec, None).render().unwrap();
+        std::fs::write(dir.join(crate::magcard::FILE_NAME), card).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_test_install_is_a_loadable_server_config_with_a_schema() {
+        let s = server("kit");
+        assert!(s.cfg.paths.mags.starts_with(s.root.join("data")));
+        assert!(s.cfg.unknown_keys.is_empty(), "{:?}", s.cfg.unknown_keys);
+        project(&s.db, "p1", "ACME", Kind::Real, Some(25));
+        let dir = mag_on_disk(&s, "m1", "p1", &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
+        assert!(dir.join(crate::magcard::FILE_NAME).is_file());
+        assert_eq!(crate::mag::store::clips_of(&s.db, "m1").unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

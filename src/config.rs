@@ -476,4 +476,177 @@ mod tests {
         let local = "mode: client\nserver_transport: local\nlocal_spool: s\nlocal_results: r\nlocal_label: dit-a\n";
         assert!(unknown_keys(f, local, CLIENT_PATH_KEYS).is_empty());
     }
+
+    fn write(dir: &Path, name: &str, text: &str) {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    /// A server `path.conf` with every required root, relative to the config folder.
+    const SERVER_PATHS: &str = "format: magvault-path/1\nmags: data/mags\nproxies: data/proxies\nbins: data/bins\n\
+        db: data/db\nlogs: data/logs\ncameras: cameras\nencoders: encoders\ncustom_encode: data/custom\n\
+        telemetry_live: /dev/shm/t.json\ntelemetry_disk: data/state/t.json\n";
+
+    #[test]
+    fn server_roots_resolve_against_the_config_folder_and_incoming_defaults_under_mags() {
+        let dir = crate::testkit::scratch("config-roots");
+        write(&dir, "path.conf", SERVER_PATHS);
+        let cfg = load(&dir).unwrap();
+        assert_eq!(cfg.paths.mags, dir.join("data/mags"));
+        assert_eq!(cfg.paths.incoming, dir.join("data/mags/.incoming"), "incoming defaults inside mags");
+        assert_eq!(cfg.paths.db_file(), dir.join("data/db").join("magvault.sqlite"));
+        assert_eq!(cfg.paths.telemetry_live, PathBuf::from("/dev/shm/t.json"), "absolute paths stay as given");
+        write(&dir, "path.conf", &format!("{SERVER_PATHS}incoming: /srv/magvault/mags/.incoming\n"));
+        assert_eq!(load(&dir).unwrap().paths.incoming, PathBuf::from("/srv/magvault/mags/.incoming"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn given_a_path_conf_without_a_required_root_when_loaded_then_refused() {
+        let dir = crate::testkit::scratch("config-missing");
+        for key in REQUIRED_ROOTS {
+            let text: String =
+                SERVER_PATHS.lines().filter(|l| !l.starts_with(&format!("{key}:"))).map(|l| format!("{l}\n")).collect();
+            write(&dir, "path.conf", &text);
+            assert!(load(&dir).is_err(), "{key} missing");
+            write(&dir, "path.conf", &format!("{text}{key}:\n"));
+            assert!(load(&dir).is_err(), "{key} empty");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_come_from_magvault_conf_and_comments_are_neither_settings_nor_unknown_keys() {
+        let dir = crate::testkit::scratch("config-settings");
+        write(&dir, "path.conf", &format!("{SERVER_PATHS}# a comment: here\nincomming: x\n"));
+        write(
+            &dir,
+            "magvault.conf",
+            "format: magvault/1\nencoder: cpu\n# ffmpeg: /opt/ffmpeg\nvaapi_devcie: /dev/dri/x\n",
+        );
+        let cfg = load(&dir).unwrap();
+        assert_eq!(cfg.setting("encoder"), Some("cpu"));
+        assert_eq!(cfg.setting("ffmpeg"), None, "a commented key is not set");
+        assert_eq!(cfg.unknown_keys.len(), 2, "one per misspelled key, from both files: {:?}", cfg.unknown_keys);
+        assert!(cfg.unknown_keys[0].starts_with(&dir.join("path.conf").display().to_string()));
+        assert!(cfg.unknown_keys[1].starts_with(&dir.join("magvault.conf").display().to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_magvault_conf_means_no_settings() {
+        let dir = crate::testkit::scratch("config-nosettings");
+        write(&dir, "path.conf", SERVER_PATHS);
+        let cfg = load(&dir).unwrap();
+        assert!(cfg.settings.is_empty());
+        assert!(cfg.unknown_keys.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_mode_line_names_a_server_or_a_client_install() {
+        let dir = crate::testkit::scratch("config-mode");
+        for (text, mode) in
+            [("format: x\n", Mode::Server), ("mode: server\n", Mode::Server), ("mode: client\n", Mode::Client)]
+        {
+            write(&dir, "path.conf", text);
+            assert_eq!(read_mode(&dir).unwrap(), mode, "{text:?}");
+        }
+        write(&dir, "path.conf", "mode: producer\n");
+        assert!(read_mode(&dir).is_err(), "an unknown mode is refused, not taken as a server");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const CLIENT_PATHS: &str =
+        "format: magvault-client-path/1\nmode: client\nstaging: staging\nlogs: logs\ncameras: cameras\n";
+
+    #[test]
+    fn a_client_config_has_its_defaults_when_magvault_conf_is_silent() {
+        let dir = crate::testkit::scratch("config-client");
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}server_host: courage\n"));
+        let cc = load_client(&dir).unwrap();
+        assert_eq!(cc.staging, dir.join("staging"));
+        match &cc.server {
+            Some(ServerLink::Ssh { user, host, key: None }) => {
+                assert_eq!((user.as_str(), host.as_str()), ("magvaultclient", "courage"), "the gate account by default")
+            }
+            other => panic!("expected ssh to courage, got {other:?}"),
+        }
+        assert_eq!(cc.usb_helper, PathBuf::from(DEFAULT_HELPER));
+        assert_eq!((cc.debug, cc.committer_wait, cc.staging_autoclean), (false, DEFAULT_COMMITTER_WAIT, true));
+        write(&dir, "path.conf", CLIENT_PATHS);
+        assert!(load_client(&dir).unwrap().server.is_none(), "no server_host: no server");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn client_settings_are_read_and_a_bad_value_is_refused_not_defaulted() {
+        let dir = crate::testkit::scratch("config-client-settings");
+        write(&dir, "path.conf", CLIENT_PATHS);
+        write(&dir, "magvault.conf", "format: magvault/1\ndebug: yes\ncommitter_wait: 5\nstaging_autoclean: no\n");
+        let cc = load_client(&dir).unwrap();
+        assert_eq!((cc.debug, cc.committer_wait, cc.staging_autoclean), (true, 5, false));
+        for bad in ["debug: maybe", "committer_wait: soon", "staging_autoclean: sometimes", "date_format: YY"] {
+            write(&dir, "magvault.conf", &format!("format: magvault/1\n{bad}\n"));
+            assert!(load_client(&dir).is_err(), "{bad}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_local_test_transport_needs_its_three_keys() {
+        let dir = crate::testkit::scratch("config-local");
+        let local = "server_transport: local\nlocal_spool: spool\nlocal_results: results\nlocal_label: dit-a\n";
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}{local}"));
+        match load_client(&dir).unwrap().server {
+            Some(ServerLink::Local { spool, results, label }) => {
+                assert_eq!((spool, results, label.as_str()), (dir.join("spool"), dir.join("results"), "dit-a"))
+            }
+            other => panic!("expected the local transport, got {other:?}"),
+        }
+        for key in ["local_spool", "local_results", "local_label"] {
+            let text: String = local.lines().filter(|l| !l.starts_with(key)).map(|l| format!("{l}\n")).collect();
+            write(&dir, "path.conf", &format!("{CLIENT_PATHS}{text}"));
+            assert!(load_client(&dir).is_err(), "{key} missing");
+        }
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}server_transport: ftp\n"));
+        assert!(load_client(&dir).is_err(), "an unknown transport is refused");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn given_a_client_path_conf_without_staging_when_loaded_then_refused() {
+        let dir = crate::testkit::scratch("config-client-missing");
+        write(&dir, "path.conf", "mode: client\nlogs: logs\ncameras: cameras\n");
+        assert!(load_client(&dir).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn staging_and_incoming_are_refused_in_temporary_filesystems() {
+        // Under /tmp by name, whatever TMPDIR says.
+        let dir = PathBuf::from(format!("/tmp/magvault-unit-config-tmp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(check_not_tmp("staging", &dir.join("staging")).is_err());
+        let p = Paths {
+            mags: dir.join("mags"),
+            incoming: dir.join("mags/.incoming"),
+            proxies: dir.join("p"),
+            bins: dir.join("b"),
+            db_dir: dir.join("db"),
+            logs: dir.join("l"),
+            cameras: dir.join("c"),
+            encoders: dir.join("e"),
+            custom_encode: dir.join("ce"),
+            telemetry_live: dir.join("t/live.json"),
+            telemetry_disk: dir.join("t/disk.json"),
+        };
+        ensure_roots(&p).unwrap();
+        for d in [&p.mags, &p.incoming, &p.proxies.join("db"), &p.proxies.join("hq"), &p.custom_encode, &dir.join("t")]
+        {
+            assert!(d.is_dir(), "{} created", d.display());
+        }
+        assert!(!p.telemetry_live.exists(), "telemetry entries are files, not folders");
+        assert!(check_incoming(&p).is_err(), "incoming under /tmp");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
