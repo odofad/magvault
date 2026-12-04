@@ -11,9 +11,8 @@ mod server;
 mod staging;
 mod usb;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::*;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use args::{parse_cli, scan_roots};
@@ -63,12 +62,7 @@ fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         "gate" => {
-            let spool = cli.take("--spool").ok_or_else(|| Error::new("gate needs --spool".into()))?;
-            let results = cli.take("--results").ok_or_else(|| Error::new("gate needs --results".into()))?;
-            let client = cli.take("--client").ok_or_else(|| Error::new("gate needs --client".into()))?;
-            let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into());
-            cli.reject_unknown(&[])?;
-            gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync))?;
+            self::server::gate(&mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
         "cards" => {
