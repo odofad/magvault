@@ -10,6 +10,10 @@
 //!   helper (`magvault-helper`) via sudo; nothing is written or deleted until the sudo
 //!   password is accepted. Prepare is refused on a drive that holds pending mags; Clean is
 //!   only offered when every mag is synced.
+//!
+//! Files: `set` (the backup file, sets, mag lists, the Prepare / Clean rules), `disks` (drives
+//! that can be prepared, from lsblk), `helper_call` (running the root helper, sudo),
+//! `usb` (Prepare and Clean as the CLI and TUI run them).
 
 mod disks;
 mod helper_call;

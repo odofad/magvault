@@ -10,9 +10,6 @@ pub fn is_root() -> bool {
     crate::sys::is_root()
 }
 
-/// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
-/// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
-/// Returns the helper's stdout.
 /// The sudo password the TUI asked for, handed to `sudo -S` for the next helper call and
 /// then forgotten. Never logged, never written anywhere.
 static SUDO_PASSWORD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -74,6 +71,9 @@ fn sudo_refused(stderr: &str) -> bool {
     SUDO_REFUSALS.iter().any(|m| stderr.contains(m))
 }
 
+/// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
+/// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
+/// Returns the helper's stdout.
 #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
