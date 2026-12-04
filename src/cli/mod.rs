@@ -2,6 +2,7 @@
 //! `src/main.rs` calls [`main`]; wave 5 of the compliance rework splits this file by command.
 
 mod args;
+mod client;
 mod encoder;
 pub mod help;
 mod projects;
@@ -31,7 +32,7 @@ fn run() -> Result<ExitCode> {
             .and_then(|d| config::read_mode(&d).ok().map(|m| (d, m)))
             .filter(|(_, m)| *m == config::Mode::Client);
         if let (false, true, Some((dir, _))) = (cli.flag(&["--help", "-h"]), tty, client) {
-            return client_command("ui", cli, &dir);
+            return self::client::client_command("ui", cli, &dir);
         }
         print!("{}", help::TOP);
         return Ok(if cli.flag(&["--help", "-h"]) { ExitCode::SUCCESS } else { ExitCode::from(2) });
@@ -160,7 +161,7 @@ fn run() -> Result<ExitCode> {
             let dir = config::resolve_dir(cli.config.as_deref())?;
             match config::read_mode(&dir)? {
                 config::Mode::Server => server_command(&cmd, cli, &dir),
-                config::Mode::Client => client_command(&cmd, cli, &dir),
+                config::Mode::Client => self::client::client_command(&cmd, cli, &dir),
             }
         }
     }
@@ -270,110 +271,6 @@ fn warn_unknown_keys(logs: &std::path::Path, warnings: &[String]) {
     for w in warnings {
         log::Log::new(logs).warn("config", w);
         crate::say!("WARNING: {w}");
-    }
-}
-
-fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
-    let cc = config::load_client(dir)?;
-    log::configure(&cc.logs, cli.debug || cc.debug);
-    warn_unknown_keys(&cc.logs, &cc.unknown_keys);
-    client::start_issues(&cc);
-    let r = client_command_inner(cmd, cli, &cc);
-    client::finish_issues(&cc);
-    r
-}
-
-fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> Result<ExitCode> {
-    let cc = cc.clone();
-    match cmd {
-        "ingest" => {
-            let mut base = base_args(&mut cli)?;
-            let roots = scan_roots(&mut cli);
-            let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
-            let set_label = cli.take("--set");
-            cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--force"])?;
-            let cams = profiles::load_cameras(&cc.cameras).profiles;
-            base.source = source_or_card(&cli.positional, &cams, &roots, base.yes)?;
-            let a = client_ingest::ClientArgs {
-                base,
-                via,
-                mirror_set: cli.flag(&["--mirror-set"]),
-                set_label,
-                no_sync: cli.flag(&["--no-sync"]),
-                scan_roots: roots,
-            };
-            client_ingest::run(&cc, a)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "sync" => {
-            let roots = scan_roots(&mut cli);
-            let set = cli.take("--set");
-            cli.reject_unknown(&[])?;
-            let rep = sync::run(&cc, &roots, set.as_deref())?;
-            println!(
-                "{} synced, {} failed{}",
-                rep.synced,
-                rep.failed,
-                if rep.waiting.is_empty() {
-                    String::new()
-                } else {
-                    format!(", waiting for both drives: {}", rep.waiting.join(", "))
-                }
-            );
-            Ok(if rep.failed > 0 || !rep.waiting.is_empty() { ExitCode::from(1) } else { ExitCode::SUCCESS })
-        }
-        "usb" => {
-            self::usb::command(&cc, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "ui" => {
-            let roots = scan_roots(&mut cli);
-            cli.reject_unknown(&[])?;
-            if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
-                && std::io::IsTerminal::is_terminal(&std::io::stdout()))
-            {
-                bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
-            }
-            tui::run(&cc, roots)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "projects" => {
-            self::projects::client_projects(&cc, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "jobcard" => {
-            self::projects::client_jobcard(&cc, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "staging" => {
-            self::staging::command(&cc, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "encoder" => {
-            // Hardware test 2026-12-03: this refusal was not logged on the client.
-            let what = std::iter::once("encoder".to_string())
-                .chain(cli.positional.iter().cloned())
-                .collect::<Vec<_>>()
-                .join(" ");
-            log::Log::new(&cc.logs).warn(
-                "encoder",
-                &format!(
-                    "{} refused: {} (this config directory is a client)",
-                    util::esc(&what),
-                    crate::encoder::NOT_CLIENT
-                ),
-            );
-            // The same reason on stderr as in the log (Slice 4 retest: stderr kept the old,
-            // shorter wording).
-            bail!(
-                "`{cmd}` is a server command: {} (this config directory is a client, `mode: client`)",
-                crate::encoder::NOT_CLIENT
-            )
-        }
-        "reconcile" | "serve" | "project-log" => {
-            bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
-        }
-        other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
 }
 

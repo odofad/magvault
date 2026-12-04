@@ -70,7 +70,7 @@ pub(super) fn parse_cli() -> Result<Cli> {
     parse_args(std::env::args().skip(1))
 }
 
-fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
+pub(super) fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
     let mut cli = Cli { config: None, command: None, positional: Vec::new(), opts: Vec::new(), debug: false };
     while let Some(a) = args.next() {
         if a == "--" {
