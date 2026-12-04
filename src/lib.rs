@@ -30,7 +30,6 @@ pub mod out;
 pub mod probe;
 pub mod profiles;
 pub mod projects;
-pub mod pullback;
 pub mod reconcile;
 pub mod serve;
 pub mod shared;

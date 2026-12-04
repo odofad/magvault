@@ -30,6 +30,7 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Level;
 
+pub mod pullback;
 pub mod store;
 use crate::log::Log;
 use crate::textfile::{atomic_write, check_card_field, parse_config};
