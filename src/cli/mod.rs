@@ -1104,7 +1104,7 @@ mod cli_tests {
 
     #[test]
     fn every_option_taken_is_a_value_option() {
-        let src = include_str!("main.rs");
+        let src = include_str!("mod.rs");
         for part in src.split("take(\"").skip(1).chain(src.split("take_all(\"").skip(1)) {
             let name = part.split('"').next().unwrap();
             if name.starts_with("--") {
