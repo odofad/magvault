@@ -25,10 +25,12 @@ use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::time::{Duration, Instant};
 
+mod app;
 mod data;
 mod keys;
 mod run;
 mod view;
+pub use app::{Action, App, Counts, Data, Form, FormMode, NewJob, Pending, Popup, Screen};
 pub use data::{gather, mag_clips};
 pub use run::run;
 pub use view::draw;
@@ -37,220 +39,6 @@ pub const MIN_W: u16 = 120;
 pub const MIN_H: u16 = 36;
 /// How long the screen waits for serve's answer before saying it is still queued.
 const ANSWER_WAIT: Duration = Duration::from_secs(30);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Screen {
-    Dashboard,
-    Projects,
-    /// PLAN.md "Encoder module" (admin only).
-    Encoder,
-}
-
-/// What the dashboard counts (read from the database).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Counts {
-    pub open_real: usize,
-    pub temps: usize,
-    pub temp_mags: i64,
-    pub closed: usize,
-    pub queued_jobs: i64,
-}
-
-/// What a refresh reads.
-#[derive(Debug, Clone, Default)]
-pub struct Data {
-    /// Encoder queue: running, waiting, failed, last done.
-    pub jobs: Vec<crate::encoder::queue::Job>,
-    pub paused: bool,
-    /// "GPU · default-320p-gpu · /dev/dri/renderD128", or CPU and why.
-    pub backend: String,
-    /// Encoder profiles (id, type, summary) and the active defaults.
-    pub profiles: Vec<(String, String, String)>,
-    pub defaults: Vec<String>,
-    /// Online mags with clips, for a new ad-hoc job: (id, folder, project label, clips).
-    pub mags: Vec<(String, String, String, i64)>,
-    pub projects: Vec<Project>,
-    /// Last lines of each project's log (id → lines), for the details pane.
-    pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
-    pub counts: Counts,
-    pub serve: String,
-    pub error: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FormMode {
-    Create,
-    /// Edit an open project's name and requirements (rename and / or requirements).
-    Edit,
-    /// Approve a temp as a real project (name may change).
-    Approve,
-}
-
-/// Rows: 0 name, 1 frame rate, 2 resolution, 3 GOP, 4 notes (create only).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Form {
-    pub mode: FormMode,
-    pub project: Option<Project>,
-    pub name: String,
-    pub req: Requirements,
-    pub notes: String,
-    pub row: usize,
-    pub error: Option<String>,
-}
-
-impl Form {
-    fn rows(&self) -> usize {
-        match self.mode {
-            FormMode::Create => 5,
-            FormMode::Edit => 4,
-            FormMode::Approve => 1,
-        }
-    }
-    fn text_row(&self) -> bool {
-        self.row == 0 || self.row == 4
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Popup {
-    Form(Form),
-    /// Merge: pick the open real project the temp goes into.
-    Merge {
-        temp: Project,
-        into: Vec<Project>,
-        sel: usize,
-    },
-    /// y sends the request(s).
-    Confirm {
-        text: Vec<String>,
-        reqs: Vec<Request>,
-    },
-    Message(Vec<String>),
-    /// A message with its own title.
-    Notice(String, Vec<String>),
-    Help,
-    /// New ad-hoc job: 0 mag, 1 files, 2 profile.
-    NewJob(NewJob),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct NewJob {
-    pub step: usize,
-    pub msel: usize,
-    /// The chosen mag's clips (relative paths) and which are picked; `whole` = all.
-    pub clips: Vec<String>,
-    pub picked: Vec<bool>,
-    pub whole: bool,
-    /// 0 = the "whole mag" row, then one row per clip.
-    pub csel: usize,
-    pub psel: usize,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Action {
-    Quit,
-    Refresh,
-    /// Read the clips of a mag (id) for the new-job screen.
-    LoadClips(String),
-    /// Send these requests to serve (in order) and wait for the answers.
-    Submit(Vec<Request>),
-}
-
-/// Requests sent and not answered yet.
-#[derive(Debug, Clone)]
-pub struct Pending {
-    pub reqs: Vec<Request>,
-    pub since: Instant,
-}
-
-pub struct App {
-    pub screen: Screen,
-    pub user: String,
-    /// Not the admin (the account serve runs as, `projects::is_admin`): the producer, or
-    /// any other account. The Project manager only; shown in the header.
-    pub producer: bool,
-    pub data: Data,
-    pub sel: usize,
-    pub popup: Option<Popup>,
-    pub pending: Option<Pending>,
-    /// The last answer from serve (or why nothing was sent).
-    pub status: Option<(bool, String)>,
-    pub show_tech: bool,
-    /// Encoder: the selected job.
-    pub jsel: usize,
-}
-
-impl App {
-    pub fn new(user: &str, producer: bool) -> App {
-        App {
-            screen: Screen::Dashboard,
-            user: user.into(),
-            producer,
-            data: Data::default(),
-            sel: 0,
-            popup: None,
-            pending: None,
-            status: None,
-            show_tech: false,
-            jsel: 0,
-        }
-    }
-
-    pub fn set_data(&mut self, d: Data) {
-        // Keep the selection on the same project when it is still listed.
-        let id = self.selected().map(|p| p.id.clone());
-        // The same for the selected encoder job: a priority change re-sorts the queue, and the
-        // cursor must stay on that job, not on its old row (hardware test 2026-12-03).
-        let job = self.selected_job().map(|j| j.id.clone());
-        self.data = d;
-        self.sel = id
-            .and_then(|id| self.data.projects.iter().position(|p| p.id == id))
-            .unwrap_or(self.sel)
-            .min(self.data.projects.len().saturating_sub(1));
-        self.jsel = job
-            .and_then(|id| self.data.jobs.iter().position(|j| j.id == id))
-            .unwrap_or(self.jsel)
-            .min(self.data.jobs.len().saturating_sub(1));
-    }
-
-    pub fn selected(&self) -> Option<&Project> {
-        self.data.projects.get(self.sel)
-    }
-
-    /// serve answered every pending request: show the answers, then refresh.
-    pub fn answered(&mut self, answers: Vec<Outcome>) -> Action {
-        self.pending = None;
-        let ok = answers.iter().all(|o| o.ok);
-        let text = answers
-            .iter()
-            .map(|o| if o.ok { o.message.clone() } else { format!("refused: {}", o.message) })
-            .collect::<Vec<_>>()
-            .join(" · ");
-        self.status = Some((ok, text));
-        Action::Refresh
-    }
-
-    /// Nothing was sent (serve down, spool not writable), or no answer in time.
-    pub fn not_sent(&mut self, why: String) {
-        self.pending = None;
-        self.status = Some((false, why));
-    }
-
-    pub fn selected_job(&self) -> Option<&crate::encoder::queue::Job> {
-        self.data.jobs.get(self.jsel)
-    }
-
-    /// The clips of the mag chosen in the new-job screen arrived.
-    pub fn set_clips(&mut self, clips: Vec<String>) {
-        if let Some(Popup::NewJob(nj)) = &mut self.popup {
-            nj.picked = vec![true; clips.len()];
-            nj.clips = clips;
-            nj.whole = true;
-            nj.csel = 0;
-            nj.step = 1;
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -317,26 +105,6 @@ mod tests {
             ..Default::default()
         });
         a
-    }
-
-    #[test]
-    fn answers_and_busy() {
-        let mut a = app();
-        press(&mut a, &[ch('m')]);
-        a.pending = Some(Pending { reqs: vec![Request::new(RequestAction::Close).unwrap()], since: Instant::now() });
-        assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
-        press(&mut a, &[ch('n')]);
-        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Waiting for serve")));
-        press(&mut a, &[key(KeyCode::Esc)]);
-        let act = a.answered(vec![Outcome {
-            ok: false,
-            message: "an open real project is already named \"ACME\"".into(),
-            project: String::new(),
-        }]);
-        assert_eq!(act, Action::Refresh);
-        assert!(screen(&a, 120, 36).contains("refused: an open real project is already named \"ACME\""));
-        a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
-        assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }
 
     pub(super) fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encoder::queue::Job {
@@ -430,37 +198,5 @@ mod tests {
         a.pending = None;
         press(&mut a, &[ch('e')]);
         assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Profile Editor comes in Phase 5")));
-    }
-
-    #[test]
-    fn encoder_cursor_follows_the_job_after_a_resort() {
-        // Hardware test 2026-12-03: `+` re-sorted the queue and a second `+` raised another job.
-        let mut a = admin();
-        let mut d = a.data.clone();
-        d.jobs = vec![job(1, "320p", "queued", "A"), job(2, "320p", "queued", "B"), job(3, "320p", "queued", "C")];
-        a.set_data(d.clone());
-        press(&mut a, &[ch('t'), key(KeyCode::Down)]);
-        let b = a.selected_job().unwrap().id.clone();
-        let acts = press(&mut a, &[ch('+')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(1)));
-        // serve answered; the refresh lists B first now.
-        a.pending = None;
-        let mut d2 = d.clone();
-        d2.jobs[1].priority = 1;
-        d2.jobs.swap(0, 1);
-        a.set_data(d2);
-        assert_eq!(a.selected_job().unwrap().id, b, "the cursor stays on B");
-        assert_eq!(a.jsel, 0);
-        let acts = press(&mut a, &[ch('+')]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(2)),
-            "{acts:?}"
-        );
-        // A job that left the list: the cursor keeps its row.
-        a.pending = None;
-        let mut d3 = d.clone();
-        d3.jobs.remove(1);
-        a.set_data(d3);
-        assert_eq!(a.jsel, 0);
     }
 }
