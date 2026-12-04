@@ -1,0 +1,559 @@
+//! Drawing the server TUI: header and footer, the dashboard, the Project manager, the
+//! Encoder, and the popups.
+
+use super::*;
+
+fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
+    let who =
+        if app.producer { format!("{} · producer (read-only)", app.user) } else { format!("{} · admin", app.user) };
+    let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
+    let st = if app.data.serve.is_empty() { "serve ?".to_string() } else { app.data.serve.clone() };
+    let pad = (area.width as usize).saturating_sub(left.chars().count() + st.chars().count() + 1);
+    let style = if st == "serve alive" { good() } else { warn() };
+    f.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(left, Style::default().add_modifier(Modifier::BOLD)),
+            Span::raw(" ".repeat(pad)),
+            Span::styled(st, style),
+        ])),
+        area,
+    );
+}
+
+fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
+    let line = match (&app.pending, &app.status) {
+        (Some(p), _) => {
+            Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
+        }
+        (None, Some((ok, s))) => Line::styled(format!(" {s}"), if *ok { good() } else { warn() }),
+        _ => Line::styled(keys.to_string(), dim()),
+    };
+    f.render_widget(Paragraph::new(line), area);
+}
+
+pub fn draw(f: &mut Frame, app: &App) {
+    let area = f.area();
+    if area.width < MIN_W || area.height < MIN_H {
+        f.render_widget(
+            Paragraph::new(format!(
+                "Magvault needs at least {MIN_W}x{MIN_H} cells (now {}x{}). Resize the terminal. q quits.",
+                area.width, area.height
+            ))
+            .wrap(Wrap { trim: true }),
+            area,
+        );
+        return;
+    }
+    let [head, body, keys, foot] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1), Constraint::Length(1)])
+            .areas(area);
+    match app.screen {
+        Screen::Dashboard => {
+            header(f, head, "Dashboard", app);
+            dashboard(f, body, app);
+            let k = if app.producer {
+                " m Project manager · r refresh · d details · F1 help · q quit"
+            } else {
+                " m Project manager · t Encoder · r refresh · d details · F1 help · q quit"
+            };
+            f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
+            footer(f, foot, app, "");
+        }
+        Screen::Encoder => {
+            header(f, head, "Encoder", app);
+            encoder_screen(f, body, app);
+            f.render_widget(
+                Paragraph::new(Line::styled(" ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc", dim())),
+                keys,
+            );
+            footer(f, foot, app, "");
+        }
+        Screen::Projects => {
+            header(f, head, "Project manager", app);
+            project_screen(f, body, app);
+            f.render_widget(
+                Paragraph::new(Line::styled(
+                    " ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1",
+                    dim(),
+                )),
+                keys,
+            );
+            footer(f, foot, app, "");
+        }
+    }
+    if let Some(p) = &app.popup {
+        popup(f, area, app, p);
+    }
+}
+
+fn dashboard(f: &mut Frame, area: Rect, app: &App) {
+    let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
+    let mut m = vec![Line::raw(""), Line::raw("  ▶ m  Project manager")];
+    if !app.producer {
+        m.push(Line::raw("    t  Encoder"));
+    }
+    m.extend([
+        Line::raw(""),
+        Line::styled("    Key manager and the full", dim()),
+        Line::styled("    dashboard come later in", dim()),
+        Line::styled("    Phase 2.", dim()),
+    ]);
+    f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
+    let c = &app.data.counts;
+    let mut l = vec![
+        Line::raw(""),
+        Line::from(vec![
+            Span::raw("  serve        "),
+            Span::styled(app.data.serve.clone(), if app.data.serve == "serve alive" { good() } else { warn() }),
+        ]),
+        Line::raw(""),
+        Line::raw(format!("  Projects     {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed)),
+    ];
+    if c.temps > 0 {
+        l.push(Line::styled(
+            format!("  Waiting      {} mag(s) in temp projects: not encoded until a producer", c.temp_mags),
+            warn(),
+        ));
+        l.push(Line::styled("               merges or approves them (m Project manager)", warn()));
+    }
+    let running = app
+        .data
+        .jobs
+        .iter()
+        .filter(|j| j.status == JobStatus::Running)
+        .map(|j| format!("{} {}%", j.folder, j.progress))
+        .collect::<Vec<_>>();
+    l.push(Line::raw(format!(
+        "  Encoder      {} job(s) queued{}{}",
+        c.queued_jobs,
+        if app.data.paused { " · PAUSED" } else { "" },
+        if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
+    )));
+    if let Some(e) = &app.data.error {
+        l.push(Line::raw(""));
+        l.push(Line::styled(format!("  Database: {e}"), warn()));
+    }
+    f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
+}
+
+fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
+    let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(42)]).areas(area);
+    let mut l = Vec::new();
+    let mut last = "";
+    let mut sel_line = 0;
+    for (i, j) in app.data.jobs.iter().enumerate() {
+        let g = match j.status {
+            JobStatus::Running => "Active",
+            JobStatus::Queued => "Waiting",
+            JobStatus::Failed => "Failed",
+            _ => "Finished (latest)",
+        };
+        if g != last {
+            if !l.is_empty() {
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
+            last = g;
+        }
+        if i == app.jsel {
+            sel_line = l.len();
+        }
+        let mark = if i == app.jsel { "▶ " } else { "  " };
+        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.folder, j.project, j.profile);
+        match j.status {
+            JobStatus::Running => {
+                l.push(Line::raw(head));
+                l.push(Line::raw(format!(
+                    "     {} {:>3}%  {}/{} clip(s){}",
+                    bar(j.progress, 40),
+                    j.progress,
+                    j.clips_done,
+                    j.clips_total,
+                    if j.cancel_requested { " · cancelling" } else { "" }
+                )));
+            }
+            JobStatus::Queued => {
+                l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total)))
+            }
+            JobStatus::Failed => {
+                l.push(Line::styled(format!("{head}  ✖"), warn()));
+                l.push(Line::styled(format!("     {}", j.error.chars().take(100).collect::<String>()), warn()));
+            }
+            st => l.push(Line::styled(
+                format!("{head}  · {st} {}", j.finished_at.get(..16).unwrap_or(&j.finished_at)),
+                dim(),
+            )),
+        }
+    }
+    if app.data.jobs.is_empty() {
+        l.push(Line::styled(
+            "  No encoder jobs. A mag assigned to a real project queues its 320p job; n starts an ad-hoc job.",
+            dim(),
+        ));
+    }
+    let h = left.height.saturating_sub(2) as usize;
+    let skip = sel_line.saturating_sub(h.saturating_sub(3));
+    let title = format!(
+        "Queue · {} · depth {}",
+        // §14 allowed: the queue's on-screen word (not paused), not a job state.
+        if app.data.paused { "PAUSED" } else { "running" },
+        app.data.jobs.iter().filter(|j| j.status == JobStatus::Queued).count()
+    );
+    f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
+
+    let mut d = vec![Line::raw("")];
+    if let Some(j) = app.selected_job() {
+        d.push(Line::styled(
+            format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
+            Style::default().add_modifier(Modifier::BOLD),
+        ));
+        d.push(Line::raw(format!("  Mag      {}", j.folder)));
+        d.push(Line::raw(format!("  Project  {}", j.project)));
+        d.push(Line::raw(format!("  Profile  {}", j.profile)));
+        d.push(Line::raw(format!("  Clips    {} of {}", j.clips_done, j.clips_total)));
+        d.push(Line::raw(format!("  Status   {}", j.status)));
+        d.push(Line::raw(format!("  Priority {:+}", j.priority)));
+        d.push(Line::raw(format!("  Output   {}/", j.output_root)));
+        if j.attempts > 1 {
+            d.push(Line::raw(format!("  Runs     {}", j.attempts)));
+        }
+        if j.kind == JobType::Custom {
+            d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
+            d.push(Line::styled("  as an asset.", dim()));
+        }
+        if app.show_tech {
+            d.push(Line::styled(format!("  {}", j.id), dim()));
+        }
+    }
+    d.push(Line::raw(""));
+    d.push(Line::styled("  Encoder", Style::default().add_modifier(Modifier::BOLD)));
+    d.push(Line::raw(format!("  {}", app.data.backend)));
+    for def in &app.data.defaults {
+        d.push(Line::raw(format!("  {def}")));
+    }
+    d.push(Line::styled("  Rules: aspect kept, exact fps,", dim()));
+    d.push(Line::styled("  no audio downmix.", dim()));
+    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Selected job", false)), right);
+}
+
+fn group(p: &Project) -> &'static str {
+    match (p.open, p.kind) {
+        (true, Kind::Real) => "Open real projects",
+        (true, Kind::Temp) => "Temp projects (T): waiting for a producer",
+        (false, _) => "Closed",
+    }
+}
+
+fn project_screen(f: &mut Frame, area: Rect, app: &App) {
+    let [list, detail] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(area);
+    let mut l = Vec::new();
+    let mut last = "";
+    let mut sel_line = 0usize;
+    for (i, p) in app.data.projects.iter().enumerate() {
+        let g = group(p);
+        if g != last {
+            if !l.is_empty() {
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
+            last = g;
+        }
+        if i == app.sel {
+            sel_line = l.len();
+        }
+        let mark = if i == app.sel { "▶ " } else { "  " };
+        let mags = if p.mags > 0 { format!("  · {} mag(s)", p.mags) } else { String::new() };
+        l.push(Line::raw(format!(" {mark}{}  · requires {}{mags}", p.label(), p.requirements.display())));
+    }
+    if app.data.projects.is_empty() {
+        l.push(Line::styled("  No projects yet. n creates a real project.", dim()));
+    }
+    let h = list.height.saturating_sub(2) as usize;
+    let skip = sel_line.saturating_sub(h.saturating_sub(2));
+    let l: Vec<Line> = l.into_iter().skip(skip).collect();
+    f.render_widget(Paragraph::new(l).block(pane("Projects", true)), list);
+
+    let mut d = Vec::new();
+    if let Some(p) = app.selected() {
+        let kind = match (p.kind, p.open) {
+            (Kind::Real, true) => "real · open",
+            (Kind::Real, false) => "real · closed",
+            (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
+            (Kind::Temp, false) => "temp (T) · closed",
+        };
+        d.push(Line::raw(""));
+        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
+        d.push(Line::raw(format!("  Kind       {kind}")));
+        d.push(Line::raw(format!("  Requires   {}", p.requirements.display())));
+        d.push(Line::raw(format!("  Mags       {}", p.mags)));
+        if !p.notes.is_empty() {
+            d.push(Line::raw(format!("  Notes      {}", p.notes)));
+        }
+        d.push(Line::raw(format!("  Created    {}", p.created_at)));
+        if !p.approved_by.is_empty() {
+            d.push(Line::raw(format!("  Approved   {} by {}", p.approved_at, p.approved_by)));
+        }
+        if app.show_tech {
+            d.push(Line::styled(format!("  UUID       {}", p.id), dim()));
+        }
+        d.push(Line::raw(""));
+        let actions: &[&str] = match (p.open, p.kind) {
+            (true, Kind::Temp) => &[
+                "  a approve as a real project (the name can change)",
+                "  m merge into a real project · e edit · c close (empty only)",
+            ],
+            (true, Kind::Real) => &["  e edit name / requirements · c close"],
+            (false, _) => &["  c reopen"],
+        };
+        for a in actions {
+            d.push(Line::styled(*a, dim()));
+        }
+        d.push(Line::raw(""));
+        d.push(Line::styled("  Project log (latest)", Style::default().add_modifier(Modifier::BOLD)));
+        match app.data.logs.get(&p.id) {
+            Some(lines) if !lines.is_empty() => {
+                for LogLine { at, level, message: msg } in lines {
+                    let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
+                    d.push(Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st));
+                }
+            }
+            _ => d.push(Line::styled("  (nothing logged)", dim())),
+        }
+    }
+    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
+}
+
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
+fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
+    let (title, lines, w): (String, Vec<Line>, u16) = match p {
+        Popup::Message(m) => {
+            let mut l = vec![Line::raw("")];
+            l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
+            l.push(Line::raw(""));
+            l.push(Line::styled("  any key closes", dim()));
+            (if _app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
+        }
+        Popup::Notice(title, m) => {
+            let mut l = vec![Line::raw("")];
+            l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
+            l.push(Line::raw(""));
+            l.push(Line::styled("  any key closes", dim()));
+            (title.clone(), l, 96)
+        }
+        Popup::Help if _app.screen == Screen::Encoder => (
+            "Help · Encoder".into(),
+            [
+                "",
+                "  serve runs one job at a time: highest priority first, then oldest.",
+                "  320p proxies: height 320, aspect kept, exact fps, every audio stream",
+                "  kept as is. GPU (VAAPI) when the device works, else CPU; a GPU failure",
+                "  is redone on CPU (WARN in the log). Every key is a request to serve.",
+                "",
+                "  p   pause / resume the queue (a running clip finishes first)",
+                "  r   retry a failed or cancelled job (clips already done are kept)",
+                "  c   cancel a waiting or running job",
+                "  u   re-queue a finished job: every clip is encoded again",
+                "  +/- priority of a waiting or running job (-9 … 9)",
+                "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
+                "      to custom_encode/<mag>/<profile>/ and is not a proxy",
+                "  e   Profile Editor (Phase 5) · d details · Esc dashboard",
+                "      (the queue refreshes every 2 s)",
+                "",
+                "  any key closes",
+            ]
+            .iter()
+            .map(|s| Line::raw(s.to_string()))
+            .collect(),
+            80,
+        ),
+        Popup::Help => (
+            "Help · Project manager".into(),
+            [
+                "",
+                "  Real projects are made here only. Ingest creates temp projects (T).",
+                "  Every change is a request that serve checks and applies; the answer",
+                "  shows at the bottom. serve logs it with your account.",
+                "",
+                "  n   new real project: name and frame rate required; resolution,",
+                "      GOP and notes optional",
+                "  e   edit an open project's name or requirements (later ingests",
+                "      only; old mags are not rewritten)",
+                "  a   approve a temp: it becomes a real project (the name can change);",
+                "      its mags get their 320p jobs and their cards are rewritten",
+                "  m   merge a temp into an open real project: its mags move there and",
+                "      get their 320p jobs; the temp is closed",
+                "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
+                "      or approved, not closed",
+                "  d   details (UUIDs) · r refresh · Esc dashboard",
+                "",
+                "  any key closes",
+            ]
+            .iter()
+            .map(|s| Line::raw(s.to_string()))
+            .collect(),
+            80,
+        ),
+        Popup::Confirm { text, .. } => {
+            let mut l = vec![Line::raw("")];
+            l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
+            l.push(Line::raw(""));
+            l.push(Line::raw("  [ y  Send to serve ]"));
+            l.push(Line::styled("  Esc / n cancels", dim()));
+            ("Confirm".into(), l, 100)
+        }
+        Popup::NewJob(nj) => {
+            let mut l = vec![Line::raw("")];
+            let (title, rows): (&str, Vec<String>) = match nj.step {
+                0 => (
+                    "New job · 1 of 3 · mag",
+                    _app.data
+                        .mags
+                        .iter()
+                        .enumerate()
+                        .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
+                        .collect(),
+                ),
+                1 => {
+                    let mut v = vec![format!(
+                        "{}[{}] whole mag ({} clip(s))",
+                        sel(nj.csel == 0),
+                        if nj.whole { "x" } else { " " },
+                        nj.clips.len()
+                    )];
+                    v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
+                        format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
+                    }));
+                    ("New job · 2 of 3 · files", v)
+                }
+                _ => (
+                    "New job · 3 of 3 · profile",
+                    _app.data
+                        .profiles
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2))
+                        .collect(),
+                ),
+            };
+            let cur = match nj.step {
+                0 => nj.msel,
+                1 => nj.csel,
+                _ => nj.psel,
+            };
+            let skip = cur.saturating_sub(14);
+            l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
+            l.push(Line::raw(""));
+            l.push(Line::styled(
+                match nj.step {
+                    0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
+                    1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
+                    _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
+                },
+                dim(),
+            ));
+            (title.to_string(), l, 110)
+        }
+        Popup::Merge { temp, into, sel: s } => {
+            let mut l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Merge {} ({} mag(s)) into:", temp.label(), temp.mags)),
+                Line::raw(""),
+            ];
+            for (i, p) in into.iter().enumerate() {
+                l.push(Line::raw(format!("  {}{}  · requires {}", sel(i == *s), p.name, p.requirements.display())));
+            }
+            l.push(Line::raw(""));
+            l.push(Line::styled("  ↑↓ pick · Enter next · Esc cancel", dim()));
+            ("Merge temp project".into(), l, 90)
+        }
+        Popup::Form(fm) => {
+            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
+            let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
+            if fm.mode != FormMode::Approve {
+                rows.push(("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")));
+                rows.push(("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶")));
+                rows.push(("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶")));
+            }
+            if fm.mode == FormMode::Create {
+                rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
+            }
+            let (title, intro) = match (fm.mode, &fm.project) {
+                (FormMode::Create, _) => ("New real project".to_string(), "A real project: its mags are encoded.".to_string()),
+                (FormMode::Edit, Some(p)) => (format!("Edit {}", p.label()), "Requirements apply to later ingests; old mags are not rewritten.".to_string()),
+                (FormMode::Approve, Some(p)) => (
+                    format!("Approve {}", p.label()),
+                    format!("It becomes a real project with {} mag(s); their 320p jobs are queued. Keep or change the name.", p.mags),
+                ),
+                _ => ("Project".into(), String::new()),
+            };
+            let mut l = vec![Line::raw(""), Line::raw(format!("  {intro}")), Line::raw("")];
+            for (i, (label, val)) in rows.iter().enumerate() {
+                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
+            }
+            if fm.mode == FormMode::Approve {
+                l.push(Line::raw(format!("    Requires    {}", fm.req.display())));
+            }
+            l.push(Line::raw(""));
+            if let Some(e) = &fm.error {
+                l.push(Line::styled(format!("  {e}"), warn()));
+                l.push(Line::raw(""));
+            }
+            l.push(Line::styled(
+                "  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel",
+                dim(),
+            ));
+            (title, l, 96)
+        }
+    };
+    popup_frame(f, area, &title, lines, w);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{app, ch, key, press, screen};
+    use super::*;
+    use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn dashboard_then_projects() {
+        let mut a = app();
+        let s = screen(&a, 120, 36);
+        for want in [
+            "server  ·  Dashboard  ·  magvault-producer · producer (read-only)",
+            "serve alive",
+            "m  Project manager",
+            "1 open real · 1 temp (T) · 1 closed",
+            "2 mag(s) in temp projects",
+            "3 job(s) queued",
+        ] {
+            assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
+        }
+        assert_eq!(press(&mut a, &[ch('m')]), vec![Action::Refresh]);
+        let s = screen(&a, 150, 42);
+        for want in [
+            "Open real projects",
+            "▶ ACME  · requires 25 fps  · 3 mag(s)",
+            "Temp projects (T): waiting for a producer",
+            "Night (T)  · requires 25 fps",
+            "Closed",
+            "Kind       real · open",
+        ] {
+            assert!(s.contains(want), "projects misses {want:?}\n{s}");
+        }
+        assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
+        assert_eq!(a.screen, Screen::Dashboard);
+        assert_eq!(press(&mut a, &[ch('q')]), vec![Action::Quit]);
+    }
+
+    #[test]
+    fn a_popup_with_wrapped_lines_keeps_its_last_lines_in_view() {
+        // Regression (D3, Slice 4 report): the popup was as high as its line count, so long
+        // lines that wrap pushed "Send to serve" and the cancel hint out of view.
+        let mut a = app();
+        let long = "a confirmation line long enough to wrap twice in a hundred-wide popup ".repeat(3);
+        a.popup = Some(Popup::Confirm { text: vec![long.clone(), long.clone(), long], reqs: Vec::new() });
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("[ y  Send to serve ]"), "the button is cut off\n{s}");
+        assert!(s.contains("Esc / n cancels"), "the cancel hint is cut off\n{s}");
+    }
+}
