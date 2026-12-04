@@ -5,6 +5,11 @@
 //! Client issues (PLAN.md "Client issues on the server log"): operational problems and,
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
+//!
+//! Files: `transport` (the gate over ssh, or the local test transport), `caches` (what the
+//! server publishes, cached for offline use, and the project choice), `client_ingest`,
+//! `sync`, `staging` (the local staging cache), `temps` (offline temp projects); the issue
+//! queue is here.
 
 mod caches;
 pub mod client_ingest;
