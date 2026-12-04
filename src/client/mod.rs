@@ -19,6 +19,7 @@
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
 
 pub mod staging;
+pub mod sync;
 pub mod temps;
 
 use crate::cardinfo::Requirements;

@@ -18,6 +18,7 @@ pub mod view;
 pub mod widgets;
 
 use crate::client;
+use crate::client::sync;
 use crate::client_ingest;
 use crate::config::ClientConfig;
 use crate::error::Result;
@@ -26,7 +27,6 @@ use crate::fieldset::usb;
 use crate::interrupt;
 use crate::log::{Level, Log};
 use crate::out;
-use crate::sync;
 use app::{Action, App, Secret};
 use data::{Preview, Snapshot};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};

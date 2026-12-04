@@ -3,6 +3,7 @@
 
 use super::args::{base_args, scan_roots, source_or_card, Cli};
 use super::warn_unknown_keys;
+use crate::client::sync;
 use crate::error::Result;
 use crate::*;
 use std::process::ExitCode;

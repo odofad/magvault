@@ -33,7 +33,6 @@ pub mod projects;
 pub mod reconcile;
 pub mod serve;
 pub mod shared;
-pub mod sync;
 pub mod sys;
 pub mod textfile;
 pub mod time;

@@ -17,6 +17,7 @@
 //! is verified against them. If the server has not confirmed and no field-set copy exists,
 //! a warning says so: the card is still the only other copy.
 
+use crate::client::sync;
 use crate::client::{self, Transport};
 use crate::config::{self, ClientConfig};
 use crate::error::{Context, Error, Result};
@@ -27,7 +28,6 @@ use crate::log::{Level, Log};
 use crate::magcard;
 use crate::mhl;
 use crate::probe::{self, Probe};
-use crate::sync;
 use crate::util::{self, esc, human};
 use std::path::{Path, PathBuf};
 
