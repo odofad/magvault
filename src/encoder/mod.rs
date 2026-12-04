@@ -15,6 +15,10 @@
 //!
 //! Every change to the queue (pause, retry, cancel, re-queue, priority, new ad-hoc job) is an
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
+//!
+//! Files: `settings` (settings, backend, what the running serve uses), `ffmpeg` (where it is,
+//! one clip's command line and run), `worker` (the job loop in serve), `queue` (the job
+//! tables); the admin requests ([`apply_tx`]) and the words shared by them are here.
 
 use crate::config::Config;
 use crate::db::Db;
