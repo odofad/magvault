@@ -1,0 +1,128 @@
+//! The commands of a server config directory: ingest, reconcile, serve, the Project manager,
+//! the encoder queue, a project's log and the TUI.
+
+use super::args::{base_args, scan_roots, source_or_card, Cli};
+use super::warn_unknown_keys;
+use crate::error::Result;
+use crate::*;
+use std::process::ExitCode;
+
+pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
+    let cfg = config::load(dir)?;
+    let debug = cli.debug || config::debug_setting(&cfg.settings, &cfg.dir.join("magvault.conf"))?;
+    log::configure(&cfg.paths.logs, debug);
+    warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
+    match cmd {
+        "ingest" => {
+            let mut a = base_args(&mut cli)?;
+            let roots = scan_roots(&mut cli);
+            cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
+            let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
+            a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
+            let out = ingest::run(&cfg, a)?;
+            println!("ingested {}", out.folder);
+            println!("  folder  {}", out.mag_dir.display());
+            println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
+            if out.proxy_queued {
+                println!("  proxy   320p job queued");
+            } else if out.clips > 0 {
+                println!("  proxy   none (temp project: encoded once a producer assigns it)");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "reconcile" => {
+            cli.reject_unknown(&["--all", "--verify-hashes"])?;
+            let all = cli.flag(&["--all"]);
+            if !all && cli.positional.is_empty() {
+                bail!("reconcile needs one or more mag folders/UUIDs, or --all");
+            }
+            let reports = reconcile::run(&cfg, &cli.positional, all, cli.flag(&["--verify-hashes"]))?;
+            let mut bad = false;
+            for r in &reports {
+                let folder = util::esc(&r.folder);
+                if r.integrity.is_empty() && r.rewritten.is_empty() && r.notes.is_empty() {
+                    println!("ok        {folder}");
+                }
+                if !r.rewritten.is_empty() {
+                    println!("rewritten {folder}  (database wins: {})", r.rewritten.join(", "));
+                }
+                for n in &r.notes {
+                    println!("note      {folder}  {}", util::esc(n));
+                }
+                for i in &r.integrity {
+                    bad = true;
+                    println!("INTEGRITY {folder}  {}", util::esc(i));
+                }
+            }
+            if reports.is_empty() {
+                println!("no online mags");
+            }
+            Ok(if bad { ExitCode::from(1) } else { ExitCode::SUCCESS })
+        }
+        "serve" => {
+            cli.reject_unknown(&["--once"])?;
+            serve::run(&cfg, cli.flag(&["--once"]))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "projects" => {
+            super::projects::server_projects(&cfg, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "encoder" => {
+            super::encoder::server_encoder(&cfg, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "project-log" => {
+            cli.reject_unknown(&[])?;
+            let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
+            let db = db::Db::open_readonly(&cfg.paths.db_file())?;
+            let rows = projects::store::by_id_or_name(&db, key)?;
+            let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
+            println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
+            let log = projects::store::all_log_lines(&db, &p.id)?;
+            if log.is_empty() {
+                println!("  (nothing logged)");
+            }
+            for l in log {
+                println!("{}  {:<5}  {}", l.at, l.level, util::esc(&l.message));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "ui" => {
+            cli.reject_unknown(&[])?;
+            if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
+                && std::io::IsTerminal::is_terminal(&std::io::stdout()))
+            {
+                bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
+            }
+            tui::server::run(&cfg)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "sync" | "usb" | "staging" | "jobcard" => {
+            bail!("`{cmd}` is a client command; this config directory is a server (no `mode: client`)")
+        }
+        other => bail!("unknown command {other:?} (see `magvault --help`)"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cli(words: &[&str]) -> Cli {
+        super::super::args::parse_args(words.iter().map(|s| s.to_string())).unwrap()
+    }
+
+    #[test]
+    fn client_commands_are_refused_on_a_server_and_a_projects_log_is_read() {
+        let s = crate::testkit::server("cli-server");
+        let dir = s.root.join("config");
+        for cmd in ["sync", "usb", "staging", "jobcard", "no-such-command"] {
+            assert!(server_command(cmd, cli(&[cmd]), &dir).is_err(), "{cmd}");
+        }
+        crate::testkit::project(&s.db, "cce28b9f-0000-4000-8000-000000000001", "Night", ingest::Kind::Real, Some(25));
+        assert!(server_command("project-log", cli(&["project-log", "Night"]), &dir).is_ok());
+        assert!(server_command("project-log", cli(&["project-log", "Day"]), &dir).is_err(), "no such project");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
