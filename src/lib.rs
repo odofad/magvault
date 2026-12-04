@@ -122,9 +122,9 @@ pub mod testkit {
                 folder: &folder,
                 shoot_date: "2026-12-01",
                 camera_profile_id: Some("sony-pxw-fs5"),
-                file_format: "XAVC",
-                gamma: "S-Log3",
-                gamut: "S-Gamut3.Cine",
+                file_format: "XAVC HD",
+                gamma: "S-Log2",
+                gamut: "S-Gamut",
                 size_bytes: total,
                 file_count: files.len() as i64,
                 source_label: "CARD1",
@@ -192,6 +192,20 @@ pub mod testkit {
         let card = crate::catalog::card_from_record(&rec, None).render().unwrap();
         std::fs::write(dir.join(crate::magcard::FILE_NAME), card).unwrap();
         dir
+    }
+
+    /// A starter camera profile of the install (`magvault init` ships them).
+    pub fn camera(s: &Server, id: &str) -> crate::profiles::CameraProfile {
+        crate::profiles::load_cameras(&s.cfg.paths.cameras).profiles.into_iter().find(|c| c.id == id).unwrap()
+    }
+
+    /// Everything in the daily log files of `dir` (empty when there are none).
+    pub fn log_text(dir: &Path) -> String {
+        let Ok(rd) = std::fs::read_dir(dir) else { return String::new() };
+        let mut files: Vec<PathBuf> =
+            rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "log")).collect();
+        files.sort();
+        files.iter().map(|f| std::fs::read_to_string(f).unwrap()).collect()
     }
 
     #[test]

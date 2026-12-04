@@ -1321,3 +1321,455 @@ pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
         notes: String::new(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::projects::store::{self as projects, ProjectStatus};
+    use crate::testkit::{self, Server};
+
+    const REAL: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+    const CLOSED: &str = "cce28b9f-0000-4000-8000-0000000000a2";
+
+    fn known(id: &str, open: bool, kind: Kind) -> Known {
+        Known { id: id.into(), name: "Night".into(), open, kind }
+    }
+
+    fn fps(f: u32) -> Requirements {
+        Requirements { fps: Some(f), ..Default::default() }
+    }
+
+    fn with_flags(req: Option<Requirements>) -> Args {
+        Args { requirements: req, ..Default::default() }
+    }
+
+    fn existing(id: &str, kind: Kind) -> ProjectChoice {
+        ProjectChoice::Existing { id: id.into(), name: "Night".into(), status: "open".into(), kind }
+    }
+
+    /// The confirmed values of an FS5 card (what the operator would accept).
+    fn details(s: &Server) -> Details {
+        Details {
+            cam: testkit::camera(s, "sony-pxw-fs5"),
+            file_format: "XAVC HD".into(),
+            gamma: "S-Log2".into(),
+            gamut: "S-Gamut".into(),
+            shoot_date: "2026-12-01".into(),
+            shoot_src: "given",
+            notes: "B cam".into(),
+            source_label: "CARD1".into(),
+            model_hint: None,
+            mixed: Vec::new(),
+        }
+    }
+
+    /// A small FS5-style card in `dir/CARD`: two clips and a sidecar.
+    fn card(dir: &Path) -> PathBuf {
+        let card = dir.join("CARD");
+        let clips = card.join("PRIVATE/XDROOT/Clip");
+        std::fs::create_dir_all(&clips).unwrap();
+        std::fs::write(clips.join("Clip0001.MXF"), b"first clip").unwrap();
+        std::fs::write(clips.join("Clip0002.MXF"), b"second clip").unwrap();
+        std::fs::write(clips.join("Clip0001M01.XML"), b"<NonRealTimeMeta/>").unwrap();
+        card
+    }
+
+    #[test]
+    fn an_open_real_project_is_chosen_before_an_open_temp_of_the_same_name() {
+        let rows = [known("t", true, Kind::Temp), known("r", true, Kind::Real), known("old", false, Kind::Real)];
+        let p = pick_project("Night", &rows).unwrap();
+        assert_eq!((p.id(), p.kind(), p.status()), ("r", Kind::Real, "open"));
+        let p = pick_project("Night", &rows[..1]).unwrap();
+        assert_eq!((p.id(), p.kind()), ("t", Kind::Temp), "the open temp when there is no open real project");
+    }
+
+    #[test]
+    fn two_open_projects_of_one_kind_and_name_need_a_project_id() {
+        for kind in [Kind::Real, Kind::Temp] {
+            assert!(pick_project("Night", &[known("a", true, kind), known("b", true, kind)]).is_err(), "{kind}");
+        }
+    }
+
+    #[test]
+    fn a_name_used_only_by_closed_projects_is_refused_not_reused() {
+        assert!(pick_project("Night", &[known("a", false, Kind::Real), known("b", false, Kind::Temp)]).is_err());
+    }
+
+    #[test]
+    fn an_unknown_name_becomes_a_new_open_temp_project() {
+        let p = pick_project("Night", &[]).unwrap();
+        match &p {
+            ProjectChoice::New { id, name, req, notes } => {
+                assert!(util::uuid_ok(id), "a fresh project UUID");
+                assert_eq!(name, "Night");
+                assert!(req.is_empty() && notes.is_empty(), "requirements come from the flags later");
+            }
+            other => panic!("expected a new project, got {other:?}"),
+        }
+        assert_eq!((p.kind(), p.status()), (Kind::Temp, "open"));
+        assert!(p.summary_line().contains("(T)"), "a temp project is marked (T) in the summary");
+        assert!(!existing(REAL, Kind::Real).summary_line().contains("(T)"));
+    }
+
+    #[test]
+    fn a_new_temp_project_takes_its_requirements_from_the_flags_and_needs_a_frame_rate() {
+        let new = || pick_project("Night", &[]).unwrap();
+        let none = Requirements::default();
+        let p = with_requirements(new(), &with_flags(Some(fps(25))), &none).unwrap();
+        assert!(matches!(p, ProjectChoice::New { req, .. } if req == fps(25)));
+        assert!(with_requirements(new(), &with_flags(None), &none).is_err(), "no flags");
+        assert!(with_requirements(new(), &with_flags(Some(none)), &none).is_err(), "flags without a frame rate");
+    }
+
+    #[test]
+    fn an_existing_project_keeps_its_requirements_and_refuses_different_flags() {
+        let current = fps(25);
+        let p = with_requirements(existing(REAL, Kind::Real), &with_flags(None), &current).unwrap();
+        assert_eq!(p.id(), REAL);
+        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(25))), &current).is_ok());
+        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(50))), &current).is_err());
+    }
+
+    #[test]
+    fn the_project_name_is_required_trimmed_and_free_of_the_field_separator() {
+        let named = |n: &str| Args { project: Some(n.into()), ..Default::default() };
+        assert_eq!(project_name_arg(&named("  Night  ")).unwrap(), "Night");
+        assert!(project_name_arg(&Args::default()).is_err());
+        assert!(project_name_arg(&named("   ")).is_err());
+        assert!(project_name_arg(&named("Night | Day")).is_err());
+    }
+
+    #[test]
+    fn a_project_id_must_name_an_open_project_and_agree_with_a_given_name() {
+        let s = testkit::server("ingest-choose");
+        testkit::project(&s.db, REAL, "Night", Kind::Real, Some(25));
+        testkit::project(&s.db, CLOSED, "Old", Kind::Real, Some(25));
+        projects::set_status(&s.db, CLOSED, ProjectStatus::Closed, "2026-12-01T11:00:00Z").unwrap();
+        let by_id = |id: &str, name: Option<&str>| Args {
+            project_id: Some(id.into()),
+            project: name.map(String::from),
+            ..Default::default()
+        };
+        let p = choose_project(&s.db, &by_id(REAL, None)).unwrap();
+        assert_eq!((p.id(), p.kind()), (REAL, Kind::Real));
+        assert!(choose_project(&s.db, &by_id(REAL, Some("Night"))).is_ok());
+        assert!(choose_project(&s.db, &by_id(REAL, Some("Day"))).is_err(), "the name of another project");
+        assert!(choose_project(&s.db, &by_id(CLOSED, None)).is_err(), "closed");
+        assert!(choose_project(&s.db, &by_id("cce28b9f-0000-4000-8000-0000000000ff", None)).is_err(), "unknown");
+        let p = choose_project(&s.db, &Args { project: Some("Night".into()), ..Default::default() }).unwrap();
+        assert_eq!(p.id(), REAL, "by name");
+        assert_eq!(project_requirements(&s.db, &p).unwrap(), fps(25), "the stored requirements are checked");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn rsync_progress_lines_give_the_bytes_and_a_total_from_the_percentage() {
+        let line = "     1,000,000  50%   12.34MB/s    0:00:05 (xfr#3, to-chk=2/10)\r";
+        assert_eq!(parse_progress2(line), Some((1_000_000, 2_000_000)));
+        assert_eq!(parse_progress2("  2,000,000 100%  1.00MB/s  0:00:01"), Some((2_000_000, 2_000_000)));
+        assert_eq!(parse_progress2("  500   0%  0.00kB/s  0:00:00"), Some((500, 50_000)), "0 %: never below the bytes");
+        assert_eq!(parse_progress2("sending incremental file list"), None);
+        assert_eq!(parse_progress2(""), None);
+    }
+
+    #[test]
+    fn a_new_mag_folder_is_the_compact_shoot_day_and_a_fresh_uuid() {
+        let (folder, uuid) = new_folder_name("2026-12-01").unwrap();
+        assert_eq!(folder, format!("20261201_{uuid}"));
+        assert!(is_mag_folder(&folder));
+        assert_ne!(new_folder_name("2026-12-01").unwrap().1, uuid, "a new UUID each time");
+        assert!(!is_mag_folder("20261201_not-a-uuid"));
+        assert!(!is_mag_folder(&uuid));
+    }
+
+    #[test]
+    fn a_card_is_accepted_and_magvault_folders_or_roots_are_refused_as_sources() {
+        let dir = testkit::scratch("ingest-source");
+        let card = card(&dir);
+        let mags = dir.join("mags");
+        std::fs::create_dir_all(mags.join("inside")).unwrap();
+        assert_eq!(check_source(&card, &[&mags]).unwrap(), std::fs::canonicalize(&card).unwrap());
+        assert!(check_source(&dir.join("missing"), &[]).is_err());
+        assert!(check_source(&card.join("PRIVATE/XDROOT/Clip/Clip0001.MXF"), &[]).is_err(), "a file");
+        assert!(check_source(&mags.join("inside"), &[&mags]).is_err(), "inside a Magvault root");
+        assert!(check_source(&dir, &[&mags]).is_err(), "a Magvault root inside the source");
+        for marker in [magcard::FILE_NAME, crate::fieldset::FILE] {
+            let d = dir.join(format!("with-{marker}"));
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(marker), "x").unwrap();
+            assert!(check_source(&d, &[]).is_err(), "{marker}: a mag or a field backup drive, not a card");
+        }
+        let d = dir.join("with-mhl");
+        std::fs::create_dir_all(d.join(mhl::DIR)).unwrap();
+        assert!(check_source(&d, &[]).is_err(), "an ascmhl/ folder: a mag");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_copy_is_verified_file_by_file_and_magvault_files_beside_it_are_allowed() {
+        let dir = testkit::scratch("ingest-verify");
+        let put = |rel: &str, bytes: &[u8]| {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, bytes).unwrap();
+        };
+        put("A/C1.MP4", b"one");
+        put("B.XML", b"two");
+        let (one, two) = (hash::sha256_hex(b"one"), hash::sha256_hex(b"two"));
+        let expected = [("A/C1.MP4", 3, one.as_str()), ("B.XML", 3, two.as_str())];
+        verify_tree(&dir, &expected, "verifying").unwrap();
+        put(magcard::FILE_NAME, b"card");
+        put("ascmhl/0001_x.mhl", b"mhl");
+        put(".magvault/magcard.20261201-100000.backup", b"old card");
+        verify_tree(&dir, &expected, "verifying").expect("Magvault's own files are allowed");
+        put("C.TXT", b"extra");
+        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "an unexpected file");
+        std::fs::remove_file(dir.join("C.TXT")).unwrap();
+        put("B.XML", b"TWO");
+        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "same size, other content");
+        put("B.XML", b"two!");
+        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "other size");
+        put("B.XML", b"two");
+        std::fs::remove_file(dir.join("A/C1.MP4")).unwrap();
+        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "a missing file");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_entries_pair_each_probed_file_with_its_hash_in_order() {
+        let dir = testkit::scratch("ingest-entries");
+        let card = card(&dir);
+        let probe = probe::probe(&card, false).unwrap();
+        let hashes: Vec<Hashed> =
+            probe.files.iter().map(|f| Hashed { sha256: format!("sha of {}", f.rel), c4: String::new() }).collect();
+        let entries = file_entries(&probe, &hashes);
+        assert_eq!(entries.len(), 3);
+        for (e, f) in entries.iter().zip(&probe.files) {
+            assert_eq!((&e.rel, e.size, e.role, e.clip), (&f.rel, f.size, f.role, f.clip));
+            assert_eq!(e.sha256, format!("sha of {}", f.rel));
+        }
+        let expected = expected_of(&entries);
+        assert_eq!(expected[0], (entries[0].rel.as_str(), entries[0].size, entries[0].sha256.as_str()));
+        assert_eq!(entries.iter().filter(|e| e.role == Role::Media).count(), probe.clips.len());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_mag_record_carries_the_project_the_details_and_the_manifest_and_reads_back_from_its_card() {
+        let s = testkit::server("ingest-record");
+        let d = details(&s);
+        let p = with_requirements(pick_project("Night", &[]).unwrap(), &with_flags(Some(fps(25))), &fps(25)).unwrap();
+        let (folder, uuid) = new_folder_name(&d.shoot_date).unwrap();
+        let entries = vec![FileEntry {
+            rel: "PRIVATE/XDROOT/Clip/Clip0001.MXF".into(),
+            size: 10,
+            mtime: 0,
+            sha256: "ab".repeat(32),
+            role: Role::Media,
+            clip: Some(0),
+        }];
+        let rec = build_record(&folder, &uuid, &p, &d, &entries);
+        assert_eq!(
+            (rec.project_uuid.as_str(), rec.project_name.as_str(), rec.project_kind.as_str()),
+            (p.id(), "Night", Kind::Temp.as_str())
+        );
+        assert_eq!(rec.camera_profile_id.as_deref(), Some("sony-pxw-fs5"));
+        assert_eq!(
+            (rec.file_format.as_str(), rec.gamma.as_str(), rec.gamut.as_str()),
+            ("XAVC HD", "S-Log2", "S-Gamut")
+        );
+        assert_eq!(
+            (rec.shoot_date.as_str(), rec.notes.as_str(), rec.source_label.as_str()),
+            ("2026-12-01", "B cam", "CARD1")
+        );
+        assert_eq!(rec.manifest[0].mtime, "1970-01-01T00:00:00Z", "file times are stored as UTC");
+        assert_eq!(rec.ingested_at, rec.updated_at);
+        let back = crate::catalog::record_from_card(&card_from_record(&rec, Some(&d.cam.name))).unwrap();
+        assert_eq!((back.folder, back.mag_uuid, back.manifest), (rec.folder, rec.mag_uuid, rec.manifest));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn card_extras_keep_a_new_temps_requirements_and_what_did_not_match() {
+        let s = testkit::server("ingest-extras");
+        let mut d = details(&s);
+        d.model_hint = Some("PXW-FS5 (live media)".into());
+        d.mixed = vec!["PXW-FS5|A".into(), "ILME-FX6".into()];
+        let new = ProjectChoice::New { id: REAL.into(), name: "Night".into(), req: fps(25), notes: "B cam".into() };
+        let bad = Check { mismatches: vec!["frame rate 50 (project requires 25 fps)".into()], unchecked: Vec::new() };
+        let e = CardExtras::new(&d, &new, &bad);
+        assert_eq!(e.project_requirements, Some(fps(25).render()));
+        assert_eq!(e.project_notes.as_deref(), Some("B cam"));
+        assert_eq!(e.requirements_warning, Some(bad.line()));
+        assert_eq!(e.mixed_cameras.as_deref(), Some("PXW-FS5/A, ILME-FX6"), "the field separator is replaced");
+        assert_eq!(e.model_hint, d.model_hint);
+        assert_eq!(e.reingest_of, None, "set by client ingest only");
+        let plain = CardExtras::new(&details(&s), &existing(REAL, Kind::Real), &Check::default());
+        assert_eq!(
+            (plain.project_requirements, plain.project_notes, plain.requirements_warning, plain.mixed_cameras),
+            (None, None, None, None),
+            "an existing project and a matching card add nothing"
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn details_default_to_the_camera_profile_and_only_take_values_it_offers() {
+        let s = testkit::server("ingest-details");
+        let card = card(&s.root);
+        let probe = probe::probe(&card, false).unwrap();
+        let cams = profiles::load_cameras(&s.cfg.paths.cameras).profiles;
+        let base =
+            Args { camera: Some("sony-pxw-fs5".into()), shoot_date: Some("2026-12-01".into()), ..Default::default() };
+        let d = choose_details(&base, &probe, &cams, &card).unwrap();
+        assert_eq!(
+            (d.cam.id.as_str(), d.file_format.as_str(), d.gamma.as_str(), d.gamut.as_str()),
+            ("sony-pxw-fs5", "XAVC HD", "Rec.709", "Rec.709"),
+            "the profile's defaults"
+        );
+        assert_eq!((d.shoot_date.as_str(), d.shoot_src, d.source_label.as_str()), ("2026-12-01", "given", "CARD"));
+        let given = Args { gamma: Some("S-Log2".into()), model: Some("PXW-FS5".into()), ..base.clone() };
+        let d = choose_details(&given, &probe, &cams, &card).unwrap();
+        assert_eq!(d.gamma, "S-Log2");
+        assert!(d.model_hint.is_some(), "--model becomes the model hint");
+        for bad in [
+            Args { format: Some("ProRes".into()), ..base.clone() },
+            Args { gamma: Some("S-Log3".into()), ..base.clone() },
+            Args { gamut: Some("S-Gamut3".into()), ..base.clone() },
+            Args { shoot_date: Some("2026-02-30".into()), ..base.clone() },
+            Args { notes: Some("a | b".into()), ..base.clone() },
+            Args { camera: Some("no-such-camera".into()), ..base.clone() },
+        ] {
+            assert!(choose_details(&bad, &probe, &cams, &card).is_err(), "{bad:?}");
+        }
+        assert!(choose_details(&base, &probe, &[], &card).is_err(), "no camera profiles at all");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_of_several_cameras_needs_mixed_ok_when_nobody_is_asked() {
+        let s = testkit::server("ingest-mixed");
+        let mut d = details(&s);
+        let yes = Args { yes: true, ..Default::default() };
+        assert!(confirm_mixed(&yes, &d).is_ok(), "one camera");
+        d.mixed = vec!["PXW-FS5".into(), "ILME-FX6".into()];
+        assert!(confirm_mixed(&yes, &d).is_err(), "--yes alone refuses");
+        assert!(confirm_mixed(&Args { mixed_ok: true, ..yes }, &d).is_ok());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn requirement_lines_add_the_result_only_when_the_project_has_requirements() {
+        let dir = testkit::scratch("ingest-req-lines");
+        let probe = probe::probe(&card(&dir), false).unwrap();
+        let none = Requirements::default();
+        let (summary, check) = check_requirements(&none, &probe);
+        assert!(check.ok());
+        assert_eq!(requirement_lines(&none, &summary, &check).len(), 1, "the card line only");
+        let missing = Check { mismatches: vec!["frame rate".into()], unchecked: vec!["GOP".into()] };
+        let lines = requirement_lines(&fps(25), &summary, &missing);
+        assert_eq!(lines.len(), 4, "card, requires, the warning, what was not checked: {lines:?}");
+        assert!(lines[2].starts_with("WARNING"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ingest_refuses_a_copy_that_would_not_fit() {
+        let dir = testkit::scratch("ingest-space");
+        assert!(check_space(&dir, 0, 0).is_ok());
+        assert!(check_space(&dir, u64::MAX / 200, 0).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_staging_folder_is_locked_while_its_ingest_runs_and_removed_when_it_fails() {
+        let dir = testkit::scratch("ingest-staged");
+        let (incoming, logs) = (dir.join("incoming"), dir.join("logs"));
+        let st = Staged::create(&incoming, "20261201_a").unwrap();
+        std::fs::create_dir(&st.dir).unwrap();
+        std::fs::write(&st.list, "A/C1.MP4\0").unwrap();
+        assert!(Staged::create(&incoming, "20261201_a").is_err(), "the same folder twice");
+        warn_stale_incoming(&incoming, &Log::new(&logs));
+        assert_eq!(testkit::log_text(&logs), "", "a running ingest is not reported");
+        st.finish(false);
+        assert_eq!(std::fs::read_dir(&incoming).unwrap().count(), 0, "folder, file list and lock removed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_committed_staging_folder_leaves_nothing_behind_in_incoming() {
+        let dir = testkit::scratch("ingest-committed");
+        let incoming = dir.join("incoming");
+        let st = Staged::create(&incoming, "20261201_b").unwrap();
+        std::fs::create_dir(&st.dir).unwrap();
+        std::fs::rename(&st.dir, dir.join("20261201_b")).unwrap();
+        st.finish(true);
+        assert_eq!(std::fs::read_dir(&incoming).unwrap().count(), 0);
+        assert!(dir.join("20261201_b").is_dir(), "the committed folder is not touched");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_left_by_a_killed_ingest_is_reported_as_one_warning_and_kept() {
+        let dir = testkit::scratch("ingest-stale");
+        let (incoming, logs) = (dir.join("incoming"), dir.join("logs"));
+        std::fs::create_dir_all(incoming.join("20261201_c")).unwrap();
+        std::fs::create_dir_all(incoming.join(".producer")).unwrap();
+        std::fs::write(incoming.join(".20261201_c.files"), "").unwrap();
+        std::fs::write(incoming.join(".20261201_c.lock"), "").unwrap();
+        warn_stale_incoming(&incoming, &Log::new(&logs));
+        let text = testkit::log_text(&logs);
+        let warnings: Vec<&str> = text.lines().filter(|l| l.contains("  WARN ")).collect();
+        assert_eq!(warnings.len(), 1, "{text}");
+        let item = text.lines().find(|l| l.starts_with("  ")).unwrap_or_default();
+        assert!(item.contains("20261201_c/") && item.contains(".20261201_c.files"), "{text}");
+        assert!(!text.contains(".producer"), "hidden folders are not staging folders");
+        assert!(incoming.join("20261201_c").is_dir(), "reported, never removed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_320p_profile_is_the_configured_one_or_else_the_only_one() {
+        let mut s = testkit::server("ingest-320p");
+        let encs = profiles::load_encoders(&s.cfg.paths.encoders).profiles;
+        assert_eq!(resolve_320p_profile(&s.cfg, &encs).unwrap().id, "default-320p", "init's default_profile_320p");
+        for wrong in ["hevc-hq", "no-such-profile"] {
+            s.cfg.settings.insert("default_profile_320p".into(), wrong.into());
+            assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "{wrong}");
+        }
+        s.cfg.settings.remove("default_profile_320p");
+        assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "unset with two 320p profiles (CPU and GPU)");
+        let cpu: Vec<EncoderProfile> = encs.iter().filter(|e| e.id == "default-320p").cloned().collect();
+        assert_eq!(resolve_320p_profile(&s.cfg, &cpu).unwrap().id, "default-320p", "unset with one");
+        assert!(resolve_320p_profile(&s.cfg, &[]).is_err(), "none");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_requirements_mismatch_goes_to_the_project_log_and_the_daily_log() {
+        let s = testkit::server("ingest-mismatch");
+        testkit::project(&s.db, REAL, "Night", Kind::Real, Some(25));
+        testkit::mag(&s.db, "m1", REAL, &[("A/C1.MP4", b"one")]);
+        let log = Log::new(&s.cfg.paths.logs);
+        log_to_project(&s.db, &log, &existing(REAL, Kind::Real), "m1", "20261201_m1", "frame rate 50");
+        assert_eq!(projects::warning_count(&s.db, REAL).unwrap(), 1);
+        let line = projects::all_log_lines(&s.db, REAL).unwrap().pop().unwrap();
+        assert_eq!(line.level, Level::Warn.as_str());
+        let text = testkit::log_text(&s.cfg.paths.logs);
+        assert_eq!(text.lines().filter(|l| l.contains("  WARN   project ")).count(), 1, "{text}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_failed_ingest_is_one_error_entry_with_each_line_of_the_reason_under_it() {
+        let dir = testkit::scratch("ingest-failure");
+        let e = Error::new("integrity error: the copy does not match\n  missing after copy: A/C1.MP4\n".into());
+        log_failure(&Log::new(&dir), Path::new("/media/CARD"), &e);
+        let text = testkit::log_text(&dir);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 3, "{text}");
+        assert!(lines[0].contains("  ERROR  ingest "));
+        assert!(lines[1..].iter().all(|l| l.starts_with("  ")), "context lines under the entry");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
