@@ -11,6 +11,8 @@
 //!   password is accepted. Prepare is refused on a drive that holds pending mags; Clean is
 //!   only offered when every mag is synced.
 
+pub mod usb;
+
 use crate::cmd::Cmd;
 use crate::discover;
 use crate::error::{Context, Error, Result};

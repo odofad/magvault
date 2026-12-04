@@ -1226,7 +1226,7 @@ impl App {
             if let Some(TargetRow::Set(i)) = self.targets().get(self.target_sel).cloned() {
                 let s = self.snap.sets[i].clone();
                 if let Err(e) = fieldset::prepare_allowed_set(&s) {
-                    let line = crate::usb::refusal(&format!("Prepare of {}", s.label), e.msg());
+                    let line = crate::fieldset::usb::refusal(&format!("Prepare of {}", s.label), e.msg());
                     self.popup = Some(Popup::Message(vec![e.into_msg()]));
                     return Some(Action::Refused(line));
                 }
@@ -1286,7 +1286,7 @@ impl App {
             }
             Err(e) => {
                 self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.msg())]));
-                Some(Action::Refused(crate::usb::refusal(&format!("Clean of {}", set.label), e.msg())))
+                Some(Action::Refused(crate::fieldset::usb::refusal(&format!("Clean of {}", set.label), e.msg())))
             }
         }
     }
