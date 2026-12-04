@@ -69,7 +69,7 @@ impl Paths {
 
 #[derive(Debug, Clone)]
 pub struct Config {
-    #[allow(dead_code)] // used by later phases (Settings)
+    /// The config directory (`path.conf`, `magvault.conf`).
     pub dir: PathBuf,
     pub paths: Paths,
     /// `magvault.conf`.

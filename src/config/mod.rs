@@ -3,6 +3,10 @@
 //! Resolution order (tech spec §5.3): `--config <dir>` → `MAGVAULT_CONFIG` → pointer file
 //! (`~/.config/magvault/config-dir`, then `/etc/magvault/config-dir`) containing one
 //! absolute path. Relative paths inside `path.conf` resolve against the config directory.
+//!
+//! Files: `server` (a server's `path.conf`, the roots, [`Config`]), `client` (a client's
+//! `path.conf`, [`ClientConfig`]), `settings` (both `magvault.conf` files, typed, and the
+//! unknown-key warning); finding the config directory and its mode are here.
 
 use crate::error::{Context, Error, Result};
 use crate::textfile;
