@@ -10,7 +10,7 @@ pub fn hash_source(probe: &Probe) -> Result<Vec<Hashed>> {
         "hash",
         &format!("start SHA-256 + C4 of {} file(s), {}", probe.files.len(), human(probe.total_bytes)),
     );
-    let mut prog = Progress::new("hashing ", probe.total_bytes);
+    let mut prog = Progress::new(&crate::out::Out, "hashing ", probe.total_bytes);
     let mut hashes: Vec<Hashed> = Vec::with_capacity(probe.files.len());
     for f in &probe.files {
         let h = hash::hash_file(&f.abs, true, &mut |n| {
@@ -91,7 +91,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) ->
         problems.push(format!("unexpected file after copy: {}", esc(rel)));
     }
     let total: u64 = expected.iter().map(|e| e.1).sum();
-    let mut prog = Progress::new(label, total);
+    let mut prog = Progress::new(&crate::out::Out, label, total);
     for f in &copied {
         let Some(&(size, sha)) = want.get(f.rel.as_str()) else {
             continue;

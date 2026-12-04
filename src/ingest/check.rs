@@ -142,7 +142,7 @@ pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
         );
     }
     crate::say!("WARNING: {msg}.");
-    if !util::confirm("Ingest the whole card as one mag anyway?")? {
+    if !crate::out::confirm("Ingest the whole card as one mag anyway?")? {
         crate::bail!("cancelled (mixed cameras); nothing was written");
     }
     Ok(())

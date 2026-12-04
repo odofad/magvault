@@ -67,7 +67,8 @@ use crate::probe::{self, Clip, Probe, Role};
 use crate::profiles::{self, CameraProfile, EncoderProfile};
 use crate::textfile::{atomic_write, check_card_field, sync_dir};
 use crate::time;
-use crate::util::{self, esc, human, Progress};
+use crate::ui::{Progress, Ui};
+use crate::util::{self, esc, human};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
@@ -240,7 +241,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, &a, &d, &project, &extra);
     confirm_mixed(&a, &d)?;
-    if !a.yes && !util::confirm("Pull (verified copy) with these values?")? {
+    if !a.yes && !crate::out::confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let extras = CardExtras::new(&d, &project, &check);

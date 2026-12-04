@@ -36,6 +36,7 @@ pub mod sys;
 pub mod textfile;
 pub mod time;
 pub mod tui;
+pub mod ui;
 pub mod util;
 
 /// Fixtures for the unit tests: scratch folders, a server install made by `magvault init`,

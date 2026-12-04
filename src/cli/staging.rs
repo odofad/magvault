@@ -89,7 +89,7 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
                 staging::Backups { server: true, field_set: staging::set_holding(&sets, f).map(|s| s.label.clone()) };
             if b.count() < 2 {
                 eprintln!("{f} is on the server only: after this the server holds the only Magvault copy.");
-                if !yes && !util::confirm("Remove it from local staging?")? {
+                if !yes && !crate::out::confirm("Remove it from local staging?")? {
                     bail!("cancelled; nothing removed");
                 }
             }

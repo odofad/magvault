@@ -87,26 +87,21 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
 /// Pass rsync `--info=progress2` output on: raw to stdout on the command line; as progress
 /// (bytes, and the total worked out from the percentage) into the TUI.
 fn relay_rsync_progress(mut o: std::process::ChildStdout, label: &'static str) {
-    use std::io::{Read, Write};
+    use std::io::Read;
     let mut buf = [0u8; 4096];
     let mut pending = String::new();
     while let Ok(n) = o.read(&mut buf) {
         if n == 0 {
             break;
         }
-        if !crate::out::active() {
-            let mut so = std::io::stdout();
-            // Progress echo to the terminal; a closed stdout must not stop the copy.
-            let _ = so.write_all(&buf[..n]);
-            // Progress echo to the terminal; a closed stdout must not stop the copy.
-            let _ = so.flush();
+        if crate::out::Out.pass_through(&buf[..n]) {
             continue;
         }
         pending.push_str(&String::from_utf8_lossy(&buf[..n]));
         while let Some(i) = pending.find(['\r', '\n']) {
             let chunk: String = pending.drain(..=i).collect();
             if let Some((done, total)) = parse_progress2(&chunk) {
-                crate::out::send(crate::out::Msg::Progress { label: label.into(), done, total });
+                crate::out::Out.progress(label, done, total);
             }
         }
     }

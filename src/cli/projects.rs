@@ -74,7 +74,7 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
             if let Some(why) = k.lock.why() {
                 bail!("{} cannot be deleted here: {why}", k.label());
             }
-            if !yes && !util::confirm(&format!("Delete temp project {}?", k.label()))? {
+            if !yes && !crate::out::confirm(&format!("Delete temp project {}?", k.label()))? {
                 bail!("cancelled; nothing deleted");
             }
             let tp = temps::delete(cc, &known, &k.id)?;

@@ -1,7 +1,7 @@
 //! Small helpers: UUIDs, identity, free space, prompts, formatting.
 
 use crate::error::{Context, Result};
-use std::io::{BufRead, IsTerminal, Read, Write};
+use std::io::Read;
 use std::path::Path;
 use std::process::Command;
 
@@ -97,63 +97,6 @@ pub fn human(bytes: u64) -> String {
         format!("{bytes} B")
     } else {
         format!("{v:.1} {}", U[i])
-    }
-}
-
-/// Ask a yes/no question on the terminal. Refuses when stdin is not a terminal.
-pub fn confirm(question: &str) -> Result<bool> {
-    if !std::io::stdin().is_terminal() {
-        crate::bail!("confirmation needed but stdin is not a terminal; re-run with --yes after checking the values");
-    }
-    eprint!("{question} [y/N] ");
-    std::io::stderr().flush().ok();
-    let mut line = String::new();
-    std::io::stdin().lock().read_line(&mut line)?;
-    Ok(matches!(line.trim().to_lowercase().as_str(), "y" | "yes"))
-}
-
-/// Progress line on stderr, throttled to once per ~half second.
-pub struct Progress {
-    label: String,
-    total: u64,
-    done: u64,
-    last: std::time::Instant,
-    tty: bool,
-}
-
-impl Progress {
-    pub fn new(label: &str, total: u64) -> Self {
-        Progress {
-            label: label.into(),
-            total,
-            done: 0,
-            last: std::time::Instant::now() - std::time::Duration::from_secs(1),
-            tty: std::io::stderr().is_terminal(),
-        }
-    }
-    pub fn add(&mut self, n: u64) {
-        self.done += n;
-        let tui = crate::out::active();
-        if (self.tty || tui) && self.last.elapsed().as_millis() >= if tui { 200 } else { 500 } {
-            self.draw();
-            self.last = std::time::Instant::now();
-        }
-    }
-    fn draw(&self) {
-        let m = crate::out::Msg::Progress { label: self.label.trim().to_string(), done: self.done, total: self.total };
-        if crate::out::send(m) {
-            return;
-        }
-        let pct = (self.done * 100).checked_div(self.total).unwrap_or(100);
-        eprint!("\r{}  {} / {}  ({pct}%)   ", self.label, human(self.done), human(self.total));
-    }
-    pub fn finish(&self) {
-        if crate::out::active() {
-            self.draw();
-        } else if self.tty {
-            self.draw();
-            eprintln!();
-        }
     }
 }
 

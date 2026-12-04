@@ -163,7 +163,7 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
     crate::say!("  Set size {}", human(set_size));
     crate::say!("  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4, write {} (master).", disk.path, fieldset::FILE);
     crate::say!("  Nothing is written until the sudo password is accepted.");
-    if !yes && !util::confirm("  Confirm size and prepare the master?")? {
+    if !yes && !crate::out::confirm("  Confirm size and prepare the master?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let fs_label = format!("{label}{}", Role::Master.suffix());
@@ -226,7 +226,7 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
         fieldset::FILE
     );
     crate::say!("  Nothing is written until the sudo password is accepted.");
-    if !yes && !util::confirm("  Confirm and prepare the slave?")? {
+    if !yes && !crate::out::confirm("  Confirm and prepare the slave?")? {
         crate::bail!("cancelled; nothing was written to the slave");
     }
     let fs_label = format!("{}{}", master.label, Role::Slave.suffix());
@@ -351,7 +351,7 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     crate::say!("  Keeps the set: {}, set id, size limit and the master / slave roles. No re-prepare.", fieldset::FILE);
     crate::say!("  After clean the set is empty, still valid, ready for new mags. This action is logged.");
     crate::say!("  Nothing is deleted until the sudo password is accepted.");
-    if !yes && !util::confirm("  Wipe master and slave?")? {
+    if !yes && !crate::out::confirm("  Wipe master and slave?")? {
         crate::bail!("cancelled; nothing was deleted");
     }
     let out = sudo_checked(

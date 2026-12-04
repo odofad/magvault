@@ -28,7 +28,7 @@ use crate::log::{Level, Log};
 use crate::magcard;
 use crate::mhl;
 use crate::probe::{self, Probe};
-use crate::util::{self, esc, human};
+use crate::util::{esc, human};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,7 +97,7 @@ pub fn confirm_not_dumped(
     if a.yes {
         crate::bail!("{msg}. Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.{hint}");
     }
-    if !util::confirm("Ingest it again as a new mag?")? {
+    if !crate::out::confirm("Ingest it again as a new mag?")? {
         crate::bail!("cancelled (already dumped); nothing was written");
     }
     Ok(Some((earlier, format!("{note}: confirmed by the operator"))))
@@ -208,7 +208,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     let fingerprint = crate::client::staging::probe_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
     let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots)?;
-    if !a.base.yes && !util::confirm("Pull (verified copy) with these values?")? {
+    if !a.base.yes && !crate::out::confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let mut extras = ingest::CardExtras::new(&d, &project, &check);
