@@ -1,7 +1,7 @@
 //! A client config directory (`mode: client`): `path.conf` (staging, logs, cameras, how the
 //! server is reached, the USB helper) and the client's `magvault.conf` settings.
 
-use super::{debug_setting, resolve, unknown_keys};
+use super::{debug_setting, resolve, unknown_keys, CLIENT_SETTINGS_KEYS};
 use crate::error::{Context, Error, Result};
 use crate::textfile;
 use std::collections::BTreeMap;
@@ -23,10 +23,6 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "local_label",
     "usb_helper",
 ];
-
-/// Every key the client's `magvault.conf` may hold.
-pub const CLIENT_SETTINGS_KEYS: &[&str] =
-    &["format", "debug", "committer_wait", "staging_autoclean", "date_format", "time_format", "ffprobe", "ffmpeg"];
 
 /// How the client reaches the server.
 #[derive(Debug, Clone)]

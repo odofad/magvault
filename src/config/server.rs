@@ -1,7 +1,7 @@
 //! A server config directory: `path.conf` (the data roots) and the server's `magvault.conf`
 //! settings, and the checks on the roots (created at init, incoming on the mags filesystem).
 
-use super::{resolve, unknown_keys};
+use super::{resolve, unknown_keys, SERVER_SETTINGS_KEYS};
 use crate::error::{Context, Result};
 use crate::textfile;
 use std::collections::BTreeMap;
@@ -36,20 +36,6 @@ pub const SERVER_PATH_KEYS: &[&str] = &[
     "custom_encode",
     "telemetry_live",
     "telemetry_disk",
-];
-
-/// Every key the server's `magvault.conf` may hold.
-pub const SERVER_SETTINGS_KEYS: &[&str] = &[
-    "format",
-    "log_retention_days",
-    "default_profile_320p",
-    "encoder",
-    "default_profile_320p_gpu",
-    "vaapi_device",
-    "debug",
-    "ffprobe",
-    "ffmpeg",
-    "producer_keys",
 ];
 
 #[derive(Debug, Clone)]
