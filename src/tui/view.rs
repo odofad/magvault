@@ -373,8 +373,8 @@ fn jobcard(f: &mut Frame, area: Rect, app: &App) {
     if let Some(p) = list.get(app.jc_sel) {
         d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
         let kind = match p.lock {
-            crate::temps::Lock::Real => "real project",
-            crate::temps::Lock::OnServer => "temp project (T) on the server",
+            crate::client::temps::Lock::Real => "real project",
+            crate::client::temps::Lock::OnServer => "temp project (T) on the server",
             _ => "local temp project (T): not on the server yet",
         };
         d.push(Line::styled(format!("  {kind}"), dim()));
@@ -652,8 +652,8 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::raw(format!("  Requires   {}", req.display())));
         if k.kind == crate::ingest::Kind::Temp {
             let state = match k.lock {
-                crate::temps::Lock::Free => "  Temp · local · e edit · Del delete",
-                crate::temps::Lock::Pending(_) => "  Temp · local · locked (mags assigned)",
+                crate::client::temps::Lock::Free => "  Temp · local · e edit · Del delete",
+                crate::client::temps::Lock::Pending(_) => "  Temp · local · locked (mags assigned)",
                 _ => "  Temp · on the server",
             };
             l.push(Line::styled(state, dim()));

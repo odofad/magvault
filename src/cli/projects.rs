@@ -2,6 +2,7 @@
 //! `magvault jobcard` (PLAN.md "Offline temp project", "Project manager", "Job card (client)").
 
 use super::args::Cli;
+use crate::client::temps;
 use crate::error::{Error, Result};
 use crate::*;
 

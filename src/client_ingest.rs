@@ -261,7 +261,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         if local.is_some() {
             crate::staging::record_dump(cc, &fingerprint, &identity, &folder, set.as_ref().map(|s| s.label.as_str()));
             // The mag exists: a local temp project is locked from now on.
-            crate::temps::mark_mag(cc, project.id(), &folder)?;
+            crate::client::temps::mark_mag(cc, project.id(), &folder)?;
         }
         if !check.ok() {
             let msg =
@@ -296,7 +296,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
                     }
                     if local.is_none() {
                         crate::staging::record_dump(cc, &fingerprint, &identity, &folder, None);
-                        crate::temps::mark_mag(cc, project.id(), &folder)?;
+                        crate::client::temps::mark_mag(cc, project.id(), &folder)?;
                     }
                     crate::staging::record_server(cc, &folder, set.as_ref().map(|s| s.label.as_str()));
                     if a.via == Via::Staging {

@@ -180,8 +180,8 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 Action::SaveTemp { id, name, req, notes } => {
                     app.popup = None;
                     let r = match &id {
-                        None => crate::temps::create(cc, &app.snap.projects, &name, req, &notes),
-                        Some(id) => crate::temps::edit(cc, &app.snap.projects, id, &name, req, &notes),
+                        None => crate::client::temps::create(cc, &app.snap.projects, &name, req, &notes),
+                        Some(id) => crate::client::temps::edit(cc, &app.snap.projects, id, &name, req, &notes),
                     };
                     if let Ok(t) = &r {
                         let what = if id.is_some() { "edited" } else { "created" };
@@ -190,7 +190,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                     app.temp_saved(r.map_err(|e| e.into_msg()), id.is_some());
                 }
                 Action::DeleteTemp { id } => {
-                    let r = crate::temps::delete(cc, &app.snap.projects, &id);
+                    let r = crate::client::temps::delete(cc, &app.snap.projects, &id);
                     if let Ok(t) = &r {
                         log.info("project", &format!("temp project {} deleted", t.name));
                     }

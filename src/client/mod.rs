@@ -18,13 +18,14 @@
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
 
+pub mod temps;
+
 use crate::cardinfo::Requirements;
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, Result};
 use crate::ingest::{self, Kind};
 use crate::interrupt;
 use crate::log::Level;
-use crate::temps;
 use crate::textfile::atomic_write;
 use crate::util::esc;
 use std::collections::BTreeMap;
@@ -700,7 +701,7 @@ mod tests {
 
     #[test]
     fn project_resolution_real_then_temp_then_new_temp() {
-        use crate::temps::{Known, Lock};
+        use crate::client::temps::{Known, Lock};
         let dir = std::env::temp_dir().join(format!("mv-choose-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -712,7 +713,8 @@ mod tests {
         assert_eq!(p[0].2, Kind::Real);
         assert_eq!((p[1].1.as_str(), p[1].2), ("A | b", Kind::Temp));
         let local =
-            crate::temps::create(&cc, &[], "Local", Requirements { fps: Some(25), ..Default::default() }, "n").unwrap();
+            crate::client::temps::create(&cc, &[], "Local", Requirements { fps: Some(25), ..Default::default() }, "n")
+                .unwrap();
         let known = vec![
             Known {
                 id: "cce28b9f-0000-4000-8000-000000000001".into(),

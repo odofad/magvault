@@ -12,11 +12,11 @@
 
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use crate::cardinfo::{Check, Gop, Requirements, Res, FPS_LIST};
+use crate::client::temps::{Known, Lock};
 use crate::client_ingest::{ClientArgs, Via};
 use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
-use crate::temps::{Known, Lock};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
@@ -601,7 +601,7 @@ impl App {
     }
 
     /// The temp project was saved (created or edited): choose it.
-    pub fn temp_saved(&mut self, r: Result<crate::temps::Temp, String>, edited: bool) {
+    pub fn temp_saved(&mut self, r: Result<crate::client::temps::Temp, String>, edited: bool) {
         match r {
             Err(e) => {
                 self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")]))
@@ -620,7 +620,7 @@ impl App {
     }
 
     /// The local temp was deleted.
-    pub fn temp_deleted(&mut self, r: Result<crate::temps::Temp, String>) {
+    pub fn temp_deleted(&mut self, r: Result<crate::client::temps::Temp, String>) {
         match r {
             Err(e) => {
                 self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")]))
@@ -1391,7 +1391,13 @@ impl App {
                         }
                     }
                     KeyCode::Enter => {
-                        match crate::temps::check(&self.snap.projects, &f.name, &f.req, &f.notes, f.edit.as_deref()) {
+                        match crate::client::temps::check(
+                            &self.snap.projects,
+                            &f.name,
+                            &f.req,
+                            &f.notes,
+                            f.edit.as_deref(),
+                        ) {
                             Ok(name) => {
                                 return Some(Action::SaveTemp {
                                     id: f.edit,

@@ -36,7 +36,6 @@ pub mod shared;
 pub mod staging;
 pub mod sync;
 pub mod sys;
-pub mod temps;
 pub mod textfile;
 pub mod time;
 pub mod tui;
