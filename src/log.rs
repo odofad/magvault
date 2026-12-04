@@ -129,3 +129,51 @@ impl Log {
         self.write(Level::Error, module, msg, context);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    #[test]
+    fn an_entry_is_one_line_with_time_level_module_and_message_and_its_context_under_it() {
+        let dir = testkit::scratch("log-entry").join("logs");
+        let log = Log::new(&dir);
+        log.info("ingest", "Mag x ingested");
+        log.error("sync", "Mag y not synced", &["upload failed".into(), "rsync: reset".into()]);
+        let text = testkit::log_text(&dir);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 4, "{text}");
+        let (time, rest) = lines[0].split_once("  ").unwrap();
+        assert!(time::parse_iso(time).is_some(), "an ISO UTC time first: {time}");
+        assert_eq!(rest, "INFO   ingest    Mag x ingested", "level and module in fixed columns");
+        assert!(lines[1].ends_with("  ERROR  sync      Mag y not synced"));
+        assert_eq!(&lines[2..], ["  upload failed", "  rsync: reset"]);
+        assert!(dir.join(format!("{}.log", time::utc_date(time::now_secs()))).is_file(), "one file per UTC day");
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn a_card_name_cannot_add_lines_or_terminal_sequences_to_the_log() {
+        let dir = testkit::scratch("log-escape");
+        Log::new(&dir).warn("ingest", "C0001.MP4\n2026-12-01T00:00:00Z  INFO   fake  entry\u{1b}[31m");
+        Log::new(&dir).error("ingest", "x", &["context\nline".into()]);
+        let text = testkit::log_text(&dir);
+        assert_eq!(text.lines().count(), 3, "{text}");
+        assert!(!text.contains('\u{1b}'), "no escape character reaches the file");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn levels_read_back_from_their_words_and_debug_lines_need_debug_on() {
+        for l in [Level::Debug, Level::Info, Level::Warn, Level::Error] {
+            assert_eq!(Level::parse(l.as_str()), Some(l));
+        }
+        assert_eq!(Level::parse("warn"), None, "the words are upper case");
+        let dir = testkit::scratch("log-debug");
+        assert!(!debug_enabled(), "off unless magvault.conf or --debug turns it on");
+        Log::new(&dir).debug("hash", "start");
+        assert_eq!(testkit::log_text(&dir), "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

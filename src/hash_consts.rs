@@ -103,3 +103,42 @@ pub(crate) const H512: [u64; 8] = [
     0x1f83d9abfb41bd6b,
     0x5be0cd19137e2179,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn primes(n: usize) -> Vec<u64> {
+        let mut v = Vec::new();
+        let mut k = 2;
+        while v.len() < n {
+            if v.iter().all(|p| k % p != 0) {
+                v.push(k);
+            }
+            k += 1;
+        }
+        v
+    }
+
+    /// The first 32 bits of the fractional part of `x`.
+    fn frac32(x: f64) -> u64 {
+        ((x - x.floor()) * 4_294_967_296.0) as u64
+    }
+
+    #[test]
+    fn the_constants_are_the_fractional_parts_of_roots_of_the_first_primes() {
+        // FIPS 180-4 §4.2.2, §4.2.3, §5.3.3, §5.3.5: worked out again here, independently of
+        // the table (an f64 holds the first 32 fractional bits exactly for these primes).
+        let p = primes(80);
+        for i in 0..64 {
+            assert_eq!(u64::from(K256[i]), frac32((p[i] as f64).cbrt()), "K256[{i}]");
+        }
+        for i in 0..8 {
+            assert_eq!(u64::from(H256[i]), frac32((p[i] as f64).sqrt()), "H256[{i}]");
+            assert_eq!(H512[i] >> 32, frac32((p[i] as f64).sqrt()), "H512[{i}], first 32 bits");
+        }
+        for i in 0..80 {
+            assert_eq!(K512[i] >> 32, frac32((p[i] as f64).cbrt()), "K512[{i}], first 32 bits");
+        }
+    }
+}
