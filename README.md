@@ -85,7 +85,8 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract, inventories.
 - Wave 1 (foundations) done on 2026-12-03 (`eb51722`, tag `rework-w1`). `lib.rs`, `ErrorKind`, `sys.rs`, `Cmd`, db helpers, typed vocabulary, shared widgets, `shared/rules.rs`.
 - Wave 2 (defects) done on 2026-12-03 (`6a4483a`, tag `rework-w2`). D1–D6, E1–E3, A–J and retest fixes. Compliance counts improved; hardware retests passed.
-- Wave 3 (data layer) done on 2026-12-03 (`f43edaf`, tag `rework-w3`). Every table owned by its store; §14/§15 compliance counts at 0. Hardware retest pending.
+- Wave 3 (data layer) done on 2026-12-03 (`f43edaf`, tag `rework-w3`). Every table owned by its store; §14/§15 compliance counts at 0. Hardware retest passed (`63ef276`).
+- Wave 4 (unit tests on the data path) done on 2026-12-04 (`ce87113`, tag `rework-w4`). Unit and integration tests (`tests/*.rs`); 155 → 261 tests; modules without unit tests 12 → 5 (TUI and helper).
 
 Full plan and status: `docs/compliance-rework-plan.md`.
 

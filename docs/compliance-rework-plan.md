@@ -5,6 +5,45 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
+**Wave 4 (unit tests on the data path, §7): done** on 2026-12-04, `b8e98dd` to `ce87113`.
+Tag `rework-w4` is on `ce87113`. Tests only: no production line changed, and the recorded
+behaviour (`tests/contract/golden/`) is unchanged across the wave.
+
+| Item | Result | Commits |
+|---|---|---|
+| Fixtures | `testkit` in `lib.rs` (test builds only) and `tests/common/mod.rs`: an install made by `magvault init`, projects and mags written through the stores (with a test of the kit); integration tests under cargo's temp folder, never /tmp | `b8e98dd`, `77bb33f` |
+| 1. Pure functions | `config` (+10), `ingest` (25), `reconcile` (10), `catalog` (5), `usb` (+4), `staging` (+4), `sync` (2), `log` (3), `hash_consts` (1) | `b8e98dd`, `ee6fb75`, `5ca7ac0`, `7d62167`, `ce87113` |
+| 2. Integration | `tests/project_manager.rs` (13: `apply_spool` per action, refusals, the admin rule), `tests/jobcards.rs` (6), `tests/encoder_queue.rs` (8: queue transitions), `tests/ingest_commit.rs` (4: the commit with FakeRsync in rsync's place) | `77bb33f`, `ede2f07`, `e78152d` |
+| 3. Regression tests | Bugs from `docs/tests/` that only the e2e covered (below): `client_ingest` (3, its first unit tests), `encoder` (+2), `util` (+1), `tests/encoder_queue.rs` (+1) and `tests/gate.rs` (4, the built binary as the forced command) | `e7bed62` |
+
+**Regression tests added:** the re-ingest warning logged before the ingest was confirmed
+(0faf4bb, fixed in 9839732); a temp mag logging a 320p job that was never created (0faf4bb,
+in `tests/ingest_commit.rs`); a normal key's Job card refused without a log line (c044c85);
+an encoder command from a client key refused without a line, a temp project's mag offered
+for ad-hoc jobs, and `encoder status` working out the backend from the caller's config
+(5d6f535); Wave 2 items A and F, and D6. **Left to the e2e:** Wave 2 item D (the line is
+built inside `usb status` from lsblk), item G (the client's stderr line, in the recorded
+behaviour) and the TUI Prepare flake (the test bot). Every other hardware-test bug already
+had a unit test.
+
+**Compliance counts** (wave start → end): `modules_without_unit_tests` 12 → 5. The five
+left are the TUI modules (`tui/app`, `tui/view`, `tui/data`, `tui/mod`, tested from
+`tui/tests.rs`) and `magvault-helper` (its rules are tested in `shared/rules.rs`); none is
+on the data path. No count rose. Tests: 155 → 261 (220 library unit tests, the helper's 6,
+35 integration tests).
+
+**Notes.**
+- Refusals are checked by the outcome and the database state, never by error text
+  (testing guidelines §4).
+- The admin rule's other-account half needs root (to give a request file another owner);
+  without root it is skipped with a note. It runs in the full suite.
+- One reconcile test sleeps 1.1 s: card backups are named to the second (commented).
+- Setup helpers in `tests/` may unwrap, as `#[test]` functions may.
+- Several tests were checked by breaking the rule they cover (project choice, copy
+  verification, the admin rule, closing a temp with mags, the 320p rule, temp-mag jobs).
+
+**Hardware retest:** none (tests only, as planned).
+
 **Wave 3 (data layer, §14, §15): done** on 2026-12-03, `45ef4d3` to `f43edaf`. Tag
 `rework-w3` is on `f43edaf`. The data layer is now owned by the stores: every table is
 read and written only through its owning module, rows are read by column name through
@@ -39,8 +78,8 @@ answer to a request, the failure is now logged as ERROR. Before, nothing was log
 client waited until its timeout. Nothing changes when the writes succeed. E4 changes
 nothing for a database this program writes (the schema forbids a NULL kind).
 
-**Hardware retest:** not run yet at the tag (the plan calls for one: every write path is
-touched).
+**Hardware retest:** passed at `f17053a` on elever and rafiki (`63ef276`,
+`docs/tests/phase3-wave3-datalayer-f17053a-20261204.md`).
 
 **Wave 2 (defects): done** on 2026-12-03, `6bedc51` to `6a4483a` (opened by the docs
 commit `5e25682`). Tag `rework-w2` is on `6a4483a` (local). Every item is one commit with a
