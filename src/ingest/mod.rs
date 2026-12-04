@@ -205,7 +205,7 @@ pub struct Outcome {
 // ---- server (Phase 0) ingest ------------------------------------------------------------
 
 #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
+pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     let log = Log::new(&cfg.paths.logs);
     require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
     config::ensure_roots(&cfg.paths)?;
@@ -214,16 +214,16 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     db::ensure_schema(&db)?;
 
     let src = check_source(&a.source, &cfg.paths.data_roots())?;
-    warn_stale_incoming(&cfg.paths.incoming, &log);
+    warn_stale_incoming(&cfg.paths.incoming, &log, ui);
 
-    let cams = load_cameras_logged(&cfg.paths.cameras, &log);
+    let cams = load_cameras_logged(&cfg.paths.cameras, &log, ui);
     let encs = profiles::load_encoders(&cfg.paths.encoders);
     for (p, e) in &encs.invalid {
-        crate::say!("warning: encoder profile {} ignored: {e}", p.display());
+        ui.say(&format!("warning: encoder profile {} ignored: {e}", p.display()));
     }
     let proxy_profile = resolve_320p_profile(cfg, &encs.profiles)?;
 
-    let probe = probe_source(&src)?;
+    let probe = probe_source(&src, ui)?;
     if !probe::ffprobe_available() {
         log.warn("ingest", probe::FFPROBE_MISSING);
     }
@@ -239,9 +239,9 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
         }
     });
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
-    print_summary(&src, &probe, &a, &d, &project, &extra);
-    confirm_mixed(&a, &d)?;
-    if !a.yes && !crate::out::confirm("Pull (verified copy) with these values?")? {
+    print_summary(&src, &probe, &a, &d, &project, &extra, ui);
+    confirm_mixed(&a, &d, ui)?;
+    if !a.yes && !ui.confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let extras = CardExtras::new(&d, &project, &check);
@@ -250,7 +250,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     interrupt::install();
     let mut staged: Option<Staged> = None;
     let result = (|| -> Result<(String, bool)> {
-        let hashes = hash_source(&probe)?;
+        let hashes = hash_source(&probe, ui)?;
         check_space(&cfg.paths.incoming, probe.total_bytes, 1 << 30)?;
         interrupt::check()?;
         let (folder, mag_uuid) = new_folder_name(&d.shoot_date)?;
@@ -261,9 +261,9 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
         let st = staged.insert(Staged::create(&cfg.paths.incoming, &folder)?);
         std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
         let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
-        rsync_copy(&probe.root, &rels, &st.dir, &st.list)?;
+        rsync_copy(&probe.root, &rels, &st.dir, &st.list, ui)?;
         let entries = file_entries(&probe, &hashes);
-        verify_tree(&st.dir, &expected_of(&entries), "verifying")?;
+        verify_tree(&st.dir, &expected_of(&entries), "verifying", ui)?;
         interrupt::check()?;
         let rec = build_record(&folder, &mag_uuid, &project, &d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
@@ -279,7 +279,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
     }
     if let Ok((folder, _)) = &result {
         if !check.ok() {
-            crate::say!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name());
+            ui.say(&format!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name()));
             log_to_project(&db, &log, &project, &folder[9..], folder, &check.line());
         }
         if !d.mixed.is_empty() {
@@ -315,7 +315,7 @@ pub fn run(cfg: &Config, a: Args) -> Result<Outcome> {
                 );
             }
             if interrupt::requested() {
-                crate::say!("note: a stop signal arrived while the mag was being committed; the ingest completed");
+                ui.say("note: a stop signal arrived while the mag was being committed; the ingest completed");
             }
             let mag_dir = cfg.paths.mags.join(&folder);
             Ok(Outcome {

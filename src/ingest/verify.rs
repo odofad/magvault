@@ -5,12 +5,12 @@
 use super::*;
 
 /// First read of the card: SHA-256 (and C4) of every file (PLAN.md "Hashing").
-pub fn hash_source(probe: &Probe) -> Result<Vec<Hashed>> {
+pub fn hash_source(probe: &Probe, ui: &dyn Ui) -> Result<Vec<Hashed>> {
     crate::log::dbg(
         "hash",
         &format!("start SHA-256 + C4 of {} file(s), {}", probe.files.len(), human(probe.total_bytes)),
     );
-    let mut prog = Progress::new(&crate::out::Out, "hashing ", probe.total_bytes);
+    let mut prog = Progress::new(ui, "hashing ", probe.total_bytes);
     let mut hashes: Vec<Hashed> = Vec::with_capacity(probe.files.len());
     for f in &probe.files {
         let h = hash::hash_file(&f.abs, true, &mut |n| {
@@ -60,12 +60,12 @@ fn internal(rel: &str) -> bool {
 /// Every later copy is verified against the hashes stored at ingest (PLAN.md "Hashing"):
 /// exactly the expected files (Magvault's own `magcard.txt`, `ascmhl/`, `.magvault/` are
 /// allowed alongside), each with the expected size and SHA-256.
-pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> Result<()> {
+pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: &dyn Ui) -> Result<()> {
     crate::log::dbg(
         "verify",
         &format!("start {} {} file(s) in {}", label.trim(), expected.len(), esc(&dir.display().to_string())),
     );
-    let r = verify_tree_inner(dir, expected, label);
+    let r = verify_tree_inner(dir, expected, label, ui);
     crate::log::dbg(
         "verify",
         &format!(
@@ -78,7 +78,7 @@ pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> R
     r
 }
 
-fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) -> Result<()> {
+fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: &dyn Ui) -> Result<()> {
     let copied = probe::walk(dir).ctx("cannot list the copied files")?;
     let copied: Vec<_> = copied.into_iter().filter(|f| !internal(&f.rel)).collect();
     let want: BTreeMap<&str, (u64, &str)> = expected.iter().map(|(r, s, h)| (*r, (*s, *h))).collect();
@@ -91,7 +91,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str) ->
         problems.push(format!("unexpected file after copy: {}", esc(rel)));
     }
     let total: u64 = expected.iter().map(|e| e.1).sum();
-    let mut prog = Progress::new(&crate::out::Out, label, total);
+    let mut prog = Progress::new(ui, label, total);
     for f in &copied {
         let Some(&(size, sha)) = want.get(f.rel.as_str()) else {
             continue;
@@ -129,6 +129,7 @@ mod tests {
     use super::super::tests::card;
     use super::*;
     use crate::testkit;
+    use crate::ui::tests::Recorder;
 
     #[test]
     fn a_copy_is_verified_file_by_file_and_magvault_files_beside_it_are_allowed() {
@@ -142,21 +143,21 @@ mod tests {
         put("B.XML", b"two");
         let (one, two) = (hash::sha256_hex(b"one"), hash::sha256_hex(b"two"));
         let expected = [("A/C1.MP4", 3, one.as_str()), ("B.XML", 3, two.as_str())];
-        verify_tree(&dir, &expected, "verifying").unwrap();
+        verify_tree(&dir, &expected, "verifying", &Recorder::default()).unwrap();
         put(magcard::FILE_NAME, b"card");
         put("ascmhl/0001_x.mhl", b"mhl");
         put(".magvault/magcard.20261201-100000.backup", b"old card");
-        verify_tree(&dir, &expected, "verifying").expect("Magvault's own files are allowed");
+        verify_tree(&dir, &expected, "verifying", &Recorder::default()).expect("Magvault's own files are allowed");
         put("C.TXT", b"extra");
-        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "an unexpected file");
+        assert!(verify_tree(&dir, &expected, "verifying", &Recorder::default()).is_err(), "an unexpected file");
         std::fs::remove_file(dir.join("C.TXT")).unwrap();
         put("B.XML", b"TWO");
-        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "same size, other content");
+        assert!(verify_tree(&dir, &expected, "verifying", &Recorder::default()).is_err(), "same size, other content");
         put("B.XML", b"two!");
-        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "other size");
+        assert!(verify_tree(&dir, &expected, "verifying", &Recorder::default()).is_err(), "other size");
         put("B.XML", b"two");
         std::fs::remove_file(dir.join("A/C1.MP4")).unwrap();
-        assert!(verify_tree(&dir, &expected, "verifying").is_err(), "a missing file");
+        assert!(verify_tree(&dir, &expected, "verifying", &Recorder::default()).is_err(), "a missing file");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

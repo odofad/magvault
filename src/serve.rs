@@ -401,7 +401,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     }
     let expected: Vec<(&str, u64, &str)> =
         rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
-    ingest::verify_tree(dir, &expected, "verifying upload")?;
+    ingest::verify_tree(dir, &expected, "verifying upload", &crate::out::Out)?;
 
     // Camera values must exist in the server's profile (server is authoritative).
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;

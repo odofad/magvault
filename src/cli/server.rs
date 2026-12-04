@@ -20,7 +20,7 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
             cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
             let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
             a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
-            let out = ingest::run(&cfg, a)?;
+            let out = ingest::run(&cfg, a, &super::ui::Terminal)?;
             println!("ingested {}", out.folder);
             println!("  folder  {}", out.mag_dir.display());
             println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));

@@ -45,20 +45,20 @@ pub fn check_source(source: &Path, roots: &[&Path]) -> Result<PathBuf> {
     Ok(src)
 }
 
-pub fn load_cameras_logged(dir: &Path, log: &Log) -> Vec<CameraProfile> {
+pub fn load_cameras_logged(dir: &Path, log: &Log, ui: &dyn Ui) -> Vec<CameraProfile> {
     let cams = profiles::load_cameras(dir);
     for (p, e) in &cams.invalid {
-        crate::say!("warning: camera profile {} ignored: {e}", p.display());
+        ui.say(&format!("warning: camera profile {} ignored: {e}", p.display()));
         log.warn("ingest", &format!("camera profile {} ignored: {e}", p.display()));
     }
     cams.profiles
 }
 
-pub fn probe_source(src: &Path) -> Result<Probe> {
-    crate::say!("probing {} …", esc(&src.display().to_string()));
+pub fn probe_source(src: &Path, ui: &dyn Ui) -> Result<Probe> {
+    ui.say(&format!("probing {} …", esc(&src.display().to_string())));
     let use_ffprobe = probe::ffprobe_available();
     if !use_ffprobe {
-        crate::say!("WARNING: {}", probe::FFPROBE_MISSING);
+        ui.say(&format!("WARNING: {}", probe::FFPROBE_MISSING));
     }
     let probe = probe::probe(src, use_ffprobe)?;
     if probe.files.is_empty() {
@@ -66,7 +66,7 @@ pub fn probe_source(src: &Path) -> Result<Probe> {
     }
     for c in &probe.clips {
         if let Some(e) = &c.info.probe_error {
-            crate::say!("warning: ffprobe could not read {}: {}", esc(&probe.files[c.file].rel), esc(e));
+            ui.say(&format!("warning: ffprobe could not read {}: {}", esc(&probe.files[c.file].rel), esc(e)));
         }
     }
     Ok(probe)
@@ -123,7 +123,7 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
 /// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than
 /// one camera is never ingested silently: the operator is warned and asked; `--yes`
 /// refuses unless `--mixed-ok` is given.
-pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
+pub fn confirm_mixed(a: &Args, d: &Details, ui: &dyn Ui) -> Result<()> {
     if d.mixed.is_empty() {
         return Ok(());
     }
@@ -133,7 +133,7 @@ pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
         d.cam.name
     );
     if a.mixed_ok {
-        crate::say!("WARNING: {msg} (accepted with --mixed-ok)");
+        ui.say(&format!("WARNING: {msg} (accepted with --mixed-ok)"));
         return Ok(());
     }
     if a.yes {
@@ -141,8 +141,8 @@ pub fn confirm_mixed(a: &Args, d: &Details) -> Result<()> {
             "{msg}. Nothing copied. Split the card by camera, or pass --mixed-ok to ingest it as one mag anyway."
         );
     }
-    crate::say!("WARNING: {msg}.");
-    if !crate::out::confirm("Ingest the whole card as one mag anyway?")? {
+    ui.say(&format!("WARNING: {msg}."));
+    if !ui.confirm("Ingest the whole card as one mag anyway?")? {
         crate::bail!("cancelled (mixed cameras); nothing was written");
     }
     Ok(())
@@ -179,40 +179,48 @@ pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<Stri
 }
 
 /// The confirmation summary (stderr). `extra` lines go after the project line.
-pub fn print_summary(src: &Path, probe: &Probe, a: &Args, d: &Details, project: &ProjectChoice, extra: &[String]) {
+pub fn print_summary(
+    src: &Path,
+    probe: &Probe,
+    a: &Args,
+    d: &Details,
+    project: &ProjectChoice,
+    extra: &[String],
+    ui: &dyn Ui,
+) {
     let media_count = probe.clips.len();
     let sidecars = probe.files.iter().filter(|f| f.role == Role::Sidecar).count();
-    crate::say!();
-    crate::say!("  source      {}", esc(&src.display().to_string()));
-    crate::say!(
+    ui.say("");
+    ui.say(&format!("  source      {}", esc(&src.display().to_string())));
+    ui.say(&format!(
         "  files       {} ({} clips, {} sidecars, {} other) · {}",
         probe.files.len(),
         media_count,
         sidecars,
         probe.files.len() - media_count - sidecars,
         human(probe.total_bytes)
-    );
+    ));
     let guessed = |given: bool| if given { "" } else { "  (guessed)" };
-    crate::say!("  camera      {} [{}]{}", d.cam.name, d.cam.id, guessed(a.camera.is_some()));
+    ui.say(&format!("  camera      {} [{}]{}", d.cam.name, d.cam.id, guessed(a.camera.is_some())));
     if let Some(h) = &d.model_hint {
-        crate::say!("  model hint  {h}  — confirm, or pass --model <name>");
+        ui.say(&format!("  model hint  {h}  — confirm, or pass --model <name>"));
     }
-    crate::say!("  format      {}{}", d.file_format, guessed(a.format.is_some()));
-    crate::say!("  gamma       {}{}", d.gamma, guessed(a.gamma.is_some()));
-    crate::say!("  gamut       {}{}", d.gamut, guessed(a.gamut.is_some()));
-    crate::say!(
+    ui.say(&format!("  format      {}{}", d.file_format, guessed(a.format.is_some())));
+    ui.say(&format!("  gamma       {}{}", d.gamma, guessed(a.gamma.is_some())));
+    ui.say(&format!("  gamut       {}{}", d.gamut, guessed(a.gamut.is_some())));
+    ui.say(&format!(
         "  shoot day   {}{}",
         d.shoot_date,
         if d.shoot_src == "given" { String::new() } else { format!("  (guessed: {})", d.shoot_src) }
-    );
-    crate::say!("  project     {}", project.summary_line());
+    ));
+    ui.say(&format!("  project     {}", project.summary_line()));
     if !d.notes.is_empty() {
-        crate::say!("  notes       {}", d.notes);
+        ui.say(&format!("  notes       {}", d.notes));
     }
     for l in extra {
-        crate::say!("  {l}");
+        ui.say(&format!("  {l}"));
     }
-    crate::say!();
+    ui.say("");
 }
 
 /// Free space on the filesystem of `dir`: `bytes` plus 1 % plus `extra`.
@@ -257,6 +265,7 @@ mod tests {
     use super::super::tests::{card, details, fps};
     use super::*;
     use crate::testkit;
+    use crate::ui::tests::Recorder;
 
     #[test]
     fn a_card_is_accepted_and_magvault_folders_or_roots_are_refused_as_sources() {
@@ -319,10 +328,10 @@ mod tests {
         let s = testkit::server("ingest-mixed");
         let mut d = details(&s);
         let yes = Args { yes: true, ..Default::default() };
-        assert!(confirm_mixed(&yes, &d).is_ok(), "one camera");
+        assert!(confirm_mixed(&yes, &d, &Recorder::default()).is_ok(), "one camera");
         d.mixed = vec!["PXW-FS5".into(), "ILME-FX6".into()];
-        assert!(confirm_mixed(&yes, &d).is_err(), "--yes alone refuses");
-        assert!(confirm_mixed(&Args { mixed_ok: true, ..yes }, &d).is_ok());
+        assert!(confirm_mixed(&yes, &d, &Recorder::default()).is_err(), "--yes alone refuses");
+        assert!(confirm_mixed(&Args { mixed_ok: true, ..yes }, &d, &Recorder::default()).is_ok());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

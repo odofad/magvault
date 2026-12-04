@@ -194,3 +194,36 @@ pub fn log_lines(s: &Server, level: &str, module: &str) -> Vec<String> {
     let tag = format!("  {level:<5}  {module:<8}  ");
     log_text(&s.cfg.paths.logs).lines().filter(|l| l.contains(&tag)).map(String::from).collect()
 }
+
+/// Records what a pipeline tells the operator. A question is refused: these tests run the
+/// pipelines as `--yes` would.
+#[derive(Default)]
+pub struct Recorder {
+    pub lines: std::sync::Mutex<Vec<String>>,
+    pub progress: std::sync::Mutex<Vec<(String, u64, u64)>>,
+    pub ended: std::sync::Mutex<Vec<(String, u64, u64)>>,
+}
+
+impl magvault::ui::Ui for Recorder {
+    fn say(&self, line: &str) {
+        self.lines.lock().unwrap().push(line.into());
+    }
+    fn progress_every(&self) -> Option<std::time::Duration> {
+        Some(std::time::Duration::ZERO)
+    }
+    fn progress(&self, label: &str, done: u64, total: u64) {
+        self.progress.lock().unwrap().push((label.into(), done, total));
+    }
+    fn progress_end(&self, label: &str, done: u64, total: u64) {
+        self.ended.lock().unwrap().push((label.into(), done, total));
+    }
+    fn pass_through(&self, _raw: &[u8]) -> bool {
+        false
+    }
+    fn confirm(&self, question: &str) -> magvault::error::Result<bool> {
+        magvault::bail!("unexpected question: {question}")
+    }
+    fn choose(&self, question: &str, _options: &[&str]) -> magvault::error::Result<Option<usize>> {
+        magvault::bail!("unexpected choice: {question}")
+    }
+}

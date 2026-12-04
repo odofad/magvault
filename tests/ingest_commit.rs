@@ -80,8 +80,9 @@ fn ingest_card(
     final_dir: impl Fn(&str) -> PathBuf,
 ) -> Ingested {
     let d = details(s);
+    let ui = Recorder::default();
     let probe = magvault::probe::probe(&card(s), false).unwrap();
-    let hashes = ingest::hash_source(&probe).unwrap();
+    let hashes = ingest::hash_source(&probe, &ui).unwrap();
     let (folder, mag_uuid) = ingest::new_folder_name(&d.shoot_date).unwrap();
     let st = Staged::create(&s.cfg.paths.incoming, &folder).unwrap();
     std::fs::create_dir(&st.dir).unwrap();
@@ -89,7 +90,7 @@ fn ingest_card(
         let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
         copy(&probe.root, &rels, &st.dir);
         let entries = ingest::file_entries(&probe, &hashes);
-        ingest::verify_tree(&st.dir, &ingest::expected_of(&entries), "verifying")?;
+        ingest::verify_tree(&st.dir, &ingest::expected_of(&entries), "verifying", &ui)?;
         let rec = ingest::build_record(&folder, &mag_uuid, project, &d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
         let check = magvault::cardinfo::Check::default();

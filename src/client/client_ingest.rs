@@ -115,7 +115,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         a.via = Via::Set;
     }
     let src = ingest::check_source(&a.base.source, &[cc.staging.as_path(), cc.logs.as_path()])?;
-    ingest::warn_stale_incoming(&cc.staging.join(".incoming"), &log);
+    ingest::warn_stale_incoming(&cc.staging.join(".incoming"), &log, &crate::out::Out);
 
     let transport = Transport::new(cc);
     let online = if a.no_sync { false } else { transport.as_ref().map(|t| t.ping().is_ok()).unwrap_or(false) };
@@ -137,8 +137,8 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
         set = Some(s);
     }
 
-    let cams = ingest::load_cameras_logged(&cc.cameras, &log);
-    let probe = ingest::probe_source(&src)?;
+    let cams = ingest::load_cameras_logged(&cc.cameras, &log, &crate::out::Out);
+    let probe = ingest::probe_source(&src, &crate::out::Out)?;
     if !crate::probe::ffprobe_available() {
         log.warn("ingest", crate::probe::FFPROBE_MISSING);
         crate::client::queue_issue(Level::Warn, crate::probe::FFPROBE_MISSING);
@@ -203,8 +203,8 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     }
     extra.extend(ingest::requirement_lines(&req, &summary, &check));
     extra.extend(cam_note);
-    ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra);
-    ingest::confirm_mixed(&a.base, &d)?;
+    ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, &crate::out::Out);
+    ingest::confirm_mixed(&a.base, &d, &crate::out::Out)?;
     let fingerprint = crate::client::staging::probe_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
     let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots)?;
@@ -222,15 +222,15 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs) -> Result<String> {
     interrupt::install();
     client::remember_project(cc, &project)?;
     let result = (|| -> Result<(String, bool)> {
-        let hashes = ingest::hash_source(&probe)?;
+        let hashes = ingest::hash_source(&probe, &crate::out::Out)?;
         let (folder, mag_uuid) = ingest::new_folder_name(&d.shoot_date)?;
         let entries = ingest::file_entries(&probe, &hashes);
         let rec = ingest::build_record(&folder, &mag_uuid, &project, &d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
         let fill_from_card = |dir: &Path, list: &Path| -> Result<()> {
             let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
-            ingest::rsync_copy(&probe.root, &rels, dir, list)?;
-            ingest::verify_tree(dir, &ingest::expected_of(&entries), "verifying")?;
+            ingest::rsync_copy(&probe.root, &rels, dir, list, &crate::out::Out)?;
+            ingest::verify_tree(dir, &ingest::expected_of(&entries), "verifying", &crate::out::Out)?;
             ingest::write_cards(dir, &rec, &d.cam.name, &extras, &entries, &c4s)
         };
 
@@ -443,8 +443,8 @@ fn copy_whole_mag(src: &Path, dir: &Path, list: &Path, entries: &[FileEntry]) ->
     let mut rels: Vec<String> = entries.iter().map(|e| e.rel.clone()).collect();
     rels.extend(internal_files(src)?);
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();
-    ingest::rsync_copy(src, &refs, dir, list)?;
-    ingest::verify_tree(dir, &ingest::expected_of(entries), "verifying")?;
+    ingest::rsync_copy(src, &refs, dir, list, &crate::out::Out)?;
+    ingest::verify_tree(dir, &ingest::expected_of(entries), "verifying", &crate::out::Out)?;
     same_internal(src, dir)
 }
 

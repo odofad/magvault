@@ -5,13 +5,20 @@ use super::*;
 
 /// Copy `rels` from `src_root` into `dest` with rsync (PLAN.md "Copy method"). Stops on
 /// Ctrl+C / SIGTERM (a SIGTERM to Magvault alone is passed on to rsync).
-pub fn rsync_copy(src_root: &Path, rels: &[&str], dest: &Path, list_file: &Path) -> Result<()> {
-    rsync_to(src_root, rels, &dest.as_os_str().to_string_lossy(), list_file, &[])
+pub fn rsync_copy(src_root: &Path, rels: &[&str], dest: &Path, list_file: &Path, ui: &dyn Ui) -> Result<()> {
+    rsync_to(src_root, rels, &dest.as_os_str().to_string_lossy(), list_file, &[], ui)
 }
 
 /// rsync into a local directory or a remote `host:path` destination (`extra` = e.g.
 /// `-e ssh …`). The file list is written to `list_file` and NUL-separated.
-pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, extra: &[String]) -> Result<()> {
+pub fn rsync_to(
+    src_root: &Path,
+    rels: &[&str],
+    dest: &str,
+    list_file: &Path,
+    extra: &[String],
+    ui: &dyn Ui,
+) -> Result<()> {
     let mut list = Vec::new();
     for r in rels {
         list.extend_from_slice(r.as_bytes());
@@ -21,7 +28,7 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
     let mut src_arg = src_root.as_os_str().to_owned();
     src_arg.push("/");
     let dst_arg = if dest.ends_with('/') { dest.to_string() } else { format!("{dest}/") };
-    crate::say!("copying with rsync → {}", esc(&dst_arg));
+    ui.say(&format!("copying with rsync → {}", esc(&dst_arg)));
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
     crate::log::dbg("rsync", &format!("start {label} {} file(s) → {}", rels.len(), esc(&dst_arg)));
@@ -43,19 +50,35 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
         .spawn()
         .ctx("cannot start rsync")?;
     // rsync's progress (stdout) and messages (stderr) are passed on as they come: to the
-    // terminal on the command line, as progress and lines in the TUI.
-    let out_thread = child.stdout.take().map(|o| std::thread::spawn(move || relay_rsync_progress(o, label)));
+    // terminal on the command line, as progress and lines in the TUI. The reader threads
+    // hand them to this thread, which has the Ui.
+    let (tx, rx) = std::sync::mpsc::channel::<Piece>();
+    let out_thread = child.stdout.take().map(|o| {
+        let tx = tx.clone();
+        std::thread::spawn(move || read_progress(o, &tx))
+    });
     let err_thread = child.stderr.take().map(|e| {
+        let tx = tx.clone();
         std::thread::spawn(move || {
             use std::io::BufRead;
             for line in std::io::BufReader::new(e).lines().map_while(|l| l.ok()) {
-                crate::say!("rsync: {line}");
+                if tx.send(Piece::Line(line)).is_err() {
+                    break;
+                }
             }
         })
     });
+    drop(tx);
+    let mut pending = String::new();
     // Ctrl+C reaches rsync directly (same process group). A SIGTERM sent to Magvault
     // alone does not, so rsync is stopped here when a signal has been recorded.
     let status = loop {
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(piece) => relay(piece, &mut pending, label, ui),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            // Both pipes closed: rsync is ending.
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(100)),
+        }
         if let Some(st) = child.try_wait().ctx("waiting for rsync")? {
             break st;
         }
@@ -64,11 +87,13 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
             crate::log::dbg("rsync", "stopped by an interrupt");
             return Err(interrupt::error());
         }
-        std::thread::sleep(Duration::from_millis(100));
     };
     for t in [out_thread, err_thread].into_iter().flatten() {
         // A reader thread that panicked only loses the tool's output, not its exit status.
         let _ = t.join();
+    }
+    for piece in rx.try_iter() {
+        relay(piece, &mut pending, label, ui);
     }
     crate::log::dbg(
         "rsync",
@@ -84,24 +109,41 @@ pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, ex
     Ok(())
 }
 
-/// Pass rsync `--info=progress2` output on: raw to stdout on the command line; as progress
-/// (bytes, and the total worked out from the percentage) into the TUI.
-fn relay_rsync_progress(mut o: std::process::ChildStdout, label: &'static str) {
+/// What rsync wrote, handed from its reader threads to the thread that has the Ui.
+enum Piece {
+    /// Bytes of its `--info=progress2` output (stdout).
+    Progress(Vec<u8>),
+    /// A line of its messages (stderr).
+    Line(String),
+}
+
+/// Read rsync's progress output as it comes.
+fn read_progress(mut o: std::process::ChildStdout, tx: &std::sync::mpsc::Sender<Piece>) {
     use std::io::Read;
     let mut buf = [0u8; 4096];
-    let mut pending = String::new();
     while let Ok(n) = o.read(&mut buf) {
-        if n == 0 {
+        if n == 0 || tx.send(Piece::Progress(buf[..n].to_vec())).is_err() {
             break;
         }
-        if crate::out::Out.pass_through(&buf[..n]) {
-            continue;
-        }
-        pending.push_str(&String::from_utf8_lossy(&buf[..n]));
-        while let Some(i) = pending.find(['\r', '\n']) {
-            let chunk: String = pending.drain(..=i).collect();
-            if let Some((done, total)) = parse_progress2(&chunk) {
-                crate::out::Out.progress(label, done, total);
+    }
+}
+
+/// Pass rsync's output on: its progress raw where the Ui passes it through (the command
+/// line), else as progress (bytes, and the total worked out from the percentage); its
+/// messages as lines.
+fn relay(piece: Piece, pending: &mut String, label: &str, ui: &dyn Ui) {
+    match piece {
+        Piece::Line(line) => ui.say(&format!("rsync: {line}")),
+        Piece::Progress(raw) => {
+            if ui.pass_through(&raw) {
+                return;
+            }
+            pending.push_str(&String::from_utf8_lossy(&raw));
+            while let Some(i) = pending.find(['\r', '\n']) {
+                let chunk: String = pending.drain(..=i).collect();
+                if let Some((done, total)) = parse_progress2(&chunk) {
+                    ui.progress(label, done, total);
+                }
             }
         }
     }

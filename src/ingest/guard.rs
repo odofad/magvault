@@ -52,7 +52,7 @@ impl Staged {
 /// Report staging folders left by an ingest that was killed (SIGKILL, power loss): a folder
 /// in `incoming/` whose `.lock` is not held by a running ingest. Printed and logged as WARN;
 /// cleanup is manual. Folders of ingests still running are skipped.
-pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
+pub fn warn_stale_incoming(incoming: &Path, log: &Log, ui: &dyn Ui) {
     let Ok(rd) = std::fs::read_dir(incoming) else {
         return;
     };
@@ -90,9 +90,9 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
         incoming.display(),
         items.len()
     );
-    crate::say!("warning: {}", esc(&msg));
+    ui.say(&format!("warning: {}", esc(&msg)));
     for i in &items {
-        crate::say!("  {}", esc(i));
+        ui.say(&format!("  {}", esc(i)));
     }
     log.write(Level::Warn, "ingest", &msg, &items);
 }
@@ -101,6 +101,7 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log) {
 mod tests {
     use super::*;
     use crate::testkit;
+    use crate::ui::tests::Recorder;
 
     #[test]
     fn a_staging_folder_is_locked_while_its_ingest_runs_and_removed_when_it_fails() {
@@ -110,7 +111,7 @@ mod tests {
         std::fs::create_dir(&st.dir).unwrap();
         std::fs::write(&st.list, "A/C1.MP4\0").unwrap();
         assert!(Staged::create(&incoming, "20261201_a").is_err(), "the same folder twice");
-        warn_stale_incoming(&incoming, &Log::new(&logs));
+        warn_stale_incoming(&incoming, &Log::new(&logs), &Recorder::default());
         assert_eq!(testkit::log_text(&logs), "", "a running ingest is not reported");
         st.finish(false);
         assert_eq!(std::fs::read_dir(&incoming).unwrap().count(), 0, "folder, file list and lock removed");
@@ -138,7 +139,7 @@ mod tests {
         std::fs::create_dir_all(incoming.join(".producer")).unwrap();
         std::fs::write(incoming.join(".20261201_c.files"), "").unwrap();
         std::fs::write(incoming.join(".20261201_c.lock"), "").unwrap();
-        warn_stale_incoming(&incoming, &Log::new(&logs));
+        warn_stale_incoming(&incoming, &Log::new(&logs), &Recorder::default());
         let text = testkit::log_text(&logs);
         let warnings: Vec<&str> = text.lines().filter(|l| l.contains("  WARN ")).collect();
         assert_eq!(warnings.len(), 1, "{text}");

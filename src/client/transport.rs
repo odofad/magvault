@@ -222,12 +222,19 @@ impl Transport {
                 if let Some(k) = key {
                     e.push_str(&format!(" -i {}", k.display()));
                 }
-                ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e])
+                ingest::rsync_to(
+                    src_root,
+                    rels,
+                    &format!("{user}@{host}:{folder}/"),
+                    list_file,
+                    &["-e".into(), e],
+                    &crate::out::Out,
+                )
             }
             ServerLink::Local { spool, label, .. } => {
                 let dest = spool.join(label).join(folder);
                 std::fs::create_dir_all(&dest).ctx(format!("cannot create {}", dest.display()))?;
-                ingest::rsync_copy(src_root, rels, &dest, list_file)
+                ingest::rsync_copy(src_root, rels, &dest, list_file, &crate::out::Out)
             }
         }
     }
