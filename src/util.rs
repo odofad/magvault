@@ -216,4 +216,19 @@ mod tests {
         assert_eq!(human(999), "999 B");
         assert_eq!(human(42_700_000_000), "42.7 GB");
     }
+
+    #[test]
+    fn an_empty_folder_is_removed_and_one_in_use_kept() {
+        // Wave 1 retest: ingest and Clean left an empty incoming/ folder on set drives.
+        let dir = crate::testkit::scratch("util-empty");
+        let (empty, used) = (dir.join("empty/.incoming"), dir.join("used/.incoming"));
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::create_dir_all(used.join("20261201_x")).unwrap();
+        remove_if_empty(&empty);
+        remove_if_empty(&used);
+        remove_if_empty(&dir.join("missing"));
+        assert!(!empty.exists());
+        assert!(used.join("20261201_x").is_dir(), "a folder with content stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

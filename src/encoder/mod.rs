@@ -1036,4 +1036,48 @@ mod tests {
         assert_eq!(output_rel("DCIM/100CANON/MVI_0001.MOV", "mp4"), "DCIM/100CANON/MVI_0001.MOV.mp4");
         assert_ne!(output_rel("A001.MOV", "mp4"), output_rel("A001.MP4", "mp4"));
     }
+
+    #[test]
+    fn the_backend_is_the_gpu_profile_only_when_usable_and_its_line_says_why_not() {
+        // D6: serve's start-up line is backend_line, with the reason on the same line.
+        let mut s = crate::testkit::server("enc-backend");
+        s.cfg.settings.insert("encoder".into(), "cpu".into());
+        let b = backend(&s.cfg).unwrap();
+        assert_eq!((b.gpu.is_none(), b.why_cpu.is_none()), (true, true), "encoder: cpu is not a fallback");
+        assert_eq!(backend_line(&b), "CPU · default-320p");
+        s.cfg.settings.insert("encoder".into(), "gpu".into());
+        s.cfg.settings.insert("vaapi_device".into(), s.root.join("no-such-device").display().to_string());
+        let b = backend(&s.cfg).unwrap();
+        let why = b.why_cpu.clone().expect("a device that cannot be opened");
+        assert_eq!(backend_line(&b), format!("CPU · default-320p (GPU not usable: {why})"));
+        s.cfg.settings.insert("default_profile_320p_gpu".into(), "default-320p".into());
+        assert!(backend(&s.cfg).unwrap().why_cpu.is_some(), "a GPU profile that is not VAAPI");
+        s.cfg.settings.insert("default_profile_320p".into(), "default-320p-gpu".into());
+        assert!(backend(&s.cfg).is_err(), "the CPU profile must not be a VAAPI profile");
+        s.cfg.settings.insert("encoder".into(), "fast".into());
+        assert!(backend(&s.cfg).is_err());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn encoder_status_shows_what_the_running_serve_uses_and_a_config_change_since() {
+        // Hardware test of 5d6f535: `encoder status` worked the backend out from the config
+        // file as the caller read it, so it could differ from what serve used.
+        let mut s = crate::testkit::server("enc-live");
+        s.cfg.settings.insert("encoder".into(), "cpu".into());
+        record_live(&s.cfg, &s.db, &Log::new(&s.cfg.paths.logs));
+        let alive = crate::projects::results_dir(&s.cfg).join(crate::gate::ALIVE_FILE);
+        std::fs::create_dir_all(alive.parent().unwrap()).unwrap();
+        std::fs::write(&alive, format!("alive {} 42 idle\n", time::now_secs())).unwrap();
+        let l = live(&s.cfg, &s.db);
+        assert_eq!((l.backend.as_str(), l.from_serve, l.config_changed.is_none()), ("CPU · default-320p", true, true));
+        s.cfg.settings.insert("encoder".into(), "gpu".into());
+        let l = live(&s.cfg, &s.db);
+        assert_eq!(l.backend, "CPU · default-320p", "serve's own line until it restarts");
+        assert!(l.config_changed.is_some(), "magvault.conf changed since serve started");
+        std::fs::write(&alive, format!("stopped {}\n", time::now_secs())).unwrap();
+        let l = live(&s.cfg, &s.db);
+        assert!(!l.from_serve, "serve is not running: worked out from the config");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 }

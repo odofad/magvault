@@ -148,3 +148,17 @@ fn a_job_left_running_by_a_stopped_serve_is_queued_again_at_the_next_start() {
     assert_eq!(status(&s, &job), JobStatus::Queued);
     assert_eq!(queue::requeue_interrupted(&s.db).unwrap(), 0, "nothing else was running");
 }
+
+#[test]
+fn a_job_names_the_profile_it_last_ran_with() {
+    // Wave 2 item A (slice 4 report): a 320p job done on the GPU still named the CPU profile.
+    let s = install("eq-profile");
+    let job = proxy_job(&s);
+    let profile = |s: &Server| queue::jobs(&s.db, 10).unwrap().into_iter().find(|j| j.id == job).unwrap().profile;
+    assert_eq!(profile(&s), "default-320p", "the requested profile until it runs");
+    queue::mark_running(&s.db, &job, NOW, 0, 0, "default-320p-gpu").unwrap();
+    assert_eq!(profile(&s), "default-320p-gpu");
+    queue::set_profile(&s.db, &job, "default-320p").unwrap();
+    queue::mark_done(&s.db, &job, 2, NOW).unwrap();
+    assert_eq!(profile(&s), "default-320p", "after a GPU failure: the CPU profile it finished on");
+}

@@ -1,0 +1,98 @@
+//! The gate as an SSH forced command runs it (`SSH_ORIGINAL_COMMAND`, the built `magvault`
+//! binary): refusals a client key gets are queued for the server log (rulebook §7, Wave 4;
+//! regression tests for hardware-test bugs that only the e2e covered).
+
+// Setup helpers stop the test where a step fails (clippy.toml allows unwrap in #[test] fns).
+#![allow(clippy::unwrap_used)]
+
+use std::path::{Path, PathBuf};
+use std::process::Output;
+
+const PROJECT: &str = "cce28b9f-0000-4000-8000-000000000001";
+
+/// The gate's spool and results folders, as serve sets them up.
+fn gate_dirs(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (spool, results) = (root.join("clients"), root.join("results"));
+    std::fs::create_dir_all(&spool).unwrap();
+    std::fs::create_dir_all(&results).unwrap();
+    std::fs::write(results.join("projects.txt"), format!("{PROJECT} | Night | 25 fps\n")).unwrap();
+    (root, spool, results)
+}
+
+fn gate(spool: &Path, results: &Path, client: &str, command: &str) -> Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_magvault"))
+        .args(["gate", "--spool"])
+        .arg(spool)
+        .arg("--results")
+        .arg(results)
+        .args(["--client", client])
+        .env("SSH_ORIGINAL_COMMAND", command)
+        .output()
+        .unwrap()
+}
+
+/// The WARN lines the gate queued for the server log.
+fn queued_warnings(spool: &Path, client: &str) -> Vec<String> {
+    std::fs::read_to_string(spool.join(client).join(magvault::gate::CLIENT_LOG))
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| l.split(' ').nth(1) == Some("WARN"))
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn an_encoder_command_from_a_client_key_is_refused_and_queued_for_the_server_log() {
+    // Hardware test of 5d6f535: the refusal left no line anywhere.
+    let (root, spool, results) = gate_dirs("gate-encoder");
+    let out = gate(&spool, &results, "dit-a", "magvault encoder pause");
+    assert!(!out.status.success());
+    let w = queued_warnings(&spool, "dit-a");
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(w[0].contains("Encoder by client key dit-a refused: "), "{}", w[0]);
+    std::fs::write(results.join(magvault::projects::PRODUCERS_FILE), "dit-b\n").unwrap();
+    assert!(!gate(&spool, &results, "dit-b", "encoder status").status.success(), "a producer key too");
+    assert!(queued_warnings(&spool, "dit-b")[0].contains("Encoder by client producer key dit-b refused: "));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_normal_keys_job_card_is_refused_at_the_gate_and_queued_with_the_project_name() {
+    // Hardware test of c044c85: a normal key's attempt was not logged.
+    let (root, spool, results) = gate_dirs("gate-jobcard");
+    let out = gate(&spool, &results, "dit-a", &format!("jobcard {PROJECT} fps=50"));
+    assert!(!out.status.success());
+    let w = queued_warnings(&spool, "dit-a");
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(w[0].contains("Job card by client key dit-a refused: ") && w[0].ends_with(" (project Night)"), "{}", w[0]);
+    let jobcards = spool.join("dit-a").join(magvault::projects::JOBCARD_DIR);
+    assert!(!jobcards.exists(), "nothing reaches serve");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_producer_keys_job_card_is_refused_at_the_gate_without_a_frame_rate_or_with_serve_down() {
+    let (root, spool, results) = gate_dirs("gate-jobcard-producer");
+    std::fs::write(results.join(magvault::projects::PRODUCERS_FILE), "dit-a\n").unwrap();
+    for command in
+        [format!("jobcard {PROJECT} res=HD"), format!("jobcard {PROJECT} fps=50"), "jobcard ../x fps=25".into()]
+    {
+        assert!(!gate(&spool, &results, "dit-a", &command).status.success(), "{command}");
+    }
+    assert_eq!(queued_warnings(&spool, "dit-a").len(), 3, "each refusal is queued");
+    assert!(!spool.join("dit-a").join(magvault::projects::JOBCARD_DIR).exists(), "serve is down: nothing sent");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn ping_answers_with_the_committers_state() {
+    let (root, spool, results) = gate_dirs("gate-ping");
+    let out = gate(&spool, &results, "dit-a", "ping");
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.lines().collect::<Vec<_>>(), ["magvault-gate ok dit-a", "serve down: not running"]);
+    assert!(!gate(&spool, &results, "../x", "ping").status.success(), "a bad client label");
+    let _ = std::fs::remove_dir_all(root);
+}

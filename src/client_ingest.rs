@@ -526,3 +526,85 @@ fn send_direct(
     st.finish(false);
     r
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    const EARLIER: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    fn client(name: &str) -> ClientConfig {
+        let cc = ClientConfig::for_tests(&testkit::scratch(name));
+        std::fs::create_dir_all(&cc.staging).unwrap();
+        cc
+    }
+
+    #[test]
+    fn an_already_dumped_card_needs_force_under_yes_and_nothing_is_logged_before_the_ingest_is_confirmed() {
+        // Hardware test of 0faf4bb: "re-ingest forced" was logged although the ingest was then
+        // refused; the caller logs the returned warning only once the whole ingest is confirmed.
+        let cc = client("ci-dumped");
+        let (fp, id) = ("d".repeat(64), "disk:AAAA-1111:64000");
+        let yes = Args { yes: true, ..Default::default() };
+        assert_eq!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).unwrap(), None, "a card not dumped here");
+        crate::staging::record_dump(&cc, &fp, id, EARLIER, None);
+        assert!(confirm_not_dumped(&cc, &yes, &fp, id, &[]).is_err(), "--yes alone refuses");
+        let forced = Args { force: true, ..yes.clone() };
+        let (earlier, warning) = confirm_not_dumped(&cc, &forced, &fp, id, &[]).unwrap().unwrap();
+        assert_eq!(earlier, EARLIER, "recorded on the new card as reingest_of");
+        assert!(!warning.is_empty());
+        assert_eq!(
+            confirm_not_dumped(&cc, &forced, &fp, "image:AAAA-1111:64000", &[]).unwrap().map(|r| r.0),
+            Some(EARLIER.to_string()),
+            "the same files from another volume name the mag too"
+        );
+        assert_eq!(testkit::log_text(&cc.logs), "", "nothing logged here");
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn a_new_mag_appears_in_staging_whole_or_not_at_all() {
+        let cc = client("ci-staging");
+        let folder = "20261201_aaaaaaaa-bbbb-4ccc-8ddd-000000000001";
+        let target = put_in_staging(&cc.staging, folder, |dir, _list| {
+            std::fs::write(dir.join("C1.MP4"), b"one").ctx("test write")
+        })
+        .unwrap();
+        assert_eq!(target, cc.staging.join(folder));
+        assert!(target.join("C1.MP4").is_file());
+        assert!(put_in_staging(&cc.staging, folder, |_, _| Ok(())).is_err(), "never over an existing mag");
+        let other = "20261201_aaaaaaaa-bbbb-4ccc-8ddd-000000000002";
+        let failed = put_in_staging(&cc.staging, other, |dir, _| {
+            std::fs::write(dir.join("C1.MP4"), b"half").ctx("test write")?;
+            crate::bail!("the copy failed")
+        });
+        assert!(failed.is_err());
+        assert!(!cc.staging.join(other).exists());
+        let leftovers: Vec<_> = std::fs::read_dir(cc.staging.join(".incoming")).unwrap().flatten().collect();
+        assert!(leftovers.is_empty(), "no staging folder, list or lock left: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn magvaults_own_files_of_a_mag_are_its_card_and_every_mhl_file_and_both_copies_must_agree() {
+        let dir = testkit::scratch("ci-internal");
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        for d in [&a, &b] {
+            std::fs::create_dir_all(d.join("ascmhl")).unwrap();
+            std::fs::write(d.join(magcard::FILE_NAME), "card").unwrap();
+            std::fs::write(d.join("ascmhl/0001_a.mhl"), "mhl").unwrap();
+            std::fs::write(d.join("ascmhl/ascmhl_chain.xml"), "chain").unwrap();
+            std::fs::write(d.join("C1.MP4"), "clip").unwrap();
+        }
+        let mut files = internal_files(&a).unwrap();
+        files.sort();
+        assert_eq!(files, ["ascmhl/0001_a.mhl", "ascmhl/ascmhl_chain.xml", magcard::FILE_NAME]);
+        same_internal(&a, &b).unwrap();
+        std::fs::write(b.join("ascmhl/0001_a.mhl"), "MHL").unwrap();
+        assert!(same_internal(&a, &b).is_err(), "an MHL file differs");
+        std::fs::remove_dir_all(b.join("ascmhl")).unwrap();
+        assert!(same_internal(&a, &b).is_err(), "the MHL is missing on one copy");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
