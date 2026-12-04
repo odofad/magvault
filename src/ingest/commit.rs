@@ -1,0 +1,204 @@
+//! The commit stage: one database transaction (a new project, the mag, its clips and files,
+//! the 320p job) in which the staging folder is renamed into `mags/`; and which 320p
+//! profile the job names.
+
+use super::*;
+
+/// One database transaction for a new mag: project (if new: a temp project), mag, clips,
+/// files, and a queued 320p job when the project is real (PLAN.md "Phase 2 decisions": temp
+/// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
+/// committed only after the rename succeeded, and the rename is undone if the commit fails.
+#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "rework: wave 5, split it (rulebook §18); invariant `expect` or an error (rulebook §4)"
+)]
+pub fn commit_db(
+    db: &Db,
+    rec: &MagRecord,
+    entries: &[FileEntry],
+    clips: &[Clip],
+    proxy_profile: &str,
+    project: &ProjectChoice,
+    staging: &Path,
+    final_dir: &Path,
+) -> Result<bool> {
+    let total: u64 = entries.iter().map(|e| e.size).sum();
+    // The folder is published (renamed into mags/) as the transaction's last step; if the
+    // COMMIT then fails, Db::transaction rolls back and the folder is taken back out.
+    let published = std::cell::Cell::new(false);
+    let res = db.transaction(|db| -> Result<bool> {
+        let seq = db.next_seq()?;
+        let now_iso = rec.ingested_at.as_str();
+        if let ProjectChoice::New { id, name, req, notes } = project {
+            use crate::projects::store;
+            let p = store::NewProject {
+                id,
+                name,
+                kind: Kind::Temp,
+                notes,
+                requirements: req,
+                seq,
+                now: now_iso,
+                approved_by: None,
+            };
+            store::create(db, &p)?;
+            let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
+            store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)?;
+        }
+        use crate::mag::store as mags;
+        mags::insert(
+            db,
+            &mags::NewMag {
+                id: &rec.mag_uuid,
+                project_id: &rec.project_uuid,
+                folder: &rec.folder,
+                shoot_date: &rec.shoot_date,
+                camera_profile_id: rec.camera_profile_id.as_deref(),
+                file_format: &rec.file_format,
+                gamma: &rec.gamma,
+                gamut: &rec.gamut,
+                size_bytes: total,
+                file_count: entries.len() as i64,
+                source_label: &rec.source_label,
+                ingested_by: &rec.ingested_by,
+                now: now_iso,
+                notes: &rec.notes,
+                seq,
+            },
+        )?;
+        let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
+        let mut clip_ids = Vec::with_capacity(clips.len());
+        for c in clips {
+            let f = &entries[c.file];
+            let id = util::uuid_v4()?;
+            let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
+            mags::insert_clip(
+                db,
+                &mags::NewClip {
+                    id: &id,
+                    mag_id: &rec.mag_uuid,
+                    relative_path: &f.rel,
+                    original_filename: &name,
+                    size: f.size,
+                    checksum: &f.sha256,
+                    duration_ms: c.info.duration_ms,
+                    fps: c.info.fps.as_deref(),
+                    width: c.info.width,
+                    height: c.info.height,
+                    audio_streams: c.info.audio_streams,
+                    audio_channels: c.info.audio_channels.as_deref(),
+                    proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
+                    now: now_iso,
+                    seq,
+                },
+            )?;
+            clip_ids.push(id);
+        }
+        for f in entries {
+            mags::insert_file(
+                db,
+                &mags::NewFile {
+                    mag_id: &rec.mag_uuid,
+                    rel: &f.rel,
+                    size: f.size,
+                    mtime: &time::iso_utc(f.mtime),
+                    sha256: &f.sha256,
+                    role: f.role,
+                    clip_id: f.clip.map(|i| clip_ids[i].as_str()),
+                },
+            )?;
+        }
+        if queue_proxy {
+            crate::encoder::queue::create_proxy_job(
+                db,
+                &rec.mag_uuid,
+                &rec.folder,
+                proxy_profile,
+                &rec.ingested_by,
+                now_iso,
+                &clip_ids,
+            )?;
+        }
+        // Publish the folder, then commit. If the commit fails, take the folder back out.
+        crate::log::dbg(
+            "ingest",
+            &format!("rename {} → {}", esc(&staging.display().to_string()), esc(&final_dir.display().to_string())),
+        );
+        std::fs::rename(staging, final_dir).ctx(format!(
+            "cannot move {} into {}",
+            staging.display(),
+            final_dir.display()
+        ))?;
+        published.set(true);
+        Ok(queue_proxy)
+    });
+    match res {
+        Ok(q) => {
+            if let Some(parent) = final_dir.parent() {
+                sync_dir(parent);
+            }
+            Ok(q)
+        }
+        Err(e) => {
+            if published.get() {
+                // Best effort: the COMMIT failed after the rename; the error below is what
+                // the caller reports, and a folder left in mags/ is found by reconcile.
+                let _ = std::fs::rename(final_dir, staging);
+            }
+            Err(e)
+        }
+    }
+}
+
+pub(super) fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
+    if let Some(id) = cfg.settings.default_profile_320p.as_deref() {
+        return encs.iter().find(|e| e.id == id && e.kind == "320p").ok_or_else(|| {
+            Error::new(format!(
+                "default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}",
+                cfg.paths.encoders.display()
+            ))
+        });
+    }
+    let list: Vec<&EncoderProfile> = encs.iter().filter(|e| e.kind == "320p").collect();
+    match list.as_slice() {
+        [one] => Ok(one),
+        [] => Err(Error::new(format!(
+            "no valid encoder profile with `type: 320p` in {}; the 320p proxy job cannot be queued",
+            cfg.paths.encoders.display()
+        ))),
+        many => Err(Error::new(format!(
+            "several 320p encoder profiles ({}); set default_profile_320p in magvault.conf",
+            many.iter().map(|e| e.id.as_str()).collect::<Vec<_>>().join(", ")
+        ))),
+    }
+}
+
+pub fn proxy_profile_id(cfg: &Config) -> Result<String> {
+    let encs = profiles::load_encoders(&cfg.paths.encoders);
+    Ok(resolve_320p_profile(cfg, &encs.profiles)?.id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    #[test]
+    fn the_320p_profile_is_the_configured_one_or_else_the_only_one() {
+        let mut s = testkit::server("ingest-320p");
+        let encs = profiles::load_encoders(&s.cfg.paths.encoders).profiles;
+        assert_eq!(resolve_320p_profile(&s.cfg, &encs).unwrap().id, "default-320p", "init's default_profile_320p");
+        for wrong in ["hevc-hq", "no-such-profile"] {
+            s.cfg.settings.default_profile_320p = Some(wrong.into());
+            assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "{wrong}");
+        }
+        s.cfg.settings.default_profile_320p = None;
+        assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "unset with two 320p profiles (CPU and GPU)");
+        let cpu: Vec<EncoderProfile> = encs.iter().filter(|e| e.id == "default-320p").cloned().collect();
+        assert_eq!(resolve_320p_profile(&s.cfg, &cpu).unwrap().id, "default-320p", "unset with one");
+        assert!(resolve_320p_profile(&s.cfg, &[]).is_err(), "none");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
