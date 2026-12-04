@@ -22,20 +22,25 @@
 //! "Phase 2 decisions"), and their magcards are rewritten (previous card backed up). The
 //! merge is recorded in `project_log` ("Merged into <name> [<uuid>] …"); a later upload that
 //! names the merged temp goes to the real project.
+//!
+//! Files: `request` (the request and answer files, the TUI/CLI round trip), `apply` (serve's
+//! spool pass and each action), `jobcard` (client producer keys), `store` (the project
+//! tables), `pullback` (the client side of assignments); the spool paths, the accounts and
+//! the assignments export are here.
 
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
+use crate::textfile::atomic_write;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use store::Project;
 
 mod apply;
 mod jobcard;
 pub mod pullback;
 mod request;
 pub mod store;
-use crate::textfile::atomic_write;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::{Path, PathBuf};
-use store::Project;
 
 pub use apply::{apply, apply_spool};
 pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, producer_keys, JOBCARD_DIR, PRODUCERS_FILE};
@@ -50,7 +55,7 @@ pub fn results_dir(cfg: &Config) -> PathBuf {
 }
 
 /// Give a file the mode its readers need (`0o640`: serve's group; `0o660`: a request).
-pub(super) fn set_mode(path: &Path, mode: u32) {
+fn set_mode(path: &Path, mode: u32) {
     // The umask's mode applies when this fails; the file itself is written.
     let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
 }
