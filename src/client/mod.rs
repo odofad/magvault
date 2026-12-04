@@ -18,6 +18,7 @@
 //! with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent with the
 //! gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
 
+pub mod client_ingest;
 pub mod staging;
 pub mod sync;
 pub mod temps;

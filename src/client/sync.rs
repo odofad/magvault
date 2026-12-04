@@ -35,7 +35,7 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str) -> R
         rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
     ingest::verify_tree(mag_dir, &expected, "verifying local copy")?;
     let mut rels: Vec<String> = rec.manifest.iter().map(|m| m.rel.clone()).collect();
-    rels.extend(crate::client_ingest::internal_files(mag_dir)?);
+    rels.extend(crate::client::client_ingest::internal_files(mag_dir)?);
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();
     let tmp = cc.staging.join(".incoming");
     std::fs::create_dir_all(&tmp).ctx(format!("cannot create {}", tmp.display()))?;

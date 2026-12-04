@@ -12,8 +12,8 @@
 
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use crate::cardinfo::{Check, Gop, Requirements, Res, FPS_LIST};
+use crate::client::client_ingest::{ClientArgs, Via};
 use crate::client::temps::{Known, Lock};
-use crate::client_ingest::{ClientArgs, Via};
 use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;

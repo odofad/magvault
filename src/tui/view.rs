@@ -736,12 +736,14 @@ fn ingest(f: &mut Frame, area: Rect, app: &App) {
                 Ok((v, m)) => {
                     let set = app.use_set.clone().unwrap_or_default();
                     match (v, m) {
-                        (crate::client_ingest::Via::Staging, false) => "card → local staging → server".to_string(),
-                        (crate::client_ingest::Via::Staging, true) => {
+                        (crate::client::client_ingest::Via::Staging, false) => {
+                            "card → local staging → server".to_string()
+                        }
+                        (crate::client::client_ingest::Via::Staging, true) => {
                             format!("card → local staging + field set {set} → server")
                         }
-                        (crate::client_ingest::Via::Set, _) => format!("card → field set {set} → server"),
-                        (crate::client_ingest::Via::Direct, _) => "card → server (no local copy)".to_string(),
+                        (crate::client::client_ingest::Via::Set, _) => format!("card → field set {set} → server"),
+                        (crate::client::client_ingest::Via::Direct, _) => "card → server (no local copy)".to_string(),
                     }
                 }
                 Err(e) => e,

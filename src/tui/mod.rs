@@ -18,8 +18,8 @@ pub mod view;
 pub mod widgets;
 
 use crate::client;
+use crate::client::client_ingest;
 use crate::client::sync;
-use crate::client_ingest;
 use crate::config::ClientConfig;
 use crate::error::Result;
 use crate::fieldset;
