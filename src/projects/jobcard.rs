@@ -1,0 +1,155 @@
+//! Job cards from client producer keys (PLAN.md "Producer key", "Job card (client)"): which
+//! keys are producer keys, the list the gate reads, serve's pass over the Job card requests,
+//! and the gate's side (queue one, wait for serve's answer).
+
+use super::request::{parse_outcome, render_outcome, Outcome, Request, RequestAction};
+use super::{apply, set_mode};
+use crate::cardinfo::Requirements;
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::{Error, Result};
+use crate::log::Log;
+use crate::textfile::{atomic_write, parse_config};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Gate keys marked as producer keys (PLAN.md "Producer key"). Until the Key manager
+/// (slice 6) keeps the flag in the managed keys file, it is the server setting
+/// `producer_keys: <label>, <label>` in magvault.conf, read fresh each time (no restart).
+pub fn producer_keys(cfg: &Config) -> Vec<String> {
+    let text = std::fs::read_to_string(cfg.dir.join("magvault.conf")).unwrap_or_default();
+    parse_config(&text)
+        .into_iter()
+        .filter(|(k, _)| k == "producer_keys")
+        .flat_map(|(_, v)| crate::textfile::split_list(&v))
+        .filter(|l| crate::gate::valid_client(l))
+        .collect()
+}
+
+pub const PRODUCERS_FILE: &str = "producers.txt";
+
+pub const JOBCARD_DIR: &str = "jobcard";
+
+/// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
+pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
+    let text: String = producer_keys(cfg).iter().map(|l| format!("{l}\n")).collect();
+    let path = results.join(PRODUCERS_FILE);
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+        atomic_write(&path, text.as_bytes())?;
+        set_mode(&path, 0o640);
+    }
+    Ok(())
+}
+
+/// `serve`: Job card requests from clients (`<spool>/<label>/jobcard/<id>.req`, written by
+/// the gate). Only `requirements` on an open project, only from a producer key; applied
+/// like a Project manager request and logged with the key's label. The answer goes to
+/// `<results>/<label>/jobcard-<id>.result`, where the gate waits for it.
+pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
+    let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
+    let producers = producer_keys(cfg);
+    let mut n = 0;
+    for c in clients.flatten() {
+        let label = c.file_name().to_string_lossy().into_owned();
+        if !crate::gate::valid_client(&label) {
+            continue;
+        }
+        let Ok(rd) = std::fs::read_dir(c.path().join(JOBCARD_DIR)) else { continue };
+        let mut reqs: Vec<PathBuf> =
+            rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect();
+        reqs.sort();
+        for path in reqs {
+            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let by = format!("client key {label}");
+            let outcome = match Request::parse(&text) {
+                Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
+                Ok(r) if r.id != stem => Outcome {
+                    ok: false,
+                    message: "request_id does not match the file name".into(),
+                    project: String::new(),
+                },
+                Ok(r) if r.action != RequestAction::Requirements => {
+                    Outcome { ok: false, message: "the Job card only changes requirements".into(), project: r.project }
+                }
+                Ok(r) if !producers.contains(&label) => {
+                    log.warn("project", &format!("Job card by {by} refused: not a producer key"));
+                    Outcome {
+                        ok: false,
+                        message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
+                        project: r.project,
+                    }
+                }
+                Ok(r) => match apply(cfg, db, log, &r, &by) {
+                    Ok((message, project)) => {
+                        log.info("project", &format!("Job card by {by}: {message}"));
+                        Outcome { ok: true, message, project }
+                    }
+                    Err(e) => {
+                        log.warn("project", &format!("Job card by {by} refused: {}", e.msg()));
+                        Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
+                    }
+                },
+            };
+            if crate::util::uuid_ok(&stem) {
+                let dir = results.join(&label);
+                let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
+                let out = dir.join(format!("jobcard-{stem}.result"));
+                if atomic_write(&out, render_outcome(&outcome).as_bytes()).is_ok() {
+                    set_mode(&out, 0o640);
+                }
+            }
+            let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Gate side: queue a Job card request for this client and wait for serve's answer.
+pub fn gate_jobcard(
+    spool_mine: &Path,
+    results: &Path,
+    client: &str,
+    project: &str,
+    req: Requirements,
+    timeout: Duration,
+) -> Result<Outcome> {
+    let mut r = Request::new(RequestAction::Requirements)?;
+    r.project = project.into();
+    r.requirements = Some(req);
+    let dir = spool_mine.join(JOBCARD_DIR);
+    std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
+    let tmp = dir.join(format!("{}.tmp", r.id));
+    std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
+    std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
+        .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
+    let out = results.join(client).join(format!("jobcard-{}.result", r.id));
+    let end = std::time::Instant::now() + timeout;
+    loop {
+        if let Ok(t) = std::fs::read_to_string(&out) {
+            return Ok(parse_outcome(&t));
+        }
+        if std::time::Instant::now() > end {
+            crate::bail!("no answer from serve within {} s; the request stays queued", timeout.as_secs());
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn producer_keys_are_the_valid_labels_of_every_producer_keys_line_read_fresh() {
+        let s = crate::testkit::server("jobcard-keys");
+        assert!(producer_keys(&s.cfg).is_empty(), "none by default");
+        let conf = s.cfg.dir.join("magvault.conf");
+        let text = std::fs::read_to_string(&conf).unwrap();
+        std::fs::write(&conf, format!("{text}producer_keys: dit-a,  dit-b ,Not Valid\nproducer_keys: dit-c\n"))
+            .unwrap();
+        assert_eq!(producer_keys(&s.cfg), ["dit-a", "dit-b", "dit-c"], "no restart needed");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
