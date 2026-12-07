@@ -1,6 +1,8 @@
-//! TUI state and keys. Pure: no terminal, no files. Keys change the state and may return an
-//! `Action`; the runtime (`tui::client::run`) performs actions with the same functions as the CLI
-//! (`client_ingest::run`, `usb::prepare_master`, `usb::prepare_slave`, `usb::clean`).
+//! TUI state: the screens, panes, popups and what the operator chose, with the `Action`s keys
+//! return. Pure: no terminal, no files. The keys are in `keys` (screens) and `popups` (each
+//! popup with its drawing); the runtime (`tui::client::run`) performs actions with the same
+//! functions as the CLI (`client_ingest::run`, `usb::prepare_master`, `usb::prepare_slave`,
+//! `usb::clean`).
 //!
 //! Keys follow PLAN.md "Shared key convention": Esc back to the dashboard (or closes a
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /

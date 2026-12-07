@@ -1,5 +1,7 @@
 //! Drawing (layouts from docs/mockups/dashboard.md and docs/mockups/ingest.md). Reads the
 //! `App` only. Focused pane: double border. Below 120x36 a "resize terminal" message.
+//! One file per screen (dashboard, ingest, jobcard) and for a running step (job); the
+//! popups draw themselves (`popups`). This file holds the shared wording and lines.
 //!
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
