@@ -21,7 +21,6 @@ impl Sha256 {
         Sha256 { h: H256, buf: [0; 64], len: 0, total: 0 }
     }
 
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn update(&mut self, mut data: &[u8]) {
         self.total = self.total.wrapping_add(data.len() as u64);
         if self.len > 0 {
@@ -35,9 +34,9 @@ impl Sha256 {
                 self.len = 0;
             }
         }
-        while data.len() >= 64 {
-            compress256(&mut self.h, data[..64].try_into().unwrap());
-            data = &data[64..];
+        while let Some((block, rest)) = data.split_first_chunk::<64>() {
+            compress256(&mut self.h, block);
+            data = rest;
         }
         if !data.is_empty() {
             self.buf[..data.len()].copy_from_slice(data);
@@ -73,11 +72,10 @@ impl Default for Sha256 {
     }
 }
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn compress256(h: &mut [u32; 8], block: &[u8; 64]) {
     let mut w = [0u32; 64];
-    for i in 0..16 {
-        w[i] = u32::from_be_bytes(block[i * 4..i * 4 + 4].try_into().unwrap());
+    for (i, word) in block.as_chunks::<4>().0.iter().enumerate() {
+        w[i] = u32::from_be_bytes(*word);
     }
     for i in 16..64 {
         let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -118,7 +116,6 @@ impl Sha512 {
         Sha512 { h: H512, buf: [0; 128], len: 0, total: 0 }
     }
 
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn update(&mut self, mut data: &[u8]) {
         self.total = self.total.wrapping_add(data.len() as u128);
         if self.len > 0 {
@@ -132,9 +129,9 @@ impl Sha512 {
                 self.len = 0;
             }
         }
-        while data.len() >= 128 {
-            compress512(&mut self.h, data[..128].try_into().unwrap());
-            data = &data[128..];
+        while let Some((block, rest)) = data.split_first_chunk::<128>() {
+            compress512(&mut self.h, block);
+            data = rest;
         }
         if !data.is_empty() {
             self.buf[..data.len()].copy_from_slice(data);
@@ -169,11 +166,10 @@ impl Default for Sha512 {
     }
 }
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn compress512(h: &mut [u64; 8], block: &[u8; 128]) {
     let mut w = [0u64; 80];
-    for i in 0..16 {
-        w[i] = u64::from_be_bytes(block[i * 8..i * 8 + 8].try_into().unwrap());
+    for (i, word) in block.as_chunks::<8>().0.iter().enumerate() {
+        w[i] = u64::from_be_bytes(*word);
     }
     for i in 16..80 {
         let s0 = w[i - 15].rotate_right(1) ^ w[i - 15].rotate_right(8) ^ (w[i - 15] >> 7);
@@ -216,7 +212,6 @@ const B58: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
 
 /// C4 ID (SMPTE ST 2114): "c4" + Base58 of the SHA-512 digest read as a big-endian
 /// integer, left-padded with '1' (Base58 zero) to 88 characters. 90 characters total.
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn c4_id(sha512: &[u8; 64]) -> String {
     let mut num = sha512.to_vec();
     let mut digits: Vec<u8> = Vec::with_capacity(88);
@@ -234,7 +229,7 @@ pub fn c4_id(sha512: &[u8; 64]) -> String {
     }
     digits.reverse();
     let mut s = String::from("c4");
-    s.push_str(std::str::from_utf8(&digits).unwrap());
+    s.extend(digits.iter().map(|&d| char::from(d)));
     s
 }
 
