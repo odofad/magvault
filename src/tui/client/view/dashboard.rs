@@ -61,18 +61,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     header(f, head, "Dashboard", app);
     let menu_w = if area.width >= 150 { 30 } else { 26 };
     let [menu, right] = Layout::horizontal([Constraint::Length(menu_w), Constraint::Fill(1)]).areas(body);
-    let mut lines = vec![Line::raw("")];
-    for (i, (k, name)) in MENU.iter().enumerate() {
-        lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
-        lines.push(Line::raw(""));
-    }
-    lines.push(Line::styled(" g l h s: later phases", dim()));
-    lines.push(Line::raw(""));
-    lines.push(Line::styled(" ↑↓ move   Enter open", dim()));
-    lines.push(Line::styled(" y sync   r refresh", dim()));
-    lines.push(Line::styled(" d details   F1 help", dim()));
-    lines.push(Line::styled(" q quit", dim()));
-    f.render_widget(Paragraph::new(lines).block(pane("1 Modules", true)), menu);
+    modules_pane(f, menu, app);
 
     let [next, top, recent] =
         Layout::vertical([Constraint::Length(3), Constraint::Length(9), Constraint::Fill(1)]).areas(right);
@@ -85,6 +74,41 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         next,
     );
     let [srv, local] = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(top);
+    server_pane(f, srv, app);
+
+    local_pane(f, local, app);
+    let lines: Vec<Line> = if app.snap.activity.is_empty() {
+        vec![Line::styled(" nothing logged yet", dim())]
+    } else {
+        app.snap.activity.iter().flat_map(|a| activity(a, tech)).collect()
+    };
+    f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
+    f.render_widget(
+        Paragraph::new(" ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit")
+            .style(dim()),
+        foot,
+    );
+}
+
+/// 1 Modules: the menu and the keys.
+fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
+    let mut lines = vec![Line::raw("")];
+    for (i, (k, name)) in MENU.iter().enumerate() {
+        lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
+        lines.push(Line::raw(""));
+    }
+    lines.push(Line::styled(" g l h s: later phases", dim()));
+    lines.push(Line::raw(""));
+    lines.push(Line::styled(" ↑↓ move   Enter open", dim()));
+    lines.push(Line::styled(" y sync   r refresh", dim()));
+    lines.push(Line::styled(" d details   F1 help", dim()));
+    lines.push(Line::styled(" q quit", dim()));
+    f.render_widget(Paragraph::new(lines).block(pane("1 Modules", true)), menu);
+}
+
+/// 2 Server: its state in plain words and what it means for the mags.
+fn server_pane(f: &mut Frame, srv: Rect, app: &App) {
+    let tech = app.show_tech;
     let mut s = vec![
         Line::raw(""),
         Line::styled(format!(" {}", server_text(&app.snap.server, false)), server_style(&app.snap.server)),
@@ -111,7 +135,11 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         s.push(Line::styled(" queue depth not reported yet (Phase 2)", dim()));
     }
     f.render_widget(Paragraph::new(s).wrap(Wrap { trim: false }).block(pane("2 Server", false)), srv);
+}
 
+/// 3 Local media: staging (what it holds, its space), field sets and USB drives.
+fn local_pane(f: &mut Frame, local: Rect, app: &App) {
+    let tech = app.show_tech;
     let n = app.snap.staging_pending.len();
     let k = app.snap.staging_synced.len();
     let staged = match (n, k) {
@@ -144,17 +172,6 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::styled(" No field drive connected.", dim()));
     }
     f.render_widget(Paragraph::new(l).block(pane("3 Local media", false)), local);
-    let lines: Vec<Line> = if app.snap.activity.is_empty() {
-        vec![Line::styled(" nothing logged yet", dim())]
-    } else {
-        app.snap.activity.iter().flat_map(|a| activity(a, tech)).collect()
-    };
-    f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
-    f.render_widget(
-        Paragraph::new(" ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit")
-            .style(dim()),
-        foot,
-    );
 }
 
 #[cfg(test)]
