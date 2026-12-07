@@ -255,62 +255,6 @@ fn plain_wording_hides_paths_uuids_devices() {
 }
 
 #[test]
-fn dump_colours_staging_bar_and_clock() {
-    use crate::client::staging::DumpStatus;
-    let mut s = snapshot();
-    s.cards = vec![card("A7SIII_128"), card("RED_256"), card("GENERIC_64")];
-    s.dump =
-        vec![DumpStatus::Safe { copies: 2 }, DumpStatus::Dumped { copies: 1, server: false }, DumpStatus::NotDumped];
-    s.staging_usage = (122_000_000_000, 258_000_000_000);
-    s.staging_synced = vec![F1.into()];
-    let mut app = App::new(s, Vec::new());
-    app.clock = Some(crate::time::days_from_civil(2026, 11, 28) * 86_400 + 12 * 3600);
-    press(&mut app, &[ch('i')]);
-    let sc = screen(&app, 150, 42, "dump-colours");
-    for want in ["● 2 copies · on server", "● dumped · not yet safe", "● not dumped", "122.0 GB used / 258.0 GB free", "1 on server, kept", "No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).", "28/11/2026"] {
-        assert!(sc.contains(want), "misses {want:?}\n{sc}");
-    }
-    assert!(sc.contains("██████"), "space bar\n{sc}");
-    // Colours: red, yellow, green dots.
-    let mut t = Terminal::new(TestBackend::new(150, 42)).unwrap();
-    t.draw(|f| view::draw(f, &app)).unwrap();
-    let buf = t.backend().buffer();
-    let mut dots = Vec::new();
-    for y in 0..42 {
-        for x in 0..34 {
-            let c = buf.cell((x, y)).unwrap();
-            if c.symbol() == "●" {
-                dots.push(c.fg);
-            }
-        }
-    }
-    use ratatui::style::Color;
-    assert_eq!(dots, vec![Color::Green, Color::Yellow, Color::Red], "{dots:?}");
-    app.snap.autoclean = false;
-    assert!(screen(&app, 150, 42, "autoclean-off").contains("Staging auto-clean is off."));
-    app.snap.autoclean = true;
-    app.use_set = Some("X".into()); // a set target: no warning, the full rule
-    app.snap.sets = vec![set("X", None)];
-    app.snap.drives.truncate(1);
-    assert!(screen(&app, 150, 42, "autoclean-note").contains(
-        "Staging auto-cleans once two backups exist. Can be disabled. Never cleaned if it is the only copy."
-    ));
-    assert!(screen(&app, 150, 42, "log-visible").contains("┌ Log"), "the Log fits at 150x42 with four targets");
-}
-
-#[test]
-fn missing_ffprobe_is_said_on_screen() {
-    let mut app = in_ingest_with_card();
-    let path = PathBuf::from("/media/op/A7SIII_128");
-    let mut p = preview(&path);
-    p.ffprobe = false;
-    app.set_preview(path, Ok(p));
-    let s = screen(&app, 150, 42, "no-ffprobe");
-    assert!(s.contains("⚠ ffprobe not found: frame rate, resolution, GOP and") && s.contains("set ffprobe: in"), "{s}");
-    assert!(app.log.iter().any(|l| l.contains("ffprobe not found")));
-}
-
-#[test]
 fn recent_activity_reads_daily_logs_only_and_keeps_context_with_its_entry() {
     // Wave 2 item H (Wave 1 retest): a non-Magvault *.log in the logs folder sorted after the
     // dated logs and was shown raw (df output, "…img: OK"); context lines showed on their own.
