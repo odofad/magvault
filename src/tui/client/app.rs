@@ -11,7 +11,7 @@
 //! While a step runs (pull, sync, Prepare, Clean) only x / Ctrl-C (abort) and d work.
 
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
-use crate::cardinfo::{Check, Gop, Requirements, Res, FPS_LIST};
+use crate::cardinfo::{Check, Requirements};
 use crate::client::client_ingest::{ClientArgs, Via};
 use crate::client::temps::{Known, Lock};
 use crate::fieldset::{self, Disk, FieldSet, SetStatus};
@@ -536,7 +536,7 @@ impl App {
         self.snap.cameras.iter().find(|c| &c.id == id)
     }
 
-    fn set_camera(&mut self, id: &str) {
+    pub(in crate::tui::client) fn set_camera(&mut self, id: &str) {
         let Some(c) = self.snap.cameras.iter().find(|c| c.id == id).cloned() else { return };
         self.details.camera = Some(c.id.clone());
         self.details.format = c.default_format.clone();
@@ -806,7 +806,7 @@ impl App {
     }
 
     /// A Prepare / Clean step confirmed: ask for the sudo password first (not as root).
-    fn sudo_step(&mut self, op: SudoOp) -> Option<Action> {
+    pub(in crate::tui::client) fn sudo_step(&mut self, op: SudoOp) -> Option<Action> {
         if self.needs_sudo {
             self.popup = Some(Popup::Password { op, text: String::new() });
             None
@@ -900,7 +900,7 @@ impl App {
         }
     }
 
-    fn update_prepare_note(&mut self) {
+    pub(in crate::tui::client) fn update_prepare_note(&mut self) {
         let rows = self.prepare_rows();
         let snap = self.snap.clone();
         let Some(Popup::Prepare(p)) = &mut self.popup else { return };
@@ -918,304 +918,7 @@ impl App {
         });
     }
 
-    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-    pub(super) fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let popup = self.popup.take().expect("popup");
-        match popup {
-            Popup::Message(_) | Popup::Help(_) | Popup::Log => None, // any key closes
-            Popup::Password { .. } => None,                          // handled in password_key
-            Popup::Redump { args, text } => match k.code {
-                KeyCode::Enter => {
-                    let mut a = *args;
-                    a.base.force = true;
-                    self.log("already dumped  pulled again by the operator (new mag)".into());
-                    self.pull_or_ask_mixed(a)
-                }
-                KeyCode::Esc => {
-                    self.log("pull cancelled  already dumped; nothing copied".into());
-                    None
-                }
-                _ => {
-                    self.popup = Some(Popup::Redump { args, text });
-                    None
-                }
-            },
-            Popup::Mixed { args, models } => match k.code {
-                KeyCode::Enter => {
-                    let mut a = *args;
-                    a.base.mixed_ok = true;
-                    self.log(format!("mixed cameras   accepted by the operator ({})", models.join(", ")));
-                    Some(Action::Pull(Box::new(a)))
-                }
-                KeyCode::Esc => {
-                    self.log("pull cancelled  mixed cameras; nothing copied".into());
-                    None
-                }
-                _ => {
-                    self.popup = Some(Popup::Mixed { args, models });
-                    None
-                }
-            },
-            Popup::ProjectForm(mut f) => {
-                f.error = None;
-                match k.code {
-                    KeyCode::Esc => {
-                        self.log(if f.edit.is_some() {
-                            "edit cancelled".into()
-                        } else {
-                            "new temp project cancelled".into()
-                        });
-                        return None;
-                    }
-                    KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
-                    KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(FORM_ROWS - 1),
-                    KeyCode::Left | KeyCode::Right if !f.text_row() => {
-                        let fwd = k.code == KeyCode::Right;
-                        match f.row {
-                            1 => f.req.fps = cycle_some(&FPS_LIST, f.req.fps, fwd),
-                            2 => f.req.res = cycle(&Res::ALL, f.req.res, fwd),
-                            _ => f.req.gop = cycle(&Gop::ALL, f.req.gop, fwd),
-                        }
-                    }
-                    KeyCode::Backspace if f.text_row() => {
-                        if f.row == 0 {
-                            f.name.pop();
-                        } else {
-                            f.notes.pop();
-                        }
-                    }
-                    KeyCode::Char(c) if f.text_row() && !c.is_control() => {
-                        if f.row == 0 {
-                            f.name.push(c)
-                        } else {
-                            f.notes.push(c)
-                        }
-                    }
-                    KeyCode::Enter => {
-                        match crate::client::temps::check(
-                            &self.snap.projects,
-                            &f.name,
-                            &f.req,
-                            &f.notes,
-                            f.edit.as_deref(),
-                        ) {
-                            Ok(name) => {
-                                return Some(Action::SaveTemp {
-                                    id: f.edit,
-                                    name,
-                                    req: f.req,
-                                    notes: f.notes.trim().to_string(),
-                                });
-                            }
-                            Err(e) => f.error = Some(e.into_msg()),
-                        }
-                    }
-                    _ => {}
-                }
-                self.popup = Some(Popup::ProjectForm(f));
-                None
-            }
-            Popup::JobCard { project, mut req, mut row, .. } => {
-                let mut error = None;
-                match k.code {
-                    KeyCode::Esc => return None,
-                    KeyCode::Up | KeyCode::BackTab => row = row.saturating_sub(1),
-                    KeyCode::Down | KeyCode::Tab => row = (row + 1).min(2),
-                    KeyCode::Left | KeyCode::Right => {
-                        let fwd = k.code == KeyCode::Right;
-                        match row {
-                            0 => req.fps = cycle_some(&FPS_LIST, req.fps, fwd),
-                            1 => req.res = cycle(&Res::ALL, req.res, fwd),
-                            _ => req.gop = cycle(&Gop::ALL, req.gop, fwd),
-                        }
-                    }
-                    KeyCode::Enter => {
-                        let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
-                        if req.fps.is_none() {
-                            error = Some("a frame rate is required (24, 25, 30, 50 or 60)".to_string());
-                        } else if req == cur {
-                            error = Some("nothing changed".to_string());
-                        } else {
-                            self.jc_sending = true;
-                            self.log(format!(
-                                "job card        {} → {} (sent to the server)",
-                                project.label(),
-                                req.display()
-                            ));
-                            return Some(Action::JobCard { project: project.id.clone(), label: project.label(), req });
-                        }
-                    }
-                    _ => {}
-                }
-                self.popup = Some(Popup::JobCard { project, req, row, error });
-                None
-            }
-            Popup::DeleteTemp { id, label } => match k.code {
-                KeyCode::Char('y') => Some(Action::DeleteTemp { id }),
-                _ => {
-                    self.log(format!("delete cancelled {label}"));
-                    None
-                }
-            },
-            Popup::Input { kind, mut text } => {
-                match k.code {
-                    KeyCode::Esc => {}
-                    KeyCode::Enter => return self.input_done(kind, text.trim().to_string()),
-                    KeyCode::Backspace => {
-                        text.pop();
-                        self.popup = Some(Popup::Input { kind, text });
-                    }
-                    KeyCode::Char(c) if !c.is_control() => {
-                        text.push(c);
-                        self.popup = Some(Popup::Input { kind, text });
-                    }
-                    _ => self.popup = Some(Popup::Input { kind, text }),
-                }
-                None
-            }
-            Popup::Picker { field, items, mut sel } => {
-                match k.code {
-                    KeyCode::Esc => {}
-                    KeyCode::Up => {
-                        sel = sel.saturating_sub(1);
-                        self.popup = Some(Popup::Picker { field, items, sel });
-                    }
-                    KeyCode::Down => {
-                        sel = (sel + 1).min(items.len().saturating_sub(1));
-                        self.popup = Some(Popup::Picker { field, items, sel });
-                    }
-                    KeyCode::Enter if field == Field::Project => {
-                        let list = self.projects();
-                        match list.get(sel).cloned() {
-                            Some(p) => {
-                                self.project = Some(p);
-                                self.project_sel = sel;
-                            }
-                            None => self.popup = Some(Popup::ProjectForm(ProjectForm::new())),
-                        }
-                    }
-                    KeyCode::Char('e') if field == Field::Project => {
-                        let p = self.projects().get(sel).cloned();
-                        match p {
-                            Some(p) => self.edit_project(Some(p)),
-                            None => self.popup = Some(Popup::Picker { field, items, sel }),
-                        }
-                    }
-                    KeyCode::Delete if field == Field::Project => {
-                        let p = self.projects().get(sel).cloned();
-                        match p {
-                            Some(p) => self.delete_project(Some(p)),
-                            None => self.popup = Some(Popup::Picker { field, items, sel }),
-                        }
-                    }
-                    KeyCode::Enter => {
-                        let v = items[sel].clone();
-                        match field {
-                            Field::Camera => self.set_camera(&v),
-                            Field::Format => self.details.format = v,
-                            Field::Gamma => self.details.gamma = v,
-                            Field::Gamut => self.details.gamut = v,
-                            _ => {}
-                        }
-                    }
-                    _ => self.popup = Some(Popup::Picker { field, items, sel }),
-                }
-                None
-            }
-            Popup::Clean { label, mags } => match k.code {
-                KeyCode::Esc => {
-                    self.log(format!("clean cancelled {label}; nothing deleted"));
-                    None
-                }
-                KeyCode::Enter => self.sudo_step(SudoOp::Clean { label }),
-                _ => {
-                    self.popup = Some(Popup::Clean { label, mags });
-                    None
-                }
-            },
-            Popup::Prepare(mut p) => {
-                let rows = prepare_rows(&self.snap, &p.step);
-                match k.code {
-                    KeyCode::Esc => {
-                        // Logged at both steps (hardware test 2026-12-02: Esc on the slave
-                        // confirmation, after the master was written, left no log line).
-                        let what = match (&p.step, p.confirm) {
-                            (PrepStep::Master, true) => "prepare master cancelled at the confirmation; nothing written".to_string(),
-                            (PrepStep::Master, false) => "prepare cancelled; nothing written".to_string(),
-                            (PrepStep::Slave { label, .. }, true) => format!(
-                                "prepare slave of {label} cancelled at the confirmation; master already prepared, slave not written"
-                            ),
-                            (PrepStep::Slave { label, .. }, false) => format!(
-                                "slave step cancelled; master of {label} already prepared, set not usable until a slave is prepared"
-                            ),
-                        };
-                        self.log(what.clone());
-                        if p.confirm {
-                            p.confirm = false;
-                            self.popup = Some(Popup::Prepare(p));
-                        }
-                        return Some(Action::PrepareCancelled(what));
-                    }
-                    KeyCode::Up if !p.confirm => {
-                        p.sel = p.sel.saturating_sub(1);
-                        self.popup = Some(Popup::Prepare(p));
-                        self.update_prepare_note();
-                    }
-                    KeyCode::Down if !p.confirm => {
-                        p.sel = (p.sel + 1).min(rows.len().saturating_sub(1));
-                        self.popup = Some(Popup::Prepare(p));
-                        self.update_prepare_note();
-                    }
-                    KeyCode::Char('d') => {
-                        self.show_tech = !self.show_tech;
-                        self.popup = Some(Popup::Prepare(p));
-                    }
-                    KeyCode::Char('e') if p.confirm && p.step == PrepStep::Master => {
-                        let text = p.label.clone();
-                        self.popup = Some(Popup::Prepare(p));
-                        // Label editing returns to this popup (see input_done).
-                        self.prepare_stash = self.popup.take();
-                        self.popup = Some(Popup::Input { kind: InputKind::SetLabel, text });
-                    }
-                    KeyCode::Enter => {
-                        let disk = rows.get(p.sel).and_then(|&i| match &self.snap.drives[i] {
-                            DriveRow::Disk(c) => c.disk.clone().ok(),
-                            DriveRow::Folder(_) => None,
-                        });
-                        self.popup = Some(Popup::Prepare(p.clone()));
-                        self.update_prepare_note();
-                        let note = match &self.popup {
-                            Some(Popup::Prepare(q)) => q.note.clone(),
-                            _ => None,
-                        };
-                        let Some(disk) = disk else {
-                            return None; // nothing to pick, or a refused drive (note shows why)
-                        };
-                        let refused = note.as_deref().is_some_and(|n| n.starts_with("Refused"));
-                        if refused {
-                            return None;
-                        }
-                        if !p.confirm {
-                            if let Some(Popup::Prepare(q)) = &mut self.popup {
-                                q.confirm = true;
-                            }
-                            return None;
-                        }
-                        // Confirmed: the sudo password next (in the TUI), then the step runs.
-                        let op = match &p.step {
-                            PrepStep::Master => SudoOp::PrepareMaster { disk, label: p.label.clone() },
-                            PrepStep::Slave { label, .. } => SudoOp::PrepareSlave { disk, label: label.clone() },
-                        };
-                        return self.sudo_step(op);
-                    }
-                    _ => self.popup = Some(Popup::Prepare(p)),
-                }
-                None
-            }
-        }
-    }
-
-    fn input_done(&mut self, kind: InputKind, text: String) -> Option<Action> {
+    pub(in crate::tui::client) fn input_done(&mut self, kind: InputKind, text: String) -> Option<Action> {
         match kind {
             InputKind::ManualPath => {
                 if text.is_empty() {
@@ -1289,27 +992,6 @@ impl App {
                     Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")]))
             }
         }
-    }
-}
-
-/// Next / previous value of a fixed list with no "none" (FPS is required).
-fn cycle_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    match cur.and_then(|c| list.iter().position(|x| *x == c)) {
-        None => Some(if fwd { list[0] } else { list[list.len() - 1] }),
-        Some(i) => Some(list[if fwd { (i + 1) % list.len() } else { (i + list.len() - 1) % list.len() }]),
-    }
-}
-
-/// Next / previous value of a fixed list, with "none" before the first.
-fn cycle<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    let pos = cur.and_then(|c| list.iter().position(|x| *x == c));
-    let n = list.len() + 1; // slot 0 = none
-    let i = pos.map(|p| p + 1).unwrap_or(0);
-    let j = if fwd { (i + 1) % n } else { (i + n - 1) % n };
-    if j == 0 {
-        None
-    } else {
-        Some(list[j - 1])
     }
 }
 

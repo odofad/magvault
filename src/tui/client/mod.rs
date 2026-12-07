@@ -12,6 +12,7 @@
 pub mod app;
 pub mod data;
 mod keys;
+mod popups;
 mod run;
 #[cfg(test)]
 mod tests;

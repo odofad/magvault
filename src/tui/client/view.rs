@@ -4,14 +4,12 @@
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
 
-use super::app::{
-    set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU,
-};
+use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
-use crate::tui::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{centered, dim, good, pane, sel, warn};
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -116,7 +114,7 @@ fn server_text(s: &ServerState, tech: bool) -> String {
 }
 
 /// "ST320LM010 · 320.1 GB · NEW_64" (plus the device with details).
-fn disk_name(d: &Disk, tech: bool) -> String {
+pub(in crate::tui::client) fn disk_name(d: &Disk, tech: bool) -> String {
     let model = if d.model.is_empty() { "USB drive".to_string() } else { d.model.clone() };
     let mut s = format!("{model} · {}", human(d.size));
     if !d.label.is_empty() {
@@ -132,7 +130,7 @@ fn disk_name(d: &Disk, tech: bool) -> String {
 }
 
 /// A refusal like "/dev/sda has an existing ZFS signature; …" for the screen.
-fn refusal(path: &str, why: &str, tech: bool) -> String {
+pub(in crate::tui::client) fn refusal(path: &str, why: &str, tech: bool) -> String {
     if tech || path.is_empty() {
         why.to_string()
     } else {
@@ -140,7 +138,7 @@ fn refusal(path: &str, why: &str, tech: bool) -> String {
     }
 }
 
-fn drive_text(d: &DriveRow, tech: bool) -> String {
+pub(in crate::tui::client) fn drive_text(d: &DriveRow, tech: bool) -> String {
     match d {
         DriveRow::Disk(c) => match &c.disk {
             Ok(d) => format!("{}  ·  not prepared", disk_name(d, tech)),
@@ -231,7 +229,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Some(_) => {}
         None => {
             if let Some(p) = &app.popup {
-                popup(f, area, app, p);
+                super::popups::draw(f, area, app, p);
             }
         }
     }
@@ -431,7 +429,7 @@ fn dump_style(d: &DumpStatus) -> Style {
 }
 
 /// Word-wrap `text` to `width` columns, every line starting with `indent`.
-fn wrap_indent(text: &str, width: usize, indent: &str) -> Vec<String> {
+pub(in crate::tui::client) fn wrap_indent(text: &str, width: usize, indent: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::from(indent);
     for w in text.split_whitespace() {
@@ -896,7 +894,7 @@ fn pull_stages(stage: &str) -> Line<'static> {
 }
 
 /// F1 text for a screen.
-fn help_lines(screen: Screen) -> (String, Vec<String>) {
+pub(in crate::tui::client) fn help_lines(screen: Screen) -> (String, Vec<String>) {
     let shared = vec![
         "".to_string(),
         "  Shared keys".to_string(),
@@ -990,285 +988,4 @@ fn job(f: &mut Frame, area: Rect, app: &App, j: &Job) {
             .style(dim()),
         foot,
     );
-}
-
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
-    let tech = app.show_tech;
-    let (title, lines, w): (String, Vec<Line>, u16) = match p {
-        Popup::Help(screen) => {
-            let (t, h) = help_lines(*screen);
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            l.extend(h.into_iter().map(Line::raw));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            (t, l, 96)
-        }
-        Popup::Log => {
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            if app.log.is_empty() {
-                l.push(Line::styled("  nothing logged yet", dim()));
-            }
-            l.extend(app.log.iter().rev().take(24).rev().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            ("Ingest log".into(), l, 110)
-        }
-        Popup::ProjectForm(fm) => {
-            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
-            let rows = [
-                ("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }), true),
-                ("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶"), false),
-                ("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶"), false),
-                ("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶"), false),
-                ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
-            ];
-            let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
-            let mut l = vec![
-                Line::raw(""),
-                Line::raw(format!("  {title} (T): not encoded until a producer assigns it")),
-                Line::raw(""),
-            ];
-            for (i, (label, val, _)) in rows.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
-            }
-            l.push(Line::raw(""));
-            if let Some(e) = &fm.error {
-                for w in wrap_indent(e, 76, "  ") {
-                    l.push(Line::styled(w, warn()));
-                }
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
-            l.push(Line::styled("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel", dim()));
-            (title.into(), l, 84)
-        }
-        Popup::JobCard { project, req, row, error } => {
-            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
-            let rows = [
-                ("Frame rate", v(req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")),
-                ("Resolution", v(req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ any ▶")),
-                ("GOP", v(req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ any ▶")),
-            ];
-            let mut l = vec![
-                Line::raw(""),
-                Line::raw(format!("  Job card of {} (producer key)", project.label())),
-                Line::raw(""),
-            ];
-            for (i, (label, val)) in rows.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == *row))));
-            }
-            l.push(Line::raw(""));
-            if let Some(e) = error {
-                l.push(Line::styled(format!("  {e}"), warn()));
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled("  Later ingests are checked against it; mags already in are not rewritten.", dim()));
-            l.push(Line::styled("  ↑↓ row · ←→ change · Enter send to the server · Esc cancel", dim()));
-            ("Change the Job card".into(), l, 84)
-        }
-        Popup::DeleteTemp { label, .. } => {
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  Delete temp project {label}?")),
-                Line::raw("  It has no mags; it is not on the server."),
-                Line::raw(""),
-                Line::raw("  [ y  Delete ]"),
-                Line::styled("  any other key keeps it", dim()),
-            ];
-            ("Delete temp project".into(), l, 70)
-        }
-        Popup::Redump { text, .. } => {
-            let mut l = vec![Line::raw("")];
-            for w in wrap_indent(text, 78, "  ") {
-                l.push(Line::styled(w, warn()));
-            }
-            l.push(Line::raw(""));
-            l.push(Line::raw("  Pulling again makes a second mag of the same files."));
-            l.push(Line::raw(""));
-            l.push(Line::raw("  [ Enter  Pull again as a new mag ]"));
-            l.push(Line::styled("  Esc  Cancel · nothing is copied", dim()));
-            ("Already dumped".into(), l, 84)
-        }
-        Popup::Mixed { models, args } => {
-            let cam = args.base.camera.clone().unwrap_or_default();
-            let l = vec![
-                Line::raw(""),
-                Line::styled(
-                    format!("  This card holds clips from more than one camera: {}.", models.join(", ")),
-                    warn(),
-                ),
-                Line::raw(""),
-                Line::raw("  One mag is one camera. Pulling makes the whole card one mag"),
-                Line::raw(format!("  labelled {cam}. The mag card records both models.")),
-                Line::raw(""),
-                Line::raw("  [ Enter  Pull as one mag anyway ]"),
-                Line::styled("  Esc  Cancel · nothing is copied", dim()),
-            ];
-            ("Mixed cameras".into(), l, 84)
-        }
-        Popup::Message(m) => {
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            l.extend(m.iter().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            ("Magvault".into(), l, 84)
-        }
-        Popup::Password { op, text } => {
-            let what = match op {
-                SudoOp::PrepareMaster { label, .. } => format!("Prepare the master of {label}"),
-                SudoOp::PrepareSlave { label, .. } => format!("Prepare the slave of {label}"),
-                SudoOp::Clean { label } => format!("Clean {label}"),
-            };
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  {what} needs your sudo password.")),
-                Line::raw(""),
-                Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
-                Line::raw(""),
-                Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is written)", dim()),
-                Line::styled("  The password goes to sudo only; it is never logged.", dim()),
-            ];
-            ("sudo".into(), l, 70)
-        }
-        Popup::Input { kind, text } => {
-            let what = match kind {
-                InputKind::ManualPath => "Card path (a mounted card or a folder)",
-                InputKind::ShootDate => "Shoot day (DD/MM/YYYY or YYYY-MM-DD)",
-                InputKind::Notes => "Mag notes (optional)",
-                InputKind::SetLabel => "Set label (A-Z, 0-9, '-', up to 12)",
-                InputKind::Model => "Camera model as you name it (empty = keep what the card says)",
-            };
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  {what}")),
-                Line::raw(""),
-                Line::raw(format!("  > {text}▏")),
-                Line::raw(""),
-                Line::styled("  Enter accept · Esc cancel", dim()),
-            ];
-            ("Input".into(), l, 80)
-        }
-        Popup::Picker { field, items, sel: s } => {
-            let name = match field {
-                Field::Project => "Project",
-                Field::Camera => "Camera profile",
-                Field::Format => "File format",
-                Field::Gamma => "Gamma",
-                Field::Gamut => "Gamut",
-                _ => "",
-            };
-            let mut l = vec![Line::raw("")];
-            for (i, it) in items.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{it}", sel(i == *s))));
-            }
-            l.push(Line::raw(""));
-            l.push(Line::styled(
-                if *field == Field::Project {
-                    "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel"
-                } else {
-                    "  values from existing profiles only · Enter pick · Esc cancel"
-                },
-                dim(),
-            ));
-            (name.into(), l, 70)
-        }
-        Popup::Clean { label, mags } => {
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  All mags on {label} are on the server. Wipe master and slave?")),
-                Line::raw(""),
-                Line::raw(format!("  Deletes the {mags} mag folder(s) on both drives.")),
-                Line::raw("  Keeps the set: magvault-backup.txt, set id, size limit, and"),
-                Line::raw("  the master / slave roles. No re-prepare."),
-                Line::raw("  After clean the set is empty, still valid, ready for new mags."),
-                Line::raw("  This action is logged."),
-                Line::raw(""),
-                Line::raw("  [ Enter  Wipe master and slave ]   then the sudo password"),
-                Line::raw(""),
-                Line::styled("  Esc  Cancel · nothing is deleted until sudo is accepted", dim()),
-            ];
-            (format!("Clean field backup set · {label}"), l, 78)
-        }
-        Popup::Prepare(ps) => {
-            let rows = app.prepare_rows();
-            let (title, intro) = match &ps.step {
-                PrepStep::Master => (
-                    "Prepare USB drive · step 1 of 2 · master".to_string(),
-                    "Mount the smaller drive first and prepare it as master.".to_string(),
-                ),
-                PrepStep::Slave { label, set_size, .. } => (
-                    format!("Prepare USB drive · step 2 of 2 · slave of {label}"),
-                    format!("The slave must be the same size or larger than the master ({}).", human(*set_size)),
-                ),
-            };
-            let mut l = vec![
-                Line::raw(""),
-                Line::styled(format!("  {intro}"), warn()),
-                Line::raw(""),
-                Line::raw("  Connected drives"),
-            ];
-            if rows.is_empty() {
-                l.push(Line::styled("    no USB drive found (camera cards are never prepared)", dim()));
-            }
-            for (pos, &i) in rows.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{}", sel(pos == ps.sel), drive_text(&app.snap.drives[i], tech))));
-            }
-            l.push(Line::raw(""));
-            let cur = rows.get(ps.sel).map(|&i| &app.snap.drives[i]);
-            let disk = cur.and_then(|d| match d {
-                DriveRow::Disk(c) => c.disk.as_ref().ok(),
-                _ => None,
-            });
-            if let Some(n) = &ps.note {
-                let path = match cur {
-                    Some(DriveRow::Disk(c)) => c.path.clone(),
-                    _ => String::new(),
-                };
-                let n = scrub(&refusal(&path, n, tech), tech);
-                let st = if n.starts_with("Will use") { Style::default() } else { warn() };
-                l.push(Line::styled(format!("  {n}"), st));
-            }
-            match (&ps.step, disk, ps.confirm) {
-                (PrepStep::Master, Some(d), true) => {
-                    l.push(Line::raw(format!("  Master   {}", disk_name(d, tech))));
-                    l.push(Line::raw(format!(
-                        "  Set size {}   label {}  (e edit)",
-                        human(d.size / 4096 * 4096),
-                        ps.label
-                    )));
-                    l.push(Line::styled(
-                        format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
-                        warn(),
-                    ));
-                    l.push(Line::raw("  [ Enter  Confirm size ]  then the sudo password;"));
-                    l.push(Line::raw("  then: format ext4, write magvault-backup.txt (master)."));
-                }
-                (PrepStep::Slave { .. }, Some(d), true) => {
-                    l.push(Line::raw(format!("  Slave    {}", disk_name(d, tech))));
-                    l.push(Line::styled(
-                        format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
-                        warn(),
-                    ));
-                    l.push(Line::raw("  [ Enter  Confirm ]  then the sudo password;"));
-                    l.push(Line::raw("  then: limit to the set size, write magvault-backup.txt (slave)."));
-                }
-                (PrepStep::Master, _, _) => {
-                    l.push(Line::raw("  Enter  pick as master"));
-                    l.push(Line::raw("  Pick the master first. Its size becomes the set size."));
-                }
-                (PrepStep::Slave { .. }, _, _) => {
-                    l.push(Line::raw("  Enter  pick as slave · a smaller drive is refused"))
-                }
-            }
-            l.push(Line::raw("  Nothing is written until the sudo password is accepted."));
-            if !tech {
-                l.push(Line::styled("  d shows device names", dim()));
-            }
-            l.push(Line::raw(""));
-            l.push(Line::styled("  Esc  Cancel · nothing is written until sudo is accepted", dim()));
-            (title, l, 96)
-        }
-    };
-    popup_frame(f, area, &title, lines, w);
 }
