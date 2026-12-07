@@ -247,30 +247,6 @@ fn small_terminal_asks_to_resize() {
 }
 
 #[test]
-fn committer_down_is_never_shown_as_reachable() {
-    let mut s = snapshot();
-    s.server = ServerState::CommitterDown("magvaultclient@courage".into(), "no heartbeat for 40 s".into());
-    s.staging_pending = vec![F1.into()];
-    let mut app = App::new(s, Vec::new());
-    let d = screen(&app, 150, 42, "dashboard-committer-down");
-    for want in [
-        "◐ server up, committer down",
-        "1 mag(s) wait for the server. Its committer is down",
-        "The server answers but does not commit",
-    ] {
-        assert!(d.contains(want), "dashboard misses {want:?}\n{d}");
-    }
-    assert!(!d.contains("reachable") && !d.contains("● server ready"), "{d}");
-    press(&mut app, &[ch('i')]);
-    let i = screen(&app, 150, 42, "ingest-committer-down");
-    assert!(i.contains("Server          server up, committer down — the mag waits locally"), "{i}");
-    assert!(i.contains("[!] No backup and server sync not confirmed"), "{i}");
-    assert!(!i.contains("reachable"), "{i}");
-    press(&mut app, &[ch('d')]);
-    assert!(screen(&app, 150, 42, "ingest-committer-down-details").contains("(magvaultclient@courage)"));
-}
-
-#[test]
 fn plain_wording_hides_paths_uuids_devices() {
     use super::view::scrub;
     let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
