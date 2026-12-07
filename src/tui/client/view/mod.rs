@@ -4,6 +4,8 @@
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
 
+mod jobcard;
+
 use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
 use crate::client::staging::DumpStatus;
@@ -221,7 +223,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     match app.screen {
         Screen::Dashboard => dashboard(f, area, app),
         Screen::Ingest => ingest(f, area, app),
-        Screen::JobCard => jobcard(f, area, app),
+        Screen::JobCard => jobcard::draw(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
@@ -335,68 +337,6 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
     f.render_widget(
         Paragraph::new(" ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit")
-            .style(dim()),
-        foot,
-    );
-}
-
-/// The Job card lines of a project's requirements (big, plain).
-fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
-    if r.is_empty() {
-        return vec![Line::styled("  No requirements set: the producer has not filled in this Job card.", dim())];
-    }
-    let v = |o: Option<String>| o.unwrap_or_else(|| "any".into());
-    vec![
-        Line::raw(format!("  Frame rate   {}", v(r.fps.map(|f| format!("{f} fps"))))),
-        Line::raw(format!("  Resolution   {}", v(r.res.map(|x| x.as_str().to_string())))),
-        Line::raw(format!("  GOP          {}", v(r.gop.map(|g| g.as_str().to_string())))),
-    ]
-}
-
-fn jobcard(f: &mut Frame, area: Rect, app: &App) {
-    let [head, body, foot] =
-        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
-    header(f, head, "Job card", app);
-    let [left, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
-    let list = app.projects();
-    let mut l = vec![Line::raw("")];
-    for (i, p) in list.iter().enumerate() {
-        l.push(Line::raw(format!(" {}{}", sel(i == app.jc_sel), p.label())));
-    }
-    if list.is_empty() {
-        l.push(Line::styled("  No open project known yet (connect to the server once).", dim()));
-    }
-    f.render_widget(Paragraph::new(l).block(pane("Open projects", true)), left);
-    let mut d = vec![Line::raw("")];
-    if let Some(p) = list.get(app.jc_sel) {
-        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
-        let kind = match p.lock {
-            crate::client::temps::Lock::Real => "real project",
-            crate::client::temps::Lock::OnServer => "temp project (T) on the server",
-            _ => "local temp project (T): not on the server yet",
-        };
-        d.push(Line::styled(format!("  {kind}"), dim()));
-        if app.show_tech {
-            d.push(Line::styled(format!("  {}", p.id), dim()));
-        }
-        d.push(Line::raw(""));
-        d.extend(card_lines(&app.snap.requirements.get(&p.id).copied().unwrap_or_default()));
-        d.push(Line::raw(""));
-        d.push(Line::styled("  A card that does not meet these is a warning at ingest, logged to the project.", dim()));
-    }
-    d.push(Line::raw(""));
-    let role = match app.snap.producer {
-        Some(true) => Line::styled("  This key: producer · e changes the Job card of an open project", good()),
-        Some(false) => Line::styled("  This key: read-only (a producer key may change the Job card)", dim()),
-        None => Line::styled("  This key: not known yet (the server has not been reached)", dim()),
-    };
-    d.push(role);
-    if app.jc_sending {
-        d.push(Line::styled("  Sending the change to the server …", warn()));
-    }
-    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Job card", false)), right);
-    f.render_widget(
-        Paragraph::new(" ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help")
             .style(dim()),
         foot,
     );
