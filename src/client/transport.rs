@@ -17,7 +17,7 @@
 use super::{flush_issues, parse_cameras, parse_projects, parse_requirements, queue_issue, ServerCamera};
 use crate::cardinfo::Requirements;
 use crate::config::{ClientConfig, ServerLink};
-use crate::error::{Context, Error, Result};
+use crate::error::{Context, Error, ErrorKind, Result};
 use crate::ingest::{self, Kind};
 use crate::interrupt;
 use crate::log::Level;
@@ -158,7 +158,7 @@ impl Transport {
                             Level::Error,
                             &format!("timeout: {COMMITTER_DOWN} for {wait} s; {what} gave up, mag pending"),
                         );
-                        crate::bail!("{msg}");
+                        return Err(Error::with(ErrorKind::CommitterDown, msg));
                     }
                 }
             }
@@ -283,9 +283,12 @@ impl Transport {
                             Level::Error,
                             &format!("timeout: {COMMITTER_DOWN} for {wait} s; {folder} uploaded but not committed"),
                         );
-                        crate::bail!(
-                            "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here (run `magvault sync` once `magvault serve` runs)"
-                        );
+                        return Err(Error::with(
+                            ErrorKind::CommitterDown,
+                            format!(
+                                "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here (run `magvault sync` once `magvault serve` runs)"
+                            ),
+                        ));
                     }
                 }
             }

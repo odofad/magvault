@@ -12,7 +12,7 @@ use crate::catalog;
 use crate::client::staging;
 use crate::client::{self, Transport};
 use crate::config::ClientConfig;
-use crate::error::{Context, Error, Result};
+use crate::error::{Context, Error, ErrorKind, Result};
 use crate::fieldset::{self, SetStatus};
 use crate::ingest;
 use crate::interrupt;
@@ -108,7 +108,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 rep.synced += 1;
             }
             Err(e) => {
-                committer_down = e.msg().contains(crate::client::COMMITTER_DOWN);
+                committer_down = e.kind() == ErrorKind::CommitterDown;
                 fail(&log, &mut rep, &folder, &e)
             }
         }
@@ -179,7 +179,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                     }
                 }
                 Err(e) => {
-                    committer_down = e.msg().contains(crate::client::COMMITTER_DOWN);
+                    committer_down = e.kind() == ErrorKind::CommitterDown;
                     fail(&log, &mut rep, &folder, &e)
                 }
             }
