@@ -675,21 +675,6 @@ impl App {
 
     // ---- keys --------------------------------------------------------------------------
 
-    /// serve answered a Job card change.
-    pub fn jobcard_done(&mut self, r: std::result::Result<String, String>) {
-        self.jc_sending = false;
-        match r {
-            Ok(m) => {
-                self.log(format!("job card        {m}"));
-                self.popup = Some(Popup::Message(vec![m]));
-            }
-            Err(e) => {
-                self.log(format!("job card        not changed: {e}"));
-                self.popup = Some(Popup::Message(vec!["The Job card was not changed:".into(), format!("  {e}")]));
-            }
-        }
-    }
-
     pub(super) fn password_key(&mut self, k: KeyEvent, ctrl_c: bool) -> Option<Action> {
         let Some(Popup::Password { op, mut text }) = self.popup.take() else { return None };
         match k.code {
