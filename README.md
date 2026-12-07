@@ -80,6 +80,14 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - Wave 2 (defects) done on 2026-12-03 (`6a4483a`, tag `rework-w2`). D1–D6, E1–E3, A–J and retest fixes. Compliance counts improved; hardware retests passed.
 - Wave 3 (data layer) done on 2026-12-03 (`f43edaf`, tag `rework-w3`). Every table owned by its store; §14/§15 compliance counts at 0. Hardware retest passed (`63ef276`).
 - Wave 4 (unit tests on the data path) done on 2026-12-04 (`ce87113`, tag `rework-w4`). Unit and integration tests (`tests/*.rs`); 155 → 261 tests; modules without unit tests 12 → 5 (TUI and helper).
+- Wave 5 (structure cleanup) in progress (to `12c3057`):
+  - Step 7 (`client/` split) done (`7a5d55e`)
+  - Step 8 (`ingest/` split) done (`aebc0b4`)
+  - Step 8b (Ui interface) done (`17225e0`)
+  - Hardware retest (7+8+8b) passed, no behaviour change (`18b5a26`)
+  - Step 9 (`tui/client/` split) done (`5df6f49`)
+  - Piece 1 (ErrorKind) done (`12c3057`): `unwrap_calls` 33 → 0, `errors_matched_by_text` 6 → 2, `rework_markers` 34 → 9
+  - Remaining: move external calls into `cmd.rs`, `gate::reply`, Q4 globals, G1–G6 CLI commands, end-of-wave entry + `rework-w5` tag
 
 Full plan and status: `docs/compliance-rework-plan.md`.
 
