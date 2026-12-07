@@ -16,9 +16,9 @@ ignored_db_writes 0
 unwrap_calls 0
 errors_matched_by_text 2
 prints_in_core 18
-commands_outside_cmd 2
-unsafe_outside_sys_db 1
-extern_c_outside_sys_db 1
+commands_outside_cmd 0
+unsafe_outside_sys_db 0
+extern_c_outside_sys_db 0
 global_statics 11
 dated_comments 14
 modules_without_doc 1

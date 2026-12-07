@@ -22,18 +22,29 @@
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod rules;
 
+// The way Magvault runs a tool (no shell, a clean environment here), its errors and its
+// libc wrappers: the same files as the main program, compiled in (the helper links nothing
+// of Magvault).
+#[path = "../cmd.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every way to run a tool is used here")]
+mod cmd;
+#[path = "../error.rs"]
+#[allow(dead_code, unused_macros, reason = "shared with the main program; used by cmd.rs")]
+mod error;
+#[path = "../sys.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every wrapper is used here")]
+mod sys;
+
+use cmd::Cmd;
+
 use std::collections::BTreeSet;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::{exit, Command};
+use std::process::exit;
 
 const ALLOW_LOOP: &str = "/etc/magvault/allow-loop-devices";
 const MOUNT_PARENTS: &[&str] = &["/media/", "/run/media/", "/mnt/"];
 const BACKUP_FILE: &str = "magvault-backup.txt";
-
-extern "C" {
-    fn geteuid() -> u32;
-}
 
 fn die(msg: &str) -> ! {
     eprintln!("magvault-helper: {msg}");
@@ -50,8 +61,13 @@ fn tool(name: &str) -> PathBuf {
     die(&format!("{name} not found"))
 }
 
+/// The tools' only environment: a fixed PATH (and `LC_ALL=C` where the output is read).
+const TOOL_PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// Run a tool with the helper's terminal (its messages show as they come), in the helper's
+/// process group, without a timeout (formatting a large drive takes long).
 fn run(name: &str, args: &[&str]) {
-    let st = Command::new(tool(name)).args(args).env_clear().env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin").status();
+    let st = Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).same_group().status();
     match st {
         Ok(s) if s.success() => {}
         Ok(s) => die(&format!("{name} {} failed ({s})", args.join(" "))),
@@ -119,12 +135,14 @@ fn parse_backup(root: &Path) -> Backup {
 /// [`rules::unmounted_drive_refusal`]; anything unclear refuses.
 fn unmounted_refusal(dev: &Path) -> Option<String> {
     let out = |name: &str, args: &[&str], on: &Path| -> (Option<i32>, String) {
-        match Command::new(tool(name))
+        match Cmd::new(tool(name))
             .args(args)
             .arg(on)
-            .env_clear()
-            .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-            .env("LC_ALL", "C")
+            .clear_env()
+            .env("PATH", TOOL_PATH)
+            .c_locale()
+            .same_group()
+            .timeout(cmd::QUICK)
             .output()
         {
             Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
@@ -319,8 +337,7 @@ fn usb_clean(args: &[String]) {
 }
 
 fn main() {
-    // SAFETY: plain libc call.
-    if unsafe { geteuid() } != 0 {
+    if !sys::is_root() {
         die("must run as root (through sudo)");
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
