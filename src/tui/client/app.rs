@@ -645,19 +645,6 @@ impl App {
         }
     }
 
-    pub(super) fn pull_or_ask_mixed(&mut self, a: ClientArgs) -> Option<Action> {
-        let mixed = match &self.preview {
-            Some(Ok(p)) => p.mixed.clone(),
-            _ => Vec::new(),
-        };
-        if mixed.is_empty() {
-            Some(Action::Pull(Box::new(a)))
-        } else {
-            self.popup = Some(Popup::Mixed { args: Box::new(a), models: mixed });
-            None
-        }
-    }
-
     /// Requirements of the chosen project (empty: none or no project).
     pub fn requirements(&self) -> Requirements {
         match &self.project {
