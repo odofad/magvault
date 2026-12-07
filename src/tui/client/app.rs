@@ -13,7 +13,7 @@
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use crate::cardinfo::{Check, Requirements};
 use crate::client::client_ingest::{ClientArgs, Via};
-use crate::client::temps::{Known, Lock};
+use crate::client::temps::Known;
 use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
@@ -558,79 +558,6 @@ impl App {
         let mut v = self.snap.projects.clone();
         v.sort_by_key(|k| k.kind != ingest::Kind::Real);
         v
-    }
-
-    /// `e`: edit a local temp project (only while it has no mags).
-    pub(super) fn edit_project(&mut self, k: Option<Known>) {
-        let Some(k) = k else {
-            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
-            return;
-        };
-        if let Some(why) = k.lock.why() {
-            self.popup =
-                Some(Popup::Message(vec![format!("{} cannot be edited here:", k.label()), format!("  {why}")]));
-            return;
-        }
-        let notes = self.snap.temp_notes.get(&k.id).cloned().unwrap_or_default();
-        let req = self.snap.requirements.get(&k.id).copied().unwrap_or_default();
-        self.popup = Some(Popup::ProjectForm(ProjectForm {
-            edit: Some(k.id.clone()),
-            name: k.name,
-            req,
-            notes,
-            row: 0,
-            error: None,
-        }));
-    }
-
-    /// Delete key: delete a local temp project (asks first).
-    pub(super) fn delete_project(&mut self, k: Option<Known>) {
-        let Some(k) = k else {
-            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
-            return;
-        };
-        match k.lock.why() {
-            Some(why) => {
-                self.popup =
-                    Some(Popup::Message(vec![format!("{} cannot be deleted here:", k.label()), format!("  {why}")]))
-            }
-            None => self.popup = Some(Popup::DeleteTemp { id: k.id.clone(), label: k.label() }),
-        }
-    }
-
-    /// The temp project was saved (created or edited): choose it.
-    pub fn temp_saved(&mut self, r: Result<crate::client::temps::Temp, String>, edited: bool) {
-        match r {
-            Err(e) => {
-                self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")]))
-            }
-            Ok(t) => {
-                let k = Known { id: t.id.clone(), name: t.name.clone(), kind: ingest::Kind::Temp, lock: Lock::Free };
-                self.snap.projects.retain(|p| p.id != t.id);
-                self.snap.projects.push(k.clone());
-                self.snap.requirements.insert(t.id.clone(), t.req);
-                self.snap.temp_notes.insert(t.id.clone(), t.notes.clone());
-                let what = if edited { "edited" } else { "new temp" };
-                self.log(format!("{what:<15} {} · requires {}", k.label(), t.req.display()));
-                self.project = Some(k);
-            }
-        }
-    }
-
-    /// The local temp was deleted.
-    pub fn temp_deleted(&mut self, r: Result<crate::client::temps::Temp, String>) {
-        match r {
-            Err(e) => {
-                self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")]))
-            }
-            Ok(t) => {
-                self.snap.projects.retain(|p| p.id != t.id);
-                if self.project.as_ref().is_some_and(|p| p.id == t.id) {
-                    self.project = None;
-                }
-                self.log(format!("deleted         {} (T)", t.name));
-            }
-        }
     }
 
     /// "already dumped" text when the chosen card was dumped here, or its files match a mag.
