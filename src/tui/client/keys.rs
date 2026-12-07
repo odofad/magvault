@@ -282,125 +282,135 @@ impl App {
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
     pub(super) fn enter(&mut self) -> Option<Action> {
         match self.pane {
-            Pane::Detected => {
-                if self.card_sel >= self.snap.cards.len() {
-                    self.popup = Some(Popup::Input { kind: InputKind::ManualPath, text: String::new() });
-                    return None;
-                }
-                let c = self.snap.cards[self.card_sel].clone();
-                if let Some(p) = &c.problem {
-                    self.popup = Some(Popup::Message(vec![format!("That card cannot be ingested: {p}")]));
-                    return None;
-                }
-                self.choose_source(c.volume.mount)
-            }
+            Pane::Detected => self.enter_card(),
             Pane::Card => None,
-            Pane::Project => {
-                // The project dropdown: open real projects, temps (T), then "new temp project…".
-                let mut items: Vec<String> = self
-                    .projects()
-                    .iter()
-                    .map(|p| {
-                        let r = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
-                        let mut s = p.label();
-                        if !r.is_empty() {
-                            s.push_str(&format!("  · requires {}", r.display()));
-                        }
-                        match p.lock {
-                            Lock::Free => s.push_str("  · local (e edit, Del delete)"),
-                            Lock::Pending(_) => s.push_str("  · local, locked"),
-                            _ => {}
-                        }
-                        s
-                    })
-                    .collect();
-                items.push("+ new temp project…".into());
-                let sel = self.project_sel.min(items.len() - 1);
-                self.popup = Some(Popup::Picker { field: Field::Project, items, sel });
-                None
-            }
-            Pane::Details => {
-                let field = FIELDS[self.detail_sel];
-                let items: Vec<String> = match field {
-                    Field::Camera => self.snap.cameras.iter().map(|c| c.id.clone()).collect(),
-                    Field::Format => self.camera().map(|c| c.file_formats.clone()).unwrap_or_default(),
-                    Field::Gamma => self.camera().map(|c| c.gamma.clone()).unwrap_or_default(),
-                    Field::Gamut => self.camera().map(|c| c.gamut.clone()).unwrap_or_default(),
-                    Field::Project => Vec::new(),
-                    Field::ShootDate => {
-                        let text = if self.details.shoot_date.is_empty() {
-                            String::new()
-                        } else {
-                            self.snap.display.iso_date(&self.details.shoot_date)
-                        };
-                        self.popup = Some(Popup::Input { kind: InputKind::ShootDate, text });
-                        return None;
-                    }
-                    Field::Notes => {
-                        self.popup = Some(Popup::Input { kind: InputKind::Notes, text: self.details.notes.clone() });
-                        return None;
-                    }
-                    Field::Model => {
-                        let text = self.details.model.clone().unwrap_or_default();
-                        self.popup = Some(Popup::Input { kind: InputKind::Model, text });
-                        return None;
-                    }
-                };
-                if items.is_empty() {
-                    self.popup = Some(Popup::Message(vec![if field == Field::Camera {
-                        "No camera profiles. Missing profile? Admin only.".into()
-                    } else {
-                        "Pick the camera first.".into()
-                    }]));
-                    return None;
-                }
-                let current = match field {
-                    Field::Camera => self.details.camera.clone().unwrap_or_default(),
-                    Field::Format => self.details.format.clone(),
-                    Field::Gamma => self.details.gamma.clone(),
-                    _ => self.details.gamut.clone(),
-                };
-                let sel = items.iter().position(|i| *i == current).unwrap_or(0);
-                self.popup = Some(Popup::Picker { field, items, sel });
-                None
-            }
-            Pane::Targets => {
-                match self.targets().get(self.target_sel).cloned() {
-                    Some(TargetRow::Staging) => self.use_staging = !self.use_staging,
-                    Some(TargetRow::Server) => {
-                        if self.snap.server == ServerState::NotConfigured {
-                            self.popup = Some(Popup::Message(vec!["No server is configured in path.conf.".into()]));
-                        } else {
-                            self.use_server = !self.use_server;
-                        }
-                    }
-                    Some(TargetRow::Set(i)) => {
-                        let s = &self.snap.sets[i];
-                        if s.status != SetStatus::Valid {
-                            self.popup =
-                                Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
-                        } else if self.use_set.as_deref() == Some(&s.label) {
-                            self.use_set = None;
-                        } else {
-                            self.use_set = Some(s.label.clone());
-                        }
-                    }
-                    Some(TargetRow::Drive(_)) => {
-                        self.popup = Some(Popup::Message(vec![
-                            "Only a valid field set (master + slave) can be a target.".into(),
-                            "o opens Prepare for a drive that is not valid.".into(),
-                        ]))
-                    }
-                    None => {}
-                }
-                None
-            }
+            Pane::Project => self.open_project_picker(),
+            Pane::Details => self.enter_detail(),
+            Pane::Targets => self.toggle_target(),
         }
     }
 
+    /// Enter on a detected card: choose it as the source (or type a path on the last row).
+    fn enter_card(&mut self) -> Option<Action> {
+        if self.card_sel >= self.snap.cards.len() {
+            self.popup = Some(Popup::Input { kind: InputKind::ManualPath, text: String::new() });
+            return None;
+        }
+        let c = self.snap.cards[self.card_sel].clone();
+        if let Some(p) = &c.problem {
+            self.popup = Some(Popup::Message(vec![format!("That card cannot be ingested: {p}")]));
+            return None;
+        }
+        self.choose_source(c.volume.mount)
+    }
+
+    /// Enter on the project: the dropdown of open real projects, temps (T), then "new temp project…".
+    fn open_project_picker(&mut self) -> Option<Action> {
+        // The project dropdown: open real projects, temps (T), then "new temp project…".
+        let mut items: Vec<String> = self
+            .projects()
+            .iter()
+            .map(|p| {
+                let r = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
+                let mut s = p.label();
+                if !r.is_empty() {
+                    s.push_str(&format!("  · requires {}", r.display()));
+                }
+                match p.lock {
+                    Lock::Free => s.push_str("  · local (e edit, Del delete)"),
+                    Lock::Pending(_) => s.push_str("  · local, locked"),
+                    _ => {}
+                }
+                s
+            })
+            .collect();
+        items.push("+ new temp project…".into());
+        let sel = self.project_sel.min(items.len() - 1);
+        self.popup = Some(Popup::Picker { field: Field::Project, items, sel });
+        None
+    }
+
+    /// Enter on a detail: a picker of the camera profile's values, or the text to type.
+    fn enter_detail(&mut self) -> Option<Action> {
+        let field = FIELDS[self.detail_sel];
+        let items: Vec<String> = match field {
+            Field::Camera => self.snap.cameras.iter().map(|c| c.id.clone()).collect(),
+            Field::Format => self.camera().map(|c| c.file_formats.clone()).unwrap_or_default(),
+            Field::Gamma => self.camera().map(|c| c.gamma.clone()).unwrap_or_default(),
+            Field::Gamut => self.camera().map(|c| c.gamut.clone()).unwrap_or_default(),
+            Field::Project => Vec::new(),
+            Field::ShootDate => {
+                let text = if self.details.shoot_date.is_empty() {
+                    String::new()
+                } else {
+                    self.snap.display.iso_date(&self.details.shoot_date)
+                };
+                self.popup = Some(Popup::Input { kind: InputKind::ShootDate, text });
+                return None;
+            }
+            Field::Notes => {
+                self.popup = Some(Popup::Input { kind: InputKind::Notes, text: self.details.notes.clone() });
+                return None;
+            }
+            Field::Model => {
+                let text = self.details.model.clone().unwrap_or_default();
+                self.popup = Some(Popup::Input { kind: InputKind::Model, text });
+                return None;
+            }
+        };
+        if items.is_empty() {
+            self.popup = Some(Popup::Message(vec![if field == Field::Camera {
+                "No camera profiles. Missing profile? Admin only.".into()
+            } else {
+                "Pick the camera first.".into()
+            }]));
+            return None;
+        }
+        let current = match field {
+            Field::Camera => self.details.camera.clone().unwrap_or_default(),
+            Field::Format => self.details.format.clone(),
+            Field::Gamma => self.details.gamma.clone(),
+            _ => self.details.gamut.clone(),
+        };
+        let sel = items.iter().position(|i| *i == current).unwrap_or(0);
+        self.popup = Some(Popup::Picker { field, items, sel });
+        None
+    }
+
+    /// Enter on a target: switch it on or off (a set only when it is valid).
+    fn toggle_target(&mut self) -> Option<Action> {
+        match self.targets().get(self.target_sel).cloned() {
+            Some(TargetRow::Staging) => self.use_staging = !self.use_staging,
+            Some(TargetRow::Server) => {
+                if self.snap.server == ServerState::NotConfigured {
+                    self.popup = Some(Popup::Message(vec!["No server is configured in path.conf.".into()]));
+                } else {
+                    self.use_server = !self.use_server;
+                }
+            }
+            Some(TargetRow::Set(i)) => {
+                let s = &self.snap.sets[i];
+                if s.status != SetStatus::Valid {
+                    self.popup =
+                        Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
+                } else if self.use_set.as_deref() == Some(&s.label) {
+                    self.use_set = None;
+                } else {
+                    self.use_set = Some(s.label.clone());
+                }
+            }
+            Some(TargetRow::Drive(_)) => {
+                self.popup = Some(Popup::Message(vec![
+                    "Only a valid field set (master + slave) can be a target.".into(),
+                    "o opens Prepare for a drive that is not valid.".into(),
+                ]))
+            }
+            None => {}
+        }
+        None
+    }
     pub(super) fn choose_source(&mut self, path: PathBuf) -> Option<Action> {
         self.source = Some(path.clone());
         self.preview = None;
