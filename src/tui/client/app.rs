@@ -22,15 +22,7 @@ use crate::profiles::CameraProfile;
 use crate::util::human;
 use std::path::PathBuf;
 
-/// The sudo password on its way from the prompt to `sudo -S`; never printed.
-#[derive(Clone)]
-pub struct Secret(pub String);
-
-impl std::fmt::Debug for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Secret(***)")
-    }
-}
+pub use crate::fieldset::Secret;
 
 /// A step that needs sudo, waiting for the password prompt.
 #[derive(Debug, Clone)]

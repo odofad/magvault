@@ -5,7 +5,7 @@
 
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
-use crate::fieldset::{self, BackupFile, Disk, FieldSet, Role, SetStatus};
+use crate::fieldset::{self, BackupFile, Disk, FieldSet, Role, SetStatus, Sudo};
 use crate::ingest::is_mag_folder;
 use crate::log::Log;
 use crate::time;
@@ -149,7 +149,7 @@ fn sudo_checked<T>(log: &Log, what: &str, r: Result<T>) -> Result<T> {
 }
 
 /// Master: format the whole drive; its size becomes the set size.
-pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) -> Result<PathBuf> {
+pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool, sudo: Sudo) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     if !fieldset::valid_label(label) {
         crate::bail!("set label {label:?}: use A-Z, 0-9 and '-', at most 12 characters (e.g. FIELD-A)");
@@ -170,7 +170,7 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
     let mount = sudo_checked(
         &log,
         &format!("Prepare of {}", disk.path),
-        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()]),
+        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()], sudo),
     )?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
     let b = BackupFile {
@@ -197,7 +197,7 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool) ->
 }
 
 /// Slave: same size or larger than the master; a larger slave is limited to the set size.
-pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: bool) -> Result<PathBuf> {
+pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: bool, sudo: Sudo) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     let Some(mroot) = &master.master else {
         crate::bail!("a slave cannot be prepared before its master exists (mount the master)")
@@ -233,7 +233,7 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
     let mount = sudo_checked(
         &log,
         &format!("Prepare of {}", disk.path),
-        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()]),
+        fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()], sudo),
     )?;
     let root = PathBuf::from(mount.lines().last().unwrap_or(""));
     let mb = BackupFile::load(mroot)?.ok_or_else(|| Error::new("the master lost its magvault-backup.txt".into()))?;
@@ -267,7 +267,7 @@ pub fn waiting_master(scan_roots: &[PathBuf], label: Option<&str>) -> Result<Fie
 }
 
 pub fn prepare_master_cmd(cc: &ClientConfig, device: &str, label: &str, yes: bool) -> Result<()> {
-    prepare_master(cc, &disk_by_path(device)?, label, yes).map(|_| ())
+    prepare_master(cc, &disk_by_path(device)?, label, yes, Sudo::Prompt).map(|_| ())
 }
 
 pub fn prepare_slave_cmd(
@@ -278,7 +278,7 @@ pub fn prepare_slave_cmd(
     scan_roots: &[PathBuf],
 ) -> Result<()> {
     let master = waiting_master(scan_roots, set)?;
-    prepare_slave(cc, &disk_by_path(device)?, &master, yes).map(|_| ())
+    prepare_slave(cc, &disk_by_path(device)?, &master, yes, Sudo::Prompt).map(|_| ())
 }
 
 /// The whole popup: warning, pick master, confirm, sudo; then pick slave (smaller refused),
@@ -297,7 +297,7 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
         return Ok(());
     };
     let label = if label.is_empty() { "FIELD-A".to_string() } else { label.to_uppercase() };
-    prepare_master(cc, &master_disk, &label, false)?;
+    prepare_master(cc, &master_disk, &label, false, Sudo::Prompt)?;
     loop {
         crate::say!();
         crate::say!("Prepare a field backup set · step 2 of 2 · slave");
@@ -307,7 +307,7 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
             return Ok(());
         };
         let master = waiting_master(scan_roots, Some(&label))?;
-        match prepare_slave(cc, &slave_disk, &master, false) {
+        match prepare_slave(cc, &slave_disk, &master, false, Sudo::Prompt) {
             Ok(_) => return Ok(()),
             // The slave is smaller than the set: pick another drive (any other refusal, such
             // as sudo's, ends the step).
@@ -331,7 +331,7 @@ fn unlisted(root: &Path, set: &FieldSet) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf]) -> Result<()> {
+pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf], sudo: Sudo) -> Result<()> {
     let log = Log::new(&cc.logs);
     let set = fieldset::choose_set(fieldset::sets(&fieldset::drives(scan_roots)), label)?;
     let what = format!("Clean of {}", set.label);
@@ -361,7 +361,7 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     let out = sudo_checked(
         &log,
         &what,
-        fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()]),
+        fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()], sudo),
     )?;
     fieldset::save_list(&set, &[])?;
     // An empty incoming/ folder left by earlier ingests goes too (Wave 1 retest).
@@ -442,14 +442,17 @@ mod tests {
         let dir = testkit::scratch("usb-master");
         let cc = ClientConfig::for_tests(&dir);
         for bad in ["field-a", "FIELD-A-TOO-LONG", "A/B", ""] {
-            assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, None), bad, true).is_err(), "{bad:?}");
+            assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, None), bad, true, Sudo::Prompt).is_err(), "{bad:?}");
         }
         let pending = backup(Role::Master, "FIELD-A", &[(F1, MagState::Pending)]);
-        assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, Some(pending)), "FIELD-B", true).is_err());
+        assert!(prepare_master(&cc, &disk("/dev/sdz", 8 * GIB, Some(pending)), "FIELD-B", true, Sudo::Prompt).is_err());
         let w = warnings(&cc.logs);
         assert_eq!(w.len(), 1, "the pending-mags refusal is logged (Wave 2 item E): {w:?}");
         assert!(w[0].contains("  fieldset  Prepare of /dev/sdz refused: "), "{}", w[0]);
-        assert!(prepare_master(&cc, &disk("/dev/sdz", 1 << 20, None), "FIELD-B", true).is_err(), "a drive too small");
+        assert!(
+            prepare_master(&cc, &disk("/dev/sdz", 1 << 20, None), "FIELD-B", true, Sudo::Prompt).is_err(),
+            "a drive too small"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -476,13 +479,16 @@ mod tests {
             },
         ];
         for m in &refused {
-            assert!(prepare_slave(&cc, &slave_disk(), m, true).is_err(), "{m:?}");
+            assert!(prepare_slave(&cc, &slave_disk(), m, true, Sudo::Prompt).is_err(), "{m:?}");
         }
         let the_master = Disk { mounts: vec![dir.join("FIELD-A_M")], ..slave_disk() };
-        assert!(prepare_slave(&cc, &the_master, &master, true).is_err(), "the master's own drive");
-        assert!(prepare_slave(&cc, &disk("/dev/sdy", 4 * GIB, None), &master, true).is_err(), "smaller than the set");
+        assert!(prepare_slave(&cc, &the_master, &master, true, Sudo::Prompt).is_err(), "the master's own drive");
+        assert!(
+            prepare_slave(&cc, &disk("/dev/sdy", 4 * GIB, None), &master, true, Sudo::Prompt).is_err(),
+            "smaller than the set"
+        );
         let pending = backup(Role::Master, "OTHER", &[(F2, MagState::Pending)]);
-        assert!(prepare_slave(&cc, &disk("/dev/sdy", 16 * GIB, Some(pending)), &master, true).is_err());
+        assert!(prepare_slave(&cc, &disk("/dev/sdy", 16 * GIB, Some(pending)), &master, true, Sudo::Prompt).is_err());
         assert_eq!(warnings(&cc.logs).len(), 1, "only the pending-mags refusal is a logged Prepare refusal");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -522,17 +528,17 @@ mod tests {
         let cc = ClientConfig::for_tests(&dir);
         let roots = [dir.join("media")];
         let (m, _) = mounted_set(&dir, "UNIT-A", &[(F1, MagState::Pending)]);
-        assert!(clean(&cc, Some("UNIT-A"), true, &roots).is_err(), "a pending mag");
+        assert!(clean(&cc, Some("UNIT-A"), true, &roots, Sudo::Prompt).is_err(), "a pending mag");
         assert!(m.join(F1).is_dir());
         let (m, s) = mounted_set(&dir, "UNIT-B", &[(F1, MagState::Synced)]);
         std::fs::create_dir_all(s.join(F2)).unwrap();
-        assert!(clean(&cc, Some("UNIT-B"), true, &roots).is_err(), "a mag folder the list does not hold");
+        assert!(clean(&cc, Some("UNIT-B"), true, &roots, Sudo::Prompt).is_err(), "a mag folder the list does not hold");
         assert!(m.join(F1).is_dir() && s.join(F2).is_dir(), "nothing deleted");
         let w = warnings(&cc.logs);
         assert_eq!(w.len(), 2, "{w:?}");
         assert!(w[0].contains("  fieldset  Clean of UNIT-A refused: ") && w[1].contains("Clean of UNIT-B refused: "));
         mounted_set(&dir, "UNIT-C", &[]);
-        assert!(clean(&cc, Some("UNIT-C"), true, &roots).is_err(), "nothing to clean");
+        assert!(clean(&cc, Some("UNIT-C"), true, &roots, Sudo::Prompt).is_err(), "nothing to clean");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

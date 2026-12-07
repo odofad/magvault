@@ -19,7 +19,7 @@ prints_in_core 3
 commands_outside_cmd 0
 unsafe_outside_sys_db 0
 extern_c_outside_sys_db 0
-global_statics 11
+global_statics 10
 dated_comments 14
 modules_without_doc 1
 modules_without_unit_tests 1

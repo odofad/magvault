@@ -10,12 +10,24 @@ pub fn is_root() -> bool {
     crate::sys::is_root()
 }
 
-/// The sudo password the TUI asked for, handed to `sudo -S` for the next helper call and
-/// then forgotten. Never logged, never written anywhere.
-static SUDO_PASSWORD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// The sudo password on its way from the TUI's prompt to `sudo -S`; never printed.
+#[derive(Clone)]
+pub struct Secret(pub String);
 
-pub fn set_sudo_password(pw: Option<String>) {
-    *crate::util::lock(&SUDO_PASSWORD) = pw;
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(***)")
+    }
+}
+
+/// How a helper call gets root when Magvault is not root (as root it runs directly).
+#[derive(Debug)]
+pub enum Sudo {
+    /// The command line: sudo asks on the terminal, the helper's messages show there.
+    Prompt,
+    /// The TUI: the password it asked for (none when it runs as root) goes to `sudo -S`
+    /// for this one call and is then dropped; the helper's messages come back as lines.
+    Given(Option<Secret>),
 }
 
 /// How the helper is started: directly (already root), or through `sudo -k` (the password
@@ -73,7 +85,7 @@ fn sudo_refused(stderr: &str) -> bool {
 /// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
 /// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
 /// Returns the helper's stdout.
-pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
+pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
     crate::log::dbg(
         "helper",
@@ -81,8 +93,11 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     );
     // TUI: no terminal to prompt on. sudo reads the password from stdin (-S, no prompt
     // text) and the helper's messages come back as lines.
-    let tui = crate::out::active();
-    let password = if tui && !is_root() { crate::util::lock(&SUDO_PASSWORD).take() } else { None };
+    let tui = matches!(sudo, Sudo::Given(_));
+    let password = match sudo {
+        Sudo::Given(pw) if !is_root() => pw.map(|s| s.0),
+        _ => None,
+    };
     if tui && !is_root() && password.is_none() {
         crate::bail!("sudo needs the password; nothing was written");
     }
@@ -155,5 +170,16 @@ mod tests {
         let e = helper_failure("magvault-helper: drive holds mags pending server sync\n", h, "usb-clean");
         assert_eq!(e.kind(), crate::error::ErrorKind::Other);
         assert!(e.msg().starts_with("/usr/lib/magvault/magvault-helper usb-clean did not run"), "{}", e.msg());
+    }
+
+    #[test]
+    fn the_tuis_password_is_never_shown_and_without_it_nothing_runs() {
+        let sudo = Sudo::Given(Some(Secret("hunter2".into())));
+        assert_eq!(format!("{sudo:?}"), "Given(Some(Secret(***)))");
+        if is_root() {
+            return; // as root the helper runs without sudo
+        }
+        let e = run_helper(Path::new("/magvault-no-such-helper"), &["usb-clean"], Sudo::Given(None)).unwrap_err();
+        assert_eq!(e.msg(), "sudo needs the password; nothing was written");
     }
 }

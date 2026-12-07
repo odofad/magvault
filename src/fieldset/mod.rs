@@ -21,7 +21,7 @@ mod set;
 pub mod usb;
 
 pub use disks::{candidate_disks, candidates, classify_disks, set_member_label, Candidate, Disk, ALLOW_LOOP};
-pub use helper_call::{is_root, run_helper, set_sudo_password};
+pub use helper_call::{is_root, run_helper, Secret, Sudo};
 pub use set::{
     add_pending, choose_set, clean_allowed, drives, mark_synced, master_blocks, prepare_allowed, prepare_allowed_set,
     save_list, sets, slave_plan, valid_label, BackupFile, Drive, FieldSet, MagEntry, MagState, Role, SetStatus, BLOCK,

@@ -5,7 +5,7 @@
 use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::client_ingest::ClientArgs;
-use crate::fieldset::Disk;
+use crate::fieldset::{Disk, Sudo};
 use std::ops::ControlFlow;
 
 enum Bg {
@@ -36,16 +36,14 @@ fn spawn_probe(tx: &Sender<Bg>, path: PathBuf, cameras: Vec<crate::profiles::Cam
 
 /// Run a step on a worker thread. Its output reaches the TUI through the `out` sink
 /// (set for the whole TUI session), so nothing is printed to the terminal.
-fn spawn_job<F>(tx: &Sender<Bg>, password: Option<Secret>, prepared: Option<String>, f: F)
+fn spawn_job<F>(tx: &Sender<Bg>, prepared: Option<String>, f: F)
 where
     F: FnOnce() -> Result<String> + Send + 'static,
 {
     let tx = tx.clone();
     std::thread::spawn(move || {
         interrupt::reset();
-        fieldset::set_sudo_password(password.map(|s| s.0));
         let r = f().map_err(crate::error::Error::into_msg);
-        fieldset::set_sudo_password(None);
         let ok = r.is_ok();
         interrupt::reset();
         // The TUI has quit: nobody is waiting for this result.
@@ -213,7 +211,7 @@ impl Session<'_> {
         app.start_pull(&format!("Pull {label}"));
         let cc2 = self.cc.clone();
         let pane = crate::tui::ui::JobPane::new(self.otx.clone());
-        spawn_job(&self.tx, None, None, move || {
+        spawn_job(&self.tx, None, move || {
             let report = client_ingest::run(&cc2, *args, &pane)?;
             for line in report.lines() {
                 pane.result(&line);
@@ -225,7 +223,7 @@ impl Session<'_> {
     fn sync(&self, app: &mut App) {
         app.start_job("Sync pending mags");
         let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
-        spawn_job(&self.tx, None, None, move || {
+        spawn_job(&self.tx, None, move || {
             let r = sync::run(&cc2, &roots, None)?;
             let mut s = format!("{} synced, {} failed", r.synced, r.failed);
             if !r.waiting.is_empty() {
@@ -243,8 +241,8 @@ impl Session<'_> {
         app.start_job(&format!("Prepare master of {label}"));
         let cc2 = self.cc.clone();
         let l2 = label.clone();
-        spawn_job(&self.tx, password, Some(label), move || {
-            usb::prepare_master(&cc2, &disk, &l2, true)?;
+        spawn_job(&self.tx, Some(label), move || {
+            usb::prepare_master(&cc2, &disk, &l2, true, Sudo::Given(password))?;
             Ok(format!("master of {l2} ready"))
         });
     }
@@ -253,9 +251,9 @@ impl Session<'_> {
         app.popup = None;
         app.start_job(&format!("Prepare slave of {label}"));
         let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
-        spawn_job(&self.tx, password, None, move || {
+        spawn_job(&self.tx, None, move || {
             let master = usb::waiting_master(&roots, Some(&label))?;
-            usb::prepare_slave(&cc2, &disk, &master, true)?;
+            usb::prepare_slave(&cc2, &disk, &master, true, Sudo::Given(password))?;
             Ok(format!("slave of {label} ready; set complete"))
         });
     }
@@ -264,8 +262,8 @@ impl Session<'_> {
         app.popup = None;
         app.start_job(&format!("Clean {label}"));
         let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
-        spawn_job(&self.tx, password, None, move || {
-            usb::clean(&cc2, Some(&label), true, &roots)?;
+        spawn_job(&self.tx, None, move || {
+            usb::clean(&cc2, Some(&label), true, &roots, Sudo::Given(password))?;
             Ok(format!("{label} cleaned; set still valid and empty"))
         });
     }
@@ -286,10 +284,10 @@ mod tests {
     #[test]
     fn a_step_hands_back_its_result_and_the_prepared_label_only_when_it_succeeded() {
         let (tx, rx) = channel();
-        spawn_job(&tx, None, Some("FIELD-A".into()), || Ok("master of FIELD-A ready".into()));
+        spawn_job(&tx, Some("FIELD-A".into()), || Ok("master of FIELD-A ready".into()));
         let Ok(Bg::Done(r, prepared)) = rx.recv() else { panic!("a step's end") };
         assert_eq!((r.as_deref(), prepared.as_deref()), (Ok("master of FIELD-A ready"), Some("FIELD-A")));
-        spawn_job(&tx, None, Some("FIELD-A".into()), || Err(crate::error::Error::new("refused".to_string())));
+        spawn_job(&tx, Some("FIELD-A".into()), || Err(crate::error::Error::new("refused".to_string())));
         let Ok(Bg::Done(r, prepared)) = rx.recv() else { panic!("a step's end") };
         assert_eq!((r, prepared), (Err("refused".to_string()), None), "a failed master is not prepared");
     }

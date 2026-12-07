@@ -35,7 +35,7 @@ pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
         "clean" => {
             let set = cli.take("--set");
             cli.reject_unknown(&["--yes", "-y"])?;
-            usb::clean(cc, set.as_deref(), yes, &roots)?;
+            usb::clean(cc, set.as_deref(), yes, &roots, crate::fieldset::Sudo::Prompt)?;
         }
         other => bail!("unknown usb command {other:?} (status, prepare, prepare-master, prepare-slave, clean)"),
     }
