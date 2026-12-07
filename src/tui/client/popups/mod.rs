@@ -3,6 +3,7 @@
 
 mod confirm;
 mod jobcard;
+mod password;
 mod project;
 
 use super::app::*;
@@ -224,23 +225,7 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
             l.push(Line::styled("  any key closes", dim()));
             ("Magvault".into(), l, 84)
         }
-        Popup::Password { op, text } => {
-            let what = match op {
-                SudoOp::PrepareMaster { label, .. } => format!("Prepare the master of {label}"),
-                SudoOp::PrepareSlave { label, .. } => format!("Prepare the slave of {label}"),
-                SudoOp::Clean { label } => format!("Clean {label}"),
-            };
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  {what} needs your sudo password.")),
-                Line::raw(""),
-                Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
-                Line::raw(""),
-                Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is written)", dim()),
-                Line::styled("  The password goes to sudo only; it is never logged.", dim()),
-            ];
-            ("sudo".into(), l, 70)
-        }
+        Popup::Password { op, text } => password::panel(op, text),
         Popup::Input { kind, text } => {
             let what = match kind {
                 InputKind::ManualPath => "Card path (a mounted card or a folder)",

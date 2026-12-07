@@ -18,7 +18,6 @@ use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
 use crate::util::human;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
 /// The sudo password on its way from the prompt to `sudo -S`; never printed.
@@ -40,14 +39,14 @@ pub enum SudoOp {
 }
 
 impl SudoOp {
-    fn what(&self) -> String {
+    pub(in crate::tui::client) fn what(&self) -> String {
         match self {
             SudoOp::PrepareMaster { label, .. } => format!("Prepare master of {label}"),
             SudoOp::PrepareSlave { label, .. } => format!("Prepare slave of {label}"),
             SudoOp::Clean { label } => format!("Clean {label}"),
         }
     }
-    fn into_action(self, password: Option<Secret>) -> Action {
+    pub(in crate::tui::client) fn into_action(self, password: Option<Secret>) -> Action {
         match self {
             SudoOp::PrepareMaster { disk, label } => Action::PrepareMaster { disk, label, password },
             SudoOp::PrepareSlave { disk, label } => Action::PrepareSlave { disk, label, password },
@@ -671,47 +670,6 @@ impl App {
             no_sync: !self.use_server,
             scan_roots: self.scan_roots.clone(),
         })
-    }
-
-    // ---- keys --------------------------------------------------------------------------
-
-    pub(super) fn password_key(&mut self, k: KeyEvent, ctrl_c: bool) -> Option<Action> {
-        let Some(Popup::Password { op, mut text }) = self.popup.take() else { return None };
-        match k.code {
-            _ if ctrl_c => {}
-            KeyCode::Esc => {}
-            KeyCode::Enter => {
-                return Some(op.into_action(Some(Secret(text))));
-            }
-            KeyCode::Backspace => {
-                text.pop();
-                self.popup = Some(Popup::Password { op, text });
-                return None;
-            }
-            KeyCode::Char(c) if !c.is_control() => {
-                text.push(c);
-                self.popup = Some(Popup::Password { op, text });
-                return None;
-            }
-            _ => {
-                self.popup = Some(Popup::Password { op, text });
-                return None;
-            }
-        }
-        // Esc / Ctrl-C: cancelled before anything was written.
-        let what = op.what();
-        self.log(format!("sudo cancelled  {what}; nothing written"));
-        Some(Action::SudoCancelled(what))
-    }
-
-    /// A Prepare / Clean step confirmed: ask for the sudo password first (not as root).
-    pub(in crate::tui::client) fn sudo_step(&mut self, op: SudoOp) -> Option<Action> {
-        if self.needs_sudo {
-            self.popup = Some(Popup::Password { op, text: String::new() });
-            None
-        } else {
-            Some(op.into_action(None))
-        }
     }
 
     /// Mags waiting for the server (staging + field sets).
