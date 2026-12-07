@@ -51,15 +51,13 @@ static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 type Forward = fn(Level, &str, &str);
 static FORWARD: Mutex<Option<Forward>> = Mutex::new(None);
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn configure(dir: &Path, debug: bool) {
-    *DIR.lock().unwrap() = Some(dir.to_path_buf());
+    *crate::util::lock(&DIR) = Some(dir.to_path_buf());
     DEBUG.store(debug, Ordering::SeqCst);
 }
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn set_forward(f: Option<Forward>) {
-    *FORWARD.lock().unwrap() = f;
+    *crate::util::lock(&FORWARD) = f;
 }
 
 pub fn debug_enabled() -> bool {
@@ -67,12 +65,11 @@ pub fn debug_enabled() -> bool {
 }
 
 /// A DEBUG line in the configured log folder (no-op when debug is off or no folder is set).
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn dbg(module: &str, msg: &str) {
     if !debug_enabled() {
         return;
     }
-    let dir = DIR.lock().unwrap().clone();
+    let dir = crate::util::lock(&DIR).clone();
     if let Some(d) = dir {
         Log::new(&d).write(Level::Debug, module, msg, &[]);
     }
@@ -87,7 +84,6 @@ impl Log {
         Log { dir: dir.to_path_buf() }
     }
 
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub fn write(&self, level: Level, module: &str, message: &str, context: &[String]) {
         let now = time::now_secs();
         let one_line = |s: &str| crate::util::esc(s);
@@ -107,7 +103,7 @@ impl Log {
         }
         // Client: DEBUG lines are also queued for the server log (operational problems are
         // queued explicitly, see client::issue).
-        let fwd = *FORWARD.lock().unwrap();
+        let fwd = *crate::util::lock(&FORWARD);
         if let (Some(f), Level::Debug) = (fwd, level) {
             f(level, module, message);
         }

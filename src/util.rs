@@ -136,6 +136,12 @@ macro_rules! text_enum {
     };
 }
 
+/// Lock a mutex. A poisoned lock means a thread panicked while holding it: the program is
+/// already failing, so this panics too and says why (as `unwrap` did, with a reason).
+pub fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().expect("a thread panicked while holding this lock")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +179,24 @@ mod tests {
         assert!(!empty.exists());
         assert!(used.join("20261201_x").is_dir(), "a folder with content stays");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_lock_gives_its_value_and_a_poisoned_lock_says_why_it_stops() {
+        let m = std::sync::Arc::new(std::sync::Mutex::new(1));
+        *lock(&m) += 1;
+        assert_eq!(*lock(&m), 2);
+        let m2 = m.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = lock(&m2);
+            panic!("a worker fails while holding the lock");
+        })
+        .join();
+        let r = std::panic::catch_unwind(|| *lock(&m));
+        let msg = r.unwrap_err();
+        assert_eq!(
+            msg.downcast_ref::<String>().map(String::as_str),
+            Some("a thread panicked while holding this lock: PoisonError { .. }")
+        );
     }
 }

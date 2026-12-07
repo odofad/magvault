@@ -14,9 +14,8 @@ pub fn is_root() -> bool {
 /// then forgotten. Never logged, never written anywhere.
 static SUDO_PASSWORD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn set_sudo_password(pw: Option<String>) {
-    *SUDO_PASSWORD.lock().unwrap() = pw;
+    *crate::util::lock(&SUDO_PASSWORD) = pw;
 }
 
 /// How the helper is started: directly (already root), or through `sudo -k` (the password
@@ -74,7 +73,6 @@ fn sudo_refused(stderr: &str) -> bool {
 /// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
 /// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
 /// Returns the helper's stdout.
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
     crate::log::dbg(
@@ -84,7 +82,7 @@ pub fn run_helper(helper: &Path, args: &[&str]) -> Result<String> {
     // TUI: no terminal to prompt on. sudo reads the password from stdin (-S, no prompt
     // text) and the helper's messages come back as lines.
     let tui = crate::out::active();
-    let password = if tui && !is_root() { SUDO_PASSWORD.lock().unwrap().take() } else { None };
+    let password = if tui && !is_root() { crate::util::lock(&SUDO_PASSWORD).take() } else { None };
     if tui && !is_root() && password.is_none() {
         crate::bail!("sudo needs the password; nothing was written");
     }

@@ -71,7 +71,6 @@ struct Heartbeat {
 impl Heartbeat {
     /// One heartbeat file per results folder: the clients' (gate) and the producer's (the
     /// Project manager), so neither needs to read the other's folder.
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn start(results: &[&Path]) -> Heartbeat {
         let stop = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new("idle".to_string()));
@@ -79,7 +78,7 @@ impl Heartbeat {
         let (s2, st2, p2) = (stop.clone(), state.clone(), paths.clone());
         let thread = std::thread::spawn(move || {
             while !s2.load(Ordering::SeqCst) {
-                let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), st2.lock().unwrap());
+                let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), crate::util::lock(&st2));
                 for p in &p2 {
                     // The heartbeat is rewritten every 2 s; one missed beat is within its 10 s margin.
                     let _ = write_readable(p, &line);
@@ -94,9 +93,8 @@ impl Heartbeat {
         });
         Heartbeat { stop, state, thread: Some(thread), paths }
     }
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn set(&self, s: &str) {
-        *self.state.lock().unwrap() = s.to_string();
+        *crate::util::lock(&self.state) = s.to_string();
     }
 }
 
