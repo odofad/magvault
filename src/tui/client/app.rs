@@ -677,81 +677,6 @@ impl App {
         self.snap.staging_pending.len() + self.snap.sets.iter().map(|s| s.pending().len()).sum::<usize>()
     }
 
-    pub(super) fn open_prepare(&mut self) -> Option<Action> {
-        // On a set row: a set waiting for its slave continues at step 2; a set with pending
-        // mags or a complete set is not prepared again.
-        if self.pane == Pane::Targets {
-            if let Some(TargetRow::Set(i)) = self.targets().get(self.target_sel).cloned() {
-                let s = self.snap.sets[i].clone();
-                if let Err(e) = fieldset::prepare_allowed_set(&s) {
-                    let line = crate::fieldset::usb::refusal(&format!("Prepare of {}", s.label), e.msg());
-                    self.popup = Some(Popup::Message(vec![e.into_msg()]));
-                    return Some(Action::Refused(line));
-                }
-                match (&s.master, &s.slave) {
-                    (Some(m), None) => {
-                        self.popup = Some(Popup::Prepare(PrepareState {
-                            step: PrepStep::Slave {
-                                label: s.label.clone(),
-                                set_size: s.set_size,
-                                master_mount: m.clone(),
-                            },
-                            sel: 0,
-                            label: s.label.clone(),
-                            confirm: false,
-                            note: None,
-                        }));
-                    }
-                    _ => {
-                        self.popup = Some(Popup::Message(vec![format!(
-                            "{} is already a set. Prepare is only for a new set (Clean empties a synced set).",
-                            s.label
-                        )]))
-                    }
-                }
-                return None;
-            }
-        }
-        let mut st =
-            PrepareState { step: PrepStep::Master, sel: 0, label: "FIELD-A".into(), confirm: false, note: None };
-        // Preselect the drive under the cursor in Targets.
-        if let Some(TargetRow::Drive(i)) = self.targets().get(self.target_sel).cloned() {
-            let rows = prepare_rows(&self.snap, &st.step);
-            if let Some(pos) = rows.iter().position(|r| *r == i) {
-                st.sel = pos;
-            }
-        }
-        self.popup = Some(Popup::Prepare(st));
-        self.update_prepare_note();
-        None
-    }
-
-    /// Drives offered in the Prepare popup (indices into `snap.drives`).
-    pub fn prepare_rows(&self) -> Vec<usize> {
-        match &self.popup {
-            Some(Popup::Prepare(p)) => prepare_rows(&self.snap, &p.step),
-            _ => Vec::new(),
-        }
-    }
-
-    pub(in crate::tui::client) fn update_prepare_note(&mut self) {
-        let rows = self.prepare_rows();
-        let snap = self.snap.clone();
-        let Some(Popup::Prepare(p)) = &mut self.popup else { return };
-        p.note = rows.get(p.sel).and_then(|&i| match &snap.drives[i] {
-            DriveRow::Folder(_) => Some("a folder, not a drive: Prepare needs a real USB disk".into()),
-            DriveRow::Disk(c) => match (&c.disk, &p.step) {
-                (Err(why), _) => Some(why.clone()),
-                (Ok(_), PrepStep::Master) => None,
-                (Ok(d), PrepStep::Slave { set_size, .. }) => match fieldset::slave_plan(*set_size, d.size) {
-                    Err(e) => Some(format!("Refused: {}", e.msg())),
-                    Ok((_, 0)) => None,
-                    Ok(_) => Some(format!("Will use {} to match master. Rest unused.", human(*set_size))),
-                },
-            },
-        });
-    }
-
     pub(in crate::tui::client) fn input_done(&mut self, kind: InputKind, text: String) -> Option<Action> {
         match kind {
             InputKind::ManualPath => {
@@ -805,27 +730,6 @@ impl App {
             }
         }
         None
-    }
-
-    /// After a successful master prepare the popup moves on to the slave step.
-    pub fn master_prepared(&mut self, label: &str) {
-        let set = self.snap.sets.iter().find(|s| s.label == label && s.slave.is_none()).cloned();
-        match set.and_then(|s| s.master.clone().map(|m| (s, m))) {
-            Some((s, m)) => {
-                self.popup = Some(Popup::Prepare(PrepareState {
-                    step: PrepStep::Slave { label: s.label.clone(), set_size: s.set_size, master_mount: m },
-                    sel: 0,
-                    label: s.label.clone(),
-                    confirm: false,
-                    note: None,
-                }));
-                self.update_prepare_note();
-            }
-            None => {
-                self.popup =
-                    Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")]))
-            }
-        }
     }
 }
 
