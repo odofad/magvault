@@ -14,7 +14,7 @@ hand_written_transactions 0
 ignored_results 0
 ignored_db_writes 0
 unwrap_calls 33
-errors_matched_by_text 3
+errors_matched_by_text 2
 prints_in_core 18
 commands_outside_cmd 14
 unsafe_outside_sys_db 1

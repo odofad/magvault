@@ -2,7 +2,7 @@
 //! mounted drives grouped into sets, their mag lists, and the rules for Prepare and Clean.
 
 use crate::discover;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::textfile::atomic_write;
 use crate::time;
 use crate::util::{self, esc, human};
@@ -350,11 +350,14 @@ pub fn master_blocks(drive_bytes: u64) -> Result<u64> {
 /// Returns (blocks to format, bytes left unused).
 pub fn slave_plan(set_size: u64, slave_bytes: u64) -> Result<(u64, u64)> {
     if slave_bytes < set_size {
-        crate::bail!(
-            "the slave ({}) is smaller than the master ({}). A smaller slave is refused: start a new set with the smaller drive as master",
-            human(slave_bytes),
-            human(set_size)
-        );
+        return Err(Error::with(
+            ErrorKind::Refused,
+            format!(
+                "the slave ({}) is smaller than the master ({}). A smaller slave is refused: start a new set with the smaller drive as master",
+                human(slave_bytes),
+                human(set_size)
+            ),
+        ));
     }
     Ok((set_size / BLOCK, slave_bytes - set_size))
 }
@@ -442,6 +445,7 @@ mod tests {
         let set = master_blocks(64 * 1024 * 1024).unwrap() * BLOCK;
         assert_eq!(set, 64 * 1024 * 1024);
         let err = slave_plan(set, 48 * 1024 * 1024).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Refused);
         assert!(err.msg().contains("smaller slave is refused"), "{}", err.msg());
         assert_eq!(slave_plan(set, set).unwrap(), (set / BLOCK, 0));
         assert_eq!(slave_plan(set, 96 * 1024 * 1024).unwrap(), (set / BLOCK, 32 * 1024 * 1024));

@@ -309,7 +309,11 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
         let master = waiting_master(scan_roots, Some(&label))?;
         match prepare_slave(cc, &slave_disk, &master, false) {
             Ok(_) => return Ok(()),
-            Err(e) if e.msg().contains("smaller slave is refused") => crate::say!("  REFUSED: {}", e.msg()),
+            // The slave is smaller than the set: pick another drive (any other refusal, such
+            // as sudo's, ends the step).
+            Err(e) if e.kind() == ErrorKind::Refused && slave_disk.size < master.set_size => {
+                crate::say!("  REFUSED: {}", e.msg())
+            }
             Err(e) => return Err(e),
         }
     }
