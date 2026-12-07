@@ -72,7 +72,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             {
                 bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
             }
-            tui::run(&cc, roots)?;
+            tui::client::run(&cc, roots)?;
             Ok(ExitCode::SUCCESS)
         }
         "projects" => {

@@ -8,10 +8,10 @@ use super::app::{
     set_state, App, Field, InputKind, Job, Pane, Popup, PrepStep, Screen, Stub, SudoOp, TargetRow, FIELDS, MENU,
 };
 use super::data::{DriveRow, LogEntry, ServerState};
-use super::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
+use crate::tui::widgets::{centered, dim, good, pane, popup_frame, sel, warn};
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};

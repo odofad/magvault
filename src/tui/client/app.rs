@@ -1,5 +1,5 @@
 //! TUI state and keys. Pure: no terminal, no files. Keys change the state and may return an
-//! `Action`; the runtime (`tui::run`) performs actions with the same functions as the CLI
+//! `Action`; the runtime (`tui::client::run`) performs actions with the same functions as the CLI
 //! (`client_ingest::run`, `usb::prepare_master`, `usb::prepare_slave`, `usb::clean`).
 //!
 //! Keys follow PLAN.md "Shared key convention": Esc back to the dashboard (or closes a
