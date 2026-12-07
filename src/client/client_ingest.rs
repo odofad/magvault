@@ -170,7 +170,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     let probe = ingest::probe_source(&src, ui)?;
     if !crate::probe::ffprobe_available() {
         log.warn("ingest", crate::probe::FFPROBE_MISSING);
-        crate::client::queue_issue(Level::Warn, crate::probe::FFPROBE_MISSING);
+        crate::client::queue_issue(cc, Level::Warn, crate::probe::FFPROBE_MISSING);
     }
     let d = ingest::choose_details(&a.base, &probe, &cams, &src)?;
     let t_online = if online { transport.as_ref() } else { None };
@@ -187,7 +187,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     if let Some(list) = &server_cams {
         if let Err(why) = client::check_server_camera(list, &d.cam.id, &d.file_format, &d.gamma, &d.gamut) {
             if online {
-                crate::client::queue_issue(Level::Error, &format!("ingest refused before copying: {why}"));
+                crate::client::queue_issue(cc, Level::Error, &format!("ingest refused before copying: {why}"));
                 crate::bail!("{why}. Nothing copied.");
             }
             cam_note = Some(format!(
@@ -244,7 +244,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     if let Some((earlier, warning)) = reingest {
         // Confirmed: only now is the re-ingest forced.
         log.warn("ingest", &warning);
-        client::queue_issue(Level::Warn, &warning);
+        client::queue_issue(cc, Level::Warn, &warning);
         extras.reingest_of = Some(earlier);
     }
 
@@ -304,7 +304,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
             let msg =
                 format!("project {}: {} Mag {folder}: {}", project.name(), crate::cardinfo::WARNING, check.line());
             log.warn("project", &msg);
-            crate::client::queue_issue(Level::Warn, &msg);
+            crate::client::queue_issue(cc, Level::Warn, &msg);
         }
         if !d.mixed.is_empty() {
             log.warn(
@@ -357,6 +357,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
                 Err(e) => {
                     ui.say(&format!("warning: server sync failed: {}", esc(e.msg().lines().next().unwrap_or(""))));
                     crate::client::queue_issue(
+                        cc,
                         Level::Error,
                         &format!(
                             "ingest: Mag {folder} not synced, stays pending: {}",
@@ -404,6 +405,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
             ingest::log_failure(&log, &src, &e);
             if !interrupt::requested() {
                 crate::client::queue_issue(
+                    cc,
                     Level::Error,
                     &format!("ingest failed: {}", e.msg().lines().next().unwrap_or("")),
                 );

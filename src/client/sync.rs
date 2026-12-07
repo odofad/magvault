@@ -109,7 +109,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
             }
             Err(e) => {
                 committer_down = e.kind() == ErrorKind::CommitterDown;
-                fail(&log, &mut rep, &folder, &e)
+                fail(cc, &log, &mut rep, &folder, &e)
             }
         }
     }
@@ -180,7 +180,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 }
                 Err(e) => {
                     committer_down = e.kind() == ErrorKind::CommitterDown;
-                    fail(&log, &mut rep, &folder, &e)
+                    fail(cc, &log, &mut rep, &folder, &e)
                 }
             }
         }
@@ -194,9 +194,10 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
     Ok(rep)
 }
 
-fn fail(log: &Log, rep: &mut Report, folder: &str, e: &Error) {
+fn fail(cc: &ClientConfig, log: &Log, rep: &mut Report, folder: &str, e: &Error) {
     if !interrupt::requested() {
         crate::client::queue_issue(
+            cc,
             crate::log::Level::Error,
             &format!("sync: Mag {folder} failed, stays pending: {}", e.msg().lines().next().unwrap_or("")),
         );
@@ -265,8 +266,13 @@ mod tests {
     fn a_failed_mag_stays_pending_as_one_error_with_its_reason_under_it() {
         let dir = testkit::scratch("sync-fail");
         let log = Log::new(&dir);
+        let mut cc = ClientConfig::for_tests(&dir);
+        cc.issues = Some(client::Issues::new(&dir));
         let mut rep = Report { synced: 0, failed: 0, waiting: Vec::new() };
-        fail(&log, &mut rep, F1, &Error::new("upload failed\nrsync: connection reset".into()));
+        fail(&cc, &log, &mut rep, F1, &Error::new("upload failed\nrsync: connection reset".into()));
+        let queued = std::fs::read_to_string(dir.join("issues.pending")).unwrap();
+        assert!(queued.starts_with("ERROR ["), "{queued}");
+        assert!(queued.ends_with(&format!("] sync: Mag {F1} failed, stays pending: upload failed\n")), "{queued}");
         assert_eq!(rep.failed, 1);
         let text = testkit::log_text(&dir);
         let lines: Vec<&str> = text.lines().collect();

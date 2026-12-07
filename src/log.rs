@@ -48,7 +48,7 @@ impl Level {
 
 static DEBUG: AtomicBool = AtomicBool::new(false);
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-type Forward = fn(Level, &str, &str);
+type Forward = std::sync::Arc<dyn Fn(Level, &str, &str) + Send + Sync>;
 static FORWARD: Mutex<Option<Forward>> = Mutex::new(None);
 
 pub fn configure(dir: &Path, debug: bool) {
@@ -103,7 +103,7 @@ impl Log {
         }
         // Client: DEBUG lines are also queued for the server log (operational problems are
         // queued explicitly, see client::issue).
-        let fwd = *crate::util::lock(&FORWARD);
+        let fwd = crate::util::lock(&FORWARD).clone();
         if let (Some(f), Level::Debug) = (fwd, level) {
             f(level, module, message);
         }

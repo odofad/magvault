@@ -58,6 +58,9 @@ pub struct ClientConfig {
     pub display: crate::time::DisplayStyle,
     /// Unknown keys in `path.conf` and `magvault.conf`, one warning each (logged at start).
     pub unknown_keys: Vec<String>,
+    /// The issue queue of this run, once the client command has started it (None when
+    /// loaded: tests and `init` queue nothing).
+    pub issues: Option<crate::client::Issues>,
 }
 
 #[cfg(test)]
@@ -76,6 +79,7 @@ impl ClientConfig {
             staging_autoclean: true,
             display: Default::default(),
             unknown_keys: Vec::new(),
+            issues: None,
         }
     }
 }
@@ -136,6 +140,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
         unknown_keys: unknown,
+        issues: None,
     };
     Ok(cfg)
 }

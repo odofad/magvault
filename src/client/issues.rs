@@ -1,0 +1,178 @@
+//! Client issues on the server log (PLAN.md "Client issues on the server log"): operational
+//! problems and, with debug on, DEBUG lines are queued in `<config>/issues.pending` and sent
+//! with the gate's `log` verb when the gate answers. Bounded, identical lines rate-limited.
+//!
+//! The queue belongs to one client run (decision Q4: no global): the client command starts
+//! it and carries it in its config, so everything that has the config can queue a line; the
+//! TUI's threads share it through their copies of the config.
+
+use super::Transport;
+use crate::config::ClientConfig;
+use crate::log::Level;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const ISSUES_FILE: &str = "issues.pending";
+const ISSUES_MAX_LINES: usize = 200;
+const SAME_LINE_SECONDS: u64 = 60;
+
+/// The issue queue of one client run.
+#[derive(Clone)]
+pub struct Issues(Arc<Mutex<Queue>>);
+
+struct Queue {
+    path: PathBuf,
+    recent: HashMap<String, Instant>,
+    dropped: usize,
+}
+
+impl std::fmt::Debug for Issues {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Issues({})", crate::util::lock(&self.0).path.display())
+    }
+}
+
+impl Issues {
+    /// Start the queue in the client's config folder; DEBUG lines are queued too (the log's
+    /// forwarder).
+    pub fn start(dir: &Path) -> Issues {
+        let q = Issues::new(dir);
+        let fwd = q.clone();
+        crate::log::set_forward(Some(Arc::new(move |level, module, msg| {
+            fwd.queue(level, &format!("{module}: {msg}"))
+        })));
+        q
+    }
+
+    /// A queue in the client's config folder, without the log's forwarder.
+    pub fn new(dir: &Path) -> Issues {
+        Issues(Arc::new(Mutex::new(Queue { path: dir.join(ISSUES_FILE), recent: HashMap::new(), dropped: 0 })))
+    }
+
+    /// Queue an operational problem (or a DEBUG line) for the server log. Never secrets: the
+    /// callers pass Magvault's own messages; the server cleans each line again.
+    pub fn queue(&self, level: Level, msg: &str) {
+        let mut q = crate::util::lock(&self.0);
+        let key = format!("{} {msg}", level.as_str());
+        if q.recent.get(&key).is_some_and(|t| t.elapsed() < Duration::from_secs(SAME_LINE_SECONDS)) {
+            return;
+        }
+        q.recent.insert(key, Instant::now());
+        let existing = std::fs::read_to_string(&q.path).map(|t| t.lines().count()).unwrap_or(0);
+        if existing >= ISSUES_MAX_LINES {
+            q.dropped += 1;
+            return;
+        }
+        let line = format!(
+            "{} [{}] {}\n",
+            level.as_str(),
+            crate::time::iso_utc(crate::time::now_secs()),
+            crate::gate::clean_line(msg)
+        );
+        use std::io::Write;
+        // Best effort: the issue is already in the client log; only its copy for the server is lost.
+        let _ = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&q.path)
+            .and_then(|mut f| f.write_all(line.as_bytes()));
+    }
+
+    /// Send queued lines with the gate's `log` verb (best effort; kept on failure).
+    pub fn flush(&self, t: &Transport) {
+        let (path, dropped) = {
+            let mut q = crate::util::lock(&self.0);
+            (q.path.clone(), std::mem::take(&mut q.dropped))
+        };
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+        if dropped > 0 {
+            text.push_str(&format!("WARN {dropped} more client line(s) dropped (client queue full)\n"));
+        }
+        if text.trim().is_empty() {
+            return;
+        }
+        let sending = path.with_extension("sending");
+        if std::fs::rename(&path, &sending).is_err() && dropped == 0 {
+            return;
+        }
+        // Not through `call` (its DEBUG line would queue another line while sending).
+        let ok = t.call_input("log", Some(&text)).is_ok();
+        if ok {
+            // Already sent; a leftover file is sent again next time (the server log may show it twice).
+            let _ = std::fs::remove_file(&sending);
+        } else {
+            // Put the lines back in front of anything queued meanwhile.
+            let newer = std::fs::read_to_string(&path).unwrap_or_default();
+            // Best effort: the lines stay in the sending file, which is retried next time.
+            let _ = std::fs::write(&path, format!("{}{newer}", std::fs::read_to_string(&sending).unwrap_or_default()));
+            // Already sent; a leftover file is sent again next time (the server log may show it twice).
+            let _ = std::fs::remove_file(&sending);
+        }
+    }
+}
+
+/// Queue a line in this run's queue (nothing when the run has none: tests, `init`).
+pub fn queue_issue(cc: &ClientConfig, level: Level, msg: &str) {
+    if let Some(q) = &cc.issues {
+        q.queue(level, msg);
+    }
+}
+
+/// End of a client command: send what is still queued if the server answers.
+pub fn finish_issues(cc: &ClientConfig) {
+    let has = std::fs::metadata(cc.dir.join(ISSUES_FILE)).map(|m| m.len() > 0).unwrap_or(false);
+    if has {
+        if let (Some(t), Some(q)) = (Transport::new(cc), &cc.issues) {
+            // Without the forwarder: a failed send must not queue more lines.
+            crate::log::set_forward(None);
+            q.flush(&t);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    fn lines(dir: &Path) -> Vec<String> {
+        std::fs::read_to_string(dir.join(ISSUES_FILE)).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn a_line_is_queued_once_a_minute_and_the_queue_is_bounded() {
+        let dir = testkit::scratch("issues-queue");
+        let q = Issues::new(&dir);
+        q.queue(Level::Warn, "server up, committer down; sync waiting");
+        q.queue(Level::Warn, "server up, committer down; sync waiting");
+        q.queue(Level::Error, "server up, committer down; sync waiting");
+        q.queue(Level::Warn, "a card\nwith a newline");
+        let got = lines(&dir);
+        assert_eq!(got.len(), 3, "the same line again within a minute is not queued: {got:?}");
+        assert!(got[0].starts_with("WARN [") && got[0].ends_with("] server up, committer down; sync waiting"));
+        assert!(got[1].starts_with("ERROR ["), "another level is another line");
+        assert!(!got[2].contains('\n') && got[2].ends_with("with a newline"), "{}", got[2]);
+        for i in 0..ISSUES_MAX_LINES {
+            q.queue(Level::Debug, &format!("line {i}"));
+        }
+        assert_eq!(lines(&dir).len(), ISSUES_MAX_LINES, "bounded");
+        assert_eq!(crate::util::lock(&q.0).dropped, 3, "the lines past the bound are counted");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_run_without_a_queue_queues_nothing_and_copies_share_one_queue() {
+        let dir = testkit::scratch("issues-run");
+        let mut cc = ClientConfig::for_tests(&dir);
+        queue_issue(&cc, Level::Warn, "not queued");
+        assert!(lines(&dir).is_empty());
+        cc.issues = Some(Issues::new(&dir));
+        let copy = cc.clone();
+        queue_issue(&cc, Level::Warn, "queued once");
+        queue_issue(&copy, Level::Warn, "queued once");
+        assert_eq!(lines(&dir).len(), 1, "the TUI's threads share the run's queue");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

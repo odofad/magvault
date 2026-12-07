@@ -14,7 +14,7 @@
 //! committer down". Ingest and sync wait for a committer that is down for at most
 //! `committer_wait` seconds, then stop with a clear message (the mag stays pending).
 
-use super::{flush_issues, parse_cameras, parse_projects, parse_requirements, queue_issue, ServerCamera};
+use super::{parse_cameras, parse_projects, parse_requirements, Issues, ServerCamera};
 use crate::cardinfo::Requirements;
 use crate::cmd::Cmd;
 use crate::config::{ClientConfig, ServerLink};
@@ -30,6 +30,8 @@ use std::time::{Duration, Instant};
 
 pub struct Transport {
     link: ServerLink,
+    /// The run's issue queue (lines for the server log), if it has one.
+    issues: Option<Issues>,
 }
 
 /// What `ping` found when the gate answered.
@@ -51,7 +53,14 @@ const SSH_OPTS: &[&str] = &["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-
 
 impl Transport {
     pub fn new(cc: &ClientConfig) -> Option<Transport> {
-        cc.server.clone().map(|link| Transport { link })
+        cc.server.clone().map(|link| Transport { link, issues: cc.issues.clone() })
+    }
+
+    /// Queue a line for the server log in the run's queue.
+    fn issue(&self, level: Level, msg: &str) {
+        if let Some(q) = &self.issues {
+            q.queue(level, msg);
+        }
     }
 
     pub fn describe(&self) -> String {
@@ -121,7 +130,7 @@ impl Transport {
         let out = match self.call("ping") {
             Ok(o) => o,
             Err(e) => {
-                queue_issue(Level::Warn, &format!("cannot reach the server: {}", first_line(e.msg())));
+                self.issue(Level::Warn, &format!("cannot reach the server: {}", first_line(e.msg())));
                 return Err(e);
             }
         };
@@ -131,9 +140,11 @@ impl Transport {
         }
         let st = parse_serve(lines.next().unwrap_or(""));
         if let ServerStatus::CommitterDown(why) = &st {
-            queue_issue(Level::Warn, &format!("{COMMITTER_DOWN} ({why})"));
+            self.issue(Level::Warn, &format!("{COMMITTER_DOWN} ({why})"));
         }
-        flush_issues(self);
+        if let Some(q) = &self.issues {
+            q.flush(self);
+        }
         Ok(st)
     }
 
@@ -153,14 +164,14 @@ impl Transport {
                 ServerStatus::CommitterDown(why) => {
                     if !said {
                         ui.say(&format!("WARNING: {COMMITTER_DOWN} ({why}); {what} waits up to {wait} s"));
-                        queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; {what} waiting"));
+                        self.issue(Level::Warn, &format!("{COMMITTER_DOWN}; {what} waiting"));
                         said = true;
                     }
                     if start.elapsed() >= Duration::from_secs(wait) {
                         let msg = format!(
                             "{COMMITTER_DOWN} for {wait} s ({why}); {what} stopped waiting, the mag stays pending here (run `magvault sync` once `magvault serve` runs on the server)"
                         );
-                        queue_issue(
+                        self.issue(
                             Level::Error,
                             &format!("timeout: {COMMITTER_DOWN} for {wait} s; {what} gave up, mag pending"),
                         );
@@ -281,11 +292,11 @@ impl Transport {
                         ui.say(&format!(
                             "WARNING: {COMMITTER_DOWN} ({why}); waiting up to {wait} s for the commit of {folder}"
                         ));
-                        queue_issue(Level::Warn, &format!("{COMMITTER_DOWN}; commit of {folder} waiting"));
+                        self.issue(Level::Warn, &format!("{COMMITTER_DOWN}; commit of {folder} waiting"));
                         Instant::now()
                     });
                     if since.elapsed() >= Duration::from_secs(wait) {
-                        queue_issue(
+                        self.issue(
                             Level::Error,
                             &format!("timeout: {COMMITTER_DOWN} for {wait} s; {folder} uploaded but not committed"),
                         );

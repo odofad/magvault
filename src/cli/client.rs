@@ -10,10 +10,10 @@ use crate::*;
 use std::process::ExitCode;
 
 pub(super) fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
-    let cc = config::load_client(dir)?;
+    let mut cc = config::load_client(dir)?;
     log::configure(&cc.logs, cli.debug || cc.debug);
     warn_unknown_keys(&cc.logs, &cc.unknown_keys);
-    client::start_issues(&cc);
+    cc.issues = Some(client::Issues::start(&cc.dir));
     let r = client_command_inner(cmd, cli, &cc);
     client::finish_issues(&cc);
     r

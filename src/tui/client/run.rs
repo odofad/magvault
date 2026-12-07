@@ -159,7 +159,7 @@ impl Session<'_> {
             Action::JobCard { project, label, req } => self.send_jobcard(project, label, req),
             Action::SudoCancelled(what) => {
                 self.log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
-                client::queue_issue(Level::Warn, &format!("sudo cancelled: {what}"));
+                client::queue_issue(self.cc, Level::Warn, &format!("sudo cancelled: {what}"));
             }
             Action::SaveTemp { id, name, req, notes } => self.save_temp(app, id, &name, req, &notes),
             Action::DeleteTemp { id } => {
