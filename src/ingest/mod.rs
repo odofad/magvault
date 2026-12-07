@@ -57,7 +57,7 @@ use crate::cardinfo::{self, Check, Requirements, Summary};
 use crate::catalog::{card_from_record, MagRecord};
 use crate::config::{self, Config};
 use crate::db::{self, Db};
-use crate::error::{Context, Error, Result};
+use crate::error::{Context, Error, ErrorKind, Result};
 use crate::hash;
 use crate::interrupt;
 use crate::log::{Level, Log};

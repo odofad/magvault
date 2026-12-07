@@ -71,8 +71,8 @@ pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> 
         (ProjectChoice::New { id, name, notes, .. }, Some(r)) if r.fps.is_some() => {
             Ok(ProjectChoice::New { id, name, req: *r, notes })
         }
-        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::new(FPS_NEEDED.into())),
-        (ProjectChoice::New { .. }, Some(_)) => Err(Error::new(FPS_NEEDED.into())),
+        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::with(ErrorKind::Missing, FPS_NEEDED)),
+        (ProjectChoice::New { .. }, Some(_)) => Err(Error::with(ErrorKind::Missing, FPS_NEEDED)),
         (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error::new(format!(
             "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
             p.name(),
@@ -191,8 +191,10 @@ mod tests {
         let none = Requirements::default();
         let p = with_requirements(new(), &with_flags(Some(fps(25))), &none).unwrap();
         assert!(matches!(p, ProjectChoice::New { req, .. } if req == fps(25)));
-        assert!(with_requirements(new(), &with_flags(None), &none).is_err(), "no flags");
-        assert!(with_requirements(new(), &with_flags(Some(none)), &none).is_err(), "flags without a frame rate");
+        for (flags, why) in [(None, "no flags"), (Some(none), "flags without a frame rate")] {
+            let e = with_requirements(new(), &with_flags(flags), &none).unwrap_err();
+            assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, FPS_NEEDED), "{why}");
+        }
     }
 
     #[test]

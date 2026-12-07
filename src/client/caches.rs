@@ -6,7 +6,7 @@
 use super::{temps, Transport};
 use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::ingest::{self, Kind};
 use crate::textfile::atomic_write;
 use std::collections::BTreeMap;
@@ -223,11 +223,11 @@ pub fn choose_project(
         }
         ingest::ProjectChoice::New { name, .. } => {
             let req = a.requirements.unwrap_or_default();
-            let name =
-                temps::check(known, &name, &req, "", None).map_err(|e| match e.msg().contains("frame rate") {
-                    true => Error::new(ingest::FPS_NEEDED.into()),
-                    false => e,
-                })?;
+            // A missing frame rate is said with the CLI's flag.
+            let name = temps::check(known, &name, &req, "", None).map_err(|e| match e.kind() {
+                ErrorKind::Missing => Error::with(ErrorKind::Missing, ingest::FPS_NEEDED),
+                _ => e,
+            })?;
             return Ok(ingest::ProjectChoice::New { id: crate::util::uuid_v4()?, name, req, notes: String::new() });
         }
         p => p,
@@ -339,7 +339,8 @@ mod tests {
             p => panic!("{p:?}"),
         }
         // A new name: a new temp, FPS required; a name in another case is in use.
-        assert!(pick(&args("Dusk", None)).unwrap_err().msg().contains("--require-fps"));
+        let e = pick(&args("Dusk", None)).unwrap_err();
+        assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, ingest::FPS_NEEDED), "said with the CLI's flag");
         assert!(
             matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
         );

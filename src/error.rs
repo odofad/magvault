@@ -34,6 +34,8 @@ pub enum ErrorKind {
     Io,
     /// Text that could not be parsed (a card, a request, a config file).
     Parse,
+    /// A required value was not given (a new temp project's frame rate).
+    Missing,
 }
 
 /// An error: what the operator reads, and its kind.

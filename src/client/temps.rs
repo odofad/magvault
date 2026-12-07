@@ -19,7 +19,7 @@
 
 use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::ingest::Kind;
 use crate::textfile::{atomic_write, check_card_field};
 use std::path::PathBuf;
@@ -199,7 +199,7 @@ pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, excep
     check_card_field("project name", name)?;
     check_card_field("project notes", notes)?;
     if req.fps.is_none() {
-        crate::bail!("a temp project needs a frame rate (24, 25, 30, 50 or 60)");
+        return Err(Error::with(ErrorKind::Missing, "a temp project needs a frame rate (24, 25, 30, 50 or 60)"));
     }
     if let Some(k) =
         known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase())
@@ -324,7 +324,16 @@ mod tests {
             create(&cc, &known, "acme ", fps(25), "").unwrap_err().msg().contains("already used by ACME"),
             "names compare without case"
         );
-        assert!(create(&cc, &known, "Night", Requirements::default(), "").unwrap_err().msg().contains("frame rate"));
+        let e = create(&cc, &known, "Night", Requirements::default(), "").unwrap_err();
+        assert_eq!(
+            (e.kind(), e.msg()),
+            (ErrorKind::Missing, "a temp project needs a frame rate (24, 25, 30, 50 or 60)")
+        );
+        assert_eq!(
+            create(&cc, &known, "", Requirements::default(), "").unwrap_err().kind(),
+            ErrorKind::Other,
+            "a name first"
+        );
         assert!(create(&cc, &known, "Bad | name", fps(25), "").is_err());
         let t = create(&cc, &known, " Night ", fps(25), "B unit").unwrap();
         assert_eq!((t.name.as_str(), t.notes.as_str()), ("Night", "B unit"));
