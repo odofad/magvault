@@ -9,11 +9,7 @@ use super::*;
 /// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
 /// committed only after the rename succeeded, and the rename is undone if the commit fails.
 #[allow(clippy::too_many_arguments)]
-#[expect(
-    clippy::too_many_lines,
-    clippy::unwrap_used,
-    reason = "rework: wave 5, split it (rulebook §18); invariant `expect` or an error (rulebook §4)"
-)]
+#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn commit_db(
     db: &Db,
     rec: &MagRecord,
@@ -73,7 +69,7 @@ pub fn commit_db(
         for c in clips {
             let f = &entries[c.file];
             let id = util::uuid_v4()?;
-            let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
+            let name = crate::probe::file_name(&f.rel);
             mags::insert_clip(
                 db,
                 &mags::NewClip {

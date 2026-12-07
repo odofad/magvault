@@ -184,14 +184,19 @@ fn walk_dir(root: &Path, dir: &Path, files: &mut Vec<ProbedFile>, problems: &mut
     Ok(())
 }
 
+/// The file name of a card-relative path (`PRIVATE/M4ROOT/CLIP/C0001.MP4` → `C0001.MP4`).
+/// The paths come from walking the card, so each ends in a file name.
+pub fn file_name(rel: &str) -> String {
+    Path::new(rel).file_name().expect("a card file's path ends in its name").to_string_lossy().into_owned()
+}
+
 /// Classify files: media by extension; sidecars share folder and stem with a media file,
 /// or are Sony `<stem>M01.XML` / `<stem>R01.BIM` next to the clip.
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
     let mut clips = Vec::new();
     let mut by_key: HashMap<(String, String), usize> = HashMap::new();
     for (i, f) in files.iter_mut().enumerate() {
-        let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
+        let name = file_name(&f.rel);
         // AppleDouble `._X.mov` is copied (no junk filter) but is not a clip.
         if MEDIA_EXT.contains(&ext_lower(&name).as_str()) && !name.starts_with("._") {
             f.role = Role::Media;
@@ -202,7 +207,7 @@ pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
         }
     }
     for f in files.iter_mut().filter(|f| f.role != Role::Media) {
-        let name = Path::new(&f.rel).file_name().unwrap().to_string_lossy().into_owned();
+        let name = file_name(&f.rel);
         let parent = Path::new(&f.rel).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         let stem = stem_lower(&name);
         let sony = SONY_SIDECAR_SUFFIXES
@@ -391,17 +396,12 @@ pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
 /// - a generic profile (`vendor: Generic`) is only a fallback when no specific profile
 ///   scores;
 /// - the highest score wins; a tie is no guess.
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn guess_camera<'a>(
     probe: &Probe,
     cams: &'a [CameraProfile],
     hints: &[crate::camera_meta::Hint],
 ) -> Option<&'a CameraProfile> {
-    let media_names: Vec<String> = probe
-        .clips
-        .iter()
-        .map(|c| Path::new(&probe.files[c.file].rel).file_name().unwrap().to_string_lossy().into_owned())
-        .collect();
+    let media_names: Vec<String> = probe.clips.iter().map(|c| file_name(&probe.files[c.file].rel)).collect();
     let one_model = match hints {
         [h] => Some(h.model.as_str()),
         _ => None,
@@ -552,5 +552,12 @@ format.duration=\"1.001000\"\nformat.tags.creation_time=\"2025-05-20T14:02:11.00
         assert_eq!(files[2].role, Role::Sidecar);
         assert_eq!(files[3].role, Role::Other); // different folder
         assert_eq!(files[4].role, Role::Other);
+    }
+
+    #[test]
+    fn a_card_files_name_is_the_last_part_of_its_path() {
+        assert_eq!(file_name("PRIVATE/M4ROOT/CLIP/C0001.MP4"), "C0001.MP4");
+        assert_eq!(file_name("A001C003_230101_R1AB.mov"), "A001C003_230101_R1AB.mov");
+        assert_eq!(file_name("DCIM/._C0002.MP4"), "._C0002.MP4");
     }
 }
