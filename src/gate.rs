@@ -28,6 +28,9 @@
 //!
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
+//!
+//! Every answer goes to stdout through `reply` (the protocol). Exit status: 0 answered,
+//! 1 failed (`error: …` on stderr), 3 refused ([`REFUSED_EXIT`], with [`REFUSED`] on stderr).
 
 use crate::cmd::Cmd;
 use crate::error::{Context, Error, ErrorKind, Result};
