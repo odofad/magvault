@@ -3,12 +3,12 @@
 //! devices only where `ALLOW_LOOP` exists (tests).
 
 use super::set::{BackupFile, Role, FILE};
+use crate::cmd::{self, Cmd};
 use crate::discover;
-use crate::error::{Context, Result};
+use crate::error::Result;
 use crate::util::{esc, human};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Root-controlled switch that lets the helper (and the drive list) use loop devices, for
 /// tests on machines without spare USB drives. Never present in production.
@@ -67,15 +67,11 @@ pub struct Candidate {
 const LSBLK_COLUMNS: &str = "NAME,PATH,SIZE,TYPE,RM,HOTPLUG,TRAN,FSTYPE,LABEL,MOUNTPOINT,PKNAME,MODEL";
 
 fn lsblk_text() -> Result<String> {
-    let out = Command::new("lsblk")
-        .args(["-b", "-P", "-o", LSBLK_COLUMNS])
-        .env("LC_ALL", "C")
-        .output()
-        .ctx("cannot run lsblk")?;
+    let out = Cmd::new("lsblk").args(["-b", "-P", "-o", LSBLK_COLUMNS]).c_locale().timeout(cmd::QUICK).output()?;
     if !out.status.success() {
         crate::bail!("lsblk failed: {}", String::from_utf8_lossy(&out.stderr).trim());
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(out.stdout_text())
 }
 
 /// Card readers by model name (USB readers show up as ordinary `sdX` disks).

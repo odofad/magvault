@@ -6,6 +6,7 @@
 //! colon-separated) replaces that: every non-hidden folder directly inside a scan root is
 //! treated as a mounted volume.
 
+use crate::cmd::{self, Cmd};
 use crate::fieldset;
 use crate::magcard;
 use crate::probe;
@@ -115,13 +116,14 @@ pub fn volume_identity(v: &Volume) -> String {
         .and_then(|t| t.trim().parse::<u64>().ok())
         .map(|sectors| sectors * 512)
         .unwrap_or(0);
-    let uuid = std::process::Command::new("lsblk")
+    let uuid = Cmd::new("lsblk")
         .args(["-n", "-d", "-o", "UUID"])
         .arg(&dev)
-        .env("LC_ALL", "C")
+        .c_locale()
+        .timeout(cmd::QUICK)
         .output()
         .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .map(|o| o.stdout_text().trim().to_string())
         .filter(|u| !u.is_empty() && !u.contains(char::is_whitespace))
         .unwrap_or_else(|| "-".into());
     format!("{kind}:{uuid}:{size}")

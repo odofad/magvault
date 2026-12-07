@@ -1,9 +1,9 @@
 //! Small helpers: UUIDs, identity, free space, prompts, formatting.
 
+use crate::cmd::{self, Cmd};
 use crate::error::{Context, Result};
 use std::io::Read;
 use std::path::Path;
-use std::process::Command;
 
 /// Random (version 4) UUID, lowercase canonical form.
 pub fn uuid_v4() -> Result<String> {
@@ -40,7 +40,7 @@ pub fn identity() -> String {
         .ok()
         .filter(|u| !u.is_empty())
         .or_else(|| {
-            Command::new("id").arg("-un").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            Cmd::new("id").arg("-un").timeout(cmd::QUICK).output().ok().map(|o| o.stdout_text().trim().to_string())
         })
         .unwrap_or_else(|| "unknown".into());
     format!("{user}@{}", hostname())
@@ -63,16 +63,11 @@ pub fn esc(s: &str) -> String {
 
 /// Bytes available to this user on the filesystem holding `path` (`df`, coreutils).
 pub fn free_bytes(path: &Path) -> Result<u64> {
-    let out = Command::new("df")
-        .args(["-B1", "--output=avail"])
-        .arg(path)
-        .env("LC_ALL", "C")
-        .output()
-        .ctx("cannot run df")?;
+    let out = Cmd::new("df").args(["-B1", "--output=avail"]).arg(path).c_locale().timeout(cmd::QUICK).output()?;
     if !out.status.success() {
         crate::bail!("df failed for {}: {}", path.display(), String::from_utf8_lossy(&out.stderr).trim());
     }
-    String::from_utf8_lossy(&out.stdout)
+    out.stdout_text()
         .lines()
         .nth(1)
         .and_then(|l| l.trim().parse().ok())
@@ -198,5 +193,20 @@ mod tests {
             msg.downcast_ref::<String>().map(String::as_str),
             Some("a thread panicked while holding this lock: PoisonError { .. }")
         );
+    }
+
+    #[test]
+    fn free_space_is_read_from_df_and_a_missing_path_is_an_error() {
+        let free = free_bytes(&std::env::temp_dir()).expect("df answers for the temp folder");
+        assert!(free > 0);
+        let e = free_bytes(Path::new("/magvault-no-such-path")).unwrap_err();
+        assert!(e.msg().starts_with("df failed for /magvault-no-such-path: df: "), "{}", e.msg());
+    }
+
+    #[test]
+    fn the_identity_is_user_at_host() {
+        let id = identity();
+        let (user, host) = id.split_once('@').expect("user@host");
+        assert!(!user.is_empty() && user != "unknown" && host == hostname(), "{id}");
     }
 }

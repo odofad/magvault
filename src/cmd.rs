@@ -18,6 +18,10 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
+/// The timeout of a tool that answers at once (lsblk, df, id, `-version`): one that hangs
+/// (a dead mount, a stuck device) is stopped instead of hanging Magvault.
+pub const QUICK: Duration = Duration::from_secs(30);
+
 /// How often a running tool is checked for exit or timeout.
 const POLL: Duration = Duration::from_millis(20);
 
