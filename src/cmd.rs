@@ -2,8 +2,10 @@
 //! a list, `LC_ALL=C` when the output is parsed, its own process group so a timeout or a
 //! cancel stops everything it started, a timeout, and the tool's own error in the error.
 //!
-//! Callers move onto [`Cmd`] in wave 5 of the compliance rework; until then most tools are
-//! still started with `std::process::Command` directly (counted by `tests/compliance.sh`).
+//! Four ways to run one: [`Cmd::output`] / [`Cmd::run`] to its end with what it wrote,
+//! [`Cmd::spawn`] for a long-running tool whose output is read as it comes (rsync, ffmpeg),
+//! [`Cmd::status`] with the terminal's stdin, stdout and stderr (the root helper's tools),
+//! and [`Cmd::exec`] to become the tool (the gate hands the upload to rrsync).
 //!
 //! A tool in its own process group does not receive the terminal's Ctrl+C. The caller
 //! stops it instead (it already watches for the signal, `interrupt.rs`), or opts out with
@@ -28,8 +30,23 @@ pub struct Cmd {
     c_locale: bool,
     own_group: bool,
     terminal: bool,
+    clear_env: bool,
+    keep_stdin: bool,
     timeout: Option<Duration>,
     stdin: Option<Vec<u8>>,
+}
+
+/// Where the tool's stdin, stdout and stderr go.
+#[derive(Clone, Copy)]
+enum Streams {
+    /// stdin from [`Cmd::stdin_bytes`] (or empty), stdout and stderr collected
+    /// (stdin and stderr on the terminal with [`Cmd::terminal`]).
+    Collect,
+    /// stdout and stderr piped to the caller; stdin empty (the terminal's with
+    /// [`Cmd::keep_stdin`]).
+    Piped,
+    /// All three on the terminal.
+    Inherit,
 }
 
 /// What a finished (or stopped) tool left.
@@ -61,6 +78,8 @@ impl Cmd {
             envs: Vec::new(),
             c_locale: false,
             terminal: false,
+            clear_env: false,
+            keep_stdin: false,
             own_group: true,
             timeout: None,
             stdin: None,
@@ -83,6 +102,19 @@ impl Cmd {
 
     pub fn env(mut self, k: impl AsRef<OsStr>, v: impl AsRef<OsStr>) -> Cmd {
         self.envs.push((k.as_ref().to_os_string(), v.as_ref().to_os_string()));
+        self
+    }
+
+    /// Start from an empty environment (then [`Cmd::env`] adds what the tool may see): the
+    /// root helper runs its tools with a fixed PATH only.
+    pub fn clear_env(mut self) -> Cmd {
+        self.clear_env = true;
+        self
+    }
+
+    /// [`Cmd::spawn`]: the tool keeps Magvault's stdin instead of an empty one.
+    pub fn keep_stdin(mut self) -> Cmd {
+        self.keep_stdin = true;
         self
     }
 
@@ -131,10 +163,7 @@ impl Cmd {
     /// here: see [`Output::status`], or use [`Cmd::run`].
     pub fn output(self) -> Result<Output> {
         let name = self.name();
-        let mut child = self.command().spawn().map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => Error::with(ErrorKind::ToolMissing, format!("{name} not found")),
-            _ => Error::with(ErrorKind::ToolFailed, format!("cannot run {name}: {e}")),
-        })?;
+        let mut child = self.command(Streams::Collect).spawn().map_err(|e| start_error(&name, &e))?;
         let writer = feed(child.stdin.take(), self.stdin.clone().unwrap_or_default());
         let read_out = drain(child.stdout.take());
         let read_err = drain(child.stderr.take());
@@ -147,13 +176,44 @@ impl Cmd {
         Ok(Output { status, stdout, stderr, timed_out })
     }
 
-    fn command(&self) -> Command {
+    /// Start a long-running tool whose output the caller reads as it comes: stdout and
+    /// stderr are piped, stdin is empty (or Magvault's, [`Cmd::keep_stdin`]). The caller
+    /// waits for it and stops it; no timeout applies.
+    ///
+    /// # Errors
+    /// As [`Cmd::output`] when the tool cannot be started.
+    pub fn spawn(self) -> Result<Child> {
+        self.command(Streams::Piped).spawn().map_err(|e| start_error(&self.name(), &e))
+    }
+
+    /// Run the tool with the terminal's stdin, stdout and stderr, to its end (or its
+    /// timeout, which kills it and is an error).
+    ///
+    /// # Errors
+    /// As [`Cmd::output`]; and [`ErrorKind::ToolFailed`] past the timeout.
+    pub fn status(self) -> Result<ExitStatus> {
+        let name = self.name();
+        let mut child = self.command(Streams::Inherit).spawn().map_err(|e| start_error(&name, &e))?;
+        let (status, timed_out) = self.wait(&mut child)?;
+        if timed_out {
+            let secs = self.timeout.map(|t| t.as_secs_f64()).unwrap_or_default();
+            return Err(Error::with(ErrorKind::ToolFailed, format!("{name} did not finish within {secs} s; stopped")));
+        }
+        Ok(status)
+    }
+
+    /// Become the tool (exec): Magvault's process is replaced, with its stdin, stdout,
+    /// stderr and process group. Returns only when the tool cannot be started.
+    pub fn exec(self) -> std::io::Error {
         let mut c = Command::new(&self.program);
-        c.args(&self.args).stdout(Stdio::piped());
-        if self.terminal {
-            c.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-        } else {
-            c.stdin(Stdio::piped()).stderr(Stdio::piped());
+        c.args(&self.args);
+        self.set_env(&mut c);
+        c.exec()
+    }
+
+    fn set_env(&self, c: &mut Command) {
+        if self.clear_env {
+            c.env_clear();
         }
         for (k, v) in &self.envs {
             c.env(k, v);
@@ -161,6 +221,23 @@ impl Cmd {
         if self.c_locale {
             c.env("LC_ALL", "C");
         }
+    }
+
+    fn command(&self, streams: Streams) -> Command {
+        let mut c = Command::new(&self.program);
+        c.args(&self.args);
+        match streams {
+            Streams::Collect if self.terminal => {
+                c.stdin(Stdio::inherit()).stdout(Stdio::piped()).stderr(Stdio::inherit())
+            }
+            Streams::Collect => c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()),
+            Streams::Piped => c
+                .stdin(if self.keep_stdin { Stdio::inherit() } else { Stdio::null() })
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+            Streams::Inherit => c.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()),
+        };
+        self.set_env(&mut c);
         if self.own_group {
             c.process_group(0);
         }
@@ -206,6 +283,14 @@ impl Cmd {
             return Err(Error::with(ErrorKind::ToolFailed, format!("{name} failed ({code}): {why}")));
         }
         Ok(o.stdout_text())
+    }
+}
+
+/// The error when a tool cannot be started: not found, or another reason.
+fn start_error(name: &str, e: &std::io::Error) -> Error {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => Error::with(ErrorKind::ToolMissing, format!("{name} not found")),
+        _ => Error::with(ErrorKind::ToolFailed, format!("cannot run {name}: {e}")),
     }
 }
 
@@ -276,5 +361,39 @@ mod tests {
         let e = Cmd::new("sleep").arg("30").timeout(Duration::from_millis(100)).run().unwrap_err();
         assert_eq!(e.kind(), ErrorKind::ToolFailed);
         assert!(e.msg().contains("did not finish within 0.1 s"), "{}", e.msg());
+    }
+
+    #[test]
+    fn a_spawned_tool_is_read_as_it_runs_with_an_empty_stdin() {
+        let mut child = Cmd::new("sh").args(["-c", "cat; echo done; echo note >&2"]).spawn().expect("sh starts");
+        let mut out = String::new();
+        child.stdout.take().expect("piped").read_to_string(&mut out).expect("stdout");
+        let mut err = String::new();
+        child.stderr.take().expect("piped").read_to_string(&mut err).expect("stderr");
+        assert!(child.wait().expect("waited").success());
+        assert_eq!((out.as_str(), err.as_str()), ("done\n", "note\n"), "cat read an empty stdin");
+        assert_eq!(Cmd::new("magvault-no-such-tool").spawn().unwrap_err().kind(), ErrorKind::ToolMissing);
+    }
+
+    #[test]
+    fn status_runs_with_the_terminals_streams_and_its_timeout() {
+        assert!(Cmd::new("true").status().expect("true runs").success());
+        assert_eq!(Cmd::new("false").status().expect("false runs").code(), Some(1));
+        let e = Cmd::new("sleep").arg("30").timeout(Duration::from_millis(100)).status().unwrap_err();
+        assert!(e.msg().contains("did not finish within 0.1 s"), "{}", e.msg());
+    }
+
+    #[test]
+    fn a_cleared_environment_has_only_what_is_given() {
+        let out = Cmd::new("/usr/bin/env").clear_env().env("PATH", "/usr/bin:/bin").c_locale().run().expect("env runs");
+        let mut lines: Vec<&str> = out.lines().collect();
+        lines.sort_unstable();
+        assert_eq!(lines, ["LC_ALL=C", "PATH=/usr/bin:/bin"]);
+    }
+
+    #[test]
+    fn exec_returns_only_when_the_tool_cannot_start() {
+        let e = Cmd::new("/magvault-no-such-tool").exec();
+        assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
     }
 }
