@@ -1,12 +1,11 @@
 //! ffmpeg: where it is (looked up again while missing, checked before each job), the command
 //! line of one clip under the proxy rules, and one run with progress and cancellation.
 
+use crate::cmd::Cmd;
 use crate::error::Result;
 use crate::profiles::{EncoderProfile, RateControl};
 use std::io::{BufRead, BufReader};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -146,16 +145,10 @@ pub(super) fn encode_clip(
 ) -> ClipEnd {
     // Its own process group: a Ctrl-C on serve's terminal reaches serve, which stops the
     // worker (the job goes back to the queue), not ffmpeg directly (which would fail the clip).
-    let mut child = match Command::new(ffmpeg)
-        .args(args)
-        .process_group(0)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+    // (Cmd::spawn: its own process group, an empty stdin, stdout and stderr piped.)
+    let mut child = match Cmd::new(ffmpeg).args(args).spawn() {
         Ok(c) => c,
-        Err(e) => return ClipEnd::Failed(format!("cannot run {}: {e}", ffmpeg.display())),
+        Err(e) => return ClipEnd::Failed(e.into_msg()),
     };
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");
