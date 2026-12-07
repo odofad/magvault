@@ -164,8 +164,8 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             Err(Error::new(format!("cannot run {}: {err}", rrsync.display())))
         }
         ["ping"] => {
-            println!("magvault-gate ok {client}");
-            println!("{}", serve_state(results));
+            reply_line(&format!("magvault-gate ok {client}"))?;
+            reply_line(&serve_state(results))?;
             Ok(())
         }
         ["log"] => {
@@ -180,26 +180,26 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                 .collect();
             let n = queue_lines(&mine, &lines);
             if n == lines.len() {
-                println!("logged {n}");
+                reply_line(&format!("logged {n}"))?;
             } else {
-                println!("log full; {} dropped", lines.len() - n);
+                reply_line(&format!("log full; {} dropped", lines.len() - n))?;
             }
             Ok(())
         }
         ["projects"] => {
-            print!("{}", std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default());
+            reply(&std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default())?;
             Ok(())
         }
         // §14 allowed: the gate verb `requirements` (a list), not a request action.
         ["requirements"] => {
-            print!("{}", std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default());
+            reply(&std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default())?;
             Ok(())
         }
         // PLAN.md "Producer key": the gate checks the key label. `role` says whether this
         // key may change the Job card; `jobcard` queues the change for serve (which checks
         // again and applies it) and prints serve's answer.
         ["role"] => {
-            println!("{}", if is_producer(results, client) { "producer" } else { "operator" });
+            reply_line(if is_producer(results, client) { "producer" } else { "operator" })?;
             Ok(())
         }
         ["jobcard", project, req @ ..] => {
@@ -245,15 +245,15 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             if !o.ok {
                 crate::bail!("refused by serve: {}", o.message);
             }
-            println!("ok {}", o.message);
+            reply_line(&format!("ok {}", o.message))?;
             Ok(())
         }
         ["assignments"] => {
-            print!("{}", std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default());
+            reply(&std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default())?;
             Ok(())
         }
         ["cameras"] => {
-            print!("{}", std::fs::read_to_string(results.join("cameras.txt")).unwrap_or_default());
+            reply(&std::fs::read_to_string(results.join("cameras.txt")).unwrap_or_default())?;
             Ok(())
         }
         ["commit", folder] => {
@@ -263,19 +263,19 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                 crate::bail!("{folder} has not been uploaded");
             }
             std::fs::write(mine.join(format!(".{folder}.ready")), b"").ctx("cannot queue the commit")?;
-            println!("{}", CommitAnswer::Queued);
+            reply_line(CommitAnswer::Queued.as_str())?;
             Ok(())
         }
         ["status", folder] => {
             check_folder(folder)?;
             if mine.join(format!(".{folder}.ready")).exists() {
-                println!("{}", CommitAnswer::Queued);
+                reply_line(CommitAnswer::Queued.as_str())?;
             } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
-                println!("{}", r.trim());
+                reply_line(r.trim())?;
             } else {
-                println!("{}", CommitAnswer::Unknown);
+                reply_line(CommitAnswer::Unknown.as_str())?;
             }
-            println!("{}", serve_state(results));
+            reply_line(&serve_state(results))?;
             Ok(())
         }
         // Hardware test 2026-12-03: an encoder command from a client key (producer or not) was
@@ -298,6 +298,18 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
         }
         _ => Err(Error::with(ErrorKind::Refused, REFUSED)),
     }
+}
+
+/// What the gate answers on stdout: its protocol to the client (decision Q5: the gate is
+/// a CLI surface, and every answer goes through here). A client that hung up is an error.
+fn reply(text: &str) -> Result<()> {
+    let mut out = std::io::stdout().lock();
+    out.write_all(text.as_bytes()).and_then(|()| out.flush()).ctx("cannot answer the client")
+}
+
+/// One line of the answer.
+fn reply_line(line: &str) -> Result<()> {
+    reply(&format!("{line}\n"))
 }
 
 /// Is this key label listed as a producer key (`<results>/producers.txt`, written by serve)?
