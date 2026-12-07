@@ -48,7 +48,7 @@ fn an_encoder_command_from_a_client_key_is_refused_and_queued_for_the_server_log
     // Hardware test of 5d6f535: the refusal left no line anywhere.
     let (root, spool, results) = gate_dirs("gate-encoder");
     let out = gate(&spool, &results, "dit-a", "magvault encoder pause");
-    assert!(!out.status.success());
+    assert_eq!(out.status.code(), Some(i32::from(magvault::gate::REFUSED_EXIT)));
     let w = queued_warnings(&spool, "dit-a");
     assert_eq!(w.len(), 1, "{w:?}");
     assert!(w[0].contains("Encoder by client key dit-a refused: "), "{}", w[0]);
@@ -102,7 +102,7 @@ fn an_unknown_command_is_refused_with_the_protocols_word_on_stderr() {
     let (root, spool, results) = gate_dirs("gate-unknown");
     for command in ["cameras-v9", "rm -rf /"] {
         let out = gate(&spool, &results, "dit-a", command);
-        assert_eq!(out.status.code(), Some(1), "{command}");
+        assert_eq!(out.status.code(), Some(i32::from(magvault::gate::REFUSED_EXIT)), "{command}: refused, not failed");
         let stderr = String::from_utf8(out.stderr).unwrap();
         assert!(stderr.contains(magvault::gate::REFUSED), "{command}: {stderr}");
         assert!(out.stdout.is_empty(), "{command}");
@@ -152,5 +152,14 @@ fn an_upload_is_handed_to_rrsync_write_only_into_the_clients_spool() {
     );
     let refused = gate(&spool, &results, "dit-a", "rsync --server --sender . x/");
     assert!(!refused.status.success(), "a download is refused before rrsync");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_command_that_fails_is_not_a_refusal() {
+    let (root, spool, results) = gate_dirs("gate-failed");
+    let out = gate(&spool, &results, "dit-a", "commit 20261201_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+    assert_eq!(out.status.code(), Some(1), "failed (not uploaded), not refused");
+    assert!(String::from_utf8(out.stderr).unwrap().contains("has not been uploaded"));
     let _ = std::fs::remove_dir_all(root);
 }

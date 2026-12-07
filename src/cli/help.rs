@@ -156,6 +156,9 @@ commit <folder>, status <folder>, projects, requirements, cameras, ping, log. Ev
 else is refused. Put it in
 the client's authorized_keys line; it is not run by hand.
 
+EXIT STATUS
+  0 answered · 1 failed · 3 refused (a command this key may not run)
+
 FLAGS
   --spool <dir>      the server's client spool (mags/.incoming/.clients)
   --results <dir>    the server's results folder (mags/.incoming/.results)

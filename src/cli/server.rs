@@ -3,7 +3,7 @@
 
 use super::args::{base_args, scan_roots, source_or_card, Cli};
 use super::warn_unknown_keys;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::*;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -106,15 +106,22 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
     }
 }
 
-/// `magvault gate`: the forced command of a client's SSH key (PLAN.md "Gate").
-pub(super) fn gate(cli: &mut Cli) -> Result<()> {
+/// `magvault gate`: the forced command of a client's SSH key (PLAN.md "Gate"). A refused
+/// command is said as any error, with the exit status `gate::REFUSED_EXIT`.
+pub(super) fn gate(cli: &mut Cli) -> Result<ExitCode> {
     let spool = cli.take("--spool").ok_or_else(|| Error::new("gate needs --spool".into()))?;
     let results = cli.take("--results").ok_or_else(|| Error::new("gate needs --results".into()))?;
     let client = cli.take("--client").ok_or_else(|| Error::new("gate needs --client".into()))?;
     let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into());
     cli.reject_unknown(&[])?;
-    gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync))?;
-    Ok(())
+    match gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync)) {
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(e) if e.kind() == ErrorKind::Refused => {
+            super::print_error(&e);
+            Ok(ExitCode::from(gate::REFUSED_EXIT))
+        }
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]

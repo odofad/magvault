@@ -59,10 +59,13 @@ pub const ALIVE_FILE: &str = "serve.alive";
 pub const ALIVE_MAX_AGE: u64 = 10;
 /// The per-client file the gate appends client lines to and `serve` drains.
 pub const CLIENT_LOG: &str = ".client-log";
-/// What the gate says (on stderr, exit status 1) when it refuses a command: an unknown verb
-/// or one this key may not use. Part of the protocol: the client reads it back as
-/// [`ErrorKind::Refused`].
+/// What the gate says on stderr when it refuses a command: an unknown verb or one this key
+/// may not use.
 pub const REFUSED: &str = "command refused by the Magvault gate";
+
+/// The gate's exit status for a refused command ([`ErrorKind::Refused`]), so the client
+/// tells a refusal from a failure without reading the words (1: failed; 2: usage).
+pub const REFUSED_EXIT: u8 = 3;
 const CLIENT_LOG_MAX: u64 = 256 * 1024;
 const LOG_INPUT_MAX: u64 = 64 * 1024;
 const LINE_MAX: usize = 300;

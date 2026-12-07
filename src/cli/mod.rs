@@ -65,10 +65,7 @@ fn dispatch() -> Result<ExitCode> {
             self::init::run(&mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
-        "gate" => {
-            self::server::gate(&mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
+        "gate" => self::server::gate(&mut cli),
         "cards" => {
             self::cards::run(&mut cli)?;
             Ok(ExitCode::SUCCESS)
@@ -98,14 +95,19 @@ pub fn run() -> ExitCode {
     match dispatch() {
         Ok(code) => code,
         Err(e) => {
-            // Errors can quote card file names and labels: escape control characters per line.
-            let mut lines = e.msg().lines();
-            eprintln!("error: {}", util::esc(lines.next().unwrap_or("")));
-            for l in lines {
-                eprintln!("{}", util::esc(l));
-            }
+            print_error(&e);
             ExitCode::from(1)
         }
+    }
+}
+
+/// An error as the operator reads it: `error: …` on stderr.
+fn print_error(e: &crate::error::Error) {
+    // Errors can quote card file names and labels: escape control characters per line.
+    let mut lines = e.msg().lines();
+    eprintln!("error: {}", util::esc(lines.next().unwrap_or("")));
+    for l in lines {
+        eprintln!("{}", util::esc(l));
     }
 }
 

@@ -110,6 +110,9 @@ commit <folder>, status <folder>, projects, requirements, cameras, ping, log. Ev
 else is refused. Put it in
 the client's authorized_keys line; it is not run by hand.
 
+EXIT STATUS
+  0 answered · 1 failed · 3 refused (a command this key may not run)
+
 FLAGS
   --spool <dir>      the server's client spool (mags/.incoming/.clients)
   --results <dir>    the server's results folder (mags/.incoming/.results)
@@ -1023,14 +1026,14 @@ $ gate rm -rf / dit-a
 --- stdout
 --- stderr
 error: command refused by the Magvault gate
---- exit 1
+--- exit 3
 
 ### gate encoder refused
 $ gate encoder pause dit-b
 --- stdout
 --- stderr
 error: command refused by the Magvault gate: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it
---- exit 1
+--- exit 3
 
 ### client encoder refused
 $ mc encoder status
