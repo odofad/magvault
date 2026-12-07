@@ -4,6 +4,7 @@
 //! Plain by default: card label, project, set name, pending / synced / empty, server
 //! status, next action. Paths, UUIDs, device nodes and internal codes only with `d`.
 
+mod job;
 mod jobcard;
 
 use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
@@ -227,7 +228,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
-        Some(j) if !j.inline => job(f, area, app, j),
+        Some(j) if !j.inline => job::draw(f, area, app, j),
         Some(_) => {}
         None => {
             if let Some(p) = &app.popup {
@@ -831,41 +832,4 @@ fn pull_stages(stage: &str) -> Line<'static> {
         spans.push(Span::raw("   "));
     }
     Line::from(spans)
-}
-
-// ---- popups ---------------------------------------------------------------------------------
-
-/// The running step: stage, progress bar (bytes and percent), the latest lines.
-fn job(f: &mut Frame, area: Rect, app: &App, j: &Job) {
-    let r = centered(area, 96, 20);
-    f.render_widget(Clear, r);
-    let block = pane(&j.title, true);
-    let inner = block.inner(r);
-    f.render_widget(block, r);
-    let [stage, gauge, _, lines, foot] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Fill(1),
-        Constraint::Length(1),
-    ])
-    .areas(inner);
-    let stage_text = if j.cancelling { "cancelling…".to_string() } else { j.stage.clone() };
-    f.render_widget(Paragraph::new(format!(" {stage_text}")), stage);
-    if j.total > 0 {
-        let ratio = (j.done as f64 / j.total as f64).clamp(0.0, 1.0);
-        let label = format!("{} / {}  ({:.0} %)", human(j.done), human(j.total), ratio * 100.0);
-        f.render_widget(Gauge::default().gauge_style(good()).ratio(ratio).label(label), gauge);
-    } else {
-        f.render_widget(Paragraph::new(" working…").style(dim()), gauge);
-    }
-    let n = lines.height as usize;
-    let tail: Vec<Line> =
-        j.lines.iter().rev().take(n).rev().map(|s| Line::raw(format!(" {}", scrub(s, app.show_tech)))).collect();
-    f.render_widget(Paragraph::new(tail).wrap(Wrap { trim: false }), lines);
-    f.render_widget(
-        Paragraph::new(" Ctrl-C cancels (nothing is committed; a mag already copied stays pending) · d details")
-            .style(dim()),
-        foot,
-    );
 }

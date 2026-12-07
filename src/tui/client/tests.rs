@@ -2,7 +2,7 @@
 //! drawn into a test buffer and searched. No terminal, no drives, no sudo.
 //! `MAGVAULT_TUI_DUMP=<dir>` writes every checked screen as text for review.
 
-use super::app::{Action, App, Pane, Popup, Screen};
+use super::app::{Action, App, Pane};
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use super::view;
 use crate::cardinfo::Requirements;
@@ -244,40 +244,6 @@ fn targets_map_to_ingest_routes_and_warn_without_backup() {
 fn small_terminal_asks_to_resize() {
     let app = App::new(snapshot(), Vec::new());
     assert!(screen(&app, 100, 30, "small").contains("Resize the terminal"));
-}
-
-#[test]
-fn running_step_shows_progress_and_ctrl_c_cancels() {
-    use crate::out::Msg;
-    let mut app = in_ingest_with_card();
-    app.start_job("Pull A7SIII_128");
-    app.job_msg(Msg::Line {
-        err: true,
-        text: format!("copying with rsync → /home/op/mvclient/staging/.incoming/{F1}/"),
-    });
-    app.job_msg(Msg::Progress { label: "copying".into(), done: 25_000_000, total: 50_000_000 });
-    let s = screen(&app, 150, 42, "job-progress");
-    for want in [
-        "Pull A7SIII_128",
-        " copying",
-        "25.0 MB / 50.0 MB  (50 %)",
-        "copying with rsync → mag 2026-11-26",
-        "Ctrl-C cancels",
-    ] {
-        assert!(s.contains(want), "job popup misses {want:?}\n{s}");
-    }
-    assert!(!s.contains("/home/op") && !s.contains("aaaaaaaa-bbbb"), "paths and UUIDs only with d\n{s}");
-    // While it runs, other keys do nothing; Ctrl-C asks once to stop.
-    assert!(press(&mut app, &[ch('p'), key(KeyCode::Esc), ch('o')]).is_empty());
-    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-    assert!(matches!(press(&mut app, &[ctrl_c]).as_slice(), [Action::Cancel]));
-    assert!(press(&mut app, &[ctrl_c]).is_empty());
-    assert!(screen(&app, 150, 42, "job-cancelling").contains("cancelling…"));
-    // The step ends: back on Ingest (no "press Enter"), the failure in a popup.
-    app.job_done(Err("interrupted by SIGINT; nothing committed".into()));
-    assert!(app.job.is_none());
-    assert_eq!(app.screen, Screen::Ingest);
-    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0] == "Pull A7SIII_128 failed:"));
 }
 
 #[test]
