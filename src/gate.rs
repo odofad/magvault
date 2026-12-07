@@ -29,7 +29,7 @@
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
 
-use crate::error::{Context, Error, Result};
+use crate::error::{Context, Error, ErrorKind, Result};
 use crate::ingest::is_mag_folder;
 
 crate::text_enum! {
@@ -60,6 +60,10 @@ pub const ALIVE_FILE: &str = "serve.alive";
 pub const ALIVE_MAX_AGE: u64 = 10;
 /// The per-client file the gate appends client lines to and `serve` drains.
 pub const CLIENT_LOG: &str = ".client-log";
+/// What the gate says (on stderr, exit status 1) when it refuses a command: an unknown verb
+/// or one this key may not use. Part of the protocol: the client reads it back as
+/// [`ErrorKind::Refused`].
+pub const REFUSED: &str = "command refused by the Magvault gate";
 const CLIENT_LOG_MAX: u64 = 256 * 1024;
 const LOG_INPUT_MAX: u64 = 64 * 1024;
 const LINE_MAX: usize = 300;
@@ -289,9 +293,9 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
                     ),
                 )],
             );
-            Err(Error::new(format!("command refused by the Magvault gate: {}", crate::encoder::NOT_CLIENT)))
+            Err(Error::with(ErrorKind::Refused, format!("{REFUSED}: {}", crate::encoder::NOT_CLIENT)))
         }
-        _ => Err(Error::new("command refused by the Magvault gate".into())),
+        _ => Err(Error::with(ErrorKind::Refused, REFUSED)),
     }
 }
 

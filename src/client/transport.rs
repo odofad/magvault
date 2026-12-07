@@ -104,8 +104,7 @@ impl Transport {
         }
         let out = child.wait_with_output().ctx("cannot reach the server")?;
         if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
-            crate::bail!("server gate refused `{verb}`: {}", esc(err.trim()));
+            return Err(gate_error(verb, &String::from_utf8_lossy(&out.stderr)));
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
@@ -204,7 +203,7 @@ impl Transport {
     pub fn cameras(&self) -> Result<Option<Vec<ServerCamera>>> {
         let out = match self.call("cameras") {
             Ok(o) => o,
-            Err(e) if e.msg().contains("command refused") => return Ok(None),
+            Err(e) if e.kind() == ErrorKind::Refused => return Ok(None),
             Err(e) => return Err(e),
         };
         let v = parse_cameras(&out);
@@ -305,6 +304,14 @@ impl Transport {
     }
 }
 
+/// A gate call that failed. The gate's own refusal (an unknown verb, a command this key may
+/// not use) is [`ErrorKind::Refused`]: the protocol's word for it is [`crate::gate::REFUSED`]
+/// on its stderr, the only thing a remote refusal carries.
+fn gate_error(verb: &str, stderr: &str) -> Error {
+    let kind = if stderr.contains(crate::gate::REFUSED) { ErrorKind::Refused } else { ErrorKind::Other };
+    Error::with(kind, format!("server gate refused `{verb}`: {}", esc(stderr.trim())))
+}
+
 fn sleep_checked(d: Duration) -> Result<()> {
     let end = Instant::now() + d;
     while Instant::now() < end {
@@ -334,6 +341,15 @@ pub fn parse_serve(line: &str) -> ServerStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_gates_refusal_is_kind_refused_with_the_same_message() {
+        let e = gate_error("cameras", &format!("magvault: {}\n", crate::gate::REFUSED));
+        assert_eq!(e.kind(), ErrorKind::Refused);
+        assert_eq!(e.msg(), format!("server gate refused `cameras`: magvault: {}", crate::gate::REFUSED));
+        let e = gate_error("ping", "ssh: connect to host courage port 22: Connection refused\n");
+        assert_eq!(e.kind(), ErrorKind::Other, "ssh failing is not the gate refusing");
+    }
 
     #[test]
     fn committer_line_decides_ready() {

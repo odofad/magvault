@@ -96,3 +96,16 @@ fn ping_answers_with_the_committers_state() {
     assert!(!gate(&spool, &results, "../x", "ping").status.success(), "a bad client label");
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn an_unknown_command_is_refused_with_the_protocols_word_on_stderr() {
+    let (root, spool, results) = gate_dirs("gate-unknown");
+    for command in ["cameras-v9", "rm -rf /"] {
+        let out = gate(&spool, &results, "dit-a", command);
+        assert_eq!(out.status.code(), Some(1), "{command}");
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert!(stderr.contains(magvault::gate::REFUSED), "{command}: {stderr}");
+        assert!(out.stdout.is_empty(), "{command}");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
