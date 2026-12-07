@@ -726,29 +726,6 @@ impl App {
         None
     }
 
-    pub(super) fn open_clean(&mut self) -> Option<Action> {
-        let set = match self.targets().get(self.target_sel).cloned() {
-            Some(TargetRow::Set(i)) if self.pane == Pane::Targets => Some(self.snap.sets[i].clone()),
-            _ if self.snap.sets.len() == 1 => Some(self.snap.sets[0].clone()),
-            _ => None,
-        };
-        let Some(set) = set else {
-            self.popup =
-                Some(Popup::Message(vec!["Select a field set row in Targets (Tab to Targets, ↑↓), then c.".into()]));
-            return None;
-        };
-        match fieldset::clean_allowed(&set) {
-            Ok(()) => {
-                self.popup = Some(Popup::Clean { label: set.label.clone(), mags: set.mags.len() });
-                None
-            }
-            Err(e) => {
-                self.popup = Some(Popup::Message(vec![format!("Clean is not offered: {}", e.msg())]));
-                Some(Action::Refused(crate::fieldset::usb::refusal(&format!("Clean of {}", set.label), e.msg())))
-            }
-        }
-    }
-
     /// Drives offered in the Prepare popup (indices into `snap.drives`).
     pub fn prepare_rows(&self) -> Vec<usize> {
         match &self.popup {

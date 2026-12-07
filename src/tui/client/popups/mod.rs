@@ -1,6 +1,7 @@
 //! The client TUI's popups: their keys (popup_key) and their drawing (draw). A popup
 //! takes the keys while it is open; Esc closes it (and logs what was cancelled).
 
+mod clean;
 mod confirm;
 mod jobcard;
 mod password;
@@ -97,17 +98,7 @@ impl App {
                 }
                 None
             }
-            Popup::Clean { label, mags } => match k.code {
-                KeyCode::Esc => {
-                    self.log(format!("clean cancelled {label}; nothing deleted"));
-                    None
-                }
-                KeyCode::Enter => self.sudo_step(SudoOp::Clean { label }),
-                _ => {
-                    self.popup = Some(Popup::Clean { label, mags });
-                    None
-                }
-            },
+            Popup::Clean { label, mags } => self.clean_key(label, mags, k),
             Popup::Prepare(mut p) => {
                 let rows = prepare_rows(&self.snap, &p.step);
                 match k.code {
@@ -268,23 +259,7 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
             ));
             (name.into(), l, 70)
         }
-        Popup::Clean { label, mags } => {
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  All mags on {label} are on the server. Wipe master and slave?")),
-                Line::raw(""),
-                Line::raw(format!("  Deletes the {mags} mag folder(s) on both drives.")),
-                Line::raw("  Keeps the set: magvault-backup.txt, set id, size limit, and"),
-                Line::raw("  the master / slave roles. No re-prepare."),
-                Line::raw("  After clean the set is empty, still valid, ready for new mags."),
-                Line::raw("  This action is logged."),
-                Line::raw(""),
-                Line::raw("  [ Enter  Wipe master and slave ]   then the sudo password"),
-                Line::raw(""),
-                Line::styled("  Esc  Cancel · nothing is deleted until sudo is accepted", dim()),
-            ];
-            (format!("Clean field backup set · {label}"), l, 78)
-        }
+        Popup::Clean { label, mags } => clean::panel(label, *mags),
         Popup::Prepare(ps) => {
             let rows = app.prepare_rows();
             let (title, intro) = match &ps.step {
@@ -393,7 +368,7 @@ fn cycle<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T
 mod tests {
     use super::*;
 
-    use crate::fieldset::{MagState, SetStatus};
+    use crate::fieldset::SetStatus;
 
     use crate::tui::client::tests::*;
 
@@ -512,61 +487,6 @@ mod tests {
         let acts = press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]);
         assert!(
             matches!(acts.as_slice(), [Action::PrepareSlave { disk, label, password: None }] if disk.path == "/dev/sdc" && label == "FIELD-A"),
-            "{acts:?}"
-        );
-    }
-
-    #[test]
-    fn clean_not_offered_while_pending_offered_when_synced() {
-        let mut s = snapshot();
-        s.sets = vec![set("TESTSET1", Some(MagState::Pending))];
-        let mut app = App::new(s, Vec::new());
-        app.needs_sudo = false;
-        press(&mut app, &[ch('i')]);
-        let shown = screen(&app, 150, 42, "clean-pending");
-        assert!(
-            shown.contains("USB set         TESTSET1  master + slave 320.0 GB · valid · 1 pending sync"),
-            "{shown}"
-        );
-        assert!(!shown.contains("c Clean ]"), "{shown}");
-        to_targets_row(&mut app, 2);
-        // The refusal is shown and handed to the runtime for the log (Wave 1 retest).
-        let acts = press(&mut app, &[ch('c')]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Refused(l)] if l == "Clean of TESTSET1 refused: 1 mag(s) on TESTSET1 are pending server sync; Clean is only offered when every mag is synced"),
-            "{acts:?}"
-        );
-        assert!(
-            matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("pending server sync; Clean is only offered when every mag is synced"))
-        );
-        press(&mut app, &[key(KeyCode::Esc)]);
-        // Prepare is blocked on the set too.
-        let acts = press(&mut app, &[ch('o')]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Refused(l)] if l.starts_with("Prepare of TESTSET1 refused: TESTSET1 holds 1 mag(s) pending server sync")),
-            "{acts:?}"
-        );
-        assert!(
-            matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare is blocked until every mag is synced"))
-        );
-        press(&mut app, &[key(KeyCode::Esc)]);
-
-        // After sync: Clean is offered, opens the popup, Esc cancels, Enter asks the runtime.
-        let mut s = snapshot();
-        s.sets = vec![set("TESTSET1", Some(MagState::Synced))];
-        app.set_snapshot(s);
-        let shown = screen(&app, 150, 42, "clean-synced");
-        assert!(shown.contains("valid · 1 synced  ·  [ c Clean ]"), "{shown}");
-        press(&mut app, &[ch('c')]);
-        let shown = screen(&app, 150, 42, "clean-popup");
-        assert!(shown.contains("All mags on TESTSET1 are on the server. Wipe master and slave?"), "{shown}");
-        assert!(shown.contains("Keeps the set: magvault-backup.txt, set id, size limit, and"), "{shown}");
-        assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
-        assert!(app.popup.is_none());
-        assert_eq!(app.screen, Screen::Ingest);
-        let acts = press(&mut app, &[ch('c'), key(KeyCode::Enter)]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Clean { label, password: None }] if label == "TESTSET1"),
             "{acts:?}"
         );
     }
