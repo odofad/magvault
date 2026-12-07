@@ -14,7 +14,7 @@ use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use crate::cardinfo::{Check, Requirements};
 use crate::client::client_ingest::{ClientArgs, Via};
 use crate::client::temps::Known;
-use crate::fieldset::{self, Disk, FieldSet, SetStatus};
+use crate::fieldset::{Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
 use crate::util::human;
@@ -675,61 +675,6 @@ impl App {
     /// Mags waiting for the server (staging + field sets).
     pub fn pending_total(&self) -> usize {
         self.snap.staging_pending.len() + self.snap.sets.iter().map(|s| s.pending().len()).sum::<usize>()
-    }
-
-    pub(in crate::tui::client) fn input_done(&mut self, kind: InputKind, text: String) -> Option<Action> {
-        match kind {
-            InputKind::ManualPath => {
-                if text.is_empty() {
-                    return None;
-                }
-                let p = PathBuf::from(&text);
-                if !p.is_dir() {
-                    self.popup = Some(Popup::Message(vec![format!("{text} is not a directory")]));
-                    return None;
-                }
-                return self.choose_source(p);
-            }
-            InputKind::ShootDate => {
-                let Some(iso) = self.snap.display.read_date(&text) else {
-                    let example = self.snap.display.date(2026, 11, 27);
-                    self.popup = Some(Popup::Message(vec![format!("{text:?} is not a date (e.g. {example})")]));
-                    return None;
-                };
-                self.details.shoot_date = iso;
-                self.details.shoot_src = "given".into();
-                self.details.shoot_edited = true;
-            }
-            InputKind::Model => {
-                if text.contains('|') || text.chars().any(char::is_control) {
-                    self.popup = Some(Popup::Message(vec!["The model name cannot contain '|'.".into()]));
-                    return None;
-                }
-                self.details.model = (!text.is_empty()).then_some(text);
-            }
-            InputKind::Notes => {
-                if text.contains('|') || text.chars().any(char::is_control) {
-                    self.popup = Some(Popup::Message(vec!["Notes cannot contain '|'.".into()]));
-                    return None;
-                }
-                self.details.notes = text;
-            }
-            InputKind::SetLabel => {
-                let label = text.to_uppercase();
-                let mut back = self.prepare_stash.take();
-                if !fieldset::valid_label(&label) {
-                    self.popup = Some(Popup::Message(vec![format!(
-                        "set label {label:?}: use A-Z, 0-9 and '-', at most 12 characters"
-                    )]));
-                    return None;
-                }
-                if let Some(Popup::Prepare(p)) = &mut back {
-                    p.label = label;
-                }
-                self.popup = back;
-            }
-        }
-        None
     }
 }
 

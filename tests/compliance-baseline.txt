@@ -2,7 +2,7 @@
 # Lower it in the same commit that fixes the cases: tests/compliance.sh --update
 rework_markers 35
 functions_over_100_lines 11
-functions_over_60_lines 40
+functions_over_60_lines 38
 files_over_800_lines 2
 state_literals 0
 kind_literals 0
