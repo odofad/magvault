@@ -3,7 +3,6 @@
 
 use std::path::Path;
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("share/cameras");
     println!("cargo:rerun-if-changed={}", dir.display());
@@ -20,6 +19,7 @@ fn main() {
         out.push_str(&format!("    ({n:?}, include_str!({:?})),\n", dir.join(n).display().to_string()));
     }
     out.push(']');
-    let dest = Path::new(&std::env::var("OUT_DIR").unwrap()).join("starter_cameras.rs");
-    std::fs::write(dest, out).unwrap();
+    let dest =
+        Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR for a build script")).join("starter_cameras.rs");
+    std::fs::write(dest, out).expect("cannot write the starter camera list into OUT_DIR");
 }

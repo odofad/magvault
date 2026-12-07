@@ -119,20 +119,22 @@ pub enum Measure<T> {
 }
 
 impl<T: Clone + Ord> Measure<T> {
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     fn from(values: Vec<T>) -> Measure<T> {
         let mut count: BTreeMap<T, usize> = BTreeMap::new();
         for v in values {
             *count.entry(v).or_default() += 1;
         }
-        match count.len() {
-            0 => Measure::Unknown,
-            1 => Measure::One(count.into_keys().next().unwrap()),
-            _ => {
-                let max = *count.values().max().unwrap();
-                let dominant = count.iter().find(|(_, n)| **n == max).map(|(v, _)| v.clone()).unwrap();
-                Measure::Mixed { dominant, all: count.into_keys().collect() }
+        // The most frequent value; on a tie the first in order.
+        let mut dominant: Option<(&T, usize)> = None;
+        for (v, &n) in &count {
+            if dominant.is_none_or(|(_, most)| n > most) {
+                dominant = Some((v, n));
             }
+        }
+        match dominant {
+            None => Measure::Unknown,
+            Some((v, _)) if count.len() == 1 => Measure::One(v.clone()),
+            Some((v, _)) => Measure::Mixed { dominant: v.clone(), all: count.keys().cloned().collect() },
         }
     }
     pub fn values(&self) -> Vec<T> {
@@ -503,5 +505,13 @@ mod tests {
         assert!(Requirements::default().check(&s).ok());
         assert!(Requirements::from_flags(Some("23.976"), None, None).is_err());
         assert!(Requirements::from_flags(None, Some("8K"), None).is_err());
+    }
+
+    #[test]
+    fn the_dominant_value_is_the_most_frequent_and_a_tie_takes_the_first_in_order() {
+        assert_eq!(Measure::<u32>::from(Vec::new()), Measure::Unknown);
+        assert_eq!(Measure::from(vec![25, 25]), Measure::One(25));
+        assert_eq!(Measure::from(vec![50, 25, 50]), Measure::Mixed { dominant: 50, all: vec![25, 50] });
+        assert_eq!(Measure::from(vec![50, 25]), Measure::Mixed { dominant: 25, all: vec![25, 50] }, "a tie");
     }
 }

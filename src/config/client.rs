@@ -82,7 +82,6 @@ impl ClientConfig {
 
 pub const DEFAULT_HELPER: &str = "/usr/lib/magvault/magvault-helper";
 
-#[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
 pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     let path_conf = dir.join("path.conf");
@@ -90,10 +89,13 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
     let kv: BTreeMap<String, String> = textfile::parse_config(&text).into_iter().collect();
     let mut unknown = unknown_keys(&path_conf, &text, CLIENT_PATH_KEYS);
     let get = |k: &str| kv.get(k).filter(|v| !v.is_empty()).cloned();
-    let missing: Vec<&str> = ["staging", "logs", "cameras"].into_iter().filter(|k| get(k).is_none()).collect();
-    if !missing.is_empty() {
-        crate::bail!("{} is missing required keys: {}", path_conf.display(), missing.join(", "));
-    }
+    let (staging, logs, cameras) = match (get("staging"), get("logs"), get("cameras")) {
+        (Some(s), Some(l), Some(c)) => (s, l, c),
+        _ => {
+            let missing: Vec<&str> = ["staging", "logs", "cameras"].into_iter().filter(|k| get(k).is_none()).collect();
+            crate::bail!("{} is missing required keys: {}", path_conf.display(), missing.join(", "));
+        }
+    };
     let server = match get("server_transport").as_deref() {
         Some("local") => {
             let need = |k: &str| {
@@ -127,9 +129,9 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         committer_wait,
         staging_autoclean,
         display,
-        staging: resolve(&dir, &get("staging").unwrap()),
-        logs: resolve(&dir, &get("logs").unwrap()),
-        cameras: resolve(&dir, &get("cameras").unwrap()),
+        staging: resolve(&dir, &staging),
+        logs: resolve(&dir, &logs),
+        cameras: resolve(&dir, &cameras),
         server,
         usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
@@ -218,7 +220,11 @@ mod tests {
     fn given_a_client_path_conf_without_staging_when_loaded_then_refused() {
         let dir = crate::testkit::scratch("config-client-missing");
         write(&dir, "path.conf", "mode: client\nlogs: logs\ncameras: cameras\n");
-        assert!(load_client(&dir).is_err());
+        let e = load_client(&dir).unwrap_err();
+        assert!(e.msg().ends_with("path.conf is missing required keys: staging"), "{}", e.msg());
+        write(&dir, "path.conf", "mode: client\nlogs:\n");
+        let e = load_client(&dir).unwrap_err();
+        assert!(e.msg().ends_with("is missing required keys: staging, logs, cameras"), "an empty value is missing too");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

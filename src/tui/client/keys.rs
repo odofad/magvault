@@ -11,6 +11,17 @@ use std::path::PathBuf;
 
 const PANES: [Pane; 5] = [Pane::Detected, Pane::Card, Pane::Project, Pane::Details, Pane::Targets];
 
+/// Where a pane is in `PANES` (Left / Right and Tab move through them in this order).
+fn pane_index(p: Pane) -> usize {
+    match p {
+        Pane::Detected => 0,
+        Pane::Card => 1,
+        Pane::Project => 2,
+        Pane::Details => 3,
+        Pane::Targets => 4,
+    }
+}
+
 impl App {
     pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
         let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
@@ -190,7 +201,6 @@ impl App {
         }
     }
 
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
     pub(super) fn ingest_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Esc => {
@@ -198,12 +208,11 @@ impl App {
                 None
             }
             KeyCode::Tab | KeyCode::Right => {
-                self.pane = PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + 1) % PANES.len()];
+                self.pane = PANES[(pane_index(self.pane) + 1) % PANES.len()];
                 None
             }
             KeyCode::BackTab | KeyCode::Left => {
-                self.pane =
-                    PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + PANES.len() - 1) % PANES.len()];
+                self.pane = PANES[(pane_index(self.pane) + PANES.len() - 1) % PANES.len()];
                 None
             }
             KeyCode::Char('l') => {
