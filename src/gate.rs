@@ -29,6 +29,7 @@
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
 
+use crate::cmd::Cmd;
 use crate::error::{Context, Error, ErrorKind, Result};
 use crate::ingest::is_mag_folder;
 
@@ -49,9 +50,7 @@ crate::text_enum! {
 use crate::log::Level;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
 
 /// `serve.alive` in the results folder: `alive <unix> <pid> <state>` every 2 s while
 /// `magvault serve` runs, `stopped <unix>` when it stops.
@@ -159,7 +158,9 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             if rest.contains(&"--sender") {
                 crate::bail!("only uploads are allowed");
             }
-            let err = Command::new(rrsync).arg("-wo").arg(&mine).exec();
+            // The upload is rrsync's from here: the gate becomes it (same stdin and stdout,
+            // the SSH channel).
+            let err = Cmd::new(rrsync).arg("-wo").arg(&mine).exec();
             Err(Error::new(format!("cannot run {}: {err}", rrsync.display())))
         }
         ["ping"] => {

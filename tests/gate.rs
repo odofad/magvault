@@ -109,3 +109,48 @@ fn an_unknown_command_is_refused_with_the_protocols_word_on_stderr() {
     }
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn an_upload_is_handed_to_rrsync_write_only_into_the_clients_spool() {
+    let (root, spool, results) = gate_dirs("gate-rrsync");
+    // A stand-in rrsync: says what it was given, and reads the upload from stdin.
+    let rrsync = root.join("rrsync");
+    std::fs::write(&rrsync, "#!/bin/sh\necho \"rrsync $*\"\ncat\n").unwrap();
+    std::fs::set_permissions(&rrsync, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let upload = || {
+        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_magvault"))
+            .args(["gate", "--spool"])
+            .arg(&spool)
+            .arg("--results")
+            .arg(&results)
+            .args(["--client", "dit-a", "--rrsync"])
+            .arg(&rrsync)
+            .env("SSH_ORIGINAL_COMMAND", "rsync --server -tre.iLsfxCIvu . 20261201_x/")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        use std::io::Write;
+        child.stdin.take().unwrap().write_all(b"the upload\n").unwrap();
+        child.wait_with_output().unwrap()
+    };
+    // The stand-in was just written: a process another test forked at that moment may hold
+    // it open until it execs ("Text file busy"); that clears at once.
+    let mut out = upload();
+    for _ in 0..5 {
+        if !String::from_utf8_lossy(&out.stderr).contains("Text file busy") {
+            break;
+        }
+        out = upload();
+    }
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        format!("rrsync -wo {}\nthe upload\n", spool.join("dit-a").display()),
+        "the gate became rrsync: its arguments, and the SSH channel's stdin and stdout"
+    );
+    let refused = gate(&spool, &results, "dit-a", "rsync --server --sender . x/");
+    assert!(!refused.status.success(), "a download is refused before rrsync");
+    let _ = std::fs::remove_dir_all(root);
+}
