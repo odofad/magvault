@@ -111,7 +111,7 @@ impl Transport {
             ));
         }
         if !out.status.success() {
-            return Err(gate_error(verb, &String::from_utf8_lossy(&out.stderr)));
+            return Err(gate_error(verb, out.status.code(), &String::from_utf8_lossy(&out.stderr)));
         }
         Ok(out.stdout_text().trim().to_string())
     }
@@ -312,10 +312,12 @@ impl Transport {
 }
 
 /// A gate call that failed. The gate's own refusal (an unknown verb, a command this key may
-/// not use) is [`ErrorKind::Refused`]: the protocol's word for it is [`crate::gate::REFUSED`]
-/// on its stderr, the only thing a remote refusal carries.
-fn gate_error(verb: &str, stderr: &str) -> Error {
-    let kind = if stderr.contains(crate::gate::REFUSED) { ErrorKind::Refused } else { ErrorKind::Other };
+/// not use) is [`ErrorKind::Refused`]: the gate says so with its exit status
+/// ([`crate::gate::REFUSED_EXIT`], passed on by ssh). A gate older than that status exits 1
+/// for a refusal too, which reads as a failure.
+fn gate_error(verb: &str, status: Option<i32>, stderr: &str) -> Error {
+    let refused = status == Some(i32::from(crate::gate::REFUSED_EXIT));
+    let kind = if refused { ErrorKind::Refused } else { ErrorKind::Other };
     Error::with(kind, format!("server gate refused `{verb}`: {}", esc(stderr.trim())))
 }
 
@@ -350,12 +352,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_gates_refusal_is_kind_refused_with_the_same_message() {
-        let e = gate_error("cameras", &format!("magvault: {}\n", crate::gate::REFUSED));
+    fn the_gates_refusal_is_read_from_its_exit_status_with_the_same_message() {
+        let refused = format!("error: {}\n", crate::gate::REFUSED);
+        let e = gate_error("cameras", Some(3), &refused);
         assert_eq!(e.kind(), ErrorKind::Refused);
-        assert_eq!(e.msg(), format!("server gate refused `cameras`: magvault: {}", crate::gate::REFUSED));
-        let e = gate_error("ping", "ssh: connect to host courage port 22: Connection refused\n");
+        assert_eq!(e.msg(), format!("server gate refused `cameras`: error: {}", crate::gate::REFUSED));
+        let e = gate_error("ping", Some(255), "ssh: connect to host courage port 22: Connection refused\n");
         assert_eq!(e.kind(), ErrorKind::Other, "ssh failing is not the gate refusing");
+        assert_eq!(gate_error("commit x", Some(1), "error: x has not been uploaded").kind(), ErrorKind::Other);
+        assert_eq!(gate_error("cameras", None, "").kind(), ErrorKind::Other, "killed by a signal");
     }
 
     #[test]
