@@ -123,7 +123,7 @@ fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
     }
 }
 
-fn snapshot() -> Snapshot {
+pub(super) fn snapshot() -> Snapshot {
     let mut s = Snapshot::empty(PathBuf::from("/home/op/mvclient/staging"));
     s.server = ServerState::Ready("magvaultclient@courage".into());
     s.cards = vec![card("A7SIII_128")];
