@@ -16,6 +16,7 @@
 
 use super::{flush_issues, parse_cameras, parse_projects, parse_requirements, queue_issue, ServerCamera};
 use crate::cardinfo::Requirements;
+use crate::cmd::Cmd;
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, ErrorKind, Result};
 use crate::ingest::{self, Kind};
@@ -25,7 +26,6 @@ use crate::ui::Ui;
 use crate::util::esc;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub struct Transport {
@@ -42,6 +42,10 @@ pub enum ServerStatus {
 }
 
 pub const COMMITTER_DOWN: &str = "server up, committer down";
+
+/// How long one gate call may take: a connection (`ConnectTimeout=10`), and the gate's
+/// longest answer (a Job card change waits up to 30 s for serve).
+const GATE_TIMEOUT: Duration = Duration::from_secs(120);
 
 const SSH_OPTS: &[&str] = &["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes"];
 
@@ -74,39 +78,42 @@ impl Transport {
 
     /// Run one gate command with `input` on its stdin (the `log` verb).
     pub fn call_input(&self, cmd: &str, input: Option<&str>) -> Result<String> {
-        let mut c = match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                let mut c = Command::new("ssh");
-                c.args(Self::ssh_base(user, host, key)).arg(cmd);
-                c
-            }
+        let tool = match &self.link {
+            ServerLink::Ssh { user, host, key } => Cmd::new("ssh").args(Self::ssh_base(user, host, key)).arg(cmd),
             ServerLink::Local { spool, results, label } => {
-                let mut c = Command::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
-                c.arg("gate").arg("--spool").arg(spool).arg("--results").arg(results).arg("--client").arg(label);
-                c.env("SSH_ORIGINAL_COMMAND", cmd);
-                c
+                Cmd::new(std::env::current_exe().ctx("cannot find the magvault binary")?)
+                    .arg("gate")
+                    .arg("--spool")
+                    .arg(spool)
+                    .arg("--results")
+                    .arg(results)
+                    .arg("--client")
+                    .arg(label)
+                    .env("SSH_ORIGINAL_COMMAND", cmd)
             }
         };
         let verb = cmd.split(' ').next().unwrap_or("");
         if verb != "log" {
             crate::log::dbg("gate", &format!("call {verb}"));
         }
-        let mut child = c
-            .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .ctx("cannot reach the server")?;
-        if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-            use std::io::Write;
-            // A gate that exits early fails the call itself, which is reported.
-            let _ = stdin.write_all(text.as_bytes());
+        // Magvault's process group: a Ctrl+C on the terminal stops the call, as it stops
+        // Magvault.
+        let tool = tool.same_group().timeout(GATE_TIMEOUT);
+        let tool = match input {
+            Some(text) => tool.stdin_bytes(text),
+            None => tool,
+        };
+        let out = tool.output().map_err(|e| Error::with(e.kind(), format!("cannot reach the server: {}", e.msg())))?;
+        if out.timed_out {
+            return Err(Error::with(
+                ErrorKind::ToolFailed,
+                format!("the server did not answer `{verb}` within {} s; stopped", GATE_TIMEOUT.as_secs()),
+            ));
         }
-        let out = child.wait_with_output().ctx("cannot reach the server")?;
         if !out.status.success() {
             return Err(gate_error(verb, &String::from_utf8_lossy(&out.stderr)));
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        Ok(out.stdout_text().trim().to_string())
     }
 
     /// `Err`: the gate cannot be reached (offline). Otherwise ready or committer down.

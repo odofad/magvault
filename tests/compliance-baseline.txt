@@ -16,7 +16,7 @@ ignored_db_writes 0
 unwrap_calls 0
 errors_matched_by_text 2
 prints_in_core 18
-commands_outside_cmd 7
+commands_outside_cmd 5
 unsafe_outside_sys_db 1
 extern_c_outside_sys_db 1
 global_statics 11
