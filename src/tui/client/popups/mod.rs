@@ -4,6 +4,7 @@
 mod clean;
 mod confirm;
 mod jobcard;
+mod message;
 mod password;
 mod pickers;
 mod prepare;
@@ -43,38 +44,15 @@ impl App {
 }
 
 pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
-    let tech = app.show_tech;
-    let (title, lines, w): (String, Vec<Line>, u16) = match p {
-        Popup::Help(screen) => {
-            let (t, h) = help_lines(*screen);
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            l.extend(h.into_iter().map(Line::raw));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            (t, l, 96)
-        }
-        Popup::Log => {
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            if app.log.is_empty() {
-                l.push(Line::styled("  nothing logged yet", dim()));
-            }
-            l.extend(app.log.iter().rev().take(24).rev().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            ("Ingest log".into(), l, 110)
-        }
+    let (title, lines, w) = match p {
+        Popup::Help(screen) => message::help_panel(*screen),
+        Popup::Log => message::log_panel(app),
         Popup::ProjectForm(fm) => project::form_panel(fm),
         Popup::JobCard { project, req, row, error } => jobcard::panel(project, req, *row, error.as_deref()),
         Popup::DeleteTemp { label, .. } => project::delete_panel(label),
         Popup::Redump { text, .. } => confirm::redump_panel(text),
         Popup::Mixed { models, args } => confirm::mixed_panel(models, args),
-        Popup::Message(m) => {
-            let mut l: Vec<Line> = vec![Line::raw("")];
-            l.extend(m.iter().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
-            l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
-            ("Magvault".into(), l, 84)
-        }
+        Popup::Message(m) => message::message_panel(app, m),
         Popup::Password { op, text } => password::panel(op, text),
         Popup::Input { kind, text } => pickers::input_panel(*kind, text),
         Popup::Picker { field, items, sel: s } => pickers::picker_panel(*field, items, *s),
