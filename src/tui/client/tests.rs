@@ -17,22 +17,22 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Terminal;
 use std::path::{Path, PathBuf};
 
-const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-const GB: u64 = 1_000_000_000;
+pub(super) const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+pub(super) const GB: u64 = 1_000_000_000;
 
-fn key(c: KeyCode) -> KeyEvent {
+pub(super) fn key(c: KeyCode) -> KeyEvent {
     KeyEvent::new(c, KeyModifiers::NONE)
 }
 
-fn ch(c: char) -> KeyEvent {
+pub(super) fn ch(c: char) -> KeyEvent {
     key(KeyCode::Char(c))
 }
 
-fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
+pub(super) fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
     keys.iter().filter_map(|k| app.on_key(*k)).collect()
 }
 
-fn screen(app: &App, w: u16, h: u16, name: &str) -> String {
+pub(super) fn screen(app: &App, w: u16, h: u16, name: &str) -> String {
     let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
     t.draw(|f| view::draw(f, app)).unwrap();
     let buf = t.backend().buffer();
@@ -50,7 +50,7 @@ fn screen(app: &App, w: u16, h: u16, name: &str) -> String {
     out
 }
 
-fn camera() -> crate::profiles::CameraProfile {
+pub(super) fn camera() -> crate::profiles::CameraProfile {
     parse_camera(
         Path::new("sony-a7siii.cam"),
         "name: Sony A7S III\nid: sony-a7siii\nvendor: Sony\ncard_layout: DCIM, PRIVATE\nfile_formats: XAVC S, ProRes RAW\n\
@@ -59,7 +59,7 @@ fn camera() -> crate::profiles::CameraProfile {
     .unwrap()
 }
 
-fn card(name: &str) -> Card {
+pub(super) fn card(name: &str) -> Card {
     Card {
         volume: Volume {
             mount: PathBuf::from(format!("/media/op/{name}")),
@@ -77,7 +77,7 @@ fn card(name: &str) -> Card {
     }
 }
 
-fn disk(path: &str, size: u64, label: &str) -> DriveRow {
+pub(super) fn disk(path: &str, size: u64, label: &str) -> DriveRow {
     DriveRow::Disk(Candidate {
         path: path.into(),
         disk: Ok(Disk {
@@ -91,7 +91,7 @@ fn disk(path: &str, size: u64, label: &str) -> DriveRow {
     })
 }
 
-fn set(label: &str, state: Option<MagState>) -> FieldSet {
+pub(super) fn set(label: &str, state: Option<MagState>) -> FieldSet {
     FieldSet {
         set_id: "11111111-2222-4333-8444-555555555555".into(),
         label: label.into(),
@@ -105,14 +105,14 @@ fn set(label: &str, state: Option<MagState>) -> FieldSet {
     }
 }
 
-fn real(id: &str, name: &str) -> Known {
+pub(super) fn real(id: &str, name: &str) -> Known {
     Known { id: id.into(), name: name.into(), kind: Kind::Real, lock: Lock::Real }
 }
 
-const TEMP_ID: &str = "cce28b9f-0000-4000-8000-00000000000f";
+pub(super) const TEMP_ID: &str = "cce28b9f-0000-4000-8000-00000000000f";
 
 /// What the TUI's main loop does with `SaveTemp`: the store creates it with this id.
-fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
+pub(super) fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
     Temp {
         id: TEMP_ID.into(),
         name: name.into(),
@@ -143,7 +143,7 @@ pub(super) fn snapshot() -> Snapshot {
 }
 
 /// Two 25 fps UHD XAVC clips, 11:30 and 15:43 local time on 30/04/2011.
-fn summary() -> crate::cardinfo::Summary {
+pub(super) fn summary() -> crate::cardinfo::Summary {
     use crate::probe::{Clip, MediaInfo, Probe, ProbedFile, Role};
     let local = |h: i64, m: i64| {
         // 2011-04-30 hh:mm in the machine's zone (the test reads it back in local time).
@@ -179,7 +179,7 @@ fn summary() -> crate::cardinfo::Summary {
     crate::cardinfo::summarize(&p)
 }
 
-fn preview(path: &Path) -> Preview {
+pub(super) fn preview(path: &Path) -> Preview {
     let _ = path;
     Preview {
         summary: summary(),
@@ -193,7 +193,7 @@ fn preview(path: &Path) -> Preview {
 }
 
 /// Dashboard → Ingest, the card picked and probed.
-fn in_ingest_with_card() -> App {
+pub(super) fn in_ingest_with_card() -> App {
     let mut app = App::new(snapshot(), Vec::new());
     press(&mut app, &[ch('i')]);
     let acts = press(&mut app, &[key(KeyCode::Enter)]);
@@ -203,7 +203,7 @@ fn in_ingest_with_card() -> App {
     app
 }
 
-fn to_targets_row(app: &mut App, row: usize) {
+pub(super) fn to_targets_row(app: &mut App, row: usize) {
     while app.pane != Pane::Targets {
         press(app, &[key(KeyCode::Tab)]);
     }
@@ -213,107 +213,6 @@ fn to_targets_row(app: &mut App, row: usize) {
     for _ in 0..row {
         press(app, &[key(KeyCode::Down)]);
     }
-}
-
-#[test]
-fn dashboard_then_ingest_and_back() {
-    let mut app = App::new(snapshot(), Vec::new());
-    let s = screen(&app, 150, 42, "dashboard");
-    for want in [
-        "MAGVAULT  ·  Dashboard",
-        "1 Modules",
-        "[i] Ingest",
-        "[h] Server dashboard",
-        "[s] Settings",
-        "2 Server",
-        "● server ready",
-        "3 Local media",
-        "4 Recent activity",
-        "Next",
-        "1 card(s) detected. Press i to ingest.",
-        "q quit",
-        "F1 help",
-    ] {
-        assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
-    }
-    let acts = press(&mut app, &[ch('i')]);
-    assert!(matches!(acts.as_slice(), [Action::Refresh]));
-    assert_eq!(app.screen, Screen::Ingest);
-    let s = screen(&app, 150, 42, "ingest-empty");
-    for want in [
-        "1 Detected",
-        "2 Card",
-        "System time",
-        "3 Project",
-        "4 Details",
-        "5 Targets",
-        "[ p  PULL ]",
-        "Sony A7S III",
-        "A7SIII_128",
-        "Next: Pick a card",
-        "←→ pane",
-        "F1 help",
-        "Esc dashboard",
-    ] {
-        assert!(s.contains(want), "ingest misses {want:?}\n{s}");
-    }
-    // q does not quit outside the dashboard; Esc returns; q quits there.
-    assert!(press(&mut app, &[ch('q')]).is_empty());
-    assert_eq!(app.screen, Screen::Ingest);
-    press(&mut app, &[key(KeyCode::Esc)]);
-    assert_eq!(app.screen, Screen::Dashboard);
-    assert!(matches!(press(&mut app, &[ch('q')]).as_slice(), [Action::Quit]));
-    // Enter on the menu opens the selected module; stubs return with Esc.
-    press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
-    assert!(screen(&app, 120, 36, "stub-logging").contains("Logging comes in Phase 3"));
-    press(&mut app, &[key(KeyCode::Esc)]);
-    assert_eq!(app.screen, Screen::Dashboard);
-}
-
-#[test]
-fn one_card_selected_then_pull_uses_the_cli_arguments() {
-    let mut app = in_ingest_with_card();
-    let s = screen(&app, 150, 42, "ingest-card");
-    assert!(s.contains("· selected"), "{s}");
-    for want in [
-        "Shoot date   30/04/2011  11:30 – 15:43",
-        "Clips        2",
-        "Total size   50.0 MB",
-        "Frame rate   25 fps",
-        "Resolution   4K",
-        "GOP          long-GOP",
-        "Dump status  ● not dumped",
-    ] {
-        assert!(s.contains(want), "card summary misses {want:?}\n{s}");
-    }
-    assert!(!s.contains("C0001.MP4"), "no file list\n{s}");
-    assert!(!s.contains("/media/op/"), "mount paths only with d\n{s}");
-    assert!(s.contains("Shoot day  30/04/2011  guessed"), "{s}");
-    assert!(s.contains("✗ project"), "{s}");
-    // Without a project, p explains what is missing and starts nothing.
-    assert!(press(&mut app, &[ch('p')]).is_empty());
-    assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("project")));
-    press(&mut app, &[key(KeyCode::Esc)]);
-    // Project pane (→ →): Enter opens the dropdown, Enter picks the open project.
-    press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter)]);
-    assert!(
-        matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new temp project…"),
-        "{:?}",
-        app.popup
-    );
-    press(&mut app, &[key(KeyCode::Enter)]);
-    assert!(app.missing().is_empty(), "{:?}", app.missing());
-    let s = screen(&app, 120, 36, "ingest-ready");
-    assert!(s.contains("Ready: press p to pull.") && s.contains("✓ project  ✓ shoot day  ✓ target"), "{s}");
-    let acts = press(&mut app, &[ch('p')]);
-    let [Action::Pull(a)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!(a.base.source, PathBuf::from("/media/op/A7SIII_128"));
-    assert_eq!(a.base.project_id.as_deref(), Some("cce28b9f-0000-4000-8000-000000000001"));
-    assert_eq!(a.base.camera.as_deref(), Some("sony-a7siii"));
-    assert_eq!(a.base.format.as_deref(), Some("XAVC S"));
-    assert_eq!(a.base.shoot_date, None, "a guessed shoot day is guessed again by ingest");
-    assert!(a.base.yes);
-    assert_eq!((a.via, a.mirror_set, a.no_sync), (Via::Staging, false, false));
 }
 
 #[test]
@@ -623,37 +522,6 @@ fn plain_wording_hides_paths_uuids_devices() {
 }
 
 #[test]
-fn arrows_move_panes_and_f1_helps_on_every_screen() {
-    let mut app = App::new(snapshot(), Vec::new());
-    press(&mut app, &[key(KeyCode::F(1))]);
-    let s = screen(&app, 150, 42, "help-dashboard");
-    assert!(s.contains("Help · Dashboard") && s.contains("h Server dashboard") && s.contains("←→ / Tab"), "{s}");
-    press(&mut app, &[key(KeyCode::Esc)]);
-    assert!(app.popup.is_none());
-    // h: the server dashboard (its own key); s: Settings.
-    press(&mut app, &[ch('h')]);
-    assert_eq!(app.screen, Screen::Stub(super::app::Stub::ServerDashboard));
-    press(&mut app, &[key(KeyCode::Esc), ch('s')]);
-    assert_eq!(app.screen, Screen::Stub(super::app::Stub::Settings));
-    press(&mut app, &[key(KeyCode::Esc), ch('i')]);
-    assert_eq!(app.pane, Pane::Detected);
-    press(&mut app, &[key(KeyCode::Right)]);
-    assert_eq!(app.pane, Pane::Card);
-    press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Right)]);
-    assert_eq!(app.pane, Pane::Targets);
-    press(&mut app, &[key(KeyCode::Right)]);
-    assert_eq!(app.pane, Pane::Detected, "wraps");
-    press(&mut app, &[key(KeyCode::Left)]);
-    assert_eq!(app.pane, Pane::Targets);
-    press(&mut app, &[key(KeyCode::F(1))]);
-    let s = screen(&app, 150, 42, "help-ingest");
-    assert!(
-        s.contains("Help · Ingest") && s.contains("red not dumped") && s.contains("While pulling: x aborts"),
-        "{s}"
-    );
-}
-
-#[test]
 fn requirements_warning_is_shown_and_new_project_carries_them() {
     // Existing project requires HD; the card is 4K: warning, not a stop.
     let mut s = snapshot();
@@ -771,32 +639,6 @@ fn dump_colours_staging_bar_and_clock() {
         "Staging auto-cleans once two backups exist. Can be disabled. Never cleaned if it is the only copy."
     ));
     assert!(screen(&app, 150, 42, "log-visible").contains("┌ Log"), "the Log fits at 150x42 with four targets");
-}
-
-#[test]
-fn inline_pull_locks_inputs_and_x_aborts() {
-    use crate::out::Msg;
-    let mut app = in_ingest_with_card();
-    app.start_pull("Pull A7SIII_128");
-    app.job_msg(Msg::Progress { label: "copying".into(), done: 18_200_000, total: 42_700_000 });
-    let s = screen(&app, 150, 42, "pull-inline");
-    for want in [
-        "Ingesting",
-        "x ABORT",
-        "18.2 MB / 42.7 MB  (43%)",
-        "✓ hash",
-        "● copy",
-        "○ verify",
-        "Inputs locked until verified",
-        "x abort ingest",
-        "2 Card",
-    ] {
-        assert!(s.contains(want), "misses {want:?}\n{s}");
-    }
-    assert!(press(&mut app, &[ch('p'), key(KeyCode::Esc), key(KeyCode::Right)]).is_empty());
-    assert_eq!(app.pane, Pane::Detected, "inputs locked");
-    assert!(matches!(press(&mut app, &[ch('x')]).as_slice(), [Action::Cancel]));
-    assert!(screen(&app, 120, 36, "pull-aborting").contains("aborting…"));
 }
 
 #[test]

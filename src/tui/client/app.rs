@@ -18,7 +18,7 @@ use crate::fieldset::{self, Disk, FieldSet, SetStatus};
 use crate::ingest;
 use crate::profiles::CameraProfile;
 use crate::util::human;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
 /// The sudo password on its way from the prompt to `sudo -S`; never printed.
@@ -95,8 +95,6 @@ pub enum Pane {
     Details,
     Targets,
 }
-
-const PANES: [Pane; 5] = [Pane::Detected, Pane::Card, Pane::Project, Pane::Details, Pane::Targets];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -563,7 +561,7 @@ impl App {
     }
 
     /// `e`: edit a local temp project (only while it has no mags).
-    fn edit_project(&mut self, k: Option<Known>) {
+    pub(super) fn edit_project(&mut self, k: Option<Known>) {
         let Some(k) = k else {
             self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
             return;
@@ -586,7 +584,7 @@ impl App {
     }
 
     /// Delete key: delete a local temp project (asks first).
-    fn delete_project(&mut self, k: Option<Known>) {
+    pub(super) fn delete_project(&mut self, k: Option<Known>) {
         let Some(k) = k else {
             self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
             return;
@@ -647,7 +645,7 @@ impl App {
         }
     }
 
-    fn pull_or_ask_mixed(&mut self, a: ClientArgs) -> Option<Action> {
+    pub(super) fn pull_or_ask_mixed(&mut self, a: ClientArgs) -> Option<Action> {
         let mixed = match &self.preview {
             Some(Ok(p)) => p.mixed.clone(),
             _ => Vec::new(),
@@ -763,118 +761,6 @@ impl App {
 
     // ---- keys --------------------------------------------------------------------------
 
-    pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
-        if let Some(j) = &mut self.job {
-            // A step is running: x / Ctrl-C abort it, d toggles details, nothing else.
-            if (ctrl_c || k.code == KeyCode::Char('x')) && !j.cancelling {
-                j.cancelling = true;
-                return Some(Action::Cancel);
-            }
-            if k.code == KeyCode::Char('d') {
-                self.show_tech = !self.show_tech;
-            }
-            return None;
-        }
-        if k.code == KeyCode::F(1)
-            && !matches!(
-                self.popup,
-                Some(Popup::Password { .. }) | Some(Popup::Input { .. }) | Some(Popup::ProjectForm(_))
-            )
-        {
-            self.popup = Some(Popup::Help(self.screen));
-            return None;
-        }
-        if let Some(Popup::Password { .. }) = &self.popup {
-            return self.password_key(k, ctrl_c);
-        }
-        if ctrl_c {
-            return Some(Action::Quit);
-        }
-        if self.popup.is_some() {
-            return self.popup_key(k);
-        }
-        if matches!(self.screen, Screen::Dashboard | Screen::Ingest) {
-            match k.code {
-                KeyCode::Char('d') => {
-                    self.show_tech = !self.show_tech;
-                    return None;
-                }
-                KeyCode::Char('y') => return self.sync_key(),
-                _ => {}
-            }
-        }
-        match self.screen {
-            Screen::Dashboard => self.dashboard_key(k),
-            Screen::Stub(_) => {
-                if k.code == KeyCode::Esc || k.code == KeyCode::Char('q') {
-                    self.screen = Screen::Dashboard;
-                }
-                None
-            }
-            Screen::Ingest => self.ingest_key(k),
-            Screen::JobCard => self.jobcard_key(k),
-        }
-    }
-
-    fn jobcard_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let list = self.projects();
-        match k.code {
-            KeyCode::Esc => {
-                self.screen = Screen::Dashboard;
-                None
-            }
-            KeyCode::Up => {
-                self.jc_sel = self.jc_sel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.jc_sel = (self.jc_sel + 1).min(list.len().saturating_sub(1));
-                None
-            }
-            KeyCode::Char('r') => {
-                self.refreshing = true;
-                Some(Action::Refresh)
-            }
-            KeyCode::Char('e') => {
-                let p = list.get(self.jc_sel).cloned()?;
-                let online = matches!(self.snap.server, ServerState::Ready(_) | ServerState::CommitterDown(..));
-                let why = if self.jc_sending {
-                    Some("A Job card change is on its way to the server; wait for the answer.".to_string())
-                } else if p.local() {
-                    Some(format!(
-                        "{} is a local temp project (not on the server yet): change it in Ingest (3 Project, e).",
-                        p.label()
-                    ))
-                } else if self.snap.producer != Some(true) {
-                    Some("Only a producer key can change the Job card. This key is read-only for it.".to_string())
-                } else if !online {
-                    Some("The server is not reachable; the Job card can only be changed online.".to_string())
-                } else {
-                    None
-                };
-                let not_producer = !self.jc_sending && !p.local() && self.snap.producer != Some(true);
-                match why {
-                    Some(w) => {
-                        self.popup = Some(Popup::Message(vec![w]));
-                        if not_producer {
-                            return Some(Action::JobCardRefused {
-                                label: p.label(),
-                                why: "this key is not a producer key; the Job card is read-only for it".into(),
-                            });
-                        }
-                    }
-                    None => {
-                        let req = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
-                        self.popup = Some(Popup::JobCard { project: p, req, row: 0, error: None });
-                    }
-                }
-                None
-            }
-            _ => None,
-        }
-    }
-
     /// serve answered a Job card change.
     pub fn jobcard_done(&mut self, r: std::result::Result<String, String>) {
         self.jc_sending = false;
@@ -890,7 +776,7 @@ impl App {
         }
     }
 
-    fn password_key(&mut self, k: KeyEvent, ctrl_c: bool) -> Option<Action> {
+    pub(super) fn password_key(&mut self, k: KeyEvent, ctrl_c: bool) -> Option<Action> {
         let Some(Popup::Password { op, mut text }) = self.popup.take() else { return None };
         match k.code {
             _ if ctrl_c => {}
@@ -929,297 +815,12 @@ impl App {
         }
     }
 
-    fn sync_key(&mut self) -> Option<Action> {
-        let pending = self.snap.staging_pending.len() + self.snap.sets.iter().map(|s| s.pending().len()).sum::<usize>();
-        if self.snap.server == ServerState::NotConfigured {
-            self.popup = Some(Popup::Message(vec!["No server is configured; mags stay pending here.".into()]));
-            None
-        } else if pending == 0 {
-            self.popup = Some(Popup::Message(vec!["Nothing to sync: no mag is waiting for the server.".into()]));
-            None
-        } else {
-            Some(Action::Sync)
-        }
-    }
-
     /// Mags waiting for the server (staging + field sets).
     pub fn pending_total(&self) -> usize {
         self.snap.staging_pending.len() + self.snap.sets.iter().map(|s| s.pending().len()).sum::<usize>()
     }
 
-    fn open_module(&mut self, c: char) -> Option<Action> {
-        match c {
-            'i' => {
-                self.screen = Screen::Ingest;
-                self.pane = Pane::Detected;
-                Some(Action::Refresh)
-            }
-            'j' => {
-                self.screen = Screen::JobCard;
-                self.jc_sel = self.jc_sel.min(self.projects().len().saturating_sub(1));
-                Some(Action::Refresh)
-            }
-            'g' => {
-                self.screen = Screen::Stub(Stub::Logging);
-                None
-            }
-            'l' => {
-                self.screen = Screen::Stub(Stub::Library);
-                None
-            }
-            'h' => {
-                self.screen = Screen::Stub(Stub::ServerDashboard);
-                None
-            }
-            's' => {
-                self.screen = Screen::Stub(Stub::Settings);
-                None
-            }
-            _ => None,
-        }
-    }
-
-    fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
-        match k.code {
-            KeyCode::Char('q') => Some(Action::Quit),
-            KeyCode::Char('r') => {
-                self.refreshing = true;
-                Some(Action::Refresh)
-            }
-            KeyCode::Up => {
-                self.dash_sel = self.dash_sel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.dash_sel = (self.dash_sel + 1).min(MENU.len() - 1);
-                None
-            }
-            KeyCode::Enter => self.open_module(MENU[self.dash_sel].0),
-            KeyCode::Char(c) => self.open_module(c),
-            _ => None,
-        }
-    }
-
-    #[expect(clippy::unwrap_used, reason = "rework: wave 5, invariant `expect` or an error (rulebook §4)")]
-    fn ingest_key(&mut self, k: KeyEvent) -> Option<Action> {
-        match k.code {
-            KeyCode::Esc => {
-                self.screen = Screen::Dashboard;
-                None
-            }
-            KeyCode::Tab | KeyCode::Right => {
-                self.pane = PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + 1) % PANES.len()];
-                None
-            }
-            KeyCode::BackTab | KeyCode::Left => {
-                self.pane =
-                    PANES[(PANES.iter().position(|p| *p == self.pane).unwrap() + PANES.len() - 1) % PANES.len()];
-                None
-            }
-            KeyCode::Char('l') => {
-                self.popup = Some(Popup::Log);
-                None
-            }
-            KeyCode::Up => {
-                self.move_cursor(-1);
-                None
-            }
-            KeyCode::Down => {
-                self.move_cursor(1);
-                None
-            }
-            KeyCode::Enter => self.enter(),
-            KeyCode::Char(' ') if self.pane == Pane::Targets => self.enter(),
-            KeyCode::Char('r') => {
-                self.refreshing = true;
-                self.log("rescan".into());
-                Some(Action::Refresh)
-            }
-            KeyCode::Char('n') => {
-                self.popup = Some(Popup::ProjectForm(ProjectForm::new()));
-                None
-            }
-            KeyCode::Char('e') if self.pane == Pane::Project => {
-                self.edit_project(self.project.clone());
-                None
-            }
-            KeyCode::Delete if self.pane == Pane::Project => {
-                self.delete_project(self.project.clone());
-                None
-            }
-            KeyCode::Char('p') => match self.pull_args() {
-                Ok(a) => match self.dumped_note() {
-                    Some(text) => {
-                        self.popup = Some(Popup::Redump { args: Box::new(a), text });
-                        None
-                    }
-                    None => self.pull_or_ask_mixed(a),
-                },
-                Err(missing) => {
-                    self.popup =
-                        Some(Popup::Message(vec!["Pull needs:".to_string(), format!("  {}", missing.join(", "))]));
-                    None
-                }
-            },
-            KeyCode::Char('o') => self.open_prepare(),
-            KeyCode::Char('c') => self.open_clean(),
-            _ => None,
-        }
-    }
-
-    fn move_cursor(&mut self, d: i32) {
-        let step = |v: &mut usize, len: usize| {
-            if len == 0 {
-                *v = 0;
-            } else if d < 0 {
-                *v = v.saturating_sub(1);
-            } else {
-                *v = (*v + 1).min(len - 1);
-            }
-        };
-        match self.pane {
-            Pane::Detected => step(&mut self.card_sel, self.snap.cards.len() + 1),
-            Pane::Card => {}
-            Pane::Project => {
-                let n = self.projects().len();
-                step(&mut self.project_sel, n)
-            }
-            Pane::Details => step(&mut self.detail_sel, FIELDS.len()),
-            Pane::Targets => {
-                let n = self.targets().len();
-                step(&mut self.target_sel, n)
-            }
-        }
-    }
-
-    #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-    fn enter(&mut self) -> Option<Action> {
-        match self.pane {
-            Pane::Detected => {
-                if self.card_sel >= self.snap.cards.len() {
-                    self.popup = Some(Popup::Input { kind: InputKind::ManualPath, text: String::new() });
-                    return None;
-                }
-                let c = self.snap.cards[self.card_sel].clone();
-                if let Some(p) = &c.problem {
-                    self.popup = Some(Popup::Message(vec![format!("That card cannot be ingested: {p}")]));
-                    return None;
-                }
-                self.choose_source(c.volume.mount)
-            }
-            Pane::Card => None,
-            Pane::Project => {
-                // The project dropdown: open real projects, temps (T), then "new temp project…".
-                let mut items: Vec<String> = self
-                    .projects()
-                    .iter()
-                    .map(|p| {
-                        let r = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
-                        let mut s = p.label();
-                        if !r.is_empty() {
-                            s.push_str(&format!("  · requires {}", r.display()));
-                        }
-                        match p.lock {
-                            Lock::Free => s.push_str("  · local (e edit, Del delete)"),
-                            Lock::Pending(_) => s.push_str("  · local, locked"),
-                            _ => {}
-                        }
-                        s
-                    })
-                    .collect();
-                items.push("+ new temp project…".into());
-                let sel = self.project_sel.min(items.len() - 1);
-                self.popup = Some(Popup::Picker { field: Field::Project, items, sel });
-                None
-            }
-            Pane::Details => {
-                let field = FIELDS[self.detail_sel];
-                let items: Vec<String> = match field {
-                    Field::Camera => self.snap.cameras.iter().map(|c| c.id.clone()).collect(),
-                    Field::Format => self.camera().map(|c| c.file_formats.clone()).unwrap_or_default(),
-                    Field::Gamma => self.camera().map(|c| c.gamma.clone()).unwrap_or_default(),
-                    Field::Gamut => self.camera().map(|c| c.gamut.clone()).unwrap_or_default(),
-                    Field::Project => Vec::new(),
-                    Field::ShootDate => {
-                        let text = if self.details.shoot_date.is_empty() {
-                            String::new()
-                        } else {
-                            self.snap.display.iso_date(&self.details.shoot_date)
-                        };
-                        self.popup = Some(Popup::Input { kind: InputKind::ShootDate, text });
-                        return None;
-                    }
-                    Field::Notes => {
-                        self.popup = Some(Popup::Input { kind: InputKind::Notes, text: self.details.notes.clone() });
-                        return None;
-                    }
-                    Field::Model => {
-                        let text = self.details.model.clone().unwrap_or_default();
-                        self.popup = Some(Popup::Input { kind: InputKind::Model, text });
-                        return None;
-                    }
-                };
-                if items.is_empty() {
-                    self.popup = Some(Popup::Message(vec![if field == Field::Camera {
-                        "No camera profiles. Missing profile? Admin only.".into()
-                    } else {
-                        "Pick the camera first.".into()
-                    }]));
-                    return None;
-                }
-                let current = match field {
-                    Field::Camera => self.details.camera.clone().unwrap_or_default(),
-                    Field::Format => self.details.format.clone(),
-                    Field::Gamma => self.details.gamma.clone(),
-                    _ => self.details.gamut.clone(),
-                };
-                let sel = items.iter().position(|i| *i == current).unwrap_or(0);
-                self.popup = Some(Popup::Picker { field, items, sel });
-                None
-            }
-            Pane::Targets => {
-                match self.targets().get(self.target_sel).cloned() {
-                    Some(TargetRow::Staging) => self.use_staging = !self.use_staging,
-                    Some(TargetRow::Server) => {
-                        if self.snap.server == ServerState::NotConfigured {
-                            self.popup = Some(Popup::Message(vec!["No server is configured in path.conf.".into()]));
-                        } else {
-                            self.use_server = !self.use_server;
-                        }
-                    }
-                    Some(TargetRow::Set(i)) => {
-                        let s = &self.snap.sets[i];
-                        if s.status != SetStatus::Valid {
-                            self.popup =
-                                Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
-                        } else if self.use_set.as_deref() == Some(&s.label) {
-                            self.use_set = None;
-                        } else {
-                            self.use_set = Some(s.label.clone());
-                        }
-                    }
-                    Some(TargetRow::Drive(_)) => {
-                        self.popup = Some(Popup::Message(vec![
-                            "Only a valid field set (master + slave) can be a target.".into(),
-                            "o opens Prepare for a drive that is not valid.".into(),
-                        ]))
-                    }
-                    None => {}
-                }
-                None
-            }
-        }
-    }
-
-    fn choose_source(&mut self, path: PathBuf) -> Option<Action> {
-        self.source = Some(path.clone());
-        self.preview = None;
-        self.probing = true;
-        self.log(format!("card selected   {}", path.display()));
-        Some(Action::Probe(path))
-    }
-
-    fn open_prepare(&mut self) -> Option<Action> {
+    pub(super) fn open_prepare(&mut self) -> Option<Action> {
         // On a set row: a set waiting for its slave continues at step 2; a set with pending
         // mags or a complete set is not prepared again.
         if self.pane == Pane::Targets {
@@ -1268,7 +869,7 @@ impl App {
         None
     }
 
-    fn open_clean(&mut self) -> Option<Action> {
+    pub(super) fn open_clean(&mut self) -> Option<Action> {
         let set = match self.targets().get(self.target_sel).cloned() {
             Some(TargetRow::Set(i)) if self.pane == Pane::Targets => Some(self.snap.sets[i].clone()),
             _ if self.snap.sets.len() == 1 => Some(self.snap.sets[0].clone()),
@@ -1318,7 +919,7 @@ impl App {
     }
 
     #[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-    fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
+    pub(super) fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
         let popup = self.popup.take().expect("popup");
         match popup {
             Popup::Message(_) | Popup::Help(_) | Popup::Log => None, // any key closes
