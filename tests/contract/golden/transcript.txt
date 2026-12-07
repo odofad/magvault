@@ -96,7 +96,7 @@ USAGE
 A job is named by the first 8 or more characters of its UUID (from status).
 
 EXAMPLE
-  magvault encoder new <TODAYC>_4bfb9afb --profile hevc-hq --file A001/C001.MP4
+  magvault encoder new 20261203_4bfb9afb --profile hevc-hq --file A001/C001.MP4
 --- stderr
 --- exit 0
 
