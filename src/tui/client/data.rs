@@ -269,3 +269,56 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
         ffprobe,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::client::app::App;
+    use crate::tui::client::tests::{screen, snapshot};
+
+    #[test]
+    fn recent_activity_reads_daily_logs_only_and_keeps_context_with_its_entry() {
+        // Wave 2 item H (Wave 1 retest): a non-Magvault *.log in the logs folder sorted after the
+        // dated logs and was shown raw (df output, "…img: OK"); context lines showed on their own.
+        let dir = std::env::temp_dir().join(format!("magvault-h-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("2026-12-02.log"), "2026-12-02T09:00:00Z  INFO   ingest    older day\n").unwrap();
+        std::fs::write(
+            dir.join("2026-12-03.log"),
+            "2026-12-03T10:00:00Z  INFO   ingest    Mag A ingested\n\
+             Filesystem 1K-blocks Used Available\n\
+             2026-12-03T10:05:00Z  ERROR  ingest    Ingest of /media/op/CARD failed; nothing committed\n  \
+             rsync: connection unexpectedly closed\n\
+             2026-12-03T10:06:00Z  WARN   usb       prepare cancelled\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("check.log"), "Sony-PXW-FS7.img: OK\n/dev/sda1 100G 50G 50G 50% /\n").unwrap();
+        let entries = recent_log(&dir, 12);
+        let lines: Vec<&str> = entries.iter().map(|e| e.line.as_str()).collect();
+        assert_eq!(
+            lines,
+            vec![
+                "2026-12-03T10:06:00Z  WARN   usb       prepare cancelled",
+                "2026-12-03T10:05:00Z  ERROR  ingest    Ingest of /media/op/CARD failed; nothing committed",
+                "2026-12-03T10:00:00Z  INFO   ingest    Mag A ingested",
+            ],
+            "the dated log only, entries only (the stray line is dropped)"
+        );
+        assert_eq!(entries[1].context, vec!["rsync: connection unexpectedly closed".to_string()]);
+        assert!(is_daily_log("2026-12-03.log") && !is_daily_log("check.log"));
+        assert!(!is_daily_log("2026-12-03.log.1") && !is_daily_log("2026-1-03.log"));
+        // On screen: the context line sits right under its entry, indented, never on its own.
+        let mut s = snapshot();
+        s.activity = entries;
+        let app = App::new(s, Vec::new());
+        let sc = screen(&app, 150, 42, "activity-context");
+        let rows: Vec<&str> = sc.lines().collect();
+        let at = rows.iter().position(|r| r.contains("10:05  ✖ Ingest of CARD failed; nothing committed")).expect(&sc);
+        assert!(rows[at + 1].contains("          rsync: connection unexpectedly closed"), "{sc}");
+        for raw in ["Sony-PXW-FS7.img: OK", "Filesystem 1K-blocks", "older day"] {
+            assert!(!sc.contains(raw), "{raw} shown\n{sc}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

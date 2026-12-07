@@ -706,3 +706,35 @@ pub fn set_state(s: &FieldSet) -> String {
         SetStatus::Incomplete(r) | SetStatus::Inconsistent(r) => format!("not usable: {r}"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::client::tests::*;
+    use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn targets_map_to_ingest_routes_and_warn_without_backup() {
+        let mut s = snapshot();
+        s.sets = vec![set("TESTSET1", None)];
+        let mut app = App::new(s, Vec::new());
+        press(&mut app, &[ch('i')]);
+        assert!(screen(&app, 150, 42, "targets")
+            .contains("[!] No field backup selected: keep the card until the server confirms."));
+        to_targets_row(&mut app, 2); // the set row
+        press(&mut app, &[key(KeyCode::Enter)]);
+        assert_eq!(app.use_set.as_deref(), Some("TESTSET1"));
+        assert!(app.target_warning().is_none());
+        assert_eq!(app.route().unwrap(), (Via::Staging, true), "staging + set = --mirror-set");
+        to_targets_row(&mut app, 0);
+        press(&mut app, &[key(KeyCode::Enter)]); // staging off
+        assert_eq!(app.route().unwrap(), (Via::Set, false), "set only = --via set");
+        to_targets_row(&mut app, 2);
+        press(&mut app, &[key(KeyCode::Enter)]); // set off
+        assert_eq!(app.route().unwrap(), (Via::Direct, false), "server only = --via direct");
+        to_targets_row(&mut app, 1);
+        press(&mut app, &[key(KeyCode::Enter)]); // server off
+        assert!(app.route().is_err());
+        assert!(app.missing().iter().any(|m| m.contains("no target")));
+    }
+}

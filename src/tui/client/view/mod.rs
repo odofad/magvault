@@ -215,3 +215,22 @@ fn space_bar(used: u64, free: u64, w: usize) -> String {
     let n = if total == 0 { 0 } else { ((used as f64 / total as f64) * w as f64).round() as usize }.min(w);
     format!("{}{}", "█".repeat(n), "░".repeat(w - n))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::client::tests::*;
+
+    #[test]
+    fn small_terminal_asks_to_resize() {
+        let app = App::new(snapshot(), Vec::new());
+        assert!(screen(&app, 100, 30, "small").contains("Resize the terminal"));
+    }
+
+    #[test]
+    fn plain_wording_hides_paths_uuids_devices() {
+        let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
+        assert_eq!(scrub(&raw, false), "Mag mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
+        assert_eq!(scrub(&raw, true), raw);
+    }
+}

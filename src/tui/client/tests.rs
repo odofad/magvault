@@ -1,12 +1,12 @@
-//! Key-script tests on ratatui's TestBackend: keys go into `App::on_key`, the screen is
-//! drawn into a test buffer and searched. No terminal, no drives, no sudo.
+//! Fixtures for the client TUI's tests (each file holds the tests of its own code): key
+//! scripts on ratatui's TestBackend go into `App::on_key`, the screen is drawn into a test
+//! buffer and searched. No terminal, no drives, no sudo.
 //! `MAGVAULT_TUI_DUMP=<dir>` writes every checked screen as text for review.
 
 use super::app::{Action, App, Pane};
 use super::data::{DriveRow, Preview, ServerState, Snapshot};
 use super::view;
 use crate::cardinfo::Requirements;
-use crate::client::client_ingest::Via;
 use crate::client::temps::{Known, Lock, Temp};
 use crate::discover::{Card, Volume};
 use crate::fieldset::{Candidate, Disk, FieldSet, MagEntry, MagState, SetStatus};
@@ -213,89 +213,4 @@ pub(super) fn to_targets_row(app: &mut App, row: usize) {
     for _ in 0..row {
         press(app, &[key(KeyCode::Down)]);
     }
-}
-
-#[test]
-fn targets_map_to_ingest_routes_and_warn_without_backup() {
-    let mut s = snapshot();
-    s.sets = vec![set("TESTSET1", None)];
-    let mut app = App::new(s, Vec::new());
-    press(&mut app, &[ch('i')]);
-    assert!(screen(&app, 150, 42, "targets")
-        .contains("[!] No field backup selected: keep the card until the server confirms."));
-    to_targets_row(&mut app, 2); // the set row
-    press(&mut app, &[key(KeyCode::Enter)]);
-    assert_eq!(app.use_set.as_deref(), Some("TESTSET1"));
-    assert!(app.target_warning().is_none());
-    assert_eq!(app.route().unwrap(), (Via::Staging, true), "staging + set = --mirror-set");
-    to_targets_row(&mut app, 0);
-    press(&mut app, &[key(KeyCode::Enter)]); // staging off
-    assert_eq!(app.route().unwrap(), (Via::Set, false), "set only = --via set");
-    to_targets_row(&mut app, 2);
-    press(&mut app, &[key(KeyCode::Enter)]); // set off
-    assert_eq!(app.route().unwrap(), (Via::Direct, false), "server only = --via direct");
-    to_targets_row(&mut app, 1);
-    press(&mut app, &[key(KeyCode::Enter)]); // server off
-    assert!(app.route().is_err());
-    assert!(app.missing().iter().any(|m| m.contains("no target")));
-}
-
-#[test]
-fn small_terminal_asks_to_resize() {
-    let app = App::new(snapshot(), Vec::new());
-    assert!(screen(&app, 100, 30, "small").contains("Resize the terminal"));
-}
-
-#[test]
-fn plain_wording_hides_paths_uuids_devices() {
-    use super::view::scrub;
-    let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
-    assert_eq!(scrub(&raw, false), "Mag mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
-    assert_eq!(scrub(&raw, true), raw);
-}
-
-#[test]
-fn recent_activity_reads_daily_logs_only_and_keeps_context_with_its_entry() {
-    // Wave 2 item H (Wave 1 retest): a non-Magvault *.log in the logs folder sorted after the
-    // dated logs and was shown raw (df output, "…img: OK"); context lines showed on their own.
-    let dir = std::env::temp_dir().join(format!("magvault-h-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("2026-12-02.log"), "2026-12-02T09:00:00Z  INFO   ingest    older day\n").unwrap();
-    std::fs::write(
-        dir.join("2026-12-03.log"),
-        "2026-12-03T10:00:00Z  INFO   ingest    Mag A ingested\n\
-         Filesystem 1K-blocks Used Available\n\
-         2026-12-03T10:05:00Z  ERROR  ingest    Ingest of /media/op/CARD failed; nothing committed\n  \
-         rsync: connection unexpectedly closed\n\
-         2026-12-03T10:06:00Z  WARN   usb       prepare cancelled\n",
-    )
-    .unwrap();
-    std::fs::write(dir.join("check.log"), "Sony-PXW-FS7.img: OK\n/dev/sda1 100G 50G 50G 50% /\n").unwrap();
-    let entries = super::data::recent_log(&dir, 12);
-    let lines: Vec<&str> = entries.iter().map(|e| e.line.as_str()).collect();
-    assert_eq!(
-        lines,
-        vec![
-            "2026-12-03T10:06:00Z  WARN   usb       prepare cancelled",
-            "2026-12-03T10:05:00Z  ERROR  ingest    Ingest of /media/op/CARD failed; nothing committed",
-            "2026-12-03T10:00:00Z  INFO   ingest    Mag A ingested",
-        ],
-        "the dated log only, entries only (the stray line is dropped)"
-    );
-    assert_eq!(entries[1].context, vec!["rsync: connection unexpectedly closed".to_string()]);
-    assert!(super::data::is_daily_log("2026-12-03.log") && !super::data::is_daily_log("check.log"));
-    assert!(!super::data::is_daily_log("2026-12-03.log.1") && !super::data::is_daily_log("2026-1-03.log"));
-    // On screen: the context line sits right under its entry, indented, never on its own.
-    let mut s = snapshot();
-    s.activity = entries;
-    let app = App::new(s, Vec::new());
-    let sc = screen(&app, 150, 42, "activity-context");
-    let rows: Vec<&str> = sc.lines().collect();
-    let at = rows.iter().position(|r| r.contains("10:05  ✖ Ingest of CARD failed; nothing committed")).expect(&sc);
-    assert!(rows[at + 1].contains("          rsync: connection unexpectedly closed"), "{sc}");
-    for raw in ["Sony-PXW-FS7.img: OK", "Filesystem 1K-blocks", "older day"] {
-        assert!(!sc.contains(raw), "{raw} shown\n{sc}");
-    }
-    let _ = std::fs::remove_dir_all(&dir);
 }
