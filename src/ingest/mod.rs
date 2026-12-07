@@ -73,7 +73,7 @@ use crate::util::{self, esc, human};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
 use std::time::Duration;
 
 #[derive(Debug, Default, Clone)]

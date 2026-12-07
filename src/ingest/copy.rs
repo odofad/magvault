@@ -32,7 +32,7 @@ pub fn rsync_to(
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
     crate::log::dbg("rsync", &format!("start {label} {} file(s) → {}", rels.len(), esc(&dst_arg)));
-    let mut child = Command::new("rsync")
+    let mut child = Cmd::new("rsync")
         .arg("-t")
         .arg("--no-links")
         .arg("--no-devices")
@@ -44,11 +44,13 @@ pub fn rsync_to(
         .args(extra)
         .arg(&src_arg)
         .arg(&dst_arg)
-        .env("LC_ALL", "C")
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .c_locale()
+        // Magvault's process group and stdin, as before: a Ctrl+C on the terminal reaches
+        // rsync too. A copy has no wall-clock timeout; interrupts stop it (below).
+        .same_group()
+        .keep_stdin()
         .spawn()
-        .ctx("cannot start rsync")?;
+        .map_err(|e| Error::with(e.kind(), format!("cannot start rsync: {}", e.msg())))?;
     // rsync's progress (stdout) and messages (stderr) are passed on as they come: to the
     // terminal on the command line, as progress and lines in the TUI. The reader threads
     // hand them to this thread, which has the Ui.
