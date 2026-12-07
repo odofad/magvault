@@ -6,7 +6,7 @@
 use super::*;
 
 pub fn require_tool(name: &str, args: &[&str], why: &str) -> Result<()> {
-    match Command::new(name).args(args).output() {
+    match Cmd::new(name).args(args).timeout(cmd::QUICK).output() {
         Ok(o) if o.status.success() => Ok(()),
         _ => Err(Error::new(format!("`{name}` not found or not working: {why}"))),
     }
@@ -389,5 +389,14 @@ mod tests {
         assert!(check_space(&dir, 0, 0).is_ok());
         assert!(check_space(&dir, u64::MAX / 200, 0).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_required_tool_must_run_and_succeed() {
+        assert!(require_tool("true", &[], "test").is_ok());
+        for missing in ["false", "magvault-no-such-tool"] {
+            let e = require_tool(missing, &["--version"], "rsync is required").unwrap_err();
+            assert_eq!(e.msg(), format!("`{missing}` not found or not working: rsync is required"));
+        }
     }
 }

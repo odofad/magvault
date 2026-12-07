@@ -1,6 +1,7 @@
 //! Probe a card (or folder): walk files and sidecars, classify them, ffprobe the media,
 //! and guess camera / shoot day for the operator to confirm (PLAN.md "Ingest flow" 1-3).
 
+use crate::cmd::{self, Cmd};
 use crate::error::{Context, Result};
 use crate::profiles::{glob_match, CameraProfile};
 use crate::time;
@@ -8,7 +9,7 @@ use crate::util::esc;
 use std::collections::HashMap;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::time::Duration;
 
 // No junk filter (PLAN.md "Mag rules"): every file on the card is copied, including
 // SALVAGE.TMP, AppleDouble `._*` and `.DS_Store`. Only Magvault's own additions
@@ -234,8 +235,11 @@ pub fn configure_ffprobe(path: Option<&str>) {
 }
 
 fn runs(p: &Path) -> bool {
-    Command::new(p).arg("-version").output().map(|o| o.status.success()).unwrap_or(false)
+    Cmd::new(p).arg("-version").timeout(cmd::QUICK).output().is_ok_and(|o| o.status.success())
 }
+
+/// How long ffprobe may read one file's headers before it is stopped (a stuck card).
+const FFPROBE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Where ffprobe is: `ffprobe` on PATH, else the `ffprobe:` path from magvault.conf, else
 /// the usual install places (non-interactive sessions often have a short PATH).
@@ -295,7 +299,7 @@ pub fn ffprobe(path: &Path) -> MediaInfo {
     let Some(bin) = ffprobe_path() else {
         return MediaInfo { probe_error: Some(FFPROBE_MISSING.to_string()), ..Default::default() };
     };
-    let out = Command::new(bin)
+    let out = Cmd::new(bin)
         .args([
             "-v",
             "error",
@@ -305,17 +309,22 @@ pub fn ffprobe(path: &Path) -> MediaInfo {
             "flat",
         ])
         .arg(path)
-        .env("LC_ALL", "C")
+        .c_locale()
+        .timeout(FFPROBE_TIMEOUT)
         .output();
     let out = match out {
         Ok(o) => o,
         Err(e) => return MediaInfo { probe_error: Some(format!("ffprobe: {e}")), ..Default::default() },
     };
+    if out.timed_out {
+        let why = format!("ffprobe did not finish within {} s; stopped", FFPROBE_TIMEOUT.as_secs());
+        return MediaInfo { probe_error: Some(why), ..Default::default() };
+    }
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("ffprobe failed").to_string();
         return MediaInfo { probe_error: Some(err), ..Default::default() };
     }
-    parse_flat(&String::from_utf8_lossy(&out.stdout))
+    parse_flat(&out.stdout_text())
 }
 
 pub fn parse_flat(text: &str) -> MediaInfo {

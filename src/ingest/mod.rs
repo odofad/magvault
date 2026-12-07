@@ -55,6 +55,7 @@ pub use verify::{expected_of, file_entries, hash_source, verify_tree};
 
 use crate::cardinfo::{self, Check, Requirements, Summary};
 use crate::catalog::{card_from_record, MagRecord};
+use crate::cmd::{self, Cmd};
 use crate::config::{self, Config};
 use crate::db::{self, Db};
 use crate::error::{Context, Error, ErrorKind, Result};
