@@ -31,6 +31,8 @@ CLIENT COMMANDS (config with `mode: client`)
   jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
+  status      the dashboard as text: the server, this key's role and pending mags (client);
+              serve, project counts and the encoder queue (server)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
 
@@ -181,6 +183,23 @@ FLAGS
 
 EXAMPLE
   magvault cards
+";
+
+const STATUS: &str = "\
+magvault status — the dashboard as text (read-only)
+
+CLIENT: the server (ready, committer down, offline or none configured, with the reason),
+this key's role (producer or operator; the last known one when the server is offline) and
+the mags that wait for the server (local staging and each mounted field set).
+
+SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
+waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
+
+FLAGS (client)
+  --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
+
+EXAMPLE
+  magvault status
 ";
 
 const SYNC: &str = "\
@@ -397,6 +416,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "serve" => SERVE,
         "gate" => GATE,
         "cards" => CARDS,
+        "status" => STATUS,
         "sync" => SYNC,
         "usb" => USB,
         "projects" => PROJECTS,
@@ -422,6 +442,7 @@ mod tests {
             "serve",
             "gate",
             "cards",
+            "status",
             "sync",
             "usb",
             "projects",
@@ -447,6 +468,7 @@ mod tests {
             "serve",
             "gate",
             "cards",
+            "status",
             "sync",
             "usb",
             "projects",

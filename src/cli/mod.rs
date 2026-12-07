@@ -12,6 +12,7 @@ mod init;
 mod projects;
 mod server;
 mod staging;
+mod status;
 mod ui;
 mod usb;
 

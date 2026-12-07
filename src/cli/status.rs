@@ -1,0 +1,184 @@
+//! `magvault status`: what the dashboards show, as text (rulebook §20, parity gaps G1 and
+//! G3). On a client: the server (gate reachable, committer up or down), this key's role and
+//! the mags that wait for the server. On the server: serve, the project counts and the
+//! encoder queue. Read-only.
+
+use crate::client::{ServerStatus, Transport};
+use crate::error::Result;
+use crate::*;
+use std::path::PathBuf;
+
+/// This key's role: the server's fresh answer, the last known one, or none.
+enum Role {
+    Answered(bool),
+    LastKnown(bool),
+    Unknown,
+}
+
+/// The encoder queue as the server dashboard shows it.
+struct Queue {
+    paused: bool,
+    /// The running job: its mag and progress.
+    running: Vec<String>,
+}
+
+/// The server's state as the client dashboard shows it.
+enum Server {
+    NotConfigured,
+    Ready(String),
+    CommitterDown(String, String),
+    Offline(String, String),
+}
+
+/// `magvault status` on a client.
+pub(super) fn client_status(cc: &config::ClientConfig, scan_roots: &[PathBuf]) -> Result<()> {
+    let t = Transport::new(cc);
+    let server = match &t {
+        None => Server::NotConfigured,
+        Some(t) => match t.ping() {
+            Ok(ServerStatus::Ready) => Server::Ready(t.describe()),
+            Ok(ServerStatus::CommitterDown(why)) => Server::CommitterDown(t.describe(), why),
+            Err(e) => Server::Offline(t.describe(), e.msg().lines().next().unwrap_or("").to_string()),
+        },
+    };
+    let online = matches!(server, Server::Ready(_) | Server::CommitterDown(..));
+    let role = match (client::producer_role(cc, if online { t.as_ref() } else { None }), online) {
+        (Some(p), true) => Role::Answered(p),
+        (Some(p), false) => Role::LastKnown(p),
+        (None, _) => Role::Unknown,
+    };
+    let staging = client::staging::pending(&cc.staging).len();
+    let sets: Vec<(String, usize)> = fieldset::sets(&fieldset::drives(scan_roots))
+        .into_iter()
+        .map(|s| (s.label.clone(), s.pending().len()))
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    for line in client_lines(&server, &role, staging, &sets) {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+fn client_lines(server: &Server, role: &Role, staging: usize, sets: &[(String, usize)]) -> Vec<String> {
+    let server = match server {
+        Server::NotConfigured => "no server configured (mags stay local)".to_string(),
+        Server::Ready(host) => format!("ready ({host}): uploads are verified and committed"),
+        Server::CommitterDown(host, why) => {
+            format!("{} ({host}): the server answers but does not commit; {why}", client::COMMITTER_DOWN)
+        }
+        Server::Offline(host, why) => format!("offline ({host}): mags wait locally; {why}"),
+    };
+    let key = |producer: bool| {
+        if producer {
+            "producer key: may change the Job card"
+        } else {
+            "operator key: the Job card is read-only"
+        }
+    };
+    let role = match role {
+        Role::Answered(p) => key(*p).to_string(),
+        Role::LastKnown(p) => format!("{} (last known)", key(*p)),
+        Role::Unknown => "unknown (the server has not answered yet)".to_string(),
+    };
+    let total = staging + sets.iter().map(|(_, n)| n).sum::<usize>();
+    let mut wait: Vec<String> = Vec::new();
+    if staging > 0 {
+        wait.push(format!("{staging} in local staging"));
+    }
+    wait.extend(sets.iter().map(|(label, n)| format!("{n} on field set {label}")));
+    let pending = match total {
+        0 => "none: every mag is on the server".to_string(),
+        n => format!("{n} mag(s) wait for the server: {}", wait.join(", ")),
+    };
+    vec![format!("server   {server}"), format!("role     {role}"), format!("pending  {pending}")]
+}
+
+/// `magvault status` on the server.
+pub(super) fn server_status(cfg: &config::Config) -> Result<()> {
+    let serve = gate::serve_state(&projects::results_dir(cfg));
+    let db = db::Db::open_readonly(&cfg.paths.db_file())?;
+    let list = projects::store::list(&db)?;
+    let counts = projects::Counts::of(&list, encoder::queue::count_queued(&db)?);
+    let running: Vec<String> = encoder::queue::jobs(&db, 0)?
+        .into_iter()
+        .filter(|j| j.status == encoder::queue::JobStatus::Running)
+        .map(|j| format!("{} {}%", j.folder, j.progress))
+        .collect();
+    for line in server_lines(&serve, &counts, &Queue { paused: encoder::paused(&db), running }) {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+fn server_lines(serve: &str, c: &projects::Counts, q: &Queue) -> Vec<String> {
+    let mut l = vec![
+        format!("serve     {serve}"),
+        format!("projects  {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed),
+    ];
+    if c.temps > 0 {
+        l.push(format!(
+            "waiting   {} mag(s) in temp projects: not encoded until a producer merges or approves them",
+            c.temp_mags
+        ));
+    }
+    l.push(format!(
+        "encoder   {} job(s) queued{}{}",
+        c.queued_jobs,
+        if q.paused { " · PAUSED" } else { "" },
+        if q.running.is_empty() { String::new() } else { format!(" · running {}", q.running.join(", ")) }
+    ));
+    l
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_client_says_the_server_this_keys_role_and_what_waits() {
+        let up = Server::Ready("magvaultclient@courage".into());
+        assert_eq!(
+            client_lines(&up, &Role::Answered(true), 1, &[("FIELD-A".into(), 2)]),
+            [
+                "server   ready (magvaultclient@courage): uploads are verified and committed",
+                "role     producer key: may change the Job card",
+                "pending  3 mag(s) wait for the server: 1 in local staging, 2 on field set FIELD-A",
+            ]
+        );
+        let down = Server::CommitterDown("magvaultclient@courage".into(), "serve down: not running".into());
+        let l = client_lines(&down, &Role::Answered(false), 0, &[]);
+        assert_eq!(l[0], "server   server up, committer down (magvaultclient@courage): the server answers but does not commit; serve down: not running");
+        assert_eq!(
+            l[1..],
+            ["role     operator key: the Job card is read-only", "pending  none: every mag is on the server"]
+        );
+        let off = Server::Offline("magvaultclient@courage".into(), "ssh: connection refused".into());
+        let l = client_lines(&off, &Role::LastKnown(true), 0, &[]);
+        assert_eq!(l[0], "server   offline (magvaultclient@courage): mags wait locally; ssh: connection refused");
+        assert_eq!(l[1], "role     producer key: may change the Job card (last known)");
+        let l = client_lines(&Server::NotConfigured, &Role::Unknown, 0, &[]);
+        assert_eq!(
+            l[..2],
+            ["server   no server configured (mags stay local)", "role     unknown (the server has not answered yet)"]
+        );
+    }
+
+    #[test]
+    fn the_server_says_serve_the_projects_and_the_queue() {
+        let c = projects::Counts { open_real: 2, temps: 1, temp_mags: 3, closed: 4, queued_jobs: 5 };
+        assert_eq!(
+            server_lines("serve alive", &c, &Queue { paused: true, running: vec!["20261201_a 40%".into()] }),
+            [
+                "serve     serve alive",
+                "projects  2 open real · 1 temp (T) · 4 closed",
+                "waiting   3 mag(s) in temp projects: not encoded until a producer merges or approves them",
+                "encoder   5 job(s) queued · PAUSED · running 20261201_a 40%",
+            ]
+        );
+        let quiet = projects::Counts::default();
+        assert_eq!(
+            server_lines("serve down: not running", &quiet, &Queue { paused: false, running: Vec::new() })[1..],
+            ["projects  0 open real · 0 temp (T) · 0 closed", "encoder   0 job(s) queued",]
+        );
+    }
+}

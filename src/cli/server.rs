@@ -14,21 +14,10 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
     log::configure(&cfg.paths.logs, debug);
     warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
     match cmd {
-        "ingest" => {
-            let mut a = base_args(&mut cli)?;
-            let roots = scan_roots(&mut cli);
-            cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
-            let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
-            a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
-            let out = ingest::run(&cfg, a, &super::ui::Terminal)?;
-            println!("ingested {}", out.folder);
-            println!("  folder  {}", out.mag_dir.display());
-            println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
-            if out.proxy_queued {
-                println!("  proxy   320p job queued");
-            } else if out.clips > 0 {
-                println!("  proxy   none (temp project: encoded once a producer assigns it)");
-            }
+        "ingest" => server_ingest(&cfg, &mut cli),
+        "status" => {
+            cli.reject_unknown(&[])?;
+            super::status::server_status(&cfg)?;
             Ok(ExitCode::SUCCESS)
         }
         "reconcile" => {
@@ -104,6 +93,25 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
+}
+
+/// `magvault ingest` on the server: the verified copy, then what it made.
+fn server_ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    let mut a = base_args(cli)?;
+    let roots = scan_roots(cli);
+    cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
+    let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
+    a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
+    let out = ingest::run(cfg, a, &super::ui::Terminal)?;
+    println!("ingested {}", out.folder);
+    println!("  folder  {}", out.mag_dir.display());
+    println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
+    if out.proxy_queued {
+        println!("  proxy   320p job queued");
+    } else if out.clips > 0 {
+        println!("  proxy   none (temp project: encoded once a producer assigns it)");
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// `magvault gate`: the forced command of a client's SSH key (PLAN.md "Gate"). A refused

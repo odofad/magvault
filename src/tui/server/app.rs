@@ -12,14 +12,7 @@ pub enum Screen {
 }
 
 /// What the dashboard counts (read from the database).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Counts {
-    pub open_real: usize,
-    pub temps: usize,
-    pub temp_mags: i64,
-    pub closed: usize,
-    pub queued_jobs: i64,
-}
+pub use crate::projects::Counts;
 
 /// What a refresh reads.
 #[derive(Debug, Clone, Default)]

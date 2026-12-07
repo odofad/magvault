@@ -20,13 +20,7 @@ pub fn gather(cfg: &Config) -> Data {
             .into_iter()
             .filter_map(|(m, n)| real.get(m.project_id.as_str()).map(|p| (m.id, m.folder, p.label(), n)))
             .collect();
-        d.counts = Counts {
-            open_real: d.projects.iter().filter(|p| p.open && p.kind == Kind::Real).count(),
-            temps: d.projects.iter().filter(|p| p.open && p.kind == Kind::Temp).count(),
-            temp_mags: d.projects.iter().filter(|p| p.open && p.kind == Kind::Temp).map(|p| p.mags).sum(),
-            closed: d.projects.iter().filter(|p| !p.open).count(),
-            queued_jobs: crate::encoder::queue::count_queued(&db)?,
-        };
+        d.counts = Counts::of(&d.projects, crate::encoder::queue::count_queued(&db)?);
         Ok(())
     })();
     if let Err(e) = r {

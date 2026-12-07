@@ -34,7 +34,7 @@ use crate::error::{Error, Result};
 use crate::textfile::atomic_write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use store::Project;
+use store::{Kind, Project};
 
 mod apply;
 mod jobcard;
@@ -45,6 +45,30 @@ pub mod store;
 pub use apply::{apply, apply_spool};
 pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, producer_keys, JOBCARD_DIR, PRODUCERS_FILE};
 pub use request::{result, run, serve_alive, submit, wait, Outcome, Request, RequestAction};
+
+/// What the server's dashboard and `magvault status` count.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Counts {
+    pub open_real: usize,
+    pub temps: usize,
+    /// Mags in open temp projects: not encoded until a producer merges or approves them.
+    pub temp_mags: i64,
+    pub closed: usize,
+    pub queued_jobs: i64,
+}
+
+impl Counts {
+    pub fn of(projects: &[Project], queued_jobs: i64) -> Counts {
+        let open_temps = || projects.iter().filter(|p| p.open && p.kind == Kind::Temp);
+        Counts {
+            open_real: projects.iter().filter(|p| p.open && p.kind == Kind::Real).count(),
+            temps: open_temps().count(),
+            temp_mags: open_temps().map(|p| p.mags).sum(),
+            closed: projects.iter().filter(|p| !p.open).count(),
+            queued_jobs,
+        }
+    }
+}
 
 pub fn spool_dir(cfg: &Config) -> PathBuf {
     cfg.paths.incoming.join(".producer")

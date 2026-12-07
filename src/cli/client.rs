@@ -43,6 +43,12 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             }
             Ok(ExitCode::SUCCESS)
         }
+        "status" => {
+            let roots = scan_roots(&mut cli);
+            cli.reject_unknown(&[])?;
+            super::status::client_status(&cc, &roots)?;
+            Ok(ExitCode::SUCCESS)
+        }
         "sync" => {
             let roots = scan_roots(&mut cli);
             let set = cli.take("--set");

@@ -109,6 +109,7 @@ EOF
 run "server command in a client config" mc reconcile --all
 run "client command in a server config" ms sync
 run "projects without serve" ms projects create Early --require-fps 25 --wait 1
+run "status (server, serve not running)" ms status
 
 "$MV" --config "$SCFG" serve > "$W/serve.out" 2>&1 &
 SERVE=$!
@@ -155,8 +156,10 @@ cp "$W/info.keep" "$SRV/mags/$F1/INFO.TXT"
 touch -d '2025-05-20 14:00:00' "$SRV/mags/$F1/INFO.TXT"
 run "project-log" ms project-log Field
 run "encoder status (one 320p job waiting)" ms encoder status
+run "status (server)" ms status
 
 # ---- client over the local test gate ---------------------------------------------------------
+run "client status" mc status
 run "client projects" mc projects
 run "client projects new" mc projects new Dawn --require-fps 50 --require-resolution HD --notes "B cam"
 run "client projects new: name in use" mc projects new field --require-fps 25
@@ -183,6 +186,7 @@ done
 run "usb status" mc usb status --scan-root "$USB"
 run "client ingest to the field set" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root "$USB" --no-sync
 run "usb status (pending)" mc usb status --scan-root "$USB"
+run "client status (pending on the field set)" mc status --scan-root "$USB"
 run "usb clean refused while pending" mc usb clean --set FIELD-B --yes --scan-root "$USB"
 tick
 run "client sync (field set)" mc sync --scan-root "$USB"

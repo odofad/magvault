@@ -29,6 +29,8 @@ CLIENT COMMANDS (config with `mode: client`)
   jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
+  status      the dashboard as text: the server, this key's role and pending mags (client);
+              serve, project counts and the encoder queue (server)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
 
@@ -338,6 +340,26 @@ EXAMPLE
 --- stderr
 --- exit 0
 
+### help status
+$ magvault help status
+--- stdout
+magvault status — the dashboard as text (read-only)
+
+CLIENT: the server (ready, committer down, offline or none configured, with the reason),
+this key's role (producer or operator; the last known one when the server is offline) and
+the mags that wait for the server (local staging and each mounted field set).
+
+SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
+waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
+
+FLAGS (client)
+  --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
+
+EXAMPLE
+  magvault status
+--- stderr
+--- exit 0
+
 ### help sync
 $ magvault help sync
 --- stdout
@@ -517,6 +539,15 @@ $ ms projects create Early --require-fps 25 --wait 1
 --- stderr
 error: serve down: not running; the Project manager needs serve running (nothing was sent)
 --- exit 1
+
+### status (server, serve not running)
+$ ms status
+--- stdout
+serve     serve down: not running
+projects  0 open real · 0 temp (T) · 0 closed
+encoder   0 job(s) queued
+--- stderr
+--- exit 0
 
 ### encoder pause
 $ ms encoder pause
@@ -713,6 +744,24 @@ $ ms encoder status
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
 <ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+--- stderr
+--- exit 0
+
+### status (server)
+$ ms status
+--- stdout
+serve     serve alive
+projects  2 open real · 0 temp (T) · 0 closed
+encoder   1 job(s) queued · PAUSED
+--- stderr
+--- exit 0
+
+### client status
+$ mc status
+--- stdout
+server   ready (local test gate (dit-a)): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
 --- stderr
 --- exit 0
 
@@ -941,6 +990,15 @@ USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 1 pend
     set id <UUID>  ·  1 pending · selectable · Prepare blocked until synced (`magvault sync`)
     master <W>/usb/FIELD-B_M  (<SIZE> free)
     slave  <W>/usb/FIELD-B_S  (<SIZE> free)
+--- stderr
+--- exit 0
+
+### client status (pending on the field set)
+$ mc status --scan-root <W>/usb
+--- stdout
+server   ready (local test gate (dit-a)): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  1 mag(s) wait for the server: 1 on field set FIELD-B
 --- stderr
 --- exit 0
 
