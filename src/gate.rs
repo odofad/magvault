@@ -285,12 +285,25 @@ fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()>
     if mine.join(format!(".{folder}.ready")).exists() {
         reply_line(CommitAnswer::Queued.as_str())?;
     } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
-        reply_line(r.trim())?;
+        reply_line(&commit_result(&r))?;
     } else {
         reply_line(CommitAnswer::Unknown.as_str())?;
     }
     reply_line(&serve_state(results))?;
     Ok(())
+}
+
+/// The version line (rulebook §17) of a commit result, `<results>/<client>/<folder>.result`
+/// (one line: a [`CommitAnswer`] or `error: <reason>`). Accepted, not written yet (Wave 6,
+/// step 1).
+pub const COMMIT_RESULT_FORMAT: &str = "magvault-commit-result/1";
+
+/// The answer line of a commit result; a result in another format version is an error line.
+fn commit_result(text: &str) -> String {
+    match crate::textfile::versioned(text, COMMIT_RESULT_FORMAT) {
+        Ok(t) => t.trim().to_string(),
+        Err(e) => format!("error: {e}"),
+    }
 }
 
 /// An encoder command from a client key (producer or not): refused, and queued for the
@@ -337,6 +350,17 @@ fn check_folder(f: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn commit_result_read_with_or_without_a_version_line() {
+        // What serve writes: the answer and a newline.
+        for line in ["verifying", "committed", "error: manifest does not match"] {
+            let now = format!("{line}\n");
+            assert_eq!(commit_result(&now), line);
+            assert_eq!(commit_result(&format!("format: {COMMIT_RESULT_FORMAT}\n{now}")), line);
+        }
+        assert!(commit_result("format: magvault-commit-result/2\ncommitted\n").starts_with("error: unknown format"));
+    }
 
     #[test]
     fn commit_answers_are_the_words_clients_already_read() {

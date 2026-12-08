@@ -172,7 +172,16 @@ pub(super) fn render_outcome(o: &Outcome) -> String {
     )
 }
 
+/// The version line (rulebook §17) of serve's answers, `<id>.result` (Project manager) and
+/// `jobcard-<id>.result`. Accepted, not written yet (Wave 6, step 1).
+pub const OUTCOME_FORMAT: &str = "magvault-outcome/1";
+
+/// serve's answer; one in another format version is a refusal that says so.
 pub(super) fn parse_outcome(text: &str) -> Outcome {
+    let text = match crate::textfile::versioned(text, OUTCOME_FORMAT) {
+        Ok(t) => t,
+        Err(e) => return Outcome { ok: false, message: e, project: String::new() },
+    };
     let kv = parse_config(text);
     let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
     Outcome { ok: get("status") == "ok", message: get("message"), project: get("project") }
@@ -294,5 +303,16 @@ mod tests {
         let o = Outcome { ok: false, message: "x\ny".into(), project: "p".into() };
         let back = parse_outcome(&render_outcome(&o));
         assert_eq!((back.ok, back.message.as_str(), back.project.as_str()), (false, "x y", "p"));
+        // With the version line Wave 6 step 2 adds.
+        for o in [o, Outcome { ok: true, message: "requirements changed".into(), project: "Night".into() }] {
+            let now = parse_outcome(&render_outcome(&o));
+            let with = parse_outcome(&format!("format: {OUTCOME_FORMAT}\n{}", render_outcome(&o)));
+            assert_eq!((with.ok, with.message, with.project), (now.ok, now.message, now.project));
+        }
+        let newer = parse_outcome(&format!(
+            "format: magvault-outcome/2\n{}",
+            render_outcome(&Outcome { ok: true, message: String::new(), project: String::new() })
+        ));
+        assert!(!newer.ok && newer.message.contains("magvault-outcome/2"));
     }
 }
