@@ -309,6 +309,9 @@ mod tests {
         assert_eq!(check_values("encoder_jobs", "type"), names(JobType::ALL, JobType::as_str));
         assert_eq!(check_values("encoder_jobs", "status"), names(JobStatus::ALL, JobStatus::as_str));
         assert_eq!(check_values("encoder_job_clips", "status"), names(JobClipStatus::ALL, JobClipStatus::as_str));
+        use crate::library::store::{CopyStatus, PullStatus};
+        assert_eq!(check_values("export_clips", "copy_status"), names(CopyStatus::ALL, CopyStatus::as_str));
+        assert_eq!(check_values("cold_pull_requests", "status"), names(PullStatus::ALL, PullStatus::as_str));
     }
 
     #[test]

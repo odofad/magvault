@@ -139,6 +139,28 @@ pub fn with_status(db: &Db, status: MagStatus) -> Result<Vec<MagRef>> {
     db.query_as("SELECT id, folder, project_id FROM mags WHERE status = ?1 ORDER BY folder", &[s(status)])
 }
 
+/// A mag of a project with its state (the Library's mag list).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MagState {
+    pub id: String,
+    pub folder: String,
+    pub status: MagStatus,
+}
+
+impl FromRow for MagState {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(MagState { id: r.text("id")?, folder: r.text("folder")?, status: r.parse("status")? })
+    }
+}
+
+/// A project's mags with their state, newest folder first.
+///
+/// # Errors
+/// A database error.
+pub fn states_of_project(db: &Db, project: &str) -> Result<Vec<MagState>> {
+    db.query_as("SELECT id, folder, status FROM mags WHERE project_id = ?1 ORDER BY folder DESC", &[project.into()])
+}
+
 /// A project's mags, by folder.
 ///
 /// # Errors

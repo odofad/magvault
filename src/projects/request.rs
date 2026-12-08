@@ -38,6 +38,9 @@ crate::text_enum! {
         LogComplete = "log-complete",
         LogReopen = "log-reopen",
         LogRevert = "log-revert",
+        ExportCreate = "export-create",
+        ExportAdd = "export-add",
+        ExportStart = "export-start",
     }
 }
 
@@ -54,12 +57,19 @@ impl RequestAction {
         )
     }
 
+    /// A Library action (PLAN.md "Library module"): an export and its card.
+    pub fn is_library(self) -> bool {
+        matches!(self, RequestAction::ExportCreate | RequestAction::ExportAdd | RequestAction::ExportStart)
+    }
+
     /// The module serve logs the request under.
     pub fn module(self) -> &'static str {
         if self.is_encoder() {
             "encoder"
         } else if self.is_logging() {
             "logging"
+        } else if self.is_library() {
+            "library"
         } else {
             "project"
         }
@@ -107,6 +117,9 @@ pub struct Request {
     /// Logging actions name the mag.
     pub clip: String,
     pub log: ClipLog,
+    /// Library (PLAN.md "Library module"): the export (`export-create` names it with `name`
+    /// and its project with `project`; `export-add` adds `clip`).
+    pub export: String,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
     /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
     /// requests in this order.
@@ -134,7 +147,7 @@ impl Request {
         if let Some(r) = &self.requirements {
             s.push_str(&format!("requirements: {}\n", r.render()));
         }
-        for (k, v) in [("job", &self.job), ("mag", &self.mag), ("profile", &self.profile)] {
+        for (k, v) in [("job", &self.job), ("mag", &self.mag), ("profile", &self.profile), ("export", &self.export)] {
             if !v.is_empty() {
                 s.push_str(&format!("{k}: {v}\n"));
             }
@@ -147,6 +160,8 @@ impl Request {
         }
         if self.action == RequestAction::LogClip {
             s.push_str(&render_log(&self.clip, &self.log));
+        } else if !self.clip.is_empty() {
+            s.push_str(&format!("clip: {}\n", self.clip));
         }
         s
     }
@@ -178,6 +193,7 @@ impl Request {
             files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
             clip: get("clip"),
             log: parse_log(&kv)?,
+            export: get("export"),
             seq: match get("seq").as_str() {
                 "" => None,
                 n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
@@ -204,6 +220,9 @@ impl Request {
         check_card_field("project notes", &r.notes)?;
         if r.action.is_logging() {
             check_logging(&r)?;
+        }
+        if r.action.is_library() {
+            check_library(&r)?;
         }
         Ok(r)
     }
@@ -246,6 +265,25 @@ fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
         camera_operators: all("camera_operator"),
         directors: all("director_producer"),
     })
+}
+
+/// A Library request names its export; `export-create` its project and a name the bins can
+/// take, `export-add` its clip.
+fn check_library(r: &Request) -> Result<()> {
+    if !crate::util::uuid_ok(&r.export) {
+        crate::bail!("export is not an export UUID");
+    }
+    match r.action {
+        RequestAction::ExportCreate => {
+            crate::library::check_name(&r.name).map_err(Error::new)?;
+            if !crate::util::uuid_ok(&r.project) {
+                crate::bail!("an export-create request names its project");
+            }
+        }
+        RequestAction::ExportAdd if !crate::util::uuid_ok(&r.clip) => crate::bail!("clip is not a clip UUID"),
+        _ => {}
+    }
+    Ok(())
 }
 
 /// A Logging request names its clip (`log-clip`, with fields serve can store) or its mag.
@@ -524,6 +562,23 @@ mod tests {
     }
 
     #[test]
+    fn export_requests_carry_their_export_and_read_back() {
+        let x = "cce28b9f-0000-4000-8000-000000000021";
+        let mut add = Request::new(RequestAction::ExportAdd).unwrap();
+        (add.export, add.clip) = (x.into(), "cce28b9f-0000-4000-8000-000000000022".into());
+        assert_eq!(Request::parse(&add.render()).unwrap(), add);
+        let mut create = Request::new(RequestAction::ExportCreate).unwrap();
+        (create.export, create.name, create.project) =
+            (x.into(), "Bamba-Cutaways".into(), "cce28b9f-0000-4000-8000-000000000023".into());
+        assert_eq!(Request::parse(&create.render()).unwrap(), create);
+        create.name = "has space".into();
+        assert!(Request::parse(&create.render()).unwrap_err().msg().contains("export name"));
+        let start = Request::new(RequestAction::ExportStart).unwrap();
+        assert!(Request::parse(&start.render()).unwrap_err().msg().contains("export is not an export UUID"));
+        assert_eq!(RequestAction::ExportStart.module(), "library");
+    }
+
+    #[test]
     fn request_actions_are_the_words_of_the_request_format() {
         // `action:` in magvault-request/1 files (rulebook §8): never renamed.
         let words: Vec<&str> = RequestAction::ALL.iter().map(|a| a.as_str()).collect();
@@ -549,7 +604,10 @@ mod tests {
                 "log-card",
                 "log-complete",
                 "log-reopen",
-                "log-revert"
+                "log-revert",
+                "export-create",
+                "export-add",
+                "export-start"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();

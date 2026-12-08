@@ -215,6 +215,9 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
     if r.action.is_logging() {
         return crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()));
     }
+    if r.action.is_library() {
+        return crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()));
+    }
     match r.action {
         RequestAction::Create => create(db, r, by, now),
         RequestAction::Merge => merge(cfg, db, log, r, by, now),

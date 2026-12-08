@@ -1,0 +1,237 @@
+//! serve's side of the Library (PLAN.md "Library module", "Export bins"): the export
+//! requests, applied in serve's transaction. The card in `bins/<name>/` is rewritten from the
+//! database at every change, the card before kept as its backup.
+
+use super::card::{CardClip, ExportCard};
+use super::store::{self, Export};
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::{Error, Result};
+use crate::mag::store::{self as mags, MagStatus};
+use crate::projects::{Request, RequestAction};
+use std::path::PathBuf;
+
+/// Apply a Library request: (serve's answer, the project it concerns).
+///
+/// # Errors
+/// What makes serve refuse it (a name taken, a clip of another project or already on the
+/// export, nothing to export), or a file or database error.
+pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+    match r.action {
+        RequestAction::ExportCreate => create(cfg, db, r, by, now),
+        RequestAction::ExportAdd => add(cfg, db, r, now),
+        RequestAction::ExportStart => start(cfg, db, r, by, now),
+        other => crate::bail!("{other} is not a Library request"),
+    }
+}
+
+fn folder(cfg: &Config, e: &Export) -> PathBuf {
+    cfg.paths.bins.join(&e.name)
+}
+
+fn export(db: &Db, id: &str) -> Result<Export> {
+    store::get(db, id)?.ok_or_else(|| Error::new(format!("no export {id}")))
+}
+
+/// A new export: its folder in the bins and an empty card.
+fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+    super::check_name(&r.name).map_err(Error::new)?;
+    let p = crate::projects::store::by_id(db, &r.project)?
+        .ok_or_else(|| Error::new(format!("no project {}", r.project)))?;
+    if store::by_name(db, &r.name)?.is_some() {
+        crate::bail!("an export is already named {}", r.name);
+    }
+    let e = Export {
+        id: r.export.clone(),
+        name: r.name.clone(),
+        project_id: p.id.clone(),
+        created_by: by.to_string(),
+        created_at: now.to_string(),
+        updated_at: now.to_string(),
+    };
+    let dir = folder(cfg, &e);
+    if dir.exists() {
+        crate::bail!("{} already exists in the bins", dir.display());
+    }
+    store::create(db, &e)?;
+    std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
+    write_card(cfg, db, &e, None)?;
+    Ok((format!("export {} created for {}", e.name, p.label()), p.id))
+}
+
+/// A clip onto the export: of the export's project, once.
+fn add(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
+    let e = export(db, &r.export)?;
+    let place = mags::clip_place(db, &r.clip)?.ok_or_else(|| Error::new(format!("no clip {}", r.clip)))?;
+    let m = mags::get(db, &place.mag)?.ok_or_else(|| Error::new(format!("no mag {}", place.mag)))?;
+    if m.project_id != e.project_id {
+        let theirs = crate::projects::store::by_id(db, &m.project_id)?.map(|p| p.label()).unwrap_or_default();
+        crate::bail!("{} is in {theirs}; {} is an export of another project", place.rel, e.name);
+    }
+    if store::clips(db, &e.id)?.iter().any(|c| c.clip_id == r.clip) {
+        crate::bail!("{} is on {} already", place.rel, e.name);
+    }
+    store::add_clip(db, &e.id, &r.clip, now)?;
+    write_card(cfg, db, &e, None)?;
+    let n = store::clips(db, &e.id)?.len();
+    Ok((format!("{} added to {} ({n} clip(s))", place.rel, e.name), e.project_id))
+}
+
+/// `e`: the cold mags on the export get a cold-pull request each (once per export); the card
+/// says when the export started. The media copy comes in a later pass.
+fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+    let e = export(db, &r.export)?;
+    let clips = store::clips(db, &e.id)?;
+    if clips.is_empty() {
+        crate::bail!("nothing on {} yet", e.name);
+    }
+    let open: Vec<String> =
+        store::pulls_of(db, &e.id)?.into_iter().filter(|p| p.status.open()).map(|p| p.mag_id).collect();
+    let mut cold: Vec<&str> =
+        clips.iter().filter(|c| c.mag_status == MagStatus::Cold).map(|c| c.mag_id.as_str()).collect();
+    cold.dedup();
+    let mut asked = 0;
+    for mag in cold.iter().filter(|m| !open.iter().any(|o| o == *m)) {
+        store::request_pull(db, &crate::util::uuid_v4()?, mag, &e.id, by, now)?;
+        asked += 1;
+    }
+    store::touch(db, &e.id, now)?;
+    write_card(cfg, db, &e, Some(now))?;
+    let warm = clips.iter().filter(|c| c.mag_status == MagStatus::Online).count();
+    let mut msg = format!("export {} started: {warm} warm clip(s) (the media copy comes later)", e.name);
+    if asked > 0 || !open.is_empty() {
+        msg.push_str(&format!("; cold mag(s): {asked} pull request(s) for the Zmag manager"));
+        if !open.is_empty() {
+            msg.push_str(&format!(", {} asked before", open.len()));
+        }
+    }
+    Ok((msg, e.project_id))
+}
+
+/// Rewrite the export's card from the database (`started` given, or kept from the card).
+fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Result<()> {
+    let dir = folder(cfg, e);
+    let old = ExportCard::read(&dir).unwrap_or_default();
+    let p = crate::projects::store::by_id(db, &e.project_id)?;
+    let clips = store::clips(db, &e.id)?
+        .into_iter()
+        .map(|c| CardClip {
+            source_path: cfg.paths.mags.join(&c.mag_folder).join(&c.rel).display().to_string(),
+            mag_folder: c.mag_folder,
+            original_filename: c.original_filename,
+            in_point: c.in_point,
+            out_point: c.out_point,
+        })
+        .collect();
+    let card = ExportCard {
+        name: e.name.clone(),
+        project_uuid: e.project_id.clone(),
+        project_name: p.map(|p| p.name).unwrap_or_default(),
+        created: e.created_at.clone(),
+        created_by: e.created_by.clone(),
+        updated: store::get(db, &e.id)?.map(|x| x.updated_at).unwrap_or_default(),
+        started: started.map(str::to_string).unwrap_or(old.started),
+        notes: old.notes,
+        clips,
+    };
+    card.write(&dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::library::store::PullStatus;
+    use crate::testkit::{self, Server};
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+    const Q: &str = "cce28b9f-0000-4000-8000-0000000000a2";
+    const WARM: &str = "cce28b9f-0000-4000-8000-0000000000b1";
+    const COLD: &str = "cce28b9f-0000-4000-8000-0000000000b2";
+    const OTHER: &str = "cce28b9f-0000-4000-8000-0000000000b3";
+    const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+
+    /// Project P with a warm and a cold mag, project Q with one mag.
+    fn install(name: &str) -> Server {
+        let s = testkit::server(name);
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        testkit::project(&s.db, Q, "Karoo", Kind::Real, Some(25));
+        testkit::mag(&s.db, WARM, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
+        testkit::mag(&s.db, COLD, P, &[("B/C10.MP4", b"ten")]);
+        testkit::mag(&s.db, OTHER, Q, &[("C/C1.MP4", b"x")]);
+        s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[COLD.into()]).unwrap();
+        s
+    }
+
+    fn req(s: &Server, action: RequestAction, fill: impl FnOnce(&mut Request)) -> Result<(String, String)> {
+        let mut r = Request::new(action).unwrap();
+        r.export = X.into();
+        fill(&mut r);
+        apply_tx(&s.cfg, &s.db, &r, "odofad", "2026-12-08T20:00:00Z")
+    }
+
+    fn create(s: &Server) {
+        req(s, RequestAction::ExportCreate, |r| (r.name, r.project) = ("Bamba-Cutaways".into(), P.into())).unwrap();
+    }
+
+    fn add(s: &Server, clip: String) -> Result<(String, String)> {
+        req(s, RequestAction::ExportAdd, |r| r.clip = clip)
+    }
+
+    fn card(s: &Server) -> ExportCard {
+        ExportCard::read(&s.cfg.paths.bins.join("Bamba-Cutaways")).unwrap()
+    }
+
+    #[test]
+    fn an_export_is_a_bins_folder_whose_card_follows_every_add() {
+        let s = install("lib-apply-add");
+        create(&s);
+        let c = card(&s);
+        assert_eq!(
+            (c.name.as_str(), c.project_name.as_str(), c.created_by.as_str()),
+            ("Bamba-Cutaways", "Bamba", "odofad")
+        );
+        assert!(c.clips.is_empty());
+        let (msg, project) = add(&s, testkit::clip_id(WARM, 1)).unwrap();
+        assert_eq!((msg.as_str(), project.as_str()), ("A/C2.MP4 added to Bamba-Cutaways (1 clip(s))", P));
+        add(&s, testkit::clip_id(COLD, 0)).unwrap();
+        let c = card(&s);
+        assert_eq!(c.clips.iter().map(|c| c.original_filename.as_str()).collect::<Vec<_>>(), ["C2.MP4", "C10.MP4"]);
+        assert!(c.clips[1].source_path.ends_with(&format!("{}/B/C10.MP4", testkit::folder(COLD))));
+        let backup =
+            std::fs::read_to_string(s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::BACKUP_NAME));
+        assert_eq!(ExportCard::parse(&backup.unwrap()).unwrap().clips.len(), 1, "the card before");
+        // Refused: twice, another project's clip, a taken name.
+        assert!(add(&s, testkit::clip_id(WARM, 1)).unwrap_err().msg().contains("already"));
+        assert!(add(&s, testkit::clip_id(OTHER, 0)).unwrap_err().msg().contains("is in Karoo"));
+        let again = req(&s, RequestAction::ExportCreate, |r| {
+            (r.export, r.name, r.project) =
+                ("cce28b9f-0000-4000-8000-0000000000c2".into(), "Bamba-Cutaways".into(), P.into())
+        });
+        assert!(again.unwrap_err().msg().contains("already named"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn export_start_asks_the_zmag_manager_once_per_cold_mag() {
+        let s = install("lib-apply-start");
+        create(&s);
+        assert!(req(&s, RequestAction::ExportStart, |_| {}).unwrap_err().msg().contains("nothing on"));
+        add(&s, testkit::clip_id(WARM, 0)).unwrap();
+        add(&s, testkit::clip_id(WARM, 1)).unwrap();
+        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
+        assert!(msg.ends_with("2 warm clip(s) (the media copy comes later)"), "no cold mag, no pull: {msg}");
+        assert!(store::pulls_of(&s.db, X).unwrap().is_empty());
+        assert_eq!(card(&s).started, "2026-12-08T20:00:00Z");
+        add(&s, testkit::clip_id(COLD, 0)).unwrap();
+        assert_eq!(card(&s).started, "2026-12-08T20:00:00Z", "an add keeps the start");
+        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
+        assert!(msg.contains("cold mag(s): 1 pull request(s)"), "{msg}");
+        let pulls = store::pulls_of(&s.db, X).unwrap();
+        assert_eq!((pulls.len(), pulls[0].mag_id.as_str(), pulls[0].status), (1, COLD, PullStatus::Pending));
+        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
+        assert!(msg.contains("0 pull request(s) for the Zmag manager, 1 asked before"), "{msg}");
+        assert_eq!(store::pulls_of(&s.db, X).unwrap().len(), 1, "once per mag and export");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
