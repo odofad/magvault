@@ -4,8 +4,7 @@
 use super::*;
 
 fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
-    let who =
-        if app.producer { format!("{} · producer (read-only)", app.user) } else { format!("{} · admin", app.user) };
+    let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
     let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
     let st = if app.data.serve.is_empty() { "serve ?".to_string() } else { app.data.serve.clone() };
     let pad = (area.width as usize).saturating_sub(left.chars().count() + st.chars().count() + 1);
@@ -580,7 +579,7 @@ mod tests {
         let mut a = app();
         let s = screen(&a, 120, 36);
         for want in [
-            "server  ·  Dashboard  ·  magvault-producer · producer (read-only)",
+            "server  ·  Dashboard  ·  magvault-producer · producer",
             "serve alive",
             "m  Project manager",
             "1 open real · 1 temp (T) · 1 closed",
@@ -589,6 +588,7 @@ mod tests {
         ] {
             assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
         }
+        assert!(!s.contains("read-only"), "the producer's changes go to serve: not read-only");
         assert_eq!(press(&mut a, &[ch('m')]), vec![Action::Refresh]);
         let s = screen(&a, 150, 42);
         for want in [

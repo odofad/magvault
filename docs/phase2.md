@@ -441,8 +441,9 @@ The server now has a TUI (it used to say "comes in Phase 2").
   - **The answer.** It shows on the bottom line; the lists refresh.
   - **One request at a time.** While a request waits for serve, a new action says so.
 - **Who sees what.** The database is opened **read-only** for everyone. The header shows
-  "producer (read-only)" when the account cannot write the database file, otherwise
-  "admin". In this slice the admin sees the same screens. Nothing is written to the local
+  "producer" when the account is not the one serve runs as, otherwise "admin" (it said
+  "producer (read-only)" until the Logging screen, where the producer's edits go to serve
+  as requests like every other change). In this slice the admin sees the same screens. Nothing is written to the local
   log from the server TUI, because the producer cannot write it. serve logs every request.
 - **Size.** Both screens fit 120x36 (the key line is 111 characters). Smaller terminals get
   the resize message.
