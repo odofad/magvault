@@ -48,6 +48,28 @@ pub fn split_list(v: &str) -> Vec<String> {
     v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
 }
 
+/// A file's version line (rulebook §17): `format: <name>/<version>`, its first line.
+pub fn version_line(format: &str) -> String {
+    format!("format: {format}\n")
+}
+
+/// What a reader reads of a file whose version line is `format`: the text after that line,
+/// or the whole text when the file has none (every file written before Wave 6, which adds
+/// the lines in two steps, readers first). A first line naming another format or version
+/// is refused: this build cannot read that file.
+pub fn versioned<'a>(text: &'a str, format: &str) -> std::result::Result<&'a str, String> {
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let Some(named) = first.trim_end_matches('\r').strip_prefix("format:") else {
+        return Ok(text);
+    };
+    let named = named.trim();
+    if named == format {
+        Ok(rest)
+    } else {
+        Err(format!("unknown format {named:?}: this build reads {format}"))
+    }
+}
+
 /// A value that will be written into a card (header value or list-section field).
 /// Pipes and control characters are refused (PLAN.md Implementation defaults).
 pub fn check_card_field(what: &str, v: &str) -> Result<()> {
@@ -101,6 +123,22 @@ mod tests {
         assert_eq!(kv[2], ("telemetry_live".into(), "/dev/shm/x.json".into()));
         assert_eq!(kv[3], ("notes".into(), "Shot#3 stays".into()));
         assert_eq!(kv.len(), 4);
+    }
+
+    #[test]
+    fn version_line_is_read_with_or_without() {
+        let body = "a | b\nc | d\n";
+        assert_eq!(versioned(body, "magvault-x/1"), Ok(body));
+        let with = format!("{}{body}", version_line("magvault-x/1"));
+        assert_eq!(versioned(&with, "magvault-x/1"), Ok(body));
+        assert_eq!(versioned("format: magvault-x/1\r\na | b\n", "magvault-x/1"), Ok("a | b\n"));
+        assert_eq!(versioned("format: magvault-x/1", "magvault-x/1"), Ok(""));
+        assert_eq!(versioned("", "magvault-x/1"), Ok(""));
+        // Another version or another format: refused, never read as data.
+        assert!(versioned("format: magvault-x/2\na | b\n", "magvault-x/1").unwrap_err().contains("magvault-x/2"));
+        assert!(versioned("format: magvault-y/1\n", "magvault-x/1").is_err());
+        // Only the first line can be the version line.
+        assert_eq!(versioned("a | b\nformat: magvault-x/2\n", "magvault-x/1"), Ok("a | b\nformat: magvault-x/2\n"));
     }
 
     #[test]
