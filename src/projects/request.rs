@@ -73,8 +73,8 @@ pub struct Request {
     pub mag: String,
     pub profile: String,
     pub files: Vec<String>,
-    /// `seq:` (decision D2): the order of requests sent together, so serve applies them in
-    /// order. Read when present; nothing writes it yet (Wave 6, step 1).
+    /// `seq:` (decision D2): the order of requests sent together. Written after the version
+    /// line when set, read when present. Nothing sets it yet, and serve does not order by it.
     pub seq: Option<u64>,
 }
 
@@ -84,7 +84,11 @@ impl Request {
     }
 
     pub fn render(&self) -> String {
-        let mut s = format!("format: magvault-request/1\nrequest_id: {}\naction: {}\n", self.id, self.action);
+        let mut s = String::from("format: magvault-request/1\n");
+        if let Some(n) = self.seq {
+            s.push_str(&format!("seq: {n}\n"));
+        }
+        s.push_str(&format!("request_id: {}\naction: {}\n", self.id, self.action));
         for (k, v) in
             [("project", &self.project), ("target", &self.target), ("name", &self.name), ("notes", &self.notes)]
         {
@@ -311,11 +315,12 @@ mod tests {
         r.project = "cce28b9f-0000-4000-8000-000000000001".into();
         r.name = "Night".into();
         let now = r.render();
-        assert!(!now.contains("seq:"), "nothing writes it yet");
+        assert!(!now.contains("seq:"), "no seq, no line");
         assert_eq!(Request::parse(&now).unwrap(), r);
-        // As Wave 6 step 2 writes it: after the version line.
-        let with = now.replacen("format: magvault-request/1\n", "format: magvault-request/1\nseq: 7\n", 1);
-        assert_eq!(Request::parse(&with).unwrap(), Request { seq: Some(7), ..r.clone() });
+        let sent = Request { seq: Some(7), ..r.clone() };
+        let with = sent.render();
+        assert!(with.starts_with("format: magvault-request/1\nseq: 7\n"), "{with}");
+        assert_eq!(Request::parse(&with).unwrap(), sent);
         let bad = now.replacen("format: magvault-request/1\n", "format: magvault-request/1\nseq: seven\n", 1);
         assert!(Request::parse(&bad).unwrap_err().msg().contains("seq \"seven\""));
     }
