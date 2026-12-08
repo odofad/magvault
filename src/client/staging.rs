@@ -29,8 +29,8 @@ use std::path::{Path, PathBuf};
 pub const STATE_DIR: &str = ".magvault";
 const SYNCED_FILE: &str = "synced";
 const DUMPS_FILE: &str = "dumps.txt";
-/// The version line (rulebook §17) of `dumps.txt`. Its reader accepts the file with or
-/// without it; nothing writes it yet (Wave 6, step 1).
+/// The version line (rulebook §17) of `dumps.txt`, its first line. The reader also accepts
+/// the file without it (written before Wave 6).
 pub const DUMPS_FORMAT: &str = "magvault-dumps/1";
 
 // ---- staged mags ---------------------------------------------------------------------------
@@ -234,8 +234,8 @@ fn parse_dumps(text: &str) -> Vec<Dump> {
 }
 
 fn render_dumps(v: &[Dump]) -> String {
-    v.iter()
-        .map(|d| {
+    std::iter::once(crate::textfile::version_line(DUMPS_FORMAT))
+        .chain(v.iter().map(|d| {
             format!(
                 "{} | {} | {} | {} | {}\n",
                 d.fingerprint,
@@ -244,7 +244,7 @@ fn render_dumps(v: &[Dump]) -> String {
                 d.set.as_deref().unwrap_or("-"),
                 d.identity.as_deref().map(|i| i.replace('|', "/")).unwrap_or_else(|| "-".into())
             )
-        })
+        }))
         .collect()
 }
 
@@ -387,9 +387,10 @@ mod tests {
                 identity: Some("usb-Sony_SDXC 0123".into()),
             },
         ];
-        let now = render_dumps(&v);
-        assert_eq!(parse_dumps(&now), v);
-        assert_eq!(parse_dumps(&format!("{}{now}", crate::textfile::version_line(DUMPS_FORMAT))), v);
+        let with = render_dumps(&v);
+        let now = with.strip_prefix(&crate::textfile::version_line(DUMPS_FORMAT)).unwrap();
+        assert_eq!(parse_dumps(&with), v);
+        assert_eq!(parse_dumps(now), v);
         assert!(parse_dumps(&format!("format: magvault-dumps/2\n{now}")).is_empty());
     }
 

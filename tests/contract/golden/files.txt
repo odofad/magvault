@@ -487,6 +487,7 @@ audio_channels: 2, 6
 notes: Tightened. Requires top-level MP_ROOT so it does not claim AX53, FS5, A7 III or CX350. Live model string is NEX-VG20E in MPEG MVI_DATA. Do not trust AVF_INFO leftovers.
 
 === <W>/client/dumps.txt  (1 file(s))
+format: magvault-dumps/1
 8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250521_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
 8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250522_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
 8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250523_<UUID> | server | FIELD-B | folder:<W>/cards/vol/A7SIII_128
