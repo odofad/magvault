@@ -132,7 +132,7 @@ pub mod testkit {
         .unwrap();
         for (i, (rel, bytes)) in files.iter().enumerate() {
             let sha = crate::hash::sha256_hex(bytes);
-            let clip = rel.ends_with(".MP4").then(|| format!("{id}-clip{i}"));
+            let clip = rel.ends_with(".MP4").then(|| clip_id(id, i));
             if let Some(c) = &clip {
                 mags::insert_clip(
                     db,
@@ -175,6 +175,15 @@ pub mod testkit {
 
     /// [`mag`], plus its folder in `mags/`: the files and a `magcard.txt` rendered from the
     /// database record. Returns the folder's path.
+    /// The id of the clip made from file `i` of mag `id`: a UUID when the mag's is one (the
+    /// mag's with a first group of its own; requests about a clip need one).
+    pub fn clip_id(id: &str, i: usize) -> String {
+        match id.get(8..) {
+            Some(rest) if id.len() == 36 => format!("c11b{i:04x}{rest}"),
+            _ => format!("{id}-clip{i}"),
+        }
+    }
+
     pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> PathBuf {
         mag(&s.db, id, project, files);
         let dir = s.cfg.paths.mags.join(folder(id));

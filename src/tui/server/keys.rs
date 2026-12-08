@@ -8,6 +8,9 @@ impl App {
         if let Some(p) = self.popup.take() {
             return self.popup_key(p, k);
         }
+        if self.screen == Screen::Logging {
+            return self.logging_key(k);
+        }
         if k.code == KeyCode::F(1) {
             self.popup = Some(Popup::Help);
             return None;
@@ -40,11 +43,17 @@ impl App {
                     self.screen = Screen::Encoder;
                     Some(Action::Refresh)
                 }
+                KeyCode::Char('g') => {
+                    self.screen = Screen::Logging;
+                    self.log = super::logging::Logbook::default();
+                    Some(Action::LogLoad)
+                }
                 KeyCode::Char('r') => Some(Action::Refresh),
                 _ => None,
             },
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
+            Screen::Logging => None,
         }
     }
 

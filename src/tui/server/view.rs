@@ -52,9 +52,9 @@ pub fn draw(f: &mut Frame, app: &App) {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
             let k = if app.producer {
-                " m Project manager · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · t Encoder · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · t Encoder · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -80,6 +80,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             );
             footer(f, foot, app, "");
         }
+        Screen::Logging => logging_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -88,7 +89,7 @@ pub fn draw(f: &mut Frame, app: &App) {
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
-    let mut m = vec![Line::raw(""), Line::raw("  ▶ m  Project manager")];
+    let mut m = vec![Line::raw(""), Line::raw("  ▶ m  Project manager"), Line::raw("    g  Logging")];
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
     }
@@ -339,6 +340,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  any key closes", dim()));
             (title.clone(), l, 96)
         }
+        Popup::Help if app.screen == Screen::Logging => logging_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -428,6 +430,46 @@ fn help_panel(screen: Screen) -> Panel {
             80,
         )
     }
+}
+
+/// The Logging screen with its header, keys line and footer.
+fn logging_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let title = match app.log.mag() {
+        Some(m) => format!("Logging  ·  {}", m.project),
+        None => "Logging".to_string(),
+    };
+    header(f, head, &title, app);
+    super::logging::draw(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+fn logging_help() -> Panel {
+    let lines = [
+        "",
+        "  Pick a mag, then a clip, then log its fields. Each change is saved when",
+        "  you leave the field (a request to serve); the mag card gets the logging",
+        "  when you leave the clip, the mag or the screen. The database wins; the",
+        "  card before is kept as the single backup.",
+        "",
+        "  Tab / ← →  pane · ↑↓ mag, clip or field · Enter edit the field",
+        "  Description, Technical note: type; Enter keeps, Esc asks",
+        "  Tags, Camera operator, Director: type, then Enter on a match;",
+        "      [create \"…\"] when none matches; Enter on an added one takes it off",
+        "  1-5 rating (0 clears) · m slow motion · t tags · Ctrl+Z the field as",
+        "      it was when the clip was picked",
+        "  ] [ next / previous unlogged clip · c mark the mag complete (or open)",
+        "  v revert the mag to its card backup · r refresh · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 /// The ad-hoc job's three steps: the mag, the files, the profile.

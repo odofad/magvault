@@ -20,11 +20,15 @@ pub fn run(cfg: &Config) -> Result<()> {
                     let a = app.answered(answers.into_iter().flatten().collect());
                     if a == Action::Refresh {
                         app.set_data(gather(cfg));
+                        if app.screen == Screen::Logging {
+                            log_load(cfg, &mut app);
+                        }
                     }
                 } else if p.since.elapsed() > ANSWER_WAIT {
                     app.not_sent(format!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", ANSWER_WAIT.as_secs()));
                 }
             }
+            log_answers(cfg, &mut app);
             let every = if app.screen == Screen::Encoder { 2 } else { 5 };
             if last_refresh.elapsed() > Duration::from_secs(every) && app.popup.is_none() {
                 app.set_data(gather(cfg));
@@ -48,7 +52,11 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::Refresh => {
                     app.set_data(gather(cfg));
                     last_refresh = Instant::now();
+                    if app.screen == Screen::Logging {
+                        log_load(cfg, &mut app);
+                    }
                 }
+                Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => {
                     app.status = None;
@@ -74,4 +82,123 @@ pub fn run(cfg: &Config) -> Result<()> {
     })();
     ratatui::restore();
     res
+}
+
+/// A Logging action: read the mags or a mag's clips, or send without waiting.
+fn log_action(cfg: &Config, app: &mut App, action: Action) {
+    match action {
+        Action::LogLoad => log_load(cfg, app),
+        Action::LogClips(mag) => log_clips(cfg, app, &mag),
+        Action::LogSend(reqs, load) => {
+            log_send(cfg, app, &reqs);
+            if let Some(mag) = load {
+                log_clips(cfg, app, &mag);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Logging: the mag list, then the selected mag's clips.
+fn log_load(cfg: &Config, app: &mut App) {
+    app.log.set_data(logging::load(cfg));
+    if let Some(m) = app.log.mag().map(|m| m.mag.id.clone()) {
+        log_clips(cfg, app, &m);
+    }
+}
+
+fn log_clips(cfg: &Config, app: &mut App, mag: &str) {
+    match logging::load_clips(cfg, mag) {
+        Ok(rows) => app.log.set_clips(mag, rows),
+        Err(e) => app.log.data.error = Some(e.into_msg()),
+    }
+}
+
+/// Logging: send in order without waiting; serve's answers are picked up by `log_answers`.
+fn log_send(cfg: &Config, app: &mut App, reqs: &[Request]) {
+    let mut ids = Vec::new();
+    for r in reqs {
+        match projects::submit(cfg, r) {
+            Ok(()) => ids.push(r.id.clone()),
+            Err(e) => {
+                app.log.save = logging::SaveState::Failed(format!("not saved: {}", e.msg()));
+                app.log.leaving = false;
+                break;
+            }
+        }
+    }
+    app.log_sent(ids);
+}
+
+/// Logging: serve's answers to what was sent, as they arrive.
+fn log_answers(cfg: &Config, app: &mut App) {
+    let Some(oldest) = app.log.inflight.first().map(|(_, at)| *at) else { return };
+    let answers: Vec<(String, Outcome)> =
+        app.log.inflight.iter().filter_map(|(id, _)| projects::result(cfg, id).map(|o| (id.clone(), o))).collect();
+    if answers.is_empty() {
+        if oldest.elapsed() > ANSWER_WAIT {
+            app.log_timed_out(ANSWER_WAIT.as_secs());
+        }
+        return;
+    }
+    match app.log_answers(answers) {
+        Some(Action::Refresh) => app.set_data(gather(cfg)),
+        Some(_) => log_load(cfg, app),
+        None => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::testkit;
+    use ratatui::crossterm::event::KeyModifiers;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000e1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000e2";
+
+    fn press(app: &mut App, c: KeyCode) -> Action {
+        app.on_key(KeyEvent::new(c, KeyModifiers::NONE)).unwrap()
+    }
+
+    /// serve's turn: what the screen sent is applied, its answers come back.
+    fn serve(s: &testkit::Server, app: &mut App) {
+        projects::apply_spool(&s.cfg, &s.db, &crate::log::Log::new(&s.cfg.paths.logs));
+        log_answers(&s.cfg, app);
+    }
+
+    #[test]
+    fn an_autosave_and_the_card_write_go_through_serve_and_back_to_the_screen() {
+        let s = testkit::server("tui-log-run");
+        testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
+        let results = projects::results_dir(&s.cfg);
+        std::fs::create_dir_all(projects::spool_dir(&s.cfg)).unwrap();
+        std::fs::create_dir_all(&results).unwrap();
+        let now = crate::time::now_secs();
+        std::fs::write(results.join(crate::gate::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();
+        let mut app = App::new("op", true);
+        app.screen = Screen::Logging;
+        log_load(&s.cfg, &mut app);
+        assert_eq!((app.log.data.mags.len(), app.log.clips.len()), (1, 2));
+        // A rating: the clip's logging goes to serve; the screen goes on, then hears back.
+        let a = press(&mut app, KeyCode::Char('3'));
+        log_action(&s.cfg, &mut app, a);
+        assert_eq!(app.log.save, logging::SaveState::Saving);
+        serve(&s, &mut app);
+        assert_eq!(app.log.save, logging::SaveState::Saved);
+        let clip = testkit::clip_id(M, 0);
+        assert_eq!(crate::mag::store::clip_log(&s.db, &clip).unwrap().unwrap().rating, Some(3));
+        assert_eq!(app.log.data.mags[0].mag.logged, 1, "read again from the database");
+        // Esc: the mag card is written; once serve has answered, the dashboard.
+        let a = press(&mut app, KeyCode::Esc);
+        log_action(&s.cfg, &mut app, a);
+        assert_eq!(app.screen, Screen::Logging, "waits for serve");
+        serve(&s, &mut app);
+        assert_eq!(app.screen, Screen::Dashboard);
+        let card = std::fs::read_to_string(dir.join(crate::magcard::FILE_NAME)).unwrap();
+        assert!(card.contains("A/C1.MP4 | 3 | 0 |"), "{card}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 }

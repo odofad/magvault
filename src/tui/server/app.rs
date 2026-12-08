@@ -9,6 +9,8 @@ pub enum Screen {
     Projects,
     /// PLAN.md "Encoder module" (admin only).
     Encoder,
+    /// PLAN.md "Logging module".
+    Logging,
 }
 
 /// What the dashboard counts (read from the database).
@@ -112,6 +114,13 @@ pub enum Action {
     LoadClips(String),
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
+    /// Logging: read the mag list (and the selected mag's clips).
+    LogLoad,
+    /// Logging: read this mag's clips.
+    LogClips(String),
+    /// Logging: send these (autosave, mag card) without waiting, then read this mag's
+    /// clips, if any.
+    LogSend(Vec<Request>, Option<String>),
 }
 
 /// Requests sent and not answered yet.
@@ -136,6 +145,8 @@ pub struct App {
     pub show_tech: bool,
     /// Encoder: the selected job.
     pub jsel: usize,
+    /// The Logging screen.
+    pub log: super::logging::Logbook,
 }
 
 impl App {
@@ -151,6 +162,7 @@ impl App {
             status: None,
             show_tech: false,
             jsel: 0,
+            log: super::logging::Logbook::default(),
         }
     }
 
