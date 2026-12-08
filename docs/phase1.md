@@ -435,7 +435,9 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
   `magvault-spool` group (0660/2770) after they move into `mags/`; the server reads and
   manages them through the group.
 - **`server_transport: local`** in a client `path.conf` runs the gate as a local process;
-  it exists for `tests/e2e-phase1.sh` and is not for production.
+  it exists for `tests/e2e-phase1.sh` and is not for production. Its keys:
+  `local_spool`, `local_results`, `local_label`, and (Phase 3 Library) `local_config`, the
+  server's config folder, passed to the gate as `--config`.
 
 ## Setup on courage
 

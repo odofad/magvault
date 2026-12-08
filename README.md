@@ -83,7 +83,15 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - `l` opens Library: Projects (open and closed) → Mags (warm / cold) → Clips → the export list (the export card) under a player placeholder; a status strip counts warm / cold / pulling.
 - `a` adds a clip: the first asks for the export's name, then serve creates `bins/<name>/exportcard.txt`; every add rewrites the card, keeping one `.backup`. One project per export.
 - `e` starts the export: serve asks the Zmag manager to pull each cold mag (a cold-pull request) and notes the start on the card.
-- Not yet: the media copy into the bin, the client view (proxy cache, pull proxies, export from a client), playback, editing an existing export, CLI command (gap G8).
+- Not yet: the media copy into the bin, playback, editing an existing export, CLI command (gap G8).
+
+**Phase 3: Library, first pass (client TUI).**
+- `l` on the client dashboard opens the same four panes, read from the server through the gate (`library-projects`, `library-mags`, `library-clips`, `library-export`).
+- Each clip shows its 320p proxy: `local` (in the proxy cache), `missing`, `pulling`, or `not made` (the server has none yet). The status strip counts them. `p` pulls the browsed mag's missing proxies (rsync through the gate, read-only).
+- `a` / `e` send the export requests through the gate into this key's queue (numbered like every request); serve applies them, logged with the key's label, and the answer shows on the screen.
+- Proxy cache: `proxy_cache` in the client's `path.conf` (default `client-proxies/` beside staging; a new client's `path.conf` has the line). Proxies are kept as `<proxy_cache>/db/<mag folder>/<clip path>.<ext>`.
+- Server side: the gate needs the server config for these verbs. Put `--config <server config dir>` on the key's command line (`magvault --config /srv/mvtest/config gate --spool … --results … --client dit-a`), or rely on `/etc/magvault/config-dir`. The gate's account (`magvaultclient`) must be able to read the database file (and its folder), `bins/` and `proxies/db/`. The other gate verbs need neither.
+- Not yet: offline browsing and the offline export queue (described in `docs/mockups/library.md`), pulling finished exports, playback, CLI command (gap G8).
 
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
@@ -94,7 +102,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server first pass is in, not yet on hardware.
+- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.
 

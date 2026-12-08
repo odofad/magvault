@@ -25,7 +25,8 @@ behaviour.
 | `r` | refresh (cards, sets, server state) | `magvault status`, `magvault cards`, `magvault usb status`, `magvault staging` | same (G1 closed) |
 | — | dashboard view: server reachable, committer up or down, this key's role, pending count | `magvault status` | same (G1 closed in wave 5) |
 | `d` | technical details on / off | — | n/a (display) |
-| `g` `l` `h` `s` | Logging, Library, Server dashboard, Settings | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
+| `l` | open the Library | — | see Library screen (client) |
+| `g` `h` `s` | Logging, Server dashboard, Settings | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
 | F1, `q` | help, quit | `--help` | n/a |
 
 ### Ingest screen
@@ -60,6 +61,19 @@ behaviour.
 | `e` | change a project's requirements (producer key) | `magvault jobcard <project> --require-…` | same |
 | `e` (normal key, local temp, sending) | refusals, logged | the same refusals and log lines | same |
 | `r` | refresh | re-run | n/a |
+
+### Library screen (client)
+
+The same screen as the server's, read through the gate (PLAN.md "Library module", client).
+No CLI commands were added: the gate verbs are what the screen uses.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | projects (open and closed), a project's mags with warm / cold, a mag's clips with their proxy (local / missing / pulling / not made) | — (gate verbs `library-projects`, `library-mags`, `library-clips`) | **gap G8** |
+| `p` | pull the browsed mag's missing 320p proxies into `proxy_cache` | — (rsync through the gate) | **gap G8** |
+| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add` through the gate) | — | **gap G8** |
+| `e` | start the export (`export-start` through the gate) | — | **gap G8** |
+| — | the export list and its cold pulls | — (gate verb `library-export`) | **gap G8** |
 
 ## Server TUI (`magvault ui`, server config)
 
@@ -100,7 +114,7 @@ Every change is a request to serve, as in the Project manager.
 
 ### Library screen
 
-The server TUI only in this pass (PLAN.md "Library module"; the client view comes next).
+The server TUI (PLAN.md "Library module"); the client's is above.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
@@ -139,6 +153,6 @@ The server TUI only in this pass (PLAN.md "Library module"; the client view come
 | Gap | TUI | Command |
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
-| G8 | the Library screen (first pass, server) | none yet: a `magvault export` command (create, add, start, show) through the same requests |
+| G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
 
 Every other TUI action has a CLI path.

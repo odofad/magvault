@@ -28,7 +28,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/1` | `magcard::roundtrip` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
-| `<bins>/<export>/exportcard.txt` | `serve` (Library requests) | `library`, the server TUI, people | no (server only, this pass) | `format: magvault-exportcard/1` | `card::the_card_reads_back_…` | no |
+| `<bins>/<export>/exportcard.txt` | `serve` (Library requests) | `library`, the server TUI, the gate (`library-export`), people | no (the client gets the gate's answer) | `format: magvault-exportcard/1` | `card::the_card_reads_back_…` | no |
 | `<bins>/<export>/exportcard.txt.backup` | `serve` | people | no | (copy of the export card before the last change) | `card::a_write_keeps_…` | no |
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
@@ -40,11 +40,13 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…` | yes |
 | `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
 | `.results/<label>/jobcard-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
+| `.results/<label>/library-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | no |
 | `.results/serve.alive`, `.producer-results/serve.alive` | `serve` (every 2 s) | gate, `projects` | via the gate | exempt (ephemeral heartbeat) | `gate::serve_state_from_heartbeat` (reader) | yes |
 | `.producer/<id>.req` | `projects` CLI / server TUI | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
 | `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.clients/<label>/jobcard/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.producer/seq`, `.clients/<label>/jobcard/seq` | the request writer (`projects::next_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
+| `.clients/<label>/library/<id>.req` | gate (a client's export request) | `serve` | yes (client → gate) | `format: magvault-request/1` (Library actions only) | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `.producer/seq`, `.clients/<label>/jobcard/seq`, `.clients/<label>/library/seq` | the request writer (`projects::next_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
@@ -66,6 +68,25 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
+| `<proxy_cache>/db/<mag folder>/<clip path>.<ext>` | rsync (Library `p`, through the gate) | the client's Library | copy of the server's `proxies/db` | none (media files, not ours) | — | no |
+| `<proxy_cache>/.pull-<mag folder>.list` | the proxy pull | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
+
+### Gate answers (Library)
+
+Not files: what the gate prints to a client key (`magvault gate`, read by
+`client::Transport`). They cross machines, so they carry a version line like the files.
+Fields are separated by ` | `; the free-text field (a name, a path) is last.
+
+| Gate verb | Version line | Lines | Reader | Another version | Round-trip test |
+|---|---|---|---|---|---|
+| `library-projects` | `magvault-library-projects/1` | `uuid \| open/closed \| real/temp \| name`, every project | `library::gate::parse_projects` | empty list | `library::gate::the_answers_read_back_on_the_client` |
+| `library-mags <project>` | `magvault-library-mags/1` | `uuid \| state \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …) | `parse_mags` | empty list | same |
+| `library-clips <mag>` | `magvault-library-clips/1` | `uuid \| proxy state \| extension or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file | `parse_clips` | empty list | same |
+| `library-export <export>` | `magvault-library-export/1` | `id:`, `name:`, `project:`, `started:`, then `clip: uuid \| mag uuid \| mag state \| mag folder \| file name` and `pull: mag uuid \| state` lines; nothing after the version line when there is no such export | `parse_export` | no export | same |
+
+The export requests (`export-create <export> <project> <name>`, `export-add <export>
+<clip>`, `export-start <export>`) answer `ok <serve's message>`; a refusal is the gate's
+error line.
 
 ## Wave 6: version lines
 
@@ -109,19 +130,19 @@ refuses the new actions as unknown.
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
-every producer account) and each client key's Job card folder. serve applies a spool's
+every producer account) and each client key's Job card and Library folders. serve applies a spool's
 requests by `seq:`, lowest first; requests without one (written before D2, or unreadable)
 come after, in the spool's old order: oldest first for the Project manager, by file name
 for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 27:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 31:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
-  `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card. ASC MHL carries
-  the standard's own version.
+  `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card;
+  and the four Library gate answers. ASC MHL carries the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.

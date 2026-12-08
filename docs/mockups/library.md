@@ -1,6 +1,6 @@
 # Library module mockup (ratatui)
 
-> **Mockup only.** Design reference for the Library module. There is no code yet.
+> **Mockup.** Design reference for the Library module. The server and client screens exist (first pass); where they differ from the drawings is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Library module", "Export bins", "exportcard.txt"). The module is available on both server and client with the same four-pane layout.
@@ -222,3 +222,24 @@ A status strip at the bottom shows warm / cold / pulling for the clips on the ex
 | `Esc` | Return to the dashboard (shared convention) |
 
 All sample values (projects, mags, clips, in / out points, proxy states) are placeholders.
+
+## Implementation notes (first pass)
+
+What the screens do today, where it differs from the drawings above.
+
+Both:
+- The player is a placeholder ("Playback comes in a later pass"). There is no progress bar.
+- `e` records the export and asks the Zmag manager for its cold mags; the media copy comes later. After `e` the list shows `started <time>`, and `pull requested: <mag folder>` for each cold mag.
+- Keys line: `Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard` (the client adds `p pull proxies`).
+
+Client (the gate commands make these visible):
+- The title is `Library`. The client reads everything through the gate (`library-projects`, `library-mags`, `library-clips`, `library-export`); while a read is on its way the Clips pane says `reading from the server …`. A read that fails shows its reason under the export list.
+- Clips: no `clip / proxy` heading and no dot glyphs; the proxy state is a word at the right of the row: `local` (in `proxy_cache`), `missing` (on the server, not here), `pulling`, and a fourth state, `not made`: the server has no proxy for the clip yet, so there is nothing to pull. Only a proxy the server has made can be pulled.
+- The status strip adds `Proxies   local N   missing N   pulling N`, counted over the browsed mag's clips (not the export list). There is no `export request pending` word: a request waits for serve's answer (up to 30 s) and the keys line says `sending to the server …` meanwhile.
+- `p` pulls the browsed mag's missing proxies (not every mag being browsed, and not automatically on connect).
+- `a` and `e` are requests sent through the gate into this key's queue; serve applies them as the server's own (logged with the key's label) and the gate hands back the answer. A refusal shows under the export list. Online only.
+- The export list adds `(on the server: serve writes it)` under the card lines, and `waiting for its cold mags` once started while a cold pull is open.
+
+Not done (described only):
+- Offline browsing and building a list: the client would keep the gate's last answers per project and mag beside the proxy cache, and queue export requests in a local file, sent in order with their sequence numbers once the gate answers.
+- Pulling the finished files when the server is done (the media copy comes first).
