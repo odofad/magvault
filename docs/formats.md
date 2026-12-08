@@ -93,6 +93,13 @@ reader's own "unreadable" case, given per row).
 `synced` and `issues.pending` never leave the client, so their reader and writer changed
 together in step 2.
 
+**Logging requests.** `log-clip` carries `clip:` and every logging field, empty ones too:
+`description`, `technical_note`, `rating` (1–5 or empty), `slow_motion` (`yes` / `no`),
+`shot_type` (`wide`, `medium`, `close`, `aerial` or empty), and one line per `tag`,
+`camera_operator` and `director_producer`. `log-card`, `log-complete`, `log-reopen` and
+`log-revert` carry `mag:`. The version line stays `magvault-request/1`: an older serve
+refuses the new actions as unknown.
+
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for

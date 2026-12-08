@@ -25,7 +25,7 @@ behaviour.
 | `r` | refresh (cards, sets, server state) | `magvault status`, `magvault cards`, `magvault usb status`, `magvault staging` | same (G1 closed) |
 | — | dashboard view: server reachable, committer up or down, this key's role, pending count | `magvault status` | same (G1 closed in wave 5) |
 | `d` | technical details on / off | — | n/a (display) |
-| `g` `l` `h` `s` | Logging, Library, Server dashboard, Settings | — | n/a (later phases, stub screens) |
+| `g` `l` `h` `s` | Logging, Library, Server dashboard, Settings | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
 | F1, `q` | help, quit | `--help` | n/a |
 
 ### Ingest screen
@@ -85,6 +85,19 @@ behaviour.
 | `m` | merge a temp into a real project | `projects merge --into` | same |
 | `c` | close / reopen (confirm) | `projects close`, `projects reopen` | same |
 
+### Logging screen
+
+The server TUI only in this pass (PLAN.md "Logging module"; the client view comes later).
+Every change is a request to serve, as in the Project manager.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | mags with logged counts and the complete mark; a mag's clips with their logging | — | **gap G7** |
+| field edits | a clip's whole logging (`log-clip`, autosave) | — | **gap G7** |
+| leaving a clip, mag or the screen | the mag card gets the logging (`log-card`) | `magvault reconcile <mag>` rewrites a card that differs in its header; not the logging | **gap G7** |
+| `c` | mark the mag complete / open again (`log-complete`, `log-reopen`) | — | **gap G7** |
+| `v` | revert to the mag card backup (`log-revert`) | — | **gap G7** |
+
 ### Encoder screen (admin)
 
 | Key | Action | CLI | Status |
@@ -110,4 +123,10 @@ behaviour.
 | G5 | Encoder job details | `magvault encoder show <job>` |
 | G6 | the ad-hoc job's clip list | `magvault encoder clips <mag>` |
 
-Every TUI action now has a CLI path.
+## Gaps (open)
+
+| Gap | TUI | Command |
+|---|---|---|
+| G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
+
+Every other TUI action has a CLI path.

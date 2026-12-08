@@ -72,7 +72,9 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 1 closed.** Card discovery, client ingest, SSH gate, field backup sets, and the terminal UI all passed hardware review. See `docs/phase1.md`.
 
-**Phase 2 paused.** Slices 1–4 implemented (temp projects, Project manager, Producer key + Job card, Encoder). Feature work is paused for the compliance rework.
+**Phase 2 paused.** Slices 1–4 implemented (temp projects, Project manager, Producer key + Job card, Encoder). Slices 5–6 are still open.
+
+**Phase 3 started: Logging, first pass (server TUI).** `g` on the server dashboard: pick a mag and a clip, log the locked fields (description, tags, rating, slow motion, technical note, shot type, camera operator, director / producer). Each change is saved when the field is left (a request to serve); the mag card gets the logging when the clip, mag or screen is left, keeping one backup; `v` reverts to it, `c` marks the mag complete. Not yet: the client view, playback, a CLI command (gap G7 in `docs/tui-cli-parity.md`).
 
 **Compliance rework** (to `docs/coding-rulebook.md`)
 - Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract, inventories.
