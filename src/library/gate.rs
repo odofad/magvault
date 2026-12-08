@@ -1,0 +1,335 @@
+//! What the gate answers a client's Library (PLAN.md "Library module", client): every
+//! project, a project's mags with their state, a mag's clips with their proxy state, and an
+//! export; and the export requests a client queues for serve. Each answer has a version
+//! line (rulebook §17); the client reads it with the parser beside its writer here.
+//!
+//! These verbs read the server's database (read-only) and the export cards, so the gate
+//! needs the server config: `--config <dir>` on the key's command line, or the usual
+//! lookup (`MAGVAULT_CONFIG`, `~/.config/magvault/config-dir`, `/etc/magvault/config-dir`).
+
+use super::card::ExportCard;
+use super::store as exports;
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::{Error, Result};
+use crate::ingest::Kind;
+use crate::mag::store::{self as mags, MagState, MagStatus, ProxyStatus};
+use crate::projects::store::{Project, ProjectStatus};
+use crate::projects::{Request, RequestAction};
+use crate::textfile::{version_line, versioned};
+use std::path::Path;
+use std::time::Duration;
+
+pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
+pub const MAGS_FORMAT: &str = "magvault-library-mags/1";
+pub const CLIPS_FORMAT: &str = "magvault-library-clips/1";
+pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
+const SEP: &str = " | ";
+/// How long the gate waits for serve to answer an export request.
+const ANSWER_WAIT: Duration = Duration::from_secs(30);
+
+crate::text_enum! {
+    /// The gate's Library verbs that read (the export requests are the request actions).
+    pub enum LibraryVerb {
+        /// Every project, open and closed.
+        Projects = "library-projects",
+        /// `library-mags <project uuid>`.
+        Mags = "library-mags",
+        /// `library-clips <mag uuid>`.
+        Clips = "library-clips",
+        /// `library-export <export uuid>`.
+        Export = "library-export",
+    }
+}
+
+/// The gate's Library verbs: the reply, or `None` when `words` is not one of them. `cfg`
+/// loads the server config, only for these verbs.
+pub fn gate_verb(
+    words: &[&str],
+    cfg: &dyn Fn() -> Result<Config>,
+    mine: &Path,
+    results: &Path,
+    client: &str,
+) -> Option<Result<String>> {
+    let (first, args) = words.split_first()?;
+    if let Ok(v) = first.parse::<LibraryVerb>() {
+        return Some(cfg().and_then(|cfg| read_verb(&cfg, v, args)));
+    }
+    let action = first.parse::<RequestAction>().ok().filter(|a| a.is_library())?;
+    Some(request_verb(action, args, mine, results, client))
+}
+
+fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
+    let db = Db::open_readonly(&cfg.paths.db_file())?;
+    let id = |args: &[&str]| match args {
+        [id] if crate::util::uuid_ok(id) => Ok(id.to_string()),
+        _ => Err(Error::new(format!("{v} needs one UUID"))),
+    };
+    match v {
+        LibraryVerb::Projects => projects_text(&db),
+        LibraryVerb::Mags => mags_text(&db, &id(args)?),
+        LibraryVerb::Clips => clips_text(&db, &cfg.paths.proxies, &id(args)?),
+        LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
+    }
+}
+
+/// `export-create <export> <project> <name>`, `export-add <export> <clip>`,
+/// `export-start <export>`: queued in the client's `library/` folder with its sequence
+/// number (D2); serve's answer is the reply, `ok <message>`.
+fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Path, client: &str) -> Result<String> {
+    let mut r = Request::new(action)?;
+    let uuid = |s: &str| if crate::util::uuid_ok(s) { Ok(s.to_string()) } else { crate::bail!("{s:?} is not a UUID") };
+    match (action, args) {
+        (RequestAction::ExportCreate, [export, project, name]) => {
+            super::check_name(name).map_err(Error::new)?;
+            (r.export, r.project, r.name) = (uuid(export)?, uuid(project)?, name.to_string());
+        }
+        (RequestAction::ExportAdd, [export, clip]) => (r.export, r.clip) = (uuid(export)?, uuid(clip)?),
+        (RequestAction::ExportStart, [export]) => r.export = uuid(export)?,
+        _ => crate::bail!("{action}: wrong arguments"),
+    }
+    let st = crate::gate::serve_state(results);
+    if st != "serve alive" {
+        crate::bail!("{st}; nothing was sent");
+    }
+    let o = crate::projects::gate_request(mine, results, client, r, super::apply::CLIENT_DIR, ANSWER_WAIT)?;
+    if !o.ok {
+        crate::bail!("refused by serve: {}", o.message);
+    }
+    Ok(format!("ok {}\n", o.message))
+}
+
+/// `uuid | status | kind | name` (the name last: it may hold the separator).
+pub fn projects_text(db: &Db) -> Result<String> {
+    let mut out = version_line(PROJECTS_FORMAT);
+    for p in crate::projects::store::list(db)? {
+        out.push_str(&format!("{}{SEP}{}{SEP}{}{SEP}{}\n", p.id, p.status().as_str(), p.kind.as_str(), p.name));
+    }
+    Ok(out)
+}
+
+pub fn parse_projects(text: &str) -> Vec<Project> {
+    let Ok(text) = versioned(text, PROJECTS_FORMAT) else { return Vec::new() };
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(4, SEP);
+            let (id, status, kind, name) = (f.next()?, f.next()?, f.next()?, f.next()?);
+            Some(Project {
+                id: id.into(),
+                name: name.into(),
+                kind: Kind::parse(kind)?,
+                open: status == ProjectStatus::Open.as_str(),
+                requirements: Default::default(),
+                notes: String::new(),
+                created_at: String::new(),
+                approved_at: String::new(),
+                approved_by: String::new(),
+                mags: 0,
+            })
+        })
+        .collect()
+}
+
+/// `uuid | state | folder`, newest folder first.
+pub fn mags_text(db: &Db, project: &str) -> Result<String> {
+    let mut out = version_line(MAGS_FORMAT);
+    for m in mags::states_of_project(db, project)? {
+        out.push_str(&format!("{}{SEP}{}{SEP}{}\n", m.id, m.status, m.folder));
+    }
+    Ok(out)
+}
+
+pub fn parse_mags(text: &str) -> Vec<MagState> {
+    let Ok(text) = versioned(text, MAGS_FORMAT) else { return Vec::new() };
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(3, SEP);
+            let (id, status, folder) = (f.next()?, f.next()?, f.next()?);
+            Some(MagState { id: id.into(), status: status.parse().ok()?, folder: folder.into() })
+        })
+        .collect()
+}
+
+/// A clip as the client's Library sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibClip {
+    pub id: String,
+    pub rel: String,
+    /// The server's 320p proxy.
+    pub proxy: ProxyStatus,
+    /// The proxy file's extension on the server (`mp4`), empty when there is no file.
+    pub proxy_ext: String,
+}
+
+impl LibClip {
+    /// The proxy's path under its mag folder in `proxies/db/` (and in the client's cache).
+    pub fn proxy_rel(&self) -> Option<String> {
+        (!self.proxy_ext.is_empty()).then(|| format!("{}.{}", self.rel, self.proxy_ext))
+    }
+}
+
+/// `uuid | proxy state | proxy extension or - | path`, by path. The extension is the one
+/// of the file in `proxies/db/<folder>/` (the encoder writes `<path>.<container>`).
+pub fn clips_text(db: &Db, proxies: &Path, mag: &str) -> Result<String> {
+    let mut out = version_line(CLIPS_FORMAT);
+    let Some(m) = mags::get(db, mag)? else { return Ok(out) };
+    let dir = proxies.join("db").join(&m.folder);
+    for c in mags::clips_of(db, mag)? {
+        let ext = proxy_ext(&dir, &c.relative_path).unwrap_or_else(|| "-".into());
+        out.push_str(&format!("{}{SEP}{}{SEP}{ext}{SEP}{}\n", c.id, c.proxy_status, c.relative_path));
+    }
+    Ok(out)
+}
+
+/// The extension of `<dir>/<rel>.<ext>`, a file.
+fn proxy_ext(dir: &Path, rel: &str) -> Option<String> {
+    let path = dir.join(rel);
+    let name = format!("{}.", path.file_name()?.to_str()?);
+    std::fs::read_dir(path.parent()?).ok()?.flatten().find_map(|e| {
+        let n = e.file_name().into_string().ok()?;
+        let ext = n.strip_prefix(&name)?;
+        (!ext.is_empty() && !ext.contains('.') && e.file_type().ok()?.is_file()).then(|| ext.to_string())
+    })
+}
+
+pub fn parse_clips(text: &str) -> Vec<LibClip> {
+    let Ok(text) = versioned(text, CLIPS_FORMAT) else { return Vec::new() };
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(4, SEP);
+            let (id, proxy, ext, rel) = (f.next()?, f.next()?, f.next()?, f.next()?);
+            let proxy_ext = if ext == "-" { String::new() } else { ext.into() };
+            Some(LibClip { id: id.into(), proxy: proxy.parse().ok()?, proxy_ext, rel: rel.into() })
+        })
+        .collect()
+}
+
+/// An export as the client shows it: its header, its clips and its cold pulls.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LibExport {
+    pub id: String,
+    pub name: String,
+    pub project_id: String,
+    pub started: String,
+    pub clips: Vec<exports::ExportClip>,
+    pub pulls: Vec<exports::ColdPull>,
+}
+
+/// `id:`, `name:`, `project:`, `started:`, then `clip: uuid | mag uuid | mag state | mag
+/// folder | file name` and `pull: mag uuid | state` lines.
+pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
+    let mut out = version_line(EXPORT_FORMAT);
+    let Some(e) = exports::get(db, export)? else { return Ok(out) };
+    let started = ExportCard::read(&cfg.paths.bins.join(&e.name)).map(|c| c.started).unwrap_or_default();
+    out.push_str(&format!("id: {}\nname: {}\nproject: {}\nstarted: {started}\n", e.id, e.name, e.project_id));
+    for c in exports::clips(db, export)? {
+        let f = [c.clip_id.as_str(), &c.mag_id, c.mag_status.as_str(), &c.mag_folder, &c.original_filename];
+        out.push_str(&format!("clip: {}\n", f.join(SEP)));
+    }
+    for p in exports::pulls_of(db, export)? {
+        out.push_str(&format!("pull: {}{SEP}{}\n", p.mag_id, p.status));
+    }
+    Ok(out)
+}
+
+/// The export, or `None` when the server has no such export.
+pub fn parse_export(text: &str) -> Option<LibExport> {
+    let text = versioned(text, EXPORT_FORMAT).ok()?;
+    let mut e = LibExport::default();
+    for l in text.lines() {
+        let (k, v) = l.split_once(": ").unwrap_or((l.trim_end_matches(':'), ""));
+        match k {
+            "id" => e.id = v.into(),
+            "name" => e.name = v.into(),
+            "project" => e.project_id = v.into(),
+            "started" => e.started = v.into(),
+            "clip" => e.clips.extend(export_clip(v)),
+            "pull" => e.pulls.extend(pull(v, &e.id)),
+            _ => {}
+        }
+    }
+    (!e.id.is_empty()).then_some(e)
+}
+
+fn export_clip(v: &str) -> Option<exports::ExportClip> {
+    let mut f = v.splitn(5, SEP);
+    let (clip, mag, state, folder, name) = (f.next()?, f.next()?, f.next()?, f.next()?, f.next()?);
+    Some(exports::ExportClip {
+        clip_id: clip.into(),
+        mag_id: mag.into(),
+        mag_status: state.parse::<MagStatus>().ok()?,
+        mag_folder: folder.into(),
+        rel: name.into(),
+        original_filename: name.into(),
+        in_point: String::new(),
+        out_point: String::new(),
+        copy_status: exports::CopyStatus::Pending,
+    })
+}
+
+fn pull(v: &str, export: &str) -> Option<exports::ColdPull> {
+    let (mag, state) = v.split_once(SEP)?;
+    Some(exports::ColdPull {
+        id: String::new(),
+        mag_id: mag.into(),
+        export_id: export.into(),
+        status: state.parse().ok()?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000b1";
+    const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+
+    #[test]
+    fn the_answers_read_back_on_the_client() {
+        let s = testkit::server("lib-gate-text");
+        testkit::project(&s.db, P, "Bamba Cuts", Kind::Real, Some(25));
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
+        s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
+        let ps = parse_projects(&projects_text(&s.db).unwrap());
+        assert_eq!(
+            (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].open, ps[0].kind),
+            (P, "Bamba Cuts", true, Kind::Real)
+        );
+        let ms = parse_mags(&mags_text(&s.db, P).unwrap());
+        assert_eq!((ms[0].id.as_str(), ms[0].status), (M, MagStatus::Cold));
+        let folder = mags::get(&s.db, M).unwrap().unwrap().folder;
+        let px = s.cfg.paths.proxies.join("db").join(&folder).join("A");
+        std::fs::create_dir_all(&px).unwrap();
+        std::fs::write(px.join("C1.MP4.mp4"), b"p").unwrap();
+        std::fs::write(px.join("C1.MP4.mp4.part"), b"p").unwrap();
+        s.db.execute("UPDATE clips SET proxy_status = 'ready' WHERE relative_path = 'A/C1.MP4'", &[]).unwrap();
+        let cs = parse_clips(&clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap());
+        let got: Vec<_> = cs.iter().map(|c| (c.rel.as_str(), c.proxy, c.proxy_rel())).collect();
+        assert_eq!(
+            got,
+            [("A/C1.MP4", ProxyStatus::Ready, Some("A/C1.MP4.mp4".to_string())), ("A/C2.MP4", ProxyStatus::None, None)]
+        );
+        assert_eq!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()), None, "no such export");
+        let apply = |action, fill: &dyn Fn(&mut Request)| {
+            let mut r = Request::new(action).unwrap();
+            r.export = X.into();
+            fill(&mut r);
+            super::super::apply::apply_tx(&s.cfg, &s.db, &r, "op", "t").unwrap();
+        };
+        apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
+        apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(M, 1));
+        apply(RequestAction::ExportStart, &|_| {});
+        let e = parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).unwrap();
+        assert_eq!((e.name.as_str(), e.project_id.as_str(), e.started.as_str()), ("Cuts", P, "t"));
+        assert_eq!(
+            (e.clips.len(), e.clips[0].mag_status, e.clips[0].original_filename.as_str()),
+            (1, MagStatus::Cold, "C2.MP4")
+        );
+        assert_eq!((e.pulls.len(), e.pulls[0].status), (1, exports::PullStatus::Pending));
+        // Another version is not read.
+        assert!(parse_mags("format: magvault-library-mags/2\nx | online | y\n").is_empty());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

@@ -122,7 +122,9 @@ pub(super) fn gate(cli: &mut Cli) -> Result<ExitCode> {
     let client = cli.take("--client").ok_or_else(|| Error::new("gate needs --client".into()))?;
     let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into());
     cli.reject_unknown(&[])?;
-    match gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync)) {
+    let config = cli.config.clone();
+    match gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync), config.as_deref())
+    {
         Ok(()) => Ok(ExitCode::SUCCESS),
         Err(e) if e.kind() == ErrorKind::Refused => {
             super::print_error(&e);

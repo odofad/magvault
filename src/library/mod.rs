@@ -9,6 +9,7 @@
 
 pub mod apply;
 pub mod card;
+pub mod gate;
 pub mod store;
 
 /// The longest export name, in characters.

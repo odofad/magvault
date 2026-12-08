@@ -43,9 +43,10 @@ mod request;
 pub mod store;
 
 pub use apply::{apply, apply_spool};
+pub(crate) use jobcard::queued;
 pub use jobcard::{
-    apply_jobcards, export_producers, gate_jobcard, parse_producers, producer_keys, JOBCARD_DIR, PRODUCERS_FILE,
-    PRODUCERS_FORMAT,
+    answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,
+    JOBCARD_DIR, PRODUCERS_FILE, PRODUCERS_FORMAT,
 };
 pub use request::{
     next_seq, result, run, serve_alive, submit, wait, Outcome, Request, RequestAction, SEQ_FILE, SEQ_FORMAT,

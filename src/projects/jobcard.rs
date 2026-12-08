@@ -99,14 +99,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                     }
                 },
             };
-            if crate::util::uuid_ok(&stem) {
-                let dir = results.join(&label);
-                let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
-                let out = dir.join(format!("jobcard-{stem}.result"));
-                if atomic_write(&out, render_outcome(&outcome).as_bytes()).is_ok() {
-                    set_mode(&out, 0o640);
-                }
-            }
+            answer_client(results, &label, JOBCARD_DIR, &stem, &outcome);
             let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
             n += 1;
         }
@@ -116,7 +109,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
 
 /// A client key's Job card requests, in the order serve applies them: by `seq:` (D2), then
 /// by file name. None when the folder cannot be read.
-fn queued(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn queued(dir: &Path) -> Vec<PathBuf> {
     let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
     let reqs: Vec<(PathBuf, PathBuf)> = rd
         .flatten()
@@ -139,14 +132,31 @@ pub fn gate_jobcard(
     let mut r = Request::new(RequestAction::Requirements)?;
     r.project = project.into();
     r.requirements = Some(req);
-    let dir = spool_mine.join(JOBCARD_DIR);
+    gate_request(spool_mine, results, client, r, JOBCARD_DIR, timeout)
+}
+
+/// Gate side: queue a client's request in its folder `sub` (`jobcard`, `library`), with the
+/// folder's next sequence number (D2), and wait for serve's answer
+/// (`<results>/<client>/<sub>-<id>.result`).
+///
+/// # Errors
+/// The request cannot be written, or serve does not answer in time (it stays queued).
+pub fn gate_request(
+    spool_mine: &Path,
+    results: &Path,
+    client: &str,
+    mut r: Request,
+    sub: &str,
+    timeout: Duration,
+) -> Result<Outcome> {
+    let dir = spool_mine.join(sub);
     std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
     r.seq = Some(super::request::next_seq(&dir)?);
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
         .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
-    let out = results.join(client).join(format!("jobcard-{}.result", r.id));
+    let out = results.join(client).join(format!("{sub}-{}.result", r.id));
     let end = std::time::Instant::now() + timeout;
     loop {
         if let Ok(t) = std::fs::read_to_string(&out) {
@@ -156,6 +166,19 @@ pub fn gate_jobcard(
             crate::bail!("no answer from serve within {} s; the request stays queued", timeout.as_secs());
         }
         std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// serve's answer to a client's request, where the gate waits for it.
+pub fn answer_client(results: &Path, label: &str, sub: &str, stem: &str, outcome: &Outcome) {
+    if !crate::util::uuid_ok(stem) {
+        return;
+    }
+    let dir = results.join(label);
+    let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
+    let out = dir.join(format!("{sub}-{stem}.result"));
+    if atomic_write(&out, render_outcome(outcome).as_bytes()).is_ok() {
+        set_mode(&out, 0o640);
     }
 }
 
