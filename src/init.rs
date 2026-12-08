@@ -166,6 +166,8 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
          logs: {}\n\
          # Copies of the server's camera profiles (served by the server in a later phase).\n\
          cameras: cameras\n\
+         # The Library's local copies of the server's 320p proxies (`p` pulls them).\n\
+         proxy_cache: {}\n\
          # Server reached over SSH as server_user; the server forces `magvault gate` for this key.\n\
          server_host: {}\n\
          server_user: magvaultclient\n\
@@ -174,6 +176,7 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
          usb_helper: {}\n",
         r("staging"),
         r("logs"),
+        r(crate::config::DEFAULT_PROXY_CACHE),
         server.unwrap_or(""),
         crate::config::DEFAULT_HELPER
     )

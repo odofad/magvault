@@ -15,7 +15,9 @@ use std::path::{Path, PathBuf};
 mod client;
 mod server;
 mod settings;
-pub use client::{check_not_tmp, load_client, ClientConfig, ServerLink, CLIENT_PATH_KEYS, DEFAULT_HELPER};
+pub use client::{
+    check_not_tmp, load_client, ClientConfig, ServerLink, CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE,
+};
 pub use server::{check_incoming, ensure_roots, load, Config, Paths, REQUIRED_ROOTS, SERVER_PATH_KEYS};
 pub use settings::{
     debug_setting, unknown_keys, ClientSettings, Settings, CLIENT_SETTINGS_KEYS, DEFAULT_COMMITTER_WAIT,

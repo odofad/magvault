@@ -517,6 +517,8 @@ staging: <W>/cli/staging
 logs: <W>/cli/logs
 # Copies of the server's camera profiles (served by the server in a later phase).
 cameras: cameras
+# The Library's local copies of the server's 320p proxies (`p` pulls them).
+proxy_cache: <W>/cli/client-proxies
 # Server reached over SSH as server_user; the server forces `magvault gate` for this key.
 server_host: 
 server_user: magvaultclient

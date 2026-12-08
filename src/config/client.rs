@@ -1,5 +1,6 @@
-//! A client config directory (`mode: client`): `path.conf` (staging, logs, cameras, how the
-//! server is reached, the USB helper) and the client's `magvault.conf` settings.
+//! A client config directory (`mode: client`): `path.conf` (staging, logs, cameras, the
+//! proxy cache, how the server is reached, the USB helper) and the client's
+//! `magvault.conf` settings.
 
 use super::{resolve, unknown_keys, ClientSettings, CLIENT_SETTINGS_KEYS};
 use crate::error::{Context, Error, Result};
@@ -14,6 +15,7 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "staging",
     "logs",
     "cameras",
+    "proxy_cache",
     "server_transport",
     "server_host",
     "server_user",
@@ -21,8 +23,12 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "local_spool",
     "local_results",
     "local_label",
+    "local_config",
     "usb_helper",
 ];
+
+/// The proxy cache when `path.conf` names none: `client-proxies/` beside staging.
+pub const DEFAULT_PROXY_CACHE: &str = "client-proxies";
 
 /// How the client reaches the server.
 #[derive(Debug, Clone)]
@@ -30,8 +36,10 @@ pub enum ServerLink {
     /// `ssh <user>@<host>`; the server forces `magvault gate` for this key.
     Ssh { user: String, host: String, key: Option<PathBuf> },
     /// Test transport: run `magvault gate` locally and rsync straight into the spool.
-    /// Only for tests on one machine; documented in docs/phase1.md.
-    Local { spool: PathBuf, results: PathBuf, label: String },
+    /// Only for tests on one machine; documented in docs/phase1.md. `config`
+    /// (`local_config`): the server's config folder, for the Library (the gate's
+    /// `--config`; proxies are copied from its `proxies/db`).
+    Local { spool: PathBuf, results: PathBuf, label: String, config: Option<PathBuf> },
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +51,10 @@ pub struct ClientConfig {
     pub staging: PathBuf,
     pub logs: PathBuf,
     pub cameras: PathBuf,
+    /// `proxy_cache`: the Library's local copies of the server's 320p proxies, as
+    /// `<proxy_cache>/db/<mag folder>/<clip path>.<ext>` (PLAN.md "Library module", client).
+    /// Default: `client-proxies/` beside staging.
+    pub proxy_cache: PathBuf,
     /// None = no server configured (offline only).
     pub server: Option<ServerLink>,
     pub usb_helper: PathBuf,
@@ -72,6 +84,7 @@ impl ClientConfig {
             staging: dir.join("staging"),
             logs: dir.join("logs"),
             cameras: dir.join("cameras"),
+            proxy_cache: dir.join(DEFAULT_PROXY_CACHE),
             server: None,
             usb_helper: dir.join("helper"),
             debug: false,
@@ -100,24 +113,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
             crate::bail!("{} is missing required keys: {}", path_conf.display(), missing.join(", "));
         }
     };
-    let server = match get("server_transport").as_deref() {
-        Some("local") => {
-            let need = |k: &str| {
-                get(k).ok_or_else(|| Error::new(format!("{}: server_transport local needs {k}", path_conf.display())))
-            };
-            Some(ServerLink::Local {
-                spool: resolve(&dir, &need("local_spool")?),
-                results: resolve(&dir, &need("local_results")?),
-                label: need("local_label")?,
-            })
-        }
-        None | Some("ssh") => get("server_host").map(|host| ServerLink::Ssh {
-            user: get("server_user").unwrap_or_else(|| "magvaultclient".into()),
-            host,
-            key: get("server_key").map(|k| resolve(&dir, &k)),
-        }),
-        Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
-    };
+    let server = server_link(&get, &dir, &path_conf)?;
     let mv_conf = dir.join("magvault.conf");
     let mut text = String::new();
     if mv_conf.exists() {
@@ -136,6 +132,10 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         staging: resolve(&dir, &staging),
         logs: resolve(&dir, &logs),
         cameras: resolve(&dir, &cameras),
+        proxy_cache: match get("proxy_cache") {
+            Some(p) => resolve(&dir, &p),
+            None => default_proxy_cache(&resolve(&dir, &staging)),
+        },
         server,
         usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
@@ -143,6 +143,35 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         issues: None,
     };
     Ok(cfg)
+}
+
+/// How `path.conf` says the server is reached (`None`: no server, offline only).
+fn server_link(get: &dyn Fn(&str) -> Option<String>, dir: &Path, path_conf: &Path) -> Result<Option<ServerLink>> {
+    Ok(match get("server_transport").as_deref() {
+        Some("local") => {
+            let need = |k: &str| {
+                get(k).ok_or_else(|| Error::new(format!("{}: server_transport local needs {k}", path_conf.display())))
+            };
+            Some(ServerLink::Local {
+                spool: resolve(dir, &need("local_spool")?),
+                results: resolve(dir, &need("local_results")?),
+                label: need("local_label")?,
+                config: get("local_config").map(|c| resolve(dir, &c)),
+            })
+        }
+        None | Some("ssh") => get("server_host").map(|host| ServerLink::Ssh {
+            user: get("server_user").unwrap_or_else(|| "magvaultclient".into()),
+            host,
+            key: get("server_key").map(|k| resolve(dir, &k)),
+        }),
+        Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
+    })
+}
+
+/// `client-proxies/` beside the staging folder (`/home/magvaultclient/staging` →
+/// `/home/magvaultclient/client-proxies`, docs/test-checklist.md).
+fn default_proxy_cache(staging: &Path) -> PathBuf {
+    staging.parent().unwrap_or(staging).join(DEFAULT_PROXY_CACHE)
 }
 
 /// Staging rule (PLAN.md Implementation defaults): never a temporary filesystem.
@@ -206,7 +235,7 @@ mod tests {
         let local = "server_transport: local\nlocal_spool: spool\nlocal_results: results\nlocal_label: dit-a\n";
         write(&dir, "path.conf", &format!("{CLIENT_PATHS}{local}"));
         match load_client(&dir).unwrap().server {
-            Some(ServerLink::Local { spool, results, label }) => {
+            Some(ServerLink::Local { spool, results, label, .. }) => {
                 assert_eq!((spool, results, label.as_str()), (dir.join("spool"), dir.join("results"), "dit-a"))
             }
             other => panic!("expected the local transport, got {other:?}"),
@@ -218,6 +247,24 @@ mod tests {
         }
         write(&dir, "path.conf", &format!("{CLIENT_PATHS}server_transport: ftp\n"));
         assert!(load_client(&dir).is_err(), "an unknown transport is refused");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_proxy_cache_is_the_named_folder_or_client_proxies_beside_staging() {
+        let dir = crate::testkit::scratch("config-proxy-cache");
+        write(&dir, "path.conf", "mode: client\nstaging: data/staging\nlogs: logs\ncameras: cameras\n");
+        let cc = load_client(&dir).unwrap();
+        assert_eq!(cc.proxy_cache, dir.join("data").join(DEFAULT_PROXY_CACHE));
+        assert!(cc.unknown_keys.is_empty(), "{:?}", cc.unknown_keys);
+        write(&dir, "path.conf", "mode: client\nstaging: s\nlogs: l\ncameras: c\nproxy_cache: /srv/px\n");
+        assert_eq!(load_client(&dir).unwrap().proxy_cache, PathBuf::from("/srv/px"));
+        let local = "server_transport: local\nlocal_spool: s\nlocal_results: r\nlocal_label: a\nlocal_config: server\n";
+        write(&dir, "path.conf", &format!("mode: client\nstaging: s\nlogs: l\ncameras: c\n{local}"));
+        match load_client(&dir).unwrap().server {
+            Some(ServerLink::Local { config, .. }) => assert_eq!(config, Some(dir.join("server"))),
+            other => panic!("expected the local transport, got {other:?}"),
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
