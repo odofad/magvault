@@ -161,6 +161,15 @@ pub fn states_of_project(db: &Db, project: &str) -> Result<Vec<MagState>> {
     db.query_as("SELECT id, folder, status FROM mags WHERE project_id = ?1 ORDER BY folder DESC", &[project.into()])
 }
 
+/// Every mag's state by its folder (the Export bins browser matches card clips by folder).
+///
+/// # Errors
+/// A database error.
+pub fn states_by_folder(db: &Db) -> Result<BTreeMap<String, MagStatus>> {
+    let all: Vec<MagState> = db.query_as("SELECT id, folder, status FROM mags", &[])?;
+    Ok(all.into_iter().map(|m| (m.folder, m.status)).collect())
+}
+
 /// A project's mags, by folder.
 ///
 /// # Errors

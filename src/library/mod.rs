@@ -9,6 +9,7 @@
 //! copying the media into the folder comes later.
 
 pub mod apply;
+pub mod bins;
 pub mod card;
 pub mod gate;
 pub mod store;
