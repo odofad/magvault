@@ -530,6 +530,7 @@ format: magvault-requirements/1
 <UUID> | fps=30 gop=long-GOP
 
 === <W>/client/role.cache  (1 file(s))
+format: magvault-role/1
 producer
 
 === <W>/client/temp-projects.txt  (1 file(s))
@@ -999,6 +1000,7 @@ project: <UUID>
 message: Field now requires 25 fps · HD · long-GOP
 
 === <W>/srv/mags/.incoming/.results/producers.txt  (1 file(s))
+format: magvault-producers/1
 dit-a
 
 === <W>/srv/mags/.incoming/.results/projects.txt  (1 file(s))

@@ -148,5 +148,8 @@ fn the_producer_list_for_the_gate_holds_the_valid_labels_of_the_setting() {
     let (_, results) = gate_dirs(&s);
     producer_keys(&s, "dit-a, Not Valid, dit-b");
     projects::export_producers(&s.cfg, &results).unwrap();
-    assert_eq!(std::fs::read_to_string(results.join(projects::PRODUCERS_FILE)).unwrap(), "dit-a\ndit-b\n");
+    assert_eq!(
+        std::fs::read_to_string(results.join(projects::PRODUCERS_FILE)).unwrap(),
+        "format: magvault-producers/1\ndit-a\ndit-b\n"
+    );
 }

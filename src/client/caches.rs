@@ -180,11 +180,11 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
     std::fs::read_to_string(path).ok().and_then(|t| parse_role(&t))
 }
 
-/// `role.cache`: one word. Its version line (rulebook §17) is accepted, not written yet
-/// (Wave 6, step 1).
+/// `role.cache`: its version line (rulebook §17), then one word. The reader also accepts the
+/// file without the line (written before Wave 6).
 pub const ROLE_FORMAT: &str = "magvault-role/1";
-const PRODUCER_ROLE: &str = "producer\n";
-const OPERATOR_ROLE: &str = "operator\n";
+const PRODUCER_ROLE: &str = "format: magvault-role/1\nproducer\n";
+const OPERATOR_ROLE: &str = "format: magvault-role/1\noperator\n";
 
 /// Whether the cached role is the producer's; `None` for a file in another format version.
 fn parse_role(text: &str) -> Option<bool> {
@@ -351,7 +351,7 @@ mod tests {
             assert_eq!(parse_cameras(&t), cams, "{t}");
         }
         for (role, producer) in [(PRODUCER_ROLE, true), (OPERATOR_ROLE, false)] {
-            for t in [role.to_string(), format!("{}{role}", crate::textfile::version_line(ROLE_FORMAT))] {
+            for t in both_forms(role, ROLE_FORMAT) {
                 assert_eq!(parse_role(&t), Some(producer), "{t}");
             }
         }

@@ -28,8 +28,8 @@ pub fn producer_keys(cfg: &Config) -> Vec<String> {
 
 pub const PRODUCERS_FILE: &str = "producers.txt";
 
-/// The version line (rulebook §17) of `producers.txt`. Readers accept the file with or
-/// without it; nothing writes it yet (Wave 6, step 1).
+/// The version line (rulebook §17) of `producers.txt`, its first line. Readers also accept
+/// the file without it (written before Wave 6).
 pub const PRODUCERS_FORMAT: &str = "magvault-producers/1";
 
 /// The labels in `producers.txt`, one per line. A list in another format version has none.
@@ -42,7 +42,9 @@ pub const JOBCARD_DIR: &str = "jobcard";
 
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
 pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
-    let text: String = producer_keys(cfg).iter().map(|l| format!("{l}\n")).collect();
+    let text: String = std::iter::once(crate::textfile::version_line(PRODUCERS_FORMAT))
+        .chain(producer_keys(cfg).iter().map(|l| format!("{l}\n")))
+        .collect();
     let path = results.join(PRODUCERS_FILE);
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         atomic_write(&path, text.as_bytes())?;
@@ -172,8 +174,8 @@ mod tests {
         let results = s.root.join("results");
         std::fs::create_dir_all(&results).unwrap();
         export_producers(&s.cfg, &results).unwrap();
-        let now = std::fs::read_to_string(results.join(PRODUCERS_FILE)).unwrap();
-        let with = format!("{}{now}", crate::textfile::version_line(PRODUCERS_FORMAT));
+        let with = std::fs::read_to_string(results.join(PRODUCERS_FILE)).unwrap();
+        let now = with.strip_prefix(&crate::textfile::version_line(PRODUCERS_FORMAT)).unwrap().to_string();
         assert_eq!(parse_producers(&now), ["dit-a", "dit-b"]);
         assert_eq!(parse_producers(&with), parse_producers(&now));
         assert!(parse_producers(&format!("format: magvault-producers/2\n{now}")).is_empty());
