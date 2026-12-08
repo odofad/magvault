@@ -1,3 +1,4 @@
+format: magvault-encoder/1
 name: hevc-hq
 id: hevc-hq
 type: hq

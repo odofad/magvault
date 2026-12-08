@@ -1,3 +1,4 @@
+format: magvault-encoder/1
 # Magvault encoder profile (GPU, AMD VAAPI)
 name: default-320p-gpu
 id: default-320p-gpu

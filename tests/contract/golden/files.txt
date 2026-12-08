@@ -221,6 +221,7 @@ sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
 sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
 
 === <W>/client/cameras/generic-avchd.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Generic AVCHD
 id: generic-avchd
@@ -246,6 +247,7 @@ audio_channels: 2, 6
 notes: Fallback when a card is AVCHD-family and no specific model matches. Must not outrank a profile that matches live-media model metadata. Operator confirms.
 
 === <W>/client/cameras/panasonic-ag-cx350.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Panasonic AG-CX350
 id: panasonic-ag-cx350
@@ -271,6 +273,7 @@ audio_channels: 2, 4
 notes: Model may appear as AG-CX350 in MOV XML or CX350 in P2 XML. Same body.
 
 === <W>/client/cameras/sony-a7siii.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
@@ -302,6 +305,7 @@ audio_channels: 2, 4
 notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair. Detection rules unverified (no reference card yet).
 
 === <W>/client/cameras/sony-fdr-ax33.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX33
 id: sony-fdr-ax33
@@ -327,6 +331,7 @@ audio_channels: 2, 6
 notes: 4K Handycam. XAVC S (MP4) and AVCHD (MTS). No S-Log. Not FDR-AX3.
 
 === <W>/client/cameras/sony-fdr-ax53.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX53
 id: sony-fdr-ax53
@@ -352,6 +357,7 @@ audio_channels: 2, 6
 notes: User may call this FDR-AX3. Firmware writes FDR-AX53. Do not look for the string AX3.
 
 === <W>/client/cameras/sony-ilce-7m3.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7 III
 id: sony-ilce-7m3
@@ -377,6 +383,7 @@ audio_channels: 2
 notes: Same layout as FDR-AX53. Model string ILCE-7M3 splits them. Layout alone cannot.
 
 === <W>/client/cameras/sony-ilme-fx6.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony ILME-FX6
 id: sony-ilme-fx6
@@ -402,6 +409,7 @@ audio_channels: 4
 notes: Top-level XDROOT. systemKind ILME-FX6V ver.x. Copy SALVAGE.TMP; do not skip it.
 
 === <W>/client/cameras/sony-pxw-fs5.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS5
 id: sony-pxw-fs5
@@ -427,6 +435,7 @@ audio_channels: 4
 notes: systemKind may append ver.x. Empty M4ROOT must not steal the layout.
 
 === <W>/client/cameras/sony-pxw-fs7.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS7
 id: sony-pxw-fs7
@@ -452,6 +461,7 @@ audio_channels: 4
 notes: Top-level XDROOT. Split from FX6 by filename or model string. systemKind may append ver.x.
 
 === <W>/client/cameras/sony-vg20.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony NEX-VG20
 id: sony-vg20
@@ -537,6 +547,7 @@ producer
 # magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes
 
 === <W>/server/cameras/generic-avchd.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Generic AVCHD
 id: generic-avchd
@@ -562,6 +573,7 @@ audio_channels: 2, 6
 notes: Fallback when a card is AVCHD-family and no specific model matches. Must not outrank a profile that matches live-media model metadata. Operator confirms.
 
 === <W>/server/cameras/panasonic-ag-cx350.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Panasonic AG-CX350
 id: panasonic-ag-cx350
@@ -587,6 +599,7 @@ audio_channels: 2, 4
 notes: Model may appear as AG-CX350 in MOV XML or CX350 in P2 XML. Same body.
 
 === <W>/server/cameras/sony-a7siii.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
@@ -618,6 +631,7 @@ audio_channels: 2, 4
 notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair. Detection rules unverified (no reference card yet).
 
 === <W>/server/cameras/sony-fdr-ax33.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX33
 id: sony-fdr-ax33
@@ -643,6 +657,7 @@ audio_channels: 2, 6
 notes: 4K Handycam. XAVC S (MP4) and AVCHD (MTS). No S-Log. Not FDR-AX3.
 
 === <W>/server/cameras/sony-fdr-ax53.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX53
 id: sony-fdr-ax53
@@ -668,6 +683,7 @@ audio_channels: 2, 6
 notes: User may call this FDR-AX3. Firmware writes FDR-AX53. Do not look for the string AX3.
 
 === <W>/server/cameras/sony-ilce-7m3.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7 III
 id: sony-ilce-7m3
@@ -693,6 +709,7 @@ audio_channels: 2
 notes: Same layout as FDR-AX53. Model string ILCE-7M3 splits them. Layout alone cannot.
 
 === <W>/server/cameras/sony-ilme-fx6.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony ILME-FX6
 id: sony-ilme-fx6
@@ -718,6 +735,7 @@ audio_channels: 4
 notes: Top-level XDROOT. systemKind ILME-FX6V ver.x. Copy SALVAGE.TMP; do not skip it.
 
 === <W>/server/cameras/sony-pxw-fs5.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS5
 id: sony-pxw-fs5
@@ -743,6 +761,7 @@ audio_channels: 4
 notes: systemKind may append ver.x. Empty M4ROOT must not steal the layout.
 
 === <W>/server/cameras/sony-pxw-fs7.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS7
 id: sony-pxw-fs7
@@ -768,6 +787,7 @@ audio_channels: 4
 notes: Top-level XDROOT. Split from FX6 by filename or model string. systemKind may append ver.x.
 
 === <W>/server/cameras/sony-vg20.cam  (1 file(s))
+format: magvault-camera/1
 # Magvault camera profile
 name: Sony NEX-VG20
 id: sony-vg20
@@ -793,6 +813,7 @@ audio_channels: 2, 6
 notes: Tightened. Requires top-level MP_ROOT so it does not claim AX53, FS5, A7 III or CX350. Live model string is NEX-VG20E in MPEG MVI_DATA. Do not trust AVF_INFO leftovers.
 
 === <W>/server/encoders/default-320p-gpu.enc  (1 file(s))
+format: magvault-encoder/1
 # Magvault encoder profile (GPU, AMD VAAPI)
 name: default-320p-gpu
 id: default-320p-gpu
@@ -815,6 +836,7 @@ container: mp4
 notes: Library proxy on the GPU. Same proxy rules as default-320p. Used with `encoder: gpu`; a job that fails on the GPU is rerun once with default-320p.
 
 === <W>/server/encoders/default-320p.enc  (1 file(s))
+format: magvault-encoder/1
 # Magvault encoder profile
 name: default-320p
 id: default-320p
@@ -840,6 +862,7 @@ notes: Library proxy. Queued only after assignment to a real project.
 **HQ example**
 
 === <W>/server/encoders/hevc-hq.enc  (1 file(s))
+format: magvault-encoder/1
 name: hevc-hq
 id: hevc-hq
 type: hq

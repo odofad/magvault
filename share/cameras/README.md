@@ -1,6 +1,8 @@
 # Camera profiles
 
 One `.cam` file per camera. Filename is `<id>.cam`. Schema is in PLAN.md (`.cam` file schema).
+The first line is the version line `format: magvault-camera/1` (files without it are read
+too).
 
 Add a profile here as cameras are confirmed on the test bench. Copy the file into the server `cameras/` root and the client cameras path so both guess the same camera.
 

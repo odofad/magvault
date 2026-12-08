@@ -99,8 +99,9 @@ pub fn valid_id(id: &str) -> bool {
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-/// Version lines (rulebook §17) of `.cam` and `.enc` files, on their first line. Readers
-/// accept a file with or without it; the shipped files get it in Wave 6, step 2.
+/// Version lines (rulebook §17) of `.cam` and `.enc` files, on their first line (every
+/// shipped file has it). Readers also accept a file without it: profiles installed or
+/// written before Wave 6.
 pub const CAMERA_FORMAT: &str = "magvault-camera/1";
 pub const ENCODER_FORMAT: &str = "magvault-encoder/1";
 
@@ -295,17 +296,18 @@ mod tests {
     fn shipped_profiles_read_with_and_without_a_version_line() {
         let share = Path::new(env!("CARGO_MANIFEST_DIR")).join("share");
         let mut n = 0;
+        // As shipped (the version line first), and without the line (before Wave 6).
         for f in files_with_ext(&share.join("cameras"), "cam") {
-            let now = std::fs::read_to_string(&f).unwrap();
-            let with = format!("{}{now}", crate::textfile::version_line(CAMERA_FORMAT));
+            let with = std::fs::read_to_string(&f).unwrap();
+            let now = with.strip_prefix(&crate::textfile::version_line(CAMERA_FORMAT)).unwrap().to_string();
             let a = parse_camera(&f, &now).unwrap();
             assert_eq!(format!("{:?}", parse_camera(&f, &with).unwrap()), format!("{a:?}"));
             assert!(parse_camera(&f, &format!("format: magvault-camera/2\n{now}")).unwrap_err().contains("/2"));
             n += 1;
         }
         for f in files_with_ext(&share.join("encoders"), "enc") {
-            let now = std::fs::read_to_string(&f).unwrap();
-            let with = format!("{}{now}", crate::textfile::version_line(ENCODER_FORMAT));
+            let with = std::fs::read_to_string(&f).unwrap();
+            let now = with.strip_prefix(&crate::textfile::version_line(ENCODER_FORMAT)).unwrap().to_string();
             let a = parse_encoder(&f, &now).unwrap();
             assert_eq!(format!("{:?}", parse_encoder(&f, &with).unwrap()), format!("{a:?}"));
             assert!(parse_encoder(&f, &format!("format: magvault-encoder/2\n{now}")).is_err());
