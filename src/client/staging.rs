@@ -29,6 +29,9 @@ use std::path::{Path, PathBuf};
 pub const STATE_DIR: &str = ".magvault";
 const SYNCED_FILE: &str = "synced";
 const DUMPS_FILE: &str = "dumps.txt";
+/// The version line (rulebook §17) of `dumps.txt`. Its reader accepts the file with or
+/// without it; nothing writes it yet (Wave 6, step 1).
+pub const DUMPS_FORMAT: &str = "magvault-dumps/1";
 
 // ---- staged mags ---------------------------------------------------------------------------
 
@@ -201,9 +204,14 @@ fn dumps_path(cc: &ClientConfig) -> PathBuf {
 }
 
 pub fn dumps(cc: &ClientConfig) -> Vec<Dump> {
-    std::fs::read_to_string(dumps_path(cc))
-        .unwrap_or_default()
-        .lines()
+    parse_dumps(&std::fs::read_to_string(dumps_path(cc)).unwrap_or_default())
+}
+
+/// `dumps.txt` lines: `fingerprint | folder | server | set | identity`. A ledger in another
+/// format version reads as empty.
+fn parse_dumps(text: &str) -> Vec<Dump> {
+    let Ok(text) = crate::textfile::versioned(text, DUMPS_FORMAT) else { return Vec::new() };
+    text.lines()
         .filter_map(|l| {
             let p: Vec<&str> = l.split(" | ").collect();
             let (fp, folder, server, set, identity) = match p.as_slice() {
@@ -225,9 +233,8 @@ pub fn dumps(cc: &ClientConfig) -> Vec<Dump> {
         .collect()
 }
 
-fn save_dumps(cc: &ClientConfig, v: &[Dump]) -> Result<()> {
-    let text: String = v
-        .iter()
+fn render_dumps(v: &[Dump]) -> String {
+    v.iter()
         .map(|d| {
             format!(
                 "{} | {} | {} | {} | {}\n",
@@ -238,8 +245,11 @@ fn save_dumps(cc: &ClientConfig, v: &[Dump]) -> Result<()> {
                 d.identity.as_deref().map(|i| i.replace('|', "/")).unwrap_or_else(|| "-".into())
             )
         })
-        .collect();
-    atomic_write(&dumps_path(cc), text.as_bytes())
+        .collect()
+}
+
+fn save_dumps(cc: &ClientConfig, v: &[Dump]) -> Result<()> {
+    atomic_write(&dumps_path(cc), render_dumps(v).as_bytes())
 }
 
 /// A new mag from a card (best effort: the ledger drives the status colour and the
@@ -358,6 +368,30 @@ mod tests {
 
     const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
     const F2: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff";
+
+    #[test]
+    fn dumps_ledger_roundtrip_with_and_without_a_version_line() {
+        let v = vec![
+            Dump {
+                fingerprint: "a".repeat(64),
+                folder: F1.into(),
+                server: true,
+                set: Some("FIELD-A".into()),
+                identity: None,
+            },
+            Dump {
+                fingerprint: "b".repeat(64),
+                folder: F2.into(),
+                server: false,
+                set: None,
+                identity: Some("usb-Sony_SDXC 0123".into()),
+            },
+        ];
+        let now = render_dumps(&v);
+        assert_eq!(parse_dumps(&now), v);
+        assert_eq!(parse_dumps(&format!("{}{now}", crate::textfile::version_line(DUMPS_FORMAT))), v);
+        assert!(parse_dumps(&format!("format: magvault-dumps/2\n{now}")).is_empty());
+    }
 
     #[test]
     fn two_backups_rule() {
