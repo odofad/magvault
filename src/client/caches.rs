@@ -169,11 +169,22 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
     if let Some(t) = t {
         if let Ok(p) = t.producer() {
             // The cache only serves offline use; the fresh answer is returned either way.
-            let _ = atomic_write(&path, if p { b"producer\n" } else { b"operator\n" });
+            let _ = atomic_write(&path, if p { PRODUCER_ROLE } else { OPERATOR_ROLE }.as_bytes());
             return Some(p);
         }
     }
-    std::fs::read_to_string(path).ok().map(|t| t.trim() == "producer")
+    std::fs::read_to_string(path).ok().and_then(|t| parse_role(&t))
+}
+
+/// `role.cache`: one word. Its version line (rulebook §17) is accepted, not written yet
+/// (Wave 6, step 1).
+pub const ROLE_FORMAT: &str = "magvault-role/1";
+const PRODUCER_ROLE: &str = "producer\n";
+const OPERATOR_ROLE: &str = "operator\n";
+
+/// Whether the cached role is the producer's; `None` for a file in another format version.
+fn parse_role(text: &str) -> Option<bool> {
+    versioned(text, ROLE_FORMAT).ok().map(|t| t.trim() == "producer")
 }
 
 /// The client's cache of the server's open projects.
@@ -330,6 +341,12 @@ mod tests {
         for t in both_forms(&render_server_cameras(&cams), CAMERAS_FORMAT) {
             assert_eq!(parse_cameras(&t), cams, "{t}");
         }
+        for (role, producer) in [(PRODUCER_ROLE, true), (OPERATOR_ROLE, false)] {
+            for t in both_forms(role, ROLE_FORMAT) {
+                assert_eq!(parse_role(&t), Some(producer), "{t}");
+            }
+        }
+        assert_eq!(parse_role("format: magvault-role/2\nproducer\n"), None);
         // Another version is not read as data.
         let newer = format!("format: magvault-projects/2\n{}", render_projects(&projects));
         assert!(parse_projects(&newer).is_empty());

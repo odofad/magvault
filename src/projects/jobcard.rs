@@ -28,6 +28,16 @@ pub fn producer_keys(cfg: &Config) -> Vec<String> {
 
 pub const PRODUCERS_FILE: &str = "producers.txt";
 
+/// The version line (rulebook §17) of `producers.txt`. Readers accept the file with or
+/// without it; nothing writes it yet (Wave 6, step 1).
+pub const PRODUCERS_FORMAT: &str = "magvault-producers/1";
+
+/// The labels in `producers.txt`, one per line. A list in another format version has none.
+pub fn parse_producers(text: &str) -> Vec<String> {
+    let Ok(text) = crate::textfile::versioned(text, PRODUCERS_FORMAT) else { return Vec::new() };
+    text.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
 pub const JOBCARD_DIR: &str = "jobcard";
 
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
@@ -150,6 +160,23 @@ mod tests {
         std::fs::write(&conf, format!("{text}producer_keys: dit-a,  dit-b ,Not Valid\nproducer_keys: dit-c\n"))
             .unwrap();
         assert_eq!(producer_keys(&s.cfg), ["dit-a", "dit-b", "dit-c"], "no restart needed");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn producers_list_roundtrip_with_and_without_a_version_line() {
+        let s = crate::testkit::server("jobcard-producers");
+        let conf = s.cfg.dir.join("magvault.conf");
+        let text = std::fs::read_to_string(&conf).unwrap();
+        std::fs::write(&conf, format!("{text}producer_keys: dit-a, dit-b\n")).unwrap();
+        let results = s.root.join("results");
+        std::fs::create_dir_all(&results).unwrap();
+        export_producers(&s.cfg, &results).unwrap();
+        let now = std::fs::read_to_string(results.join(PRODUCERS_FILE)).unwrap();
+        let with = format!("{}{now}", crate::textfile::version_line(PRODUCERS_FORMAT));
+        assert_eq!(parse_producers(&now), ["dit-a", "dit-b"]);
+        assert_eq!(parse_producers(&with), parse_producers(&now));
+        assert!(parse_producers(&format!("format: magvault-producers/2\n{now}")).is_empty());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

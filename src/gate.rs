@@ -323,7 +323,7 @@ fn reply_line(line: &str) -> Result<()> {
 /// Is this key label listed as a producer key (`<results>/producers.txt`, written by serve)?
 fn is_producer(results: &Path, client: &str) -> bool {
     std::fs::read_to_string(results.join(crate::projects::PRODUCERS_FILE))
-        .map(|t| t.lines().any(|l| l.trim() == client))
+        .map(|t| crate::projects::parse_producers(&t).iter().any(|l| l == client))
         .unwrap_or(false)
 }
 

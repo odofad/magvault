@@ -43,7 +43,10 @@ mod request;
 pub mod store;
 
 pub use apply::{apply, apply_spool};
-pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, producer_keys, JOBCARD_DIR, PRODUCERS_FILE};
+pub use jobcard::{
+    apply_jobcards, export_producers, gate_jobcard, parse_producers, producer_keys, JOBCARD_DIR, PRODUCERS_FILE,
+    PRODUCERS_FORMAT,
+};
 pub use request::{result, run, serve_alive, submit, wait, Outcome, Request, RequestAction};
 
 /// What the server's dashboard and `magvault status` count.
