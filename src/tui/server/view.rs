@@ -51,9 +51,9 @@ pub fn draw(f: &mut Frame, app: &App) {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
             let k = if app.producer {
-                " m Project manager · g Logging · l Library · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · g Logging · l Library · t Encoder · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · t Encoder · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -81,6 +81,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
         Screen::Logging => logging_screen(f, [head, body, keys, foot], app),
         Screen::Library => library_screen(f, [head, body, keys, foot], app),
+        Screen::Bins => bins_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -94,6 +95,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         Line::raw("  ▶ m  Project manager"),
         Line::raw("    g  Logging"),
         Line::raw("    l  Library"),
+        Line::raw("    e  Export bins"),
     ];
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
@@ -347,6 +349,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         }
         Popup::Help if app.screen == Screen::Logging => logging_help(),
         Popup::Help if app.screen == Screen::Library => library_help(),
+        Popup::Help if app.screen == Screen::Bins => bins_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -468,6 +471,35 @@ fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
         keys,
     );
     footer(f, foot, app, "");
+}
+
+/// The Export bins browser with its header, keys line and footer.
+fn bins_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Export bins", app);
+    super::bins::view::draw(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(" Tab pane · ↑↓ move · Enter open · e / l edit in Library · Esc dashboard", dim())),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+fn bins_help() -> Panel {
+    let lines = [
+        "",
+        "  Every export folder under bins/, found by reading its exportcard.txt",
+        "  (the folders are the record). Read-only: no editing and no delete here.",
+        "",
+        "  Tab / Shift+Tab  pane · ↑↓ export · Enter open its card",
+        "  e / l  open the export in the Library, where its list is edited",
+        "  Status: done = every clip copied · copying = some copied or being copied",
+        "          cold = a clip's mag is on a zmag only (a cold pull is needed)",
+        "          warm = every mag online, nothing copied yet",
+        "  The media copy comes in a later pass. d details · r read again · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }
 
 fn library_help() -> Panel {

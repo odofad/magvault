@@ -13,6 +13,8 @@ pub enum Screen {
     Logging,
     /// PLAN.md "Library module".
     Library,
+    /// PLAN.md "Export bins browser" (read-only).
+    Bins,
 }
 
 /// What the dashboard counts (read from the database).
@@ -118,6 +120,8 @@ pub enum Action {
     Submit(Vec<Request>),
     /// Library: read the lists and the export again.
     LibLoad,
+    /// Export bins: walk `bins/` again.
+    BinsLoad,
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -153,6 +157,8 @@ pub struct App {
     pub log: super::logging::Logbook,
     /// The Library screen.
     pub lib: super::library::Library,
+    /// The Export bins browser.
+    pub bins: super::bins::Bins,
 }
 
 impl App {
@@ -170,6 +176,7 @@ impl App {
             jsel: 0,
             log: super::logging::Logbook::default(),
             lib: super::library::Library::default(),
+            bins: super::bins::Bins::default(),
         }
     }
 

@@ -7,7 +7,7 @@ use crate::library::store::PullStatus;
 use crate::library::ExportView;
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{cut, dim, good, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::Line;
@@ -53,17 +53,6 @@ pub fn state_word(s: MagStatus) -> (&'static str, Style) {
         MagStatus::Cold => ("cold", warn()),
         MagStatus::Pulling => ("pulling", warn()),
         other => (other.as_str(), dim()),
-    }
-}
-
-/// A string cut to `w` characters.
-fn cut(s: &str, w: usize) -> String {
-    if s.chars().count() <= w {
-        s.to_string()
-    } else {
-        let mut t: String = s.chars().take(w.saturating_sub(1)).collect();
-        t.push('…');
-        t
     }
 }
 

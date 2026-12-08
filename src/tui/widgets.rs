@@ -65,6 +65,17 @@ pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, wid
     f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(pane(title, true)), r);
 }
 
+/// A string cut to `w` characters.
+pub fn cut(s: &str, w: usize) -> String {
+    if s.chars().count() <= w {
+        s.to_string()
+    } else {
+        let mut t: String = s.chars().take(w.saturating_sub(1)).collect();
+        t.push('…');
+        t
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

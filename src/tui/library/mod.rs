@@ -91,6 +91,9 @@ pub struct Library {
     pub error: Option<String>,
     /// The client is reading from the server.
     pub loading: bool,
+    /// What the next read selects (the Export bins browser opens an export's project);
+    /// otherwise the read keeps the selection.
+    pub select: Option<Selected>,
 }
 
 /// The ids of what is selected, so a reload keeps the selection.
@@ -130,6 +133,11 @@ impl Library {
             mag: self.mag().map(|m| m.id.clone()).unwrap_or_default(),
             clip: self.clip().map(|c| c.id.clone()).unwrap_or_default(),
         }
+    }
+
+    /// What the next read selects: `select` once, otherwise what is selected now.
+    pub fn keep(&mut self) -> Selected {
+        self.select.take().unwrap_or_else(|| self.selected())
     }
 
     /// The clip is on the export list.

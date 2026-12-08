@@ -126,7 +126,7 @@ impl ClientLib {
             self.src.clear();
             self.folder.clear();
         }
-        LoadAsk { gen: self.gen, keep: self.lib.selected(), psel: self.lib.psel, export_id: self.lib.export_id.clone() }
+        LoadAsk { gen: self.gen, keep: self.lib.keep(), psel: self.lib.psel, export_id: self.lib.export_id.clone() }
     }
 
     /// The answer of read `gen`.

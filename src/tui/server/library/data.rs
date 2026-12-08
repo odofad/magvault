@@ -13,7 +13,7 @@ use crate::tui::library::at;
 
 /// Read the lists again, keeping the selection on the same project, mag and clip.
 pub fn load(cfg: &Config, lib: &mut Library) {
-    let keep = lib.selected();
+    let keep = lib.keep();
     if let Err(e) = read(cfg, lib, &keep) {
         lib.error = Some(e.into_msg());
     }
