@@ -8,7 +8,9 @@ use crate::error::Result;
 use std::collections::BTreeMap;
 
 mod logging;
-pub use logging::{people_of, tags_of};
+pub use logging::{
+    clip_log, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of, LogMag,
+};
 
 crate::text_enum! {
     /// `mags.status`.
@@ -250,6 +252,8 @@ pub struct Clip {
     pub shot_type: String,
     pub description: String,
     pub technical_note: String,
+    /// The 320p proxy.
+    pub proxy_status: ProxyStatus,
 }
 
 impl FromRow for Clip {
@@ -266,6 +270,7 @@ impl FromRow for Clip {
             shot_type: text(r, "shot_type")?,
             description: text(r, "description")?,
             technical_note: text(r, "technical_note")?,
+            proxy_status: r.parse("proxy_status")?,
         })
     }
 }
@@ -277,7 +282,7 @@ impl FromRow for Clip {
 pub fn clips_of(db: &Db, mag: &str) -> Result<Vec<Clip>> {
     db.query_as(
         "SELECT id, relative_path, duration_ms, fps, width, height, rating, slow_motion, shot_type, description,
-                technical_note
+                technical_note, proxy_status
            FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
         &[mag.into()],
     )
@@ -455,7 +460,7 @@ pub fn insert_file(db: &Db, f: &NewFile) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn db(name: &str) -> (Db, std::path::PathBuf) {
+    pub(super) fn db(name: &str) -> (Db, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("magvault-mags-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -478,7 +483,7 @@ mod tests {
         (db, dir)
     }
 
-    fn mag(db: &Db, id: &str, project: &str, folder: &str) {
+    pub(super) fn mag(db: &Db, id: &str, project: &str, folder: &str) {
         let m = NewMag {
             id,
             project_id: project,
@@ -499,7 +504,7 @@ mod tests {
         insert(db, &m).unwrap();
     }
 
-    fn clip(db: &Db, id: &str, mag: &str, rel: &str, fps: Option<&str>) {
+    pub(super) fn clip(db: &Db, id: &str, mag: &str, rel: &str, fps: Option<&str>) {
         let c = NewClip {
             id,
             mag_id: mag,

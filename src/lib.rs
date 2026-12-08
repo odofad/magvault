@@ -6,6 +6,7 @@ pub mod camera_meta;
 pub mod cardinfo;
 pub mod catalog;
 pub mod client;
+pub mod cliplog;
 pub mod cmd;
 pub mod config;
 pub mod db;

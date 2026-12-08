@@ -121,37 +121,11 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
 
 /// Logging rows for clips that have any logging field set, ordered by path.
 fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
-    let clips = crate::mag::store::clips_of(db, mag_id)?;
-    let mut out = Vec::new();
-    for c in clips {
-        use crate::mag::store::{people_of, tags_of, PersonRole};
-        let tags = tags_of(db, &c.id)?.join("; ");
-        let ops = people_of(db, &c.id, PersonRole::CameraOperator)?.join("; ");
-        let dirs = people_of(db, &c.id, PersonRole::DirectorProducer)?.join("; ");
-        let row = LoggingRow {
-            rel: c.relative_path,
-            rating: c.rating.map(|r| r.to_string()).unwrap_or_default(),
-            slow_motion: if c.slow_motion { "1".into() } else { "0".into() },
-            shot_type: c.shot_type,
-            tags,
-            camera_operator: ops,
-            director_producer: dirs,
-            description: c.description,
-            technical_note: c.technical_note,
-        };
-        let logged = !row.rating.is_empty()
-            || row.slow_motion == "1"
-            || !row.shot_type.is_empty()
-            || !row.tags.is_empty()
-            || !row.camera_operator.is_empty()
-            || !row.director_producer.is_empty()
-            || !row.description.is_empty()
-            || !row.technical_note.is_empty();
-        if logged {
-            out.push(row);
-        }
-    }
-    Ok(out)
+    Ok(crate::mag::store::mag_logs(db, mag_id)?
+        .into_iter()
+        .filter(|(_, l)| l.is_logged())
+        .map(|(c, l)| l.to_row(&c.relative_path))
+        .collect())
 }
 
 /// A mag record from a `magcard.txt` written by a client (server commit of an upload).
