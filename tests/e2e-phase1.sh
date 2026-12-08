@@ -400,7 +400,7 @@ mc sync >/dev/null 2>&1 || fail "honest re-sync after refused upload"
 pass "the same mag syncs cleanly afterwards"
 
 echo "== gate refuses everything else"
-expect_fail "rsync download refused" "only uploads" gate "rsync --server --sender -t . x"
+expect_fail "rsync download refused without the server config" "add --config" gate "rsync --server --sender -t . x"
 expect_fail "shell command refused" "refused by the Magvault gate" gate "cat /etc/passwd"
 expect_fail "path in status refused" "not a mag folder" gate "status ../../etc"
 expect_fail "commit of a missing folder refused" "has not been uploaded" gate "commit 20261120_00000000-0000-4000-8000-000000000000"

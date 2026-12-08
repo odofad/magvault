@@ -4,8 +4,7 @@
 //! line (rulebook §17); the client reads it with the parser beside its writer here.
 //!
 //! These verbs read the server's database (read-only) and the export cards, so the gate
-//! needs the server config: `--config <dir>` on the key's command line, or the usual
-//! lookup (`MAGVAULT_CONFIG`, `~/.config/magvault/config-dir`, `/etc/magvault/config-dir`).
+//! needs the server config: `--config <dir>` on the key's command line.
 
 use super::card::ExportCard;
 use super::store as exports;

@@ -152,6 +152,34 @@ fn an_upload_is_handed_to_rrsync_write_only_into_the_clients_spool() {
     );
     let refused = gate(&spool, &results, "dit-a", "rsync --server --sender . x/");
     assert!(!refused.status.success(), "a download is refused before rrsync");
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("add --config"), "without the server config");
+
+    // With the server config (Library `p`): read-only, and only the 320p proxies.
+    let config = root.join("server/config");
+    let init = std::process::Command::new(env!("CARGO_BIN_EXE_magvault"))
+        .arg("--config")
+        .arg(&config)
+        .args(["init", "--root"])
+        .arg(root.join("server"))
+        .output()
+        .unwrap();
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_magvault"))
+        .arg("--config")
+        .arg(&config)
+        .args(["gate", "--spool"])
+        .arg(&spool)
+        .arg("--results")
+        .arg(&results)
+        .args(["--client", "dit-a", "--rrsync"])
+        .arg(&rrsync)
+        .env("SSH_ORIGINAL_COMMAND", "rsync --server --sender -tre.iLsfxCIvu --from0 --files-from=- . 20261201_x/")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let proxies = magvault::config::load(&config).unwrap().paths.proxies.join("db");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), format!("rrsync -ro {}\n", proxies.display()));
     let _ = std::fs::remove_dir_all(root);
 }
 

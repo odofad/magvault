@@ -37,10 +37,10 @@
 //!                      and the answer is printed
 //!
 //! The Library verbs and the proxy download read the server's database (read-only) and
-//! paths, so the gate loads the server config: `--config <dir>` on the key's command line,
-//! or the usual lookup (`MAGVAULT_CONFIG`, `~/.config/magvault/config-dir`,
-//! `/etc/magvault/config-dir`). The gate's user needs read access to the database and the
-//! proxies (the `magvault` group). The other verbs need no config.
+//! paths, so the gate loads the server config named on the key's command line
+//! (`magvault --config <dir> gate …`; never looked up, so a key without it gets a refusal
+//! naming the option). The gate's user needs read access to the database file and its
+//! folder, `bins/` and `proxies/db/`. The other verbs need no config.
 //!
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
@@ -149,7 +149,7 @@ pub fn valid_client(l: &str) -> bool {
 }
 
 /// `config`: the server's config folder (`--config`), for the Library verbs and the proxy
-/// download; `None` looks it up as every command does.
+/// download; `None` refuses them.
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Option<&str>) -> Result<()> {
     if !valid_client(client) {
         crate::bail!("invalid client label");
@@ -165,20 +165,17 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         let _ = std::fs::set_permissions(&mine, std::fs::Permissions::from_mode(0o2770));
     }
     let words: Vec<&str> = cmd.split_whitespace().collect();
-    // Gate verbs for the server's DEBUG log (written by serve only when its debug is on).
-    let verb = match words.as_slice() {
-        ["rsync", "--server", ..] if words.contains(&"--sender") => "rsync proxy download".to_string(),
-        ["rsync", "--server", ..] => "rsync upload".to_string(),
-        [v, a] if *v == "commit" || *v == "status" => format!("{v} {}", clean_line(a)),
-        [v, ..] if v.starts_with("library-") || v.starts_with("export-") => clean_line(v),
-        ["jobcard", a, ..] => format!("jobcard {}", clean_line(a)),
-        [v] => clean_line(v),
-        _ => "refused command".to_string(),
-    };
+    let verb = debug_label(&words);
     if verb != "log" {
         queue_lines(&mine, &[(Level::Debug, format!("gate {verb}"))]);
     }
-    let server_cfg = || crate::config::resolve_dir(config).and_then(|d| crate::config::load(&d));
+    // Named on the key's command line only: the gate never guesses a config.
+    let server_cfg = || match config {
+        Some(dir) => crate::config::load(Path::new(dir)),
+        None => {
+            crate::bail!("this needs the server config: add --config <server config dir> to this key's gate command")
+        }
+    };
     if let Some(answer) = crate::library::gate::gate_verb(&words, &server_cfg, &mine, results, client) {
         // As a Job card refusal: one that never reached serve goes to the server log here.
         if let (Err(e), Some(v)) = (&answer, words.first().filter(|v| v.starts_with("export-"))) {
@@ -189,16 +186,13 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
     match words.as_slice() {
         ["rsync", "--server", rest @ ..] => {
             // PLAN.md "Library module", client: `p` pulls 320p proxies. Read-only, and only
-            // `proxies/db`.
-            if rest.contains(&"--sender") {
-                let proxies = server_cfg()?.paths.proxies.join("db");
-                let err = Cmd::new(rrsync).arg("-ro").arg(&proxies).exec();
-                return Err(Error::new(format!("cannot run {}: {err}", rrsync.display())));
-            }
-            // The upload is rrsync's from here: the gate becomes it (same stdin and stdout,
-            // the SSH channel).
-            let err = Cmd::new(rrsync).arg("-wo").arg(&mine).exec();
-            Err(Error::new(format!("cannot run {}: {err}", rrsync.display())))
+            // `proxies/db`. Otherwise an upload into this client's spool.
+            let (mode, root) = if rest.contains(&"--sender") {
+                ("-ro", server_cfg()?.paths.proxies.join("db"))
+            } else {
+                ("-wo", mine.clone())
+            };
+            become_rrsync(rrsync, mode, &root)
         }
         ["ping"] => {
             reply_line(&format!("magvault-gate ok {client}"))?;
@@ -247,6 +241,27 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         ["encoder", ..] | ["magvault", "encoder", ..] => encoder_refused(results, &mine, client, &words),
         _ => Err(Error::with(ErrorKind::Refused, REFUSED)),
     }
+}
+
+/// A gate command as the server's DEBUG log names it (written by serve only when its debug
+/// is on).
+fn debug_label(words: &[&str]) -> String {
+    match words {
+        ["rsync", "--server", ..] if words.contains(&"--sender") => "rsync proxy download".to_string(),
+        ["rsync", "--server", ..] => "rsync upload".to_string(),
+        [v, a] if *v == "commit" || *v == "status" => format!("{v} {}", clean_line(a)),
+        [v, ..] if v.starts_with("library-") || v.starts_with("export-") => clean_line(v),
+        ["jobcard", a, ..] => format!("jobcard {}", clean_line(a)),
+        [v] => clean_line(v),
+        _ => "refused command".to_string(),
+    }
+}
+
+/// The rsync is rrsync's from here: the gate becomes it (same stdin and stdout, the SSH
+/// channel), `-wo` (write only) or `-ro` (read only) on `root`. Returns only when it cannot.
+fn become_rrsync(rrsync: &Path, mode: &str, root: &Path) -> Result<()> {
+    let err = Cmd::new(rrsync).arg(mode).arg(root).exec();
+    Err(Error::new(format!("cannot run {}: {err}", rrsync.display())))
 }
 
 /// `log`: client issue / debug lines on stdin, queued for the server log.
