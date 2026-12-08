@@ -12,8 +12,9 @@ marked **recorded**, so any change to them shows up as a difference.
 **Columns:**
 - **Crosses machines:** written on one machine and read on another (server ↔ client, or
   a field drive moved between machines). These need the two-step rollout.
-- **Version line:** the first line names the format and its version. *Q2* means wave 6
-  adds one. *exempt* means an ephemeral marker (decision Q2).
+- **Version line:** the first line names the format and its version (every reader also
+  accepts a file without it, as written before Wave 6). *exempt* means an ephemeral
+  marker (decision Q2).
 - **Round trip:** a unit test that writes and reads the format back.
 
 ### Server
@@ -22,24 +23,24 @@ marked **recorded**, so any change to them shows up as a difference.
 |---|---|---|---|---|---|---|
 | `<config>/path.conf` | `init` | `config` | no | `format: magvault-path/1` | partial (`textfile::config_parsing`) | yes |
 | `<config>/magvault.conf` | `init`, admin | `config` | no | `format: magvault/1` | partial (`textfile::config_parsing`) | yes |
-| `<config>/cameras/*.cam` | shipped, admin | `profiles` | copied to clients by hand | **Q2** (comment line only) | `profiles::parses_plan_example` | yes |
-| `<config>/encoders/*.enc` | shipped, admin | `profiles`, `encoder` | no | **Q2** (comment line only; `hevc-hq.enc` has none) | `profiles::parses_encoder_example` | yes |
+| `<config>/cameras/*.cam` | shipped, admin | `profiles` | copied to clients by hand | `format: magvault-camera/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
+| `<config>/encoders/*.enc` | shipped, admin | `profiles`, `encoder` | no | `format: magvault-encoder/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/1` | `magcard::roundtrip` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
-| `.results/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | **Q2** | partial (`client::project_resolution…` reads it) | yes |
-| `.results/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | **Q2** | — | yes |
-| `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | **Q2** | `client::server_camera_list_roundtrip_and_check` | yes |
-| `.results/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | **Q2** | `pullback::parse_lines` (reader only) | yes |
-| `.results/producers.txt` | `serve` | gate | no (server only) | **Q2** | — | yes |
-| `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | **Q2** (one word: `committed` or the error) | — | yes |
-| `.results/<label>/jobcard-<id>.result` | `serve` | gate → client | **yes** | **Q2** | `projects::outcome_roundtrip` | yes |
+| `.results/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | `format: magvault-projects/1` | `serve::exports_read_back_…` | yes |
+| `.results/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
+| `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/1` | `serve::exports_read_back_…` | yes |
+| `.results/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/1` | `serve::exports_read_back_…` | yes |
+| `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…` | yes |
+| `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
+| `.results/<label>/jobcard-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.results/serve.alive`, `.producer-results/serve.alive` | `serve` (every 2 s) | gate, `projects` | via the gate | exempt (ephemeral heartbeat) | `gate::serve_state_from_heartbeat` (reader) | yes |
 | `.producer/<id>.req` | `projects` CLI / server TUI | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | **Q2** | `projects::outcome_roundtrip` | yes |
+| `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.clients/<label>/jobcard/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
@@ -51,24 +52,24 @@ marked **recorded**, so any change to them shows up as a difference.
 |---|---|---|---|---|---|---|
 | `<config>/path.conf` | `init --mode client` | `config` | no | `format: magvault-client-path/1` | partial | yes |
 | `<config>/magvault.conf` | `init --mode client` | `config` | no | `format: magvault/1` | partial | yes |
-| `<config>/temp-projects.txt` | `temps` | `temps` | no | **Q2** (a `#` header comment only) | `temps::file_roundtrip` | yes |
-| `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | **Q2** | — | yes |
-| `<config>/requirements.cache` | `client` | `client` | copy of a server export | **Q2** | — | yes |
-| `<config>/cameras.cache` | `client` | `client` | copy of a server export | **Q2** | `client::server_camera_list_roundtrip_and_check` | yes |
-| `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | **Q2** | `pullback::parse_lines` (reader) | yes |
-| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | **Q2** (one word) | — | yes |
-| `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | **Q2** | `staging::dump_colours` (partial) | yes |
-| `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | **Q2** (`<LEVEL> [<time>] <message>` per line) | — | no |
-| `<staging>/.magvault/synced` | `staging` | `staging` | no | **Q2** | `staging::synced_list_and_pending` | yes |
+| `<config>/temp-projects.txt` | `temps` | `temps` | no | `format: magvault-temp-projects/1`, above the `#` header | `temps::file_roundtrip` | yes |
+| `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | `format: magvault-projects/1` | `caches::client_caches_roundtrip_…` | yes |
+| `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `caches::client_caches_roundtrip_…` | yes |
+| `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/1` | `caches::client_caches_roundtrip_…` | yes |
+| `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/1` | `pullback::parse_lines` | yes |
+| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::client_caches_roundtrip_…` | yes |
+| `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
+| `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
+| `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
 
-## Wave 6 step 1: readers accept the version line
+## Wave 6: version lines
 
-Every reader below reads a file with or without its version line
-(`textfile::versioned`). A first line naming another format or version is not read as data
-(the reader's own "unreadable" case, given per row). No writer adds the lines yet: step 2
-does, after this step runs on both elever and rafiki.
+Step 1 (`036686d`, deployed on elever and rafiki) made every reader below read a file with
+or without its version line (`textfile::versioned`). Step 2 makes every writer put the
+line first. A first line naming another format or version is not read as data (the
+reader's own "unreadable" case, given per row).
 
 | File | Version line | Reader | Another version | Round-trip test |
 |---|---|---|---|---|
@@ -84,37 +85,24 @@ does, after this step runs on both elever and rafiki.
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
 | `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger | `staging::dumps_ledger_roundtrip_…` |
 | `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps | `temps::file_roundtrip` |
-| `.req` (requests) | `seq: <n>` line (D2); the version line is already there | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
+| `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced | `staging::synced_list_and_pending` |
+| `issues.pending` | `magvault-issues/1` | `issues::queued` (the gate gets the lines only) | sent whole; the gate drops what it cannot read | `issues::the_gate_gets_the_queued_lines_…` |
+| `.req` (requests) | `seq: <n>` after the version line, when the request has a number (D2) | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
 
-Not in this step: `<staging>/.magvault/synced` and `issues.pending` (both **Q2** above).
+`synced` and `issues.pending` never leave the client, so their reader and writer changed
+together in step 2. Nothing sets a request's `seq` yet, and serve does not order by it
+(D2 is still open).
 
 ## Summary
 
-- **With a version line (6):** `path.conf` (server, client), `magvault.conf`, magcard,
-  request (`.req`), field backup file. ASC MHL carries the standard's own version.
-- **Need one (Q2, wave 6), 19:**
-  - camera profiles;
-  - encoder profiles;
-  - the four serve exports and `producers.txt`;
-  - commit results;
-  - Job card and producer results;
-  - temp projects;
-  - the four client caches and `role.cache`;
-  - `dumps.txt`;
-  - `synced`;
-  - `issues.pending`.
+- **With a version line, 25:** `path.conf` (server, client), `magvault.conf`, magcard,
+  request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
+  encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
+  and producer results, temp projects, the four client caches and `role.cache`,
+  `dumps.txt`, `synced` and `issues.pending`. ASC MHL carries the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.
-- **Round-trip tests missing (wave 6):**
-  - the serve exports `projects.txt` and `requirements.txt`, with their caches;
-  - `producers.txt`;
-  - commit results;
-  - `role.cache`;
-  - `issues.pending`;
-  - `dumps.txt` (full);
-  - `assignments.txt` (writer side);
-  - encoder profiles (writer: none; only shipped files).
-- **Crossing machines, so readers must accept both forms first (wave 6, step 1):** the serve
-  exports, commit and Job card results, `issues.pending`, and the field backup file (it
-  already has a version line).
+- **Round trip:** every format with a version line has a test that reads it with and
+  without the line (table above). `.cam` and `.enc` have no writer but the shipped files,
+  which the test reads.
