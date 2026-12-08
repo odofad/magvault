@@ -205,7 +205,6 @@ pub struct Outcome {
 
 // ---- server (Phase 0) ingest ------------------------------------------------------------
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     let log = Log::new(&cfg.paths.logs);
     require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
@@ -213,11 +212,37 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     config::check_incoming(&cfg.paths)?;
     let db = Db::open(&cfg.paths.db_file())?;
     db::ensure_schema(&db)?;
+    let plan = prepare(cfg, &db, &log, &a, ui)?;
 
+    // ---- after confirmation: every failure is cleaned up and logged as ERROR ------------
+    interrupt::install();
+    let mut staged: Option<Staged> = None;
+    let result = copy_and_commit(cfg, &db, &plan, ui, &mut staged);
+    if let Some(st) = staged {
+        st.finish(result.is_ok());
+    }
+    finish(cfg, &db, &log, &plan, result, ui)
+}
+
+/// What the operator confirmed, before anything is written.
+struct Plan {
+    src: PathBuf,
+    probe: Probe,
+    d: Details,
+    project: ProjectChoice,
+    check: Check,
+    extras: CardExtras,
+    /// The 320p profile a real project's job is queued with.
+    proxy_profile: String,
+}
+
+/// Check the source and the settings, probe the card, choose the details and the project,
+/// show the summary and ask (unless --yes). Nothing is written.
+fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Plan> {
     let src = check_source(&a.source, &cfg.paths.data_roots())?;
-    warn_stale_incoming(&cfg.paths.incoming, &log, ui);
+    warn_stale_incoming(&cfg.paths.incoming, log, ui);
 
-    let cams = load_cameras_logged(&cfg.paths.cameras, &log, ui);
+    let cams = load_cameras_logged(&cfg.paths.cameras, log, ui);
     let encs = profiles::load_encoders(&cfg.paths.encoders);
     for (p, e) in &encs.invalid {
         ui.say(&format!("warning: encoder profile {} ignored: {e}", p.display()));
@@ -228,9 +253,9 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     if !probe::ffprobe_available() {
         log.warn("ingest", probe::FFPROBE_MISSING);
     }
-    let d = choose_details(&a, &probe, &cams, &src)?;
-    let project = choose_project(&db, &a)?;
-    let req = project_requirements(&db, &project)?;
+    let d = choose_details(a, &probe, &cams, &src)?;
+    let project = choose_project(db, a)?;
+    let req = project_requirements(db, &project)?;
     let (summary, check) = check_requirements(&req, &probe);
     let mut extra = requirement_lines(&req, &summary, &check);
     extra.push(match project.kind() {
@@ -240,58 +265,82 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
         }
     });
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
-    print_summary(&src, &probe, &a, &d, &project, &extra, ui);
-    confirm_mixed(&a, &d, ui)?;
+    print_summary(&src, &probe, a, &d, &project, &extra, ui);
+    confirm_mixed(a, &d, ui)?;
     if !a.yes && !ui.confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let extras = CardExtras::new(&d, &project, &check);
+    Ok(Plan { src, probe, d, project, check, extras, proxy_profile: proxy_profile.id.clone() })
+}
 
-    // ---- after confirmation: every failure is cleaned up and logged as ERROR ------------
-    interrupt::install();
-    let mut staged: Option<Staged> = None;
-    let result = (|| -> Result<(String, bool)> {
-        let hashes = hash_source(&probe, ui)?;
-        check_space(&cfg.paths.incoming, probe.total_bytes, 1 << 30)?;
-        interrupt::check()?;
-        let (folder, mag_uuid) = new_folder_name(&d.shoot_date)?;
-        let final_dir = cfg.paths.mags.join(&folder);
-        if final_dir.exists() {
-            crate::bail!("{folder} already exists in mags/ (UUID collision?); nothing was written");
-        }
-        let st = staged.insert(Staged::create(&cfg.paths.incoming, &folder)?);
-        std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
-        let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
-        rsync_copy(&probe.root, &rels, &st.dir, &st.list, ui)?;
-        let entries = file_entries(&probe, &hashes);
-        verify_tree(&st.dir, &expected_of(&entries), "verifying", ui)?;
-        interrupt::check()?;
-        let rec = build_record(&folder, &mag_uuid, &project, &d, &entries);
-        let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
-        write_cards(&st.dir, &rec, &d.cam.name, &extras, &entries, &c4s)?;
-        // Last point where a stop signal is honoured. From here the rename into mags/ and the
-        // database commit run to the end; a signal arriving now is held off (PLAN.md Threat model).
-        interrupt::check()?;
-        let queued = commit_db(&db, &rec, &entries, &probe.clips, &proxy_profile.id, &project, &st.dir, &final_dir)?;
-        Ok((folder, queued))
-    })();
-    if let Some(st) = staged {
-        st.finish(result.is_ok());
+/// Hash the card, copy it into incoming/, verify the copy, write the cards, then rename it
+/// into mags/ and commit it to the database. (folder, a 320p job was queued)
+fn copy_and_commit(
+    cfg: &Config,
+    db: &Db,
+    plan: &Plan,
+    ui: &dyn Ui,
+    staged: &mut Option<Staged>,
+) -> Result<(String, bool)> {
+    let (probe, d, project) = (&plan.probe, &plan.d, &plan.project);
+    let hashes = hash_source(probe, ui)?;
+    check_space(&cfg.paths.incoming, probe.total_bytes, 1 << 30)?;
+    interrupt::check()?;
+    let (folder, mag_uuid) = new_folder_name(&d.shoot_date)?;
+    let final_dir = cfg.paths.mags.join(&folder);
+    if final_dir.exists() {
+        crate::bail!("{folder} already exists in mags/ (UUID collision?); nothing was written");
     }
+    let st = staged.insert(Staged::create(&cfg.paths.incoming, &folder)?);
+    std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
+    let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
+    rsync_copy(&probe.root, &rels, &st.dir, &st.list, ui)?;
+    let entries = file_entries(probe, &hashes);
+    verify_tree(&st.dir, &expected_of(&entries), "verifying", ui)?;
+    interrupt::check()?;
+    let rec = build_record(&folder, &mag_uuid, project, d, &entries);
+    let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
+    write_cards(&st.dir, &rec, &d.cam.name, &plan.extras, &entries, &c4s)?;
+    // Last point where a stop signal is honoured. From here the rename into mags/ and the
+    // database commit run to the end; a signal arriving now is held off (PLAN.md Threat model).
+    interrupt::check()?;
+    let queued = commit_db(db, &rec, &entries, &probe.clips, &plan.proxy_profile, project, &st.dir, &final_dir)?;
+    Ok((folder, queued))
+}
+
+/// A copied mag's notes: the requirement warning (said and logged to the project) and a
+/// card of several cameras.
+fn notes(db: &Db, log: &Log, plan: &Plan, folder: &str, ui: &dyn Ui) {
+    let (project, check) = (&plan.project, &plan.check);
+    if !check.ok() {
+        ui.say(&format!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name()));
+        log_to_project(db, log, project, &folder[9..], folder, &check.line());
+    }
+    if !plan.d.mixed.is_empty() {
+        log.warn(
+            "ingest",
+            &format!(
+                "Mag {folder}: card held clips of several cameras ({}); ingested as one mag",
+                plan.d.mixed.join(", ")
+            ),
+        );
+    }
+}
+
+/// After the copy: the requirement and mixed-camera notes, the log lines, the outcome; a
+/// failure is logged as ERROR.
+fn finish(
+    cfg: &Config,
+    db: &Db,
+    log: &Log,
+    plan: &Plan,
+    result: Result<(String, bool)>,
+    ui: &dyn Ui,
+) -> Result<Outcome> {
+    let (probe, project) = (&plan.probe, &plan.project);
     if let Ok((folder, _)) = &result {
-        if !check.ok() {
-            ui.say(&format!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name()));
-            log_to_project(&db, &log, &project, &folder[9..], folder, &check.line());
-        }
-        if !d.mixed.is_empty() {
-            log.warn(
-                "ingest",
-                &format!(
-                    "Mag {folder}: card held clips of several cameras ({}); ingested as one mag",
-                    d.mixed.join(", ")
-                ),
-            );
-        }
+        notes(db, log, plan, folder, ui);
     }
     let media_count = probe.clips.len();
     match result {
@@ -311,7 +360,7 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
                     "encoder",
                     &format!(
                         "320p proxy job queued for {folder} ({} clips, profile {})",
-                        media_count, proxy_profile.id
+                        media_count, plan.proxy_profile
                     ),
                 );
             }
@@ -329,7 +378,7 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
             })
         }
         Err(e) => {
-            log_failure(&log, &src, &e);
+            log_failure(log, &plan.src, &e);
             Err(e)
         }
     }
