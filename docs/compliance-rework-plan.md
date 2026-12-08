@@ -5,6 +5,74 @@ retest; rulebook revised). Feature development is paused until this plan is done
 
 ## Status
 
+**Wave 5 (structure and size, §2, §4, §9, §10, §18, §20): done** on 2026-12-08, `14b9617`
+to `dc113f1`, then this entry. Tag `rework-w5` is on the commit that adds this entry (local:
+the proxy refuses tag pushes). Moves first, then splits, one move or split per commit; the
+fast suite ran on every commit and the full suite before every push.
+
+| Step | Result | Commits |
+|---|---|---|
+| 1. `cli/` | `main.rs` calls `cli::run`; parser, help, dispatch and one file per command group | `14b9617` to `d1354b3` |
+| 2. `encoder/` | `ffmpeg`, `settings` (and the backend), `worker`, `queue` | `78382e9` to `2f31177` |
+| 3. `tui/server/` | `app`, `keys`, `view`, `data`, `run`, `tests` | `57e9bd4` to `20fb0e1` |
+| 4. `projects/` | `request` (format), `apply`, `jobcard`, `pullback` | `52e9745` to `c03d15e` |
+| 5. `config/` | `server`, `client`, `settings`; typed `Settings` / `ClientSettings` | `9820629` to `1638d40` |
+| 6. `fieldset/` | `set`, `disks`, `usb`, `helper_call` | `bcfea3d` to `12d93ce` |
+| 7. `client/` | `transport`, `caches`, `client_ingest`, `sync`, `staging`, `temps` | `8b3e037` to `7a5d55e` |
+| 8. `ingest/` | Stages `check`, `verify`, `copy`, `cards`, `commit`; `naming`, `project`, the staging `guard` | `2cb0cc6` to `aebc0b4` |
+| 8b. `Ui` | `say`, `progress`, `confirm`, `choose`: the CLI's `Terminal` and the TUI's `JobPane` implement it; the tests record what the pipelines tell and ask | `17058a0` to `17225e0` |
+| 9. `tui/client/` | `app`, `keys`, `run`, `data`, `popups/` (one file per popup), `view/` (one file per screen) | `44824a8` to `5df6f49` |
+| Errors | Call sites on `ErrorKind` (`CommitterDown`, `Refused`, `Missing`); locks through `util::lock`; no `unwrap` left | `e690e9a` to `12c3057` |
+| `cmd.rs` | Every external call through `Cmd` (`spawn`, `status`, `exec`) with a timeout; the helper too | `736ce0d` to `7bdf181` |
+| `gate::reply` (Q5) | Every gate answer through `reply`; a refusal exits 3, and the client reads the status, not the words | `b3d663b` to `ec5e5ad` |
+| Q4 globals | The sudo password is passed to the helper call; the issue queue belongs to the client run | `3d1f7e5`, `45a0385` |
+| G1–G6 (Q7) | `status`, `cards --details`, `projects show`, `encoder show`, `encoder clips` | `0ae896b` to `e3564b3` |
+| Long functions | The nine functions over 100 lines split, one commit each (sync pass, encoder requests, server ingest, `commit_db`, Project manager requests, gate verbs, server popups, encoder `run_job`, client ingest `run`) | `57cf30a` to `dc113f1` |
+
+**End-of-wave rules** (checked at `dc113f1`):
+- No function over 100 lines, with or without an `#[expect]` reason
+  (`functions_over_100_lines` 0, `rework_markers` 0). The longest is the client ingest's
+  `run` (86 lines).
+- No `src` file over 800 lines. The longest is `src/client/client_ingest.rs` (776). The one
+  file the measure still counts is the e2e script `tests/e2e-phase1.sh` (1302), which is
+  not under `src`.
+- `main.rs` is 5 lines.
+
+**Compliance counts** (wave start → end). No count rose.
+
+| Measure | Start | End | Measure | Start | End |
+|---|---|---|---|---|---|
+| rework markers | 41 | 0 | commands outside `cmd.rs` | 14 | 0 |
+| functions over 100 lines | 17 | 0 | `unsafe` outside sys / db | 1 | 0 |
+| functions over 60 lines | 44 | 31 | `extern "C"` outside sys / db | 1 | 0 |
+| files over 800 lines | 10 | 1 | global statics | 11 | 9 |
+| `unwrap` calls | 33 | 0 | modules without unit tests | 5 | 1 |
+| errors matched by text | 6 | 1 | prints in core | 21 | 3 |
+
+What is left, on purpose: the one text match is sudo's password refusal (sudo exits with
+the same status whether it or the helper refused; commented in `fieldset/helper_call.rs`);
+the 9 statics are the allowed kinds (output sink, log, tool paths, signal flag); the 3
+prints are the log's own fallback warning, serve's start-up line and the USB password
+prompt; the module without unit tests is `magvault-helper` (its rules are tested in
+`shared/rules.rs`). Unchanged: dated comments 14, modules without a doc 1, e2e fixed
+sleeps 13, `bool` parameters 32; the §14 / §15 measures stay at 0. Tests: 261 → 320.
+
+**Behaviour.** The recorded behaviour (`tests/contract/golden/`) is unchanged except:
+- the new commands and their help (`status`, `cards --details`, `projects show`,
+  `encoder show`, `encoder clips`);
+- a refused gate command exits with status 3, not 1 (`54c5bd3`);
+- the help example's date is recorded as text, not masked as the recording day (`710d224`,
+  a fix to the recording, not to the program).
+
+Not in the recording: external tools now have timeouts (gate calls and ffprobe 120 s,
+`lsblk` / `df` / `id` 30 s); before, nothing limited them.
+
+**Hardware retest:** Steps 7, 8 and 8b passed at `17225e0` with no behaviour change
+(`18b5a26`). Still to retest at the wave end: the client TUI after the split, the helper
+through `cmd.rs` (Prepare, Clean), the rrsync hand-off and the refusal's exit 3 over SSH,
+the encoder after the `run_job` split (GPU and the CPU fallback, cancel, stop) and a client
+ingest on each route (staging, set, direct).
+
 **Wave 4 (unit tests on the data path, §7): done** on 2026-12-04, `b8e98dd` to `ce87113`.
 Tag `rework-w4` is on `ce87113`. Tests only: no production line changed, and the recorded
 behaviour (`tests/contract/golden/`) is unchanged across the wave.
