@@ -323,15 +323,14 @@ fn project_screen(f: &mut Frame, area: Rect, app: &App) {
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
-fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
+fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let (title, lines, w): (String, Vec<Line>, u16) = match p {
         Popup::Message(m) => {
             let mut l = vec![Line::raw("")];
             l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
             l.push(Line::styled("  any key closes", dim()));
-            (if _app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
+            (if app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
         }
         Popup::Notice(title, m) => {
             let mut l = vec![Line::raw("")];
@@ -340,7 +339,41 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             l.push(Line::styled("  any key closes", dim()));
             (title.clone(), l, 96)
         }
-        Popup::Help if _app.screen == Screen::Encoder => (
+        Popup::Help => help_panel(app.screen),
+        Popup::Confirm { text, .. } => {
+            let mut l = vec![Line::raw("")];
+            l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
+            l.push(Line::raw(""));
+            l.push(Line::raw("  [ y  Send to serve ]"));
+            l.push(Line::styled("  Esc / n cancels", dim()));
+            ("Confirm".into(), l, 100)
+        }
+        Popup::NewJob(nj) => new_job_panel(app, nj),
+        Popup::Merge { temp, into, sel: s } => {
+            let mut l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Merge {} ({} mag(s)) into:", temp.label(), temp.mags)),
+                Line::raw(""),
+            ];
+            for (i, p) in into.iter().enumerate() {
+                l.push(Line::raw(format!("  {}{}  · requires {}", sel(i == *s), p.name, p.requirements.display())));
+            }
+            l.push(Line::raw(""));
+            l.push(Line::styled("  ↑↓ pick · Enter next · Esc cancel", dim()));
+            ("Merge temp project".into(), l, 90)
+        }
+        Popup::Form(fm) => form_panel(fm),
+    };
+    popup_frame(f, area, &title, lines, w);
+}
+
+/// A popup's title, lines and width.
+type Panel = (String, Vec<Line<'static>>, u16);
+
+/// F1: the keys and rules of the screen it was opened on.
+fn help_panel(screen: Screen) -> Panel {
+    if screen == Screen::Encoder {
+        (
             "Help · Encoder".into(),
             [
                 "",
@@ -365,8 +398,9 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             .map(|s| Line::raw(s.to_string()))
             .collect(),
             80,
-        ),
-        Popup::Help => (
+        )
+    } else {
+        (
             "Help · Project manager".into(),
             [
                 "",
@@ -392,120 +426,105 @@ fn popup(f: &mut Frame, area: Rect, _app: &App, p: &Popup) {
             .map(|s| Line::raw(s.to_string()))
             .collect(),
             80,
+        )
+    }
+}
+
+/// The ad-hoc job's three steps: the mag, the files, the profile.
+fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
+    let mut l = vec![Line::raw("")];
+    let (title, rows): (&str, Vec<String>) = match nj.step {
+        0 => (
+            "New job · 1 of 3 · mag",
+            app.data
+                .mags
+                .iter()
+                .enumerate()
+                .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
+                .collect(),
         ),
-        Popup::Confirm { text, .. } => {
-            let mut l = vec![Line::raw("")];
-            l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
-            l.push(Line::raw(""));
-            l.push(Line::raw("  [ y  Send to serve ]"));
-            l.push(Line::styled("  Esc / n cancels", dim()));
-            ("Confirm".into(), l, 100)
+        1 => {
+            let mut v = vec![format!(
+                "{}[{}] whole mag ({} clip(s))",
+                sel(nj.csel == 0),
+                if nj.whole { "x" } else { " " },
+                nj.clips.len()
+            )];
+            v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
+                format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
+            }));
+            ("New job · 2 of 3 · files", v)
         }
-        Popup::NewJob(nj) => {
-            let mut l = vec![Line::raw("")];
-            let (title, rows): (&str, Vec<String>) = match nj.step {
-                0 => (
-                    "New job · 1 of 3 · mag",
-                    _app.data
-                        .mags
-                        .iter()
-                        .enumerate()
-                        .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
-                        .collect(),
-                ),
-                1 => {
-                    let mut v = vec![format!(
-                        "{}[{}] whole mag ({} clip(s))",
-                        sel(nj.csel == 0),
-                        if nj.whole { "x" } else { " " },
-                        nj.clips.len()
-                    )];
-                    v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
-                        format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
-                    }));
-                    ("New job · 2 of 3 · files", v)
-                }
-                _ => (
-                    "New job · 3 of 3 · profile",
-                    _app.data
-                        .profiles
-                        .iter()
-                        .enumerate()
-                        .map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2))
-                        .collect(),
-                ),
-            };
-            let cur = match nj.step {
-                0 => nj.msel,
-                1 => nj.csel,
-                _ => nj.psel,
-            };
-            let skip = cur.saturating_sub(14);
-            l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
-            l.push(Line::raw(""));
-            l.push(Line::styled(
-                match nj.step {
-                    0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
-                    1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
-                    _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
-                },
-                dim(),
-            ));
-            (title.to_string(), l, 110)
-        }
-        Popup::Merge { temp, into, sel: s } => {
-            let mut l = vec![
-                Line::raw(""),
-                Line::raw(format!("  Merge {} ({} mag(s)) into:", temp.label(), temp.mags)),
-                Line::raw(""),
-            ];
-            for (i, p) in into.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{}  · requires {}", sel(i == *s), p.name, p.requirements.display())));
-            }
-            l.push(Line::raw(""));
-            l.push(Line::styled("  ↑↓ pick · Enter next · Esc cancel", dim()));
-            ("Merge temp project".into(), l, 90)
-        }
-        Popup::Form(fm) => {
-            let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
-            let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
-            if fm.mode != FormMode::Approve {
-                rows.push(("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")));
-                rows.push(("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶")));
-                rows.push(("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶")));
-            }
-            if fm.mode == FormMode::Create {
-                rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
-            }
-            let (title, intro) = match (fm.mode, &fm.project) {
-                (FormMode::Create, _) => ("New real project".to_string(), "A real project: its mags are encoded.".to_string()),
-                (FormMode::Edit, Some(p)) => (format!("Edit {}", p.label()), "Requirements apply to later ingests; old mags are not rewritten.".to_string()),
-                (FormMode::Approve, Some(p)) => (
-                    format!("Approve {}", p.label()),
-                    format!("It becomes a real project with {} mag(s); their 320p jobs are queued. Keep or change the name.", p.mags),
-                ),
-                _ => ("Project".into(), String::new()),
-            };
-            let mut l = vec![Line::raw(""), Line::raw(format!("  {intro}")), Line::raw("")];
-            for (i, (label, val)) in rows.iter().enumerate() {
-                l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
-            }
-            if fm.mode == FormMode::Approve {
-                l.push(Line::raw(format!("    Requires    {}", fm.req.display())));
-            }
-            l.push(Line::raw(""));
-            if let Some(e) = &fm.error {
-                l.push(Line::styled(format!("  {e}"), warn()));
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled(
-                "  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel",
-                dim(),
-            ));
-            (title, l, 96)
-        }
+        _ => (
+            "New job · 3 of 3 · profile",
+            app.data
+                .profiles
+                .iter()
+                .enumerate()
+                .map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2))
+                .collect(),
+        ),
     };
-    popup_frame(f, area, &title, lines, w);
+    let cur = match nj.step {
+        0 => nj.msel,
+        1 => nj.csel,
+        _ => nj.psel,
+    };
+    let skip = cur.saturating_sub(14);
+    l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
+    l.push(Line::raw(""));
+    l.push(Line::styled(
+        match nj.step {
+            0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
+            1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
+            _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
+        },
+        dim(),
+    ));
+    (title.to_string(), l, 110)
+}
+
+/// The project form: create, edit or approve.
+fn form_panel(fm: &Form) -> Panel {
+    let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
+    let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
+    if fm.mode != FormMode::Approve {
+        rows.push(("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")));
+        rows.push(("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶")));
+        rows.push(("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶")));
+    }
+    if fm.mode == FormMode::Create {
+        rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
+    }
+    let (title, intro) = match (fm.mode, &fm.project) {
+        (FormMode::Create, _) => ("New real project".to_string(), "A real project: its mags are encoded.".to_string()),
+        (FormMode::Edit, Some(p)) => (
+            format!("Edit {}", p.label()),
+            "Requirements apply to later ingests; old mags are not rewritten.".to_string(),
+        ),
+        (FormMode::Approve, Some(p)) => (
+            format!("Approve {}", p.label()),
+            format!(
+                "It becomes a real project with {} mag(s); their 320p jobs are queued. Keep or change the name.",
+                p.mags
+            ),
+        ),
+        _ => ("Project".into(), String::new()),
+    };
+    let mut l = vec![Line::raw(""), Line::raw(format!("  {intro}")), Line::raw("")];
+    for (i, (label, val)) in rows.iter().enumerate() {
+        l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
+    }
+    if fm.mode == FormMode::Approve {
+        l.push(Line::raw(format!("    Requires    {}", fm.req.display())));
+    }
+    l.push(Line::raw(""));
+    if let Some(e) = &fm.error {
+        l.push(Line::styled(format!("  {e}"), warn()));
+        l.push(Line::raw(""));
+    }
+    l.push(Line::styled("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel", dim()));
+    (title, l, 96)
 }
 
 #[cfg(test)]
