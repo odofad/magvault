@@ -132,7 +132,6 @@ pub fn valid_client(l: &str) -> bool {
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<()> {
     if !valid_client(client) {
         crate::bail!("invalid client label");
@@ -174,24 +173,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             reply_line(&serve_state(results))?;
             Ok(())
         }
-        ["log"] => {
-            let mut input = String::new();
-            std::io::stdin().take(LOG_INPUT_MAX).read_to_string(&mut input).ctx("cannot read log lines")?;
-            let lines: Vec<(Level, String)> = input
-                .lines()
-                .filter_map(|l| {
-                    let (lv, msg) = l.split_once(' ')?;
-                    Some((Level::parse(lv)?, msg.to_string()))
-                })
-                .collect();
-            let n = queue_lines(&mine, &lines);
-            if n == lines.len() {
-                reply_line(&format!("logged {n}"))?;
-            } else {
-                reply_line(&format!("log full; {} dropped", lines.len() - n))?;
-            }
-            Ok(())
-        }
+        ["log"] => log_lines(&mine),
         ["projects"] => {
             reply(&std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default())?;
             Ok(())
@@ -208,52 +190,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             reply_line(if is_producer(results, client) { "producer" } else { "operator" })?;
             Ok(())
         }
-        ["jobcard", project, req @ ..] => {
-            // A refusal here (normal key, no frame rate, serve down) never reaches serve:
-            // queue it for the server log with the key label, as serve logs its own
-            // refusals (hardware test 2026-12-02: a normal key's attempt was not logged).
-            let refuse = |why: String| -> Result<()> {
-                let name = std::fs::read_to_string(results.join("projects.txt"))
-                    .ok()
-                    .and_then(|t| {
-                        t.lines().find_map(|l| {
-                            l.strip_prefix(&format!("{project} | "))
-                                .map(|r| r.split(" | ").next().unwrap_or(r).to_string())
-                        })
-                    })
-                    .map(|n| format!(" (project {})", clean_line(&n)))
-                    .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
-                queue_lines(&mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
-                Err(Error::new(why))
-            };
-            if !crate::util::uuid_ok(project) {
-                return refuse("not a project UUID".into());
-            }
-            if !is_producer(results, client) {
-                return refuse(format!("the key {client} is not a producer key; the Job card is read-only for it"));
-            }
-            let req = crate::cardinfo::Requirements::parse(&req.join(" "));
-            if req.fps.is_none() {
-                return refuse("a frame rate is required (fps=24, 25, 30, 50 or 60)".into());
-            }
-            let st = serve_state(results);
-            if st != "serve alive" {
-                return refuse(format!("{st}; nothing was sent"));
-            }
-            let o = crate::projects::gate_jobcard(
-                &mine,
-                results,
-                client,
-                project,
-                req,
-                std::time::Duration::from_secs(30),
-            )?;
-            if !o.ok {
-                crate::bail!("refused by serve: {}", o.message);
-            }
-            reply_line(&format!("ok {}", o.message))?;
-            Ok(())
-        }
+        ["jobcard", project, req @ ..] => jobcard(results, &mine, client, project, req),
         ["assignments"] => {
             reply(&std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default())?;
             Ok(())
@@ -272,38 +209,102 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path) -> Result<
             reply_line(CommitAnswer::Queued.as_str())?;
             Ok(())
         }
-        ["status", folder] => {
-            check_folder(folder)?;
-            if mine.join(format!(".{folder}.ready")).exists() {
-                reply_line(CommitAnswer::Queued.as_str())?;
-            } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
-                reply_line(r.trim())?;
-            } else {
-                reply_line(CommitAnswer::Unknown.as_str())?;
-            }
-            reply_line(&serve_state(results))?;
-            Ok(())
-        }
+        ["status", folder] => status(results, &mine, client, folder),
         // Hardware test 2026-12-03: an encoder command from a client key (producer or not) was
         // refused without a line anywhere. Queue it for the server log, as Job card refusals.
-        ["encoder", ..] | ["magvault", "encoder", ..] => {
-            let what =
-                clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
-            let role = if is_producer(results, client) { "producer key" } else { "key" };
-            queue_lines(
-                &mine,
-                &[(
-                    Level::Warn,
-                    format!(
-                        "Encoder by client {role} {client} refused: {} (command: {what})",
-                        crate::encoder::NOT_CLIENT
-                    ),
-                )],
-            );
-            Err(Error::with(ErrorKind::Refused, format!("{REFUSED}: {}", crate::encoder::NOT_CLIENT)))
-        }
+        ["encoder", ..] | ["magvault", "encoder", ..] => encoder_refused(results, &mine, client, &words),
         _ => Err(Error::with(ErrorKind::Refused, REFUSED)),
     }
+}
+
+/// `log`: client issue / debug lines on stdin, queued for the server log.
+fn log_lines(mine: &Path) -> Result<()> {
+    let mut input = String::new();
+    std::io::stdin().take(LOG_INPUT_MAX).read_to_string(&mut input).ctx("cannot read log lines")?;
+    let lines: Vec<(Level, String)> = input
+        .lines()
+        .filter_map(|l| {
+            let (lv, msg) = l.split_once(' ')?;
+            Some((Level::parse(lv)?, msg.to_string()))
+        })
+        .collect();
+    let n = queue_lines(mine, &lines);
+    if n == lines.len() {
+        reply_line(&format!("logged {n}"))?;
+    } else {
+        reply_line(&format!("log full; {} dropped", lines.len() - n))?;
+    }
+    Ok(())
+}
+
+/// `jobcard <project> fps=… …`: a producer key's Job card change, queued for serve, whose
+/// answer is the reply. A refusal never reaches serve and is queued for the server log.
+fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str]) -> Result<()> {
+    // A refusal here (normal key, no frame rate, serve down) never reaches serve:
+    // queue it for the server log with the key label, as serve logs its own
+    // refusals (hardware test 2026-12-02: a normal key's attempt was not logged).
+    let refuse = |why: String| -> Result<()> {
+        let name = std::fs::read_to_string(results.join("projects.txt"))
+            .ok()
+            .and_then(|t| {
+                t.lines().find_map(|l| {
+                    l.strip_prefix(&format!("{project} | ")).map(|r| r.split(" | ").next().unwrap_or(r).to_string())
+                })
+            })
+            .map(|n| format!(" (project {})", clean_line(&n)))
+            .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
+        queue_lines(mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
+        Err(Error::new(why))
+    };
+    if !crate::util::uuid_ok(project) {
+        return refuse("not a project UUID".into());
+    }
+    if !is_producer(results, client) {
+        return refuse(format!("the key {client} is not a producer key; the Job card is read-only for it"));
+    }
+    let req = crate::cardinfo::Requirements::parse(&req.join(" "));
+    if req.fps.is_none() {
+        return refuse("a frame rate is required (fps=24, 25, 30, 50 or 60)".into());
+    }
+    let st = serve_state(results);
+    if st != "serve alive" {
+        return refuse(format!("{st}; nothing was sent"));
+    }
+    let o = crate::projects::gate_jobcard(mine, results, client, project, req, std::time::Duration::from_secs(30))?;
+    if !o.ok {
+        crate::bail!("refused by serve: {}", o.message);
+    }
+    reply_line(&format!("ok {}", o.message))?;
+    Ok(())
+}
+
+/// `status <folder>`: the commit state of an upload, then the committer line.
+fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()> {
+    check_folder(folder)?;
+    if mine.join(format!(".{folder}.ready")).exists() {
+        reply_line(CommitAnswer::Queued.as_str())?;
+    } else if let Ok(r) = std::fs::read_to_string(results.join(client).join(format!("{folder}.result"))) {
+        reply_line(r.trim())?;
+    } else {
+        reply_line(CommitAnswer::Unknown.as_str())?;
+    }
+    reply_line(&serve_state(results))?;
+    Ok(())
+}
+
+/// An encoder command from a client key (producer or not): refused, and queued for the
+/// server log.
+fn encoder_refused(results: &Path, mine: &Path, client: &str, words: &[&str]) -> Result<()> {
+    let what = clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
+    let role = if is_producer(results, client) { "producer key" } else { "key" };
+    queue_lines(
+        mine,
+        &[(
+            Level::Warn,
+            format!("Encoder by client {role} {client} refused: {} (command: {what})", crate::encoder::NOT_CLIENT),
+        )],
+    );
+    Err(Error::with(ErrorKind::Refused, format!("{REFUSED}: {}", crate::encoder::NOT_CLIENT)))
 }
 
 /// What the gate answers on stdout: its protocol to the client (decision Q5: the gate is
