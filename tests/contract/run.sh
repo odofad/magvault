@@ -155,6 +155,8 @@ run "reconcile: integrity problem" ms reconcile "$F1"
 cp "$W/info.keep" "$SRV/mags/$F1/INFO.TXT"
 touch -d '2025-05-20 14:00:00' "$SRV/mags/$F1/INFO.TXT"
 run "project-log" ms project-log Field
+run "projects show" ms projects show Field
+run "projects show: unknown project" ms projects show Nope
 run "encoder status (one 320p job waiting)" ms encoder status
 run "status (server)" ms status
 

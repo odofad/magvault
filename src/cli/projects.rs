@@ -89,6 +89,54 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
 /// Server `magvault projects …` (PLAN.md "Project manager — Phase 2"): list projects from the
 /// database (read-only, so `magvault-producer` can run it), or send a Project manager request
 /// that `serve` applies (the one write path) and print its answer.
+/// `magvault projects show <project>` on the server.
+fn project_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
+    let key = cli.positional.get(1).cloned().ok_or_else(|| Error::new("projects show needs a project".into()))?;
+    if cli.positional.len() > 2 {
+        bail!("projects show: too many arguments (quote names with spaces)");
+    }
+    cli.reject_unknown(&[])?;
+    let p = projects::store::find(db, &key)?;
+    let mags: Vec<String> = mag::store::of_project(db, &p.id)?.into_iter().map(|m| m.folder).collect();
+    for line in project_lines(&p, &mags, &projects::store::log_lines(db, &p.id, 8)?) {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+/// `magvault projects show`: the Project manager's details pane (rulebook §20, parity gap
+/// G4): kind and state, requirements, notes, dates, the project's mags and its latest log.
+fn project_lines(p: &projects::store::Project, mags: &[String], log: &[projects::store::LogLine]) -> Vec<String> {
+    use projects::store::Kind;
+    let kind = match (p.kind, p.open) {
+        (Kind::Real, true) => "real · open",
+        (Kind::Real, false) => "real · closed",
+        (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
+        (Kind::Temp, false) => "temp (T) · closed",
+    };
+    let mut l = vec![
+        util::esc(&p.label()),
+        format!("  kind       {kind}"),
+        format!("  requires   {}", p.requirements.display()),
+    ];
+    if !p.notes.is_empty() {
+        l.push(format!("  notes      {}", util::esc(&p.notes)));
+    }
+    l.push(format!("  created    {}", p.created_at));
+    if !p.approved_by.is_empty() {
+        l.push(format!("  approved   {} by {}", p.approved_at, p.approved_by));
+    }
+    l.push(format!("  uuid       {}", p.id));
+    l.push(format!("  mags       {}", mags.len()));
+    l.extend(mags.iter().map(|m| format!("    {m}")));
+    l.push("  log (latest)".into());
+    if log.is_empty() {
+        l.push("    (nothing logged)".into());
+    }
+    l.extend(log.iter().map(|g| format!("    {}  {:<4}  {}", g.at, g.level, util::esc(&g.message))));
+    l
+}
+
 pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let all = cli.flag(&["--all"]);
     let wait = match cli.take("--wait") {
@@ -121,11 +169,14 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
             }
             return Ok(());
         }
+        Some("show") => return project_show(&db()?, cli),
         Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| !a.is_encoder()) => {
             projects::Request::new(a.parse()?)?
         }
         Some(other) => {
-            bail!("unknown projects action {other:?} (create, merge, approve, rename, requirements, close, reopen)")
+            bail!(
+                "unknown projects action {other:?} (show, create, merge, approve, rename, requirements, close, reopen)"
+            )
         }
     };
     let pos = cli.positional.clone();
@@ -277,5 +328,46 @@ mod tests {
         assert_eq!(lines.len(), 3, "frame rate, resolution, GOP");
         assert!(lines[0].ends_with("25 fps"));
         assert!(lines[1].ends_with("any") && lines[2].ends_with("any"));
+    }
+
+    #[test]
+    fn a_projects_details_are_its_kind_requirements_mags_and_latest_log() {
+        let p = projects::store::Project {
+            id: "cce28b9f-0000-4000-8000-000000000001".into(),
+            name: "Dusk".into(),
+            kind: projects::store::Kind::Temp,
+            open: true,
+            requirements: cardinfo::Requirements { fps: Some(25), ..Default::default() },
+            notes: "Night unit".into(),
+            created_at: "2026-12-01T10:00:00Z".into(),
+            approved_at: String::new(),
+            approved_by: String::new(),
+            mags: 1,
+        };
+        let log = [projects::store::LogLine {
+            at: "2026-12-01T11:00:00Z".into(),
+            level: "WARN".into(),
+            message: "requirement check of 20261201_a: 50 fps (required 25)".into(),
+        }];
+        assert_eq!(
+            project_lines(&p, &["20261201_a".into()], &log),
+            [
+                "Dusk (T)",
+                "  kind       temp (T) · open · not encoded until merged or approved",
+                "  requires   25 fps",
+                "  notes      Night unit",
+                "  created    2026-12-01T10:00:00Z",
+                "  uuid       cce28b9f-0000-4000-8000-000000000001",
+                "  mags       1",
+                "    20261201_a",
+                "  log (latest)",
+                "    2026-12-01T11:00:00Z  WARN  requirement check of 20261201_a: 50 fps (required 25)",
+            ]
+        );
+        let closed =
+            projects::store::Project { kind: projects::store::Kind::Real, open: false, notes: String::new(), ..p };
+        let l = project_lines(&closed, &[], &[]);
+        assert_eq!(l[1], "  kind       real · closed");
+        assert_eq!(l[l.len() - 3..], ["  mags       0", "  log (latest)", "    (nothing logged)"]);
     }
 }

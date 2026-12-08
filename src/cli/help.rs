@@ -297,6 +297,8 @@ magvault projects — projects and requirements; the Project manager on the comm
 SERVER (read-only database; every change is a request that serve applies and logs with
 the account that sent it; the answer is printed, or the reason it was refused):
   magvault projects [--all]                 open projects (--all: closed too), (T) = temp
+  magvault projects show <project>          kind and state, requirements, notes, dates, its
+                                            mags and its latest log lines
   magvault projects create <name> --require-fps <n> [--require-resolution <r>]
                         [--require-gop <g>] [--notes <text>]      a real project
   magvault projects merge <temp> --into <real>   the temp's mags move to the real project
