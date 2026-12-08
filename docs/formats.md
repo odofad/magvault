@@ -63,6 +63,31 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
 
+## Wave 6 step 1: readers accept the version line
+
+Every reader below reads a file with or without its version line
+(`textfile::versioned`). A first line naming another format or version is not read as data
+(the reader's own "unreadable" case, given per row). No writer adds the lines yet: step 2
+does, after this step runs on both elever and rafiki.
+
+| File | Version line | Reader | Another version | Round-trip test |
+|---|---|---|---|---|
+| `.results/projects.txt`, `projects.cache` | `magvault-projects/1` | `client::parse_projects` (client), gate Job card name lookup | empty list | `serve::exports_read_back_…`, `caches::client_caches_roundtrip_…` |
+| `.results/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `client::parse_requirements` | empty list | same two |
+| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/1` | `client::parse_cameras` | empty list | same two |
+| `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/1` | `pullback::parse` | empty list | `serve::exports_read_back_…`, `pullback::parse_lines` |
+| `.results/producers.txt` | `magvault-producers/1` | `projects::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
+| `.results/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
+| `<id>.result`, `jobcard-<id>.result` | `magvault-outcome/1` | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip` |
+| `role.cache` | `magvault-role/1` | `caches::parse_role` | role unknown | `caches::client_caches_roundtrip_…` |
+| `*.cam` | `magvault-camera/1` | `profiles::parse_camera` | invalid profile | `profiles::shipped_profiles_read_…` |
+| `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
+| `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger | `staging::dumps_ledger_roundtrip_…` |
+| `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps | `temps::file_roundtrip` |
+| `.req` (requests) | `seq: <n>` line (D2); the version line is already there | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
+
+Not in this step: `<staging>/.magvault/synced` and `issues.pending` (both **Q2** above).
+
 ## Summary
 
 - **With a version line (6):** `path.conf` (server, client), `magvault.conf`, magcard,
