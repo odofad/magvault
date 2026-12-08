@@ -293,9 +293,9 @@ fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()>
     Ok(())
 }
 
-/// The version line (rulebook §17) of a commit result, `<results>/<client>/<folder>.result`
-/// (one line: a [`CommitAnswer`] or `error: <reason>`). Accepted, not written yet (Wave 6,
-/// step 1).
+/// The version line (rulebook §17) of a commit result, `<results>/<client>/<folder>.result`:
+/// the line, then the answer (a [`CommitAnswer`] or `error: <reason>`). A result without
+/// the line (written before Wave 6) is read too.
 pub const COMMIT_RESULT_FORMAT: &str = "magvault-commit-result/1";
 
 /// The answer line of a commit result; a result in another format version is an error line.
@@ -353,7 +353,8 @@ mod tests {
 
     #[test]
     fn commit_result_read_with_or_without_a_version_line() {
-        // What serve writes: the answer and a newline.
+        // What serve writes (the version line, then the answer), and the answer alone (before
+        // Wave 6).
         for line in ["verifying", "committed", "error: manifest does not match"] {
             let now = format!("{line}\n");
             assert_eq!(commit_result(&now), line);

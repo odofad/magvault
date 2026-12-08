@@ -172,7 +172,7 @@ pub struct Outcome {
 
 pub(super) fn render_outcome(o: &Outcome) -> String {
     format!(
-        "status: {}\nproject: {}\nmessage: {}\n",
+        "format: {OUTCOME_FORMAT}\nstatus: {}\nproject: {}\nmessage: {}\n",
         if o.ok { "ok" } else { "refused" },
         o.project,
         o.message.replace('\n', " ")
@@ -180,7 +180,7 @@ pub(super) fn render_outcome(o: &Outcome) -> String {
 }
 
 /// The version line (rulebook §17) of serve's answers, `<id>.result` (Project manager) and
-/// `jobcard-<id>.result`. Accepted, not written yet (Wave 6, step 1).
+/// `jobcard-<id>.result`, their first line. Answers without it (before Wave 6) are read too.
 pub const OUTCOME_FORMAT: &str = "magvault-outcome/1";
 
 /// serve's answer; one in another format version is a refusal that says so.
@@ -325,10 +325,13 @@ mod tests {
         let o = Outcome { ok: false, message: "x\ny".into(), project: "p".into() };
         let back = parse_outcome(&render_outcome(&o));
         assert_eq!((back.ok, back.message.as_str(), back.project.as_str()), (false, "x y", "p"));
-        // With the version line Wave 6 step 2 adds.
+        // As written (the version line first), and without the line (before Wave 6).
         for o in [o, Outcome { ok: true, message: "requirements changed".into(), project: "Night".into() }] {
-            let now = parse_outcome(&render_outcome(&o));
-            let with = parse_outcome(&format!("format: {OUTCOME_FORMAT}\n{}", render_outcome(&o)));
+            let text = render_outcome(&o);
+            let line = format!("format: {OUTCOME_FORMAT}\n");
+            assert!(text.starts_with(&line));
+            let now = parse_outcome(&text[line.len()..]);
+            let with = parse_outcome(&text);
             assert_eq!((with.ok, with.message, with.project), (now.ok, now.message, now.project));
         }
         let newer = parse_outcome(&format!(

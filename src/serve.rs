@@ -336,6 +336,7 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     // The client reads the result to know where its commit stands: a failed write is logged
     // (it would wait until its timeout without a word).
     let answer = |text: String| {
+        let text = format!("{}{text}", version_line(crate::gate::COMMIT_RESULT_FORMAT));
         if let Err(e) = mkdir_mode(&rdir, 0o2750).and_then(|()| write_readable(&result_path, &text)) {
             log.error("serve", &format!("cannot write the result of {folder} for client {client}: {}", e.msg()), &[]);
         }

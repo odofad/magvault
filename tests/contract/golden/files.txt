@@ -890,74 +890,92 @@ telemetry_live: /dev/shm/magvault-telemetry.json
 telemetry_disk: <W>/srv/state/telemetry-latest.json
 
 === <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (18 file(s))
+format: magvault-outcome/1
 status: ok
 project: 
 message: custom job <ID8> for 20250520_<UUID> cancelled
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: 
 message: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: 
 message: custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: 
 message: custom job <ID8> for 20250520_<UUID>: priority 3
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: 
 message: encoder queue paused (a running job finishes; no new job starts)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Spare renamed to Spare2
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Spare2 closed (hidden from ingest)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Spare2 now requires 30 fps · long-GOP
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Spare2 reopened
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: real project Field created (requires 25 fps · HD)
 --- next copy
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: real project Spare created (requires 50 fps)
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: 
 message: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: 
 message: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: 
 message: no valid encoder profile "ghost"
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: 
 message: nope.MP4 is not a clip of mag 20250520_<UUID>
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: 
 message: priority 12 must be between -9 and 9 (0 is normal)
 --- next copy
+format: magvault-outcome/1
 status: refused
 project: <UUID>
 message: Field is already a real project
@@ -986,15 +1004,19 @@ sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
 sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
 
 === <W>/srv/mags/.incoming/.results/dit-a/20250521_<UUID>.result  (1 file(s))
+format: magvault-commit-result/1
 committed
 
 === <W>/srv/mags/.incoming/.results/dit-a/20250522_<UUID>.result  (1 file(s))
+format: magvault-commit-result/1
 committed
 
 === <W>/srv/mags/.incoming/.results/dit-a/20250523_<UUID>.result  (1 file(s))
+format: magvault-commit-result/1
 committed
 
 === <W>/srv/mags/.incoming/.results/dit-a/jobcard-<UUID>.result  (1 file(s))
+format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Field now requires 25 fps · HD · long-GOP
