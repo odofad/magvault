@@ -22,8 +22,8 @@ behaviour.
 | `i` / Enter | open Ingest | `magvault ingest` | same (see Ingest) |
 | `j` | open Job card | `magvault jobcard` | same |
 | `y` | sync pending mags | `magvault sync` | same |
-| `r` | refresh (cards, sets, server state) | `magvault cards`, `magvault usb status`, `magvault staging` | partial: no single view of the server's state (see gap G1) |
-| — | dashboard view: server reachable, committer up or down, this key's role, pending count | — | **gap G1** |
+| `r` | refresh (cards, sets, server state) | `magvault status`, `magvault cards`, `magvault usb status`, `magvault staging` | same (G1 closed) |
+| — | dashboard view: server reachable, committer up or down, this key's role, pending count | `magvault status` | same (G1 closed in wave 5) |
 | `d` | technical details on / off | — | n/a (display) |
 | `g` `l` `h` `s` | Logging, Library, Server dashboard, Settings | — | n/a (later phases, stub screens) |
 | F1, `q` | help, quit | `--help` | n/a |
@@ -34,7 +34,7 @@ behaviour.
 |---|---|---|---|
 | 1 Detected, Enter | pick a detected card (probe) | `magvault ingest [<card>]`, `--scan-root` | same |
 | 1 Detected, manual path | ingest a folder that is not detected | `magvault ingest <path>` | same |
-| 2 Card | card summary: clips, fps, resolution, GOP, dump state | `magvault cards` (layout, camera, size, dump state); `ingest` prints the full summary before it asks | **partial (gap G2):** no summary without starting an ingest |
+| 2 Card | card summary: clips, fps, resolution, GOP, dump state | `magvault cards --details` | same (G2 closed in wave 5) |
 | 3 Project, Enter | choose a project | `--project`, `--project-id` | same |
 | `n` | new temp project | `magvault projects new` | same |
 | `e` (3 Project) | edit a local temp | `magvault projects edit` | same |
@@ -70,7 +70,7 @@ behaviour.
 | `m` | open the Project manager | `magvault projects` | same (see below) |
 | `t` | open the Encoder (admin) | `magvault encoder` | same (see below) |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
-| — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line, recent log lines | `projects --all`, `encoder status`; serve's state is not shown by any command | **gap G3** |
+| — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
 
 ### Project manager screen
@@ -78,7 +78,7 @@ behaviour.
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | open (and closed) projects, (T) for temps | `magvault projects [--all]` | same |
-| — | details pane: requirements, notes, mags, project log | `magvault projects`, `magvault project-log <project>` | partial: no per-project detail view (mags of a project, notes) (**gap G4**) |
+| — | details pane: requirements, notes, mags, project log | `magvault projects show <project>` (full log: `project-log`) | same (G4 closed in wave 5) |
 | `n` | create a real project | `magvault projects create` | same |
 | `e` | rename and/or change requirements | `projects rename`, `projects requirements` | same (the form sends one or both requests) |
 | `a` | approve a temp (optionally renamed) | `projects approve [--name]` | same |
@@ -90,25 +90,24 @@ behaviour.
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | queue: active with progress, waiting, failed with reason, latest done; backend; default profiles | `magvault encoder status` | same |
-| — | selected job details: output folder, runs, UUID, not-a-proxy note | `encoder status` (one line per job) | **gap G5:** no per-job detail |
+| — | selected job details: output folder, runs, UUID, not-a-proxy note | `magvault encoder show <job>` | same (G5 closed in wave 5) |
 | `p` | pause / resume | `encoder pause`, `encoder resume` | same |
 | `r` | retry | `encoder retry <job>` | same |
 | `c` | cancel (confirm) | `encoder cancel <job>` | same |
 | `u` | re-queue (confirm) | `encoder requeue <job>` | same |
 | `+` / `-` | priority | `encoder priority <job> <n>` | same |
-| `n` | new ad-hoc job: mag → whole or files → profile | `encoder new <mag> --profile <id> [--file <rel>]…` | partial: the CLI cannot list a mag's clips to choose from (**gap G6**) |
+| `n` | new ad-hoc job: mag → whole or files → profile | `encoder clips <mag>`, then `encoder new <mag> --profile <id> [--file <rel>]…` | same (G6 closed in wave 5) |
 | `e` | Profile Editor | — | n/a (Phase 5) |
 
-## Gaps (new CLI commands for wave 5)
+## Gaps (closed in wave 5)
 
-| Gap | TUI | Proposed command (name to settle in wave 5) |
+| Gap | TUI | Command |
 |---|---|---|
-| G1 | client dashboard's server state | `magvault status` on a client: gate reachable, serve alive / committer down, this key's role, pending mags |
-| G2 | Ingest card summary without ingesting | `magvault cards --details` (fps, resolution, GOP, clips, dump state per card) |
-| G3 | server dashboard | `magvault status` on the server: serve alive, project and job counts, encoder line |
-| G4 | Project manager details pane | `magvault projects show <project>` (requirements, notes, mags, state) |
+| G1 | client dashboard's server state | `magvault status` on a client: the server (ready, committer down, offline), this key's role, pending mags |
+| G2 | Ingest card summary without ingesting | `magvault cards --details`: shoot date, clips, total size, fps, resolution, GOP, mixed cameras, ffprobe missing |
+| G3 | server dashboard | `magvault status` on the server: serve, project counts and temp mags, the encoder queue |
+| G4 | Project manager details pane | `magvault projects show <project>`: kind and state, requirements, notes, dates, mags, latest log |
 | G5 | Encoder job details | `magvault encoder show <job>` |
-| G6 | the ad-hoc job's clip list | `magvault encoder clips <mag>` (or `projects show` listing mags and clips) |
+| G6 | the ad-hoc job's clip list | `magvault encoder clips <mag>` |
 
-G1 and G3 may be one `status` command that adapts to the config's mode. These are the only
-actions without a CLI path. Every write action already has one.
+Every TUI action now has a CLI path.
