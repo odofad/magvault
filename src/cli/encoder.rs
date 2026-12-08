@@ -58,10 +58,13 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             }
             return Ok(());
         }
+        "show" => return job_show(&db()?, cli),
         "pause" | "resume" => projects::Request::new(format!("encoder-{sub}").parse()?)?,
         "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(format!("job-{sub}").parse()?)?,
         other => {
-            bail!("unknown encoder action {other:?} (status, pause, resume, retry, cancel, requeue, priority, new)")
+            bail!(
+                "unknown encoder action {other:?} (status, show, pause, resume, retry, cancel, requeue, priority, new)"
+            )
         }
     };
     let arg = |i: usize, what: &str| -> Result<String> {
@@ -96,4 +99,122 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
     println!("{}", util::esc(&o.message));
     Ok(())
+}
+
+/// The one argument of `encoder show`.
+fn one_arg(cli: &mut Cli, what: &str) -> Result<String> {
+    let sub = cli.positional.first().cloned().unwrap_or_default();
+    let key = cli.positional.get(1).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))?;
+    if cli.positional.len() > 2 {
+        bail!("encoder {sub}: too many arguments");
+    }
+    cli.reject_unknown(&[])?;
+    Ok(key)
+}
+
+/// `magvault encoder show <job>`: the Encoder screen's job details (rulebook §20, parity gap
+/// G5).
+fn job_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
+    let key = one_arg(cli, "a job")?;
+    let id = encoder::queue::find_job(db, &key)?;
+    let j =
+        encoder::queue::job(db, &id)?.ok_or_else(|| Error::new(format!("no encoder job {key} (its mag is gone)")))?;
+    for line in job_lines(&j) {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+fn job_lines(j: &encoder::queue::Job) -> Vec<String> {
+    use encoder::queue::{JobStatus, JobType};
+    let status = match j.status {
+        JobStatus::Running => {
+            format!("running · {}%{}", j.progress, if j.cancel_requested { " · cancelling" } else { "" })
+        }
+        st => st.to_string(),
+    };
+    let mut l = vec![
+        format!("{} job {}", j.kind, encoder::short(&j.id)),
+        format!("  mag       {}", j.folder),
+        format!("  project   {}", util::esc(&j.project)),
+        format!("  profile   {}", j.profile),
+        format!("  clips     {} of {}", j.clips_done, j.clips_total),
+        format!("  status    {status}"),
+        format!("  priority  {:+}", j.priority),
+        format!("  output    {}/", j.output_root),
+    ];
+    if j.attempts > 1 {
+        l.push(format!("  runs      {}", j.attempts));
+    }
+    if !j.error.is_empty() {
+        l.push(format!("  error     {}", util::esc(&j.error)));
+    }
+    for (what, at) in [("created ", &j.created_at), ("started ", &j.started_at), ("finished", &j.finished_at)] {
+        if !at.is_empty() {
+            l.push(format!("  {what}  {at}"));
+        }
+    }
+    l.push(format!("  uuid      {}", j.id));
+    if j.kind == JobType::Custom {
+        l.push("  not a Magvault proxy; not logged as an asset".into());
+    }
+    l
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use encoder::queue::{Job, JobStatus, JobType};
+
+    #[test]
+    fn a_jobs_details_name_its_mag_profile_clips_state_and_output() {
+        let j = Job {
+            id: "4bfb9afb-0000-4000-8000-000000000001".into(),
+            kind: JobType::Custom,
+            status: JobStatus::Running,
+            folder: "20261201_a".into(),
+            project: "Night".into(),
+            profile: "hevc-hq".into(),
+            priority: 2,
+            clips_total: 3,
+            clips_done: 1,
+            progress: 40,
+            attempts: 2,
+            cancel_requested: true,
+            error: String::new(),
+            created_at: "2026-12-01T10:00:00Z".into(),
+            started_at: "2026-12-01T10:05:00Z".into(),
+            finished_at: String::new(),
+            output_root: "/srv/magvault/custom_encode/20261201_a/hevc-hq".into(),
+        };
+        assert_eq!(
+            job_lines(&j),
+            [
+                "custom job 4bfb9afb",
+                "  mag       20261201_a",
+                "  project   Night",
+                "  profile   hevc-hq",
+                "  clips     1 of 3",
+                "  status    running · 40% · cancelling",
+                "  priority  +2",
+                "  output    /srv/magvault/custom_encode/20261201_a/hevc-hq/",
+                "  runs      2",
+                "  created   2026-12-01T10:00:00Z",
+                "  started   2026-12-01T10:05:00Z",
+                "  uuid      4bfb9afb-0000-4000-8000-000000000001",
+                "  not a Magvault proxy; not logged as an asset",
+            ]
+        );
+        let failed = Job {
+            kind: JobType::P320,
+            status: JobStatus::Failed,
+            error: "ffmpeg exit 1: bad".into(),
+            attempts: 1,
+            ..j
+        };
+        let l = job_lines(&failed);
+        assert_eq!(l[5], "  status    failed");
+        assert!(l.contains(&"  error     ffmpeg exit 1: bad".to_string()) && !l.iter().any(|x| x.contains("runs")));
+        assert!(!l.iter().any(|x| x.contains("not a Magvault proxy")), "a 320p job is the proxy");
+    }
 }

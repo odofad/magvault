@@ -88,6 +88,8 @@ USAGE
   magvault encoder [status]               what the running serve uses (GPU / CPU and why),
                                           paused or running,
                                           running / waiting / failed / latest done jobs
+  magvault encoder show <job>             one job: mag, project, profile, clips, state,
+                                          priority, output folder, runs, error, times, UUID
   magvault encoder pause | resume         a running job finishes; no new job starts
   magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
   magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
@@ -1205,6 +1207,30 @@ $ ms encoder priority <ID8> 3
 custom job <ID8> for 20250520_<UUID>: priority 3
 --- stderr
 --- exit 0
+
+### encoder show
+$ ms encoder show <ID8>
+--- stdout
+custom job <ID8>
+  mag       20250520_<UUID>
+  project   Field
+  profile   default-320p
+  clips     0 of 1
+  status    queued
+  priority  +3
+  output    custom_encode/20250520_<UUID>/default-320p/
+  created   <TIME>
+  uuid      <UUID>
+  not a Magvault proxy; not logged as an asset
+--- stderr
+--- exit 0
+
+### encoder show: unknown job
+$ ms encoder show <ID8>
+--- stdout
+--- stderr
+error: no encoder job <ID8>
+--- exit 1
 
 ### encoder priority: out of range
 $ ms encoder priority <ID8> 12

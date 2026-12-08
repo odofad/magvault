@@ -144,6 +144,14 @@ pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
         .collect())
 }
 
+/// One job by its UUID, as [`jobs`] lists it (`None`: no such job, or its mag is gone).
+///
+/// # Errors
+/// A database error.
+pub fn job(db: &Db, id: &str) -> Result<Option<Job>> {
+    Ok(jobs(db, usize::MAX)?.into_iter().find(|j| j.id == id))
+}
+
 struct Id {
     id: String,
 }

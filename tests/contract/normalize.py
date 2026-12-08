@@ -23,7 +23,7 @@ RULES = [
     # Short job IDs (the first 8 characters of a job's UUID), where Magvault prints them.
     (re.compile(r"\b(job|jobs?:?) [0-9a-f]{8}\b"), r"\1 <ID8>"),
     (re.compile(r"(?m)^[0-9a-f]{8}(?=  +(320p|hq|custom)\b)"), "<ID8>"),
-    (re.compile(r"\b(retry|cancel|requeue|priority) [0-9a-f]{8}\b"), r"\1 <ID8>"),
+    (re.compile(r"\b(retry|cancel|requeue|priority|show) [0-9a-f]{8}\b"), r"\1 <ID8>"),
     # Memory addresses in third-party messages.
     (re.compile(r"\b0x[0-9a-f]+\b"), "<ADDR>"),
     # Times.

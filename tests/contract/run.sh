@@ -222,6 +222,8 @@ run "encoder new" ms encoder new "$F1" --profile default-320p --file PRIVATE/M4R
 J=$(ms encoder status | awk '$2 == "custom" {print $1; exit}')
 [ -n "$J" ] || die "ad-hoc job not listed"
 run "encoder priority" ms encoder priority "$J" 3
+run "encoder show" ms encoder show "$J"
+run "encoder show: unknown job" ms encoder show ffffffff
 run "encoder priority: out of range" ms encoder priority "$J" 12
 run "encoder cancel" ms encoder cancel "$J"
 run "encoder retry: unknown job" ms encoder retry ffffffff
