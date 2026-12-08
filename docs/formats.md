@@ -28,6 +28,8 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/1` | `magcard::roundtrip` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
+| `<bins>/<export>/exportcard.txt` | `serve` (Library requests) | `library`, the server TUI, people | no (server only, this pass) | `format: magvault-exportcard/1` | `card::the_card_reads_back_…` | no |
+| `<bins>/<export>/exportcard.txt.backup` | `serve` | people | no | (copy of the export card before the last change) | `card::a_write_keeps_…` | no |
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
@@ -100,6 +102,10 @@ together in step 2.
 `log-revert` carry `mag:`. The version line stays `magvault-request/1`: an older serve
 refuses the new actions as unknown.
 
+**Library requests.** `export-create` carries `export:` (the new export's UUID), `name:`
+(its folder in the bins) and `project:`; `export-add` carries `export:` and `clip:`;
+`export-start` carries `export:`.
+
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
@@ -110,11 +116,11 @@ for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 26:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 27:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
-  `dumps.txt`, `synced`, `issues.pending` and the spools' `seq` counters. ASC MHL carries
+  `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card. ASC MHL carries
   the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets

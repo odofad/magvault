@@ -98,6 +98,17 @@ Every change is a request to serve, as in the Project manager.
 | `c` | mark the mag complete / open again (`log-complete`, `log-reopen`) | — | **gap G7** |
 | `v` | revert to the mag card backup (`log-revert`) | — | **gap G7** |
 
+### Library screen
+
+The server TUI only in this pass (PLAN.md "Library module"; the client view comes next).
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | projects (open and closed), a project's mags with warm / cold, a mag's clips | `magvault projects --all`, `projects show <project>`, `encoder clips <mag>` | partial (no warm / cold per mag) |
+| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add`) | — | **gap G8** |
+| `e` | start the export: cold-pull requests for its cold mags (`export-start`) | — | **gap G8** |
+| — | the export list (the card) and its cold pulls | read `bins/<name>/exportcard.txt` | **gap G8** |
+
 ### Encoder screen (admin)
 
 | Key | Action | CLI | Status |
@@ -128,5 +139,6 @@ Every change is a request to serve, as in the Project manager.
 | Gap | TUI | Command |
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
+| G8 | the Library screen (first pass, server) | none yet: a `magvault export` command (create, add, start, show) through the same requests |
 
 Every other TUI action has a CLI path.

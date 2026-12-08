@@ -76,8 +76,14 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Phase 3 in progress: Logging, first pass (server TUI).** Deployed and short-checked on hardware (`c65eaad`, report `docs/tests/logging-c65eaad-short-check-20261208.md`).
 - `g` opens Logging: pick mag + clip, edit locked fields (description, tags, rating, slow motion, technical note, shot type, camera operator, director/producer).
 - Autosave on field leave (request to serve); magcard rewritten on leaving clip/mag/screen (single backup); `v` revert + undo; `c` mark complete.
-- Two visual issues remain: Mags list does not scroll (only first ~11 rows visible), header says `producer (read-only)` even though edits work.
+- The two visual issues from the check are fixed (`ae09308` Mags list scrolls, `dd9a60d` header says `producer`).
 - Not yet: client view, playback, CLI command (gap G7).
+
+**Phase 3: Library, first pass (server TUI).**
+- `l` opens Library: Projects (open and closed) → Mags (warm / cold) → Clips → the export list (the export card) under a player placeholder; a status strip counts warm / cold / pulling.
+- `a` adds a clip: the first asks for the export's name, then serve creates `bins/<name>/exportcard.txt`; every add rewrites the card, keeping one `.backup`. One project per export.
+- `e` starts the export: serve asks the Zmag manager to pull each cold mag (a cold-pull request) and notes the start on the card.
+- Not yet: the media copy into the bin, the client view (proxy cache, pull proxies, export from a client), playback, editing an existing export, CLI command (gap G8).
 
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
@@ -88,7 +94,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 3 Logging first pass is on the server and short-checked; two visual fixes pending.
+- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server first pass is in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.
 
