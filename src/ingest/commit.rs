@@ -9,7 +9,6 @@ use super::*;
 /// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
 /// committed only after the rename succeeded, and the rename is undone if the commit fails.
 #[allow(clippy::too_many_arguments)]
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn commit_db(
     db: &Db,
     rec: &MagRecord,
@@ -20,92 +19,18 @@ pub fn commit_db(
     staging: &Path,
     final_dir: &Path,
 ) -> Result<bool> {
-    let total: u64 = entries.iter().map(|e| e.size).sum();
     // The folder is published (renamed into mags/) as the transaction's last step; if the
     // COMMIT then fails, Db::transaction rolls back and the folder is taken back out.
     let published = std::cell::Cell::new(false);
     let res = db.transaction(|db| -> Result<bool> {
         let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
-        if let ProjectChoice::New { id, name, req, notes } = project {
-            use crate::projects::store;
-            let p = store::NewProject {
-                id,
-                name,
-                kind: Kind::Temp,
-                notes,
-                requirements: req,
-                seq,
-                now: now_iso,
-                approved_by: None,
-            };
-            store::create(db, &p)?;
-            let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
-            store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)?;
+        if let ProjectChoice::New { .. } = project {
+            insert_temp_project(db, rec, project, seq)?;
         }
-        use crate::mag::store as mags;
-        mags::insert(
-            db,
-            &mags::NewMag {
-                id: &rec.mag_uuid,
-                project_id: &rec.project_uuid,
-                folder: &rec.folder,
-                shoot_date: &rec.shoot_date,
-                camera_profile_id: rec.camera_profile_id.as_deref(),
-                file_format: &rec.file_format,
-                gamma: &rec.gamma,
-                gamut: &rec.gamut,
-                size_bytes: total,
-                file_count: entries.len() as i64,
-                source_label: &rec.source_label,
-                ingested_by: &rec.ingested_by,
-                now: now_iso,
-                notes: &rec.notes,
-                seq,
-            },
-        )?;
+        insert_mag(db, rec, entries, seq)?;
         let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
-        let mut clip_ids = Vec::with_capacity(clips.len());
-        for c in clips {
-            let f = &entries[c.file];
-            let id = util::uuid_v4()?;
-            let name = crate::probe::file_name(&f.rel);
-            mags::insert_clip(
-                db,
-                &mags::NewClip {
-                    id: &id,
-                    mag_id: &rec.mag_uuid,
-                    relative_path: &f.rel,
-                    original_filename: &name,
-                    size: f.size,
-                    checksum: &f.sha256,
-                    duration_ms: c.info.duration_ms,
-                    fps: c.info.fps.as_deref(),
-                    width: c.info.width,
-                    height: c.info.height,
-                    audio_streams: c.info.audio_streams,
-                    audio_channels: c.info.audio_channels.as_deref(),
-                    proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
-                    now: now_iso,
-                    seq,
-                },
-            )?;
-            clip_ids.push(id);
-        }
-        for f in entries {
-            mags::insert_file(
-                db,
-                &mags::NewFile {
-                    mag_id: &rec.mag_uuid,
-                    rel: &f.rel,
-                    size: f.size,
-                    mtime: &time::iso_utc(f.mtime),
-                    sha256: &f.sha256,
-                    role: f.role,
-                    clip_id: f.clip.map(|i| clip_ids[i].as_str()),
-                },
-            )?;
-        }
+        let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy, seq)?;
         if queue_proxy {
             crate::encoder::queue::create_proxy_job(
                 db,
@@ -146,6 +71,107 @@ pub fn commit_db(
             Err(e)
         }
     }
+}
+
+/// A new temp project, created with its first mag (and the line in its log).
+fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice, seq: i64) -> Result<()> {
+    let ProjectChoice::New { id, name, req, notes } = project else { return Ok(()) };
+    use crate::projects::store;
+    let now_iso = rec.ingested_at.as_str();
+    let p = store::NewProject {
+        id,
+        name,
+        kind: Kind::Temp,
+        notes,
+        requirements: req,
+        seq,
+        now: now_iso,
+        approved_by: None,
+    };
+    store::create(db, &p)?;
+    let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
+    store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)
+}
+
+/// The mag's row.
+fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry], seq: i64) -> Result<()> {
+    use crate::mag::store as mags;
+    mags::insert(
+        db,
+        &mags::NewMag {
+            id: &rec.mag_uuid,
+            project_id: &rec.project_uuid,
+            folder: &rec.folder,
+            shoot_date: &rec.shoot_date,
+            camera_profile_id: rec.camera_profile_id.as_deref(),
+            file_format: &rec.file_format,
+            gamma: &rec.gamma,
+            gamut: &rec.gamut,
+            size_bytes: entries.iter().map(|e| e.size).sum(),
+            file_count: entries.len() as i64,
+            source_label: &rec.source_label,
+            ingested_by: &rec.ingested_by,
+            now: rec.ingested_at.as_str(),
+            notes: &rec.notes,
+            seq,
+        },
+    )
+}
+
+/// The clips (a proxy pending when the 320p job is queued) and every file with its clip.
+/// The clips' new ids, in order.
+fn insert_clips_and_files(
+    db: &Db,
+    rec: &MagRecord,
+    entries: &[FileEntry],
+    clips: &[Clip],
+    queue_proxy: bool,
+    seq: i64,
+) -> Result<Vec<String>> {
+    use crate::mag::store as mags;
+    let now_iso = rec.ingested_at.as_str();
+    let mut clip_ids = Vec::with_capacity(clips.len());
+    for c in clips {
+        let f = &entries[c.file];
+        let id = util::uuid_v4()?;
+        let name = crate::probe::file_name(&f.rel);
+        mags::insert_clip(
+            db,
+            &mags::NewClip {
+                id: &id,
+                mag_id: &rec.mag_uuid,
+                relative_path: &f.rel,
+                original_filename: &name,
+                size: f.size,
+                checksum: &f.sha256,
+                duration_ms: c.info.duration_ms,
+                fps: c.info.fps.as_deref(),
+                width: c.info.width,
+                height: c.info.height,
+                audio_streams: c.info.audio_streams,
+                audio_channels: c.info.audio_channels.as_deref(),
+                proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
+                now: now_iso,
+                seq,
+            },
+        )?;
+        clip_ids.push(id);
+    }
+    for f in entries {
+        mags::insert_file(
+            db,
+            &mags::NewFile {
+                mag_id: &rec.mag_uuid,
+                rel: &f.rel,
+                size: f.size,
+                mtime: &time::iso_utc(f.mtime),
+                sha256: &f.sha256,
+                role: f.role,
+                clip_id: f.clip.map(|i| clip_ids[i].as_str()),
+            },
+        )?;
+    }
+    Ok(clip_ids)
 }
 
 pub(super) fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
