@@ -69,7 +69,6 @@ pub fn paused(db: &Db) -> bool {
 // ---- admin requests (applied by serve) --------------------------------------------------------
 
 /// Apply one encoder request inside serve's transaction. Returns the message.
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
     use crate::projects::RequestAction as A;
     match r.action {
@@ -96,22 +95,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             queue::retry(db, &r.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} queued again (clips already done are kept)", short(&r.job)))
         }
-        A::JobCancel => {
-            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
-            match st {
-                JobStatus::Queued => {
-                    queue::mark_cancelled(db, &r.job, now)?;
-                    Ok(format!("{kind} job {} for {folder} cancelled", short(&r.job)))
-                }
-                JobStatus::Running => {
-                    queue::request_cancel(db, &r.job)?;
-                    Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&r.job)))
-                }
-                _ => {
-                    Err(Error::new(format!("job {} is {st}; only a queued or running job is cancelled", short(&r.job))))
-                }
-            }
-        }
+        A::JobCancel => job_cancel(db, r, now),
         A::JobRequeue => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
             if matches!(st, JobStatus::Running | JobStatus::Queued) {
@@ -132,66 +116,84 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
             queue::set_priority(db, &r.job, p)?;
             Ok(format!("{kind} job {} for {folder}: priority {p}", short(&r.job)))
         }
-        A::JobNew => {
-            let mag = crate::mag::store::by_id_or_folder(db, &r.mag)?
-                .ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
-            let (mag_id, folder) = (mag.id, mag.folder);
-            if mag.status != crate::mag::store::MagStatus::Online {
-                crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag.status);
-            }
-            // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
-            let project = crate::projects::store::by_id(db, &mag.project_id)?;
-            if project.as_ref().map(|p| p.kind) != Some(crate::projects::store::Kind::Real) {
-                let name = project.map(|p| p.name).unwrap_or_default();
-                crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
-            }
-            let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-            let p = profiles
-                .iter()
-                .find(|e| e.id == r.profile)
-                .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", r.profile)))?;
-            let clips: Vec<(String, String)> =
-                crate::mag::store::clips_of(db, &mag_id)?.into_iter().map(|c| (c.id, c.relative_path)).collect();
-            let chosen: Vec<String> = if r.files.is_empty() {
-                clips.iter().map(|c| c.0.clone()).collect()
-            } else {
-                r.files
-                    .iter()
-                    .map(|f| {
-                        clips
-                            .iter()
-                            .find(|c| &c.1 == f)
-                            .map(|c| c.0.clone())
-                            .ok_or_else(|| Error::new(format!("{f} is not a clip of mag {folder}")))
-                    })
-                    .collect::<Result<_>>()?
-            };
-            if chosen.is_empty() {
-                crate::bail!("mag {folder} has no clips to encode");
-            }
-            let id = queue::create(
-                db,
-                &queue::NewJob {
-                    kind: JobType::Custom,
-                    mag_id: &mag_id,
-                    profile: &p.id,
-                    priority: r.priority.unwrap_or(0),
-                    output_root: format!("custom_encode/{folder}/{}", p.id),
-                    requested_by: by,
-                    now,
-                    clip_ids: &chosen,
-                },
-            )?;
-            Ok(format!(
-                "custom job {} for {folder} queued: {} clip(s), profile {}, to custom_encode/{folder}/{}/ (not a proxy)",
-                short(&id),
-                chosen.len(),
-                p.id,
-                p.id
-            ))
-        }
+        A::JobNew => job_new(cfg, db, r, by, now),
         a => Err(Error::new(format!("unknown encoder action {:?}", a.as_str()))),
     }
+}
+
+/// Cancel a job: a waiting one at once, the running one at its next clip.
+fn job_cancel(db: &Db, r: &crate::projects::Request, now: &str) -> Result<String> {
+    let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+    match st {
+        JobStatus::Queued => {
+            queue::mark_cancelled(db, &r.job, now)?;
+            Ok(format!("{kind} job {} for {folder} cancelled", short(&r.job)))
+        }
+        JobStatus::Running => {
+            queue::request_cancel(db, &r.job)?;
+            Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&r.job)))
+        }
+        _ => Err(Error::new(format!("job {} is {st}; only a queued or running job is cancelled", short(&r.job)))),
+    }
+}
+
+/// A new ad-hoc job: the whole mag or some of its clips, to `custom_encode/` (not a proxy).
+fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
+    let mag = crate::mag::store::by_id_or_folder(db, &r.mag)?.ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
+    let (mag_id, folder) = (mag.id, mag.folder);
+    if mag.status != crate::mag::store::MagStatus::Online {
+        crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag.status);
+    }
+    // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
+    let project = crate::projects::store::by_id(db, &mag.project_id)?;
+    if project.as_ref().map(|p| p.kind) != Some(crate::projects::store::Kind::Real) {
+        let name = project.map(|p| p.name).unwrap_or_default();
+        crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
+    }
+    let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
+    let p = profiles
+        .iter()
+        .find(|e| e.id == r.profile)
+        .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", r.profile)))?;
+    let clips: Vec<(String, String)> =
+        crate::mag::store::clips_of(db, &mag_id)?.into_iter().map(|c| (c.id, c.relative_path)).collect();
+    let chosen: Vec<String> = if r.files.is_empty() {
+        clips.iter().map(|c| c.0.clone()).collect()
+    } else {
+        r.files
+            .iter()
+            .map(|f| {
+                clips
+                    .iter()
+                    .find(|c| &c.1 == f)
+                    .map(|c| c.0.clone())
+                    .ok_or_else(|| Error::new(format!("{f} is not a clip of mag {folder}")))
+            })
+            .collect::<Result<_>>()?
+    };
+    if chosen.is_empty() {
+        crate::bail!("mag {folder} has no clips to encode");
+    }
+    let id = queue::create(
+        db,
+        &queue::NewJob {
+            kind: JobType::Custom,
+            mag_id: &mag_id,
+            profile: &p.id,
+            priority: r.priority.unwrap_or(0),
+            output_root: format!("custom_encode/{folder}/{}", p.id),
+            requested_by: by,
+            now,
+            clip_ids: &chosen,
+        },
+    )?;
+    Ok(format!(
+        "custom job {} for {folder} queued: {} clip(s), profile {}, to custom_encode/{folder}/{}/ (not a proxy)",
+        short(&id),
+        chosen.len(),
+        p.id,
+        p.id
+    ))
 }
 
 #[cfg(test)]
