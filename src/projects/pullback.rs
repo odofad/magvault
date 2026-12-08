@@ -29,8 +29,8 @@ pub struct Assignment {
 }
 
 /// The version line (rulebook §17) of the server's `assignments.txt` and the client's
-/// cache of it (a copy of the gate's answer). Readers accept a file with or without it;
-/// nothing writes it yet (Wave 6, step 1).
+/// cache of it (the gate's answer, with its version line first). Readers also accept a
+/// file without it (written before Wave 6).
 pub const FORMAT: &str = "magvault-assignments/1";
 
 /// `mag_uuid | project_uuid | project_name | kind` lines. A list in another format version
@@ -49,13 +49,22 @@ pub fn parse(text: &str) -> BTreeMap<String, Assignment> {
         .collect()
 }
 
+/// The cache of the gate's answer: its version line first, also when the server sent none
+/// (written before Wave 6). An answer in another version is kept as it came.
+fn cache_text(answer: &str) -> String {
+    match crate::textfile::versioned(answer, FORMAT) {
+        Ok(body) => format!("{}{body}", crate::textfile::version_line(FORMAT)),
+        Err(_) => answer.to_string(),
+    }
+}
+
 /// The server's mapping (fetched and cached when online, else the cache).
 pub fn fetch(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Assignment> {
     let path = cc.dir.join(CACHE);
     if let Some(t) = t {
         if let Ok(text) = t.assignments() {
             // The cache only serves offline use; the fresh list is returned either way.
-            let _ = atomic_write(&path, text.as_bytes());
+            let _ = atomic_write(&path, cache_text(&text).as_bytes());
             return parse(&text);
         }
     }
@@ -165,9 +174,13 @@ mod tests {
         let m = parse(&format!("{MAG} | {REAL} | A | b | real\nbad line\n{MAG}x | {REAL} | X | real\n"));
         assert_eq!(m.len(), 1);
         assert_eq!(m[MAG], Assignment { project: REAL.into(), name: "A | b".into(), kind: Kind::Real });
-        // The client's cache is the gate's answer, version line and all (Wave 6 step 2).
+        // The client's cache: the gate's answer with its version line first, whether or not
+        // the server sent one.
         let text = format!("{MAG} | {TEMP} | T | temp\n");
-        assert_eq!(parse(&format!("format: {FORMAT}\n{text}")), parse(&text));
+        let with = format!("format: {FORMAT}\n{text}");
+        assert_eq!(cache_text(&text), with);
+        assert_eq!(cache_text(&with), with);
+        assert_eq!(parse(&with), parse(&text));
         assert!(parse(&format!("format: magvault-assignments/2\n{text}")).is_empty());
     }
 

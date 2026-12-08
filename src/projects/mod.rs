@@ -126,7 +126,7 @@ pub fn user_name(uid: u32) -> String {
 pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     let projects: std::collections::BTreeMap<String, Project> =
         store::list(db)?.into_iter().map(|p| (p.id.clone(), p)).collect();
-    let mut text = String::new();
+    let mut text = crate::textfile::version_line(pullback::FORMAT);
     for m in crate::mag::store::all(db)? {
         let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
         text.push_str(&format!("{} | {} | {} | {}\n", m.id, p.id, p.name, p.kind));

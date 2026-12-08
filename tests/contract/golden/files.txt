@@ -201,12 +201,14 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
 === <W>/client/assignments.cache  (1 file(s))
+format: magvault-assignments/1
 <UUID> | <UUID> | Dusk | temp
 <UUID> | <UUID> | Field | real
 <UUID> | <UUID> | Field | real
 <UUID> | <UUID> | Field | real
 
 === <W>/client/cameras.cache  (1 file(s))
+format: magvault-cameras/1
 generic-avchd | AVCHD | Rec.709 | Rec.709
 panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
 sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
@@ -516,11 +518,13 @@ local_results: <W>/srv/mags/.incoming/.results
 local_label: dit-a
 
 === <W>/client/projects.cache  (1 file(s))
+format: magvault-projects/1
 <UUID> | Dusk | temp
 <UUID> | Field | real
 <UUID> | Spare2 | real
 
 === <W>/client/requirements.cache  (1 file(s))
+format: magvault-requirements/1
 <UUID> | fps=25
 <UUID> | fps=25 res=HD
 <UUID> | fps=30 gop=long-GOP
@@ -961,12 +965,14 @@ message: Field is already a real project
 stopped <EPOCH>
 
 === <W>/srv/mags/.incoming/.results/assignments.txt  (1 file(s))
+format: magvault-assignments/1
 <UUID> | <UUID> | Field | real
 <UUID> | <UUID> | Field | real
 <UUID> | <UUID> | Field | real
 <UUID> | <UUID> | Field | real
 
 === <W>/srv/mags/.incoming/.results/cameras.txt  (1 file(s))
+format: magvault-cameras/1
 generic-avchd | AVCHD | Rec.709 | Rec.709
 panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
 sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
@@ -996,10 +1002,12 @@ message: Field now requires 25 fps · HD · long-GOP
 dit-a
 
 === <W>/srv/mags/.incoming/.results/projects.txt  (1 file(s))
+format: magvault-projects/1
 <UUID> | Field | real
 <UUID> | Spare2 | real
 
 === <W>/srv/mags/.incoming/.results/requirements.txt  (1 file(s))
+format: magvault-requirements/1
 <UUID> | fps=25 res=HD gop=long-GOP
 <UUID> | fps=30 gop=long-GOP
 

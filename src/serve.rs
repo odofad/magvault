@@ -23,7 +23,7 @@ use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::probe;
 use crate::profiles;
-use crate::textfile::atomic_write;
+use crate::textfile::{atomic_write, version_line};
 use crate::time;
 use crate::util::{esc, human};
 use std::collections::BTreeMap;
@@ -272,14 +272,18 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
 /// "Producer key": the list includes open temps, marked as temp).
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
     let rows = crate::projects::store::open_by_name(db)?;
-    let text: String = rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)).collect();
+    let text: String = std::iter::once(version_line(crate::client::PROJECTS_FORMAT))
+        .chain(rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)))
+        .collect();
     let path = results.join("projects.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         write_readable(&path, &text)?;
     }
     // Requirements of open projects: `uuid | fps=25 res=HD` (only projects that set some).
     let rows = crate::projects::store::open_with_requirements(db)?;
-    let text: String = rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)).collect();
+    let text: String = std::iter::once(version_line(crate::client::REQUIREMENTS_FORMAT))
+        .chain(rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)))
+        .collect();
     let path = results.join("requirements.txt");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         write_readable(&path, &text)?;
@@ -526,10 +530,13 @@ mod tests {
         export_projects(&s.db, &results).unwrap();
         export_cameras(&s.cfg, &results).unwrap();
         crate::projects::export_assignments(&s.db, &results).unwrap();
-        // As serve writes it now, and with the version line Wave 6 step 2 adds.
+        // As serve writes it (its version line first), and without the line (as written
+        // before Wave 6).
         let both = |name: &str, format: &str| {
-            let t = std::fs::read_to_string(results.join(name)).unwrap();
-            [t.clone(), format!("{}{t}", crate::textfile::version_line(format))]
+            let with = std::fs::read_to_string(results.join(name)).unwrap();
+            let line = crate::textfile::version_line(format);
+            assert!(with.starts_with(&line), "{name}: {with}");
+            [with[line.len()..].to_string(), with]
         };
         let [now, with] = both("projects.txt", PROJECTS_FORMAT);
         assert_eq!(parse_projects(&now).len(), 2);

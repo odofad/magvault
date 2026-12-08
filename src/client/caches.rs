@@ -8,13 +8,13 @@ use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
 use crate::ingest::{self, Kind};
-use crate::textfile::{atomic_write, versioned};
+use crate::textfile::{atomic_write, version_line, versioned};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// Version lines (rulebook §17) of what the server publishes, for the export
-/// (`results/<name>.txt`, sent by the gate) and the client's cache of it alike. Readers
-/// accept a file with or without its line; nothing writes it yet (Wave 6, step 1).
+/// (`results/<name>.txt`, sent by the gate) and the client's cache of it alike. Writers
+/// put the line first; readers also accept a file without it (written before Wave 6).
 pub const PROJECTS_FORMAT: &str = "magvault-projects/1";
 pub const REQUIREMENTS_FORMAT: &str = "magvault-requirements/1";
 pub const CAMERAS_FORMAT: &str = "magvault-cameras/1";
@@ -47,17 +47,19 @@ pub struct ServerCamera {
 /// `id | fmt, fmt | gamma, gamma | gamut, gamut` per line (the `.cam` list values, which
 /// never contain commas).
 pub fn render_cameras(cams: &[crate::profiles::CameraProfile]) -> String {
-    cams.iter()
-        .map(|c| {
+    std::iter::once(version_line(CAMERAS_FORMAT))
+        .chain(cams.iter().map(|c| {
             format!("{} | {} | {} | {}\n", c.id, c.file_formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
-        })
+        }))
         .collect()
 }
 
 /// The client's cache of the server's list: the same lines.
 fn render_server_cameras(cams: &[ServerCamera]) -> String {
-    cams.iter()
-        .map(|c| format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", ")))
+    std::iter::once(version_line(CAMERAS_FORMAT))
+        .chain(cams.iter().map(|c| {
+            format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
+        }))
         .collect()
 }
 
@@ -136,7 +138,9 @@ pub fn parse_requirements(text: &str) -> BTreeMap<String, Requirements> {
 
 /// The client's cache of the server's requirements.
 fn render_requirements(r: &BTreeMap<String, Requirements>) -> String {
-    r.iter().map(|(id, q)| format!("{id} | {}\n", q.render())).collect()
+    std::iter::once(version_line(REQUIREMENTS_FORMAT))
+        .chain(r.iter().map(|(id, q)| format!("{id} | {}\n", q.render())))
+        .collect()
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
@@ -189,7 +193,9 @@ fn parse_role(text: &str) -> Option<bool> {
 
 /// The client's cache of the server's open projects.
 fn render_projects(p: &[(String, String, Kind)]) -> String {
-    p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())).collect()
+    std::iter::once(version_line(PROJECTS_FORMAT))
+        .chain(p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())))
+        .collect()
 }
 
 fn cache_path(cc: &ClientConfig) -> PathBuf {
@@ -313,9 +319,12 @@ mod tests {
         assert_eq!(r.len(), 1);
     }
 
-    /// The text as written now, and with the version line step 2 adds: both read the same.
+    /// The text as written, which starts with its version line, and the same text without
+    /// it (as written before Wave 6): both read the same.
     fn both_forms(text: &str, format: &str) -> [String; 2] {
-        [text.to_string(), format!("{}{text}", crate::textfile::version_line(format))]
+        let line = crate::textfile::version_line(format);
+        assert!(text.starts_with(&line), "{text}");
+        [text.to_string(), text[line.len()..].to_string()]
     }
 
     #[test]
@@ -342,7 +351,7 @@ mod tests {
             assert_eq!(parse_cameras(&t), cams, "{t}");
         }
         for (role, producer) in [(PRODUCER_ROLE, true), (OPERATOR_ROLE, false)] {
-            for t in both_forms(role, ROLE_FORMAT) {
+            for t in [role.to_string(), format!("{}{role}", crate::textfile::version_line(ROLE_FORMAT))] {
                 assert_eq!(parse_role(&t), Some(producer), "{t}");
             }
         }
