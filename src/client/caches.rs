@@ -8,13 +8,21 @@ use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
 use crate::ingest::{self, Kind};
-use crate::textfile::atomic_write;
+use crate::textfile::{atomic_write, versioned};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Version lines (rulebook §17) of what the server publishes, for the export
+/// (`results/<name>.txt`, sent by the gate) and the client's cache of it alike. Readers
+/// accept a file with or without its line; nothing writes it yet (Wave 6, step 1).
+pub const PROJECTS_FORMAT: &str = "magvault-projects/1";
+pub const REQUIREMENTS_FORMAT: &str = "magvault-requirements/1";
+pub const CAMERAS_FORMAT: &str = "magvault-cameras/1";
+
 /// `uuid | name | kind` lines (`uuid | name` from a Phase 1 server: every project there is
-/// real).
+/// real). A list in another format version reads as empty.
 pub fn parse_projects(text: &str) -> Vec<(String, String, Kind)> {
+    let Ok(text) = versioned(text, PROJECTS_FORMAT) else { return Vec::new() };
     text.lines()
         .filter_map(|l| {
             let (id, rest) = l.split_once(" | ")?;
@@ -46,7 +54,16 @@ pub fn render_cameras(cams: &[crate::profiles::CameraProfile]) -> String {
         .collect()
 }
 
+/// The client's cache of the server's list: the same lines.
+fn render_server_cameras(cams: &[ServerCamera]) -> String {
+    cams.iter()
+        .map(|c| format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", ")))
+        .collect()
+}
+
+/// The server's list (`render_cameras`). A list in another format version reads as empty.
 pub fn parse_cameras(text: &str) -> Vec<ServerCamera> {
+    let Ok(text) = versioned(text, CAMERAS_FORMAT) else { return Vec::new() };
     let list = |s: &str| crate::textfile::split_list(s);
     text.lines()
         .filter_map(|l| {
@@ -97,14 +114,8 @@ fn cameras_cache(cc: &ClientConfig) -> PathBuf {
 pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<ServerCamera>> {
     if let Some(t) = t {
         if let Ok(Some(v)) = t.cameras() {
-            let text: String = v
-                .iter()
-                .map(|c| {
-                    format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
-                })
-                .collect();
             // The cache only serves offline use; the fresh list is returned either way.
-            let _ = atomic_write(&cameras_cache(cc), text.as_bytes());
+            let _ = atomic_write(&cameras_cache(cc), render_server_cameras(&v).as_bytes());
             return Some(v);
         }
     }
@@ -112,13 +123,20 @@ pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<Se
     (!v.is_empty()).then_some(v)
 }
 
+/// `uuid | fps=25 res=HD` lines. A list in another format version reads as empty.
 pub fn parse_requirements(text: &str) -> BTreeMap<String, Requirements> {
+    let Ok(text) = versioned(text, REQUIREMENTS_FORMAT) else { return BTreeMap::new() };
     text.lines()
         .filter_map(|l| l.split_once(" | "))
         .filter(|(id, _)| crate::util::uuid_ok(id))
         .map(|(id, r)| (id.to_string(), Requirements::parse(r)))
         .filter(|(_, r)| !r.is_empty())
         .collect()
+}
+
+/// The client's cache of the server's requirements.
+fn render_requirements(r: &BTreeMap<String, Requirements>) -> String {
+    r.iter().map(|(id, q)| format!("{id} | {}\n", q.render())).collect()
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
@@ -131,9 +149,8 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
     let mut server = None;
     if let Some(t) = t {
         if let Ok(r) = t.requirements() {
-            let text: String = r.iter().map(|(id, q)| format!("{id} | {}\n", q.render())).collect();
             // The cache only serves offline use; the fresh list is returned either way.
-            let _ = atomic_write(&req_cache_path(cc), text.as_bytes());
+            let _ = atomic_write(&req_cache_path(cc), render_requirements(&r).as_bytes());
             server = Some(r);
         }
     }
@@ -159,6 +176,11 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
     std::fs::read_to_string(path).ok().map(|t| t.trim() == "producer")
 }
 
+/// The client's cache of the server's open projects.
+fn render_projects(p: &[(String, String, Kind)]) -> String {
+    p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())).collect()
+}
+
 fn cache_path(cc: &ClientConfig) -> PathBuf {
     cc.dir.join("projects.cache")
 }
@@ -170,9 +192,8 @@ pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
     let mut server = None;
     if let Some(t) = t {
         if let Ok(p) = t.projects() {
-            let text: String = p.iter().map(|(id, n, k)| format!("{id} | {n} | {}\n", k.as_str())).collect();
             // The cache only serves offline use; the fresh list is returned either way.
-            let _ = atomic_write(&cache_path(cc), text.as_bytes());
+            let _ = atomic_write(&cache_path(cc), render_projects(&p).as_bytes());
             server = Some(p);
         }
     }
@@ -279,6 +300,39 @@ mod tests {
             .contains("gamma \"HLG\""));
         let r = parse_requirements("cce28b9f-0000-4000-8000-000000000001 | fps=25 res=HD\nnot-a-uuid | fps=25\n");
         assert_eq!(r.len(), 1);
+    }
+
+    /// The text as written now, and with the version line step 2 adds: both read the same.
+    fn both_forms(text: &str, format: &str) -> [String; 2] {
+        [text.to_string(), format!("{}{text}", crate::textfile::version_line(format))]
+    }
+
+    #[test]
+    fn client_caches_roundtrip_with_and_without_a_version_line() {
+        let projects = vec![
+            ("cce28b9f-0000-4000-8000-000000000001".to_string(), "Night | shoot".to_string(), Kind::Real),
+            ("cce28b9f-0000-4000-8000-000000000002".to_string(), "Day".to_string(), Kind::Temp),
+        ];
+        let reqs: BTreeMap<String, Requirements> =
+            [("cce28b9f-0000-4000-8000-000000000001".to_string(), Requirements::parse("fps=25 res=HD"))].into();
+        let cams = vec![ServerCamera {
+            id: "sony-fx6".into(),
+            formats: vec!["XAVC S".into(), "XAVC HS".into()],
+            gamma: vec!["S-Log3".into()],
+            gamut: vec!["S-Gamut3".into(), "S-Gamut3.Cine".into()],
+        }];
+        for t in both_forms(&render_projects(&projects), PROJECTS_FORMAT) {
+            assert_eq!(parse_projects(&t), projects, "{t}");
+        }
+        for t in both_forms(&render_requirements(&reqs), REQUIREMENTS_FORMAT) {
+            assert_eq!(parse_requirements(&t), reqs, "{t}");
+        }
+        for t in both_forms(&render_server_cameras(&cams), CAMERAS_FORMAT) {
+            assert_eq!(parse_cameras(&t), cams, "{t}");
+        }
+        // Another version is not read as data.
+        let newer = format!("format: magvault-projects/2\n{}", render_projects(&projects));
+        assert!(parse_projects(&newer).is_empty());
     }
 
     #[test]

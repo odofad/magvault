@@ -247,6 +247,7 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
         let name = std::fs::read_to_string(results.join("projects.txt"))
             .ok()
             .and_then(|t| {
+                let t = crate::textfile::versioned(&t, crate::client::PROJECTS_FORMAT).ok()?;
                 t.lines().find_map(|l| {
                     l.strip_prefix(&format!("{project} | ")).map(|r| r.split(" | ").next().unwrap_or(r).to_string())
                 })

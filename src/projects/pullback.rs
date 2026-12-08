@@ -28,8 +28,15 @@ pub struct Assignment {
     pub kind: Kind,
 }
 
-/// `mag_uuid | project_uuid | project_name | kind` lines.
+/// The version line (rulebook §17) of the server's `assignments.txt` and the client's
+/// cache of it (a copy of the gate's answer). Readers accept a file with or without it;
+/// nothing writes it yet (Wave 6, step 1).
+pub const FORMAT: &str = "magvault-assignments/1";
+
+/// `mag_uuid | project_uuid | project_name | kind` lines. A list in another format version
+/// reads as empty.
 pub fn parse(text: &str) -> BTreeMap<String, Assignment> {
+    let Ok(text) = crate::textfile::versioned(text, FORMAT) else { return BTreeMap::new() };
     text.lines()
         .filter_map(|l| {
             let f: Vec<&str> = l.split(" | ").collect();
@@ -158,6 +165,10 @@ mod tests {
         let m = parse(&format!("{MAG} | {REAL} | A | b | real\nbad line\n{MAG}x | {REAL} | X | real\n"));
         assert_eq!(m.len(), 1);
         assert_eq!(m[MAG], Assignment { project: REAL.into(), name: "A | b".into(), kind: Kind::Real });
+        // The client's cache is the gate's answer, version line and all (Wave 6 step 2).
+        let text = format!("{MAG} | {TEMP} | T | temp\n");
+        assert_eq!(parse(&format!("format: {FORMAT}\n{text}")), parse(&text));
+        assert!(parse(&format!("format: magvault-assignments/2\n{text}")).is_empty());
     }
 
     #[test]

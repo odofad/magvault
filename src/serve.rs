@@ -510,6 +510,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn exports_read_back_with_and_without_a_version_line() {
+        use crate::client::{parse_cameras, parse_projects, parse_requirements};
+        use crate::client::{CAMERAS_FORMAT, PROJECTS_FORMAT, REQUIREMENTS_FORMAT};
+        use crate::ingest::Kind;
+        const REAL: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+        const TEMP: &str = "cce28b9f-0000-4000-8000-0000000000b1";
+        const MAG: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+        let s = crate::testkit::server("exports");
+        let results = s.root.join("results");
+        std::fs::create_dir_all(&results).unwrap();
+        crate::testkit::project(&s.db, REAL, "Night", Kind::Real, Some(25));
+        crate::testkit::project(&s.db, TEMP, "Day", Kind::Temp, None);
+        crate::testkit::mag(&s.db, MAG, REAL, &[("A001/C001.MP4", b"x")]);
+        export_projects(&s.db, &results).unwrap();
+        export_cameras(&s.cfg, &results).unwrap();
+        crate::projects::export_assignments(&s.db, &results).unwrap();
+        // As serve writes it now, and with the version line Wave 6 step 2 adds.
+        let both = |name: &str, format: &str| {
+            let t = std::fs::read_to_string(results.join(name)).unwrap();
+            [t.clone(), format!("{}{t}", crate::textfile::version_line(format))]
+        };
+        let [now, with] = both("projects.txt", PROJECTS_FORMAT);
+        assert_eq!(parse_projects(&now).len(), 2);
+        assert_eq!(parse_projects(&with), parse_projects(&now));
+        let [now, with] = both("requirements.txt", REQUIREMENTS_FORMAT);
+        assert_eq!(parse_requirements(&now).len(), 1);
+        assert_eq!(parse_requirements(&with), parse_requirements(&now));
+        let [now, with] = both("cameras.txt", CAMERAS_FORMAT);
+        assert!(!parse_cameras(&now).is_empty());
+        assert_eq!(parse_cameras(&with), parse_cameras(&now));
+        let [now, with] = both("assignments.txt", crate::projects::pullback::FORMAT);
+        assert_eq!(crate::projects::pullback::parse(&now)[MAG].project, REAL);
+        assert_eq!(crate::projects::pullback::parse(&with), crate::projects::pullback::parse(&now));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn client_lines_rate_limited_and_debug_filtered() {
         let base = std::env::temp_dir().join(format!("mv-drain-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
