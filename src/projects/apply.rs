@@ -204,105 +204,14 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
 
 type Applied = (String, String, Vec<(String, String)>);
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
     if r.action.is_encoder() {
         return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
     }
     match r.action {
-        RequestAction::Create => {
-            let name = check_name(&r.name)?;
-            let req = need_fps(&r.requirements)?;
-            real_name_free(db, &name, "")?;
-            let id = crate::util::uuid_v4()?;
-            store::create(
-                db,
-                &store::NewProject {
-                    id: &id,
-                    name: &name,
-                    kind: Kind::Real,
-                    notes: r.notes.trim(),
-                    requirements: &req,
-                    seq: store::next_seq(db)?,
-                    now,
-                    approved_by: Some(by),
-                },
-            )?;
-            info_log(db, &id, &format!("Real project created by {by} (requires {})", req.display()), now)?;
-            Ok((format!("real project {name} created (requires {})", req.display()), id, Vec::new()))
-        }
-        RequestAction::Merge => {
-            let t = open_project(db, &r.project)?;
-            if t.kind != Kind::Temp {
-                crate::bail!("{} is a real project; only a temp project is merged", t.label());
-            }
-            let target = open_project(db, &r.target)?;
-            if target.kind != Kind::Real {
-                crate::bail!(
-                    "{} is not a real project; merge into an open real project (approve a temp to make it real)",
-                    target.label()
-                );
-            }
-            let mags = mags_of(db, &t.id)?;
-            crate::mag::store::move_project(db, &t.id, &target.id, now)?;
-            let jobs = queue_jobs(cfg, db, &mags, by, now)?;
-            let warned = recheck(db, log, &target, &mags, now)?;
-            store::close_merged(db, &t.id, now, by)?;
-            let n = mags.len();
-            info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
-            info_log(
-                db,
-                &target.id,
-                &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id),
-                now,
-            )?;
-            let warn = if warned > 0 {
-                format!("; {warned} mag(s) do not meet its requirements (project log)")
-            } else {
-                String::new()
-            };
-            Ok((
-                format!("{} merged into {}: {n} mag(s), {jobs} 320p job(s) queued{warn}", t.label(), target.name),
-                target.id,
-                mags,
-            ))
-        }
-        RequestAction::Approve => {
-            let t = open_project(db, &r.project)?;
-            if t.kind != Kind::Temp {
-                crate::bail!("{} is already a real project", t.label());
-            }
-            if t.requirements.fps.is_none() {
-                crate::bail!(
-                    "{} has no frame rate; set its requirements first (a real project needs a frame rate)",
-                    t.label()
-                );
-            }
-            let name = if r.name.trim().is_empty() { t.name.clone() } else { check_name(&r.name)? };
-            real_name_free(db, &name, &t.id)?;
-            store::approve(db, &t.id, &name, now, by)?;
-            let mags = mags_of(db, &t.id)?;
-            let jobs = queue_jobs(cfg, db, &mags, by, now)?;
-            let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
-            info_log(
-                db,
-                &t.id,
-                &format!(
-                    "Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
-                    mags.len()
-                ),
-                now,
-            )?;
-            Ok((
-                format!(
-                    "{} approved as real project {name}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
-                    t.label(),
-                    mags.len()
-                ),
-                t.id,
-                mags,
-            ))
-        }
+        RequestAction::Create => create(db, r, by, now),
+        RequestAction::Merge => merge(cfg, db, log, r, by, now),
+        RequestAction::Approve => approve(cfg, db, r, by, now),
         RequestAction::Rename => {
             let p = open_project(db, &r.project)?;
             let name = check_name(&r.name)?;
@@ -341,24 +250,121 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
             info_log(db, &p.id, &format!("Closed by {by}"), now)?;
             Ok((format!("{} closed (hidden from ingest)", p.label()), p.id, Vec::new()))
         }
-        RequestAction::Reopen => {
-            let p = store::get(db, &r.project)?;
-            if p.open {
-                crate::bail!("{} is already open", p.label());
-            }
-            if let Some(into) = store::merged_into(db, &p.id)? {
-                crate::bail!("{} was merged into {into}; a merged temp is not reopened", p.label());
-            }
-            if p.kind == Kind::Real {
-                real_name_free(db, &p.name, &p.id)?;
-            }
-            store::set_status(db, &p.id, ProjectStatus::Open, now)?;
-            info_log(db, &p.id, &format!("Reopened by {by}"), now)?;
-            Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
-        }
+        RequestAction::Reopen => reopen(db, r, by, now),
         // Encoder actions went to encoder::apply_tx above.
         a => Err(Error::new(format!("unknown action {:?}", a.as_str()))),
     }
+}
+
+/// A new real project (frame rate required, the name not used by another real project).
+fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+    let name = check_name(&r.name)?;
+    let req = need_fps(&r.requirements)?;
+    real_name_free(db, &name, "")?;
+    let id = crate::util::uuid_v4()?;
+    store::create(
+        db,
+        &store::NewProject {
+            id: &id,
+            name: &name,
+            kind: Kind::Real,
+            notes: r.notes.trim(),
+            requirements: &req,
+            seq: store::next_seq(db)?,
+            now,
+            approved_by: Some(by),
+        },
+    )?;
+    info_log(db, &id, &format!("Real project created by {by} (requires {})", req.display()), now)?;
+    Ok((format!("real project {name} created (requires {})", req.display()), id, Vec::new()))
+}
+
+/// A temp's mags move to an open real project (320p jobs queued, requirements checked);
+/// the temp is closed.
+fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
+    let t = open_project(db, &r.project)?;
+    if t.kind != Kind::Temp {
+        crate::bail!("{} is a real project; only a temp project is merged", t.label());
+    }
+    let target = open_project(db, &r.target)?;
+    if target.kind != Kind::Real {
+        crate::bail!(
+            "{} is not a real project; merge into an open real project (approve a temp to make it real)",
+            target.label()
+        );
+    }
+    let mags = mags_of(db, &t.id)?;
+    crate::mag::store::move_project(db, &t.id, &target.id, now)?;
+    let jobs = queue_jobs(cfg, db, &mags, by, now)?;
+    let warned = recheck(db, log, &target, &mags, now)?;
+    store::close_merged(db, &t.id, now, by)?;
+    let n = mags.len();
+    info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
+    info_log(
+        db,
+        &target.id,
+        &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id),
+        now,
+    )?;
+    let warn = if warned > 0 {
+        format!("; {warned} mag(s) do not meet its requirements (project log)")
+    } else {
+        String::new()
+    };
+    Ok((
+        format!("{} merged into {}: {n} mag(s), {jobs} 320p job(s) queued{warn}", t.label(), target.name),
+        target.id,
+        mags,
+    ))
+}
+
+/// A temp becomes a real project (optionally renamed); its 320p jobs are queued.
+fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+    let t = open_project(db, &r.project)?;
+    if t.kind != Kind::Temp {
+        crate::bail!("{} is already a real project", t.label());
+    }
+    if t.requirements.fps.is_none() {
+        crate::bail!("{} has no frame rate; set its requirements first (a real project needs a frame rate)", t.label());
+    }
+    let name = if r.name.trim().is_empty() { t.name.clone() } else { check_name(&r.name)? };
+    real_name_free(db, &name, &t.id)?;
+    store::approve(db, &t.id, &name, now, by)?;
+    let mags = mags_of(db, &t.id)?;
+    let jobs = queue_jobs(cfg, db, &mags, by, now)?;
+    let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
+    info_log(
+        db,
+        &t.id,
+        &format!("Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued", mags.len()),
+        now,
+    )?;
+    Ok((
+        format!(
+            "{} approved as real project {name}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
+            t.label(),
+            mags.len()
+        ),
+        t.id,
+        mags,
+    ))
+}
+
+/// Reopen a closed project (not a merged temp; a real project's name must be free).
+fn reopen(db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+    let p = store::get(db, &r.project)?;
+    if p.open {
+        crate::bail!("{} is already open", p.label());
+    }
+    if let Some(into) = store::merged_into(db, &p.id)? {
+        crate::bail!("{} was merged into {into}; a merged temp is not reopened", p.label());
+    }
+    if p.kind == Kind::Real {
+        real_name_free(db, &p.name, &p.id)?;
+    }
+    store::set_status(db, &p.id, ProjectStatus::Open, now)?;
+    info_log(db, &p.id, &format!("Reopened by {by}"), now)?;
+    Ok((format!("{} reopened", p.label()), p.id, Vec::new()))
 }
 
 #[cfg(test)]
