@@ -12,7 +12,8 @@ use crate::db::Db;
 use crate::log::Log;
 use crate::profiles::EncoderProfile;
 use crate::time;
-use std::path::Path;
+use std::ops::ControlFlow;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -134,49 +135,20 @@ fn prune_empty(dir: &Path, keep: &Path) {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &str, stop: &AtomicBool) {
-    let now = || time::iso_utc(time::now_secs());
     let Ok(Some(j)) = queue::job_to_run(db, job) else {
         return;
     };
-    let (kind, profile_id, output_root, folder) = (j.kind, j.profile_id, j.output_root, j.folder);
     if j.cancel_requested {
         logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled(db, job, &now()));
         return;
     }
-    // Profile: 320p jobs follow the backend (GPU profile when usable); others use theirs.
-    let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-    let (mut profile, gpu_first) = if kind == JobType::P320 {
-        match &be.gpu {
-            Some(g) => (g.clone(), true),
-            None => (be.cpu.clone(), false),
-        }
-    } else {
-        match encs.iter().find(|e| e.id == profile_id) {
-            Some(p) => (p.clone(), false),
-            None => {
-                fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
-                log.error(
-                    "encoder",
-                    &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)),
-                    &[],
-                );
-                return;
-            }
-        }
+    let Some((profile, gpu_first)) = job_profile(cfg, db, log, be, job, &j) else {
+        return;
     };
-    // `keep`: the folder that is never removed when empty folders are cleaned up after a clip
-    // that was not encoded (proxies/db, custom_encode).
-    let (out_dir, keep) = match output_root.split_once('/') {
-        Some(("proxies", rest)) => {
-            (cfg.paths.proxies.join(rest), cfg.paths.proxies.join(rest.split('/').next().unwrap_or(rest)))
-        }
-        Some(("custom_encode", rest)) => (cfg.paths.custom_encode.join(rest), cfg.paths.custom_encode.clone()),
-        _ => {
-            fail_job(db, log, job, &format!("bad output root {output_root:?}"));
-            return;
-        }
+    let (kind, output_root, folder) = (j.kind, j.output_root, j.folder);
+    let Some((out_dir, keep)) = output_dirs(cfg, db, log, job, &output_root) else {
+        return;
     };
     let clips = queue::clips_to_do(db, job).unwrap_or_default();
     let total = j.clips_total.max(1);
@@ -187,7 +159,6 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         queue::mark_running(db, job, &now(), done_before, done_before * 100 / total, &profile.id),
     );
     let started = Instant::now();
-    let backend_name = |p: &EncoderProfile| if p.vaapi() { "GPU" } else { "CPU" };
     log.info(
         "encoder",
         &format!(
@@ -198,85 +169,218 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
             profile.id
         ),
     );
-    let mut on_gpu = gpu_first;
-    let mut failed: Vec<String> = Vec::new();
-    let mut done = done_before;
+    let mut run = JobRun {
+        cfg,
+        db,
+        log,
+        be,
+        ffmpeg,
+        job,
+        stop,
+        kind,
+        folder,
+        out_dir,
+        keep,
+        total,
+        profile,
+        on_gpu: gpu_first,
+        done: done_before,
+        failed: Vec::new(),
+    };
     for c in &clips {
-        let src = cfg.paths.mags.join(&folder).join(&c.rel);
-        logged(log, &format!("clip {} running", c.rel), queue::set_clip(db, job, &c.id, JobClipStatus::Running, None));
-        let result = if !src.is_file() {
-            ClipEnd::Failed(format!("source file missing: {}", c.rel))
-        } else {
-            let info = crate::probe::ffprobe(&src);
-            let wh = info.width.zip(info.height).or(c.wh);
-            let dur = info.duration_ms.or(c.duration_ms);
-            let out = out_dir.join(output_rel(&c.rel, &profile.container));
-            let attempt = |p: &EncoderProfile| -> ClipEnd {
-                if let Some(parent) = out.parent() {
-                    if let Err(e) = std::fs::create_dir_all(parent) {
-                        return ClipEnd::Failed(format!("cannot create {}: {e}", parent.display()));
-                    }
-                }
-                let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let tmp = out.with_file_name(format!(".{name}.partial"));
-                let args = match ffmpeg_args(p, &src, &tmp, wh, &be.device) {
-                    Ok(a) => a,
-                    Err(e) => return ClipEnd::Failed(e.into_msg()),
-                };
-                let progress_failed = std::cell::Cell::new(false);
-                let progress = |f: f64| -> bool {
-                    let pct = (((done as f64) + f) * 100.0 / total as f64) as i64;
-                    let w = queue::set_progress(db, job, pct.min(99));
-                    // Progress is written many times a second: its first failure is logged.
-                    if let Err(e) = w {
-                        if !progress_failed.replace(true) {
-                            log.error(
-                                "encoder",
-                                &format!("could not record the progress of job {}: {}", short(job), e.msg()),
-                                &[],
-                            );
-                        }
-                    }
-                    // false = cancel requested
-                    !queue::cancel_requested(db, job).unwrap_or(false)
-                };
-                match encode_clip(ffmpeg, &args, &tmp, dur, progress, stop) {
-                    ClipEnd::Done => match std::fs::rename(&tmp, &out) {
-                        Ok(()) => ClipEnd::Done,
-                        Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),
-                    },
-                    ClipEnd::Failed(e) if p.vaapi() => ClipEnd::Failed(with_vaapi_hint(e, &be.device)),
-                    other => other,
-                }
-            };
-            match attempt(&profile) {
-                ClipEnd::Failed(e) if on_gpu => {
-                    // PLAN.md: a job that fails on the GPU is rerun once on the CPU profile.
-                    log.warn(
-                        "encoder",
-                        &format!("{kind} job {} for {folder}: GPU encode failed ({e}); rerunning the job on the CPU profile {}", short(job), be.cpu.id),
-                    );
-                    on_gpu = false;
-                    profile = be.cpu.clone();
-                    logged(
-                        log,
-                        &format!("job {} on the CPU profile", short(job)),
-                        queue::set_profile(db, job, &profile.id),
-                    );
-                    attempt(&profile)
-                }
-                other => other,
-            }
-        };
+        if run.clip(c).is_break() {
+            return;
+        }
+    }
+    run.finish(started);
+}
+
+fn now() -> String {
+    time::iso_utc(time::now_secs())
+}
+
+fn backend_name(p: &EncoderProfile) -> &'static str {
+    if p.vaapi() {
+        "GPU"
+    } else {
+        "CPU"
+    }
+}
+
+/// The profile a job runs with: a 320p job follows the backend (the GPU profile when
+/// usable, else the CPU one); others use their own. (profile, starts on the GPU) — `None`:
+/// the profile is not valid, and the job is failed.
+fn job_profile(
+    cfg: &Config,
+    db: &Db,
+    log: &Log,
+    be: &Backend,
+    job: &str,
+    j: &queue::JobToRun,
+) -> Option<(EncoderProfile, bool)> {
+    let (kind, profile_id, folder) = (j.kind, &j.profile_id, &j.folder);
+    let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
+    if kind == JobType::P320 {
+        return Some(match &be.gpu {
+            Some(g) => (g.clone(), true),
+            None => (be.cpu.clone(), false),
+        });
+    }
+    match encs.iter().find(|e| &e.id == profile_id) {
+        Some(p) => Some((p.clone(), false)),
+        None => {
+            fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
+            log.error(
+                "encoder",
+                &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)),
+                &[],
+            );
+            None
+        }
+    }
+}
+
+/// Where a job writes, and the folder that is never removed when empty folders are cleaned
+/// up after a clip that was not encoded (proxies/db, custom_encode). `None`: a bad output
+/// root, and the job is failed.
+fn output_dirs(cfg: &Config, db: &Db, log: &Log, job: &str, output_root: &str) -> Option<(PathBuf, PathBuf)> {
+    match output_root.split_once('/') {
+        Some(("proxies", rest)) => {
+            Some((cfg.paths.proxies.join(rest), cfg.paths.proxies.join(rest.split('/').next().unwrap_or(rest))))
+        }
+        Some(("custom_encode", rest)) => Some((cfg.paths.custom_encode.join(rest), cfg.paths.custom_encode.clone())),
+        _ => {
+            fail_job(db, log, job, &format!("bad output root {output_root:?}"));
+            None
+        }
+    }
+}
+
+/// One job's run: what each clip needs, and what the run has done so far.
+struct JobRun<'a> {
+    cfg: &'a Config,
+    db: &'a Db,
+    log: &'a Log,
+    be: &'a Backend,
+    ffmpeg: &'a Path,
+    job: &'a str,
+    stop: &'a AtomicBool,
+    kind: JobType,
+    folder: String,
+    out_dir: PathBuf,
+    keep: PathBuf,
+    total: i64,
+    /// The profile in use: the CPU one after a GPU failure.
+    profile: EncoderProfile,
+    on_gpu: bool,
+    done: i64,
+    failed: Vec<String>,
+}
+
+impl JobRun<'_> {
+    /// Encode one clip and record what happened. `Break`: the job was cancelled or serve
+    /// stopped, and the run ends here.
+    fn clip(&mut self, c: &queue::ClipTodo) -> ControlFlow<()> {
+        let (db, job) = (self.db, self.job);
+        logged(
+            self.log,
+            &format!("clip {} running", c.rel),
+            queue::set_clip(db, job, &c.id, JobClipStatus::Running, None),
+        );
+        let result = self.encode(c);
         if !matches!(result, ClipEnd::Done) {
             // Hardware test 2026-12-03: a cancelled job left its empty folders behind.
-            if let Some(dir) = out_dir.join(&c.rel).parent() {
-                prune_empty(dir, &keep);
+            if let Some(dir) = self.out_dir.join(&c.rel).parent() {
+                prune_empty(dir, &self.keep);
             }
         }
+        self.record(c, result)
+    }
+
+    /// The clip's encode; a failure on the GPU is rerun once on the CPU profile (PLAN.md),
+    /// which the rest of the job then keeps.
+    fn encode(&mut self, c: &queue::ClipTodo) -> ClipEnd {
+        let src = self.cfg.paths.mags.join(&self.folder).join(&c.rel);
+        if !src.is_file() {
+            return ClipEnd::Failed(format!("source file missing: {}", c.rel));
+        }
+        let info = crate::probe::ffprobe(&src);
+        let wh = info.width.zip(info.height).or(c.wh);
+        let dur = info.duration_ms.or(c.duration_ms);
+        let out = self.out_dir.join(output_rel(&c.rel, &self.profile.container));
+        match self.attempt(&self.profile, &src, &out, wh, dur) {
+            ClipEnd::Failed(e) if self.on_gpu => {
+                let (kind, job, folder) = (self.kind, self.job, &self.folder);
+                self.log.warn(
+                    "encoder",
+                    &format!(
+                        "{kind} job {} for {folder}: GPU encode failed ({e}); rerunning the job on the CPU profile {}",
+                        short(job),
+                        self.be.cpu.id
+                    ),
+                );
+                self.on_gpu = false;
+                self.profile = self.be.cpu.clone();
+                logged(
+                    self.log,
+                    &format!("job {} on the CPU profile", short(job)),
+                    queue::set_profile(self.db, job, &self.profile.id),
+                );
+                self.attempt(&self.profile, &src, &out, wh, dur)
+            }
+            other => other,
+        }
+    }
+
+    /// One ffmpeg run of the clip with profile `p`, into a partial file that is moved into
+    /// place when it succeeds. Progress is recorded as it goes; a cancel request stops it.
+    fn attempt(&self, p: &EncoderProfile, src: &Path, out: &Path, wh: Option<(i64, i64)>, dur: Option<i64>) -> ClipEnd {
+        let (db, job, log) = (self.db, self.job, self.log);
+        if let Some(parent) = out.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                return ClipEnd::Failed(format!("cannot create {}: {e}", parent.display()));
+            }
+        }
+        let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let tmp = out.with_file_name(format!(".{name}.partial"));
+        let args = match ffmpeg_args(p, src, &tmp, wh, &self.be.device) {
+            Ok(a) => a,
+            Err(e) => return ClipEnd::Failed(e.into_msg()),
+        };
+        let progress_failed = std::cell::Cell::new(false);
+        let progress = |f: f64| -> bool {
+            let pct = (((self.done as f64) + f) * 100.0 / self.total as f64) as i64;
+            let w = queue::set_progress(db, job, pct.min(99));
+            // Progress is written many times a second: its first failure is logged.
+            if let Err(e) = w {
+                if !progress_failed.replace(true) {
+                    log.error(
+                        "encoder",
+                        &format!("could not record the progress of job {}: {}", short(job), e.msg()),
+                        &[],
+                    );
+                }
+            }
+            // false = cancel requested
+            !queue::cancel_requested(db, job).unwrap_or(false)
+        };
+        match encode_clip(self.ffmpeg, &args, &tmp, dur, progress, self.stop) {
+            ClipEnd::Done => match std::fs::rename(&tmp, out) {
+                Ok(()) => ClipEnd::Done,
+                Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),
+            },
+            ClipEnd::Failed(e) if p.vaapi() => ClipEnd::Failed(with_vaapi_hint(e, &self.be.device)),
+            other => other,
+        }
+    }
+
+    /// Record a clip's end: done or failed (the run goes on), cancelled or stopped (it ends).
+    fn record(&mut self, c: &queue::ClipTodo, result: ClipEnd) -> ControlFlow<()> {
+        let (db, job, log, kind, folder, total) = (self.db, self.job, self.log, self.kind, &self.folder, self.total);
         match result {
             ClipEnd::Done => {
-                done += 1;
+                self.done += 1;
+                let done = self.done;
                 logged(
                     log,
                     &format!("clip {} done", c.rel),
@@ -309,48 +413,56 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
                     );
                 }
                 log.warn("encoder", &format!("{kind} job {} for {folder}: {} failed: {e}", short(job), c.rel));
-                failed.push(format!("{}: {e}", c.rel));
+                self.failed.push(format!("{}: {e}", c.rel));
             }
             ClipEnd::Cancelled => {
+                let done = self.done;
                 logged(log, &format!("the clips of job {} queued", short(job)), queue::running_clips_queued(db, job));
                 logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled_running(db, job, &now()));
                 log.info(
                     "encoder",
                     &format!("{kind} job {} for {folder} cancelled ({done} of {total} clip(s) done)", short(job)),
                 );
-                return;
+                return ControlFlow::Break(());
             }
             ClipEnd::Stopped => {
                 logged(log, &format!("the clips of job {} queued", short(job)), queue::running_clips_queued(db, job));
                 logged(
                     log,
                     &format!("job {} queued again", short(job)),
-                    queue::mark_stopped(db, job, done * 100 / total),
+                    queue::mark_stopped(db, job, self.done * 100 / total),
                 );
                 log.info(
                     "encoder",
                     &format!("{kind} job {} for {folder} stopped with serve; queued again", short(job)),
                 );
-                return;
+                return ControlFlow::Break(());
             }
         }
+        ControlFlow::Continue(())
     }
-    let secs = started.elapsed().as_secs();
-    let used = backend_name(&profile);
-    if failed.is_empty() {
-        logged(log, &format!("job {} done", short(job)), queue::mark_done(db, job, done, &now()));
-        log.info(
-            "encoder",
-            &format!(
-                "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s",
-                short(job),
-                profile.id
-            ),
-        );
-    } else {
-        let err = format!("{} of {total} clip(s) failed; first: {}", failed.len(), failed[0]);
-        logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
-        log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
+
+    /// Every clip was tried: the job is done, or failed with its first clip's reason.
+    fn finish(&self, started: Instant) {
+        let (db, job, log, kind, folder, done, total) =
+            (self.db, self.job, self.log, self.kind, &self.folder, self.done, self.total);
+        let secs = started.elapsed().as_secs();
+        let used = backend_name(&self.profile);
+        if self.failed.is_empty() {
+            logged(log, &format!("job {} done", short(job)), queue::mark_done(db, job, done, &now()));
+            log.info(
+                "encoder",
+                &format!(
+                    "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s",
+                    short(job),
+                    self.profile.id
+                ),
+            );
+        } else {
+            let err = format!("{} of {total} clip(s) failed; first: {}", self.failed.len(), self.failed[0]);
+            logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
+            log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
+        }
     }
 }
 
