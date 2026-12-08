@@ -1,15 +1,18 @@
 //! `magvault cards`: the camera cards mounted now, and on a client each card's dump status
-//! (PLAN.md "Card dump status").
+//! (PLAN.md "Card dump status"). `--details`: what Ingest's card pane shows (rulebook §20,
+//! parity gap G2): shoot date, clips and size, frame rate, resolution and GOP, mixed
+//! cameras, a missing ffprobe. Read-only.
 
 use super::args::{scan_roots, Cli};
 use crate::client::staging;
 use crate::error::Result;
 use crate::*;
 
-/// `magvault cards [--scan-root <dir>]`.
+/// `magvault cards [--details] [--scan-root <dir>]`.
 pub(super) fn run(cli: &mut Cli) -> Result<()> {
     let roots = scan_roots(cli);
-    cli.reject_unknown(&[])?;
+    let details = cli.flag(&["--details"]);
+    cli.reject_unknown(&["--details"])?;
     let mut client_cfg = None;
     let cams = match config::resolve_dir(cli.config.as_deref()) {
         Ok(dir) => match config::read_mode(&dir)? {
@@ -52,6 +55,66 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
             };
             println!("    dump: {} [{colour}]{note}", d.text());
         }
+        if details {
+            let display = client_cfg.as_ref().map(|cc| cc.display).unwrap_or_default();
+            for line in detail_lines(&c.volume.mount, &display) {
+                println!("    {line}");
+            }
+        }
     }
     Ok(())
+}
+
+/// A card's summary, as Ingest's card pane shows it (the card is probed, nothing copied).
+fn detail_lines(mount: &std::path::Path, display: &time::DisplayStyle) -> Vec<String> {
+    let ffprobe = probe::ffprobe_available();
+    let p = match probe::probe(mount, ffprobe) {
+        Ok(p) => p,
+        Err(e) => return vec![format!("cannot read the card: {}", util::esc(e.msg()))],
+    };
+    let sm = cardinfo::summarize(&p);
+    let mut l = vec![
+        format!("shoot date  {}", sm.shoot_range(display).unwrap_or_else(|| "unknown".into())),
+        format!("clips       {}", sm.clips),
+        format!("total size  {}", util::human(sm.bytes)),
+        format!("frame rate  {}", sm.fps_label()),
+        format!("resolution  {}", sm.res_label()),
+        format!("GOP         {}", sm.gop_label()),
+    ];
+    let hints = camera_meta::read(&p);
+    if hints.len() > 1 {
+        let models: Vec<String> = hints.iter().map(|h| h.model.clone()).collect();
+        l.push(format!(
+            "WARNING: more than one camera on this card: {}. One mag is one camera; ingest asks first.",
+            models.join(", ")
+        ));
+    }
+    if !ffprobe {
+        l.push("WARNING: ffprobe not found: frame rate, resolution, GOP and clip times are not read".into());
+    }
+    l
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cards_details_are_its_summary_and_a_card_that_cannot_be_read_says_so() {
+        let dir = crate::testkit::scratch("cli-cards-details");
+        let clips = dir.join("CARD/PRIVATE/M4ROOT/CLIP");
+        std::fs::create_dir_all(&clips).unwrap();
+        std::fs::write(clips.join("C0001.MP4"), vec![0u8; 1000]).unwrap();
+        std::fs::write(clips.join("C0002.MP4"), vec![0u8; 500]).unwrap();
+        let l = detail_lines(&dir.join("CARD"), &time::DisplayStyle::default());
+        assert!(l[0].starts_with("shoot date  "), "{l:?}");
+        assert_eq!(l[1..3], ["clips       2".to_string(), format!("total size  {}", util::human(1500))]);
+        for (i, label) in [(3, "frame rate  "), (4, "resolution  "), (5, "GOP         ")] {
+            assert!(l[i].starts_with(label), "{l:?}");
+        }
+        let gone = detail_lines(&dir.join("NO-CARD"), &time::DisplayStyle::default());
+        assert_eq!(gone.len(), 1);
+        assert!(gone[0].starts_with("cannot read the card: "), "{gone:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

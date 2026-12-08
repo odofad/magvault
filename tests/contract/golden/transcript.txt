@@ -66,10 +66,12 @@ each card with its layout, guessed camera, file count and size. Field backup dri
 mag folders are never listed.
 
 FLAGS
+  --details           each card's summary, as Ingest shows it before a pull: shoot date,
+                      clips, total size, frame rate, resolution, GOP (nothing is copied)
   --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
 
 EXAMPLE
-  magvault cards
+  magvault cards --details
 --- stderr
 --- exit 0
 
@@ -806,6 +808,20 @@ $ mc cards --scan-root <W>/cards/vol
 --- stdout
  1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
     dump: not dumped [red]
+--- stderr
+--- exit 0
+
+### client cards --details
+$ mc cards --details --scan-root <W>/cards/vol
+--- stdout
+ 1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
+    dump: not dumped [red]
+    shoot date  20/05/2025  14:02 – 15:30
+    clips       2
+    total size  380.0 KB
+    frame rate  25 fps
+    resolution  4K  mixed
+    GOP         long-GOP
 --- stderr
 --- exit 0
 

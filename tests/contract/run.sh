@@ -166,6 +166,7 @@ run "client projects new: name in use" mc projects new field --require-fps 25
 run "client projects edit" mc projects edit Dawn --name Dawn2 --require-fps 25
 run "client projects delete" mc projects delete Dawn2 --yes
 run "client cards" mc cards --scan-root "$W/cards/vol"
+run "client cards --details" mc cards --details --scan-root "$W/cards/vol"
 tick
 run "client ingest to staging and server" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root "$W/cards/vol"
 run "client ingest: already dumped" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes

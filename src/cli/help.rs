@@ -179,10 +179,12 @@ each card with its layout, guessed camera, file count and size. Field backup dri
 mag folders are never listed.
 
 FLAGS
+  --details           each card's summary, as Ingest shows it before a pull: shoot date,
+                      clips, total size, frame rate, resolution, GOP (nothing is copied)
   --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
 
 EXAMPLE
-  magvault cards
+  magvault cards --details
 ";
 
 const STATUS: &str = "\

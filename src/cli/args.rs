@@ -28,6 +28,7 @@ const FLAGS: &[&str] = &[
     "--no-sync",
     "--mixed-ok",
     "--force",
+    "--details",
 ];
 
 /// Options that take a value (`--name value` or `--name=value`). Every option `cli.take`s in
