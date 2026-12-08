@@ -42,6 +42,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.producer/<id>.req` | `projects` CLI / server TUI | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
 | `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.clients/<label>/jobcard/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `.producer/seq`, `.clients/<label>/jobcard/seq` | the request writer (`projects::next_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
@@ -87,19 +88,27 @@ reader's own "unreadable" case, given per row).
 | `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps | `temps::file_roundtrip` |
 | `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced | `staging::synced_list_and_pending` |
 | `issues.pending` | `magvault-issues/1` | `issues::queued` (the gate gets the lines only) | sent whole; the gate drops what it cannot read | `issues::the_gate_gets_the_queued_lines_…` |
-| `.req` (requests) | `seq: <n>` after the version line, when the request has a number (D2) | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
+| `.req` (requests) | `seq: <n>` after the version line (D2) | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
 
 `synced` and `issues.pending` never leave the client, so their reader and writer changed
-together in step 2. Nothing sets a request's `seq` yet, and serve does not order by it
-(D2 is still open).
+together in step 2.
+
+**Request order (D2).** Every request writer takes the next number of its spool
+(`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
+writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
+every producer account) and each client key's Job card folder. serve applies a spool's
+requests by `seq:`, lowest first; requests without one (written before D2, or unreadable)
+come after, in the spool's old order: oldest first for the Project manager, by file name
+for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 25:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 26:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
-  `dumps.txt`, `synced` and `issues.pending`. ASC MHL carries the standard's own version.
+  `dumps.txt`, `synced`, `issues.pending` and the spools' `seq` counters. ASC MHL carries
+  the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.
