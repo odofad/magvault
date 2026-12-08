@@ -1,7 +1,7 @@
 # Compliance ratchet baseline (tests/compliance.sh). Counts may only go down.
 # Lower it in the same commit that fixes the cases: tests/compliance.sh --update
-rework_markers 1
-functions_over_100_lines 1
+rework_markers 0
+functions_over_100_lines 0
 functions_over_60_lines 31
 files_over_800_lines 1
 state_literals 0
