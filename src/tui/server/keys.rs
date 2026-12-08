@@ -11,6 +11,9 @@ impl App {
         if self.screen == Screen::Logging {
             return self.logging_key(k);
         }
+        if self.screen == Screen::Library {
+            return self.library_key(k);
+        }
         if k.code == KeyCode::F(1) {
             self.popup = Some(Popup::Help);
             return None;
@@ -43,6 +46,7 @@ impl App {
                     self.screen = Screen::Encoder;
                     Some(Action::Refresh)
                 }
+                KeyCode::Char('l') => Some(self.open_library()),
                 KeyCode::Char('g') => {
                     self.screen = Screen::Logging;
                     self.log = super::logging::Logbook::default();
@@ -53,7 +57,7 @@ impl App {
             },
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
-            Screen::Logging => None,
+            Screen::Logging | Screen::Library => None,
         }
     }
 

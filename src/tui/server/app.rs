@@ -11,6 +11,8 @@ pub enum Screen {
     Encoder,
     /// PLAN.md "Logging module".
     Logging,
+    /// PLAN.md "Library module".
+    Library,
 }
 
 /// What the dashboard counts (read from the database).
@@ -114,6 +116,8 @@ pub enum Action {
     LoadClips(String),
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
+    /// Library: read the lists and the export again.
+    LibLoad,
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -147,6 +151,8 @@ pub struct App {
     pub jsel: usize,
     /// The Logging screen.
     pub log: super::logging::Logbook,
+    /// The Library screen.
+    pub lib: super::library::Library,
 }
 
 impl App {
@@ -163,6 +169,7 @@ impl App {
             show_tech: false,
             jsel: 0,
             log: super::logging::Logbook::default(),
+            lib: super::library::Library::default(),
         }
     }
 

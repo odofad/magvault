@@ -9,12 +9,13 @@
 //! producer cannot write it; serve logs every request with the account that sent it).
 //!
 //! Logging (PLAN.md "Logging module") follows the same rule: a clip's autosave, the mag card
-//! write, "logging complete" and revert are requests to serve.
+//! write, "logging complete" and revert are requests to serve. So does the Library (PLAN.md
+//! "Library module"): an export, its card and its cold-pull requests.
 //!
 //! Files: `app` (the state), `keys` (one handler per screen and popup), `view` (one draw
 //! function per screen, and the popups), `data` (what the screens show), `run` (the terminal
-//! loop), `logging` (the Logging screen: its state, keys and drawing), `tests` (fixtures and
-//! the tests that span keys and screens).
+//! loop), `logging` and `library` (those screens: their state, keys and drawing), `tests`
+//! (fixtures and the tests that span keys and screens).
 
 use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
 use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
@@ -36,6 +37,7 @@ use std::time::{Duration, Instant};
 mod app;
 mod data;
 mod keys;
+pub mod library;
 pub mod logging;
 mod run;
 mod view;

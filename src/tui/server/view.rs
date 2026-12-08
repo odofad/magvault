@@ -51,9 +51,9 @@ pub fn draw(f: &mut Frame, app: &App) {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
             let k = if app.producer {
-                " m Project manager · g Logging · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · g Logging · t Encoder · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · t Encoder · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -80,6 +80,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             footer(f, foot, app, "");
         }
         Screen::Logging => logging_screen(f, [head, body, keys, foot], app),
+        Screen::Library => library_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -88,7 +89,12 @@ pub fn draw(f: &mut Frame, app: &App) {
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
-    let mut m = vec![Line::raw(""), Line::raw("  ▶ m  Project manager"), Line::raw("    g  Logging")];
+    let mut m = vec![
+        Line::raw(""),
+        Line::raw("  ▶ m  Project manager"),
+        Line::raw("    g  Logging"),
+        Line::raw("    l  Library"),
+    ];
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
     }
@@ -340,6 +346,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             (title.clone(), l, 96)
         }
         Popup::Help if app.screen == Screen::Logging => logging_help(),
+        Popup::Help if app.screen == Screen::Library => library_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -447,6 +454,41 @@ fn logging_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
         keys,
     );
     footer(f, foot, app, "");
+}
+
+/// The Library screen with its header, keys line and footer.
+fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Library", app);
+    super::library::draw(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+fn library_help() -> Panel {
+    let lines = [
+        "",
+        "  Browse every project (closed ones too), its mags and their clips, and",
+        "  build an export: the export list is the export card in bins/<name>/.",
+        "  Every change is a request to serve.",
+        "",
+        "  Tab / ← →  pane · ↑↓ project, mag or clip · Enter next pane",
+        "  a   add the selected clip to the export list; the first a asks for",
+        "      the export's name (its folder in the bins). One project per",
+        "      export. The card before each add is kept as exportcard.txt.backup",
+        "  e   start the export: each cold mag on it gets a cold-pull request",
+        "      for the Zmag manager (the media copy comes in a later pass)",
+        "  warm = online on the server · cold = on a zmag only",
+        "  d details · r refresh · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Library".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 fn logging_help() -> Panel {

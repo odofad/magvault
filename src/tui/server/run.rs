@@ -23,6 +23,9 @@ pub fn run(cfg: &Config) -> Result<()> {
                         if app.screen == Screen::Logging {
                             log_load(cfg, &mut app);
                         }
+                        if app.screen == Screen::Library {
+                            library::load(cfg, &mut app.lib);
+                        }
                     }
                 } else if p.since.elapsed() > ANSWER_WAIT {
                     app.not_sent(format!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", ANSWER_WAIT.as_secs()));
@@ -55,7 +58,11 @@ pub fn run(cfg: &Config) -> Result<()> {
                     if app.screen == Screen::Logging {
                         log_load(cfg, &mut app);
                     }
+                    if app.screen == Screen::Library {
+                        library::load(cfg, &mut app.lib);
+                    }
                 }
+                Action::LibLoad => library::load(cfg, &mut app.lib),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => {
