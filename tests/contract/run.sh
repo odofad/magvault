@@ -215,6 +215,8 @@ tick
 run "projects merge Dusk into Field" ms projects merge Dusk --into Field
 run "projects approve: not a temp" ms projects approve Field
 run "encoder status (jobs waiting)" ms encoder status
+run "encoder clips" ms encoder clips "$F1"
+run "encoder clips: unknown mag" ms encoder clips nope
 run "encoder new: unknown profile" ms encoder new "$F1" --profile ghost
 run "encoder new: file not in the mag" ms encoder new "$F1" --profile default-320p --file nope.MP4
 tick

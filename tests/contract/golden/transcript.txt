@@ -90,6 +90,7 @@ USAGE
                                           running / waiting / failed / latest done jobs
   magvault encoder show <job>             one job: mag, project, profile, clips, state,
                                           priority, output folder, runs, error, times, UUID
+  magvault encoder clips <mag>            a mag's clips (relative paths), for --file
   magvault encoder pause | resume         a running job finishes; no new job starts
   magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
   magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
@@ -1179,6 +1180,21 @@ queue    PAUSED (p resumes)
 <ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
+
+### encoder clips
+$ ms encoder clips 20250520_<UUID>
+--- stdout
+PRIVATE/M4ROOT/CLIP/C0001.MP4
+PRIVATE/M4ROOT/CLIP/C0002.MP4
+--- stderr
+--- exit 0
+
+### encoder clips: unknown mag
+$ ms encoder clips nope
+--- stdout
+--- stderr
+error: no mag "nope"
+--- exit 1
 
 ### encoder new: unknown profile
 $ ms encoder new 20250520_<UUID> --profile ghost

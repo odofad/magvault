@@ -59,11 +59,12 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             return Ok(());
         }
         "show" => return job_show(&db()?, cli),
+        "clips" => return mag_clips(&db()?, cli),
         "pause" | "resume" => projects::Request::new(format!("encoder-{sub}").parse()?)?,
         "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(format!("job-{sub}").parse()?)?,
         other => {
             bail!(
-                "unknown encoder action {other:?} (status, show, pause, resume, retry, cancel, requeue, priority, new)"
+                "unknown encoder action {other:?} (status, show, clips, pause, resume, retry, cancel, requeue, priority, new)"
             )
         }
     };
@@ -101,7 +102,7 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     Ok(())
 }
 
-/// The one argument of `encoder show`.
+/// The one argument of `encoder show` / `encoder clips`.
 fn one_arg(cli: &mut Cli, what: &str) -> Result<String> {
     let sub = cli.positional.first().cloned().unwrap_or_default();
     let key = cli.positional.get(1).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))?;
@@ -161,6 +162,22 @@ fn job_lines(j: &encoder::queue::Job) -> Vec<String> {
     l
 }
 
+/// `magvault encoder clips <mag>`: a mag's clips (relative paths), the ones an ad-hoc job
+/// can name with --file (rulebook §20, parity gap G6).
+fn mag_clips(db: &db::Db, cli: &mut Cli) -> Result<()> {
+    let key = one_arg(cli, "a mag (folder or UUID)")?;
+    for path in clip_paths(db, &key)? {
+        println!("{}", util::esc(&path));
+    }
+    Ok(())
+}
+
+/// The clips of a mag named by folder or UUID.
+fn clip_paths(db: &db::Db, key: &str) -> Result<Vec<String>> {
+    let m = mag::store::by_id_or_folder(db, key)?.ok_or_else(|| Error::new(format!("no mag {key:?}")))?;
+    Ok(mag::store::clips_of(db, &m.id)?.into_iter().map(|c| c.relative_path).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,5 +233,25 @@ mod tests {
         assert_eq!(l[5], "  status    failed");
         assert!(l.contains(&"  error     ffmpeg exit 1: bad".to_string()) && !l.iter().any(|x| x.contains("runs")));
         assert!(!l.iter().any(|x| x.contains("not a Magvault proxy")), "a 320p job is the proxy");
+    }
+
+    #[test]
+    fn a_mags_clips_are_its_media_files_by_folder_or_uuid() {
+        use crate::testkit;
+        let s = testkit::server("cli-encoder-clips");
+        let id = "cce28b9f-0000-4000-8000-0000000000c1";
+        testkit::project(&s.db, "cce28b9f-0000-4000-8000-000000000001", "Night", projects::store::Kind::Real, Some(25));
+        testkit::mag(
+            &s.db,
+            id,
+            "cce28b9f-0000-4000-8000-000000000001",
+            &[("A/C0001.MP4", b"one"), ("A/C0001M01.XML", b"<x/>"), ("A/C0002.MP4", b"two")],
+        );
+        let mut by_folder = clip_paths(&s.db, &testkit::folder(id)).unwrap();
+        by_folder.sort();
+        assert_eq!(by_folder, ["A/C0001.MP4", "A/C0002.MP4"], "clips only, not the sidecar");
+        assert_eq!(clip_paths(&s.db, id).unwrap().len(), 2, "by UUID too");
+        assert_eq!(clip_paths(&s.db, "nope").unwrap_err().msg(), "no mag \"nope\"");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }

@@ -398,6 +398,7 @@ USAGE
                                           running / waiting / failed / latest done jobs
   magvault encoder show <job>             one job: mag, project, profile, clips, state,
                                           priority, output folder, runs, error, times, UUID
+  magvault encoder clips <mag>            a mag's clips (relative paths), for --file
   magvault encoder pause | resume         a running job finishes; no new job starts
   magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
   magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
