@@ -73,6 +73,9 @@ pub struct Request {
     pub mag: String,
     pub profile: String,
     pub files: Vec<String>,
+    /// `seq:` (decision D2): the order of requests sent together, so serve applies them in
+    /// order. Read when present; nothing writes it yet (Wave 6, step 1).
+    pub seq: Option<u64>,
 }
 
 impl Request {
@@ -131,6 +134,10 @@ impl Request {
             mag: get("mag"),
             profile: get("profile"),
             files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
+            seq: match get("seq").as_str() {
+                "" => None,
+                n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
+            },
         };
         if !crate::util::uuid_ok(&r.id) {
             crate::bail!("bad request_id");
@@ -296,6 +303,21 @@ mod tests {
         let bad = r.render().replace("Night unit", "Night | unit");
         assert!(Request::parse(&bad).is_err());
         assert!(Request::parse("action: create\n").unwrap_err().msg().contains("magvault-request/1"));
+    }
+
+    #[test]
+    fn request_seq_line_is_read_when_present() {
+        let mut r = Request::new(RequestAction::Rename).unwrap();
+        r.project = "cce28b9f-0000-4000-8000-000000000001".into();
+        r.name = "Night".into();
+        let now = r.render();
+        assert!(!now.contains("seq:"), "nothing writes it yet");
+        assert_eq!(Request::parse(&now).unwrap(), r);
+        // As Wave 6 step 2 writes it: after the version line.
+        let with = now.replacen("format: magvault-request/1\n", "format: magvault-request/1\nseq: 7\n", 1);
+        assert_eq!(Request::parse(&with).unwrap(), Request { seq: Some(7), ..r.clone() });
+        let bad = now.replacen("format: magvault-request/1\n", "format: magvault-request/1\nseq: seven\n", 1);
+        assert!(Request::parse(&bad).unwrap_err().msg().contains("seq \"seven\""));
     }
 
     #[test]
