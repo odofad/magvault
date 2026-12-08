@@ -346,7 +346,7 @@ impl Transport {
     }
 
     /// An export as the server has it; `None` when it has none by that id.
-    pub fn library_export(&self, export: &str) -> Result<Option<lib::LibExport>> {
+    pub fn library_export(&self, export: &str) -> Result<Option<crate::library::ExportView>> {
         Ok(lib::parse_export(&self.call(&format!("{} {export}", LibraryVerb::Export))?))
     }
 

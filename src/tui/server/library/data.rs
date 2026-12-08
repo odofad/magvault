@@ -1,13 +1,15 @@
 //! What the Library screen reads (database opened read-only): every project, the selected
 //! project's mags with their state, the selected mag's clips, and the export being built.
 
-use super::{ClipRow, ExportView, Library, Selected};
+use super::{ClipRow, Library, Selected};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
 use crate::library::card::ExportCard;
 use crate::library::store as exports;
+use crate::library::ExportView;
 use crate::mag::store as mags;
+use crate::tui::library::at;
 
 /// Read the lists again, keeping the selection on the same project, mag and clip.
 pub fn load(cfg: &Config, lib: &mut Library) {
@@ -26,17 +28,14 @@ fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
     lib.mags = mags::states_of_project(&db, &project)?;
     lib.msel = at(lib.mags.iter().map(|m| &m.id), &keep.mag, 0);
     let mag = lib.mag().map(|m| m.id.clone()).unwrap_or_default();
-    lib.clips = mags::clips_of(&db, &mag)?.into_iter().map(|c| ClipRow { id: c.id, rel: c.relative_path }).collect();
+    lib.clips = mags::clips_of(&db, &mag)?
+        .into_iter()
+        .map(|c| ClipRow { id: c.id, rel: c.relative_path, proxy: None })
+        .collect();
     lib.csel = at(lib.clips.iter().map(|c| &c.id), &keep.clip, 0);
     // None until serve has created it (or when it refused the name: the next `a` asks again).
     lib.export = export(cfg, &db, &lib.export_id)?;
     Ok(())
-}
-
-/// Where `id` is in the list; `or` when it is not there (clamped to the list).
-fn at<'a>(ids: impl Iterator<Item = &'a String>, id: &str, or: usize) -> usize {
-    let ids: Vec<&String> = ids.collect();
-    ids.iter().position(|i| *i == id).unwrap_or(or).min(ids.len().saturating_sub(1))
 }
 
 fn export(cfg: &Config, db: &Db, id: &str) -> Result<Option<ExportView>> {
@@ -86,14 +85,5 @@ mod tests {
         assert_eq!((e.name.as_str(), e.clips.len()), ("Cuts", 1));
         assert!(lib.listed(&testkit::clip_id(M, 1)) && lib.csel == 1, "the selection is kept");
         let _ = std::fs::remove_dir_all(&s.root);
-    }
-
-    #[test]
-    fn a_selection_is_found_again_or_kept_in_the_list() {
-        let ids = ["a".to_string(), "b".to_string(), "c".to_string()];
-        assert_eq!(at(ids.iter(), "c", 0), 2);
-        assert_eq!(at(ids.iter(), "gone", 1), 1);
-        assert_eq!(at(ids.iter(), "gone", 9), 2, "clamped");
-        assert_eq!(at([].iter(), "x", 3), 0);
     }
 }

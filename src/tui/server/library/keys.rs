@@ -1,17 +1,16 @@
 //! Keys of the Library screen: the four panes, `a` add to the export list (with the name
 //! prompt the first time), `e` export, `Esc` dashboard.
 
-use super::Pane;
+use crate::tui::library::Waiting;
 use crate::tui::server::{Action, App, Popup, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
-
-const PANES: [Pane; 4] = [Pane::Projects, Pane::Mags, Pane::Clips, Pane::Export];
 
 impl App {
     /// A key on the Library screen (no popup open).
     pub fn library_key(&mut self, k: KeyEvent) -> Option<Action> {
         if self.lib.naming.is_some() {
-            return self.lib_name_key(k);
+            let waiting = if self.pending.is_some() { Waiting::Yes } else { Waiting::No };
+            return self.lib.name_key(k, waiting).map(Action::Submit);
         }
         match k.code {
             KeyCode::Esc => {
@@ -26,80 +25,32 @@ impl App {
                 self.show_tech = !self.show_tech;
                 None
             }
-            KeyCode::Tab | KeyCode::Right => self.lib_pane(1),
-            KeyCode::BackTab | KeyCode::Left => self.lib_pane(-1),
-            KeyCode::Up => self.lib_move(-1),
-            KeyCode::Down => self.lib_move(1),
-            KeyCode::Enter => self.lib_pane(1),
+            KeyCode::Tab | KeyCode::Right | KeyCode::Enter => {
+                self.lib.step_pane(1);
+                None
+            }
+            KeyCode::BackTab | KeyCode::Left => {
+                self.lib.step_pane(-1);
+                None
+            }
+            // Another project or mag is read from the database.
+            KeyCode::Up => self.lib.move_sel(-1).then_some(Action::LibLoad),
+            KeyCode::Down => self.lib.move_sel(1).then_some(Action::LibLoad),
             KeyCode::Char('r') => Some(Action::LibLoad),
             // A request: one at a time.
             KeyCode::Char('a' | 'e') if self.busy() => None,
-            KeyCode::Char('a') => self.lib.add(),
-            KeyCode::Char('e') => self.lib.start(),
+            KeyCode::Char('a') => self.lib.add().map(Action::Submit),
+            KeyCode::Char('e') => self.lib.start().map(Action::Submit),
             _ => None,
         }
     }
-
-    fn lib_pane(&mut self, d: i32) -> Option<Action> {
-        let i = PANES.iter().position(|&p| p == self.lib.pane()).unwrap_or(0) as i32;
-        self.lib.pane = Some(PANES[(i + d).rem_euclid(PANES.len() as i32) as usize]);
-        None
-    }
-
-    /// Up / Down in the pane; another project or mag is read from the database.
-    fn lib_move(&mut self, d: i32) -> Option<Action> {
-        let l = &mut self.lib;
-        let step = |at: usize, len: usize| (at as i32 + d).clamp(0, len.saturating_sub(1) as i32) as usize;
-        l.note = None;
-        match l.pane() {
-            Pane::Projects => {
-                let i = step(l.psel, l.projects.len());
-                (i != l.psel).then(|| {
-                    (l.psel, l.msel, l.csel) = (i, 0, 0);
-                    l.mags.clear();
-                    l.clips.clear();
-                    Action::LibLoad
-                })
-            }
-            Pane::Mags => {
-                let i = step(l.msel, l.mags.len());
-                (i != l.msel).then(|| {
-                    (l.msel, l.csel) = (i, 0);
-                    l.clips.clear();
-                    Action::LibLoad
-                })
-            }
-            Pane::Clips => {
-                l.csel = step(l.csel, l.clips.len());
-                None
-            }
-            Pane::Export => None,
-        }
-    }
-
-    /// The export's name being typed: Enter creates it, Esc gives up.
-    fn lib_name_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let l = &mut self.lib;
-        match k.code {
-            KeyCode::Esc => {
-                l.naming = None;
-                l.note = None;
-            }
-            KeyCode::Enter if self.pending.is_some() => {}
-            KeyCode::Enter => return l.name_entered(),
-            _ => {
-                l.naming.as_mut()?.key(&k);
-            }
-        }
-        None
-    }
 }
-
 #[cfg(test)]
 mod tests {
     use super::super::tests::*;
     use super::*;
     use crate::projects::{Request, RequestAction};
+    use crate::tui::library::Pane;
     use std::time::Instant;
 
     #[test]

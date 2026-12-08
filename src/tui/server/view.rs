@@ -459,7 +459,7 @@ fn logging_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
 /// The Library screen with its header, keys line and footer.
 fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Library", app);
-    super::library::draw(f, body, app);
+    app.draw_library(f, body);
     f.render_widget(
         Paragraph::new(Line::styled(
             " Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard",

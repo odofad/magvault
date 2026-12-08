@@ -9,6 +9,7 @@
 
 use super::card::ExportCard;
 use super::store as exports;
+use super::ExportView;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
@@ -204,17 +205,6 @@ pub fn parse_clips(text: &str) -> Vec<LibClip> {
         .collect()
 }
 
-/// An export as the client shows it: its header, its clips and its cold pulls.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LibExport {
-    pub id: String,
-    pub name: String,
-    pub project_id: String,
-    pub started: String,
-    pub clips: Vec<exports::ExportClip>,
-    pub pulls: Vec<exports::ColdPull>,
-}
-
 /// `id:`, `name:`, `project:`, `started:`, then `clip: uuid | mag uuid | mag state | mag
 /// folder | file name` and `pull: mag uuid | state` lines.
 pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
@@ -233,9 +223,9 @@ pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
 }
 
 /// The export, or `None` when the server has no such export.
-pub fn parse_export(text: &str) -> Option<LibExport> {
+pub fn parse_export(text: &str) -> Option<ExportView> {
     let text = versioned(text, EXPORT_FORMAT).ok()?;
-    let mut e = LibExport::default();
+    let mut e = ExportView::default();
     for l in text.lines() {
         let (k, v) = l.split_once(": ").unwrap_or((l.trim_end_matches(':'), ""));
         match k {
