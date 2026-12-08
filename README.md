@@ -65,7 +65,6 @@ Remote zmag stations, split, HQ toggle, separate mouse-first desktop client, pac
 
 Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
-
 ## Status
 
 **Phase 0 closed** (2026-11-26). Manual-path ingest and reconcile work on hardware. Report: `docs/tests/phase0-report.md`.
@@ -74,15 +73,24 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 2 paused.** Slices 1–4 implemented (temp projects, Project manager, Producer key + Job card, Encoder). Slices 5–6 are still open.
 
-**Phase 3 started: Logging, first pass (server TUI).** `g` on the server dashboard: pick a mag and a clip, log the locked fields (description, tags, rating, slow motion, technical note, shot type, camera operator, director / producer). Each change is saved when the field is left (a request to serve); the mag card gets the logging when the clip, mag or screen is left, keeping one backup; `v` reverts to it, `c` marks the mag complete. Not yet: the client view, playback, a CLI command (gap G7 in `docs/tui-cli-parity.md`).
+**Phase 3 in progress: Logging, first pass (server TUI).** Deployed and short-checked on hardware (`c65eaad`, report `docs/tests/logging-c65eaad-short-check-20261208.md`).
+- `g` opens Logging: pick mag + clip, edit locked fields (description, tags, rating, slow motion, technical note, shot type, camera operator, director/producer).
+- Autosave on field leave (request to serve); magcard rewritten on leaving clip/mag/screen (single backup); `v` revert + undo; `c` mark complete.
+- Two visual issues remain: Mags list does not scroll (only first ~11 rows visible), header says `producer (read-only)` even though edits work.
+- Not yet: client view, playback, CLI command (gap G7).
 
-**Compliance rework** (to `docs/coding-rulebook.md`)
-- Wave 0 (safety net) done on 2026-12-03 (`c50ae09`). Formatting, clippy, compliance ratchet, behaviour-recording contract, inventories.
-- Wave 1 (foundations) done on 2026-12-03 (`eb51722`, tag `rework-w1`). `lib.rs`, `ErrorKind`, `sys.rs`, `Cmd`, db helpers, typed vocabulary, shared widgets, `shared/rules.rs`.
-- Wave 2 (defects) done on 2026-12-03 (`6a4483a`, tag `rework-w2`). D1–D6, E1–E3, A–J and retest fixes. Compliance counts improved; hardware retests passed.
-- Wave 3 (data layer) done on 2026-12-03 (`f43edaf`, tag `rework-w3`). Every table owned by its store; §14/§15 compliance counts at 0. Hardware retest passed (`63ef276`).
-- Wave 4 (unit tests on the data path) done on 2026-12-04 (`ce87113`, tag `rework-w4`). Unit and integration tests (`tests/*.rs`); 155 → 261 tests; modules without unit tests 12 → 5 (TUI and helper).
-- Wave 5 (structure and size) done on 2026-12-08 (tag `rework-w5`). Modules split (`cli/`, `encoder/`, `tui/`, `projects/`, `config/`, `fieldset/`, `client/`, `ingest/`), the `Ui` interface, `ErrorKind`, every external call through `cmd.rs`, `gate::reply`, no Q4 globals, CLI commands for every TUI action (G1–G6). No function over 100 lines, no `src` file over 800 lines, `main.rs` 5 lines; recorded behaviour unchanged except the new commands and the gate refusal's exit 3.
+**Formats / consistency waves closed.**
+- Wave 6 (version lines on formats) closed.
+- Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
+
+**Compliance rework** (to `docs/coding-rulebook.md`) completed through Wave 5 (`rework-w5`, 2026-12-08).
+
+**Progress**
+- Phase 0 and Phase 1 closed and hardware-verified.
+- Phase 2 paused (slices 5–6 open).
+- Phase 3 Logging first pass is on the server and short-checked; two visual fixes pending.
+- Request format now versioned and sequenced.
+- Compliance rework through Wave 5 complete.
 
 Full plan and status: `docs/compliance-rework-plan.md`.
 
