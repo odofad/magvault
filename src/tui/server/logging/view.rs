@@ -83,7 +83,11 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     if l.data.mags.is_empty() {
         lines.push(Line::styled("  No online mag with clips.", dim()));
     }
-    for (i, m) in l.data.mags.iter().enumerate() {
+    // Inside the border: the heading, the rows, the hint. The rows scroll with the selection.
+    let room = area.height.saturating_sub(2) as usize;
+    let rows = room.saturating_sub(2).max(1);
+    let start = l.msel.saturating_sub(rows - 1);
+    for (i, m) in l.data.mags.iter().enumerate().skip(start).take(rows) {
         let done = if m.mag.complete { " ✓ done" } else { "" };
         let count = format!("{}/{}{done}", m.mag.logged, m.mag.clips);
         let name = cut(&m.mag.folder, w.saturating_sub(count.chars().count() + 3));
@@ -92,7 +96,6 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
         lines.push(if m.mag.complete { Line::styled(row, good()) } else { Line::raw(row) });
     }
     let hint = if l.mag().is_some_and(|m| m.mag.complete) { "c  open logging again" } else { "c  mark mag complete" };
-    let room = area.height.saturating_sub(2) as usize;
     while lines.len() + 1 < room {
         lines.push(Line::raw(""));
     }
@@ -332,6 +335,36 @@ mod tests {
     use super::super::tests::*;
     use super::super::*;
     use crate::tui::server::Screen;
+    use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn the_mag_list_scrolls_to_keep_the_selected_mag_in_view() {
+        let mut a = logging();
+        let first = a.log.data.mags[0].clone();
+        for n in 1..20u8 {
+            let mut m = first.clone();
+            (m.mag.id, m.mag.folder) =
+                (format!("cce28b9f-0000-4000-8000-0000000001{n:02}"), format!("20261130_m{n:02}"));
+            m.mag.complete = n == 19;
+            a.log.data.mags.push(m);
+        }
+        a.log.pane = Pane::Mags;
+        for _ in 0..19 {
+            press(&mut a, &[key(KeyCode::Down)]);
+        }
+        assert_eq!(a.log.msel, 19);
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("▶ 20261130_m19") && s.contains("✓ done"), "{w}x{h}\n{s}");
+            assert!(!s.contains("20261201_a3f9c2"), "the first has scrolled off");
+            assert!(s.contains("c  open logging again"), "the hint stays");
+        }
+        // Back to the top: the first row again.
+        for _ in 0..19 {
+            press(&mut a, &[key(KeyCode::Up)]);
+        }
+        assert!(screen(&a, 120, 36).contains("▶ 20261201_a3f9c2"));
+    }
 
     #[test]
     fn the_dashboard_opens_logging_and_reads_the_mags() {
