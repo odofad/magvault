@@ -66,11 +66,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
         if !crate::gate::valid_client(&label) {
             continue;
         }
-        let Ok(rd) = std::fs::read_dir(c.path().join(JOBCARD_DIR)) else { continue };
-        let mut reqs: Vec<PathBuf> =
-            rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect();
-        reqs.sort();
-        for path in reqs {
+        for path in queued(&c.path().join(JOBCARD_DIR)) {
             let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             let by = format!("client key {label}");
@@ -118,6 +114,19 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
     n
 }
 
+/// A client key's Job card requests, in the order serve applies them: by `seq:` (D2), then
+/// by file name. None when the folder cannot be read.
+fn queued(dir: &Path) -> Vec<PathBuf> {
+    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let reqs: Vec<(PathBuf, PathBuf)> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "req"))
+        .map(|p| (p.clone(), p))
+        .collect();
+    super::request::in_seq_order(reqs)
+}
+
 /// Gate side: queue a Job card request for this client and wait for serve's answer.
 pub fn gate_jobcard(
     spool_mine: &Path,
@@ -132,6 +141,7 @@ pub fn gate_jobcard(
     r.requirements = Some(req);
     let dir = spool_mine.join(JOBCARD_DIR);
     std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
+    r.seq = Some(super::request::next_seq(&dir)?);
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))

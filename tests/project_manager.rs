@@ -190,6 +190,41 @@ fn every_request_is_answered_and_removed_even_a_malformed_one() {
 }
 
 #[test]
+fn submitted_requests_carry_the_spools_next_seq_and_are_applied_in_that_order() {
+    let s = server("pm-seq");
+    let now = std::time::SystemTime::now();
+    let secs = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let results = projects::results_dir(&s.cfg);
+    std::fs::create_dir_all(&results).unwrap();
+    std::fs::write(results.join(magvault::gate::ALIVE_FILE), format!("alive {secs} 1 idle\n")).unwrap();
+    let first = request(A::Create, named("Night", Some(25)));
+    let second = request(A::Create, named("NIGHT", Some(50)));
+    let third = request(A::Create, named("DAY", Some(25)));
+    for r in [&first, &second, &third] {
+        projects::submit(&s.cfg, r).unwrap();
+    }
+    let spool = projects::spool_dir(&s.cfg);
+    let req_file = |r: &projects::Request| spool.join(format!("{}.req", r.id));
+    let seq =
+        |r: &projects::Request| projects::Request::parse(&std::fs::read_to_string(req_file(r)).unwrap()).unwrap().seq;
+    assert_eq!([seq(&first), seq(&second), seq(&third)], [Some(1), Some(2), Some(3)]);
+    // A request without seq: (written before D2), older than all of them by the clock.
+    let unnumbered = request(A::Create, named("Day", Some(25)));
+    queue(&s, &unnumbered);
+    // The clock says second, then unnumbered, then the rest; seq: decides.
+    let ago = |n| now - std::time::Duration::from_secs(n);
+    for (r, age) in [(&second, 60), (&unnumbered, 120)] {
+        std::fs::File::options().write(true).open(req_file(r)).unwrap().set_modified(ago(age)).unwrap();
+    }
+    assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 4);
+    let ok = |r: &projects::Request| projects::result(&s.cfg, &r.id).unwrap().ok;
+    assert!(ok(&first), "seq 1 first");
+    assert!(!ok(&second), "seq 2 after it: the name is taken by then");
+    assert!(ok(&third), "seq 3");
+    assert!(!ok(&unnumbered), "a request without seq: after those with one");
+}
+
+#[test]
 fn requests_are_applied_oldest_first() {
     let s = server("pm-order");
     let first = request(A::Create, named("Night", Some(25)));

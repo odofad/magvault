@@ -107,6 +107,46 @@ fn the_job_card_only_changes_requirements_and_only_of_an_open_project() {
 }
 
 #[test]
+fn the_gate_numbers_a_keys_job_cards_and_serve_applies_them_in_that_order() {
+    let s = server("jc-seq");
+    let (spool, results) = gate_dirs(&s);
+    let p = uuid(1);
+    project(&s, &p, "Night", Kind::Real, Some(25));
+    producer_keys(&s, "dit-a");
+    // No serve: the gate gives up waiting, and its requests stay queued, numbered.
+    let mine = spool.join("dit-a");
+    for f in [30, 50] {
+        assert!(projects::gate_jobcard(&mine, &results, "dit-a", &p, fps(f), Duration::ZERO).is_err());
+    }
+    let dir = mine.join(projects::JOBCARD_DIR);
+    let mut seqs: Vec<(u64, Option<u32>)> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "req"))
+        .map(|e| {
+            let r = Request::parse(&std::fs::read_to_string(e.path()).unwrap()).unwrap();
+            (r.seq.unwrap(), r.requirements.unwrap().fps)
+        })
+        .collect();
+    seqs.sort_unstable();
+    assert_eq!(seqs, [(1, Some(30)), (2, Some(50))]);
+    assert_eq!(projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results), 2);
+    assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(50), "seq 2 applied last");
+
+    // Numbered against their file names: seq: decides, not the name.
+    let numbered = |id: u32, seq: u64, f: u32| {
+        let mut r = requirements(&p, f);
+        (r.id, r.seq) = (uuid(id), Some(seq));
+        r
+    };
+    let (early, late) = (numbered(9, 3, 24), numbered(2, 4, 60));
+    job_card(&spool, "dit-a", &early);
+    job_card(&spool, "dit-a", &late);
+    assert_eq!(projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results), 2);
+    assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(60));
+}
+
+#[test]
 fn folders_that_are_not_client_labels_are_never_read() {
     let s = server("jc-labels");
     let (spool, results) = gate_dirs(&s);

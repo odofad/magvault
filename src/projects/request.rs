@@ -6,7 +6,8 @@ use super::{results_dir, set_mode, spool_dir};
 use crate::cardinfo::Requirements;
 use crate::config::Config;
 use crate::error::{Error, Result};
-use crate::textfile::{check_card_field, parse_config};
+use crate::textfile::{check_card_field, parse_config, version_line, versioned};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 crate::text_enum! {
@@ -73,8 +74,9 @@ pub struct Request {
     pub mag: String,
     pub profile: String,
     pub files: Vec<String>,
-    /// `seq:` (decision D2): the order of requests sent together. Written after the version
-    /// line when set, read when present. Nothing sets it yet, and serve does not order by it.
+    /// `seq:` (decision D2): the request's place in its spool, written after the version
+    /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
+    /// requests in this order.
     pub seq: Option<u64>,
 }
 
@@ -208,8 +210,66 @@ pub fn serve_alive(cfg: &Config) -> std::result::Result<(), String> {
     }
 }
 
-/// Write the request into the spool (refused, with nothing written, when serve is down: a
-/// request that waits for a later start would surprise the producer).
+/// D2: a spool's counter file, `<spool>/seq`: its version line and the last number given out.
+pub const SEQ_FILE: &str = "seq";
+/// The counter file's version line (rulebook §17).
+pub const SEQ_FORMAT: &str = "magvault-seq/1";
+
+/// D2: the next sequence number for a request written into the spool `dir`. One counter per
+/// spool (the Project manager's, and each client key's Job card folder), kept in
+/// `<dir>/seq` under a file lock, so two writers never take the same number; it survives
+/// restarts. Numbers only grow; a request that is then not written leaves a gap.
+pub fn next_seq(dir: &Path) -> Result<u64> {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let path = dir.join(SEQ_FILE);
+    let what = |e: std::io::Error| Error::new(format!("cannot use the request counter {}: {e}", path.display()));
+    let mut f =
+        std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(what)?;
+    f.lock().map_err(what)?;
+    let mut text = String::new();
+    f.read_to_string(&mut text).map_err(what)?;
+    let Some(last) = last_seq(&text) else {
+        crate::bail!("the request counter {} is unreadable; fix or remove it (nothing was sent)", path.display());
+    };
+    let next = last + 1;
+    // The new text is never shorter than the old (the number only grows): written in place.
+    let body = format!("{}{next}\n", version_line(SEQ_FORMAT));
+    f.seek(SeekFrom::Start(0)).map_err(what)?;
+    f.write_all(body.as_bytes()).map_err(what)?;
+    f.set_len(body.len() as u64).map_err(what)?;
+    // Every producer account writes the Project manager's counter.
+    set_mode(&path, 0o660);
+    Ok(next)
+}
+
+/// The last number in a counter file: 0 for a new (empty) one, `None` when unreadable.
+fn last_seq(text: &str) -> Option<u64> {
+    let n = versioned(text, SEQ_FORMAT).ok()?.trim();
+    if n.is_empty() {
+        Some(0)
+    } else {
+        n.parse().ok()
+    }
+}
+
+/// D2: the order serve applies a spool's requests in. Those with a `seq:` first, lowest
+/// first; then those without one (written before D2, or unreadable, which are answered as
+/// such) in the spool's own order `key`, which also breaks ties between equal numbers.
+pub(super) fn in_seq_order<K: Ord>(reqs: Vec<(K, PathBuf)>) -> Vec<PathBuf> {
+    let mut keyed: Vec<_> = reqs
+        .into_iter()
+        .map(|(key, path)| {
+            let seq = std::fs::read_to_string(&path).ok().and_then(|t| Request::parse(&t).ok()).and_then(|r| r.seq);
+            (seq.is_none(), seq.unwrap_or(0), key, path)
+        })
+        .collect();
+    keyed.sort();
+    keyed.into_iter().map(|(_, _, _, path)| path).collect()
+}
+
+/// Write the request into the spool, with the spool's next sequence number unless it has
+/// one (refused, with nothing written, when serve is down: a request that waits for a later
+/// start would surprise the producer).
 pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     if let Err(st) = serve_alive(cfg) {
         crate::bail!("{st}; the Project manager needs serve running (nothing was sent)");
@@ -217,6 +277,10 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     let dir = spool_dir(cfg);
     if !dir.is_dir() {
         crate::bail!("the producer spool {} does not exist; start serve once as the magvault user", dir.display());
+    }
+    let mut req = req.clone();
+    if req.seq.is_none() {
+        req.seq = Some(next_seq(&dir)?);
     }
     let tmp = dir.join(format!("{}.tmp", req.id));
     std::fs::write(&tmp, req.render()).map_err(|e| {
@@ -263,6 +327,72 @@ pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_spool(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("mv-seq-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_spools_sequence_numbers_grow_and_survive_a_restart() {
+        let d = temp_spool("grow");
+        assert_eq!([next_seq(&d).unwrap(), next_seq(&d).unwrap(), next_seq(&d).unwrap()], [1, 2, 3]);
+        // The counter is a file: a new run (a new process) goes on from it.
+        assert_eq!(std::fs::read_to_string(d.join(SEQ_FILE)).unwrap(), "format: magvault-seq/1\n3\n");
+        assert_eq!(next_seq(&d).unwrap(), 4);
+        // Grows past a longer number, in place.
+        std::fs::write(d.join(SEQ_FILE), "format: magvault-seq/1\n99\n").unwrap();
+        assert_eq!(next_seq(&d).unwrap(), 100);
+        assert_eq!(std::fs::read_to_string(d.join(SEQ_FILE)).unwrap(), "format: magvault-seq/1\n100\n");
+        // An unreadable counter refuses rather than start again from 1.
+        std::fs::write(d.join(SEQ_FILE), "format: magvault-seq/1\nlots\n").unwrap();
+        assert!(next_seq(&d).unwrap_err().msg().contains("unreadable"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn writers_at_the_same_time_never_share_a_sequence_number() {
+        let d = temp_spool("race");
+        let writers: Vec<_> = (0..8)
+            .map(|_| {
+                let d = d.clone();
+                std::thread::spawn(move || (0..25).map(|_| next_seq(&d).unwrap()).collect::<Vec<u64>>())
+            })
+            .collect();
+        let mut all: Vec<u64> = writers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+        all.sort_unstable();
+        assert_eq!(all, (1..=200).collect::<Vec<u64>>());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_spool_is_applied_by_seq_then_the_requests_without_one_in_its_own_order() {
+        let d = temp_spool("order");
+        let write = |name: &str, seq: Option<u64>| {
+            let mut r = Request::new(RequestAction::EncoderPause).unwrap();
+            r.seq = seq;
+            let p = d.join(format!("{name}.req"));
+            std::fs::write(&p, r.render()).unwrap();
+            p
+        };
+        // (the spool's own key, the file): the key alone would give a, b, c, d, e.
+        let reqs = vec![
+            (1, write("a", None)),
+            (2, write("b", Some(3))),
+            (3, write("c", Some(1))),
+            (4, write("d", Some(1))),
+            (5, write("e", Some(2))),
+        ];
+        std::fs::write(d.join("f.req"), "not a request\n").unwrap();
+        let mut with_bad = reqs.clone();
+        with_bad.push((0, d.join("f.req")));
+        let names: Vec<String> =
+            in_seq_order(with_bad).iter().map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, ["c", "d", "e", "b", "f", "a"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn request_actions_are_the_words_of_the_request_format() {

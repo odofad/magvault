@@ -22,15 +22,15 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
     let spool = spool_dir(cfg);
     let results = results_dir(cfg);
     let Ok(rd) = std::fs::read_dir(&spool) else { return 0 };
-    let mut reqs: Vec<(i64, PathBuf)> = rd
+    let reqs: Vec<(i64, PathBuf)> = rd
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "req"))
         .filter_map(|p| std::fs::metadata(&p).ok().map(|m| (m.mtime(), p)))
         .collect();
-    reqs.sort();
+    // By seq: (D2), then oldest first.
     let mut n = 0;
-    for (_, path) in reqs {
+    for path in super::request::in_seq_order(reqs) {
         let owner = std::fs::metadata(&path).map(|m| m.uid()).unwrap_or(u32::MAX);
         let by = user_name(owner);
         let text = std::fs::read_to_string(&path).unwrap_or_default();

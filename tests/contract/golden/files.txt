@@ -915,6 +915,10 @@ encoders: encoders
 telemetry_live: /dev/shm/magvault-telemetry.json
 telemetry_disk: <W>/srv/state/telemetry-latest.json
 
+=== <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
+format: magvault-seq/1
+1
+
 === <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (18 file(s))
 format: magvault-outcome/1
 status: ok
@@ -1008,6 +1012,10 @@ message: Field is already a real project
 
 === <W>/srv/mags/.incoming/.producer-results/serve.alive  (1 file(s))
 stopped <EPOCH>
+
+=== <W>/srv/mags/.incoming/.producer/seq  (1 file(s))
+format: magvault-seq/1
+18
 
 === <W>/srv/mags/.incoming/.results/assignments.txt  (1 file(s))
 format: magvault-assignments/1

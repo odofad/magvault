@@ -166,7 +166,8 @@ pub fn request(action: RequestAction, fill: impl FnOnce(&mut Request)) -> Reques
     r
 }
 
-/// Put a request into the producer spool, as `projects::submit` writes it.
+/// Put a request into the producer spool as it is: no `seq:` unless the request has one
+/// (`projects::submit` also gives it the spool's next number).
 pub fn queue(s: &Server, r: &Request) -> PathBuf {
     let path = projects::spool_dir(&s.cfg).join(format!("{}.req", r.id));
     std::fs::write(&path, r.render()).unwrap();
