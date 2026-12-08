@@ -110,7 +110,7 @@ pub fn mag(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> Path
     let dir = s.cfg.paths.mags.join(&folder);
     for (i, (rel, bytes)) in files.iter().enumerate() {
         let sha = sha256(bytes);
-        let clip = rel.ends_with(".MP4").then(|| format!("{id}-clip{i}"));
+        let clip = rel.ends_with(".MP4").then(|| clip_id(id, i));
         if let Some(c) = &clip {
             let c = mags::NewClip {
                 id: c,
@@ -153,6 +153,15 @@ pub fn mag(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> Path
 }
 
 /// SHA-256 of `bytes`, as the manifest stores it.
+/// The id of the clip made from file `i` of mag `id`: a UUID when the mag's is one (the
+/// mag's with a first group of its own).
+pub fn clip_id(id: &str, i: usize) -> String {
+    match id.get(8..) {
+        Some(rest) if id.len() == 36 => format!("c11b{i:04x}{rest}"),
+        _ => format!("{id}-clip{i}"),
+    }
+}
+
 pub fn sha256(bytes: &[u8]) -> String {
     let mut h = magvault::hash::Sha256::new();
     h.update(bytes);

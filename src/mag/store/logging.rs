@@ -77,6 +77,27 @@ fn log_of(db: &Db, c: &Clip) -> Result<ClipLog> {
     })
 }
 
+/// Where a clip is: its mag and its path there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipPlace {
+    pub mag: String,
+    pub rel: String,
+}
+
+impl FromRow for ClipPlace {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(ClipPlace { mag: r.text("mag_id")?, rel: r.text("relative_path")? })
+    }
+}
+
+/// The mag and path of a clip; `None` when there is no such clip.
+///
+/// # Errors
+/// A database error.
+pub fn clip_place(db: &Db, clip: &str) -> Result<Option<ClipPlace>> {
+    db.query_one_as("SELECT mag_id, relative_path FROM clips WHERE id = ?1", &[clip.into()])
+}
+
 const SELECT_CLIP: &str = "SELECT id, relative_path, duration_ms, fps, width, height, rating, slow_motion, shot_type,
         description, technical_note, proxy_status FROM clips";
 

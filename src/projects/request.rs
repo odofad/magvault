@@ -4,6 +4,7 @@
 
 use super::{results_dir, set_mode, spool_dir};
 use crate::cardinfo::Requirements;
+use crate::cliplog::{ClipLog, ShotType};
 use crate::config::Config;
 use crate::error::{Error, Result};
 use crate::textfile::{check_card_field, parse_config, version_line, versioned};
@@ -32,10 +33,38 @@ crate::text_enum! {
         JobRequeue = "job-requeue",
         JobPriority = "job-priority",
         JobNew = "job-new",
+        LogClip = "log-clip",
+        LogCard = "log-card",
+        LogComplete = "log-complete",
+        LogReopen = "log-reopen",
+        LogRevert = "log-revert",
     }
 }
 
 impl RequestAction {
+    /// A Logging action (PLAN.md "Logging module"): any account that may send requests.
+    pub fn is_logging(self) -> bool {
+        matches!(
+            self,
+            RequestAction::LogClip
+                | RequestAction::LogCard
+                | RequestAction::LogComplete
+                | RequestAction::LogReopen
+                | RequestAction::LogRevert
+        )
+    }
+
+    /// The module serve logs the request under.
+    pub fn module(self) -> &'static str {
+        if self.is_encoder() {
+            "encoder"
+        } else if self.is_logging() {
+            "logging"
+        } else {
+            "project"
+        }
+    }
+
     /// An Encoder action (admin only).
     pub fn is_encoder(self) -> bool {
         matches!(
@@ -74,6 +103,10 @@ pub struct Request {
     pub mag: String,
     pub profile: String,
     pub files: Vec<String>,
+    /// Logging (PLAN.md "Logging module"): `log-clip` sends a clip's whole logging; the other
+    /// Logging actions name the mag.
+    pub clip: String,
+    pub log: ClipLog,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
     /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
     /// requests in this order.
@@ -112,6 +145,9 @@ impl Request {
         for f in &self.files {
             s.push_str(&format!("file: {f}\n"));
         }
+        if self.action == RequestAction::LogClip {
+            s.push_str(&render_log(&self.clip, &self.log));
+        }
         s
     }
 
@@ -140,6 +176,8 @@ impl Request {
             mag: get("mag"),
             profile: get("profile"),
             files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
+            clip: get("clip"),
+            log: parse_log(&kv)?,
             seq: match get("seq").as_str() {
                 "" => None,
                 n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
@@ -164,8 +202,63 @@ impl Request {
         }
         check_card_field("project name", &r.name)?;
         check_card_field("project notes", &r.notes)?;
+        if r.action.is_logging() {
+            check_logging(&r)?;
+        }
         Ok(r)
     }
+}
+
+/// A `log-clip` request's fields: every one, so serve stores the clip's whole logging.
+fn render_log(clip: &str, l: &ClipLog) -> String {
+    let mut s = format!("clip: {clip}\n");
+    for (k, v) in [("description", &l.description), ("technical_note", &l.technical_note)] {
+        s.push_str(&format!("{k}: {v}\n"));
+    }
+    s.push_str(&format!("rating: {}\n", l.rating.map(|r| r.to_string()).unwrap_or_default()));
+    s.push_str(&format!("slow_motion: {}\n", if l.slow_motion { "yes" } else { "no" }));
+    s.push_str(&format!("shot_type: {}\n", l.shot_type.map(ShotType::as_str).unwrap_or_default()));
+    for (k, names) in [("tag", &l.tags), ("camera_operator", &l.camera_operators), ("director_producer", &l.directors)]
+    {
+        for n in names {
+            s.push_str(&format!("{k}: {n}\n"));
+        }
+    }
+    s
+}
+
+fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
+    let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    let all = |k: &str| kv.iter().filter(|(a, _)| a == k).map(|(_, v)| v.clone()).collect();
+    Ok(ClipLog {
+        description: get("description"),
+        technical_note: get("technical_note"),
+        rating: match get("rating").as_str() {
+            "" => None,
+            n => Some(n.parse::<u8>().map_err(|_| Error::new(format!("rating {n:?} is not 1-5")))?),
+        },
+        slow_motion: get("slow_motion") == "yes",
+        shot_type: match get("shot_type").as_str() {
+            "" => None,
+            t => Some(t.parse()?),
+        },
+        tags: all("tag"),
+        camera_operators: all("camera_operator"),
+        directors: all("director_producer"),
+    })
+}
+
+/// A Logging request names its clip (`log-clip`, with fields serve can store) or its mag.
+fn check_logging(r: &Request) -> Result<()> {
+    if r.action == RequestAction::LogClip {
+        if !crate::util::uuid_ok(&r.clip) {
+            crate::bail!("clip is not a clip UUID");
+        }
+        r.log.check().map_err(Error::new)?;
+    } else if !crate::util::uuid_ok(&r.mag) {
+        crate::bail!("mag is not a mag UUID");
+    }
+    Ok(())
 }
 
 /// What `serve` answered.
@@ -395,6 +488,42 @@ mod tests {
     }
 
     #[test]
+    fn a_log_clip_request_carries_the_whole_logging_and_reads_back() {
+        let mut r = Request::new(RequestAction::LogClip).unwrap();
+        r.clip = "cce28b9f-0000-4000-8000-000000000011".into();
+        r.log = ClipLog {
+            description: "Sun setting: stage left".into(),
+            rating: Some(4),
+            slow_motion: true,
+            shot_type: Some(ShotType::Close),
+            tags: vec!["sunset".into(), "crowd".into()],
+            camera_operators: vec!["Thabo".into()],
+            directors: vec!["Naledi Dlamini".into()],
+            ..Default::default()
+        };
+        let text = r.render();
+        assert!(text.contains("technical_note: \n"), "an empty field is sent too: {text}");
+        assert_eq!(Request::parse(&text).unwrap(), r);
+        // Cleared fields read back cleared.
+        r.log = ClipLog::default();
+        assert_eq!(Request::parse(&r.render()).unwrap(), r);
+        // What serve could not store is refused when read.
+        let bad = |from: &str, to: &str| Request::parse(&r.render().replacen(from, to, 1)).unwrap_err().into_msg();
+        assert!(bad("rating: \n", "rating: 7\n").contains("rating 7"));
+        assert!(bad("shot_type: \n", "shot_type: dolly\n").contains("dolly"));
+        assert!(bad("clip: cce28b9f", "clip: x").contains("clip is not a clip UUID"));
+        let mut card = Request::new(RequestAction::LogCard).unwrap();
+        assert!(Request::parse(&card.render()).unwrap_err().msg().contains("mag is not a mag UUID"));
+        card.mag = "cce28b9f-0000-4000-8000-000000000012".into();
+        assert_eq!(Request::parse(&card.render()).unwrap(), card);
+        assert!(!card.render().contains("clip:"), "only log-clip sends the fields");
+        assert_eq!(
+            [RequestAction::LogClip, RequestAction::JobNew, RequestAction::Merge].map(RequestAction::module),
+            ["logging", "encoder", "project"]
+        );
+    }
+
+    #[test]
     fn request_actions_are_the_words_of_the_request_format() {
         // `action:` in magvault-request/1 files (rulebook §8): never renamed.
         let words: Vec<&str> = RequestAction::ALL.iter().map(|a| a.as_str()).collect();
@@ -415,7 +544,12 @@ mod tests {
                 "job-cancel",
                 "job-requeue",
                 "job-priority",
-                "job-new"
+                "job-new",
+                "log-clip",
+                "log-card",
+                "log-complete",
+                "log-reopen",
+                "log-revert"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();

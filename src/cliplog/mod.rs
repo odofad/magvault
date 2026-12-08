@@ -1,7 +1,9 @@
 //! Clip logging (PLAN.md "Logging module", "Logging fields (locked)", "Logging on the mag
 //! card"): the fields an operator logs per clip, how they are checked, and how they map to a
 //! line of the mag card's `# logging` section. The database keeps them ([`crate::mag::store`]),
-//! serve writes them ([`crate::projects`] requests), and the server TUI edits them.
+//! serve writes them (Logging requests, [`apply`]), and the server TUI edits them.
+
+pub mod apply;
 
 use crate::magcard::LoggingRow;
 use crate::textfile::check_card_field;

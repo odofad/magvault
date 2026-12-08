@@ -50,13 +50,17 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
-                    let module = if r.action.is_encoder() { "encoder" } else { "project" };
-                    log.info(module, &format!("{} by {by}: {message}", r.action));
+                    let line = format!("{} by {by}: {message}", r.action);
+                    // A clip's autosave comes at every field the operator leaves: debug only.
+                    if r.action == RequestAction::LogClip {
+                        log.debug(r.action.module(), &line);
+                    } else {
+                        log.info(r.action.module(), &line);
+                    }
                     Outcome { ok: true, message, project }
                 }
                 Err(e) => {
-                    let module = if r.action.is_encoder() { "encoder" } else { "project" };
-                    log.warn(module, &format!("{} by {by} refused: {}", r.action, e.msg()));
+                    log.warn(r.action.module(), &format!("{} by {by} refused: {}", r.action, e.msg()));
                     Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
                 }
             },
@@ -207,6 +211,9 @@ type Applied = (String, String, Vec<(String, String)>);
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
     if r.action.is_encoder() {
         return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
+    }
+    if r.action.is_logging() {
+        return crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()));
     }
     match r.action {
         RequestAction::Create => create(db, r, by, now),

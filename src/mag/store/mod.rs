@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 
 mod logging;
 pub use logging::{
-    clip_log, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of, LogMag,
+    clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of,
+    ClipPlace, LogMag,
 };
 
 crate::text_enum! {
