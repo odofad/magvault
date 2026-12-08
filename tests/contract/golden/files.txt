@@ -545,6 +545,7 @@ format: magvault-role/1
 producer
 
 === <W>/client/temp-projects.txt  (1 file(s))
+format: magvault-temp-projects/1
 # magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes
 
 === <W>/server/cameras/generic-avchd.cam  (1 file(s))

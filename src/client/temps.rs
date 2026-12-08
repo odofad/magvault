@@ -90,8 +90,8 @@ fn path(cc: &ClientConfig) -> PathBuf {
     cc.dir.join(FILE)
 }
 
-/// The version line (rulebook §17) of `temp-projects.txt`, above its `#` header line. The
-/// reader accepts the file with or without it; nothing writes it yet (Wave 6, step 1).
+/// The version line (rulebook §17) of `temp-projects.txt`, its first line, above the `#`
+/// header line. The reader also accepts the file without it (written before Wave 6).
 pub const FORMAT: &str = "magvault-temp-projects/1";
 
 /// The temps in `temp-projects.txt`. A file in another format version reads as empty.
@@ -115,7 +115,8 @@ pub fn parse(text: &str) -> Vec<Temp> {
 }
 
 pub fn render(temps: &[Temp]) -> String {
-    let mut s = String::from(
+    let mut s = crate::textfile::version_line(FORMAT);
+    s.push_str(
         "# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes\n",
     );
     for t in temps {
@@ -397,9 +398,11 @@ mod tests {
             mags: vec!["x".into(), "y".into()],
             notes: "n, with comma".into(),
         };
-        let now = render(std::slice::from_ref(&t));
-        assert_eq!(parse(&format!("{}{now}", crate::textfile::version_line(FORMAT))), vec![t.clone()]);
+        let with = render(std::slice::from_ref(&t));
+        assert!(with.starts_with("format: magvault-temp-projects/1\n# magvault temp projects"));
+        let now = with.strip_prefix(&crate::textfile::version_line(FORMAT)).unwrap();
+        assert_eq!(parse(&with), vec![t.clone()]);
         assert!(parse(&format!("format: magvault-temp-projects/2\n{now}")).is_empty());
-        assert_eq!(parse(&now), vec![t]);
+        assert_eq!(parse(now), vec![t]);
     }
 }
