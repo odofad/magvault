@@ -15,6 +15,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const ISSUES_FILE: &str = "issues.pending";
+/// The version line (rulebook §17) of `issues.pending`, its first line; a queue without it
+/// (written before Wave 6) is read too. The gate's `log` verb gets the queued lines only.
+pub const ISSUES_FORMAT: &str = "magvault-issues/1";
 const ISSUES_MAX_LINES: usize = 200;
 const SAME_LINE_SECONDS: u64 = 60;
 
@@ -60,17 +63,21 @@ impl Issues {
             return;
         }
         q.recent.insert(key, Instant::now());
-        let existing = std::fs::read_to_string(&q.path).map(|t| t.lines().count()).unwrap_or(0);
+        let existing = std::fs::read_to_string(&q.path).map(|t| queued(&t).lines().count()).unwrap_or(0);
         if existing >= ISSUES_MAX_LINES {
             q.dropped += 1;
             return;
         }
-        let line = format!(
+        let mut line = format!(
             "{} [{}] {}\n",
             level.as_str(),
             crate::time::iso_utc(crate::time::now_secs()),
             crate::gate::clean_line(msg)
         );
+        // A new queue starts with its version line.
+        if std::fs::metadata(&q.path).map(|m| m.len() == 0).unwrap_or(true) {
+            line.insert_str(0, &crate::textfile::version_line(ISSUES_FORMAT));
+        }
         use std::io::Write;
         // Best effort: the issue is already in the client log; only its copy for the server is lost.
         let _ = std::fs::OpenOptions::new()
@@ -86,10 +93,7 @@ impl Issues {
             let mut q = crate::util::lock(&self.0);
             (q.path.clone(), std::mem::take(&mut q.dropped))
         };
-        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
-        if dropped > 0 {
-            text.push_str(&format!("WARN {dropped} more client line(s) dropped (client queue full)\n"));
-        }
+        let text = to_send(&std::fs::read_to_string(&path).unwrap_or_default(), dropped);
         if text.trim().is_empty() {
             return;
         }
@@ -105,12 +109,34 @@ impl Issues {
         } else {
             // Put the lines back in front of anything queued meanwhile.
             let newer = std::fs::read_to_string(&path).unwrap_or_default();
+            let unsent = std::fs::read_to_string(&sending).unwrap_or_default();
             // Best effort: the lines stay in the sending file, which is retried next time.
-            let _ = std::fs::write(&path, format!("{}{newer}", std::fs::read_to_string(&sending).unwrap_or_default()));
+            let _ = std::fs::write(&path, requeue(&unsent, &newer));
             // Already sent; a leftover file is sent again next time (the server log may show it twice).
             let _ = std::fs::remove_file(&sending);
         }
     }
+}
+
+/// The queued lines of a queue file, without its version line. A queue in another format
+/// version is taken whole: the gate drops the lines it cannot read.
+fn queued(text: &str) -> &str {
+    crate::textfile::versioned(text, ISSUES_FORMAT).unwrap_or(text)
+}
+
+/// What the gate's `log` verb gets: the queued lines, and a line for those dropped.
+fn to_send(text: &str, dropped: usize) -> String {
+    let mut text = queued(text).to_string();
+    if dropped > 0 {
+        text.push_str(&format!("WARN {dropped} more client line(s) dropped (client queue full)\n"));
+    }
+    text
+}
+
+/// The queue after a failed send: the unsent lines in front of those queued meanwhile,
+/// under one version line.
+fn requeue(unsent: &str, newer: &str) -> String {
+    format!("{}{}{}", crate::textfile::version_line(ISSUES_FORMAT), queued(unsent), queued(newer))
 }
 
 /// Queue a line in this run's queue (nothing when the run has none: tests, `init`).
@@ -137,8 +163,26 @@ mod tests {
     use super::*;
     use crate::testkit;
 
+    /// The queued lines; a queue file starts with its version line.
     fn lines(dir: &Path) -> Vec<String> {
-        std::fs::read_to_string(dir.join(ISSUES_FILE)).unwrap_or_default().lines().map(str::to_string).collect()
+        let text = std::fs::read_to_string(dir.join(ISSUES_FILE)).unwrap_or_default();
+        if !text.is_empty() {
+            assert!(text.starts_with("format: magvault-issues/1\n"), "{text}");
+        }
+        queued(&text).lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_gate_gets_the_queued_lines_and_a_failed_send_keeps_one_version_line() {
+        let a = "WARN [2026-12-08T10:00:00Z] one\n";
+        let b = "ERROR [2026-12-08T10:01:00Z] two\n";
+        let with = |t: &str| format!("format: {ISSUES_FORMAT}\n{t}");
+        // With and without the version line (a queue from before Wave 6), the same lines.
+        assert_eq!(to_send(&with(a), 0), a);
+        assert_eq!(to_send(a, 0), a);
+        assert_eq!(to_send(&with(a), 2), format!("{a}WARN 2 more client line(s) dropped (client queue full)\n"));
+        assert_eq!(requeue(&with(a), &with(b)), with(&format!("{a}{b}")));
+        assert_eq!(requeue(a, ""), with(a));
     }
 
     #[test]

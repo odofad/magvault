@@ -313,7 +313,7 @@ mod tests {
         let mut rep = Report { synced: 0, failed: 0, waiting: Vec::new() };
         fail(&cc, &log, &mut rep, F1, &Error::new("upload failed\nrsync: connection reset".into()));
         let queued = std::fs::read_to_string(dir.join("issues.pending")).unwrap();
-        assert!(queued.starts_with("ERROR ["), "{queued}");
+        assert!(queued.starts_with("format: magvault-issues/1\nERROR ["), "{queued}");
         assert!(queued.ends_with(&format!("] sync: Mag {F1} failed, stays pending: upload failed\n")), "{queued}");
         assert_eq!(rep.failed, 1);
         let text = testkit::log_text(&dir);
