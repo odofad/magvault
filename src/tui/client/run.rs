@@ -15,6 +15,12 @@ enum Bg {
     Done(std::result::Result<String, String>, Option<String>),
     /// serve's answer to a Job card change (project label, answer).
     JobCard(String, std::result::Result<String, String>),
+    /// A Library read (its number, what the gate answered).
+    Library(u64, std::result::Result<super::library::Loaded, String>),
+    /// serve's answers to export requests (the last one's, or the refusal).
+    LibAnswer(std::result::Result<String, String>),
+    /// A proxy pull ended (the mag folder, how many proxies).
+    LibPulled(String, std::result::Result<usize, String>),
 }
 
 fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf]) {
@@ -68,6 +74,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let (otx, orx) = channel::<out::Msg>();
     let log = Log::new(&cc.logs);
     let mut app = App::new(Snapshot::empty(cc.staging.clone()), scan_roots.clone());
+    app.lib.cache = cc.proxy_cache.clone();
     app.refreshing = true;
     app.needs_sudo = !fieldset::is_root();
     if cc.server.is_some() {
@@ -125,6 +132,18 @@ impl Session<'_> {
                 self.refresh(app);
             }
             Bg::Preview(p, r) => app.set_preview(p, r),
+            Bg::Library(gen, r) => app.lib.loaded(gen, r),
+            Bg::LibAnswer(r) => {
+                app.lib.answered(r);
+                self.lib_load(app);
+            }
+            Bg::LibPulled(folder, r) => {
+                match &r {
+                    Ok(n) => self.log.info("library", &format!("pulled {n} proxies of {folder}")),
+                    Err(e) => self.log.warn("library", &format!("proxy pull of {folder} failed: {e}")),
+                }
+                app.lib.pulled(&folder, r);
+            }
             Bg::Done(r, prepared) => {
                 while let Ok(m) = self.orx.try_recv() {
                     app.job_msg(m);
@@ -157,6 +176,9 @@ impl Session<'_> {
                 self.log.warn("project", &jobcard_log_line(&label, Err(&why)));
             }
             Action::JobCard { project, label, req } => self.send_jobcard(project, label, req),
+            Action::LibLoad => self.lib_load(app),
+            Action::LibSend(reqs) => self.lib_send(reqs),
+            Action::LibPull { folder, rels } => self.lib_pull(folder, rels),
             Action::SudoCancelled(what) => {
                 self.log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
                 client::queue_issue(self.cc, Level::Warn, &format!("sudo cancelled: {what}"));
@@ -189,6 +211,64 @@ impl Session<'_> {
             let r = r.map(|m| if m.is_empty() { format!("{label}: Job card changed") } else { m });
             // The TUI has quit: nobody is waiting for this result.
             let _ = tx.send(Bg::JobCard(label, r));
+        });
+    }
+
+    /// Read the Library through the gate on a thread; the answer comes back as
+    /// `Bg::Library`.
+    fn lib_load(&self, app: &mut App) {
+        let ask = app.lib.ask();
+        let (tx, cc) = (self.tx.clone(), self.cc.clone());
+        std::thread::spawn(move || {
+            let r = match client::Transport::new(&cc) {
+                None => Err("no server configured: the Library reads from the server".to_string()),
+                Some(t) => super::library::load(&t, &ask).map_err(|e| e.into_msg()),
+            };
+            // The TUI has quit: nobody is waiting for this result.
+            let _ = tx.send(Bg::Library(ask.gen, r));
+        });
+    }
+
+    /// Send export requests through the gate in order, each waiting for serve's answer; the
+    /// first refusal stops the rest. Logged in the client's log.
+    fn lib_send(&self, reqs: Vec<crate::projects::Request>) {
+        let (tx, cc, log) = (self.tx.clone(), self.cc.clone(), Log::new(&self.cc.logs));
+        std::thread::spawn(move || {
+            let Some(t) = client::Transport::new(&cc) else {
+                // The TUI has quit: nobody is waiting for this result.
+                let _ = tx.send(Bg::LibAnswer(Err("no server configured; nothing was sent".into())));
+                return;
+            };
+            let mut r = Ok(String::new());
+            for q in &reqs {
+                let args = super::library::gate_args(q);
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                r = t.export_request(q.action, &args).map_err(|e| e.into_msg());
+                match &r {
+                    Ok(m) => log.info("library", &format!("{}: {m}", q.action)),
+                    Err(e) => log.warn("library", &format!("{} not applied: {e}", q.action)),
+                }
+                if r.is_err() {
+                    break;
+                }
+            }
+            // The TUI has quit: nobody is waiting for this result.
+            let _ = tx.send(Bg::LibAnswer(r));
+        });
+    }
+
+    /// Pull a mag's missing proxies on a thread; the end comes back as `Bg::LibPulled`.
+    fn lib_pull(&self, folder: String, rels: Vec<String>) {
+        let (tx, cc) = (self.tx.clone(), self.cc.clone());
+        std::thread::spawn(move || {
+            let r = match client::Transport::new(&cc) {
+                None => Err("no server configured".to_string()),
+                Some(t) => {
+                    t.pull_proxies(&folder, &rels, &cc.proxy_cache).map(|()| rels.len()).map_err(|e| e.into_msg())
+                }
+            };
+            // The TUI has quit: nobody is waiting for this result.
+            let _ = tx.send(Bg::LibPulled(folder, r));
         });
     }
 

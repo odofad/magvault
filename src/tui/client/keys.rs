@@ -74,6 +74,7 @@ impl App {
             }
             Screen::Ingest => self.ingest_key(k),
             Screen::JobCard => self.jobcard_key(k),
+            Screen::Library => self.library_key(k),
         }
     }
 
@@ -164,10 +165,7 @@ impl App {
                 self.screen = Screen::Stub(Stub::Logging);
                 None
             }
-            'l' => {
-                self.screen = Screen::Stub(Stub::Library);
-                None
-            }
+            'l' => self.open_library(),
             'h' => {
                 self.screen = Screen::Stub(Stub::ServerDashboard);
                 None

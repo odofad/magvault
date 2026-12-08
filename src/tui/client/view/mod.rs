@@ -10,6 +10,7 @@ mod dashboard;
 mod ingest;
 mod job;
 mod jobcard;
+mod library;
 
 use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
@@ -162,6 +163,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => dashboard::draw(f, area, app),
         Screen::Ingest => ingest::draw(f, area, app),
         Screen::JobCard => jobcard::draw(f, area, app),
+        Screen::Library => library::draw(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
@@ -180,7 +182,6 @@ fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let (title, text) = match s {
         Stub::Logging => ("Logging", "Logging comes in Phase 3 (PLAN.md roadmap)."),
-        Stub::Library => ("Library", "Library comes in Phase 3 (PLAN.md roadmap)."),
         Stub::ServerDashboard => {
             ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
         }

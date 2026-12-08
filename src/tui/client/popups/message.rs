@@ -33,6 +33,22 @@ pub(super) fn message_panel(app: &App, m: &[String]) -> Panel {
     ("Magvault".into(), l, 84)
 }
 
+/// F1 text for the Library.
+fn library_help() -> Vec<String> {
+    vec![
+        "  1 Projects  every project on the server, open and closed".to_string(),
+        "  2 Mags      the project's mags: warm (online on the server), cold (on a zmag)".to_string(),
+        "  3 Clips     each clip's 320p proxy: local (in the proxy cache), missing (on the".to_string(),
+        "              server: p pulls the mag's missing ones), pulling, not made yet".to_string(),
+        "  4 Player and export list   playback comes later; the list is the export card".to_string(),
+        "".to_string(),
+        "  a add the clip to the export list (the first a asks for the export's name)".to_string(),
+        "  e export: the server starts it and asks the Zmag manager for cold mags".to_string(),
+        "  Both are requests to the server: it applies them and answers. Online only.".to_string(),
+        "  p pull missing proxies   r read again from the server".to_string(),
+    ]
+}
+
 /// F1 text for a screen.
 fn help_lines(screen: Screen) -> (String, Vec<String>) {
     let shared = vec![
@@ -49,7 +65,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             vec![
                 "  i Ingest   j Job card   g Logging   l Library   h Server dashboard   s Settings".to_string(),
                 "  y sync pending mags with the server   r refresh".to_string(),
-                "  Logging, Library, Server dashboard and Settings come in later phases.".to_string(),
+                "  Logging, Server dashboard and Settings come in later phases.".to_string(),
             ],
         ),
         Screen::Ingest => (
@@ -85,10 +101,31 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  A local temp (T) is changed in Ingest (3 Project, e). r refreshes.".to_string(),
             ],
         ),
+        Screen::Library => ("Help · Library", library_help()),
         Screen::Stub(_) => {
             ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
         }
     };
     l.extend(shared);
     (title.to_string(), l)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_screen_has_its_help_and_the_shared_keys() {
+        for (screen, want) in [
+            (Screen::Dashboard, "l Library"),
+            (Screen::Ingest, "5 Targets"),
+            (Screen::JobCard, "producer key"),
+            (Screen::Library, "p pull missing proxies"),
+        ] {
+            let (title, lines) = help_lines(screen);
+            assert!(title.starts_with("Help"), "{title}");
+            assert!(lines.iter().any(|l| l.contains(want)), "{title}: {want}");
+            assert!(lines.iter().any(|l| l.contains("Esc  back to the dashboard")), "{title}");
+        }
+    }
 }

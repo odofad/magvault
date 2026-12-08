@@ -9,13 +9,15 @@
 //! `out` sink and show as a progress bar and lines. The sudo password is asked in the TUI
 //! and handed to `sudo -S` once (never logged). Ctrl-C cancels a running step.
 //!
-//! Files: `app` (state), `keys` (screen keys), `popups/` (one file per popup: keys and
-//! drawing), `view/` (one file per screen), `data` (the snapshot), `run` (the screen loop
-//! and the worker threads), `tests` (fixtures; each file holds its own tests).
+//! Files: `app` (state), `keys` (screen keys), `library` (the Library screen's state and
+//! keys), `popups/` (one file per popup: keys and drawing), `view/` (one file per screen),
+//! `data` (the snapshot), `run` (the screen loop and the worker threads), `tests`
+//! (fixtures; each file holds its own tests).
 
 pub mod app;
 pub mod data;
 mod keys;
+pub mod library;
 mod popups;
 mod run;
 #[cfg(test)]
