@@ -90,7 +90,13 @@ fn path(cc: &ClientConfig) -> PathBuf {
     cc.dir.join(FILE)
 }
 
+/// The version line (rulebook §17) of `temp-projects.txt`, above its `#` header line. The
+/// reader accepts the file with or without it; nothing writes it yet (Wave 6, step 1).
+pub const FORMAT: &str = "magvault-temp-projects/1";
+
+/// The temps in `temp-projects.txt`. A file in another format version reads as empty.
 pub fn parse(text: &str) -> Vec<Temp> {
+    let Ok(text) = crate::textfile::versioned(text, FORMAT) else { return Vec::new() };
     text.lines()
         .filter(|l| !l.starts_with('#'))
         .filter_map(|l| {
@@ -391,6 +397,9 @@ mod tests {
             mags: vec!["x".into(), "y".into()],
             notes: "n, with comma".into(),
         };
-        assert_eq!(parse(&render(std::slice::from_ref(&t))), vec![t]);
+        let now = render(std::slice::from_ref(&t));
+        assert_eq!(parse(&format!("{}{now}", crate::textfile::version_line(FORMAT))), vec![t.clone()]);
+        assert!(parse(&format!("format: magvault-temp-projects/2\n{now}")).is_empty());
+        assert_eq!(parse(&now), vec![t]);
     }
 }
