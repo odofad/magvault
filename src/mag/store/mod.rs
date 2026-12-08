@@ -7,6 +7,9 @@ use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
 use std::collections::BTreeMap;
 
+mod logging;
+pub use logging::{people_of, tags_of};
+
 crate::text_enum! {
     /// `mags.status`.
     pub enum MagStatus {
@@ -446,38 +449,6 @@ pub fn insert_file(db: &Db, f: &NewFile) -> Result<()> {
         ],
     )
     .map(drop)
-}
-
-struct Name {
-    name: String,
-}
-
-impl FromRow for Name {
-    fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(Name { name: r.text("name")? })
-    }
-}
-
-/// A clip's tags, by name (letter case ignored).
-///
-/// # Errors
-/// A database error.
-pub fn tags_of(db: &Db, clip: &str) -> Result<Vec<String>> {
-    let rows: Vec<Name> = db
-        .query_as("SELECT tag AS name FROM clip_tags WHERE clip_id = ?1 ORDER BY tag COLLATE NOCASE", &[clip.into()])?;
-    Ok(rows.into_iter().map(|n| n.name).collect())
-}
-
-/// A clip's people in a role, by name (letter case ignored).
-///
-/// # Errors
-/// A database error.
-pub fn people_of(db: &Db, clip: &str, role: PersonRole) -> Result<Vec<String>> {
-    let rows: Vec<Name> = db.query_as(
-        "SELECT name FROM clip_people WHERE clip_id = ?1 AND role = ?2 ORDER BY name COLLATE NOCASE",
-        &[clip.into(), s(role)],
-    )?;
-    Ok(rows.into_iter().map(|n| n.name).collect())
 }
 
 #[cfg(test)]
