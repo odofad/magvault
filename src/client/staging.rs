@@ -54,10 +54,16 @@ fn synced_path(staging: &Path) -> PathBuf {
     staging.join(STATE_DIR).join(SYNCED_FILE)
 }
 
-/// Staged mags the server has confirmed (only those still in staging).
+/// The version line (rulebook §17) of `<staging>/.magvault/synced`, its first line. The
+/// reader also accepts the file without it (written before Wave 6).
+pub const SYNCED_FORMAT: &str = "magvault-synced/1";
+
+/// Staged mags the server has confirmed (only those still in staging). A list in another
+/// format version names none: every staged mag counts as pending.
 pub fn synced(staging: &Path) -> BTreeSet<String> {
-    let listed: BTreeSet<String> = std::fs::read_to_string(synced_path(staging))
-        .unwrap_or_default()
+    let text = std::fs::read_to_string(synced_path(staging)).unwrap_or_default();
+    let Ok(text) = crate::textfile::versioned(&text, SYNCED_FORMAT) else { return BTreeSet::new() };
+    let listed: BTreeSet<String> = text
         .lines()
         .filter_map(|l| l.split_whitespace().next())
         .filter(|f| is_mag_folder(f))
@@ -75,7 +81,9 @@ pub fn pending(staging: &Path) -> Vec<String> {
 fn write_synced(staging: &Path, set: &BTreeSet<String>) -> Result<()> {
     let dir = staging.join(STATE_DIR);
     std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
-    let text: String = set.iter().map(|f| format!("{f}\n")).collect();
+    let text: String = std::iter::once(crate::textfile::version_line(SYNCED_FORMAT))
+        .chain(set.iter().map(|f| format!("{f}\n")))
+        .collect();
     atomic_write(&synced_path(staging), text.as_bytes())
 }
 
@@ -414,6 +422,14 @@ mod tests {
         mark_synced(&d, F1).unwrap();
         assert_eq!(pending(&d), vec![F2.to_string()]);
         assert!(synced(&d).contains(F1));
+        // Written with its version line first; read the same without it (before Wave 6).
+        let with = std::fs::read_to_string(synced_path(&d)).unwrap();
+        assert_eq!(with, format!("format: {SYNCED_FORMAT}\n{F1}\n"));
+        std::fs::write(synced_path(&d), format!("{F1}\n")).unwrap();
+        assert!(synced(&d).contains(F1));
+        std::fs::write(synced_path(&d), format!("format: magvault-synced/2\n{F1}\n")).unwrap();
+        assert!(synced(&d).is_empty(), "another version names none");
+        std::fs::write(synced_path(&d), &with).unwrap();
         remove(&d, F1).unwrap();
         assert!(synced(&d).is_empty());
         assert_eq!(mags(&d), vec![F2.to_string()]);

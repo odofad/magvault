@@ -1,4 +1,5 @@
 === <W>/cli/staging/.magvault/synced  (1 file(s))
+format: magvault-synced/1
 20250521_<UUID>
 20250522_<UUID>
 
