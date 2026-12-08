@@ -1,6 +1,6 @@
 # Export bins browser mockup (ratatui)
 
-> **Mockup only.** Design reference for the Export bins browser. There is no code yet.
+> **Mockup.** Design reference for the Export bins browser. The server screen exists (first pass); where it differs is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values (export names, projects, dates, clips) are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Export bins", "exportcard.txt", "Export bins browser"). This is a **read-only** viewer for existing exports under the `bins/` path. There is no editing and no delete in this screen. Exports are found by walking `bins/` and reading each `exportcard.txt`; the folders are the record.
@@ -115,3 +115,15 @@ Status values are the four in PLAN.md: **warm, cold, copying, done**. The sample
 - **Date column.** The list shows the `created` date from the card. PLAN.md says "date" without naming which card field.
 - **Status of finished-looking exports.** PLAN.md does not say whether `done` means copied and hash/MHL-verified; the mockup treats it as all clips copied.
 - **Sidecars.** The On disk pane lists only the clip files; sidecar names are not specified in PLAN.md.
+
+## Implementation notes (server, first pass)
+
+The open points above are settled by PLAN.md "Status rules"; the screen does this:
+
+- **Clip status.** `done` once copied, `copying` while it is; otherwise `cold` when the clip's mag is not online (cold, being pulled back, or not on the server) and `warm` when it is. "Copied" is the database's `copy_status: done`, set by the copy step once a file is copied and checked (a later pass). A failed copy counts as not copied.
+- **Export status.** `cold` if any clip is cold; `done` when every clip is copied; `copying` while some clips are copied or being copied; `warm` otherwise (an empty card too). Until the copy step exists, an export is `warm` or `cold`.
+- **Date** is the card's `created` date.
+- **On disk** lists every file under the export folder (clips and sidecars, as they are named), each source mag's folder with the files under it, and the card's mags with no folder yet as `(no files yet)`. A file being copied is marked `(copying)`.
+- A folder under `bins/` without a readable `exportcard.txt` is listed as `no card`; its card pane says what is wrong. `e` / `l` on it, or on a folder the database does not know, says why instead of opening the Library.
+- The header is the server TUI's own (title, account, serve state), not `read-only · server`; F1 has the screen's help; `r` reads `bins/` again.
+- `e` / `l` open the Library on the export's project with its export list in focus. Esc there returns to the dashboard.

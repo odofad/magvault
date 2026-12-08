@@ -93,6 +93,12 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - Server side: the gate needs the server config for these verbs. Put `--config <server config dir>` on the key's command line (`magvault --config /srv/mvtest/config gate --spool … --results … --client dit-a`); it is never looked up, and a key without it is refused the Library with a message naming the option. The gate's account (`magvaultclient`) must be able to read the database file (and its folder), `bins/` and `proxies/db/`. The other gate verbs need neither.
 - Not yet: offline browsing and the offline export queue (described in `docs/mockups/library.md`), pulling finished exports, playback, CLI command (gap G8).
 
+**Phase 5 piece: Export bins browser, first pass (server TUI).**
+- `e` on the server dashboard: every export under `bins/` (name, project, created date, status), the selected export's card with each clip's status, and its folder on disk. Read-only.
+- Status: a clip is done (copied), copying, cold (its mag is not online) or warm; an export is cold if any clip is, done when all are copied. Until the media copy exists, exports are warm or cold.
+- `e` / `l` open the export in the Library for editing.
+- Not yet: the client view, CLI command (gap G9).
+
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
 - Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
@@ -102,7 +108,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware.
+- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server) is in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.
 

@@ -83,6 +83,7 @@ No CLI commands were added: the gate verbs are what the screen uses.
 |---|---|---|---|
 | `m` | open the Project manager | `magvault projects` | same (see below) |
 | `t` | open the Encoder (admin) | `magvault encoder` | same (see below) |
+| `e` | open the Export bins browser | — | see Export bins screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -123,6 +124,17 @@ The server TUI (PLAN.md "Library module"); the client's is above.
 | `e` | start the export: cold-pull requests for its cold mags (`export-start`) | — | **gap G8** |
 | — | the export list (the card) and its cold pulls | read `bins/<name>/exportcard.txt` | **gap G8** |
 
+### Export bins screen
+
+Read-only (PLAN.md "Export bins browser"). No CLI commands were added.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `ls <bins>` (no status) | **gap G9** |
+| Enter | an export's card with each clip's status, and its folder on disk | read `bins/<name>/exportcard.txt`, `ls -R bins/<name>` (no status) | **gap G9** |
+| `e` / `l` | open the export in the Library for editing | — | n/a (navigation; the Library's own gap is G8) |
+| Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
+
 ### Encoder screen (admin)
 
 | Key | Action | CLI | Status |
@@ -154,5 +166,6 @@ The server TUI (PLAN.md "Library module"); the client's is above.
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
+| G9 | the Export bins browser (server) | none yet: a `magvault bins` command (list with status, show one export's card and files) |
 
 Every other TUI action has a CLI path.
