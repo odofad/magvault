@@ -20,6 +20,7 @@ use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::ui::Ui;
 use crate::util::esc;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Verify a local mag copy, upload it, commit, and wait for the server's confirmation.
@@ -68,72 +69,100 @@ fn precheck(cams: Option<&[client::ServerCamera]>, mag_dir: &Path, folder: &str)
         .map_err(|why| Error::new(format!("not uploaded: {why}")))
 }
 
-#[expect(clippy::too_many_lines, reason = "rework: wave 5, split it (rulebook §18)")]
 pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -> Result<Report> {
     let log = Log::new(&cc.logs);
     let t = Transport::new(cc).ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
     t.ping().map_err(|e| {
         Error::new(format!("the server is not reachable; nothing synced, mags stay pending ({})", e.msg()))
     })?;
-    // A committer that stays down ends the whole sync (each mag would wait again).
-    let mut committer_down = false;
     interrupt::install();
-    let mut rep = Report { synced: 0, failed: 0, waiting: Vec::new() };
     let mut sets = fieldset::sets(&fieldset::drives(scan_roots));
     let cams = client::server_cameras(cc, Some(&t));
-
-    // Local staging: pending until the server confirms.
-    for folder in staging::pending(&cc.staging) {
-        if interrupt::requested() || committer_down {
-            break;
-        }
-        let dir = cc.staging.join(&folder);
-        crate::say!("sync {folder} (local staging) …");
-        match precheck(cams.as_deref(), &dir, &folder).and_then(|_| send(&t, cc, &dir, &folder, &crate::out::Out)) {
-            Ok(()) => {
-                staging::mark_synced(&cc.staging, &folder)?;
-                // A mounted field set with the same mag: its copy is on the server too.
-                let mut on_set = None;
-                if let Some(s) =
-                    sets.iter_mut().find(|s| s.status == SetStatus::Valid && s.mags.iter().any(|m| m.folder == folder))
-                {
-                    if s.pending().iter().any(|m| m.folder == folder) {
-                        fieldset::mark_synced(s, &folder)?;
-                    }
-                    on_set = Some(s.label.clone());
-                }
-                staging::record_server(cc, &folder, on_set.as_deref());
-                log.info("sync", &format!("Mag {folder} committed on the server (from local staging)"));
-                crate::out!("synced    {folder}  (local staging)");
-                rep.synced += 1;
-            }
-            Err(e) => {
-                committer_down = e.kind() == ErrorKind::CommitterDown;
-                fail(cc, &log, &mut rep, &folder, &e)
-            }
-        }
-    }
-
-    // Staged mags on the server: autoclean once two backups exist (server + a mounted
-    // field set that holds the mag).
-    for folder in staging::synced(&cc.staging) {
-        let b =
-            staging::Backups { server: true, field_set: staging::set_holding(&sets, &folder).map(|s| s.label.clone()) };
-        match staging::autoclean(cc, &folder, &b, &log)? {
-            staging::Clean::Removed => crate::out!("cleaned   {folder}  (local staging: two backups exist)"),
-            staging::Clean::Kept(why) => crate::out!("kept      {folder}  (local staging: {why})"),
-        }
-    }
+    let mut pass = Pass {
+        cc,
+        t: &t,
+        log: &log,
+        cams: cams.as_deref(),
+        rep: Report { synced: 0, failed: 0, waiting: Vec::new() },
+        committer_down: false,
+    };
+    pass.staging(&mut sets)?;
+    autoclean_staged(cc, &sets, &log)?;
     let confirmed = staging::synced(&cc.staging);
+    for set in sets.iter_mut().filter(|s| set_label.is_none_or(|l| l == s.label)) {
+        pass.field_set(set, &confirmed)?;
+    }
+    // Assignment pull-back: cards in staging and on mounted sets follow the server's project
+    // (a producer merged or approved a temp).
+    let map = crate::projects::pullback::fetch(cc, Some(&t));
+    for r in crate::projects::pullback::apply(cc, &map, scan_roots, &log) {
+        crate::out!("assigned  {}  now in project {}  ({}; card rewritten)", r.folder, r.project, r.place);
+    }
+    Ok(pass.rep)
+}
 
-    // Field sets: master is the sync source; synced is recorded on both drives.
-    for set in sets.iter_mut() {
-        if set_label.is_some_and(|l| l != set.label) {
-            continue;
+/// One sync pass: what every mag's send needs, and what the pass found so far.
+struct Pass<'a> {
+    cc: &'a ClientConfig,
+    t: &'a Transport,
+    log: &'a Log,
+    cams: Option<&'a [client::ServerCamera]>,
+    rep: Report,
+    /// A committer that stays down ends the whole sync (each mag would wait again).
+    committer_down: bool,
+}
+
+impl Pass<'_> {
+    /// Stop here: a stop signal, or the committer stayed down.
+    fn stopped(&self) -> bool {
+        interrupt::requested() || self.committer_down
+    }
+
+    /// A mag that failed stays pending.
+    fn failed(&mut self, folder: &str, e: &Error) {
+        self.committer_down = e.kind() == ErrorKind::CommitterDown;
+        fail(self.cc, self.log, &mut self.rep, folder, e);
+    }
+
+    /// Local staging: pending until the server confirms.
+    fn staging(&mut self, sets: &mut [fieldset::FieldSet]) -> Result<()> {
+        let (cc, log) = (self.cc, self.log);
+        for folder in staging::pending(&cc.staging) {
+            if self.stopped() {
+                break;
+            }
+            let dir = cc.staging.join(&folder);
+            crate::say!("sync {folder} (local staging) …");
+            match precheck(self.cams, &dir, &folder).and_then(|_| send(self.t, cc, &dir, &folder, &crate::out::Out)) {
+                Ok(()) => {
+                    staging::mark_synced(&cc.staging, &folder)?;
+                    // A mounted field set with the same mag: its copy is on the server too.
+                    let mut on_set = None;
+                    if let Some(s) = sets
+                        .iter_mut()
+                        .find(|s| s.status == SetStatus::Valid && s.mags.iter().any(|m| m.folder == folder))
+                    {
+                        if s.pending().iter().any(|m| m.folder == folder) {
+                            fieldset::mark_synced(s, &folder)?;
+                        }
+                        on_set = Some(s.label.clone());
+                    }
+                    staging::record_server(cc, &folder, on_set.as_deref());
+                    log.info("sync", &format!("Mag {folder} committed on the server (from local staging)"));
+                    crate::out!("synced    {folder}  (local staging)");
+                    self.rep.synced += 1;
+                }
+                Err(e) => self.failed(&folder, &e),
+            }
         }
+        Ok(())
+    }
+
+    /// A field set: the master is the sync source; synced is recorded on both drives.
+    fn field_set(&mut self, set: &mut fieldset::FieldSet, confirmed: &BTreeSet<String>) -> Result<()> {
         let pending: Vec<String> = set.pending().iter().map(|m| m.folder.clone()).collect();
         if pending.is_empty() {
-            continue;
+            return Ok(());
         }
         if set.status != SetStatus::Valid {
             let why = match &set.status {
@@ -145,12 +174,12 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 set.label,
                 pending.len()
             );
-            rep.waiting.push(set.label.clone());
-            continue;
+            self.rep.waiting.push(set.label.clone());
+            return Ok(());
         }
         let master = set.roots()?.0.to_path_buf();
         for folder in pending {
-            if interrupt::requested() || committer_down {
+            if self.stopped() {
                 break;
             }
             crate::say!("sync {folder} (field set {}) …", set.label);
@@ -158,40 +187,53 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
                 // Already confirmed from its local staging copy: no second upload.
                 Ok(())
             } else {
-                precheck(cams.as_deref(), &master.join(&folder), &folder)
-                    .and_then(|_| send(&t, cc, &master.join(&folder), &folder, &crate::out::Out))
+                precheck(self.cams, &master.join(&folder), &folder)
+                    .and_then(|_| send(self.t, self.cc, &master.join(&folder), &folder, &crate::out::Out))
             };
             match sent {
-                Ok(()) => {
-                    fieldset::mark_synced(set, &folder)?;
-                    staging::record_server(cc, &folder, Some(&set.label));
-                    log.info(
-                        "sync",
-                        &format!("Mag {folder} committed on the server; marked synced on field set {}", set.label),
-                    );
-                    crate::out!("synced    {folder}  (field set {})", set.label);
-                    rep.synced += 1;
-                    if confirmed.contains(&folder) {
-                        let b = staging::Backups { server: true, field_set: Some(set.label.clone()) };
-                        if staging::autoclean(cc, &folder, &b, &log)? == staging::Clean::Removed {
-                            crate::out!("cleaned   {folder}  (local staging: two backups exist)");
-                        }
-                    }
-                }
-                Err(e) => {
-                    committer_down = e.kind() == ErrorKind::CommitterDown;
-                    fail(cc, &log, &mut rep, &folder, &e)
-                }
+                Ok(()) => self.set_mag_synced(set, &folder, confirmed)?,
+                Err(e) => self.failed(&folder, &e),
             }
         }
+        Ok(())
     }
-    // Assignment pull-back: cards in staging and on mounted sets follow the server's project
-    // (a producer merged or approved a temp).
-    let map = crate::projects::pullback::fetch(cc, Some(&t));
-    for r in crate::projects::pullback::apply(cc, &map, scan_roots, &log) {
-        crate::out!("assigned  {}  now in project {}  ({}; card rewritten)", r.folder, r.project, r.place);
+
+    /// A field-set mag is on the server: marked synced on both drives, and its local staging
+    /// copy cleaned once two backups exist.
+    fn set_mag_synced(
+        &mut self,
+        set: &mut fieldset::FieldSet,
+        folder: &str,
+        confirmed: &BTreeSet<String>,
+    ) -> Result<()> {
+        fieldset::mark_synced(set, folder)?;
+        staging::record_server(self.cc, folder, Some(&set.label));
+        self.log
+            .info("sync", &format!("Mag {folder} committed on the server; marked synced on field set {}", set.label));
+        crate::out!("synced    {folder}  (field set {})", set.label);
+        self.rep.synced += 1;
+        if confirmed.contains(folder) {
+            let b = staging::Backups { server: true, field_set: Some(set.label.clone()) };
+            if staging::autoclean(self.cc, folder, &b, self.log)? == staging::Clean::Removed {
+                crate::out!("cleaned   {folder}  (local staging: two backups exist)");
+            }
+        }
+        Ok(())
     }
-    Ok(rep)
+}
+
+/// Staged mags on the server: autoclean once two backups exist (server + a mounted field set
+/// that holds the mag).
+fn autoclean_staged(cc: &ClientConfig, sets: &[fieldset::FieldSet], log: &Log) -> Result<()> {
+    for folder in staging::synced(&cc.staging) {
+        let b =
+            staging::Backups { server: true, field_set: staging::set_holding(sets, &folder).map(|s| s.label.clone()) };
+        match staging::autoclean(cc, &folder, &b, log)? {
+            staging::Clean::Removed => crate::out!("cleaned   {folder}  (local staging: two backups exist)"),
+            staging::Clean::Kept(why) => crate::out!("kept      {folder}  (local staging: {why})"),
+        }
+    }
+    Ok(())
 }
 
 fn fail(cc: &ClientConfig, log: &Log, rep: &mut Report, folder: &str, e: &Error) {
