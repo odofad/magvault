@@ -1,0 +1,43 @@
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  snapshots  ·  magvault · admin                                                                  serve alive
+┌ 1 Scope ───────────────────┐╔ 2 Snapshots · zmag-01 ═══════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│ ▶ zmag-01                  │║   snapshot                                  created           used      hold                                         ║
+│                            │║   no snapshots                                                                                                       ║
+│ selected mag               │║                                                                                                                      ║
+│ 20261127_fbbc7e            │║ h  hold / release      d  destroy (asks)                                                                             ║
+│                            │║                                                                                                                      ║
+│ m mag snapshots            │║                                                                                                                      ║
+│ z zmag snapshots           │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║ Held snapshots cannot be destroyed until released.                                                                   ║
+│                            │║                                                                                                                      ║
+└────────────────────────────┘╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · r refresh · Esc back to zmag manager
+ zmag-01@hwtest destroyed
