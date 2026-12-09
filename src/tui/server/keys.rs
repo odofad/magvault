@@ -15,6 +15,7 @@ impl App {
             Screen::Bins => return self.bins_key(k),
             Screen::Settings => return self.settings_key(k),
             Screen::Logs => return self.logs_key(k),
+            Screen::Keys => return self.keys_key(k),
             Screen::Dashboard | Screen::Projects | Screen::Encoder => {}
         }
         if k.code == KeyCode::F(1) {
@@ -29,12 +30,12 @@ impl App {
             Screen::Dashboard => self.dashboard_key(k),
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
-            Screen::Logging | Screen::Library | Screen::Bins | Screen::Settings | Screen::Logs => None,
+            Screen::Logging | Screen::Library | Screen::Bins | Screen::Settings | Screen::Logs | Screen::Keys => None,
         }
     }
 
     /// A dashboard letter: open a module (PLAN.md "Keys": `m` Project manager, `g` Logging,
-    /// `l` Library, `e` Export bins, `v` Logs, `t` Encoder, `s` Settings).
+    /// `l` Library, `e` Export bins, `v` Logs, `t` Encoder, `s` Settings, `k` Key module).
     fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
@@ -62,6 +63,7 @@ impl App {
             KeyCode::Char('e') => Some(self.open_bins()),
             KeyCode::Char('s') => self.open_settings(),
             KeyCode::Char('v') => Some(self.open_logs()),
+            KeyCode::Char('k') => self.open_keys(),
             KeyCode::Char('g') => {
                 self.screen = Screen::Logging;
                 self.log = super::logging::Logbook::default();

@@ -19,16 +19,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 if answers.iter().all(Option::is_some) {
                     let a = app.answered(answers.into_iter().flatten().collect());
                     if a == Action::Refresh {
-                        app.set_data(gather(cfg));
-                        if app.screen == Screen::Logging {
-                            log_load(cfg, &mut app);
-                        }
-                        if app.screen == Screen::Library {
-                            library::load(cfg, &mut app.lib);
-                        }
-                        if app.screen == Screen::Settings {
-                            settings::load(cfg, &mut app.settings);
-                        }
+                        reload(cfg, &mut app);
                     }
                 } else if p.since.elapsed() > ANSWER_WAIT {
                     app.not_sent(format!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", ANSWER_WAIT.as_secs()));
@@ -60,14 +51,8 @@ pub fn run(cfg: &Config) -> Result<()> {
             match action {
                 Action::Quit => return Ok(()),
                 Action::Refresh => {
-                    app.set_data(gather(cfg));
+                    reload(cfg, &mut app);
                     last_refresh = Instant::now();
-                    if app.screen == Screen::Logging {
-                        log_load(cfg, &mut app);
-                    }
-                    if app.screen == Screen::Library {
-                        library::load(cfg, &mut app.lib);
-                    }
                 }
                 Action::LibLoad => library::load(cfg, &mut app.lib),
                 Action::BinsLoad => bins::load(cfg, &mut app.bins),
@@ -76,23 +61,10 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::LogsLoad => logs::load(cfg, &mut app.logs),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
-                Action::Submit(reqs) => {
-                    app.status = None;
-                    // Send in order; stop at the first that cannot be sent.
-                    let mut sent = Vec::new();
-                    let mut err = None;
-                    for r in &reqs {
-                        match projects::submit(cfg, r) {
-                            Ok(()) => sent.push(r.clone()),
-                            Err(e) => {
-                                err = Some(e.into_msg());
-                                break;
-                            }
-                        }
-                    }
-                    match err {
-                        Some(e) if sent.is_empty() => app.not_sent(e),
-                        _ => app.pending = Some(Pending { reqs: sent, since: Instant::now() }),
+                Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
+                Action::Keys(k) => {
+                    if let Some(reqs) = clientkeys::perform(cfg, &mut app, k) {
+                        submit(cfg, &mut app, &reqs);
                     }
                 }
             }
@@ -100,6 +72,39 @@ pub fn run(cfg: &Config) -> Result<()> {
     })();
     ratatui::restore();
     res
+}
+
+/// Read the data again, and the open screen's own lists (after serve answered, or `r`).
+fn reload(cfg: &Config, app: &mut App) {
+    app.set_data(gather(cfg));
+    match app.screen {
+        Screen::Logging => log_load(cfg, app),
+        Screen::Library => library::load(cfg, &mut app.lib),
+        Screen::Settings => settings::load(cfg, &mut app.settings),
+        Screen::Keys => clientkeys::load(cfg, &mut app.clientkeys),
+        _ => {}
+    }
+}
+
+/// Send requests to serve in order, stopping at the first that cannot be sent; serve's
+/// answers are waited for in the loop.
+fn submit(cfg: &Config, app: &mut App, reqs: &[Request]) {
+    app.status = None;
+    let mut sent = Vec::new();
+    let mut err = None;
+    for r in reqs {
+        match projects::submit(cfg, r) {
+            Ok(()) => sent.push(r.clone()),
+            Err(e) => {
+                err = Some(e.into_msg());
+                break;
+            }
+        }
+    }
+    match err {
+        Some(e) if sent.is_empty() => app.not_sent(e),
+        _ => app.pending = Some(Pending { reqs: sent, since: Instant::now() }),
+    }
 }
 
 /// A Logging action: read the mags or a mag's clips, or send without waiting.

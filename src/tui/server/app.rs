@@ -19,6 +19,8 @@ pub enum Screen {
     Settings,
     /// PLAN.md "Logs module" (read-only).
     Logs,
+    /// PLAN.md "Key module" (admin only).
+    Keys,
 }
 
 /// What the dashboard counts (read from the database).
@@ -132,6 +134,8 @@ pub enum Action {
     SetLoad,
     /// Logs: read the day files again (when they changed).
     LogsLoad,
+    /// The Key module's work (read, generate, list drives, write the private key).
+    Keys(super::clientkeys::KeyAct),
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -173,6 +177,8 @@ pub struct App {
     pub settings: super::settings::Settings,
     /// The Logs viewer.
     pub logs: super::logs::Logs,
+    /// The Key module (a generated private key lives here until it is written).
+    pub clientkeys: super::clientkeys::KeyScreen,
 }
 
 impl App {
@@ -193,6 +199,7 @@ impl App {
             bins: super::bins::Bins::default(),
             settings: super::settings::Settings::default(),
             logs: super::logs::Logs::default(),
+            clientkeys: super::clientkeys::KeyScreen::default(),
         }
     }
 

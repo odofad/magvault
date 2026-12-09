@@ -53,7 +53,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             let k = if app.producer {
                 " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -84,6 +84,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Bins => bins_screen(f, [head, body, keys, foot], app),
         Screen::Settings => settings_screen(f, [head, body, keys, foot], app),
         Screen::Logs => logs_screen(f, [head, body, keys, foot], app),
+        Screen::Keys => keys_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -103,6 +104,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
         m.push(Line::raw("    s  Settings"));
+        m.push(Line::raw("    k  Key module"));
     }
     m.extend([
         Line::raw(""),
@@ -356,6 +358,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Bins => bins_help(),
         Popup::Help if app.screen == Screen::Settings => settings_help(),
         Popup::Help if app.screen == Screen::Logs => logs_help(),
+        Popup::Help if app.screen == Screen::Keys => keys_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -477,6 +480,35 @@ fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
         keys,
     );
     footer(f, foot, app, "");
+}
+
+/// The Key module with its header, keys line and footer.
+fn keys_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Key module  ·  server (admin)", app);
+    super::clientkeys::view::draw(f, body, &app.clientkeys);
+    f.render_widget(Paragraph::new(Line::styled(super::clientkeys::view::keys_line(&app.clientkeys), dim())), keys);
+    footer(f, foot, app, "");
+}
+
+fn keys_help() -> Panel {
+    let lines = [
+        "",
+        "  The client keys, by label (the client's name) and fingerprint. Admin only:",
+        "  nobody else can grant access, and there is no self-service enrollment.",
+        "",
+        "  g  generate a key pair here: the public key goes to serve, the private key is",
+        "     shown once; w writes it to a new file, u to a mounted USB drive",
+        "     (magvault-client.key). Leaving without writing discards it and revokes its",
+        "     public key. A private key is never kept on the server.",
+        "  p  paste a client's own public key (ssh-ed25519 …) with its label",
+        "  x  revoke the selected key (asks first) · n new key (g or p)",
+        "",
+        "  Keys live in client-keys.txt in the config folder; sshd reads them through",
+        "  `magvault authorized-keys` (see its --help). authorized_keys is not edited.",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Key module".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 86)
 }
 
 /// The Logs viewer with its header (follow on or off), keys line and footer.
