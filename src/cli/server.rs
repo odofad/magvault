@@ -49,6 +49,15 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
             }
             Ok(if bad { ExitCode::from(1) } else { ExitCode::SUCCESS })
         }
+        "authorized-keys" => {
+            // sshd's AuthorizedKeysCommand: only key lines on stdout.
+            cli.reject_unknown(&[])?;
+            let [user] = cli.positional.as_slice() else { bail!("authorized-keys needs the user name (sshd: %u)") };
+            let exe =
+                std::env::current_exe().map_err(|e| Error::new(format!("cannot find the magvault binary: {e}")))?;
+            print!("{}", keys::authorized_lines(&cfg, &exe, user)?);
+            Ok(ExitCode::SUCCESS)
+        }
         "serve" => {
             cli.reject_unknown(&["--once"])?;
             serve::run(&cfg, cli.flag(&["--once"]))?;

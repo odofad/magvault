@@ -42,6 +42,8 @@ crate::text_enum! {
         ExportAdd = "export-add",
         ExportStart = "export-start",
         SettingsSave = "settings-save",
+        KeyAdd = "key-add",
+        KeyRevoke = "key-revoke",
     }
 }
 
@@ -68,15 +70,23 @@ impl RequestAction {
         self == RequestAction::SettingsSave
     }
 
-    /// The admin's only (the account serve runs as): the Encoder and Settings.
+    /// A Key module action (PLAN.md "Key module", admin only): a client key added or
+    /// revoked in the managed keys file.
+    pub fn is_keys(self) -> bool {
+        matches!(self, RequestAction::KeyAdd | RequestAction::KeyRevoke)
+    }
+
+    /// The admin's only (the account serve runs as): the Encoder, Settings and keys.
     pub fn is_admin_only(self) -> bool {
-        self.is_encoder() || self.is_settings()
+        self.is_encoder() || self.is_settings() || self.is_keys()
     }
 
     /// The module serve logs the request under.
     pub fn module(self) -> &'static str {
         if self.is_settings() {
             "settings"
+        } else if self.is_keys() {
+            "keys"
         } else if self.is_encoder() {
             "encoder"
         } else if self.is_logging() {
@@ -136,6 +146,9 @@ pub struct Request {
     /// Settings (`settings-save`): the changed `path.conf` roots as (key, value), written
     /// `setting: <key> <value>`.
     pub settings: Vec<(String, String)>,
+    /// Keys (`key-add`): the client's public key line, `<type> <base64>`; the label is
+    /// `name`. Never a private key.
+    pub public_key: String,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
     /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
     /// requests in this order.
@@ -177,6 +190,9 @@ impl Request {
         for (k, v) in &self.settings {
             s.push_str(&format!("setting: {k} {v}\n"));
         }
+        if !self.public_key.is_empty() {
+            s.push_str(&format!("public_key: {}\n", self.public_key));
+        }
         if self.action == RequestAction::LogClip {
             s.push_str(&render_log(&self.clip, &self.log));
         } else if !self.clip.is_empty() {
@@ -214,6 +230,7 @@ impl Request {
             log: parse_log(&kv)?,
             export: get("export"),
             settings: parse_settings(&kv),
+            public_key: get("public_key"),
             seq: match get("seq").as_str() {
                 "" => None,
                 n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
@@ -253,6 +270,20 @@ fn check_fields(r: &Request) -> Result<()> {
     }
     if r.action.is_settings() {
         check_settings(r)?;
+    }
+    if r.action.is_keys() {
+        check_keys(r)?;
+    }
+    Ok(())
+}
+
+/// A Key request names a client label; `key-add` carries a public key Magvault accepts.
+fn check_keys(r: &Request) -> Result<()> {
+    if !crate::gate::valid_client(&r.name) {
+        crate::bail!("{:?} is not a client label", r.name);
+    }
+    if r.action == RequestAction::KeyAdd {
+        crate::keys::parse_public(&r.public_key)?;
     }
     Ok(())
 }
@@ -662,12 +693,33 @@ mod tests {
                 "export-create",
                 "export-add",
                 "export-start",
-                "settings-save"
+                "settings-save",
+                "key-add",
+                "key-revoke"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
         assert_eq!(encoder.len(), 8);
         assert!(encoder.iter().all(|a| a.starts_with("encoder-") || a.starts_with("job-")));
+    }
+
+    #[test]
+    fn a_key_request_carries_a_label_and_only_a_public_key() {
+        let mut r = Request::new(RequestAction::KeyAdd).unwrap();
+        r.name = "dit-cart-a".into();
+        r.public_key = crate::keys::fixtures::ED_B.into();
+        let text = r.render();
+        assert!(text.contains(&format!("public_key: {}\n", crate::keys::fixtures::ED_B)), "{text}");
+        assert_eq!(Request::parse(&text).unwrap(), r);
+        assert!(r.action.is_admin_only() && RequestAction::KeyRevoke.is_admin_only());
+        assert_eq!(r.action.module(), "keys");
+        let bad = text.replace("public_key: ssh-ed25519", "public_key: ssh-dss");
+        assert!(Request::parse(&bad).unwrap_err().msg().contains("not a public key type"));
+        let bad = text.replace("name: dit-cart-a", "name: Not A Label");
+        assert!(Request::parse(&bad).unwrap_err().msg().contains("not a client label"));
+        let mut r = Request::new(RequestAction::KeyRevoke).unwrap();
+        r.name = "dit-cart-a".into();
+        assert_eq!(Request::parse(&r.render()).unwrap(), r, "a revoke has no key");
     }
 
     #[test]

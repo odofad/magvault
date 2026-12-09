@@ -43,7 +43,7 @@ impl Disk {
     }
 }
 
-fn lsblk_pairs(line: &str) -> BTreeMap<String, String> {
+pub(crate) fn lsblk_pairs(line: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut rest = line.trim();
     while let Some(eq) = rest.find("=\"") {
@@ -66,7 +66,7 @@ pub struct Candidate {
 
 const LSBLK_COLUMNS: &str = "NAME,PATH,SIZE,TYPE,RM,HOTPLUG,TRAN,FSTYPE,LABEL,MOUNTPOINT,PKNAME,MODEL";
 
-fn lsblk_text() -> Result<String> {
+pub(crate) fn lsblk_text() -> Result<String> {
     let out = Cmd::new("lsblk").args(["-b", "-P", "-o", LSBLK_COLUMNS]).c_locale().timeout(cmd::QUICK).output()?;
     if !out.status.success() {
         crate::bail!("lsblk failed: {}", String::from_utf8_lossy(&out.stderr).trim());

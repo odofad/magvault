@@ -15,7 +15,7 @@
 //! that can be prepared, from lsblk), `helper_call` (running the root helper, sudo),
 //! `usb` (Prepare and Clean as the CLI and TUI run them).
 
-mod disks;
+pub(crate) mod disks;
 mod helper_call;
 mod set;
 pub mod usb;

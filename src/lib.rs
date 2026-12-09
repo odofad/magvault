@@ -22,6 +22,7 @@ pub mod hash_consts;
 pub mod ingest;
 pub mod init;
 pub mod interrupt;
+pub mod keys;
 pub mod library;
 pub mod log;
 pub mod logretention;

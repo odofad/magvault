@@ -18,6 +18,7 @@ SERVER COMMANDS (config without `mode: client`)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
+  authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
 
 CLIENT COMMANDS (config with `mode: client`)
@@ -332,6 +333,27 @@ EXAMPLE
   magvault projects new \"Night unit\" --require-fps 25 --require-resolution HD
 ";
 
+const AUTHORIZED_KEYS: &str = "\
+magvault authorized-keys — client keys for sshd (server)
+
+Prints the client keys the Key module manages (<config>/client-keys.txt), one
+authorized_keys line each: `restrict` and the gate as the forced command, for the client
+user magvaultclient. Any other user gets nothing. sshd runs it; it is not run by hand.
+Nothing edits authorized_keys.
+
+USAGE
+  magvault --config <server config> authorized-keys <user>
+
+In sshd_config (then reload sshd):
+  Match User magvaultclient
+      AuthorizedKeysFile none
+      AuthorizedKeysCommand /usr/local/bin/magvault --config /srv/magvault/config authorized-keys %u
+      AuthorizedKeysCommandUser magvault
+
+EXAMPLE
+  magvault --config /srv/magvault/config authorized-keys magvaultclient
+";
+
 const PROJECT_LOG: &str = "\
 magvault project-log — notes logged to a project (server)
 
@@ -422,6 +444,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "reconcile" => RECONCILE,
         "serve" => SERVE,
         "gate" => GATE,
+        "authorized-keys" => AUTHORIZED_KEYS,
         "cards" => CARDS,
         "status" => STATUS,
         "sync" => SYNC,
@@ -448,6 +471,7 @@ mod tests {
             "reconcile",
             "serve",
             "gate",
+            "authorized-keys",
             "cards",
             "status",
             "sync",
@@ -474,6 +498,7 @@ mod tests {
             "reconcile",
             "serve",
             "gate",
+            "authorized-keys",
             "cards",
             "status",
             "sync",

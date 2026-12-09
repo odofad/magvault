@@ -1,0 +1,21 @@
+#!/bin/bash
+# Test double for `ssh-keygen -q -t ed25519 -N "" -C <comment> -f <file>` (machines without
+# OpenSSH): writes <file> (a stand-in private key, 0600) and <file>.pub (a well-formed
+# ed25519 public key with a random 32-byte body).
+set -eu
+file="" comment=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -f) file="$2"; shift 2 ;;
+    -C) comment="$2"; shift 2 ;;
+    -t|-N) shift 2 ;;
+    -q) shift ;;
+    *) echo "fake ssh-keygen: unexpected $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$file" ] || { echo "fake ssh-keygen: no -f" >&2; exit 2; }
+[ ! -e "$file" ] || { echo "fake ssh-keygen: $file exists" >&2; exit 1; }
+body=$( { printf '\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20'; head -c 32 /dev/urandom; } | base64 -w0)
+umask 077
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZS1wcml2YXRlLWtleS1mb3ItdGVzdHM=\n%s\n-----END OPENSSH PRIVATE KEY-----\n' "$(head -c 24 /dev/urandom | base64 -w0)" > "$file"
+printf 'ssh-ed25519 %s %s\n' "$body" "$comment" > "$file.pub"

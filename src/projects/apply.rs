@@ -45,7 +45,7 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             Ok(r) if r.action.is_admin_only() && !is_admin(owner, own_uid()) => {
                 // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
                 // kept only its first clause).
-                let why = if r.action.is_settings() { NOT_ADMIN_SETTINGS } else { crate::encoder::NOT_ADMIN };
+                let why = not_admin(r.action);
                 log.warn(r.action.module(), &format!("{} by {by} refused: {why}", r.action));
                 Outcome { ok: false, message: why.into(), project: String::new() }
             }
@@ -79,9 +79,36 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
     n
 }
 
+/// Why another account may not ask for an admin-only action.
+fn not_admin(a: RequestAction) -> &'static str {
+    if a.is_settings() {
+        NOT_ADMIN_SETTINGS
+    } else if a.is_keys() {
+        NOT_ADMIN_KEYS
+    } else {
+        crate::encoder::NOT_ADMIN
+    }
+}
+
 /// Why a Settings change from another account is refused.
 pub const NOT_ADMIN_SETTINGS: &str =
     "Settings are the admin's (the account serve runs as); this account cannot change path.conf";
+
+/// A client key added to or revoked from the managed keys file (sshd reads it through
+/// `magvault authorized-keys`; nothing edits authorized_keys).
+fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
+    if r.action == RequestAction::KeyAdd {
+        let fp = crate::keys::add(&cfg.dir, &r.name, &r.public_key)?;
+        Ok(format!("client key {} added ({fp})", r.name))
+    } else {
+        let fp = crate::keys::revoke(&cfg.dir, &r.name)?;
+        Ok(format!("client key {} revoked ({fp}); it can no longer log in", r.name))
+    }
+}
+
+/// Why a Key module change from another account is refused.
+pub const NOT_ADMIN_KEYS: &str =
+    "client keys are the admin's (the account serve runs as); this account cannot grant or revoke access";
 
 /// An INFO line in a project's log (the Project manager's actions).
 fn info_log(db: &Db, project: &str, msg: &str, now: &str) -> Result<()> {
@@ -223,6 +250,8 @@ fn module_apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Opti
         crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
     } else if a.is_library() {
         crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
+    } else if a.is_keys() {
+        key_apply(cfg, r).map(|m| (m, String::new(), Vec::new()))
     } else if a.is_settings() {
         crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
             let msg = format!("path.conf saved ({}); restart serve to use the new roots", said.join("; "));
