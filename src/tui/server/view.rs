@@ -51,9 +51,9 @@ pub fn draw(f: &mut Frame, app: &App) {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
             let k = if app.producer {
-                " m Project manager · g Logging · l Library · e Export bins · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · g Logging · l Library · e Export bins · t Encoder · s Settings · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -83,6 +83,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Library => library_screen(f, [head, body, keys, foot], app),
         Screen::Bins => bins_screen(f, [head, body, keys, foot], app),
         Screen::Settings => settings_screen(f, [head, body, keys, foot], app),
+        Screen::Logs => logs_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -97,6 +98,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         Line::raw("    g  Logging"),
         Line::raw("    l  Library"),
         Line::raw("    e  Export bins"),
+        Line::raw("    v  Logs"),
     ];
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
@@ -353,6 +355,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Library => library_help(),
         Popup::Help if app.screen == Screen::Bins => bins_help(),
         Popup::Help if app.screen == Screen::Settings => settings_help(),
+        Popup::Help if app.screen == Screen::Logs => logs_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -474,6 +477,34 @@ fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
         keys,
     );
     footer(f, foot, app, "");
+}
+
+/// The Logs viewer with its header (follow on or off), keys line and footer.
+fn logs_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let follow = if app.logs.follow == super::logs::Follow::On { "ON" } else { "off" };
+    header(f, head, &format!("Logs  ·  follow: {follow}"), app);
+    super::logs::view::draw(f, body, &app.logs);
+    let text = " Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard";
+    f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
+    footer(f, foot, app, "");
+}
+
+fn logs_help() -> Panel {
+    let lines = [
+        "",
+        "  The daily log files logs/YYYY-MM-DD.log, newest first (never the database).",
+        "  A divider starts each day file. The entry pane shows the whole entry and the",
+        "  context lines that follow it.",
+        "",
+        "  m module · l level (round, all first) · in the Filter pane ↑↓ row, ←→ choice",
+        "  f follow: the newest entry stays selected as lines arrive; moving ends it",
+        "  Tab / Shift+Tab pane · ↑↓ entry · Enter next pane · r read again · Esc dashboard",
+        "  Old day files are removed per log_retention_days in magvault.conf (shown only;",
+        "  changed in magvault.conf, not here).",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Logs".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 84)
 }
 
 /// The Settings screen with its header, keys line and footer.

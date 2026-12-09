@@ -35,10 +35,14 @@ pub fn run(cfg: &Config) -> Result<()> {
                 }
             }
             log_answers(cfg, &mut app);
-            let every = if app.screen == Screen::Encoder { 2 } else { 5 };
+            let every = if matches!(app.screen, Screen::Encoder | Screen::Logs) { 2 } else { 5 };
             if last_refresh.elapsed() > Duration::from_secs(every) && app.popup.is_none() {
                 app.set_data(gather(cfg));
                 last_refresh = Instant::now();
+                // New lines (follow mode); the files are read only when they changed.
+                if app.screen == Screen::Logs {
+                    logs::load(cfg, &mut app.logs);
+                }
             }
             terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
             if !event::poll(Duration::from_millis(250))
@@ -69,6 +73,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::BinsLoad => bins::load(cfg, &mut app.bins),
                 Action::BinsRefresh => bins::refresh(cfg, &mut app),
                 Action::SetLoad => settings::load(cfg, &mut app.settings),
+                Action::LogsLoad => logs::load(cfg, &mut app.logs),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => {

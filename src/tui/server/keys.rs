@@ -14,6 +14,7 @@ impl App {
             Screen::Library => return self.library_key(k),
             Screen::Bins => return self.bins_key(k),
             Screen::Settings => return self.settings_key(k),
+            Screen::Logs => return self.logs_key(k),
             Screen::Dashboard | Screen::Projects | Screen::Encoder => {}
         }
         if k.code == KeyCode::F(1) {
@@ -25,43 +26,49 @@ impl App {
             return None;
         }
         match self.screen {
-            Screen::Dashboard => match k.code {
-                KeyCode::Char('q') => Some(Action::Quit),
-                KeyCode::Char('m') | KeyCode::Enter => {
-                    self.screen = Screen::Projects;
-                    Some(Action::Refresh)
-                }
-                KeyCode::Char('t') if self.producer => {
-                    self.popup = Some(Popup::Notice(
-                        "Encoder".into(),
-                        vec!["The Encoder is for the admin (magvault); this account has the Project manager only."
-                            .into()],
-                    ));
-                    // serve refuses it and logs the attempt (hardware test 2026-12-03), as for
-                    // the CLI; its answer lands in the status line.
-                    if self.pending.is_some() {
-                        return None;
-                    }
-                    Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]))
-                }
-                KeyCode::Char('t') => {
-                    self.screen = Screen::Encoder;
-                    Some(Action::Refresh)
-                }
-                KeyCode::Char('l') => Some(self.open_library()),
-                KeyCode::Char('e') => Some(self.open_bins()),
-                KeyCode::Char('s') => self.open_settings(),
-                KeyCode::Char('g') => {
-                    self.screen = Screen::Logging;
-                    self.log = super::logging::Logbook::default();
-                    Some(Action::LogLoad)
-                }
-                KeyCode::Char('r') => Some(Action::Refresh),
-                _ => None,
-            },
+            Screen::Dashboard => self.dashboard_key(k),
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
-            Screen::Logging | Screen::Library | Screen::Bins | Screen::Settings => None,
+            Screen::Logging | Screen::Library | Screen::Bins | Screen::Settings | Screen::Logs => None,
+        }
+    }
+
+    /// A dashboard letter: open a module (PLAN.md "Keys": `m` Project manager, `g` Logging,
+    /// `l` Library, `e` Export bins, `v` Logs, `t` Encoder, `s` Settings).
+    fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
+        match k.code {
+            KeyCode::Char('q') => Some(Action::Quit),
+            KeyCode::Char('m') | KeyCode::Enter => {
+                self.screen = Screen::Projects;
+                Some(Action::Refresh)
+            }
+            KeyCode::Char('t') if self.producer => {
+                self.popup = Some(Popup::Notice(
+                    "Encoder".into(),
+                    vec!["The Encoder is for the admin (magvault); this account has the Project manager only.".into()],
+                ));
+                // serve refuses it and logs the attempt (hardware test 2026-12-03), as for
+                // the CLI; its answer lands in the status line.
+                if self.pending.is_some() {
+                    return None;
+                }
+                Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]))
+            }
+            KeyCode::Char('t') => {
+                self.screen = Screen::Encoder;
+                Some(Action::Refresh)
+            }
+            KeyCode::Char('l') => Some(self.open_library()),
+            KeyCode::Char('e') => Some(self.open_bins()),
+            KeyCode::Char('s') => self.open_settings(),
+            KeyCode::Char('v') => Some(self.open_logs()),
+            KeyCode::Char('g') => {
+                self.screen = Screen::Logging;
+                self.log = super::logging::Logbook::default();
+                Some(Action::LogLoad)
+            }
+            KeyCode::Char('r') => Some(Action::Refresh),
+            _ => None,
         }
     }
 

@@ -13,10 +13,11 @@
 //! "Library module"): an export, its card and its cold-pull requests. The Export bins
 //! browser (PLAN.md "Export bins browser") only reads; it opens an export in the Library.
 //! Settings (PLAN.md "Settings module", admin only) sends new `path.conf` roots to serve.
+//! The Logs viewer (PLAN.md "Logs module") only reads the day files.
 //!
 //! Files: `app` (the state), `keys` (one handler per screen and popup), `view` (one draw
 //! function per screen, and the popups), `data` (what the screens show), `run` (the terminal
-//! loop), `logging`, `library`, `bins` and `settings` (those screens: their state, keys and drawing), `tests`
+//! loop), `logging`, `library`, `bins`, `settings` and `logs` (those screens: their state, keys and drawing), `tests`
 //! (fixtures and the tests that span keys and screens).
 
 use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
@@ -42,6 +43,7 @@ mod data;
 mod keys;
 pub mod library;
 pub mod logging;
+pub mod logs;
 mod run;
 pub mod settings;
 mod view;
