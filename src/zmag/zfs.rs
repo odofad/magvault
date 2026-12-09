@@ -1,0 +1,335 @@
+//! Reading ZFS without root: the pools (`zpool list`), their zmag properties (`zfs get`),
+//! a pool's state and drives (`zpool status`) and its snapshots (`zfs list -t snapshot`).
+//! Each reader has a parser for the tool's output, tested on samples of it.
+
+use super::{tool, Role, ROLE_PROP, TYPE_PROP, TYPE_VALUE};
+use crate::cmd::{self, Cmd};
+use crate::error::Result;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+/// A zmag pool imported on this server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pool {
+    pub name: String,
+    pub guid: String,
+    pub size: u64,
+    pub alloc: u64,
+    /// `ONLINE`, `DEGRADED`, `FAULTED`, …
+    pub health: String,
+    /// From the pool property; `None` when it is missing or unknown.
+    pub role: Option<Role>,
+    /// Where it is mounted (`None`: not mounted).
+    pub mountpoint: Option<PathBuf>,
+}
+
+impl Pool {
+    /// `<mountpoint>/mags`, where copies go.
+    pub fn mags_dir(&self) -> Option<PathBuf> {
+        self.mountpoint.as_ref().map(|m| m.join(super::MAGS_DIR))
+    }
+}
+
+/// The pools on this server: the zmags, and the names of the others (never touched).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pools {
+    pub zmags: Vec<Pool>,
+    pub others: Vec<String>,
+}
+
+fn run(name: &str, args: &[&str]) -> Result<String> {
+    Cmd::new(tool(name)).args(args).c_locale().timeout(cmd::QUICK).run()
+}
+
+/// Every pool and which are zmags.
+///
+/// # Errors
+/// `zpool` or `zfs` missing or failing.
+pub fn pools() -> Result<Pools> {
+    let list = run("zpool", &["list", "-H", "-p", "-o", "name,size,alloc,health,guid"])?;
+    let rows = parse_list(&list);
+    if rows.is_empty() {
+        return Ok(Pools::default());
+    }
+    let mut args = vec!["get", "-H", "-p", "-d", "0", "-o", "name,property,value"];
+    let props = format!("{TYPE_PROP},{ROLE_PROP},mountpoint,mounted");
+    args.push(&props);
+    args.extend(rows.iter().map(|r| r.name.as_str()));
+    let props = parse_props(&run("zfs", &args)?);
+    Ok(classify(rows, &props))
+}
+
+/// One `zpool list -H -p` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListRow {
+    pub name: String,
+    pub size: u64,
+    pub alloc: u64,
+    pub health: String,
+    pub guid: String,
+}
+
+/// `zpool list -H -p -o name,size,alloc,health,guid`: tab-separated, bytes.
+pub fn parse_list(text: &str) -> Vec<ListRow> {
+    text.lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let [name, size, alloc, health, guid] = f.as_slice() else { return None };
+            Some(ListRow {
+                name: name.to_string(),
+                size: size.parse().unwrap_or(0),
+                alloc: alloc.parse().unwrap_or(0),
+                health: health.to_string(),
+                guid: guid.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// `zfs get -H -p -o name,property,value …`: dataset → property → value (`-` = unset).
+pub fn parse_props(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut out: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for l in text.lines() {
+        let mut f = l.splitn(3, '\t');
+        if let (Some(n), Some(p), Some(v)) = (f.next(), f.next(), f.next()) {
+            out.entry(n.to_string()).or_default().insert(p.to_string(), v.to_string());
+        }
+    }
+    out
+}
+
+/// The zmags (property `magvault:type=zmag`) and the other pools.
+pub fn classify(rows: Vec<ListRow>, props: &BTreeMap<String, BTreeMap<String, String>>) -> Pools {
+    let mut p = Pools::default();
+    for r in rows {
+        let empty = BTreeMap::new();
+        let pr = props.get(&r.name).unwrap_or(&empty);
+        let get = |k: &str| pr.get(k).map(String::as_str).filter(|v| *v != "-").unwrap_or("");
+        if get(TYPE_PROP) != TYPE_VALUE {
+            p.others.push(r.name);
+            continue;
+        }
+        let mounted = get("mounted") == "yes" && get("mountpoint").starts_with('/');
+        p.zmags.push(Pool {
+            role: get(ROLE_PROP).parse().ok(),
+            mountpoint: mounted.then(|| PathBuf::from(get("mountpoint"))),
+            name: r.name,
+            guid: r.guid,
+            size: r.size,
+            alloc: r.alloc,
+            health: r.health,
+        });
+    }
+    p
+}
+
+/// A drive in a pool's `zpool status`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drive {
+    pub name: String,
+    pub state: String,
+    pub read: String,
+    pub write: String,
+    pub cksum: String,
+}
+
+/// A pool's `zpool status`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Status {
+    pub state: String,
+    /// `raidz1`, `mirror`, … (the first vdev's kind).
+    pub layout: String,
+    /// The `errors:` line.
+    pub errors: String,
+    /// The `scan:` line, and the progress line of a scrub or resilver running.
+    pub scan: String,
+    pub drives: Vec<Drive>,
+}
+
+/// # Errors
+/// `zpool` missing or failing.
+pub fn status(pool: &str) -> Result<Status> {
+    Ok(parse_status(&run("zpool", &["status", "-L", pool])?))
+}
+
+/// Rows of the config table that group drives rather than being one.
+fn is_group(name: &str) -> bool {
+    ["raidz", "mirror", "draid", "replacing", "spare-"].iter().any(|g| name.starts_with(g))
+        || ["logs", "cache", "spares", "special", "dedup"].contains(&name)
+}
+
+/// `zpool status -L <pool>` (one pool).
+pub fn parse_status(text: &str) -> Status {
+    let mut s = Status::default();
+    let mut pool = String::new();
+    let mut in_config = false;
+    let mut in_scan = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(v) = t.strip_prefix("pool:") {
+            pool = v.trim().to_string();
+        } else if let Some(v) = t.strip_prefix("state:") {
+            s.state = v.trim().to_string();
+        } else if let Some(v) = t.strip_prefix("scan:") {
+            s.scan = v.trim().to_string();
+            in_scan = true;
+        } else if let Some(v) = t.strip_prefix("errors:") {
+            s.errors = v.trim().to_string();
+            in_config = false;
+        } else if t.starts_with("config:") {
+            (in_config, in_scan) = (true, false);
+        } else if in_scan && t.contains("% done") {
+            s.scan = format!("{} · {}", s.scan, t);
+        } else if in_config {
+            config_row(t, &pool, &mut s);
+        }
+    }
+    s
+}
+
+fn config_row(t: &str, pool: &str, s: &mut Status) {
+    let f: Vec<&str> = t.split_whitespace().collect();
+    let Some(name) = f.first() else { return };
+    if *name == "NAME" || *name == pool {
+        return;
+    }
+    if is_group(name) {
+        if s.layout.is_empty() {
+            s.layout = name.split('-').next().unwrap_or(name).to_string();
+        }
+        return;
+    }
+    let col = |i: usize| f.get(i).map_or("-", |v| v).to_string();
+    s.drives.push(Drive { name: name.to_string(), state: col(1), read: col(2), write: col(3), cksum: col(4) });
+}
+
+/// A snapshot (`zfs list -t snapshot`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub name: String,
+    /// Seconds since 1970.
+    pub created: i64,
+    pub used: u64,
+    /// User holds (`zfs hold`): a held snapshot cannot be destroyed.
+    pub holds: u64,
+}
+
+impl Snapshot {
+    pub fn held(&self) -> bool {
+        self.holds > 0
+    }
+}
+
+/// The snapshots of a pool and its datasets, newest first.
+///
+/// # Errors
+/// `zfs` missing or failing.
+pub fn snapshots(pool: &str) -> Result<Vec<Snapshot>> {
+    let text = run("zfs", &["list", "-H", "-p", "-t", "snapshot", "-o", "name,creation,used,userrefs", "-r", pool])?;
+    Ok(parse_snapshots(&text))
+}
+
+/// `zfs list -H -p -t snapshot -o name,creation,used,userrefs`, newest first.
+pub fn parse_snapshots(text: &str) -> Vec<Snapshot> {
+    let mut v: Vec<Snapshot> = text
+        .lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let [name, created, used, holds] = f.as_slice() else { return None };
+            Some(Snapshot {
+                name: name.to_string(),
+                created: created.parse().unwrap_or(0),
+                used: used.parse().unwrap_or(0),
+                holds: holds.parse().unwrap_or(0),
+            })
+        })
+        .collect();
+    v.sort_by(|a, b| b.created.cmp(&a.created).then(a.name.cmp(&b.name)));
+    v
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    /// `zpool status -L zmag-02` with a faulted drive and a scrub done.
+    pub const STATUS: &str = "  pool: zmag-02
+ state: DEGRADED
+status: One or more devices are faulted in response to persistent errors.
+action: Replace the faulted device, or use 'zpool clear' to mark the device
+\trepaired.
+  scan: scrub repaired 0B in 01:02:03 with 0 errors on Sat Nov  1 18:14:00 2025
+config:
+
+\tNAME        STATE     READ WRITE CKSUM
+\tzmag-02     DEGRADED     0     0     0
+\t  raidz1-0  DEGRADED     0     0     0
+\t    sde     ONLINE       0     0     0
+\t    sdf     ONLINE       0     0     0
+\t    sdg     FAULTED     12     4     0  too many errors
+\t    sdh     ONLINE       0     0     0
+
+errors: No known data errors
+";
+
+    pub const LIST: &str = "tank\t2000398934016\t500000000000\tONLINE\t111\n\
+zmag-01\t15942918602752\t3200000000000\tONLINE\t222\n\
+zmag-02\t15942918602752\t3500000000000\tDEGRADED\t333\n";
+
+    pub const PROPS: &str = "tank\tmagvault:type\t-\ntank\tmountpoint\t/tank\ntank\tmounted\tyes\n\
+zmag-01\tmagvault:type\tzmag\nzmag-01\tmagvault:role\tprimary\nzmag-01\tmountpoint\t/mnt/zmags/zmag-01\nzmag-01\tmounted\tyes\n\
+zmag-02\tmagvault:type\tzmag\nzmag-02\tmagvault:role\tbackup\nzmag-02\tmountpoint\t/mnt/zmags/zmag-02\nzmag-02\tmounted\tno\n";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::samples::*;
+    use super::*;
+
+    #[test]
+    fn only_pools_marked_zmag_are_zmags_with_their_role_and_mount() {
+        let p = classify(parse_list(LIST), &parse_props(PROPS));
+        assert_eq!(p.others, ["tank"]);
+        assert_eq!(p.zmags.len(), 2);
+        let z1 = &p.zmags[0];
+        assert_eq!(
+            (z1.name.as_str(), z1.role, z1.health.as_str(), z1.guid.as_str()),
+            ("zmag-01", Some(Role::Primary), "ONLINE", "222")
+        );
+        assert_eq!(z1.mags_dir(), Some(PathBuf::from("/mnt/zmags/zmag-01/mags")));
+        assert_eq!(z1.size, 15942918602752);
+        assert_eq!((p.zmags[1].role, p.zmags[1].mountpoint.clone()), (Some(Role::Backup), None), "not mounted");
+    }
+
+    #[test]
+    fn status_gives_state_layout_scan_errors_and_each_drive() {
+        let s = parse_status(STATUS);
+        assert_eq!((s.state.as_str(), s.layout.as_str()), ("DEGRADED", "raidz1"));
+        assert_eq!(s.errors, "No known data errors");
+        assert!(s.scan.starts_with("scrub repaired 0B in 01:02:03 with 0 errors"), "{}", s.scan);
+        let names: Vec<&str> = s.drives.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["sde", "sdf", "sdg", "sdh"]);
+        let g = &s.drives[2];
+        assert_eq!(
+            (g.state.as_str(), g.read.as_str(), g.write.as_str(), g.cksum.as_str()),
+            ("FAULTED", "12", "4", "0")
+        );
+        let running = "  pool: zmag-01\n state: ONLINE\n  scan: scrub in progress since Tue Dec  8 10:00:00 2026\n\
+\t1.20T / 3.20T scanned at 400M/s, 1.00T / 3.20T issued at 350M/s\n\t0B repaired, 31.25% done, 01:45:00 to go\n\
+config:\n\n\tNAME  STATE READ WRITE CKSUM\n\tzmag-01 ONLINE 0 0 0\n\t  raidz1-0 ONLINE 0 0 0\n\t    sdi ONLINE 0 0 0\n\
+\t    replacing-1 ONLINE 0 0 0\n\t      sdj ONLINE 0 0 0\n\t      sdm ONLINE 0 0 0\n\nerrors: No known data errors\n";
+        let s = parse_status(running);
+        assert!(s.scan.ends_with("· 0B repaired, 31.25% done, 01:45:00 to go"), "{}", s.scan);
+        assert_eq!(s.drives.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["sdi", "sdj", "sdm"]);
+    }
+
+    #[test]
+    fn snapshots_newest_first_with_holds() {
+        let t = "zmag-02@first\t1759232520\t12000000000\t1\nzmag-02@auto-20251122-0200\t1763776800\t1200000000\t0\nbad line\n";
+        let s = parse_snapshots(t);
+        assert_eq!(
+            s.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(),
+            ["zmag-02@auto-20251122-0200", "zmag-02@first"]
+        );
+        assert!(s[1].held() && !s[0].held());
+        assert_eq!(s[0].used, 1200000000);
+    }
+}

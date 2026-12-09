@@ -1,0 +1,377 @@
+//! The `zmags`, `placements` and `copy_jobs` (kind `zmag_copy`) tables (rulebook §15: only
+//! this module reads or writes them). serve writes them; the Zmag manager reads them.
+
+use super::Role;
+use crate::db::{Db, FromRow, NamedRow, Value};
+use crate::error::Result;
+
+crate::text_enum! {
+    /// `placements.status`.
+    pub enum PlacementStatus {
+        Copying = "copying",
+        Complete = "complete",
+        Failed = "failed",
+        Suspect = "suspect",
+    }
+}
+
+crate::text_enum! {
+    /// `copy_jobs.status`.
+    pub enum CopyJobStatus {
+        Queued = "queued",
+        Running = "running",
+        Done = "done",
+        Failed = "failed",
+        Cancelled = "cancelled",
+    }
+}
+
+crate::text_enum! {
+    /// `copy_jobs.kind`; the Zmag manager's are `zmag_copy`.
+    pub enum CopyKind {
+        ZmagCopy = "zmag_copy",
+        ExportCopy = "export_copy",
+        IncomingCommit = "incoming_commit",
+    }
+}
+
+/// Where a zmag is: on this server, or a remote station (status only here).
+pub const LOCAL: &str = "local";
+
+/// A `zmags` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Zmag {
+    pub id: String,
+    pub role: Role,
+    pub pool_guid: String,
+    /// `local`, or the remote station's name.
+    pub station: String,
+    pub capacity: Option<i64>,
+    pub created_at: String,
+    pub last_seen_at: String,
+}
+
+impl Zmag {
+    pub fn is_local(&self) -> bool {
+        self.station == LOCAL
+    }
+}
+
+impl FromRow for Zmag {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Zmag {
+            id: r.text("id")?,
+            role: r.parse("role")?,
+            pool_guid: r.text("pool_guid")?,
+            station: r.text("station")?,
+            capacity: r.opt_int("capacity_bytes")?,
+            created_at: r.text("created_at")?,
+            last_seen_at: r.opt_text("last_seen_at")?.unwrap_or_default(),
+        })
+    }
+}
+
+/// Every zmag the database knows, by name.
+///
+/// # Errors
+/// A database error.
+pub fn zmags(db: &Db) -> Result<Vec<Zmag>> {
+    db.query_as(
+        "SELECT id, role, pool_guid, station, capacity_bytes, created_at, last_seen_at FROM zmags ORDER BY id",
+        &[],
+    )
+}
+
+/// A local pool seen now: added the first time (its role from the pool), else its size and
+/// last-seen time brought up to date. Returns true when it was new.
+///
+/// # Errors
+/// A database error.
+pub fn seen(db: &Db, id: &str, role: Role, guid: &str, size: u64, now: &str) -> Result<bool> {
+    let n = db.execute(
+        "UPDATE zmags SET pool_guid = ?2, capacity_bytes = ?3, last_seen_at = ?4 WHERE id = ?1",
+        &[id.into(), guid.into(), size.into(), now.into()],
+    )?;
+    if n > 0 {
+        return Ok(false);
+    }
+    db.execute(
+        "INSERT INTO zmags(id, role, pool_guid, station, capacity_bytes, created_at, last_seen_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+        &[id.into(), role.as_str().into(), guid.into(), LOCAL.into(), size.into(), now.into()],
+    )?;
+    Ok(true)
+}
+
+/// A mag on a zmag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placement {
+    pub mag_id: String,
+    pub zmag_id: String,
+    pub status: PlacementStatus,
+    pub copy_number: Option<i64>,
+    pub copied_at: String,
+    pub error: String,
+}
+
+impl FromRow for Placement {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Placement {
+            mag_id: r.text("mag_id")?,
+            zmag_id: r.text("zmag_id")?,
+            status: r.parse("status")?,
+            copy_number: r.opt_int("copy_number")?,
+            copied_at: r.opt_text("copied_at")?.unwrap_or_default(),
+            error: r.opt_text("error")?.unwrap_or_default(),
+        })
+    }
+}
+
+/// Every placement.
+///
+/// # Errors
+/// A database error.
+pub fn placements(db: &Db) -> Result<Vec<Placement>> {
+    db.query_as(
+        "SELECT mag_id, zmag_id, status, copy_number, copied_at, error FROM placements ORDER BY zmag_id, mag_id",
+        &[],
+    )
+}
+
+/// A copy of `mag` to `zmag` starts (a failed one before is tried again).
+///
+/// # Errors
+/// A database error.
+pub fn placement_copying(db: &Db, id: &str, mag: &str, zmag: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO placements(id, mag_id, zmag_id, status) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(mag_id, zmag_id) DO UPDATE SET status = ?4, error = NULL",
+        &[id.into(), mag.into(), zmag.into(), PlacementStatus::Copying.as_str().into()],
+    )
+    .map(drop)
+}
+
+/// The copy is complete and verified: its copy number is the mag's count of complete copies.
+///
+/// # Errors
+/// A database error.
+pub fn placement_complete(db: &Db, mag: &str, zmag: &str, now: &str) -> Result<i64> {
+    struct Count(i64);
+    impl FromRow for Count {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Count(r.int("n")?))
+        }
+    }
+    let done = Value::from(PlacementStatus::Complete.as_str());
+    let n = db
+        .query_one_as::<Count>(
+            "SELECT COUNT(*) AS n FROM placements WHERE mag_id = ?1 AND status = ?2",
+            &[mag.into(), done.clone()],
+        )?
+        .map_or(0, |c| c.0);
+    db.execute(
+        "UPDATE placements SET status = ?3, copy_number = ?4, copied_at = ?5, verified_at = ?5, error = NULL
+         WHERE mag_id = ?1 AND zmag_id = ?2",
+        &[mag.into(), zmag.into(), done, (n + 1).into(), now.into()],
+    )?;
+    Ok(n + 1)
+}
+
+/// # Errors
+/// A database error.
+pub fn placement_failed(db: &Db, mag: &str, zmag: &str, error: &str) -> Result<()> {
+    db.execute(
+        "UPDATE placements SET status = ?3, error = ?4 WHERE mag_id = ?1 AND zmag_id = ?2",
+        &[mag.into(), zmag.into(), PlacementStatus::Failed.as_str().into(), error.into()],
+    )
+    .map(drop)
+}
+
+/// The mags complete on a zmag (its manifest lists them).
+///
+/// # Errors
+/// A database error.
+pub fn complete_on(db: &Db, zmag: &str) -> Result<Vec<String>> {
+    Ok(placements(db)?
+        .into_iter()
+        .filter(|p| p.zmag_id == zmag && p.status == PlacementStatus::Complete)
+        .map(|p| p.mag_id)
+        .collect())
+}
+
+/// A whole-mag copy to a zmag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyJob {
+    pub id: String,
+    pub mag_id: String,
+    pub folder: String,
+    pub zmag_id: String,
+    pub status: CopyJobStatus,
+    pub bytes_total: i64,
+    pub bytes_done: i64,
+    pub requested_by: String,
+    pub created_at: String,
+    pub error: String,
+}
+
+impl FromRow for CopyJob {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(CopyJob {
+            id: r.text("id")?,
+            mag_id: r.text("mag_id")?,
+            folder: r.opt_text("folder")?.unwrap_or_default(),
+            zmag_id: r.text("zmag_id")?,
+            status: r.parse("status")?,
+            bytes_total: r.opt_int("bytes_total")?.unwrap_or(0),
+            bytes_done: r.opt_int("bytes_done")?.unwrap_or(0),
+            requested_by: r.text("requested_by")?,
+            created_at: r.text("created_at")?,
+            error: r.opt_text("error")?.unwrap_or_default(),
+        })
+    }
+}
+
+const SELECT_JOB: &str = "SELECT j.id, j.mag_id, m.folder, j.zmag_id, j.status, j.bytes_total, j.bytes_done,
+    j.requested_by, j.created_at, j.error FROM copy_jobs j LEFT JOIN mags m ON m.id = j.mag_id";
+
+/// The zmag copies still to do or running, oldest first, then the last `finished` others.
+///
+/// # Errors
+/// A database error.
+pub fn jobs(db: &Db, finished: i64) -> Result<Vec<CopyJob>> {
+    let kind = Value::from(CopyKind::ZmagCopy.as_str());
+    let (q, r) = (CopyJobStatus::Queued.as_str(), CopyJobStatus::Running.as_str());
+    let mut open: Vec<CopyJob> = db.query_as(
+        &format!("{SELECT_JOB} WHERE j.kind = ?1 AND j.status IN (?2, ?3) ORDER BY j.created_at, j.id"),
+        &[kind.clone(), q.into(), r.into()],
+    )?;
+    let old: Vec<CopyJob> = db.query_as(
+        &format!(
+            "{SELECT_JOB} WHERE j.kind = ?1 AND j.status NOT IN (?2, ?3) ORDER BY j.finished_at DESC, j.id LIMIT ?4"
+        ),
+        &[kind, q.into(), r.into(), finished.into()],
+    )?;
+    open.extend(old);
+    Ok(open)
+}
+
+/// A copy of this mag to this zmag is queued or running.
+///
+/// # Errors
+/// A database error.
+pub fn has_open_job(db: &Db, mag: &str, zmag: &str) -> Result<bool> {
+    Ok(jobs(db, 0)?.iter().any(|j| j.mag_id == mag && j.zmag_id == zmag))
+}
+
+/// Queue a whole-mag copy.
+///
+/// # Errors
+/// A database error.
+pub fn queue(db: &Db, id: &str, mag: &str, zmag: &str, total: i64, by: &str, now: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO copy_jobs(id, kind, mag_id, zmag_id, status, bytes_total, requested_by, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        &[
+            id.into(),
+            CopyKind::ZmagCopy.as_str().into(),
+            mag.into(),
+            zmag.into(),
+            CopyJobStatus::Queued.as_str().into(),
+            total.into(),
+            by.into(),
+            now.into(),
+        ],
+    )
+    .map(drop)
+}
+
+/// # Errors
+/// A database error.
+pub fn set_status(db: &Db, id: &str, status: CopyJobStatus, error: Option<&str>, now: &str) -> Result<()> {
+    let col = if status == CopyJobStatus::Running { "started_at" } else { "finished_at" };
+    db.execute(
+        &format!("UPDATE copy_jobs SET status = ?2, error = ?3, {col} = ?4, attempts = attempts + ?5 WHERE id = ?1"),
+        &[
+            id.into(),
+            status.as_str().into(),
+            Value::from(error),
+            now.into(),
+            i64::from(status == CopyJobStatus::Running).into(),
+        ],
+    )
+    .map(drop)
+}
+
+/// # Errors
+/// A database error.
+pub fn set_progress(db: &Db, id: &str, done: u64) -> Result<()> {
+    db.execute("UPDATE copy_jobs SET bytes_done = ?2 WHERE id = ?1", &[id.into(), done.into()]).map(drop)
+}
+
+/// Copies left running by a stopped serve are queued again (they start over).
+///
+/// # Errors
+/// A database error.
+pub fn requeue_interrupted(db: &Db) -> Result<usize> {
+    db.execute(
+        "UPDATE copy_jobs SET status = ?2, bytes_done = 0 WHERE kind = ?1 AND status = ?3",
+        &[
+            CopyKind::ZmagCopy.as_str().into(),
+            CopyJobStatus::Queued.as_str().into(),
+            CopyJobStatus::Running.as_str().into(),
+        ],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::testkit;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000a2";
+
+    #[test]
+    fn zmags_placements_and_copy_jobs_round_trip() {
+        let s = testkit::server("zmag-store");
+        let db = &s.db;
+        testkit::project(db, P, "Bamba", Kind::Real, Some(25));
+        testkit::mag(db, M, P, &[("A/C1.MP4", b"one")]);
+        assert!(seen(db, "zmag-01", Role::Primary, "g1", 100, "t1").unwrap());
+        assert!(!seen(db, "zmag-01", Role::Backup, "g1", 200, "t2").unwrap(), "known: role kept");
+        let z = &zmags(db).unwrap()[0];
+        assert_eq!((z.role, z.capacity, z.last_seen_at.as_str(), z.is_local()), (Role::Primary, Some(200), "t2", true));
+        queue(db, "j1", M, "zmag-01", 3, "magvault", "t3").unwrap();
+        assert!(has_open_job(db, M, "zmag-01").unwrap());
+        set_status(db, "j1", CopyJobStatus::Running, None, "t4").unwrap();
+        set_progress(db, "j1", 2).unwrap();
+        let j = &jobs(db, 5).unwrap()[0];
+        assert_eq!(
+            (j.status, j.bytes_done, j.bytes_total, j.folder.as_str()),
+            (CopyJobStatus::Running, 2, 3, testkit::folder(M).as_str())
+        );
+        assert_eq!(requeue_interrupted(db).unwrap(), 1);
+        set_status(db, "j1", CopyJobStatus::Done, None, "t5").unwrap();
+        assert!(!has_open_job(db, M, "zmag-01").unwrap());
+        assert_eq!(jobs(db, 5).unwrap()[0].status, CopyJobStatus::Done);
+        placement_copying(db, "p1", M, "zmag-01").unwrap();
+        placement_failed(db, M, "zmag-01", "SHA-256 mismatch").unwrap();
+        assert_eq!(placements(db).unwrap()[0].status, PlacementStatus::Failed);
+        placement_copying(db, "p2", M, "zmag-01").unwrap();
+        assert_eq!(placement_complete(db, M, "zmag-01", "t6").unwrap(), 1);
+        let p = &placements(db).unwrap()[0];
+        assert_eq!((p.status, p.copy_number, p.error.as_str()), (PlacementStatus::Complete, Some(1), ""));
+        assert_eq!(complete_on(db, "zmag-01").unwrap(), [M]);
+        let m = &crate::mag::store::sizes(db).unwrap()[0];
+        assert_eq!((m.id.as_str(), m.size), (M, 3));
+        // Every state the enums name is one the schema accepts.
+        for st in CopyJobStatus::ALL {
+            set_status(db, "j1", *st, None, "t7").unwrap();
+        }
+        for st in PlacementStatus::ALL {
+            db.execute("UPDATE placements SET status = ?1", &[st.as_str().into()]).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

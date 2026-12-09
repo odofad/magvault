@@ -170,6 +170,36 @@ pub fn states_by_folder(db: &Db) -> Result<BTreeMap<String, MagStatus>> {
     Ok(all.into_iter().map(|m| (m.folder, m.status)).collect())
 }
 
+/// A mag with its project, state and size (the Zmag manager's mag list and auto-backup).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MagSize {
+    pub id: String,
+    pub folder: String,
+    pub project_id: String,
+    pub status: MagStatus,
+    pub size: u64,
+}
+
+impl FromRow for MagSize {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(MagSize {
+            id: r.text("id")?,
+            folder: r.text("folder")?,
+            project_id: r.text("project_id")?,
+            status: r.parse("status")?,
+            size: r.int("size_bytes")?.max(0) as u64,
+        })
+    }
+}
+
+/// Every mag with its size and state, newest folder first.
+///
+/// # Errors
+/// A database error.
+pub fn sizes(db: &Db) -> Result<Vec<MagSize>> {
+    db.query_as("SELECT id, folder, project_id, status, size_bytes FROM mags ORDER BY folder DESC", &[])
+}
+
 /// A project's mags, by folder.
 ///
 /// # Errors

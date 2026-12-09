@@ -198,6 +198,43 @@ pub fn pulls_of(db: &Db, export: &str) -> Result<Vec<ColdPull>> {
     )
 }
 
+/// A cold-pull request still open, for the Zmag manager's operations strip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenPull {
+    pub mag_id: String,
+    pub folder: String,
+    pub export_name: String,
+    /// The zmag chosen for it (empty until one is).
+    pub zmag_id: String,
+    pub status: PullStatus,
+}
+
+impl FromRow for OpenPull {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(OpenPull {
+            mag_id: r.text("mag_id")?,
+            folder: r.opt_text("folder")?.unwrap_or_default(),
+            export_name: r.opt_text("name")?.unwrap_or_default(),
+            zmag_id: r.opt_text("zmag_id")?.unwrap_or_default(),
+            status: r.parse("status")?,
+        })
+    }
+}
+
+/// The open cold-pull requests (pending, dock needed, pulling), oldest first.
+///
+/// # Errors
+/// A database error.
+pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
+    let open: Vec<Value> = PullStatus::ALL.iter().filter(|s| s.open()).map(|s| s.as_str().into()).collect();
+    db.query_as(
+        "SELECT p.mag_id, m.folder, e.name, p.zmag_id, p.status FROM cold_pull_requests p
+         LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
+         WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id",
+        &open,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +272,9 @@ mod tests {
         let pulls = pulls_of(&s.db, X).unwrap();
         assert_eq!((pulls.len(), pulls[0].status, pulls[0].status.open()), (1, PullStatus::Pending, true));
         assert!(!PullStatus::Complete.open());
+        let open = open_pulls(&s.db).unwrap();
+        assert_eq!((open[0].folder.as_str(), open[0].export_name.as_str()), (testkit::folder(M).as_str(), "Cutaways"));
+        assert_eq!(PullStatus::ALL.iter().filter(|s| s.open()).count(), 3, "the three IN (…) slots");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

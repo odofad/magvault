@@ -43,6 +43,7 @@ pub mod time;
 pub mod tui;
 pub mod ui;
 pub mod util;
+pub mod zmag;
 
 /// Fixtures for the unit tests: scratch folders, a server install made by `magvault init`,
 /// and projects and mags written through their stores. Nothing here is a test double; each
