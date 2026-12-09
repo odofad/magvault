@@ -1,6 +1,6 @@
 # Logs module mockup (ratatui)
 
-> **Mockup only.** Design reference for the Logs module. There is no code yet.
+> **Mockup.** Design reference for the Logs module. The server viewer exists (first pass); where it differs is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample entries (including the multi-line context) are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Logs module"). The viewer reads the daily files `logs/YYYY-MM-DD.log` from the `logs/` path in `path.conf`, never the database. One entry per line: `timestamp (UTC)  LEVEL  module  message`. Newest first. Filter by module or by level (INFO / WARN / ERROR). The detail pane shows the full selected line plus any multi-line context that follows it. Optional follow mode with `f`. Old day files are removed by the `log_retention_days` setting (default 30); that is a note only, there is no retention control in this screen.
@@ -200,3 +200,13 @@ Panes: 1 Filter (module row, level row), 2 Log list (time, level, module, short 
 ## Open point for the plan
 
 PLAN.md says the viewer is "newest first" and that follow mode "keeps the view at the bottom as new lines arrive". Those conflict. The mockup resolves it by pinning the selection to the newest entry (top of the list) while follow is on, and shows `follow: ON` in the header. If the intent is a classic tail (oldest at top, newest at bottom while following), the list order flips when follow is toggled. Please decide in PLAN.md.
+
+## Implementation notes (server, first pass)
+
+- Dashboard letter `v`, as PLAN.md "Keys" and this mockup say (`l` is the Library's).
+- The open point above is settled by PLAN.md ("The list stays newest-first. Follow keeps the selection on the newest entry"): follow pins the selection to the top entry; moving the selection ends follow. The screen reads the day files every 2 s, and only when a file changed.
+- Module row: `all`, then the modules actually found in the files, sorted (not a fixed list). Level row: `all`, `DEBUG`, `INFO`, `WARN`, `ERROR` (PLAN.md "Debug logging": DEBUG is filterable too). A filter is exact (one level, not "this level and above").
+- In the Filter pane ↑↓ choose the row and ←→ the choice, which applies at once; the chosen item is highlighted and, in the focused row, bracketed. Enter moves on to the list, and from the list to the entry.
+- `follow: off` / `follow: ON` is in the header title (the right of the header keeps the serve state). The keys line adds `r refresh · F1`.
+- The entry pane's note shows `log_retention_days` with its value from `magvault.conf` (30 when unset) and says the removal is not built yet: nothing deletes old day files today.
+- More than 20 000 entries: the oldest are left out and the list title says how many.

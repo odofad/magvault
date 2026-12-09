@@ -105,6 +105,12 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - `r` reloads; Esc and `r` ask "Discard changes?" when something is unsaved. `magvault.conf` has no settings yet.
 - Not yet: CLI command (gap G10).
 
+**Phase 5 piece: Logs viewer, first pass (server TUI).**
+- `v` on the server dashboard: the day files `logs/YYYY-MM-DD.log`, newest first with a divider per file; the selected entry with its context lines. Read-only, never the database.
+- `m` / `l` filter by module and level; `f` follow keeps the newest entry selected as lines arrive.
+- `log_retention_days` is shown as a note; the removal of old day files is not built yet.
+- Not yet: the client view, CLI command (gap G11).
+
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
 - Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
@@ -114,7 +120,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server) and Settings (server + client) are in, not yet on hardware.
+- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server), Settings (server + client) and the Logs viewer (server) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.
 

@@ -97,6 +97,7 @@ No CLI commands were added.
 | `t` | open the Encoder (admin) | `magvault encoder` | same (see below) |
 | `e` | open the Export bins browser | — | see Export bins screen |
 | `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
+| `v` | open the Logs viewer | — | see Logs screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -148,6 +149,17 @@ Read-only (PLAN.md "Export bins browser"). No CLI commands were added.
 | `e` / `l` | open the export in the Library for editing | — | n/a (navigation; the Library's own gap is G8) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
 
+### Logs screen
+
+Read-only (PLAN.md "Logs module"). No CLI commands were added.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the day files `logs/YYYY-MM-DD.log`, newest first, a divider per file; the selected entry with its context lines | `tac logs/<day>.log` (no filter, no context grouping) | **gap G11** |
+| `m`, `l` (Filter pane: ↑↓ ←→) | filter by module, by level | `grep` on the files | **gap G11** |
+| `f` | follow: the newest entry stays selected as lines arrive | `tail -f logs/<today>.log` | **gap G11** |
+| Tab, Enter, `r`, `d`, F1, Esc | panes, next pane, read again, details, help, dashboard | — | n/a |
+
 ### Settings screen (admin)
 
 The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands were added.
@@ -191,5 +203,6 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
 | G9 | the Export bins browser (server) | none yet: a `magvault bins` command (list with status, show one export's card and files) |
 | G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
+| G11 | the Logs viewer (server) | none yet: a `magvault logs` command (newest first, `--module`, `--level`, `--follow`) |
 
 Every other TUI action has a CLI path.
