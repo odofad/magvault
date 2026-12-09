@@ -28,7 +28,9 @@ pub fn keys_line(k: &KeyScreen) -> &'static str {
         Flow::Choose => " g generate on server · p paste a public key · Esc back",
         Flow::Add { mode: AddMode::Generate, .. } => " Enter generate · Esc cancel (back to list)",
         Flow::Add { .. } => " Tab field · Enter add key · Esc cancel (back to list)",
-        Flow::Shown => " w write to file · u write to USB drive · Esc cancel (private key is discarded)",
+        Flow::Shown => {
+            " w write to file · u write to USB drive · Esc cancel (private key discarded, public key revoked)"
+        }
         Flow::ToFile(_) => " Enter write · Esc back",
         Flow::ToUsb { .. } => " ↑↓ drive · Tab field · r look again · Enter write · Esc back",
         Flow::Done(_) => " Enter done",
@@ -265,6 +267,8 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: 
     l.push(Line::raw(""));
     l.push(Line::raw(" Hand it to the client: write it out now. It is not"));
     l.push(Line::raw(" stored after that."));
+    let esc = "Esc instead: the private key is discarded and its public key revoked: nobody holds it.";
+    l.extend(wrap(esc, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
     l.push(Line::raw(""));
     l.push(Line::raw(" Hand over"));
     l.push(Line::raw("   w  Write to a chosen file"));
@@ -328,7 +332,8 @@ mod tests {
                     "-----BEGIN OPENSSH PRIVATE KEY-----",
                     "w  Write to a chosen file",
                     "u  Write to a mounted USB drive",
-                    "w write to file · u write to USB drive · Esc cancel (private key is discarded)",
+                    "w write to file · u write to USB drive · Esc cancel (private key discarded, public key revoked)",
+                    "Esc instead: the private key is discarded",
                 ],
                 size,
             );

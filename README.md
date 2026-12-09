@@ -112,7 +112,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - Not yet: the client view, CLI command (gap G11).
 
 **Phase 2/5 piece: Key module, first pass (server TUI, admin).**
-- `k` on the server dashboard: client keys by label and fingerprint. `g` generates an ed25519 pair (public key to serve; private key shown once, then `w` to a new file or `u` to a mounted USB drive as `magvault-client.key`; never kept on the server; leaving without writing discards it and revokes its public key). `p` adds a pasted public key with a label. `x` revokes after a confirm.
+- `k` on the server dashboard: client keys by label and fingerprint. `g` generates an ed25519 pair (public key to serve; private key shown once, then `w` to a new file or `u` to a mounted USB drive as `magvault-client.key`; never kept on the server; Esc on the shown key, or leaving without writing, discards it and revokes its public key at once, so a key nobody holds never grants access). `p` adds a pasted public key with a label. `x` revokes after a confirm.
 - Keys live in `<config>/client-keys.txt` (labels and public keys only), written by serve (`key-add` / `key-revoke`, admin only, logged). Nothing edits `authorized_keys`.
 - sshd setup (once, as root), so keys added here can log in:
   ```
