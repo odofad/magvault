@@ -17,7 +17,8 @@ pub mod roots;
 mod server;
 mod settings;
 pub use client::{
-    check_not_tmp, load_client, ClientConfig, ServerLink, CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE,
+    check_host, check_not_tmp, check_user, editable, load_client, save_settings, ClientConfig, ServerLink,
+    CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST, SERVER_USER,
 };
 pub use server::{check_incoming, ensure_roots, load, Config, Paths, REQUIRED_ROOTS, SERVER_PATH_KEYS};
 pub use settings::{

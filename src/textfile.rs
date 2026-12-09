@@ -109,6 +109,27 @@ pub fn sync_dir(dir: &Path) {
     }
 }
 
+/// A `key: value` file with each changed key's line replaced (comments and other lines
+/// kept; a key not there is added at the end).
+pub fn set_keys(text: &str, changes: &[(String, String)]) -> String {
+    let mut out = String::new();
+    let mut done: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        let key = line.split_once(':').map(|(k, _)| k.trim()).filter(|_| !line.trim_start().starts_with('#'));
+        match key.and_then(|k| changes.iter().find(|(c, _)| c == k)) {
+            Some((k, v)) => {
+                out.push_str(&format!("{k}: {}\n", v.trim()));
+                done.push(k);
+            }
+            None => out.push_str(&format!("{line}\n")),
+        }
+    }
+    for (k, v) in changes.iter().filter(|(k, _)| !done.contains(&k.as_str())) {
+        out.push_str(&format!("{k}: {}\n", v.trim()));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

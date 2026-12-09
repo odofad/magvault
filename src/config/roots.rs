@@ -120,28 +120,8 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
     let path = config.join("path.conf");
     let text =
         std::fs::read_to_string(&path).map_err(|e| Error::new(format!("cannot read {}: {e}", path.display())))?;
-    atomic_write(&path, rewrite(&text, changes).as_bytes())?;
+    atomic_write(&path, crate::textfile::set_keys(&text, changes).as_bytes())?;
     Ok(said)
-}
-
-/// `path.conf` with each changed key's line replaced (a key not there is added at the end).
-fn rewrite(text: &str, changes: &[(String, String)]) -> String {
-    let mut out = String::new();
-    let mut done: Vec<&str> = Vec::new();
-    for line in text.lines() {
-        let key = line.split_once(':').map(|(k, _)| k.trim()).filter(|_| !line.trim_start().starts_with('#'));
-        match key.and_then(|k| changes.iter().find(|(c, _)| c == k)) {
-            Some((k, v)) => {
-                out.push_str(&format!("{k}: {}\n", v.trim()));
-                done.push(k);
-            }
-            None => out.push_str(&format!("{line}\n")),
-        }
-    }
-    for (k, v) in changes.iter().filter(|(k, _)| !done.contains(&k.as_str())) {
-        out.push_str(&format!("{k}: {}\n", v.trim()));
-    }
-    out
 }
 
 #[cfg(test)]

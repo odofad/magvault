@@ -15,7 +15,7 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "staging",
     "logs",
     "cameras",
-    "proxy_cache",
+    PROXY_CACHE,
     "server_transport",
     "server_host",
     "server_user",
@@ -166,6 +166,86 @@ fn server_link(get: &dyn Fn(&str) -> Option<String>, dir: &Path, path_conf: &Pat
         }),
         Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
     })
+}
+
+/// The client's `path.conf` keys its Settings screen edits (PLAN.md "Settings module",
+/// client: "Local proxy cache path", "Server SSH host / user (limited edit)").
+pub const PROXY_CACHE: &str = "proxy_cache";
+pub const SERVER_HOST: &str = "server_host";
+pub const SERVER_USER: &str = "server_user";
+
+/// A server host as the client's Settings take it: a name or an address only (letters,
+/// digits, `.`, `-`, `:`), not starting with `-` (it goes on ssh's command line). Empty: no
+/// server, offline.
+pub fn check_host(v: &str) -> super::roots::RootCheck {
+    use super::roots::RootCheck;
+    let v = v.trim();
+    if v.starts_with('-')
+        || v.len() > 253
+        || !v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
+    {
+        return RootCheck::Error("a host name or address only (letters, digits, . - :)".into());
+    }
+    RootCheck::Exists
+}
+
+/// A server user: a Unix user name (`magvaultclient`).
+pub fn check_user(v: &str) -> super::roots::RootCheck {
+    use super::roots::RootCheck;
+    let v = v.trim();
+    let first_ok = v.starts_with(|c: char| c.is_ascii_lowercase() || c == '_');
+    if !first_ok
+        || v.len() > 32
+        || !v.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
+    {
+        return RootCheck::Error("a user name (lower-case letters, digits, _ -)".into());
+    }
+    RootCheck::Exists
+}
+
+/// What the client's Settings show: the proxy cache (as used: the default when `path.conf`
+/// names none), and the server host and user (`None` with the local test transport, whose
+/// gate is not reached over SSH).
+pub fn editable(cc: &ClientConfig) -> (String, Option<(String, String)>) {
+    let ssh = match &cc.server {
+        Some(ServerLink::Local { .. }) => None,
+        Some(ServerLink::Ssh { user, host, .. }) => Some((host.clone(), user.clone())),
+        None => Some((String::new(), "magvaultclient".into())),
+    };
+    (cc.proxy_cache.display().to_string(), ssh)
+}
+
+/// Save the client's Settings changes into its `path.conf` (its own file; nothing goes to
+/// the server). Every change is checked first; the proxy cache folder is created when
+/// missing. Returns what changed, as `key: old → new`.
+///
+/// # Errors
+/// A key the screen does not edit, a value with an error, or a file that cannot be written.
+pub fn save_settings(cc: &ClientConfig, changes: &[(String, String)]) -> Result<Vec<String>> {
+    use super::roots::RootCheck;
+    let (cache, ssh) = editable(cc);
+    let (host, user) = ssh.unwrap_or_default();
+    let mut said = Vec::new();
+    for (k, v) in changes {
+        let (check, old) = match k.as_str() {
+            PROXY_CACHE => (super::roots::check(&cc.dir, k, v), &cache),
+            SERVER_HOST => (check_host(v), &host),
+            SERVER_USER => (check_user(v), &user),
+            _ => crate::bail!("{k:?} is not a client setting"),
+        };
+        if let RootCheck::Error(e) = check {
+            crate::bail!("{k}: {e}; nothing was saved");
+        }
+        said.push(format!("{k}: {old} → {}", v.trim()));
+    }
+    if let Some((_, v)) = changes.iter().find(|(k, _)| k == PROXY_CACHE) {
+        let p = super::roots::resolved(&cc.dir, v);
+        std::fs::create_dir_all(&p).ctx(format!("cannot create {}", p.display()))?;
+    }
+    let path = cc.dir.join("path.conf");
+    let text = std::fs::read_to_string(&path).ctx(format!("cannot read {}", path.display()))?;
+    textfile::atomic_write(&path, textfile::set_keys(&text, changes).as_bytes())?;
+    Ok(said)
 }
 
 /// `client-proxies/` beside the staging folder (`/home/magvaultclient/staging` →

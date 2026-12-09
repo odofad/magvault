@@ -7,5 +7,6 @@ pub mod client;
 pub mod input;
 pub mod library;
 pub mod server;
+pub mod settings;
 pub mod ui;
 pub mod widgets;
