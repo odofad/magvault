@@ -21,6 +21,8 @@ pub enum Screen {
     Logs,
     /// PLAN.md "Key module" (admin only).
     Keys,
+    /// PLAN.md "Zmag manager" (admin only).
+    Zmag,
 }
 
 /// What the dashboard counts (read from the database).
@@ -136,6 +138,8 @@ pub enum Action {
     LogsLoad,
     /// The Key module's work (read, generate, list drives, write the private key).
     Keys(super::clientkeys::KeyAct),
+    /// The Zmag manager's work (read the pools and the database, run the root helper).
+    Zmag(super::zmag::ZAct),
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -179,6 +183,8 @@ pub struct App {
     pub logs: super::logs::Logs,
     /// The Key module (a generated private key lives here until it is written).
     pub clientkeys: super::clientkeys::KeyScreen,
+    /// The Zmag manager.
+    pub zmag: super::zmag::Zmags,
 }
 
 impl App {
@@ -200,6 +206,7 @@ impl App {
             settings: super::settings::Settings::default(),
             logs: super::logs::Logs::default(),
             clientkeys: super::clientkeys::KeyScreen::default(),
+            zmag: super::zmag::Zmags::default(),
         }
     }
 

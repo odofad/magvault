@@ -3,7 +3,7 @@
 
 use super::*;
 
-fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
+pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
     let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
     let st = if app.data.serve.is_empty() { "serve ?".to_string() } else { app.data.serve.clone() };
@@ -19,7 +19,7 @@ fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     );
 }
 
-fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
+pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
     let line = match (&app.pending, &app.status) {
         (Some(p), _) => {
             Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
@@ -50,12 +50,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
-            let k = if app.producer {
-                " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
-            } else {
-                " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · r refresh · d details · F1 help · q quit"
-            };
-            f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
+            f.render_widget(Paragraph::new(Line::styled(dashboard_keys(app), dim())), keys);
             footer(f, foot, app, "");
         }
         Screen::Encoder => {
@@ -85,9 +80,19 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Settings => settings_screen(f, [head, body, keys, foot], app),
         Screen::Logs => logs_screen(f, [head, body, keys, foot], app),
         Screen::Keys => keys_screen(f, [head, body, keys, foot], app),
+        Screen::Zmag => super::zmag::view::screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
+    }
+}
+
+/// The dashboard's keys line (the producer has no admin modules).
+fn dashboard_keys(app: &App) -> &'static str {
+    if app.producer {
+        " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
+    } else {
+        " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · r refresh · d details · F1 · q quit"
     }
 }
 
@@ -105,6 +110,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         m.push(Line::raw("    t  Encoder"));
         m.push(Line::raw("    s  Settings"));
         m.push(Line::raw("    k  Key module"));
+        m.push(Line::raw("    z  Zmag manager"));
     }
     m.extend([
         Line::raw(""),
@@ -359,6 +365,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Settings => settings_help(),
         Popup::Help if app.screen == Screen::Logs => logs_help(),
         Popup::Help if app.screen == Screen::Keys => super::clientkeys::view::help(),
+        Popup::Help if app.screen == Screen::Zmag => super::zmag::view::help(&app.zmag),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];

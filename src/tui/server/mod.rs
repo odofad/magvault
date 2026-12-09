@@ -15,11 +15,14 @@
 //! Settings (PLAN.md "Settings module", admin only) sends new `path.conf` roots to serve.
 //! The Logs viewer (PLAN.md "Logs module") only reads the day files. The Key module
 //! (PLAN.md "Key module", admin only) sends client keys to serve; a private key it
-//! generates stays in the screen until it is written out.
+//! generates stays in the screen until it is written out. The Zmag manager (PLAN.md "Zmag
+//! manager", admin only) sends copies and auto-backup to serve; pool and drive actions run
+//! the root helper with the sudo password.
 //!
 //! Files: `app` (the state), `keys` (one handler per screen and popup), `view` (one draw
 //! function per screen, and the popups), `data` (what the screens show), `run` (the terminal
-//! loop), `logging`, `library`, `bins`, `settings`, `logs` and `clientkeys` (those screens: their state, keys and drawing), `tests`
+//! loop), `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys` and `zmag` (those
+//! screens: their state, keys and drawing), `tests`
 //! (fixtures and the tests that span keys and screens).
 
 use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
@@ -50,6 +53,7 @@ pub mod logs;
 mod run;
 pub mod settings;
 mod view;
+pub mod zmag;
 pub use app::{Action, App, Counts, Data, Form, FormMode, NewJob, Pending, Popup, Screen};
 pub use data::{gather, mag_clips};
 pub use run::run;

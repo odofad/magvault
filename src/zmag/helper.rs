@@ -73,14 +73,12 @@ impl Op {
     }
 }
 
-/// Run `op` with the password (`None` as root). Returns the helper's stdout; its messages
-/// (and the tools') come back as lines, never on the terminal.
-///
-/// # Errors
-/// sudo refused the password, or the helper refused or failed (its messages say why).
-pub fn call(op: &Op, password: Option<Secret>) -> Result<(String, Vec<String>)> {
+/// Run `op` with the password (`None` as root): the helper's stdout, or why it did not run
+/// (sudo refused the password, or the helper refused or failed); and its messages (and the
+/// tools'), which come back as lines, never on the terminal.
+pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) {
     if password.is_none() && !crate::fieldset::is_root() {
-        crate::bail!("sudo needs the password; nothing was written");
+        return (Err(crate::error::Error::new("sudo needs the password; nothing was written".to_string())), Vec::new());
     }
     let (tx, rx) = std::sync::mpsc::channel();
     crate::out::set_sink(Some(tx));
@@ -95,7 +93,7 @@ pub fn call(op: &Op, password: Option<Secret>) -> Result<(String, Vec<String>)> 
             crate::out::Msg::Progress { .. } => None,
         })
         .collect();
-    out.map(|o| (o, lines))
+    (out, lines)
 }
 
 #[cfg(test)]
@@ -134,8 +132,8 @@ mod tests {
         if crate::fieldset::is_root() {
             return; // as root the helper runs without sudo
         }
-        let e = call(&Op::Scrub("zmag-01".into()), None).unwrap_err();
-        let m = e.into_msg();
-        assert_eq!(m, "sudo needs the password; nothing was written");
+        let (out, lines) = call(&Op::Scrub("zmag-01".into()), None);
+        assert_eq!(out.unwrap_err().into_msg(), "sudo needs the password; nothing was written");
+        assert!(lines.is_empty());
     }
 }

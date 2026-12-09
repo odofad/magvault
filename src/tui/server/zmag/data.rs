@@ -1,0 +1,207 @@
+//! What the Zmag manager shows, read from the pools (`zfs`, no root) and the database
+//! (read-only): the online mags and their copies, a tab per zmag (local pools and remote
+//! stations), the copies running and queued, the open cold-pull requests.
+
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::Result;
+use crate::library::store::OpenPull;
+use crate::mag::store::{MagSize, MagStatus};
+use crate::zmag::store::{self, CopyJob, Placement, PlacementStatus};
+use crate::zmag::zfs::Pool;
+use crate::zmag::{Auto, Role};
+
+/// Where a zmag is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    /// Imported on this server (`mounted`: its file system is mounted).
+    Local { mounted: bool },
+    /// Known from the database only: a remote station's, or a local one not plugged in.
+    Away { station: String },
+}
+
+/// One zmag tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tab {
+    pub id: String,
+    pub role: Option<Role>,
+    pub place: Place,
+    /// `ONLINE`, `DEGRADED`, … (empty when it is not here).
+    pub health: String,
+    pub size: u64,
+    pub alloc: u64,
+    pub last_seen: String,
+}
+
+impl Tab {
+    /// Copies and pool actions need it here and mounted.
+    pub fn usable(&self) -> bool {
+        self.place == Place::Local { mounted: true }
+    }
+
+    pub fn remote(&self) -> bool {
+        matches!(&self.place, Place::Away { station } if station != store::LOCAL)
+    }
+
+    /// `01` of `zmag-01` (the copies column heads).
+    pub fn short(&self) -> &str {
+        self.id.strip_prefix("zmag-").unwrap_or(&self.id)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ZData {
+    /// Online mags, newest first.
+    pub mags: Vec<MagSize>,
+    /// Every mag (a zmag also holds mags that are cold on the server now).
+    pub all_mags: Vec<MagSize>,
+    /// Projects with online mags: (id, name), by name.
+    pub projects: Vec<(String, String)>,
+    pub tabs: Vec<Tab>,
+    pub placements: Vec<Placement>,
+    /// Copies queued or running, then the last few finished.
+    pub jobs: Vec<CopyJob>,
+    pub pulls: Vec<OpenPull>,
+    pub auto: Auto,
+    /// Pools on the system that are not zmags (never touched).
+    pub others: Vec<String>,
+    /// Why the pools or the database could not be read.
+    pub error: Option<String>,
+}
+
+impl ZData {
+    /// Zmags holding a complete copy of `mag`.
+    pub fn copies(&self, mag: &str) -> Vec<&str> {
+        self.placements
+            .iter()
+            .filter(|p| p.mag_id == mag && p.status == PlacementStatus::Complete)
+            .map(|p| p.zmag_id.as_str())
+            .collect()
+    }
+
+    pub fn placement(&self, mag: &str, zmag: &str) -> Option<&Placement> {
+        self.placements.iter().find(|p| p.mag_id == mag && p.zmag_id == zmag)
+    }
+
+    /// The mags on a zmag (complete, copying or failed), newest first, with their size.
+    pub fn contents(&self, zmag: &str) -> Vec<(&Placement, String, u64)> {
+        let mut v: Vec<(&Placement, String, u64)> = self
+            .placements
+            .iter()
+            .filter(|p| p.zmag_id == zmag)
+            .map(|p| {
+                let m = self.all_mags.iter().find(|m| m.id == p.mag_id);
+                (p, m.map(|m| m.folder.clone()).unwrap_or_else(|| p.mag_id.clone()), m.map_or(0, |m| m.size))
+            })
+            .collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1));
+        v
+    }
+}
+
+/// Read everything the main view shows.
+pub fn load(cfg: &Config) -> ZData {
+    let mut d = ZData { auto: crate::zmag::auto_backup(&cfg.dir), ..ZData::default() };
+    let pools = match crate::zmag::zfs::pools() {
+        Ok(p) => {
+            d.others = p.others;
+            p.zmags
+        }
+        Err(e) => {
+            d.error = Some(format!("pools not read: {} (zfsutils-linux)", e.msg()));
+            Vec::new()
+        }
+    };
+    if let Err(e) = from_db(cfg, &mut d, &pools) {
+        d.error = Some(format!("database not read: {}", e.msg()));
+    }
+    d
+}
+
+fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
+    let db = Db::open_readonly(&cfg.paths.db_file())?;
+    let all = crate::mag::store::sizes(&db)?;
+    d.mags = all.iter().filter(|m| m.status == MagStatus::Online).cloned().collect();
+    d.all_mags = all;
+    let names: std::collections::BTreeMap<String, String> =
+        crate::projects::store::list(&db)?.into_iter().map(|p| (p.id, p.name)).collect();
+    let mut projects: Vec<(String, String)> = d
+        .mags
+        .iter()
+        .map(|m| (m.project_id.clone(), names.get(&m.project_id).cloned().unwrap_or_else(|| m.project_id.clone())))
+        .collect();
+    projects.sort_by(|a, b| a.1.cmp(&b.1));
+    projects.dedup();
+    d.projects = projects;
+    d.placements = store::placements(&db)?;
+    d.jobs = store::jobs(&db, 5)?;
+    d.pulls = crate::library::store::open_pulls(&db)?;
+    d.tabs = tabs(pools, &store::zmags(&db)?);
+    Ok(())
+}
+
+/// A tab per local zmag pool, then per zmag the database knows that is not here (a remote
+/// station's, or a local one not plugged in), by name.
+pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
+    let mut t: Vec<Tab> = pools
+        .iter()
+        .map(|p| Tab {
+            id: p.name.clone(),
+            role: p.role.or_else(|| known.iter().find(|z| z.id == p.name).map(|z| z.role)),
+            place: Place::Local { mounted: p.mountpoint.is_some() },
+            health: p.health.clone(),
+            size: p.size,
+            alloc: p.alloc,
+            last_seen: String::new(),
+        })
+        .collect();
+    for z in known.iter().filter(|z| !pools.iter().any(|p| p.name == z.id)) {
+        t.push(Tab {
+            id: z.id.clone(),
+            role: Some(z.role),
+            place: Place::Away { station: z.station.clone() },
+            health: String::new(),
+            size: z.capacity.unwrap_or(0).max(0) as u64,
+            alloc: 0,
+            last_seen: z.last_seen_at.clone(),
+        });
+    }
+    t.sort_by(|a, b| a.id.cmp(&b.id));
+    t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_pools_and_zmags_only_known_to_the_database_each_get_a_tab() {
+        let pool = |n: &str, mounted: bool| Pool {
+            name: n.into(),
+            guid: "g".into(),
+            size: 10,
+            alloc: 4,
+            health: "ONLINE".into(),
+            role: Some(Role::Primary),
+            mountpoint: mounted.then(|| format!("/mnt/zmags/{n}").into()),
+        };
+        let known = |id: &str, station: &str| store::Zmag {
+            id: id.into(),
+            role: Role::Backup,
+            pool_guid: "g".into(),
+            station: station.into(),
+            capacity: Some(20),
+            created_at: "t".into(),
+            last_seen_at: "t9".into(),
+        };
+        let t = tabs(
+            &[pool("zmag-02", true), pool("zmag-01", false)],
+            &[known("zmag-02", "local"), known("zmag-03", "elever-2"), known("zmag-04", "local")],
+        );
+        let ids: Vec<&str> = t.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids, ["zmag-01", "zmag-02", "zmag-03", "zmag-04"]);
+        assert!(t[1].usable() && !t[0].usable(), "zmag-01 is imported but not mounted");
+        assert!(t[2].remote() && !t[3].remote(), "zmag-04 is local but not plugged in");
+        assert_eq!((t[2].role, t[2].size, t[2].short()), (Some(Role::Backup), 20, "03"));
+    }
+}

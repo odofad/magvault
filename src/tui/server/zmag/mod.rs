@@ -1,0 +1,449 @@
+//! The server's Zmag manager (PLAN.md "Zmag manager"; docs/mockups/zmag-manager.md), admin
+//! only. The main view: 1 Server mags (online, filtered by project, with their copies) beside
+//! 2 Zmag contents (a tab per zmag, remote ones status only), and 3 Operations below (auto-
+//! backup, the copy running, the queue, the cold-pull requests). From there: snapshots
+//! (`s`), pool health (`p`) and a new zmag from four raw drives (`n`).
+//!
+//! Copies and auto-backup are requests to serve (`zmag-copy`, `zmag-auto`). What needs root
+//! (create, scrub, replace, SMART, snapshot hold / release / destroy) runs the root helper
+//! through sudo with the password asked here, every time; each is logged under `zmag`.
+//!
+//! Files: this one (the state, the main view's keys, the loop's work), `data` (what it
+//! reads), `view` (the main view, the popups, help), `snaps`, `health`, `create` (those
+//! screens: their state, keys and drawing).
+
+use super::{Action, App, Popup, Screen};
+use crate::config::Config;
+use crate::projects::{Request, RequestAction};
+use crate::zmag::helper::Op;
+use crate::zmag::Auto;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+pub mod create;
+pub mod data;
+pub mod health;
+pub mod snaps;
+pub mod view;
+
+pub use data::{Place, Tab, ZData};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Pane {
+    #[default]
+    Mags,
+    Contents,
+}
+
+/// The screen on show: the main two-pane view, or one opened from it (Esc returns to it).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Sub {
+    #[default]
+    Main,
+    Snaps(snaps::Snaps),
+    Health(Box<health::Health>),
+    Create(create::Create),
+}
+
+/// The sudo password as typed (shown as dots, never logged; handed to sudo once).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Pw(pub String);
+
+impl std::fmt::Debug for Pw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pw(***)")
+    }
+}
+
+/// A question in front of the screen.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ask {
+    /// `y` goes on to the password, `n` / Esc cancels.
+    Confirm {
+        op: Op,
+        lines: Vec<String>,
+    },
+    Password {
+        op: Op,
+        text: String,
+    },
+}
+
+/// Whether sudo needs the password (not when Magvault runs as root).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sudo {
+    #[default]
+    Asks,
+    Root,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Zmags {
+    pub data: ZData,
+    pub pane: Pane,
+    /// The selected mag, in the filtered list.
+    pub msel: usize,
+    /// The selected row of the zmag's contents.
+    pub csel: usize,
+    pub tab: usize,
+    /// The project filter: 0 all, else `data.projects[project - 1]`.
+    pub project: usize,
+    pub sub: Sub,
+    pub ask: Option<Ask>,
+    pub sudo: Sudo,
+}
+
+/// The loop's work for the Zmag manager.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ZAct {
+    /// Read the pools and the database again (and the open screen's own lists).
+    Load,
+    /// Run a root helper action with the password (none as root).
+    Helper(Op, Option<Pw>),
+}
+
+impl Zmags {
+    /// The mags the project filter lets through.
+    pub fn shown(&self) -> Vec<&crate::mag::store::MagSize> {
+        let p = self.project_id();
+        self.data.mags.iter().filter(|m| p.is_none_or(|p| m.project_id == p)).collect()
+    }
+
+    pub fn project_id(&self) -> Option<&str> {
+        self.project.checked_sub(1).and_then(|i| self.data.projects.get(i)).map(|(id, _)| id.as_str())
+    }
+
+    pub fn project_name(&self) -> &str {
+        self.project.checked_sub(1).and_then(|i| self.data.projects.get(i)).map_or("all projects", |(_, n)| n.as_str())
+    }
+
+    pub fn mag(&self) -> Option<&crate::mag::store::MagSize> {
+        self.shown().get(self.msel).copied()
+    }
+
+    pub fn zmag(&self) -> Option<&Tab> {
+        self.data.tabs.get(self.tab)
+    }
+
+    /// New data: the selections stay on their mag and zmag when they are still there.
+    pub fn set_data(&mut self, d: ZData) {
+        let (mag, zmag) = (self.mag().map(|m| m.id.clone()), self.zmag().map(|z| z.id.clone()));
+        let project = self.project_id().map(str::to_string);
+        self.data = d;
+        self.project =
+            project.and_then(|p| self.data.projects.iter().position(|(id, _)| *id == p)).map_or(0, |i| i + 1);
+        self.msel = mag.and_then(|m| self.shown().iter().position(|x| x.id == m)).unwrap_or(self.msel);
+        self.msel = self.msel.min(self.shown().len().saturating_sub(1));
+        self.tab = zmag.and_then(|z| self.data.tabs.iter().position(|t| t.id == z)).unwrap_or(self.tab);
+        self.tab = self.tab.min(self.data.tabs.len().saturating_sub(1));
+        self.csel = self.csel.min(self.zmag().map_or(0, |z| self.data.contents(&z.id).len()).saturating_sub(1));
+    }
+
+    /// A root action: the password first (unless Magvault runs as root).
+    pub fn sudo_step(&mut self, op: Op) -> Option<Action> {
+        match self.sudo {
+            Sudo::Root => Some(Action::Zmag(ZAct::Helper(op, None))),
+            Sudo::Asks => {
+                self.ask = Some(Ask::Password { op, text: String::new() });
+                None
+            }
+        }
+    }
+}
+
+impl App {
+    /// `z` on the dashboard: the Zmag manager (admin only).
+    pub fn open_zmag(&mut self) -> Option<Action> {
+        if self.producer {
+            self.popup = Some(Popup::Notice(
+                "Zmag manager".into(),
+                vec!["Zmags are the admin's: only magvault copies to them and manages their pools.".into()],
+            ));
+            return None;
+        }
+        self.screen = Screen::Zmag;
+        let sudo = if crate::fieldset::is_root() { Sudo::Root } else { Sudo::Asks };
+        self.zmag = Zmags { sudo, ..Zmags::default() };
+        Some(Action::Zmag(ZAct::Load))
+    }
+
+    /// A key on the Zmag manager (no global popup open).
+    pub fn zmag_key(&mut self, k: KeyEvent) -> Option<Action> {
+        if let Some(ask) = self.zmag.ask.take() {
+            return self.ask_key(ask, k);
+        }
+        match &self.zmag.sub {
+            Sub::Main => self.zmag_main_key(k),
+            Sub::Snaps(_) => self.snaps_key(k),
+            Sub::Health(_) => self.health_key(k),
+            Sub::Create(_) => self.create_key(k),
+        }
+    }
+
+    fn ask_key(&mut self, ask: Ask, k: KeyEvent) -> Option<Action> {
+        let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
+        match ask {
+            Ask::Confirm { op, .. } if k.code == KeyCode::Char('y') => self.zmag.sudo_step(op),
+            Ask::Confirm { op, lines } if !matches!(k.code, KeyCode::Char('n') | KeyCode::Esc) => {
+                self.zmag.ask = Some(Ask::Confirm { op, lines });
+                None
+            }
+            Ask::Confirm { op, .. } => {
+                self.status = Some((false, format!("{}: cancelled", op.what())));
+                None
+            }
+            Ask::Password { op, .. } if ctrl_c || k.code == KeyCode::Esc => {
+                self.status = Some((false, format!("{}: cancelled; nothing was run", op.what())));
+                None
+            }
+            Ask::Password { op, text } if k.code == KeyCode::Enter => {
+                self.status = Some((true, format!("{}: running …", op.what())));
+                Some(Action::Zmag(ZAct::Helper(op, Some(Pw(text)))))
+            }
+            Ask::Password { op, mut text } => {
+                match k.code {
+                    KeyCode::Backspace => {
+                        text.pop();
+                    }
+                    KeyCode::Char(c) if !c.is_control() => text.push(c),
+                    _ => {}
+                }
+                self.zmag.ask = Some(Ask::Password { op, text });
+                None
+            }
+        }
+    }
+
+    fn zmag_main_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let z = &mut self.zmag;
+        match k.code {
+            KeyCode::Esc => {
+                self.screen = Screen::Dashboard;
+                return Some(Action::Refresh);
+            }
+            KeyCode::F(1) => self.popup = Some(Popup::Help),
+            KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
+            KeyCode::Tab | KeyCode::BackTab => {
+                z.pane = if z.pane == Pane::Mags { Pane::Contents } else { Pane::Mags };
+            }
+            KeyCode::Up | KeyCode::Down => {
+                let down = k.code == KeyCode::Down;
+                let n = match z.pane {
+                    Pane::Mags => z.shown().len(),
+                    Pane::Contents => z.zmag().map_or(0, |t| z.data.contents(&t.id).len()),
+                };
+                let at = if z.pane == Pane::Mags { &mut z.msel } else { &mut z.csel };
+                *at = if down { (*at + 1).min(n.saturating_sub(1)) } else { at.saturating_sub(1) };
+            }
+            KeyCode::Left | KeyCode::Right => {
+                let n = z.data.tabs.len().max(1);
+                z.tab = if k.code == KeyCode::Right { (z.tab + 1) % n } else { (z.tab + n - 1) % n };
+                z.csel = 0;
+            }
+            KeyCode::Char('f') => {
+                z.project = (z.project + 1) % (z.data.projects.len() + 1);
+                z.msel = 0;
+            }
+            KeyCode::Char('c') => return self.copy_request(),
+            KeyCode::Char('a') => {
+                let to = if z.data.auto == Auto::On { Auto::Off } else { Auto::On };
+                let mut r = Request::new(RequestAction::ZmagAuto).ok()?;
+                r.name = to.word().into();
+                return self.zmag_submit(r);
+            }
+            KeyCode::Char('s') => return self.open_snaps(),
+            KeyCode::Char('p') => return self.open_health(),
+            KeyCode::Char('n') => return self.open_create(),
+            _ => {}
+        }
+        None
+    }
+
+    /// Send a request unless one is still waiting for serve.
+    fn zmag_submit(&mut self, r: Request) -> Option<Action> {
+        if self.pending.is_some() {
+            self.status = Some((false, "still waiting for serve's answer to the last request".into()));
+            return None;
+        }
+        Some(Action::Submit(vec![r]))
+    }
+
+    /// `c`: the selected mag to the selected zmag, when that can be done.
+    fn copy_request(&mut self) -> Option<Action> {
+        let z = &self.zmag;
+        let (Some(m), Some(t)) = (z.mag(), z.zmag()) else {
+            self.status = Some((false, "select a mag and a zmag first".into()));
+            return None;
+        };
+        let refusal = if t.remote() {
+            Some(format!("{} is a remote station's zmag: status only here", t.id))
+        } else if !t.usable() {
+            Some(format!("{} is not plugged in and mounted here", t.id))
+        } else if z.data.copies(&m.id).contains(&t.id.as_str()) {
+            Some(format!("{} is already on {}", m.folder, t.id))
+        } else {
+            None
+        };
+        if let Some(why) = refusal {
+            self.status = Some((false, why));
+            return None;
+        }
+        let mut r = Request::new(RequestAction::ZmagCopy).ok()?;
+        (r.mag, r.name) = (m.id.clone(), t.id.clone());
+        self.zmag_submit(r)
+    }
+}
+
+/// The loop's side: read, or run the helper (then read again).
+pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
+    match act {
+        ZAct::Load => load(cfg, &mut app.zmag),
+        ZAct::Helper(op, pw) => {
+            run_helper(cfg, app, &op, pw);
+            load(cfg, &mut app.zmag);
+        }
+    }
+}
+
+/// Read the main view's data, and the open screen's own.
+pub fn load(cfg: &Config, z: &mut Zmags) {
+    z.set_data(data::load(cfg));
+    let tabs = z.data.tabs.clone();
+    let mags = z.data.placements.clone();
+    match &mut z.sub {
+        Sub::Main => {}
+        Sub::Snaps(s) => s.load(&tabs, &mags),
+        Sub::Health(h) => h.load(&tabs),
+        Sub::Create(c) => c.load(&tabs, &z.data.others),
+    }
+}
+
+/// Run a root action, show how it ended and log it (`zmag`).
+fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
+    let log = crate::log::Log::new(&cfg.paths.logs);
+    let by = &app.user;
+    let (out, lines) = crate::zmag::helper::call(op, pw.map(|p| crate::fieldset::Secret(p.0)));
+    match out {
+        Ok(out) => {
+            let done = op.done();
+            // The screen says it; a log the account cannot write is said there too.
+            let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {done}", op.what()), &[]);
+            app.status = Some((true, if logged.is_ok() { done } else { format!("{done} (not logged)") }));
+            if let (Op::Smart(d), Sub::Health(h)) = (op, &mut app.zmag.sub) {
+                h.smart = Some((d.clone(), crate::zmag::smart::parse(&out)));
+            }
+            if let (Op::Create { .. }, Sub::Create(_)) = (op, &app.zmag.sub) {
+                app.zmag.sub = Sub::Main;
+            }
+        }
+        Err(e) => {
+            let msg = e.into_msg();
+            let line = format!("{} by {by} failed: {msg}", op.what());
+            // As above: the popup shows it whether or not the log line was written.
+            let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
+            app.status = Some((false, format!("{}: {msg}", op.what())));
+            let mut said = lines;
+            said.push(msg);
+            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), said));
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod fixtures;
+
+#[cfg(test)]
+mod tests {
+    use super::fixtures::*;
+    use super::*;
+    use crate::tui::server::tests::{app, ch, key, press, screen};
+
+    fn one(a: &mut App, k: KeyEvent) -> Option<Action> {
+        press(a, &[k]).into_iter().next()
+    }
+
+    #[test]
+    fn the_dashboard_opens_the_zmag_manager_for_the_admin_only() {
+        let mut d = crate::tui::server::tests::admin();
+        assert!(screen(&d, 150, 42).contains("z  Zmag manager"));
+        assert_eq!(press(&mut d, &[ch('z')]), [Action::Zmag(ZAct::Load)]);
+        assert_eq!(d.screen, Screen::Zmag);
+        assert_eq!(press(&mut d, &[key(KeyCode::Esc)]), [Action::Refresh]);
+        assert_eq!(d.screen, Screen::Dashboard);
+        let mut p = app();
+        assert!(press(&mut p, &[ch('z')]).is_empty());
+        assert!(matches!(&p.popup, Some(Popup::Notice(t, _)) if t == "Zmag manager"));
+        assert_eq!(p.screen, Screen::Dashboard);
+    }
+
+    #[test]
+    fn zmags_projects_copies_and_auto_backup_from_the_keys() {
+        let mut a = zmag_app();
+        // → to zmag-02 (backup): its mags, the remote zmag-03 status only.
+        press(&mut a, &[key(KeyCode::Right)]);
+        assert_eq!(a.zmag.zmag().unwrap().id, "zmag-02");
+        press(&mut a, &[key(KeyCode::Right)]);
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("zmag-03  backup · remote station elever-2 · status only"), "{s}");
+        // c on the remote zmag: refused here.
+        assert_eq!(one(&mut a, ch('c')), None);
+        assert!(a.status.as_ref().unwrap().1.contains("remote station's zmag: status only"));
+        // f: only Bamba's mags.
+        press(&mut a, &[key(KeyCode::Right), ch('f'), ch('f')]);
+        assert_eq!(a.zmag.project_name(), "Bamba");
+        assert_eq!(a.zmag.shown().len(), 3);
+        assert!(screen(&a, 120, 36).contains("project Bamba ▾"));
+        // 20250412_55d0aa is on zmag-01 already; 20250410_11ab90 is not.
+        assert_eq!(one(&mut a, ch('c')), None);
+        assert!(a.status.as_ref().unwrap().1.contains("is already on zmag-01"));
+        press(&mut a, &[key(KeyCode::Down)]);
+        let Some(Action::Submit(r)) = one(&mut a, ch('c')) else { panic!("a copy request") };
+        assert_eq!(
+            (r[0].action, r[0].mag.as_str(), r[0].name.as_str()),
+            (RequestAction::ZmagCopy, a.zmag.mag().unwrap().id.as_str(), "zmag-01")
+        );
+        assert!(a.zmag.mag().unwrap().folder.starts_with("20250410_11ab90"));
+        // a: auto-backup is on, so off is asked.
+        let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
+        assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
+        // A request still waiting: nothing more is sent.
+        a.pending = Some(crate::tui::server::Pending { reqs: r, since: std::time::Instant::now() });
+        assert_eq!(one(&mut a, ch('a')), None);
+        // Tab: the contents pane; ↑↓ there.
+        press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down)]);
+        assert_eq!((a.zmag.pane, a.zmag.csel), (Pane::Contents, 1));
+        // New data keeps the selections.
+        let before = (a.zmag.mag().unwrap().id.clone(), a.zmag.tab);
+        a.zmag.set_data(data());
+        assert_eq!((a.zmag.mag().unwrap().id.clone(), a.zmag.tab), before);
+    }
+
+    #[test]
+    fn the_loop_reads_the_database_and_a_failed_helper_call_is_shown_and_logged() {
+        use crate::ingest::Kind;
+        let s = crate::testkit::server("tui-zmag-load");
+        let m = "cce28b9f-0000-4000-8000-0000000000e9";
+        crate::testkit::project(&s.db, ACME, "ACME_Campaign_2025", Kind::Real, Some(25));
+        crate::testkit::mag(&s.db, m, ACME, &[("A/C1.MP4", b"one")]);
+        crate::zmag::store::seen(&s.db, "zmag-07", crate::zmag::Role::Backup, "g", 9, "t").unwrap();
+        crate::zmag::store::queue(&s.db, "j1", m, "zmag-07", 3, "magvault", "t").unwrap();
+        let mut a = zmag_app();
+        perform(&s.cfg, &mut a, ZAct::Load);
+        let d = &a.zmag.data;
+        assert_eq!((d.mags.len(), d.projects.len(), d.jobs.len()), (1, 1, 1));
+        assert_eq!((d.tabs.len(), d.tabs[0].id.as_str()), (1, "zmag-07"), "known to the database, not plugged in");
+        let sc = screen(&a, 120, 36);
+        assert!(sc.contains("zmag-07  backup · not plugged in"), "{sc}");
+        assert!(sc.contains("queued  20261201_cce28b → zmag-07 (waits until it is mounted)"), "{sc}");
+        // The helper is not installed here: it did not run; said on screen and in the log.
+        perform(&s.cfg, &mut a, ZAct::Helper(Op::Scrub("zmag-07".into()), Some(Pw("pw".into()))));
+        assert!(matches!(&a.popup, Some(Popup::Notice(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);
+        assert!(!a.status.as_ref().unwrap().0);
+        let log = std::fs::read_to_string(
+            s.cfg.paths.logs.join(format!("{}.log", crate::time::utc_date(crate::time::now_secs()))),
+        )
+        .unwrap();
+        assert!(log.contains("WARN   zmag      Scrub zmag-07 by magvault failed:"), "{log}");
+        assert!(!log.contains("pw"), "the password is never logged");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

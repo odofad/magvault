@@ -26,13 +26,17 @@ pub fn run(cfg: &Config) -> Result<()> {
                 }
             }
             log_answers(cfg, &mut app);
-            let every = if matches!(app.screen, Screen::Encoder | Screen::Logs) { 2 } else { 5 };
+            let every = if matches!(app.screen, Screen::Encoder | Screen::Logs | Screen::Zmag) { 2 } else { 5 };
             if last_refresh.elapsed() > Duration::from_secs(every) && app.popup.is_none() {
                 app.set_data(gather(cfg));
                 last_refresh = Instant::now();
                 // New lines (follow mode); the files are read only when they changed.
                 if app.screen == Screen::Logs {
                     logs::load(cfg, &mut app.logs);
+                }
+                // Copy progress, pools coming and going (not while a question is open).
+                if app.screen == Screen::Zmag && app.zmag.ask.is_none() {
+                    zmag::load(cfg, &mut app.zmag);
                 }
             }
             terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
@@ -62,6 +66,15 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
+                Action::Zmag(z) => {
+                    // A root action can take a while (zpool create): "running" shows first.
+                    if matches!(z, zmag::ZAct::Helper(..)) {
+                        terminal
+                            .draw(|f| draw(f, &app))
+                            .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+                    }
+                    zmag::perform(cfg, &mut app, z);
+                }
                 Action::Keys(k) => {
                     if let Some(reqs) = clientkeys::perform(cfg, &mut app, k) {
                         submit(cfg, &mut app, &reqs);
@@ -82,6 +95,7 @@ fn reload(cfg: &Config, app: &mut App) {
         Screen::Library => library::load(cfg, &mut app.lib),
         Screen::Settings => settings::load(cfg, &mut app.settings),
         Screen::Keys => clientkeys::load(cfg, &mut app.clientkeys),
+        Screen::Zmag => zmag::load(cfg, &mut app.zmag),
         _ => {}
     }
 }

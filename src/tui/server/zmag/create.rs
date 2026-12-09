@@ -1,0 +1,273 @@
+//! A new zmag from four raw drives (`n`; PLAN.md "Create flow", docs/mockups/zmag-manager.md
+//! "New zmag"): list the raw drives, mark exactly four, confirm the next free name, the role
+//! (chosen at creation, PLAN.md) and the fixed properties, then the sudo password; the
+//! helper creates the pool and mounts it, and the new zmag shows in the contents pane.
+
+use super::{Action, App, Sub, Tab, ZAct};
+use crate::tui::widgets::{cut, dim, pane, sel, warn};
+use crate::util::human;
+use crate::zmag::drives::RawDrive;
+use crate::zmag::helper::Op;
+use crate::zmag::Role;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Pane {
+    #[default]
+    Drives,
+    Confirm,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Create {
+    pub drives: Vec<RawDrive>,
+    /// The marked drives' names.
+    pub marked: Vec<String>,
+    pub sel: usize,
+    pub pane: Pane,
+    /// The next free `zmag-NN`.
+    pub name: String,
+    pub role: Role,
+    /// Pools on the system that are not zmags (listed, never touched).
+    pub others: Vec<String>,
+    pub error: Option<String>,
+}
+
+pub const HELP: &[&str] = &[
+    "",
+    "  A zmag is four drives in ZFS RAIDZ1. Only raw drives are listed: whole disks with no",
+    "  partitions, no filesystem or pool signature, nothing mounted.",
+    "",
+    "  Space marks or unmarks a drive; mark exactly four. In the confirm pane ←→ (or Space)",
+    "  chooses the role: primary or backup (fixed once created). The name is the next free",
+    "  zmag-NN. Enter creates it (asks for the sudo password): the four drives are erased,",
+    "  the pool is created with the fixed properties and mounted at /mnt/zmags/<name>.",
+    "  Pools that are not zmags are never touched.",
+    "",
+    "  Tab pane · Esc back to the zmag manager · any key closes",
+];
+
+pub fn keys_line() -> &'static str {
+    " ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · Esc back to zmag manager"
+}
+
+impl Create {
+    /// Read the raw drives again (marks kept on drives still there) and the next name.
+    pub fn load(&mut self, tabs: &[Tab], others: &[String]) {
+        match crate::zmag::drives::list() {
+            Ok(d) => (self.drives, self.error) = (d, None),
+            Err(e) => (self.drives, self.error) = (Vec::new(), Some(e.into_msg())),
+        }
+        self.set_drives(tabs, others);
+    }
+
+    /// The drives are in `self.drives`: keep the marks that still apply, name the zmag.
+    pub fn set_drives(&mut self, tabs: &[Tab], others: &[String]) {
+        let names: Vec<String> = self.drives.iter().map(|d| d.name.clone()).collect();
+        self.marked.retain(|m| names.contains(m));
+        self.sel = self.sel.min(self.drives.len().saturating_sub(1));
+        self.name = crate::zmag::next_name(tabs.iter().map(|t| t.id.as_str()).chain(others.iter().map(String::as_str)));
+        self.others = others.to_vec();
+    }
+
+    /// Usable space: three of the four drives (RAIDZ1), the smallest setting the size, less
+    /// about 3% for ZFS.
+    pub fn usable(&self) -> u64 {
+        let sizes: Vec<u64> = self.drives.iter().filter(|d| self.marked.contains(&d.name)).map(|d| d.size).collect();
+        sizes.iter().min().map_or(0, |m| m * 3 / 100 * 97)
+    }
+}
+
+impl App {
+    /// `n` in the main view.
+    pub(super) fn open_create(&mut self) -> Option<Action> {
+        let c = Create {
+            drives: Vec::new(),
+            marked: Vec::new(),
+            sel: 0,
+            pane: Pane::Drives,
+            name: String::new(),
+            role: Role::Primary,
+            others: Vec::new(),
+            error: None,
+        };
+        self.zmag.sub = Sub::Create(c);
+        Some(Action::Zmag(ZAct::Load))
+    }
+
+    pub(super) fn create_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let Sub::Create(c) = &mut self.zmag.sub else { return None };
+        match k.code {
+            KeyCode::Esc => self.zmag.sub = Sub::Main,
+            KeyCode::F(1) => self.popup = Some(super::Popup::Help),
+            KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
+            KeyCode::Tab | KeyCode::BackTab => {
+                c.pane = if c.pane == Pane::Drives { Pane::Confirm } else { Pane::Drives }
+            }
+            KeyCode::Up => c.sel = c.sel.saturating_sub(1),
+            KeyCode::Down => c.sel = (c.sel + 1).min(c.drives.len().saturating_sub(1)),
+            KeyCode::Char(' ') if c.pane == Pane::Drives => {
+                let name = c.drives.get(c.sel)?.name.clone();
+                if let Some(i) = c.marked.iter().position(|m| *m == name) {
+                    c.marked.remove(i);
+                } else if c.marked.len() < 4 {
+                    c.marked.push(name);
+                } else {
+                    self.status = Some((false, "four drives are marked already; unmark one first".into()));
+                }
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') => c.role = c.role.other(),
+            KeyCode::Enter if c.marked.len() != 4 => {
+                self.status = Some((false, format!("mark exactly four drives ({} marked)", c.marked.len())));
+            }
+            KeyCode::Enter => {
+                // In the list's order, as the screen shows them.
+                let disks: Vec<String> =
+                    c.drives.iter().filter(|d| c.marked.contains(&d.name)).map(|d| d.name.clone()).collect();
+                let op = Op::Create { name: c.name.clone(), role: c.role, disks };
+                return self.zmag.sudo_step(op);
+            }
+            _ => {}
+        }
+        None
+    }
+}
+
+pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
+    let rw = if area.width >= 150 { 71 } else { 58 };
+    let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(rw)]).areas(area);
+    let w = left.width.saturating_sub(2) as usize;
+    let mut l = vec![Line::raw(""), Line::styled(format!(" {:<11}{:<17}{:<9}state", "drive", "model", "size"), dim())];
+    for (i, d) in c.drives.iter().enumerate() {
+        let mark = if c.marked.contains(&d.name) { "[x]" } else { "[ ]" };
+        let on = i == c.sel && c.pane == Pane::Drives;
+        l.push(Line::raw(cut(
+            &format!(" {}{mark} {:<7}{:<17}{:<9}raw, unused", sel(on), d.name, cut(&d.model, 16), human(d.size)),
+            w,
+        )));
+    }
+    match &c.error {
+        Some(e) => l.push(Line::styled(cut(&format!("   {e}"), w), warn())),
+        None if c.drives.is_empty() => l.push(Line::styled("   no raw drives", dim())),
+        None => {}
+    }
+    l.push(Line::raw(""));
+    l.push(Line::raw(format!(" {} of 4 marked", c.marked.len())));
+    l.push(Line::raw(""));
+    l.push(Line::raw(" Space mark / unmark"));
+    l.push(Line::styled(" Only drives with no pool and no partitions are listed.", dim()));
+    l.push(Line::raw(""));
+    l.push(Line::raw(" Pools already on the system (not listed, never touched):"));
+    if c.others.is_empty() {
+        l.push(Line::styled("   none", dim()));
+    }
+    for o in &c.others {
+        l.push(Line::styled(format!("   {o:<10}not a zmag, ignored"), dim()));
+    }
+    f.render_widget(Paragraph::new(l).block(pane("1 Raw drives (mark exactly four)", c.pane == Pane::Drives)), left);
+    confirm(f, right, c);
+}
+
+fn confirm(f: &mut Frame, area: Rect, c: &Create) {
+    let picked: Vec<&str> = c.drives.iter().filter(|d| c.marked.contains(&d.name)).map(|d| d.name.as_str()).collect();
+    let role = |r: Role| if r == c.role { format!("[{r}]") } else { format!(" {r} ") };
+    let mut l = vec![
+        Line::raw(""),
+        Line::raw(format!(" name          {}  (auto-generated, next free)", c.name)),
+        Line::raw(format!(" role          {} {}   ←→ chooses", role(Role::Primary), role(Role::Backup))),
+        Line::raw(format!(" layout        raidz1 · 4 drives · about {} usable", human(c.usable()))),
+        Line::raw(""),
+        Line::raw(" fixed properties"),
+    ];
+    for (k, v) in crate::shared::zmag_rules::FIXED_PROPS {
+        l.push(Line::raw(format!("   {k}={v}")));
+    }
+    l.push(Line::raw(format!("   magvault:role={}", c.role)));
+    l.push(Line::raw(""));
+    if picked.len() == 4 {
+        l.push(Line::from(vec![Span::styled(format!(" [!] Drives {} will be erased.", picked.join(" ")), warn())]));
+        l.push(Line::raw(" This cannot be undone."));
+    } else {
+        l.push(Line::styled(format!(" Mark four drives ({} marked).", picked.len()), dim()));
+        l.push(Line::raw(""));
+    }
+    l.push(Line::raw(""));
+    l.push(Line::raw(" Needs the sudo password (zpool create)."));
+    l.push(Line::raw(""));
+    l.push(Line::raw("  Enter  CREATE ZMAG      Esc  cancel"));
+    l.push(Line::raw(""));
+    l.push(Line::raw(""));
+    l.push(Line::raw(format!(" 3  Create the pool and mount it at {}/{}.", crate::zmag::MOUNT_BASE, c.name)));
+    l.push(Line::raw("     New zmag then appears in the contents pane."));
+    f.render_widget(Paragraph::new(l).block(pane("2 Confirm", c.pane == Pane::Confirm)), area);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fixtures::*;
+    use super::super::*;
+    use crate::tui::server::tests::{ch, key, press, screen};
+
+    fn one(a: &mut App, k: KeyEvent) -> Option<Action> {
+        press(a, &[k]).into_iter().next()
+    }
+
+    #[test]
+    fn a_new_zmag_from_exactly_four_raw_drives() {
+        let mut a = zmag_app();
+        assert_eq!(one(&mut a, ch('n')), Some(Action::Zmag(ZAct::Load)));
+        let lsblk: String = [("sdi", "ST4000VN006"), ("sdj", "ST4000VN006"), ("sdk", "ST4000VN006"), ("sdl", "ST4000VN006"), ("sdm", "WD40EFAX")]
+            .iter()
+            .map(|(n, m)| format!("NAME=\"{n}\" PATH=\"/dev/{n}\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\" MODEL=\"{m}\"\n"))
+            .collect();
+        let (tabs, others) = (a.zmag.data.tabs.clone(), a.zmag.data.others.clone());
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.drives = crate::zmag::drives::raw(&lsblk, crate::zmag::drives::Loops::Hidden);
+        c.set_drives(&tabs, &others);
+        assert_eq!(c.name, "zmag-04", "the next free name, the remote zmag-03 counted");
+        // Three marked: Enter refuses.
+        press(&mut a, &[ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')]);
+        assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
+        assert!(a.status.as_ref().unwrap().1.contains("mark exactly four drives (3 marked)"));
+        press(&mut a, &[key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')]);
+        assert!(a.status.as_ref().unwrap().1.contains("four drives are marked already"));
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            for want in [
+                "Zmag manager  ·  new zmag",
+                "1 Raw drives (mark exactly four)",
+                "[x] sdi",
+                "[ ] sdm",
+                "4 of 4 marked",
+                "tank      not a zmag, ignored",
+                "2 Confirm",
+                "zmag-04  (auto-generated, next free)",
+                "[primary]  backup",
+                "raidz1 · 4 drives · about 11.6 TB usable",
+                "recordsize=1M",
+                "compression=lz4",
+                "atime=off",
+                "magvault:type=zmag",
+                "[!] Drives sdi sdj sdk sdl will be erased.",
+                "Enter  CREATE ZMAG      Esc  cancel",
+            ] {
+                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+            }
+        }
+        // The role is chosen here (fixed once created).
+        press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Right)]);
+        assert!(screen(&a, 120, 36).contains(" primary  [backup]"));
+        press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(screen(&a, 120, 36).contains("Create zmag-04 (backup) from sdi sdj sdk sdl needs your sudo password."));
+        press(&mut a, &[ch('s')]);
+        let disks = ["sdi", "sdj", "sdk", "sdl"].map(String::from).to_vec();
+        let want = Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Backup, disks };
+        assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("s".into()))))));
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert_eq!(a.zmag.sub, Sub::Main);
+    }
+}
