@@ -185,7 +185,7 @@ mod tests {
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
                 "e / l  open in Library for editing",
-                "Tab pane · ↑↓ move · Enter open · e / l edit in Library · Esc dashboard",
+                "Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
@@ -214,5 +214,8 @@ mod tests {
         assert!(s.contains("Help · Export bins") && s.contains("cold = a clip's mag is on a zmag only"), "{s}");
         let s = screen(&app(), 120, 36);
         assert!(s.contains("e  Export bins") && s.contains("e Export bins ·"), "{s}");
+        let mut a = browser();
+        a.status = Some((true, "refreshed · 3 export(s)".into()));
+        assert!(screen(&a, 120, 36).contains(" refreshed · 3 export(s)"), "the status area under the keys");
     }
 }

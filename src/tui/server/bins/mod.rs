@@ -58,6 +58,28 @@ pub fn load(cfg: &Config, b: &mut Bins) {
     b.disk = b.selected().map(bins::on_disk).unwrap_or_default();
 }
 
+/// `r`: read `bins/` again, say so in the status line and write an INFO line (`bins`) to
+/// the server log when this account may (the producer's may not: then the status says the
+/// line was not written, and nothing is printed over the screen).
+pub fn refresh(cfg: &Config, app: &mut App) {
+    load(cfg, &mut app.bins);
+    let b = &app.bins;
+    let what = format!("read {} export(s) from {}", b.list.len(), cfg.paths.bins.display());
+    let line = match &b.error {
+        Some(e) => format!("export bins not read: {e}"),
+        None => format!("export bins refreshed: {what}"),
+    };
+    let logged = crate::log::Log::new(&cfg.paths.logs).try_write(crate::log::Level::Info, "bins", &line, &[]);
+    let mut status = match &b.error {
+        Some(e) => format!("not refreshed: {e}"),
+        None => format!("refreshed · {} export(s)", b.list.len()),
+    };
+    if let Err(e) = logged {
+        status.push_str(&format!(" (not logged: {e})"));
+    }
+    app.status = Some((b.error.is_none(), status));
+}
+
 impl App {
     /// The browser from the dashboard (`e`): read from `bins/`.
     pub fn open_bins(&mut self) -> Action {
@@ -72,6 +94,7 @@ impl App {
         match k.code {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
+                self.status = None;
                 Some(Action::Refresh)
             }
             KeyCode::F(1) => {
@@ -103,7 +126,7 @@ impl App {
                 b.pane = Pane::Card;
                 None
             }
-            KeyCode::Char('r') => Some(Action::BinsLoad),
+            KeyCode::Char('r') => Some(Action::BinsRefresh),
             KeyCode::Char('e' | 'l') => self.edit_in_library(),
             _ => None,
         }
@@ -253,8 +276,32 @@ mod tests {
         assert_eq!(a.bins.pane, Pane::Disk);
         press(&mut a, &[key(KeyCode::BackTab), key(KeyCode::BackTab)]);
         assert_eq!(a.bins.pane, Pane::Exports);
+        assert!(matches!(press(&mut a, &[ch('r')]).as_slice(), [Action::BinsRefresh]));
+        a.status = Some((true, "refreshed · 3 export(s)".into()));
         assert!(matches!(press(&mut a, &[key(KeyCode::Esc)]).as_slice(), [Action::Refresh]));
         assert_eq!(a.screen, Screen::Dashboard);
+        assert!(a.status.is_none(), "the refresh line stays with the browser");
+    }
+
+    #[test]
+    fn r_reads_again_says_refreshed_and_logs_it() {
+        let s = crate::testkit::server("tui-bins-refresh");
+        std::fs::create_dir_all(s.cfg.paths.bins.join("Cuts")).unwrap();
+        let mut a = app();
+        press(&mut a, &[ch('e')]);
+        refresh(&s.cfg, &mut a);
+        assert_eq!(a.bins.list.len(), 1);
+        assert_eq!(a.status, Some((true, "refreshed · 1 export(s)".to_string())));
+        let log = crate::testkit::log_text(&s.cfg.paths.logs);
+        assert!(log.contains("INFO   bins      export bins refreshed: read 1 export(s) from "), "{log}");
+        // An account that may not write the log: refreshed all the same, and it says so.
+        let mut cfg = s.cfg.clone();
+        cfg.paths.logs = s.root.join("not-a-folder");
+        std::fs::write(&cfg.paths.logs, b"x").unwrap();
+        refresh(&cfg, &mut a);
+        let (ok, line) = a.status.clone().unwrap();
+        assert!(ok && line.starts_with("refreshed · 1 export(s) (not logged: "), "{line}");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]

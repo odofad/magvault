@@ -64,6 +64,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 }
                 Action::LibLoad => library::load(cfg, &mut app.lib),
                 Action::BinsLoad => bins::load(cfg, &mut app.bins),
+                Action::BinsRefresh => bins::refresh(cfg, &mut app),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
                 Action::Submit(reqs) => {

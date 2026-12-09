@@ -122,6 +122,8 @@ pub enum Action {
     LibLoad,
     /// Export bins: walk `bins/` again.
     BinsLoad,
+    /// Export bins `r`: read again, say so and log it.
+    BinsRefresh,
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.

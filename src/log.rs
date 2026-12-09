@@ -85,6 +85,18 @@ impl Log {
     }
 
     pub fn write(&self, level: Level, module: &str, message: &str, context: &[String]) {
+        if let Err(e) = self.try_write(level, module, message, context) {
+            let path = self.dir.join(format!("{}.log", time::utc_date(time::now_secs())));
+            eprintln!("warning: cannot write log {}: {e}", path.display());
+        }
+    }
+
+    /// Write an entry and say whether it was written, printing nothing (a screen that owns
+    /// the terminal; an account that may not write the log, such as the producer's).
+    ///
+    /// # Errors
+    /// The log file cannot be opened or written.
+    pub fn try_write(&self, level: Level, module: &str, message: &str, context: &[String]) -> std::io::Result<()> {
         let now = time::now_secs();
         let one_line = |s: &str| crate::util::esc(s);
         let mut entry =
@@ -98,15 +110,13 @@ impl Log {
         let res = std::fs::create_dir_all(&self.dir)
             .and_then(|_| OpenOptions::new().create(true).append(true).open(&path))
             .and_then(|mut f| f.write_all(entry.as_bytes()));
-        if let Err(e) = res {
-            eprintln!("warning: cannot write log {}: {e}", path.display());
-        }
         // Client: DEBUG lines are also queued for the server log (operational problems are
         // queued explicitly, see client::issue).
         let fwd = crate::util::lock(&FORWARD).clone();
         if let (Some(f), Level::Debug) = (fwd, level) {
             f(level, module, message);
         }
+        res
     }
 
     pub fn debug(&self, module: &str, msg: &str) {

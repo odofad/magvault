@@ -125,5 +125,5 @@ The open points above are settled by PLAN.md "Status rules"; the screen does thi
 - **Date** is the card's `created` date.
 - **On disk** lists every file under the export folder (clips and sidecars, as they are named), each source mag's folder with the files under it, and the card's mags with no folder yet as `(no files yet)`. A file being copied is marked `(copying)`.
 - A folder under `bins/` without a readable `exportcard.txt` is listed as `no card`; its card pane says what is wrong. `e` / `l` on it, or on a folder the database does not know, says why instead of opening the Library.
-- The header is the server TUI's own (title, account, serve state), not `read-only · server`; F1 has the screen's help; `r` reads `bins/` again.
+- The header is the server TUI's own (title, account, serve state), not `read-only · server`; F1 has the screen's help. The keys line adds `r refresh · F1`: `r` reads `bins/` again, says `refreshed · N export(s)` in the status line and writes an INFO line (module `bins`) to the server log when the account may write it (the producer's may not; the status line then says it was not logged).
 - `e` / `l` open the Library on the export's project with its export list in focus. Esc there returns to the dashboard.

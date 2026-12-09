@@ -478,7 +478,10 @@ fn bins_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Export bins", app);
     super::bins::view::draw(f, body, app);
     f.render_widget(
-        Paragraph::new(Line::styled(" Tab pane · ↑↓ move · Enter open · e / l edit in Library · Esc dashboard", dim())),
+        Paragraph::new(Line::styled(
+            " Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
+            dim(),
+        )),
         keys,
     );
     footer(f, foot, app, "");
