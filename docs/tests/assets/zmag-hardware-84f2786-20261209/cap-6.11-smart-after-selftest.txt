@@ -1,0 +1,43 @@
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                                serve alive
+┌ 1 Pools ───────────────────┐╔ 2 zmag-01 status ════════════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│ ▶ zmag-01     ONLINE       │║ state   ONLINE      raidz1 · 4 drives · 8.0 TB · 34.4 MB used                                                        ║
+│                            │║ errors  No known data errors                                                                                         ║
+│                            │║ scrub   none yet                                                                                                     ║
+│                            │║                                                                                                                      ║
+│                            │║ drive       state       read/write/cksum                                                                             ║
+│                            │║ ▶ sdk       ONLINE      0 0 0                                                                                        ║
+│                            │║   sdl       ONLINE      0 0 0                                                                                        ║
+│                            │║   sdm       ONLINE      0 0 0                                                                                        ║
+│                            │║   sdn       ONLINE      0 0 0                                                                                        ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+│                            │┌ 3 SMART · selected drive sdk ────────────────────────────────────────────────────────────────────────────────────────┐
+│                            ││                                                                                                                      │
+│                            ││ model                 ST2000NM0033-9ZM175                                                                            │
+│                            ││ health                FAILED! (an attribute is failing now)                                                          │
+│                            ││ temperature           34 C                                                                                           │
+│                            ││ power-on hours        61774                                                                                          │
+│                            ││ reallocated sectors   16205                                                                                          │
+│                            ││ pending sectors       9                                                                                              │
+│                            ││ last self-test        Short offline Completed: unknown failure                                                       │
+│                            ││                                                                                                                      │
+│                            ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+│                            ││ zpool actions need the sudo password. Local pools only.                                                              │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+└────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager
+ SMART of sdk read
