@@ -92,8 +92,40 @@ pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) 
             crate::out::Msg::Line { text, .. } => Some(text),
             crate::out::Msg::Progress { .. } => None,
         })
-        .collect();
-    (out, lines)
+        .collect::<Vec<String>>();
+    match (out, explain(&lines)) {
+        (Err(_), Some(why)) => (Err(crate::error::Error::new(why)), shown(&lines)),
+        (out, _) => (out, lines),
+    }
+}
+
+/// The helper speaks as `magvault-helper: …`; the tools it runs speak as themselves.
+const HELPER_SAYS: &str = "magvault-helper: ";
+const TOOLS: [&str; 3] = ["zpool", "zfs", "smartctl"];
+
+/// Why an action that sudo let run did not happen: the tool's own last line (`zpool
+/// refused: raidz contains devices of different sizes`), else the helper's refusal. `None`
+/// when the helper never spoke (sudo refused the password: its own message stands).
+fn explain(lines: &[String]) -> Option<String> {
+    let last = lines.iter().rev().find_map(|l| l.strip_prefix(HELPER_SAYS))?;
+    let tool_said = lines.iter().rev().find(|l| !l.starts_with(HELPER_SAYS) && !l.trim().is_empty());
+    Some(match (tool_said, last.split_whitespace().next()) {
+        (Some(t), Some(tool)) if TOOLS.contains(&tool) => format!("{tool} refused: {}", t.trim()),
+        _ => format!("the helper refused: {last}"),
+    })
+}
+
+/// What the failure notice shows: the tools' own words and the helper's refusals, without
+/// the helper's echo of the whole command line (the summary names the tool).
+fn shown(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|l| {
+            !l.strip_prefix(HELPER_SAYS).and_then(|r| r.split_whitespace().next()).is_some_and(|w| TOOLS.contains(&w))
+        })
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
 }
 
 #[cfg(test)]
@@ -125,6 +157,26 @@ mod tests {
         for v in verbs.iter().chain(["zmag-create".to_string(), "zmag-replace".to_string()].iter()) {
             assert!(helper.contains(&format!("\"{v}\"")), "{v}");
         }
+    }
+
+    #[test]
+    fn a_refusal_names_the_tool_and_its_reason_not_the_password() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let zpool = v(&[
+            "invalid vdev specification",
+            "use '-f' to override the following errors:",
+            "raidz contains devices of different sizes",
+            "magvault-helper: zpool create -o ashift=12 … zmag-02 raidz1 /dev/disk/by-id/wwn-… failed (exit status: 1)",
+        ]);
+        assert_eq!(explain(&zpool).unwrap(), "zpool refused: raidz contains devices of different sizes");
+        assert_eq!(shown(&zpool), zpool[..3].to_vec(), "the long command echo is left out");
+        let own = v(&["magvault-helper: sdm and sdo are two paths to the same disk; a zmag is four different disks"]);
+        assert_eq!(
+            explain(&own).unwrap(),
+            "the helper refused: sdm and sdo are two paths to the same disk; a zmag is four different disks"
+        );
+        assert_eq!(shown(&own), own);
+        assert_eq!(explain(&v(&["Sorry, try again."])), None, "sudo refused: its own message stands");
     }
 
     #[test]

@@ -342,6 +342,9 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
             app.status = Some((false, format!("{}: {msg}", op.what())));
             let mut said = lines;
+            if !said.is_empty() {
+                said.push(String::new());
+            }
             said.push(msg);
             app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), said));
         }
