@@ -132,7 +132,7 @@ mod tests {
     fn auto_backup_is_read_from_and_written_to_magvault_conf() {
         let dir = crate::testkit::scratch("zmag-auto");
         assert_eq!(auto_backup(&dir), Auto::Off, "no file: off");
-        std::fs::write(dir.join("magvault.conf"), "format: magvault-settings/1\ndebug: no\n").unwrap();
+        std::fs::write(dir.join("magvault.conf"), "format: magvault/1\ndebug: no\n").unwrap();
         set_auto_backup(&dir, Auto::On).unwrap();
         assert_eq!(auto_backup(&dir), Auto::On);
         let text = std::fs::read_to_string(dir.join("magvault.conf")).unwrap();

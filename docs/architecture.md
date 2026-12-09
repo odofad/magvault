@@ -1,7 +1,8 @@
 # Magvault architecture
 
 A five-minute map of where things are and how they connect. Behaviour is specified in
-`PLAN.md`; file formats in `docs/formats.md`; coding rules in `docs/coding-rulebook.md`.
+`PLAN.md`; file formats in `docs/formats.md`; coding rules in `docs/coding-rulebook.md`;
+terms in `docs/glossary.md`; the principles behind it in `docs/design-philosophy.md`.
 
 ## The shape of it
 

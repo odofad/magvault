@@ -49,6 +49,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.producer/seq`, `.clients/<label>/jobcard/seq`, `.clients/<label>/library/seq` | the request writer (`projects::next_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
+| `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
 | `<zmag>/magvault-zmag.txt` | `serve` (zmag worker: when it is missing, after each copy) | people (PLAN.md "On-zmag manifest") | travels with the zmag | `format: magvault-zmag/1`, then `id:`, `role:`, `created:`, `# mags`, `mag: <uuid>` lines | `zmag::copy::a_queued_copy_runs_…` | no |
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
@@ -138,6 +139,11 @@ kept), mode 0640. sshd reads it through `magvault authorized-keys <user>`, which
 for `magvaultclient` and nothing for any other user. A private key the Key module generates
 is written only where the admin chooses (`magvault-client.key` by default, a new file, 0600).
 
+**Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in
+`mag:` and the zmag in `name:` (`zmag-NN`); `zmag-auto` carries `on` or `off` in `name:`
+and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued (the copy
+itself runs in serve's zmag worker and is logged when it starts and ends).
+
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the
 key is one of the ten roots, the value the rest of the line, spaces included). serve
@@ -156,12 +162,13 @@ for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 31:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 33:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
   `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card;
-  and the four Library gate answers. ASC MHL carries the standard's own version.
+  the four Library gate answers; and since then `client-keys.txt` (Key module) and the
+  on-zmag manifest `magvault-zmag.txt`. ASC MHL carries the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.

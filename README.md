@@ -139,14 +139,14 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
-- Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
+- Wave 6 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence. Wave 7 (e2e split, docs split, final pass) is open.
 
 **Compliance rework** (to `docs/coding-rulebook.md`) completed through Wave 5 (`rework-w5`, 2026-12-08).
 
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 4 Zmag manager first pass is in and was checked on elever (`docs/tests/zmag-hardware-84f2786-20261209.md`); the two fixes from that check (by-id drive paths, usable size) await a short recheck.
+- Phase 4 Zmag manager first pass is in and was checked on elever (`docs/tests/zmag-hardware-84f2786-20261209.md`); the fixes from that check and the recheck (by-id drive paths, usable size, multipath-safe drive list, mixed sizes, refusal messages) passed the retest (`docs/tests/zmag-retest-29634aa-20261210.md`). Eject / import are still to build.
 - Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server), Settings (server + client) and the Logs viewer (server) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.

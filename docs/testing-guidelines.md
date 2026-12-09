@@ -18,11 +18,11 @@ Test observable behaviour and contracts, not implementation details.
 | Layer | Where | What it covers | When it runs |
 |-------|-------|----------------|--------------|
 | Unit | `#[cfg(test)]` next to the code | Pure logic, error kinds, parsers, state machines, database helpers | Fast suite, every commit |
-| Integration | `tests/` (after `lib.rs` exists) | Public API of domain modules, serve request application, copy-and-commit path | Fast suite or full suite |
+| Integration | `tests/` (against the library, `src/lib.rs`) | Public API of domain modules, serve request application, copy-and-commit path | Fast suite or full suite |
 | e2e | Existing shell scripts (`tests/e2e.sh`, `tests/e2e-phase1.sh`) | Full CLI flows, file formats, logs, exit codes, database schema | Full suite before push / end of wave |
-| Hardware | courage / rafiki, real cards and USB disks | Card discovery, field sets, real rsync, sudo helper, multi-reader | After touching ingest, serve, encoder or root helper |
+| Hardware | elever (server) / rafiki (client), real cards, USB disks and zmag drives | Card discovery, field sets, real rsync, sudo helper, multi-reader, ZFS | After touching ingest, serve, encoder, zmags or root helper |
 
-Until `lib.rs` exists, keep the current e2e structure. Do not invent a parallel integration layer.
+Integration tests in `tests/*.rs` use the library directly; the e2e scripts cover the CLI. Do not invent a parallel integration layer.
 
 ## 3. Naming
 
@@ -75,7 +75,7 @@ The fast suite must still fail on any change to log wording, exit codes, or file
 
 ## 9. Hardware retests
 
-A hardware retest on courage (and rafiki when client paths are involved) is required after touching:
+A hardware retest on elever (and rafiki when client paths are involved) is required after touching:
 
 - ingest
 - serve / the gate

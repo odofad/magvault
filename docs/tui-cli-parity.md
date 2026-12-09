@@ -1,8 +1,9 @@
 # TUI actions and their CLI commands
 
-Rework wave 0 inventory for rulebook §20 ("every TUI action has a CLI equivalent") and
-decision Q7 (docs/compliance-rework-plan.md). Read from the key handlers at `4212e84`:
-`src/tui/app.rs` (client TUI) and `src/tui/server.rs` (server TUI).
+Inventory for rulebook §20 ("every TUI action has a CLI equivalent") and decision Q7
+(docs/compliance-rework-plan.md). First read from the key handlers at `4212e84` (wave 0);
+kept up to date as each screen is added. The key handlers are now `src/tui/client/keys.rs`
+and `src/tui/server/keys.rs`, plus each screen's own folder (`src/tui/server/<screen>/`).
 
 **Status key:**
 - **same**: the CLI does the same thing through the same code;
@@ -10,8 +11,8 @@ decision Q7 (docs/compliance-rework-plan.md). Read from the key handlers at `421
 - **gap**: no CLI command;
 - **n/a**: not an action (cursor movement, display toggles, screens of later phases).
 
-Gaps become new CLI commands in wave 5. They are additions and change no existing
-behaviour.
+Gaps G1–G6 became CLI commands in wave 5; the open ones (G7–G13) are listed at the end.
+New commands are additions and change no existing behaviour.
 
 ## Client TUI (`magvault ui`, client config)
 
@@ -95,6 +96,8 @@ No CLI commands were added.
 |---|---|---|---|
 | `m` | open the Project manager | `magvault projects` | same (see below) |
 | `t` | open the Encoder (admin) | `magvault encoder` | same (see below) |
+| `g` | open Logging | — | see Logging screen |
+| `l` | open the Library | — | see Library screen |
 | `e` | open the Export bins browser | — | see Export bins screen |
 | `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
 | `v` | open the Logs viewer | — | see Logs screen |

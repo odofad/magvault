@@ -1,9 +1,20 @@
 # Magvault — Compliance rework plan
 
 Date: 2026-12-03. Baseline: `main` at `3b11050` (Phase 2 Slice 4 closed after the `694404b`
-retest; rulebook revised). Feature development is paused until this plan is done.
+retest; rulebook revised). Feature development was paused for Waves 0–6 and resumed after
+them (Logging, Library, Settings, Logs, Key module, Zmag manager).
 
 ## Status
+
+**Wave 7 (tests and docs): open.** Not done yet: splitting the e2e by area with
+`tests/lib.sh`, splitting `docs/phase2.md` into a reference and a changelog, and the final
+compliance pass and `rework-done` tag. New code keeps to the rulebook meanwhile: the
+compliance measures run in every fast suite and no count may rise.
+
+**Wave 6 (file formats, §17, D2): done** on 2026-12-08. Step 1 (readers accept both forms,
+`036686d`), step 2 (writers add the version line; deployed and short-retested at `4b38e5c`,
+`dc19e56`), and D2, request sequence numbers (`f5297f3`, `3d41034`). `docs/formats.md`
+lists every format.
 
 **Wave 5 (structure and size, §2, §4, §9, §10, §18, §20): done** on 2026-12-08, `14b9617`
 to `dc113f1`, then this entry. Tag `rework-w5` is on the commit that adds this entry (local:

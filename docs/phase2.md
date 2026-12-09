@@ -197,7 +197,7 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 
 ### Fixes after the hardware test (2026-12-02, `0faf4bb` on elever and rafiki)
 
-The test report is `docs/phase2-slice1-test-elever-20261202.md` on elever (not committed).
+The test report is `docs/tests/phase2-slice1-test-elever-20261202.md`.
 Two findings stay as they are, by owner decision:
 - the client refuses a temp whose name matches an existing real project;
 - the server still allows a temp with the same name.

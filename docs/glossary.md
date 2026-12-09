@@ -32,7 +32,10 @@ A field machine (DIT cart, laptop). Ingests cards, keeps a staging cache and fie
 Temporary area used during ingest. Must be on the same filesystem as `mags/` so the final move is an atomic rename. Default: `<mags>/.incoming`.
 
 **Zmag**  
-A 4-drive RAIDZ1 ZFS pool used for cold storage. Role (primary or backup) is chosen at creation. Mounted under `/mnt/zmags/`.
+A 4-drive RAIDZ1 ZFS pool used for cold storage, named `zmag-NN` and marked with the pool property `magvault:type=zmag` (no other pool is ever touched). Role (primary or backup) is chosen at creation. Mounted under `/mnt/zmags/`; holds mags under `mags/` and its own manifest `magvault-zmag.txt`.
+
+**Auto-backup**  
+The Zmag manager's switch (`zmag_auto_backup` in magvault.conf): each mounted zmag receives the online mags that have no copy on a zmag of its role yet.
 
 **Placement**  
 A record that a specific mag has been copied onto a specific zmag. Verified against the stored SHA-256 after the rsync.
@@ -91,13 +94,30 @@ Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow
 The forced-command SSH endpoint that every client key is restricted to. Accepts uploads into that client's own spool and a small set of verbs. Never writes directly into `mags/`.
 
 **Admin**  
-The `magvault` user on the server. Can open Profile Editor, Settings, Key module and Zmag manager.
+The `magvault` user on the server (the account `serve` runs as). Only the admin can change the Encoder queue, Settings, client keys and zmags; serve refuses those requests from any other account. The Profile Editor will be admin-only too (not built yet).
 
 **Producer key**  
 A special client SSH key that can use the Job card and Project manager features. Still cannot open server screens.
 
 **Helper** (`magvault-helper`)  
-The single root-owned binary that performs privileged operations (USB format/clean, zmag create/scrub/replace, SMART). Password required every time. No root login.
+The single root-owned binary that performs privileged operations (USB format/clean; zmag create, scrub, drive replace, SMART read and self-test, snapshot hold/release/destroy). Run through `sudo -k`, so the password is required every time. No root login.
+
+## Server processes and requests
+
+**serve**  
+The server daemon (`magvault serve`, run as `magvault`). The only writer of the database: it commits uploaded mags, applies every request in order, and runs the encoder and zmag workers.
+
+**Request / outcome**  
+How every change on the server is asked for: a request file (`magvault-request/1`, numbered with `seq:`) in a spool, answered by serve with an outcome file (`magvault-outcome/1`). The server TUIs and the CLI only read the database and write requests.
+
+**Spool**  
+A folder of requests or uploads waiting for serve: `.producer/` for local accounts, `.clients/<label>/` for each client key (uploads, Job card and Library requests).
+
+**Temp project**  
+A project a client creates offline (or ingest creates for an unknown name) until it is assigned to a real project. Its mags get their 320p proxies once assigned.
+
+**Job card**  
+A project's requirements as a client sees them; a producer key may change them.
 
 ## Other terms
 

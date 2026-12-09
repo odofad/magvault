@@ -1,19 +1,21 @@
 # Magvault test checklist
 
-Hardware for early testing:
-- Server: HP DL385 G8 (ZFS pools, GPU encoder/decoder)
-- Client: Gen8 Intel i5
+Hardware:
+- Server: elever, Dell R710 (ZFS pools wildraid and the zmags, GPU encoder/decoder). The
+  first tests ran on courage, an HP DL385 G8, now retired.
+- Client: rafiki (Gen8 Intel i5)
 
 ## Both machines
 
 - [ ] Ubuntu 26.04
-- [ ] Packages: `build-essential pkg-config libssl-dev libsqlite3-dev sqlite3 ffmpeg rsync zfsutils-linux openssh-server git curl`
+- [ ] Packages: `build-essential pkg-config libssl-dev libsqlite3-dev sqlite3 ffmpeg rsync zfsutils-linux smartmontools openssh-server git curl`
 - [ ] Rust via rustup
 - [ ] Users created:
-  - Server: `magvault` (disabled password)
-  - Client: `magvaultclient` (disabled password)
+  - Server: `magvault`, with a password: the Zmag manager's root actions need it for sudo
+    (a locked account, `passwd -S` showing `L`, is refused)
+  - Client: `magvaultclient` (disabled password; it logs in by SSH key only)
 
-## Server (DL385 G8)
+## Server
 
 ### ZFS datasets
 - [ ] `tank/mags` → `/magvault/mags`
@@ -40,7 +42,7 @@ Hardware for early testing:
 ### GPU (later)
 - [ ] ffmpeg sees the encoder (nvenc / VAAPI / AMF)
 
-## Client (Gen8 i5)
+## Client
 
 - [ ] `/home/magvaultclient/staging`
 - [ ] `/home/magvaultclient/client-proxies`
@@ -118,9 +120,10 @@ everything on them is erased.
 
 ## Later phases (not required for Phase 0)
 
-- [ ] Prepare formats a USB as ext4
-- [ ] Client can pull 320p proxies
-- [ ] Zmag create / copy / eject
-- [ ] Logging writes back to magcard
-- [ ] Export card and cold-pull request
-- [ ] Key module generate + USB export
+- [x] Prepare formats a USB as ext4 (Phase 1, closed)
+- [ ] Client can pull 320p proxies (built, not yet on hardware)
+- [x] Zmag create / copy / auto-backup (`docs/tests/zmag-retest-29634aa-20261210.md`)
+- [ ] Zmag eject / import (not built yet)
+- [x] Logging writes back to magcard (short check at `c65eaad`)
+- [ ] Export card and cold-pull request (built, not yet on hardware)
+- [x] Key module generate + USB export (Key module hardware check above)
