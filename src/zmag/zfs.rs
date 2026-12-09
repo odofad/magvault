@@ -13,7 +13,10 @@ use std::path::PathBuf;
 pub struct Pool {
     pub name: String,
     pub guid: String,
+    /// What it can hold: used + available of its top dataset (parity not counted), as
+    /// `zfs list` says; the raw `zpool list` size when those are not known.
     pub size: u64,
+    /// Used, as `zfs list` says.
     pub alloc: u64,
     /// `ONLINE`, `DEGRADED`, `FAULTED`, …
     pub health: String,
@@ -52,7 +55,7 @@ pub fn pools() -> Result<Pools> {
         return Ok(Pools::default());
     }
     let mut args = vec!["get", "-H", "-p", "-d", "0", "-o", "name,property,value"];
-    let props = format!("{TYPE_PROP},{ROLE_PROP},mountpoint,mounted");
+    let props = format!("{TYPE_PROP},{ROLE_PROP},mountpoint,mounted,used,available");
     args.push(&props);
     args.extend(rows.iter().map(|r| r.name.as_str()));
     let props = parse_props(&run("zfs", &args)?);
@@ -110,13 +113,17 @@ pub fn classify(rows: Vec<ListRow>, props: &BTreeMap<String, BTreeMap<String, St
             continue;
         }
         let mounted = get("mounted") == "yes" && get("mountpoint").starts_with('/');
+        let (size, alloc) = match (get("used").parse::<u64>(), get("available").parse::<u64>()) {
+            (Ok(u), Ok(a)) => (u + a, u),
+            _ => (r.size, r.alloc),
+        };
         p.zmags.push(Pool {
             role: get(ROLE_PROP).parse().ok(),
             mountpoint: mounted.then(|| PathBuf::from(get("mountpoint"))),
             name: r.name,
             guid: r.guid,
-            size: r.size,
-            alloc: r.alloc,
+            size,
+            alloc,
             health: r.health,
         });
     }
@@ -276,6 +283,7 @@ zmag-02\t15942918602752\t3500000000000\tDEGRADED\t333\n";
 
     pub const PROPS: &str = "tank\tmagvault:type\t-\ntank\tmountpoint\t/tank\ntank\tmounted\tyes\n\
 zmag-01\tmagvault:type\tzmag\nzmag-01\tmagvault:role\tprimary\nzmag-01\tmountpoint\t/mnt/zmags/zmag-01\nzmag-01\tmounted\tyes\n\
+zmag-01\tused\t2400000000000\nzmag-01\tavailable\t9000000000000\n\
 zmag-02\tmagvault:type\tzmag\nzmag-02\tmagvault:role\tbackup\nzmag-02\tmountpoint\t/mnt/zmags/zmag-02\nzmag-02\tmounted\tno\n";
 }
 
@@ -295,7 +303,8 @@ mod tests {
             ("zmag-01", Some(Role::Primary), "ONLINE", "222")
         );
         assert_eq!(z1.mags_dir(), Some(PathBuf::from("/mnt/zmags/zmag-01/mags")));
-        assert_eq!(z1.size, 15942918602752);
+        assert_eq!((z1.size, z1.alloc), (11_400_000_000_000, 2_400_000_000_000), "zfs used + available, not raw");
+        assert_eq!((p.zmags[1].size, p.zmags[1].alloc), (15942918602752, 3500000000000), "no zfs figures: raw");
         assert_eq!((p.zmags[1].role, p.zmags[1].mountpoint.clone()), (Some(Role::Backup), None), "not mounted");
     }
 
