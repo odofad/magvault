@@ -4,18 +4,20 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 
 ## Root (current reference)
 
+- `glossary.md` — definitions of every term used in the project
+- `architecture.md` — module map, data flow, config and state
 - `coding-rulebook.md` — coding rules for all new and changed code
 - `commit-rulebook.md` — how commits are written and what they contain
 - `testing-guidelines.md` — how tests are written and run
 - `compliance-rework-plan.md` — plan to bring the existing codebase in line with the rulebook
 - `formats.md` — every file format Magvault writes (owner, version line, round-trip test)
-- `tui-cli-parity.md` — every TUI action and its CLI command (rulebook §20)
-- `test-checklist.md` — hardware and test checklist for courage / rafiki
-- `phase0.md`, `phase1.md`, `phase2.md` — phase implementation notes (living)
+- `tui-cli-parity.md` — every TUI action and its CLI command
+- `test-checklist.md` — hardware and test checklist
+- `phase0.md`, `phase1.md`, `phase2.md` — phase implementation notes
 
 ## Subfolders
 
-- `audits/` — code audits, plan audits, technical reviews, readiness notes, rework inventories
+- `audits/` — code audits, plan audits, technical reviews, readiness notes
 - `tests/` — hardware test reports and phase closure reports
 - `mockups/` — TUI mockups for each module
 
