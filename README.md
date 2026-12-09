@@ -111,6 +111,19 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - `log_retention_days` (magvault.conf, default 30) is shown as a note. serve removes older day files when it starts and every 24 h while it runs (never today's), and logs one INFO line saying how many and the oldest date kept; a value that is not a whole number of days is refused with a WARN line and 30 is used.
 - Not yet: the client view, CLI command (gap G11).
 
+**Phase 2/5 piece: Key module, first pass (server TUI, admin).**
+- `k` on the server dashboard: client keys by label and fingerprint. `g` generates an ed25519 pair (public key to serve; private key shown once, then `w` to a new file or `u` to a mounted USB drive as `magvault-client.key`; never kept on the server; leaving without writing discards it and revokes its public key). `p` adds a pasted public key with a label. `x` revokes after a confirm.
+- Keys live in `<config>/client-keys.txt` (labels and public keys only), written by serve (`key-add` / `key-revoke`, admin only, logged). Nothing edits `authorized_keys`.
+- sshd setup (once, as root), so keys added here can log in:
+  ```
+  Match User magvaultclient
+      AuthorizedKeysFile none
+      AuthorizedKeysCommand /usr/local/bin/magvault --config /srv/mvtest/config authorized-keys %u
+      AuthorizedKeysCommandUser magvault
+  ```
+  then `sudo sshd -t && sudo systemctl reload ssh`. Before switching, add every existing client's public key with `p` (the hand-written `authorized_keys` is no longer read for that user). sshd requires the command (`/usr/local/bin/magvault`) to be owned by root and not writable by group or others.
+- Not yet: the producer flag in the module (still `producer_keys:` in magvault.conf), CLI command (gap G12).
+
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
 - Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.

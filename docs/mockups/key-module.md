@@ -1,6 +1,6 @@
 # Key module mockup (ratatui)
 
-> **Mockup only.** Design reference for the Key module. There is no code yet.
+> **Mockup.** Design reference for the Key module. The server screen exists (first pass); where it differs is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values (labels, fingerprints, drive names, the private key text) are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Key module"). Admin only: the module is visible only when running as the `magvault` user, and it is never shown on the client. Keys live in `~magvaultclient/.ssh/authorized_keys`. The admin is the only person who can grant access; there is no self-service enrollment.
@@ -655,3 +655,15 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
 - **File location.** PLAN.md does not say where `w` suggests writing; the path in the mockup is a placeholder.
 - **Key type.** PLAN.md does not name a key type or size, so none is shown.
 - **"Key module restrictions"** is still listed as an open item in PLAN.md.
+
+## Implementation notes (server, first pass)
+
+- **Where keys live.** PLAN.md's locked rule, not this mockup's `authorized_keys`: the keys are in a Magvault-managed file, `<config>/client-keys.txt` (label and public key only), and sshd reads them through `AuthorizedKeysCommand` = `magvault authorized-keys %u`, which adds `restrict` and the gate as each key's forced command. The module never edits `authorized_keys`. The list footer says `N keys in client-keys.txt`; Revoke says it removes the key from that file. Until sshd is set up this way (README, `magvault authorized-keys --help`), keys added here grant nothing; hand-written `authorized_keys` lines keep working.
+- **Writes go through serve.** Add and revoke are `key-add` / `key-revoke` requests, admin only (serve refuses another account and logs it), logged under module `keys`; serve's answer shows in the status line. The private key never goes into a request.
+- **Dashboard letter `k`**, listed for the admin only; another account gets a notice.
+- **Generate.** Step 1 asks for the label; Enter makes an ed25519 pair with `ssh-keygen` in a private folder in memory (`/dev/shm`), read back and removed at once. The public key goes to serve; the private key is shown once, held in the screen's memory only (wiped when dropped). Until serve's answer the pane says `public key sent to serve …`, then `✓ public key added to client-keys.txt`. If serve refuses the add, the private key is discarded.
+- **Leaving without writing** (Esc on the shown key) discards the private key *and* sends `key-revoke` for its public key, so a key nobody holds never grants access. Esc on the file or USB step goes back to the shown key instead.
+- **`w`** suggests `<admin home>/magvault-client.key`, a full path; the file must be new (never written over), mode 0600, synced. **`u`** lists mounted removable/USB filesystems (lsblk: label, device, mount point under /media, /run/media or /mnt), a file name field (`magvault-client.key`, Tab to it), `r` looks again. After either write the private key is gone; a log line (module `keys`) says where it went. If the file exists, the step stays open to choose another name.
+- **Paste.** Label and public key fields (Tab between them). The key must be `<type> <base64> [comment]` of an accepted type (ssh-ed25519, ecdsa, sk-*, ssh-rsa) whose data names that type; options such as `restrict,…` are refused. The comment is not kept. Labels are gate labels: lower-case letters, digits and `-`, at most 32, unique; a key can belong to one label only.
+- **No producer flag here yet**: producer keys stay `producer_keys:` in magvault.conf.
+- Title `Key module  ·  server (admin)`; the account and serve state are in the usual header. F1 has the screen's help.

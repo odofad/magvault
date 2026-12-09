@@ -127,6 +127,15 @@ refuses the new actions as unknown.
 (its folder in the bins) and `project:`; `export-add` carries `export:` and `clip:`;
 `export-start` carries `export:`.
 
+**Key requests.** `key-add` and `key-revoke` (admin only, from the Key module) carry the
+client label in `name:`; `key-add` also carries `public_key: <type> <base64> [comment]`,
+never a private key. serve writes `<config>/client-keys.txt`: the version line
+`format: magvault-client-keys/1`, then `<label> <type> <base64>` per key (the comment is not
+kept), mode 0640. sshd reads it through `magvault authorized-keys <user>`, which prints one
+`restrict,command="… gate … --client <label>" <type> <base64> magvault:<label>` line per key
+for `magvaultclient` and nothing for any other user. A private key the Key module generates
+is written only where the admin chooses (`magvault-client.key` by default, a new file, 0600).
+
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the
 key is one of the ten roots, the value the rest of the line, spaces included). serve

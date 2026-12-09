@@ -98,6 +98,7 @@ No CLI commands were added.
 | `e` | open the Export bins browser | — | see Export bins screen |
 | `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
 | `v` | open the Logs viewer | — | see Logs screen |
+| `k` | open the Key module (admin; another account is told it is the admin's) | — | see Key module screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -160,6 +161,20 @@ Read-only (PLAN.md "Logs module"). No CLI commands were added.
 | `f` | follow: the newest entry stays selected as lines arrive | `tail -f logs/<today>.log` | **gap G11** |
 | Tab, Enter, `r`, `d`, F1, Esc | panes, next pane, read again, details, help, dashboard | — | n/a |
 
+### Key module screen (admin)
+
+The client keys (PLAN.md "Key module"). One CLI command was added, `magvault
+authorized-keys <user>`: it is what sshd runs (AuthorizedKeysCommand), not a TUI
+equivalent; it prints the keys as sshd needs them.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the client keys by label and fingerprint | `magvault authorized-keys magvaultclient` (the sshd lines, no fingerprints) | **gap G12** |
+| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `ssh-keygen` by hand, then no add command | **gap G12** |
+| `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | none | **gap G12** |
+| `x` | revoke the selected key, after a confirm (`key-revoke`) | none | **gap G12** |
+| `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
+
 ### Settings screen (admin)
 
 The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands were added.
@@ -204,5 +219,6 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 | G9 | the Export bins browser (server) | none yet: a `magvault bins` command (list with status, show one export's card and files) |
 | G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
 | G11 | the Logs viewer (server) | none yet: a `magvault logs` command (newest first, `--module`, `--level`, `--follow`) |
+| G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
 
 Every other TUI action has a CLI path.
