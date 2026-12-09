@@ -169,8 +169,8 @@ All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Sof
 
 ## License
 
-MIT
+Apache License 2.0
 
-Copyright (c) 2026 Painted Dog TV (Pty) Ltd
+Copyright 2026 Painted Dog TV (Pty) Ltd
 
 See [LICENSE](LICENSE) for the full text.
