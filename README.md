@@ -108,7 +108,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Phase 5 piece: Logs viewer, first pass (server TUI).**
 - `v` on the server dashboard: the day files `logs/YYYY-MM-DD.log`, newest first with a divider per file; the selected entry with its context lines. Read-only, never the database.
 - `m` / `l` filter by module and level; `f` follow keeps the newest entry selected as lines arrive.
-- `log_retention_days` is shown as a note; the removal of old day files is not built yet.
+- `log_retention_days` (magvault.conf, default 30) is shown as a note. serve removes older day files when it starts and every 24 h while it runs (never today's), and logs one INFO line saying how many and the oldest date kept; a value that is not a whole number of days is refused with a WARN line and 30 is used.
 - Not yet: the client view, CLI command (gap G11).
 
 **Formats / consistency waves closed.**

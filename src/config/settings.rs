@@ -42,7 +42,7 @@ pub fn unknown_keys(file: &Path, text: &str, known: &[&str]) -> Vec<String> {
 /// takes its last value.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// Days of daily logs to keep (written by `magvault init`; not read yet).
+    /// Days of daily logs to keep (default 30; serve removes older day files, `logretention`).
     pub log_retention_days: Option<String>,
     /// The CPU 320p profile (default: the only 320p profile there is).
     pub default_profile_320p: Option<String>,

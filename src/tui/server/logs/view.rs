@@ -130,7 +130,6 @@ fn entry_pane(f: &mut Frame, area: Rect, l: &Logs) {
         Line::styled(" never the database.", dim()),
         Line::styled(" Old day files are removed per", dim()),
         Line::styled(format!(" log_retention_days: {retention}"), dim()),
-        Line::styled(" (the removal is not built yet)", dim()),
     ];
     let room = area.height.saturating_sub(2) as usize;
     lines.truncate(room.saturating_sub(foot.len() + 1));

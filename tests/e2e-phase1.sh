@@ -1106,12 +1106,17 @@ gate1() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SPOOL" --results "$RES"
 mkdir -p "$SPOOL/dit-a/$FO" && cp -a "$CLI/staging/$FO/." "$SPOOL/dit-a/$FO/"
 [ "$(gate1 "commit $FO")" = queued ] || fail "--once: gate did not queue the commit"
 [ "$(gate1 "status $FO" | head -1)" = queued ] || fail "--once: not queued before the pass"
+# Log retention on startup (PLAN.md "Logs module"): a day file older than 30 days goes.
+echo "2020-01-01T00:00:00Z  INFO   system    old" > "$SRV/logs/2020-01-01.log"
 "$MV" --config "$SCFG" serve --once > "$W/once.out" 2>&1 || { cat "$W/once.out"; fail "serve --once"; }
+[ ! -e "$SRV/logs/2020-01-01.log" ] || fail "--once: a day log older than 30 days was kept"
+[ -n "$(ls "$SRV"/logs/"$(date -u +%F)".log 2>/dev/null)" ] || fail "--once: today's log is gone"
+grep -q "INFO   system    log retention: removed 1 day file(s) older than 30 days; oldest date kept " "$SRV"/logs/*.log || fail "--once: retention not logged"
 [ -d "$SRV/mags/$FO" ] && [ ! -e "$SPOOL/dit-a/.$FO.ready" ] || { cat "$W/once.out"; fail "serve --once did not commit the queued upload"; }
 grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log || fail "--once: commit not logged"
 st=$(gate1 "status $FO")
 [ "$(sed -n 1p <<<"$st")" = committed ] && grep -q "^serve down: stopped at " <<<"$(sed -n 2p <<<"$st")" || { echo "$st"; fail "--once: result, and the heartbeat left as stopped"; }
-pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped)"
+pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped); an old day log is removed on startup, today's kept"
 "$MV" --config "$SCFG" serve > "$W/serve4.log" 2>&1 &
 SERVE_PID=$!
 wait_serve

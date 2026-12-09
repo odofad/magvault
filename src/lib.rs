@@ -24,6 +24,7 @@ pub mod init;
 pub mod interrupt;
 pub mod library;
 pub mod log;
+pub mod logretention;
 pub mod logview;
 pub mod mag;
 pub mod magcard;

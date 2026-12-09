@@ -178,10 +178,17 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
     }
 }
 
+/// How often a running serve removes old day logs (and once when it starts).
+const RETENTION_EVERY: Duration = Duration::from_secs(24 * 3600);
+
 pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let log = Log::new(&cfg.paths.logs);
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
+    // Log retention on startup, then every 24 h below (PLAN.md "Logs module").
+    let retention = || crate::logretention::run(&cfg.paths.logs, cfg.settings.log_retention_days.as_deref(), &log);
+    retention();
+    let mut retained = std::time::Instant::now();
     let db = Db::open(&cfg.paths.db_file())?;
     db::ensure_schema(&db)?;
     let spool = spool_dir(cfg);
@@ -229,6 +236,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         }
     }
     loop {
+        if retained.elapsed() >= RETENTION_EVERY {
+            retention();
+            retained = std::time::Instant::now();
+        }
         if crate::projects::apply_spool(cfg, &db, &log) > 0 {
             beat.set("idle");
         }

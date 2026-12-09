@@ -208,5 +208,5 @@ PLAN.md says the viewer is "newest first" and that follow mode "keeps the view a
 - Module row: `all`, then the modules actually found in the files, sorted (not a fixed list). Level row: `all`, `DEBUG`, `INFO`, `WARN`, `ERROR` (PLAN.md "Debug logging": DEBUG is filterable too). A filter is exact (one level, not "this level and above").
 - In the Filter pane ↑↓ choose the row and ←→ the choice, which applies at once; the chosen item is highlighted and, in the focused row, bracketed. Enter moves on to the list, and from the list to the entry.
 - `follow: off` / `follow: ON` is in the header title (the right of the header keeps the serve state). The keys line adds `r refresh · F1`.
-- The entry pane's note shows `log_retention_days` with its value from `magvault.conf` (30 when unset) and says the removal is not built yet: nothing deletes old day files today.
+- The entry pane's note shows `log_retention_days` with its value from `magvault.conf` (30 when unset). serve removes older day files when it starts and every 24 h (never today's), with one INFO line (module `system`) when it removes any.
 - More than 20 000 entries: the oldest are left out and the list title says how many.
