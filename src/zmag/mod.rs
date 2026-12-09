@@ -11,6 +11,7 @@
 pub mod apply;
 pub mod copy;
 pub mod drives;
+pub mod helper;
 pub mod smart;
 pub mod store;
 pub mod zfs;

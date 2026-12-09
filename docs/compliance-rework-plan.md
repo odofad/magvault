@@ -568,13 +568,13 @@ src/
   projects/          store, request (format), apply, jobcard, pullback
   encoder/           settings, ffmpeg, worker, queue
   fieldset/          set, disks (lsblk), usb (Prepare / Clean), helper_call
-  shared/rules.rs    included by bin/magvault-helper.rs
+  shared/rules.rs    included by bin/magvault-helper/main.rs
   cli/               args, one file per command group, help
   tui/
     widgets.rs
     client/          app, keys, popups/ (one file per popup), view/ (one file per screen), data, run, tests/
     server/          app, keys, view, data, run, tests
-  bin/magvault-helper.rs
+  bin/magvault-helper/main.rs (+ zmag.rs)
 ```
 
 **Order:** lowest risk first, so the method is proven on less critical code.

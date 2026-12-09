@@ -1,0 +1,232 @@
+//! The root helper's zmag verbs (PLAN.md "Zmag manager", "Sudo helper"). Each acts on zmags
+//! only: a pool must carry `magvault:type=zmag`, a drive must be raw (for create and
+//! replace) or a member of a zmag (for SMART), a snapshot must belong to a zmag. Every
+//! argument is checked here; the caller is not trusted.
+//!
+//!   zmag-create <name> <role> <disk> <disk> <disk> <disk>
+//!       raidz1 of the four raw disks with the fixed properties, mounted at
+//!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
+//!   zmag-scrub <pool>                       start a scrub
+//!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
+//!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest
+//!   zmag-selftest <disk>                    start a short SMART self-test
+//!   zmag-hold | zmag-release <snapshot>     hold tag `magvault`
+//!   zmag-destroy <snapshot>                 only a snapshot, never held
+
+use super::zmag_rules::{
+    snapshot_pool, valid_disk_name, valid_name, valid_role, valid_snapshot, FIXED_PROPS, HOLD_TAG, MOUNT_BASE,
+    ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+};
+use super::{cmd, die, mounts, read, run, tool, Cmd, ALLOW_LOOP, TOOL_PATH};
+use std::path::{Path, PathBuf};
+
+/// A tool's exit code and stdout (stderr goes to the helper's own).
+fn capture(name: &str, args: &[&str]) -> (Option<i32>, String) {
+    match Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).c_locale().timeout(cmd::QUICK).output() {
+        Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
+        Err(e) => die(&format!("cannot run {name}: {}", e.msg())),
+    }
+}
+
+/// The pool exists and is a zmag.
+fn check_zmag(pool: &str) {
+    if !valid_name(pool) {
+        die(&format!("{pool:?} is not a zmag name (zmag-NN)"));
+    }
+    let (code, out) = capture("zfs", &["get", "-H", "-o", "value", TYPE_PROP, pool]);
+    if code != Some(0) || out.trim() != TYPE_VALUE {
+        die(&format!("{pool} is not a zmag pool on this server; only zmags are touched"));
+    }
+}
+
+/// A raw disk: a whole disk with no partitions, holders, signature or mount.
+fn check_raw(disk: &str) -> String {
+    if !valid_disk_name(disk) {
+        die(&format!("{disk:?} is not a disk name (sdX, vdX, nvmeNnN)"));
+    }
+    if disk.starts_with("loop") && !Path::new(ALLOW_LOOP).exists() {
+        die("loop devices are not allowed (no /etc/magvault/allow-loop-devices)");
+    }
+    let sys = PathBuf::from("/sys/class/block").join(disk);
+    if !sys.exists() || sys.join("partition").exists() {
+        die(&format!("{disk} is not a whole disk"));
+    }
+    let children = std::fs::read_dir(&sys)
+        .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with(disk)))
+        .unwrap_or(true);
+    let holders = std::fs::read_dir(sys.join("holders")).map(|d| d.count()).unwrap_or(1);
+    if children || holders > 0 {
+        die(&format!("{disk} has partitions or is in use; only raw drives are used"));
+    }
+    if read(&sys.join("size")).parse::<u64>().unwrap_or(0) == 0 {
+        die(&format!("{disk} has no size"));
+    }
+    let dev = format!("/dev/{disk}");
+    if mounts().iter().any(|(src, _)| src.starts_with(&dev)) {
+        die(&format!("{dev} is mounted"));
+    }
+    // blkid -p exits 2 when it finds no signature on the device itself.
+    let (code, _) = capture("blkid", &["-p", &dev]);
+    if code != Some(2) {
+        die(&format!("{dev} has a filesystem or pool signature; only raw drives are used"));
+    }
+    dev
+}
+
+/// A disk that belongs to a zmag (its ZFS partition is labelled with the pool's name).
+fn check_member(disk: &str) -> String {
+    if !valid_disk_name(disk) {
+        die(&format!("{disk:?} is not a disk name"));
+    }
+    let dev = format!("/dev/{disk}");
+    let (_, out) = capture("lsblk", &["-n", "-r", "-o", "FSTYPE,LABEL", &dev]);
+    let pool = out
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .find(|(fs, label)| *fs == "zfs_member" && valid_name(label))
+        .map(|(_, label)| label.to_string());
+    let Some(pool) = pool else { die(&format!("{dev} is not a drive of a zmag")) };
+    check_zmag(&pool);
+    dev
+}
+
+fn create(args: &[String]) {
+    let [name, role, disks @ ..] = args else { die("usage: zmag-create <name> <role> <disk> <disk> <disk> <disk>") };
+    if !valid_name(name) || !valid_role(role) {
+        die("usage: zmag-create zmag-NN primary|backup <four disks>");
+    }
+    if disks.len() != 4 || (1..4).any(|i| disks[..i].contains(&disks[i])) {
+        die("a zmag is exactly four different drives");
+    }
+    let (_, pools) = capture("zpool", &["list", "-H", "-o", "name"]);
+    if pools.lines().any(|p| p == name) {
+        die(&format!("a pool named {name} exists already"));
+    }
+    let devs: Vec<String> = disks.iter().map(|d| check_raw(d)).collect();
+    let mp = Path::new(MOUNT_BASE).join(name);
+    if std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(false) {
+        die(&format!("{} is not empty", mp.display()));
+    }
+    let mps = mp.to_string_lossy().into_owned();
+    let a = create_args(name, role, &mps, &devs);
+    run("zpool", &a.iter().map(String::as_str).collect::<Vec<_>>());
+    let uid: u32 = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mags = mp.join("mags");
+    std::fs::create_dir_all(&mags).unwrap_or_else(|e| die(&format!("cannot create {}: {e}", mags.display())));
+    for p in [&mp, &mags] {
+        std::os::unix::fs::chown(p, Some(uid), Some(gid))
+            .unwrap_or_else(|e| die(&format!("cannot hand {} to the caller: {e}", p.display())));
+    }
+    println!("{mps}");
+}
+
+/// `zpool create` for a zmag: 4K sectors, the fixed properties, the role, the mount point,
+/// one raidz1 of the four drives.
+fn create_args(name: &str, role: &str, mount: &str, devs: &[String]) -> Vec<String> {
+    let mut a: Vec<String> = "create -o ashift=12".split(' ').map(String::from).collect();
+    for (k, v) in FIXED_PROPS {
+        a.extend(["-O".into(), format!("{k}={v}")]);
+    }
+    a.extend(["-O".into(), format!("{ROLE_PROP}={role}"), "-m".into(), mount.into(), name.into(), "raidz1".into()]);
+    a.extend(devs.iter().cloned());
+    a
+}
+
+/// smartctl could read the drive (exit bits 0 and 1 clear).
+fn smart_read(code: Option<i32>) -> bool {
+    code.is_some_and(|c| c & 0b11 == 0)
+}
+
+fn replace(args: &[String]) {
+    let [pool, old, new] = args else { die("usage: zmag-replace <pool> <old> <new-disk>") };
+    check_zmag(pool);
+    // The old drive as `zpool status` names it: a disk, or the GUID of one that is gone.
+    if !(valid_disk_name(old) || (!old.is_empty() && old.bytes().all(|c| c.is_ascii_digit()))) {
+        die(&format!("{old:?} is not a drive name"));
+    }
+    let (_, status) = capture("zpool", &["status", "-L", pool]);
+    if !status.lines().any(|l| l.split_whitespace().next() == Some(old.as_str())) {
+        die(&format!("{old} is not a drive of {pool}"));
+    }
+    let dev = check_raw(new);
+    run("zpool", &["replace", pool, old, &dev]);
+}
+
+/// smartctl's exit status is a bit mask: bits 0 and 1 mean it could not read the drive;
+/// the others report what it found (a failing drive is still read).
+fn smart(disk: &str, args: &[&str]) {
+    let dev = check_member(disk);
+    let mut a = args.to_vec();
+    a.push(&dev);
+    let (code, out) = capture("smartctl", &a);
+    print!("{out}");
+    if !smart_read(code) {
+        die(&format!("smartctl could not read {dev}"));
+    }
+}
+
+fn snapshot(verb: &str, args: &[String]) {
+    let [snap] = args else { die(&format!("usage: {verb} <snapshot>")) };
+    if !valid_snapshot(snap) {
+        die(&format!("{snap:?} is not a zmag snapshot"));
+    }
+    check_zmag(snapshot_pool(snap));
+    match verb {
+        "zmag-hold" => run("zfs", &["hold", HOLD_TAG, snap]),
+        "zmag-release" => run("zfs", &["release", HOLD_TAG, snap]),
+        _ => {
+            let (_, refs) = capture("zfs", &["get", "-H", "-p", "-o", "value", "userrefs", snap]);
+            if refs.trim() != "0" {
+                die(&format!("{snap} is held; release it before destroying"));
+            }
+            run("zfs", &["destroy", snap]);
+        }
+    }
+}
+
+/// A zmag verb; `false` when `verb` is not one.
+pub fn dispatch(verb: &str, args: &[String]) -> bool {
+    match verb {
+        "zmag-create" => create(args),
+        "zmag-scrub" => {
+            let [pool] = args else { die("usage: zmag-scrub <pool>") };
+            check_zmag(pool);
+            run("zpool", &["scrub", pool]);
+        }
+        "zmag-replace" => replace(args),
+        "zmag-smart" | "zmag-selftest" => {
+            let [disk] = args else { die(&format!("usage: {verb} <disk>")) };
+            if verb == "zmag-smart" {
+                smart(disk, &["-i", "-H", "-A", "-l", "selftest"]);
+            } else {
+                smart(disk, &["-t", "short"]);
+            }
+        }
+        "zmag-hold" | "zmag-release" | "zmag-destroy" => snapshot(verb, args),
+        _ => return false,
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zmag_is_created_as_one_raidz1_with_the_fixed_properties() {
+        let devs: Vec<String> = ["sdi", "sdj", "sdk", "sdl"].iter().map(|d| format!("/dev/{d}")).collect();
+        let a = create_args("zmag-04", "backup", "/mnt/zmags/zmag-04", &devs).join(" ");
+        assert_eq!(
+            a,
+            "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag \
+             -O magvault:role=backup -m /mnt/zmags/zmag-04 zmag-04 raidz1 /dev/sdi /dev/sdj /dev/sdk /dev/sdl"
+        );
+    }
+
+    #[test]
+    fn smartctl_findings_are_not_failures_but_a_drive_it_cannot_read_is() {
+        assert!(smart_read(Some(0)) && smart_read(Some(8)) && smart_read(Some(64 + 4)));
+        assert!(!smart_read(Some(1)) && !smart_read(Some(2)) && !smart_read(None));
+    }
+}

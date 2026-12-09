@@ -15,25 +15,34 @@
 //!       Delete the mag folders listed on a field backup set. Both drives must carry the
 //!       same set id, roles master/slave, identical mag lists, and every mag must be synced.
 //!
+//!   zmag-… (see zmag.rs beside this file)
+//!       Create, scrub, replace, SMART and snapshot verbs for zmags (pools with
+//!       magvault:type=zmag) only, for the `magvault` user on the server.
+//!
 //! Every argument is validated here; the caller is not trusted. Loop devices are accepted
 //! only when /etc/magvault/allow-loop-devices exists (test machines).
 
-#[path = "../shared/rules.rs"]
+#[path = "../../shared/rules.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod rules;
 
 // The way Magvault runs a tool (no shell, a clean environment here), its errors and its
 // libc wrappers: the same files as the main program, compiled in (the helper links nothing
 // of Magvault).
-#[path = "../cmd.rs"]
+#[path = "../../cmd.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every way to run a tool is used here")]
 mod cmd;
-#[path = "../error.rs"]
+#[path = "../../error.rs"]
 #[allow(dead_code, unused_macros, reason = "shared with the main program; used by cmd.rs")]
 mod error;
-#[path = "../sys.rs"]
+#[path = "../../sys.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every wrapper is used here")]
 mod sys;
+#[path = "../../shared/zmag_rules.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod zmag_rules;
+// The zmag verbs (Phase 4), beside this file.
+mod zmag;
 
 use cmd::Cmd;
 
@@ -344,8 +353,10 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
+        Some(verb) if zmag::dispatch(verb, &args[1..]) => {}
         _ => die(
-            "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount>",
+            "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
+             | zmag-create|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy …",
         ),
     }
 }

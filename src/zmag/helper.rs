@@ -1,0 +1,141 @@
+//! What the Zmag manager asks of the root helper (`magvault-helper zmag-…`, see
+//! src/bin/magvault-helper/zmag.rs): through `sudo -k` with the password the screen asked for, every
+//! time (PLAN.md "Sudo (no root)"). The helper checks every argument again as root.
+
+use crate::error::Result;
+use crate::fieldset::{run_helper, Secret, Sudo};
+use std::path::PathBuf;
+
+/// Where the helper is installed (as on the client).
+pub const HELPER: &str = crate::config::DEFAULT_HELPER;
+
+/// One privileged zmag action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    Create { name: String, role: super::Role, disks: Vec<String> },
+    Scrub(String),
+    Replace { pool: String, old: String, new: String },
+    Smart(String),
+    SelfTest(String),
+    Hold(String),
+    Release(String),
+    Destroy(String),
+}
+
+impl Op {
+    /// The helper's verb and arguments.
+    pub fn args(&self) -> Vec<String> {
+        let one = |v: &str, a: &str| vec![v.to_string(), a.to_string()];
+        match self {
+            Op::Create { name, role, disks } => {
+                let mut a = vec!["zmag-create".to_string(), name.clone(), role.as_str().to_string()];
+                a.extend(disks.iter().cloned());
+                a
+            }
+            Op::Scrub(p) => one("zmag-scrub", p),
+            Op::Replace { pool, old, new } => vec!["zmag-replace".into(), pool.clone(), old.clone(), new.clone()],
+            Op::Smart(d) => one("zmag-smart", d),
+            Op::SelfTest(d) => one("zmag-selftest", d),
+            Op::Hold(s) => one("zmag-hold", s),
+            Op::Release(s) => one("zmag-release", s),
+            Op::Destroy(s) => one("zmag-destroy", s),
+        }
+    }
+
+    /// What the password prompt and the log say it is.
+    pub fn what(&self) -> String {
+        match self {
+            Op::Create { name, role, disks } => format!("Create {name} ({role}) from {}", disks.join(" ")),
+            Op::Scrub(p) => format!("Scrub {p}"),
+            Op::Replace { pool, old, new } => format!("Replace {old} in {pool} with {new}"),
+            Op::Smart(d) => format!("Read SMART of {d}"),
+            Op::SelfTest(d) => format!("Start a SMART self-test on {d}"),
+            Op::Hold(s) => format!("Hold {s}"),
+            Op::Release(s) => format!("Release {s}"),
+            Op::Destroy(s) => format!("Destroy {s}"),
+        }
+    }
+
+    /// What the screen and the log say when it worked.
+    pub fn done(&self) -> String {
+        match self {
+            Op::Create { name, .. } => format!("{name} created and mounted; serve lists it within a few seconds"),
+            Op::Scrub(p) => format!("scrub of {p} started; progress shows in its scrub line"),
+            Op::Replace { pool, old, new } => {
+                format!("{old} in {pool} is being replaced by {new}; resilver runs by itself")
+            }
+            Op::Smart(d) => format!("SMART of {d} read"),
+            Op::SelfTest(d) => format!("short self-test started on {d}; m reads the result in a few minutes"),
+            Op::Hold(s) => format!("{s} held"),
+            Op::Release(s) => format!("{s} released"),
+            Op::Destroy(s) => format!("{s} destroyed"),
+        }
+    }
+}
+
+/// Run `op` with the password (`None` as root). Returns the helper's stdout; its messages
+/// (and the tools') come back as lines, never on the terminal.
+///
+/// # Errors
+/// sudo refused the password, or the helper refused or failed (its messages say why).
+pub fn call(op: &Op, password: Option<Secret>) -> Result<(String, Vec<String>)> {
+    if password.is_none() && !crate::fieldset::is_root() {
+        crate::bail!("sudo needs the password; nothing was written");
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    crate::out::set_sink(Some(tx));
+    let args = op.args();
+    let out =
+        run_helper(&PathBuf::from(HELPER), &args.iter().map(String::as_str).collect::<Vec<_>>(), Sudo::Given(password));
+    crate::out::set_sink(None);
+    let lines = rx
+        .try_iter()
+        .filter_map(|m| match m {
+            crate::out::Msg::Line { text, .. } => Some(text),
+            crate::out::Msg::Progress { .. } => None,
+        })
+        .collect();
+    out.map(|o| (o, lines))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Role;
+    use super::*;
+
+    #[test]
+    fn each_action_is_one_helper_verb_with_its_arguments() {
+        let c = Op::Create { name: "zmag-04".into(), role: Role::Backup, disks: vec!["sdi".into(), "sdj".into()] };
+        assert_eq!(c.args(), ["zmag-create", "zmag-04", "backup", "sdi", "sdj"]);
+        assert_eq!(c.what(), "Create zmag-04 (backup) from sdi sdj");
+        let r = Op::Replace { pool: "zmag-02".into(), old: "sdg".into(), new: "sdm".into() };
+        assert_eq!(r.args(), ["zmag-replace", "zmag-02", "sdg", "sdm"]);
+        let verbs: Vec<String> = [
+            Op::Scrub("p".into()),
+            Op::Smart("d".into()),
+            Op::SelfTest("d".into()),
+            Op::Hold("s".into()),
+            Op::Release("s".into()),
+            Op::Destroy("s".into()),
+        ]
+        .iter()
+        .map(|o| o.args()[0].clone())
+        .collect();
+        assert_eq!(verbs, ["zmag-scrub", "zmag-smart", "zmag-selftest", "zmag-hold", "zmag-release", "zmag-destroy"]);
+        // The helper knows each of these verbs.
+        let helper = include_str!("../bin/magvault-helper/zmag.rs");
+        for v in verbs.iter().chain(["zmag-create".to_string(), "zmag-replace".to_string()].iter()) {
+            assert!(helper.contains(&format!("\"{v}\"")), "{v}");
+        }
+    }
+
+    #[test]
+    fn without_a_password_nothing_runs() {
+        if crate::fieldset::is_root() {
+            return; // as root the helper runs without sudo
+        }
+        let e = call(&Op::Scrub("zmag-01".into()), None).unwrap_err();
+        let m = e.into_msg();
+        assert_eq!(m, "sudo needs the password; nothing was written");
+    }
+}
