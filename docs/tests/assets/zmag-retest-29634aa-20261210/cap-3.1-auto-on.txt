@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                   serve alive
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║                                                            ║│                                                                                      │
+║ project all projects ▾   (f)                               ║│  zmag-01    [zmag-02]                                                                │
+║                                                            ║│                                                                                      │
+║   mag               size       copies  01  02              ║│ zmag-02  primary · local · ONLINE                                                    │
+║ ▶ 20261127_fbbc7e   97.6 MB      1     ●   ·               ║│ 726.1 KB used of 5.7 TB · 0 mags                                                     │
+║   20261127_f0ec99   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_ea2891   97.6 MB      0     ·   ·               ║│ mag                 size                                                             │
+║   20261127_e5c2fb   97.6 MB      0     ·   ·               ║│   20261127_40b2f4   97.6 MB     copying                                              │
+║   20261127_dc775f   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_d6d7e0   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_c99a82   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_ba5b83   165.1 MB     0     ·   ·               ║│                                                                                      │
+║   20261127_ad4047   165.1 MB     0     ·   ·               ║│                                                                                      │
+║   20261127_ab6b06   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_a5a447   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_9dd657   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_995349   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_98af79   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_92a7fe   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_8a2799   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_89daa6   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_6e5761   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_69e7e6   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_615c20   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_4abf2d   97.6 MB      0     ·   ·               ║│                                                                                      │
+║   20261127_45d8e6   97.6 MB      0     ·   ·               ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                      │
+║ c copy to selected zmag (whole mag)                        ║│ ← → switch zmag                                                                      │
+║ s snapshots   p pool health   n new zmag                   ║│                                                                                      │
+╚════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   ON  each mounted zmag receives the mags its role still needs                                                                         │
+│ ▶ 20261127_40b2f4 → zmag-02   rsync · whole mag directory · hash check after copy                                                                  │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░    0%  0 B / 97.6 MB │
+│ queued  20261127_9dd657 · 20261127_a5a447 · 20261127_ab6b06 · 20150101_22b85b · 20261127_98af79 · 20261127_8a2799 · 20261127_615c20 · 20261127_232…│
+│ Cold pull requests  none                                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · ←→ zmag · c copy · f project · a auto-backup · n new zmag · s snapshots · p health · r refresh · F1 · Esc dashboard
+ auto-backup on: each mounted zmag receives the mags its role still needs
