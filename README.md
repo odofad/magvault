@@ -130,7 +130,11 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - `z` on the server dashboard: online mags with how many zmags hold each (0 or 1 in amber) beside a tab per zmag (role, state, usage, its mags; a remote station's is status only), and an operations strip: auto-backup, the copy running with its progress, the queue, the open cold-pull requests.
 - `c` copies the selected mag to the selected zmag: serve runs rsync of the whole mag directory into `<zmag>/mags/<folder>/`, then checks every file against its stored SHA-256; only then is the placement complete. `a` turns auto-backup on or off (`zmag_auto_backup` in magvault.conf): each mounted zmag receives the online mags with no copy on a zmag of its role yet.
 - `s` snapshots (hold / release, destroy after a confirm), `p` pool health (state, drives, SMART; scrub, replace a drive, self-test), `n` a new zmag from four raw drives (raidz1, the fixed properties, the role chosen here, mounted at `/mnt/zmags/zmag-NN`).
-- Pool and drive actions go through the root helper (`magvault-helper zmag-…`, zmags only) with the sudo password every time. Server setup (once, as root): `apt install zfsutils-linux smartmontools`; install the helper as root:root 0755 in `/usr/lib/magvault/`; sudoers `Defaults:magvault timestamp_timeout=0` and `magvault ALL=(root) /usr/lib/magvault/magvault-helper`.
+- Pool and drive actions go through the root helper (`magvault-helper zmag-…`, zmags only) with the sudo password every time. Pools are created on the drives' `/dev/disk/by-id` paths (the screens show `sdX`). Sizes are what a zmag can hold (zfs used + available), not the raw pool size.
+- Server setup (once, as root):
+  - `apt install zfsutils-linux smartmontools`; install the helper as root:root 0755 in `/usr/lib/magvault/`.
+  - `magvault` needs a password for sudo: a service account is created locked (`passwd -S magvault` shows `L`), and then every root action is refused. Set one with `sudo passwd magvault`.
+  - sudoers: `Defaults:magvault timestamp_timeout=0`, and `magvault ALL=(root) /usr/lib/magvault/magvault-helper` unless a file in `/etc/sudoers.d/` already grants it (`sudo -l -U magvault`). Check with `visudo -c`.
 - Not yet: eject / import, evict to cold, the cold pull itself, remote stations, the client view, CLI command (gap G13).
 
 **Formats / consistency waves closed.**
@@ -142,7 +146,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 4 Zmag manager first pass is in, not yet on hardware.
+- Phase 4 Zmag manager first pass is in and was checked on elever (`docs/tests/zmag-hardware-84f2786-20261209.md`); the two fixes from that check (by-id drive paths, usable size) await a short recheck.
 - Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server), Settings (server + client) and the Logs viewer (server) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.

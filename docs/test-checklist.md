@@ -86,7 +86,9 @@ Do not change `sshd_config` or `~magvaultclient/.ssh/authorized_keys` for this c
 
 Needs `zfsutils-linux` and `smartmontools`, the helper installed as root
 (`/usr/lib/magvault/magvault-helper`, root:root 0755) and the sudoers line
-`magvault ALL=(root) /usr/lib/magvault/magvault-helper` with `Defaults:magvault timestamp_timeout=0`.
+`magvault ALL=(root) /usr/lib/magvault/magvault-helper` with `Defaults:magvault timestamp_timeout=0`
+(add only the `Defaults` line when `sudo -l -U magvault` already lists the helper).
+`sudo passwd -S magvault` must show `P`: a locked account (`L`) cannot sudo; set a password with `sudo passwd magvault`.
 Four spare drives (or, on a test machine, four loop devices with `/etc/magvault/allow-loop-devices`);
 everything on them is erased.
 
@@ -96,11 +98,15 @@ everything on them is erased.
 - [ ] `n`: only the spare drives listed; other pools listed as "not a zmag, ignored"; mark four,
       `←→` role primary, Enter, the password: `zmag-01 created and mounted`; it shows as a tab
       within a few seconds; `zpool get all zmag-01` has the fixed properties and `magvault:role=primary`;
-      `/mnt/zmags/zmag-01` and `mags/` belong to magvault; `magvault-zmag.txt` there
+      `/mnt/zmags/zmag-01` and `mags/` belong to magvault; `magvault-zmag.txt` there;
+      `zpool status -P zmag-01` shows `/dev/disk/by-id/wwn-…` (or `ata-…`) paths, not `/dev/sdX`;
+      the contents and health panes show about the size the create pane promised (`zfs list zmag-01`
+      used + avail), not the raw `zpool list` size
 - [ ] `c` on a small mag: the copy shows in 3 Operations with progress, then the mag's dot is `●`
       and its copies count 1; `ls /mnt/zmags/zmag-01/mags/<folder>` is the whole mag; the manifest
       lists the mag; the log has `copy of … started` and `… copied to zmag-01 and verified (copy 1)`
 - [ ] `c` again on that mag: refused "already on zmag-01"
+- [ ] `c` on a mag of several GB: the bar and its bytes move while rsync runs (the screen reads every 2 s)
 - [ ] `a`: auto-backup ON; the other online mags are queued to zmag-01 and copied one by one; `a` again: off
 - [ ] `s`: `sudo zfs snapshot zmag-01@hwtest` in another terminal, `r`: listed; `h` + password: hold
       `yes`; `d`: refused (held); `h` again: released; `d`, `y`, password: gone
