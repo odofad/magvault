@@ -53,7 +53,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             let k = if app.producer {
                 " m Project manager · g Logging · l Library · e Export bins · r refresh · d details · F1 help · q quit"
             } else {
-                " m Project manager · g Logging · l Library · e Export bins · t Encoder · r refresh · d details · F1 help · q quit"
+                " m Project manager · g Logging · l Library · e Export bins · t Encoder · s Settings · r refresh · d details · F1 help · q quit"
             };
             f.render_widget(Paragraph::new(Line::styled(k, dim())), keys);
             footer(f, foot, app, "");
@@ -82,6 +82,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Logging => logging_screen(f, [head, body, keys, foot], app),
         Screen::Library => library_screen(f, [head, body, keys, foot], app),
         Screen::Bins => bins_screen(f, [head, body, keys, foot], app),
+        Screen::Settings => settings_screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -99,6 +100,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     ];
     if !app.producer {
         m.push(Line::raw("    t  Encoder"));
+        m.push(Line::raw("    s  Settings"));
     }
     m.extend([
         Line::raw(""),
@@ -350,6 +352,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Logging => logging_help(),
         Popup::Help if app.screen == Screen::Library => library_help(),
         Popup::Help if app.screen == Screen::Bins => bins_help(),
+        Popup::Help if app.screen == Screen::Settings => settings_help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -471,6 +474,41 @@ fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App)
         keys,
     );
     footer(f, foot, app, "");
+}
+
+/// The Settings screen with its header, keys line and footer.
+fn settings_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let title = if app.settings.dirty() { "Settings (admin)  ·  unsaved changes" } else { "Settings (admin)" };
+    header(f, head, title, app);
+    super::settings::view::draw(f, body, &app.settings);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+fn settings_help() -> Panel {
+    let lines = [
+        "",
+        "  The ten path.conf roots: where Magvault keeps mags, proxies, bins, the",
+        "  database, logs, profiles, custom encodes and telemetry. Admin only.",
+        "",
+        "  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)",
+        "  Each value is checked as it is typed: ✓ exists (and is writable),",
+        "  + will be created by the save, ✖ what is wrong.",
+        "  Ctrl+S sends the changed roots to serve, which checks them again, writes",
+        "  path.conf and creates what is missing. Save is blocked while any root has",
+        "  an error. A save moves no data: restart serve to use the new roots.",
+        "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
+        "  magvault.conf has no settings yet.",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }
 
 /// The Export bins browser with its header, keys line and footer.

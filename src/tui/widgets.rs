@@ -65,6 +65,26 @@ pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, wid
     f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(pane(title, true)), r);
 }
 
+/// `text` word-wrapped to lines of at most `width` characters (a longer word is cut).
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in text.split_whitespace() {
+        if !cur.is_empty() && cur.chars().count() + 1 + word.chars().count() > width {
+            out.push(std::mem::take(&mut cur));
+        }
+        if !cur.is_empty() {
+            cur.push(' ');
+        }
+        cur.push_str(&cut(word, width));
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 /// A string cut to `w` characters.
 pub fn cut(s: &str, w: usize) -> String {
     if s.chars().count() <= w {
@@ -79,6 +99,14 @@ pub fn cut(s: &str, w: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_wraps_at_words_and_a_long_word_is_cut() {
+        assert_eq!(wrap("✖ not writable by this account", 16), ["✖ not writable", "by this account"]);
+        assert_eq!(wrap("/a/very/long/path", 8), ["/a/very…"]);
+        assert!(wrap("", 10).is_empty());
+        assert_eq!(cut("abcdef", 4), "abc…");
+    }
 
     #[test]
     fn a_long_line_counts_as_the_rows_it_wraps_to() {

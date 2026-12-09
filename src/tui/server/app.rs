@@ -15,6 +15,8 @@ pub enum Screen {
     Library,
     /// PLAN.md "Export bins browser" (read-only).
     Bins,
+    /// PLAN.md "Settings module" (admin only).
+    Settings,
 }
 
 /// What the dashboard counts (read from the database).
@@ -124,6 +126,8 @@ pub enum Action {
     BinsLoad,
     /// Export bins `r`: read again, say so and log it.
     BinsRefresh,
+    /// Settings: read `path.conf` again.
+    SetLoad,
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -161,6 +165,8 @@ pub struct App {
     pub lib: super::library::Library,
     /// The Export bins browser.
     pub bins: super::bins::Bins,
+    /// The Settings screen.
+    pub settings: super::settings::Settings,
 }
 
 impl App {
@@ -179,6 +185,7 @@ impl App {
             log: super::logging::Logbook::default(),
             lib: super::library::Library::default(),
             bins: super::bins::Bins::default(),
+            settings: super::settings::Settings::default(),
         }
     }
 

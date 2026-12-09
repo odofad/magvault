@@ -8,14 +8,13 @@ impl App {
         if let Some(p) = self.popup.take() {
             return self.popup_key(p, k);
         }
-        if self.screen == Screen::Logging {
-            return self.logging_key(k);
-        }
-        if self.screen == Screen::Library {
-            return self.library_key(k);
-        }
-        if self.screen == Screen::Bins {
-            return self.bins_key(k);
+        // These screens take every key themselves (F1 and d too).
+        match self.screen {
+            Screen::Logging => return self.logging_key(k),
+            Screen::Library => return self.library_key(k),
+            Screen::Bins => return self.bins_key(k),
+            Screen::Settings => return self.settings_key(k),
+            Screen::Dashboard | Screen::Projects | Screen::Encoder => {}
         }
         if k.code == KeyCode::F(1) {
             self.popup = Some(Popup::Help);
@@ -51,6 +50,7 @@ impl App {
                 }
                 KeyCode::Char('l') => Some(self.open_library()),
                 KeyCode::Char('e') => Some(self.open_bins()),
+                KeyCode::Char('s') => self.open_settings(),
                 KeyCode::Char('g') => {
                     self.screen = Screen::Logging;
                     self.log = super::logging::Logbook::default();
@@ -61,7 +61,7 @@ impl App {
             },
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
-            Screen::Logging | Screen::Library | Screen::Bins => None,
+            Screen::Logging | Screen::Library | Screen::Bins | Screen::Settings => None,
         }
     }
 

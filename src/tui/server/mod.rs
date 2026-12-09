@@ -12,10 +12,11 @@
 //! write, "logging complete" and revert are requests to serve. So does the Library (PLAN.md
 //! "Library module"): an export, its card and its cold-pull requests. The Export bins
 //! browser (PLAN.md "Export bins browser") only reads; it opens an export in the Library.
+//! Settings (PLAN.md "Settings module", admin only) sends new `path.conf` roots to serve.
 //!
 //! Files: `app` (the state), `keys` (one handler per screen and popup), `view` (one draw
 //! function per screen, and the popups), `data` (what the screens show), `run` (the terminal
-//! loop), `logging`, `library` and `bins` (those screens: their state, keys and drawing), `tests`
+//! loop), `logging`, `library`, `bins` and `settings` (those screens: their state, keys and drawing), `tests`
 //! (fixtures and the tests that span keys and screens).
 
 use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
@@ -42,6 +43,7 @@ mod keys;
 pub mod library;
 pub mod logging;
 mod run;
+pub mod settings;
 mod view;
 pub use app::{Action, App, Counts, Data, Form, FormMode, NewJob, Pending, Popup, Screen};
 pub use data::{gather, mag_clips};

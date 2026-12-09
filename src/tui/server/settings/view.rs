@@ -1,0 +1,188 @@
+//! Drawing the server's Settings screen (docs/mockups/settings.md): 1 path.conf roots on
+//! the left, 2 Selected setting on the right, and "Discard changes?" over them when asked.
+
+use super::{Discard, Row, Settings};
+use crate::config::roots::RootCheck;
+use crate::tui::widgets::{cut, dim, good, pane, popup_frame, sel, warn};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::Style;
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+
+pub fn draw(f: &mut Frame, area: Rect, s: &Settings) {
+    let wide = area.width >= 150;
+    let [left, right] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Length(if wide { 46 } else { 36 })]).areas(area);
+    roots_pane(f, left, s);
+    selected_pane(f, right, s);
+    if let Some(d) = s.asking {
+        let what = match d {
+            Discard::Leave => "leave Settings",
+            Discard::Reload => "read path.conf again",
+        };
+        let lines = vec![
+            Line::raw(""),
+            Line::raw(format!("  Discard changes and {what}?")),
+            Line::styled("  The edited roots are not saved.", dim()),
+            Line::raw(""),
+            Line::styled("  y discard · n / Esc keep editing", dim()),
+        ];
+        popup_frame(f, area, "Discard changes?", lines, 56);
+    }
+}
+
+/// `✓ exists`, `+ will be created`, `✖ <why>`.
+pub fn check_text(c: &RootCheck) -> (String, Style) {
+    match c {
+        RootCheck::Exists => ("✓ exists".into(), good()),
+        RootCheck::WillCreate => ("+ will be created".into(), Style::default()),
+        RootCheck::Error(e) => (format!("✖ {e}"), warn()),
+    }
+}
+
+fn roots_pane(f: &mut Frame, area: Rect, s: &Settings) {
+    let w = area.width.saturating_sub(2) as usize;
+    // The value column takes what the key and check columns leave.
+    let vw = w.saturating_sub(20 + 26).max(20);
+    let mut lines = vec![Line::raw(""), Line::styled(format!(" {:<18}value", "setting"), dim())];
+    for (i, r) in s.rows.iter().enumerate() {
+        lines.push(row_line(s, i, r, vw));
+    }
+    if let Some(e) = &s.error {
+        lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
+    }
+    lines.extend([
+        Line::raw(""),
+        Line::styled(" ✓ exists   + can be created   ✖ error", dim()),
+        Line::raw(""),
+        Line::raw(" magvault.conf (non-path settings)"),
+        Line::raw("   none defined"),
+        Line::styled("   Future settings appear here when a module needs them.", dim()),
+    ]);
+    let foot = [
+        Line::styled(" Ctrl+S writes the files · r reload from disk", dim()),
+        Line::styled(" Roots are read from path.conf.", dim()),
+        Line::raw(""),
+        Line::raw(""),
+    ];
+    let room = area.height.saturating_sub(2) as usize;
+    while lines.len() + foot.len() < room {
+        lines.push(Line::raw(""));
+    }
+    lines.extend(foot);
+    f.render_widget(Paragraph::new(lines).block(pane("1 path.conf roots", true)), area);
+}
+
+fn row_line(s: &Settings, i: usize, r: &Row, vw: usize) -> Line<'static> {
+    let value = match (&s.editing, i == s.sel) {
+        (Some(t), true) => t.with_cursor(vw.saturating_sub(1)),
+        _ => cut(&r.value, vw.saturating_sub(2)),
+    };
+    let mark = if r.changed() { "*" } else { " " };
+    let (check, style) = check_text(&r.check);
+    let head = format!(" {}{:<16}{mark}{:<vw$}", sel(i == s.sel), r.key, value);
+    Line::from(vec![Span::raw(head), Span::styled(cut(&check, 26), style)])
+}
+
+fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
+    let w = area.width.saturating_sub(2) as usize;
+    let mut lines = vec![Line::raw("")];
+    if let Some(r) = s.row() {
+        let field = |k: &str, v: &str| Line::raw(cut(&format!(" {k:<10}{v}"), w));
+        lines.push(field("file", "path.conf"));
+        lines.push(field("key", &r.key));
+        lines.push(field("on disk", &r.disk));
+        if r.changed() {
+            lines.push(field("edited", &r.value));
+        }
+        lines.push(Line::raw(""));
+        lines.push(Line::raw(" Validation"));
+        let (text, style) = check_text(&r.check);
+        for l in crate::tui::widgets::wrap(&text, w.saturating_sub(3)) {
+            lines.push(Line::styled(format!(" {l}"), style));
+        }
+        if crate::config::roots::is_file_root(&r.key) {
+            lines.push(Line::styled(" a file; the save creates its folder", dim()));
+        }
+    }
+    lines.push(Line::raw(""));
+    if s.blocked().is_some() {
+        lines.push(Line::styled(" Save is blocked while any root", warn()));
+        lines.push(Line::styled(" has an error.", warn()));
+        lines.push(Line::raw(""));
+    }
+    let others: Vec<&Row> = s.rows.iter().enumerate().filter(|(i, _)| *i != s.sel).map(|(_, r)| r).collect();
+    let bad = others.iter().filter(|r| !r.check.ok()).count();
+    lines.push(Line::raw(" Other roots"));
+    lines.push(Line::raw(format!("   {} ✓ exist or can be created", others.len() - bad)));
+    if bad > 0 {
+        lines.push(Line::styled(format!("   {bad} ✖ with an error"), warn()));
+    }
+    lines.push(Line::raw(""));
+    lines.push(Line::raw(" Writes"));
+    lines.push(Line::raw("   path.conf (through serve)"));
+    lines.push(Line::raw("   magvault.conf (nothing yet)"));
+    lines.push(Line::styled(" Moves no data. Restart serve", dim()));
+    lines.push(Line::styled(" after a save.", dim()));
+    let room = area.height.saturating_sub(2) as usize;
+    while lines.len() + 1 < room {
+        lines.push(Line::raw(""));
+    }
+    lines.push(Line::styled(cut(" Enter edit · Esc dashboard (asks if unsaved)", w), dim()));
+    f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fixtures::settings_app;
+    use super::*;
+    use crate::tui::server::tests::{key, press, screen};
+    use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn the_screen_matches_the_mockup_at_both_sizes() {
+        let mut a = settings_app();
+        a.settings.sel = 4;
+        a.settings.rows[4].value = "/var/log/magvault".into();
+        a.settings.rows[4].check = RootCheck::Error("not writable by this account".into());
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            for want in [
+                "Settings (admin)  ·  unsaved changes",
+                "1 path.conf roots",
+                "2 Selected setting",
+                "▶ logs",
+                "/var/log/magvault",
+                "✖ not writable by this",
+                "custom_encode",
+                "+ will be created",
+                "✓ exists",
+                "telemetry_disk",
+                "magvault.conf (non-path settings)",
+                "none defined",
+                "Ctrl+S writes the files · r reload from disk",
+                "on disk   /srv/magvault/logs",
+                "edited    /var/log/magvault",
+                "Save is blocked while any root",
+                "9 ✓ exist or can be created",
+                "magvault.conf (nothing yet)",
+                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+            ] {
+                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+            }
+        }
+        press(&mut a, &[key(KeyCode::Esc)]);
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("Discard changes and leave Settings?"), "{s}");
+    }
+
+    #[test]
+    fn a_clean_screen_has_no_unsaved_mark_and_the_value_being_typed_has_a_cursor() {
+        let mut a = settings_app();
+        let s = screen(&a, 120, 36);
+        assert!(!s.contains("unsaved changes") && !s.contains("Save is blocked"), "{s}");
+        press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(screen(&a, 120, 36).contains("/srv/magvault/mags▏"));
+    }
+}
