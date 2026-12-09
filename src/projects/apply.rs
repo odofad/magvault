@@ -85,6 +85,8 @@ fn not_admin(a: RequestAction) -> &'static str {
         NOT_ADMIN_SETTINGS
     } else if a.is_keys() {
         NOT_ADMIN_KEYS
+    } else if a.is_zmag() {
+        crate::zmag::apply::NOT_ADMIN
     } else {
         crate::encoder::NOT_ADMIN
     }
@@ -252,6 +254,8 @@ fn module_apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Opti
         crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
     } else if a.is_keys() {
         key_apply(cfg, r).map(|m| (m, String::new(), Vec::new()))
+    } else if a.is_zmag() {
+        crate::zmag::apply::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()))
     } else if a.is_settings() {
         crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
             let msg = format!("path.conf saved ({}); restart serve to use the new roots", said.join("; "));

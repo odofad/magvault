@@ -44,6 +44,8 @@ crate::text_enum! {
         SettingsSave = "settings-save",
         KeyAdd = "key-add",
         KeyRevoke = "key-revoke",
+        ZmagCopy = "zmag-copy",
+        ZmagAuto = "zmag-auto",
     }
 }
 
@@ -76,9 +78,15 @@ impl RequestAction {
         matches!(self, RequestAction::KeyAdd | RequestAction::KeyRevoke)
     }
 
-    /// The admin's only (the account serve runs as): the Encoder, Settings and keys.
+    /// A Zmag manager action (PLAN.md "Zmag manager", the server's admin): a whole-mag
+    /// copy to a zmag, auto-backup on or off.
+    pub fn is_zmag(self) -> bool {
+        matches!(self, RequestAction::ZmagCopy | RequestAction::ZmagAuto)
+    }
+
+    /// The admin's only (the account serve runs as): the Encoder, Settings, keys, zmags.
     pub fn is_admin_only(self) -> bool {
-        self.is_encoder() || self.is_settings() || self.is_keys()
+        self.is_encoder() || self.is_settings() || self.is_keys() || self.is_zmag()
     }
 
     /// The module serve logs the request under.
@@ -87,6 +95,8 @@ impl RequestAction {
             "settings"
         } else if self.is_keys() {
             "keys"
+        } else if self.is_zmag() {
+            "zmag"
         } else if self.is_encoder() {
             "encoder"
         } else if self.is_logging() {
@@ -123,7 +133,8 @@ pub struct Request {
     pub project: String,
     /// `merge`: the real project the temp goes into.
     pub target: String,
-    /// `create`, `rename`, `approve` (optional there).
+    /// `create`, `rename`, `approve` (optional there); the client label of key actions; the
+    /// zmag of `zmag-copy`; `on` / `off` for `zmag-auto`.
     pub name: String,
     /// `create`, `requirements`.
     pub requirements: Option<Requirements>,
@@ -262,6 +273,7 @@ fn check_fields(r: &Request) -> Result<()> {
     }
     check_card_field("project name", &r.name)?;
     check_card_field("project notes", &r.notes)?;
+    use super::checks::*;
     if r.action.is_logging() {
         check_logging(r)?;
     }
@@ -274,16 +286,8 @@ fn check_fields(r: &Request) -> Result<()> {
     if r.action.is_keys() {
         check_keys(r)?;
     }
-    Ok(())
-}
-
-/// A Key request names a client label; `key-add` carries a public key Magvault accepts.
-fn check_keys(r: &Request) -> Result<()> {
-    if !crate::gate::valid_client(&r.name) {
-        crate::bail!("{:?} is not a client label", r.name);
-    }
-    if r.action == RequestAction::KeyAdd {
-        crate::keys::parse_public(&r.public_key)?;
+    if r.action.is_zmag() {
+        check_zmag(r)?;
     }
     Ok(())
 }
@@ -336,52 +340,6 @@ fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
         camera_operators: all("camera_operator"),
         directors: all("director_producer"),
     })
-}
-
-/// A Library request names its export; `export-create` its project and a name the bins can
-/// take, `export-add` its clip.
-fn check_library(r: &Request) -> Result<()> {
-    if !crate::util::uuid_ok(&r.export) {
-        crate::bail!("export is not an export UUID");
-    }
-    match r.action {
-        RequestAction::ExportCreate => {
-            crate::library::check_name(&r.name).map_err(Error::new)?;
-            if !crate::util::uuid_ok(&r.project) {
-                crate::bail!("an export-create request names its project");
-            }
-        }
-        RequestAction::ExportAdd if !crate::util::uuid_ok(&r.clip) => crate::bail!("clip is not a clip UUID"),
-        _ => {}
-    }
-    Ok(())
-}
-
-/// A Settings request changes known roots, each to a one-line path.
-fn check_settings(r: &Request) -> Result<()> {
-    if r.settings.is_empty() {
-        crate::bail!("a settings-save request changes at least one root");
-    }
-    for (k, v) in &r.settings {
-        if !crate::config::roots::ROOTS.contains(&k.as_str()) {
-            crate::bail!("{k:?} is not a path.conf root");
-        }
-        check_card_field(k, v)?;
-    }
-    Ok(())
-}
-
-/// A Logging request names its clip (`log-clip`, with fields serve can store) or its mag.
-fn check_logging(r: &Request) -> Result<()> {
-    if r.action == RequestAction::LogClip {
-        if !crate::util::uuid_ok(&r.clip) {
-            crate::bail!("clip is not a clip UUID");
-        }
-        r.log.check().map_err(Error::new)?;
-    } else if !crate::util::uuid_ok(&r.mag) {
-        crate::bail!("mag is not a mag UUID");
-    }
-    Ok(())
 }
 
 /// What `serve` answered.
@@ -695,7 +653,9 @@ mod tests {
                 "export-start",
                 "settings-save",
                 "key-add",
-                "key-revoke"
+                "key-revoke",
+                "zmag-copy",
+                "zmag-auto"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();

@@ -32,7 +32,7 @@ pub fn rsync_to(
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
     crate::log::dbg("rsync", &format!("start {label} {} file(s) → {}", rels.len(), esc(&dst_arg)));
-    let mut child = Cmd::new("rsync")
+    let mut child = Cmd::new(rsync_program())
         .arg("-t")
         .arg("--no-links")
         .arg("--no-devices")
@@ -109,6 +109,20 @@ pub fn rsync_to(
         );
     }
     Ok(())
+}
+
+/// The rsync a copy runs. Unit tests on a machine without rsync use the test double
+/// `tests/fake-bin/rsync` (as tests/e2e.sh does).
+fn rsync_program() -> std::path::PathBuf {
+    #[cfg(test)]
+    {
+        let on_path =
+            std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("rsync").is_file()));
+        if !on_path {
+            return std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-bin/rsync"));
+        }
+    }
+    "rsync".into()
 }
 
 /// What rsync wrote, handed from its reader threads to the thread that has the Ui.

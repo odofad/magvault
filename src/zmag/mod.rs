@@ -8,6 +8,8 @@
 //! root (create, scrub, replace, SMART, snapshot hold / release / destroy) goes through the
 //! root helper with the sudo password every time (`helper`).
 
+pub mod apply;
+pub mod copy;
 pub mod drives;
 pub mod smart;
 pub mod store;
@@ -31,6 +33,58 @@ impl Role {
             Role::Backup => Role::Primary,
         }
     }
+}
+
+/// Auto-backup (PLAN.md: "Auto-backup fills the chosen role"): `zmag_auto_backup` in
+/// magvault.conf, `on` or `off` (default). serve reads it again on every pass, so the `a`
+/// key takes effect without a restart.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Auto {
+    #[default]
+    Off,
+    On,
+}
+
+pub const AUTO_KEY: &str = "zmag_auto_backup";
+
+impl Auto {
+    /// `on` / `off` (and `yes` / `no`, as other magvault.conf switches are written).
+    pub fn parse_word(w: &str) -> Option<Auto> {
+        match w.trim() {
+            "on" | "yes" => Some(Auto::On),
+            "off" | "no" => Some(Auto::Off),
+            _ => None,
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Auto::On => "on",
+            Auto::Off => "off",
+        }
+    }
+}
+
+/// Auto-backup as magvault.conf in `config_dir` has it now (off when unset or unreadable).
+pub fn auto_backup(config_dir: &std::path::Path) -> Auto {
+    let text = std::fs::read_to_string(config_dir.join("magvault.conf")).unwrap_or_default();
+    crate::textfile::parse_config(&text)
+        .into_iter()
+        .filter(|(k, _)| k == AUTO_KEY)
+        .filter_map(|(_, v)| Auto::parse_word(&v))
+        .next_back()
+        .unwrap_or_default()
+}
+
+/// Turn auto-backup on or off in magvault.conf (serve, on a `zmag-auto` request).
+///
+/// # Errors
+/// magvault.conf cannot be written.
+pub fn set_auto_backup(config_dir: &std::path::Path, a: Auto) -> crate::error::Result<()> {
+    let path = config_dir.join("magvault.conf");
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let changed = crate::textfile::set_keys(&text, &[(AUTO_KEY.to_string(), a.word().to_string())]);
+    crate::textfile::atomic_write(&path, changed.as_bytes())
 }
 
 /// The file on each zmag that says what it is (PLAN.md "On-zmag manifest"): id, role,
@@ -71,5 +125,20 @@ mod tests {
         );
         assert_eq!(Role::Primary.other(), Role::Backup);
         assert_eq!(next_name(["zmag-01"]), "zmag-02");
+    }
+
+    #[test]
+    fn auto_backup_is_read_from_and_written_to_magvault_conf() {
+        let dir = crate::testkit::scratch("zmag-auto");
+        assert_eq!(auto_backup(&dir), Auto::Off, "no file: off");
+        std::fs::write(dir.join("magvault.conf"), "format: magvault-settings/1\ndebug: no\n").unwrap();
+        set_auto_backup(&dir, Auto::On).unwrap();
+        assert_eq!(auto_backup(&dir), Auto::On);
+        let text = std::fs::read_to_string(dir.join("magvault.conf")).unwrap();
+        assert!(text.contains("debug: no\n") && text.ends_with("zmag_auto_backup: on\n"), "{text}");
+        set_auto_backup(&dir, Auto::Off).unwrap();
+        assert_eq!(auto_backup(&dir), Auto::Off);
+        assert_eq!((Auto::parse_word("yes"), Auto::parse_word("maybe")), (Some(Auto::On), None));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

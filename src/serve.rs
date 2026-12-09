@@ -204,28 +204,9 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     }
     let beat = Heartbeat::start(&[&results, &crate::projects::results_dir(cfg)]);
     // The encoder worker (its own thread and database connection); not for `--once`.
-    let worker = if once {
-        None
-    } else {
-        let s = crate::encoder::settings(cfg)?;
-        match crate::encoder::backend(cfg) {
-            // The same wording as `encoder status` and the TUI, with the reason the GPU is
-            // not used on this line (D6).
-            Ok(b) => log.info(
-                "encoder",
-                &format!(
-                    "encoder: {}{}",
-                    crate::encoder::backend_line(&b),
-                    if s.gpu { "" } else { " (encoder: cpu in magvault.conf)" }
-                ),
-            ),
-            Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.msg())),
-        }
-        if crate::encoder::ffmpeg_path().is_none() {
-            crate::say!("WARNING: {}", crate::encoder::FFMPEG_MISSING);
-        }
-        Some(crate::encoder::start(cfg))
-    };
+    let worker = if once { None } else { Some(start_encoder(cfg, &log)?) };
+    // The zmag worker (pools, auto-backup, whole-mag copies); not for `--once`.
+    let zmags = (!once).then(|| crate::zmag::copy::start(cfg));
     let mut rates = BTreeMap::new();
     if !once {
         eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
@@ -276,10 +257,36 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     if let Some(w) = worker {
         w.stop();
     }
+    if let Some(w) = zmags {
+        w.stop();
+    }
     if !once {
         log.info("system", "serve stopped");
     }
     Ok(())
+}
+
+/// The encoder worker (its own thread and database connection), after saying which backend
+/// it uses and what is missing.
+fn start_encoder(cfg: &Config, log: &Log) -> Result<crate::encoder::Worker> {
+    let s = crate::encoder::settings(cfg)?;
+    match crate::encoder::backend(cfg) {
+        // The same wording as `encoder status` and the TUI, with the reason the GPU is
+        // not used on this line (D6).
+        Ok(b) => log.info(
+            "encoder",
+            &format!(
+                "encoder: {}{}",
+                crate::encoder::backend_line(&b),
+                if s.gpu { "" } else { " (encoder: cpu in magvault.conf)" }
+            ),
+        ),
+        Err(e) => log.warn("encoder", &format!("encoder: {}; jobs fail until the profiles are fixed", e.msg())),
+    }
+    if crate::encoder::ffmpeg_path().is_none() {
+        crate::say!("WARNING: {}", crate::encoder::FFMPEG_MISSING);
+    }
+    Ok(crate::encoder::start(cfg))
 }
 
 /// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md

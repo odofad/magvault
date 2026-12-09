@@ -59,3 +59,4 @@ srv: WARN   project   project Field: Camera footage does not meet project requir
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250522_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   zmag      zmags not read: zpool not found (the Zmag manager needs zfsutils-linux)

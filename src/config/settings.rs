@@ -18,6 +18,7 @@ pub const SERVER_SETTINGS_KEYS: &[&str] = &[
     "ffprobe",
     "ffmpeg",
     "producer_keys",
+    "zmag_auto_backup",
 ];
 /// Every key the client's `magvault.conf` may hold.
 pub const CLIENT_SETTINGS_KEYS: &[&str] =
@@ -61,6 +62,9 @@ pub struct Settings {
     /// Client keys that are producer keys. Job cards read the file again each time (no
     /// restart), so this field is what was set when the config was loaded.
     pub producer_keys: Option<String>,
+    /// Zmag auto-backup, `on` or `off` (default). serve reads the file again on each pass
+    /// (`zmag::auto_backup`), so this field is what was set when the config was loaded.
+    pub zmag_auto_backup: Option<String>,
 }
 
 impl Settings {
@@ -79,6 +83,7 @@ impl Settings {
                 "ffprobe" => &mut s.ffprobe,
                 "ffmpeg" => &mut s.ffmpeg,
                 "producer_keys" => &mut s.producer_keys,
+                "zmag_auto_backup" => &mut s.zmag_auto_backup,
                 _ => continue,
             };
             *field = value;
@@ -188,6 +193,7 @@ mod tests {
             &s.ffprobe,
             &s.ffmpeg,
             &s.producer_keys,
+            &s.zmag_auto_backup,
         ];
         assert_eq!(fields.len(), SERVER_SETTINGS_KEYS.len() - 1, "every key but format");
         assert!(fields.iter().all(|f| f.as_deref().is_some_and(|v| v.starts_with("v-"))));

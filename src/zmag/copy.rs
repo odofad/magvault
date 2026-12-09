@@ -1,0 +1,365 @@
+//! serve's zmag worker (its own thread and database connection, like the encoder's): every
+//! few seconds it reads the pools, records each mounted zmag (and writes its manifest),
+//! queues what auto-backup asks for, and runs the next copy.
+//!
+//! A copy is the whole mag directory with rsync (PLAN.md "Copy method") into
+//! `<zmag>/mags/<folder>/`, then every file is checked against the SHA-256 stored at ingest.
+//! Only then is the placement complete; a failed copy or check marks it failed.
+
+use super::store::{self, CopyJob, CopyJobStatus, PlacementStatus};
+use super::zfs::Pool;
+use super::{auto_backup, manifest_text, Auto, MANIFEST};
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::Result;
+use crate::log::Log;
+use crate::time;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Who auto-backup's copies are requested by.
+pub const AUTO_BY: &str = "auto-backup";
+
+pub struct Worker {
+    stop: Arc<AtomicBool>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Worker {
+    pub fn stop(mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            // The worker logs its own errors; a panic there has nothing to hand back.
+            let _ = h.join();
+        }
+    }
+}
+
+/// Start the worker thread.
+pub fn start(cfg: &Config) -> Worker {
+    let stop = Arc::new(AtomicBool::new(false));
+    let (cfg, s2) = (cfg.clone(), stop.clone());
+    let handle = std::thread::spawn(move || worker(&cfg, &s2));
+    Worker { stop, handle: Some(handle) }
+}
+
+fn worker(cfg: &Config, stop: &AtomicBool) {
+    let log = Log::new(&cfg.paths.logs);
+    let db = match Db::open(&cfg.paths.db_file()) {
+        Ok(d) => d,
+        Err(e) => {
+            log.error("zmag", &format!("zmag worker not started: {}", e.msg()), &[]);
+            return;
+        }
+    };
+    match store::requeue_interrupted(&db) {
+        Ok(0) => {}
+        Ok(n) => log.info("zmag", &format!("{n} copy(ies) that were running when serve stopped are queued again")),
+        Err(e) => log.error("zmag", &format!("cannot queue the interrupted copies again: {}", e.msg()), &[]),
+    }
+    let mut said_no_zfs = false;
+    while !stop.load(Ordering::SeqCst) {
+        match super::zfs::pools() {
+            Ok(p) => {
+                said_no_zfs = false;
+                tick(cfg, &db, &log, &p.zmags);
+            }
+            // No ZFS tools (or no module): nothing to do; said once.
+            Err(e) if !said_no_zfs => {
+                log.warn("zmag", &format!("zmags not read: {} (the Zmag manager needs zfsutils-linux)", e.msg()));
+                said_no_zfs = true;
+            }
+            Err(_) => {}
+        }
+        let end = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < end && !stop.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+/// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy.
+pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
+    let now = time::iso_utc(time::now_secs());
+    for p in pools {
+        record(db, log, p, &now);
+    }
+    if auto_backup(&cfg.dir) == Auto::On {
+        if let Err(e) = auto_queue(db, log, pools, &now) {
+            log.error("zmag", &format!("auto-backup: {}", e.msg()), &[]);
+        }
+    }
+    let next = store::jobs(db, 0).ok().and_then(|jobs| {
+        jobs.into_iter().find(|j| j.status == CopyJobStatus::Queued && mounted(pools, &j.zmag_id).is_some())
+    });
+    if let Some(job) = next {
+        if let Some(pool) = mounted(pools, &job.zmag_id) {
+            run(cfg, db, log, &job, pool);
+        }
+    }
+}
+
+/// The pool of this zmag when it is mounted.
+fn mounted<'a>(pools: &'a [Pool], zmag: &str) -> Option<&'a Pool> {
+    pools.iter().find(|p| p.name == zmag && p.mountpoint.is_some())
+}
+
+/// A mounted zmag with a role is recorded; a new one gets its `mags/` folder and manifest.
+fn record(db: &Db, log: &Log, p: &Pool, now: &str) {
+    let (Some(role), Some(mount)) = (p.role, &p.mountpoint) else { return };
+    match store::seen(db, &p.name, role, &p.guid, p.size, now) {
+        Ok(true) => {
+            log.info("zmag", &format!("{} ({role}) seen for the first time, mounted at {}", p.name, mount.display()))
+        }
+        Ok(false) => {}
+        Err(e) => log.error("zmag", &format!("cannot record {}: {}", p.name, e.msg()), &[]),
+    }
+    if !mount.join(MANIFEST).exists() {
+        if let Err(e) = write_manifest(db, &p.name, mount) {
+            log.warn("zmag", &format!("{}: manifest not written: {}", p.name, e.msg()));
+        }
+    }
+}
+
+/// `<mount>/magvault-zmag.txt` from the database (id, role, created, the mags it holds).
+fn write_manifest(db: &Db, zmag: &str, mount: &Path) -> Result<()> {
+    let Some(z) = store::zmags(db)?.into_iter().find(|z| z.id == zmag) else { return Ok(()) };
+    std::fs::create_dir_all(mount.join(super::MAGS_DIR))?;
+    let text = manifest_text(&z.id, z.role, &z.created_at, &store::complete_on(db, zmag)?);
+    crate::textfile::atomic_write(&mount.join(MANIFEST), text.as_bytes())
+}
+
+/// Auto-backup: each mounted zmag gets the online mags that have no copy on a zmag of its
+/// role yet, none queued for that role, and no failed copy to it (that one is retried by
+/// hand, `c`). A mag larger than the space left waits.
+fn auto_queue(db: &Db, log: &Log, pools: &[Pool], now: &str) -> Result<()> {
+    let roles: Vec<(String, super::Role)> = store::zmags(db)?.into_iter().map(|z| (z.id, z.role)).collect();
+    let role_of = |z: &str| roles.iter().find(|(id, _)| id == z).map(|(_, r)| *r);
+    let placed = store::placements(db)?;
+    let mut open = store::jobs(db, 0)?;
+    for pool in pools.iter().filter(|p| p.mountpoint.is_some()) {
+        let Some(role) = role_of(&pool.name) else { continue };
+        let mut free = pool.size.saturating_sub(pool.alloc);
+        for m in crate::mag::store::sizes(db)?.into_iter().filter(|m| m.status == crate::mag::store::MagStatus::Online)
+        {
+            let has_role = placed.iter().any(|p| {
+                p.mag_id == m.id && p.status == PlacementStatus::Complete && role_of(&p.zmag_id) == Some(role)
+            });
+            let queued = open.iter().any(|j| j.mag_id == m.id && role_of(&j.zmag_id) == Some(role));
+            let failed_here = placed
+                .iter()
+                .any(|p| p.mag_id == m.id && p.zmag_id == pool.name && p.status == PlacementStatus::Failed);
+            if has_role || queued || failed_here || m.size > free {
+                continue;
+            }
+            store::queue(db, &crate::util::uuid_v4()?, &m.id, &pool.name, m.size as i64, AUTO_BY, now)?;
+            log.info("zmag", &format!("auto-backup: {} queued for {} ({role})", m.folder, pool.name));
+            free -= m.size;
+            open = store::jobs(db, 0)?;
+        }
+    }
+    Ok(())
+}
+
+/// Run one copy and record how it ended.
+fn run(cfg: &Config, db: &Db, log: &Log, job: &CopyJob, pool: &Pool) {
+    let now = || time::iso_utc(time::now_secs());
+    let started = store::set_status(db, &job.id, CopyJobStatus::Running, None, &now())
+        .and_then(|()| store::placement_copying(db, &crate::util::uuid_v4()?, &job.mag_id, &job.zmag_id));
+    if let Err(e) = started {
+        log.error("zmag", &format!("copy of {} to {} not started: {}", job.folder, job.zmag_id, e.msg()), &[]);
+        return;
+    }
+    log.info("zmag", &format!("copy of {} to {} started (rsync, whole mag)", job.folder, job.zmag_id));
+    let ended = copy_and_check(cfg, db, job, pool).and_then(|()| {
+        let n = store::placement_complete(db, &job.mag_id, &job.zmag_id, &now())?;
+        store::set_progress(db, &job.id, job.bytes_total.max(0) as u64)?;
+        store::set_status(db, &job.id, CopyJobStatus::Done, None, &now())?;
+        Ok(n)
+    });
+    match ended {
+        Ok(n) => {
+            log.info("zmag", &format!("{} copied to {} and verified (copy {n})", job.folder, job.zmag_id));
+            if let Some(m) = &pool.mountpoint {
+                if let Err(e) = write_manifest(db, &job.zmag_id, m) {
+                    log.warn("zmag", &format!("{}: manifest not updated: {}", job.zmag_id, e.msg()));
+                }
+            }
+        }
+        // serve is stopping: the copy is queued again and starts over next time.
+        Err(_) if crate::interrupt::requested() => {
+            if let Err(e) = store::requeue_interrupted(db) {
+                log.warn("zmag", &format!("the interrupted copy is queued again at the next start: {}", e.msg()));
+            }
+        }
+        Err(e) => {
+            let msg = e.into_msg().replace('\n', " ");
+            let marked = store::placement_failed(db, &job.mag_id, &job.zmag_id, &msg)
+                .and_then(|()| store::set_status(db, &job.id, CopyJobStatus::Failed, Some(&msg), &now()));
+            log.error("zmag", &format!("copy of {} to {} failed: {msg}", job.folder, job.zmag_id), &[]);
+            if let Err(e) = marked {
+                log.error("zmag", &format!("cannot record the failed copy: {}", e.msg()), &[]);
+            }
+        }
+    }
+}
+
+/// rsync the mag folder to the zmag, then check every file against its stored SHA-256.
+fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<()> {
+    let src = cfg.paths.mags.join(&job.folder);
+    let Some(mags) = pool.mags_dir() else { crate::bail!("{} is not mounted", job.zmag_id) };
+    if job.folder.is_empty() || !src.is_dir() {
+        crate::bail!("{} is not in the mags folder on the server", job.mag_id);
+    }
+    let dest = mags.join(&job.folder);
+    std::fs::create_dir_all(&dest)?;
+    let files = crate::probe::walk(&src)?;
+    let rels: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
+    let list = cfg.paths.incoming.join(format!(".zmag-copy-{}.list", job.id));
+    let ui = Progress::new(&cfg.paths.db_file(), &job.id);
+    let copied = crate::ingest::rsync_copy(&src, &rels, &dest, &list, &ui);
+    let _ = std::fs::remove_file(&list); // Only the file list; a leftover is rewritten next time.
+    copied?;
+    let stored = crate::mag::store::files_of(db, &job.mag_id)?;
+    let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
+    crate::ingest::verify_tree(&dest, &expected, "verifying", &ui)
+}
+
+/// rsync's progress, written to the copy's row every two seconds (through its own
+/// connection: the copy runs on the worker's thread, the Ui must be `Sync`).
+struct Progress {
+    db: PathBuf,
+    job: String,
+    last: Mutex<Option<Instant>>,
+}
+
+impl Progress {
+    fn new(db: &Path, job: &str) -> Progress {
+        Progress { db: db.to_path_buf(), job: job.into(), last: Mutex::new(None) }
+    }
+}
+
+impl Progress {
+    /// Progress only: a write that fails is said in the debug log, and the next one (or
+    /// the end of the copy) brings the row up to date.
+    fn record(&self, done: u64) {
+        if let Err(e) = Db::open(&self.db).and_then(|db| store::set_progress(&db, &self.job, done)) {
+            crate::log::dbg("zmag", &format!("copy progress not recorded: {}", e.msg()));
+        }
+    }
+}
+
+impl crate::ui::Ui for Progress {
+    fn say(&self, line: &str) {
+        crate::log::dbg("zmag", line);
+    }
+    fn progress_every(&self) -> Option<Duration> {
+        Some(Duration::from_secs(1))
+    }
+    fn progress(&self, label: &str, done: u64, _total: u64) {
+        let mut last = crate::util::lock(&self.last);
+        if label != "copying" || last.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) {
+            return;
+        }
+        *last = Some(Instant::now());
+        self.record(done);
+    }
+    fn progress_end(&self, label: &str, done: u64, _total: u64) {
+        if label == "copying" {
+            self.record(done);
+        }
+    }
+    fn pass_through(&self, _raw: &[u8]) -> bool {
+        false
+    }
+    fn confirm(&self, _question: &str) -> Result<bool> {
+        crate::bail!("serve cannot ask")
+    }
+    fn choose(&self, _question: &str, _options: &[&str]) -> Result<Option<usize>> {
+        crate::bail!("serve cannot ask")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Role;
+    use super::*;
+    use crate::ingest::Kind;
+    use crate::testkit;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000c2";
+    const N: &str = "cce28b9f-0000-4000-8000-0000000000c3";
+
+    fn pool(s: &testkit::Server, name: &str, role: Role) -> Pool {
+        let mount = s.root.join("zmags").join(name);
+        std::fs::create_dir_all(&mount).unwrap();
+        Pool {
+            name: name.into(),
+            guid: format!("g-{name}"),
+            size: 1 << 30,
+            alloc: 0,
+            health: "ONLINE".into(),
+            role: Some(role),
+            mountpoint: Some(mount),
+        }
+    }
+
+    #[test]
+    fn a_queued_copy_runs_is_verified_and_the_manifest_lists_the_mag() {
+        let s = testkit::server("zmag-copy");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
+        let log = Log::new(&s.cfg.paths.logs);
+        let z1 = pool(&s, "zmag-01", Role::Primary);
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        let mount = z1.mountpoint.clone().unwrap();
+        let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
+        assert!(manifest.contains("id: zmag-01\nrole: primary\n") && !manifest.contains("mag: "), "{manifest}");
+        super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", "t1").unwrap();
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        let copied = mount.join("mags").join(testkit::folder(M));
+        assert_eq!(std::fs::read(copied.join("A/C1.MP4")).unwrap(), b"one");
+        assert!(copied.join(crate::magcard::FILE_NAME).is_file(), "the whole folder, magcard included");
+        let p = &store::placements(&s.db).unwrap()[0];
+        assert_eq!((p.status, p.copy_number), (PlacementStatus::Complete, Some(1)));
+        let j = &store::jobs(&s.db, 5).unwrap()[0];
+        assert_eq!((j.status, j.bytes_done), (CopyJobStatus::Done, 7));
+        let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
+        assert!(manifest.ends_with(&format!("mag: {M}\n")), "{manifest}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_copy_that_does_not_match_its_hashes_fails_and_auto_backup_fills_each_role_once() {
+        let s = testkit::server("zmag-auto-copy");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        testkit::mag_on_disk(&s, N, P, &[("A/C2.MP4", b"two")]);
+        // A file changed on the server after ingest: the copy does not match the stored hash.
+        std::fs::write(dir.join("A/C1.MP4"), b"0ne").unwrap();
+        let log = Log::new(&s.cfg.paths.logs);
+        let (z1, z2) = (pool(&s, "zmag-01", Role::Primary), pool(&s, "zmag-02", Role::Backup));
+        let pools = [z1.clone(), z2.clone()];
+        super::super::set_auto_backup(&s.cfg.dir, Auto::On).unwrap();
+        // Each pass records the zmags, queues what each role needs, and runs one copy.
+        for _ in 0..6 {
+            tick(&s.cfg, &s.db, &log, &pools);
+        }
+        let placed = store::placements(&s.db).unwrap();
+        let state = |m: &str, z: &str| placed.iter().find(|p| p.mag_id == m && p.zmag_id == z).map(|p| p.status);
+        assert_eq!(state(N, "zmag-01"), Some(PlacementStatus::Complete));
+        assert_eq!(state(N, "zmag-02"), Some(PlacementStatus::Complete));
+        assert_eq!(state(M, "zmag-01"), Some(PlacementStatus::Failed));
+        assert_eq!(state(M, "zmag-02"), Some(PlacementStatus::Failed));
+        let failed = placed.iter().find(|p| p.mag_id == M).unwrap();
+        assert!(failed.error.contains("SHA-256 mismatch"), "{}", failed.error);
+        // A failed copy is not queued again by auto-backup; c (queue_copy) can retry it.
+        tick(&s.cfg, &s.db, &log, &pools);
+        assert!(store::jobs(&s.db, 0).unwrap().is_empty());
+        assert_eq!(store::jobs(&s.db, 10).unwrap().iter().filter(|j| j.requested_by == AUTO_BY).count(), 4);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}
