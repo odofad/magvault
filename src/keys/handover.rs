@@ -20,6 +20,12 @@ impl PrivateKey {
     pub fn text(&self) -> String {
         String::from_utf8_lossy(&self.0).into_owned()
     }
+
+    /// A key with this text, for tests of what shows it.
+    #[cfg(test)]
+    pub fn for_tests(text: &str) -> PrivateKey {
+        PrivateKey(text.as_bytes().to_vec())
+    }
 }
 
 impl Drop for PrivateKey {
@@ -94,11 +100,12 @@ fn generate_in(base: &Path, label: &str) -> Result<Generated> {
 }
 
 /// Write the private key to `path`, a new file (never over another), readable by its owner
-/// only, synced to the disk (a USB drive is pulled out next).
+/// only, synced to the disk (a USB drive is pulled out next). Returns the permission bits
+/// the file really has: a filesystem without Unix permissions (FAT) does not keep 0600.
 ///
 /// # Errors
 /// The file exists, or cannot be written.
-pub fn write_private(key: &PrivateKey, path: &Path) -> Result<()> {
+pub fn write_private(key: &PrivateKey, path: &Path) -> Result<u32> {
     let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).map_err(|e| match e
         .kind()
     {
@@ -113,8 +120,19 @@ pub fn write_private(key: &PrivateKey, path: &Path) -> Result<()> {
         let _ = std::fs::remove_file(path);
         crate::bail!("cannot write {}: {e}", path.display());
     }
-    Ok(())
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(path).map(|m| m.permissions().mode() & 0o777).unwrap_or(0o777);
+    Ok(mode)
 }
+
+/// Only the owner may read or write a file with these permission bits.
+pub fn kept_private(mode: u32) -> bool {
+    mode & 0o077 == 0
+}
+
+/// Said after the key is written where it cannot be kept private.
+pub const NOT_PRIVATE: &str =
+    "this drive cannot keep the key private (FAT): move it to the client and delete it from the stick";
 
 /// A mounted USB or removable drive the key can be written to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,9 +194,11 @@ mod tests {
         let dir = crate::testkit::scratch("keys-write");
         let g = generate("dit-cart-a").unwrap();
         let p = dir.join(KEY_FILE);
-        write_private(&g.private, &p).unwrap();
+        let mode = write_private(&g.private, &p).unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), g.private.text());
         assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(mode == 0o600 && kept_private(mode), "the real bits are reported");
+        assert!(!kept_private(0o755) && !kept_private(0o640) && kept_private(0o400), "FAT shows 0755");
         assert!(write_private(&g.private, &p).unwrap_err().msg().contains("exists already"), "never over a file");
         assert!(write_private(&g.private, &dir.join("no/such/dir/k")).is_err());
         let _ = std::fs::remove_dir_all(dir);

@@ -54,10 +54,29 @@ pub enum Flow {
     ToFile(TextInput),
     /// `u`: the mounted USB drives and the file name.
     ToUsb { drives: Vec<Drive>, sel: usize, name: TextInput, field: Field },
-    /// Written: where to.
-    Done(String),
+    /// Written: where to, and whether the file could be kept private.
+    Done(String, Privacy),
     /// `x`: revoke the selected key?
     Revoke,
+}
+
+/// Whether a written key file is readable by its owner only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Privacy {
+    Kept,
+    /// The filesystem did not keep 0600 (FAT on a USB stick).
+    Open,
+}
+
+/// What is said and logged once the key is written: (fine, text). A file others can read
+/// gets the FAT note.
+pub fn written_note(label: &str, path: &std::path::Path, mode: u32) -> (Privacy, String) {
+    let line = format!("private key for {label} written to {}; not kept on the server", path.display());
+    if handover::kept_private(mode) {
+        (Privacy::Kept, line)
+    } else {
+        (Privacy::Open, format!("{line}; {}", handover::NOT_PRIVATE))
+    }
 }
 
 /// A generated key on its way to its client.
@@ -173,13 +192,14 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
 fn write(cfg: &Config, k: &mut KeyScreen, path: &std::path::Path) {
     let Some(h) = &k.hand else { return };
     match handover::write_private(&h.private, path) {
-        Ok(()) => {
-            let line = format!("private key for {} written to {}; not kept on the server", h.label, path.display());
+        Ok(mode) => {
+            let (privacy, line) = written_note(&h.label, path, mode);
+            let level = if privacy == Privacy::Kept { crate::log::Level::Info } else { crate::log::Level::Warn };
             // The screen owns the terminal: a log that cannot be written prints nothing.
-            let _ = crate::log::Log::new(&cfg.paths.logs).try_write(crate::log::Level::Info, "keys", &line, &[]);
+            let _ = crate::log::Log::new(&cfg.paths.logs).try_write(level, "keys", &line, &[]);
             k.hand = None;
-            k.note = Some((true, line));
-            k.flow = Flow::Done(path.display().to_string());
+            k.note = Some((privacy == Privacy::Kept, line));
+            k.flow = Flow::Done(path.display().to_string(), privacy);
         }
         Err(e) => k.note = Some((false, e.into_msg())),
     }
@@ -217,7 +237,7 @@ impl App {
             Flow::Add { .. } => self.add_key(k),
             Flow::Shown => self.shown_key(k),
             Flow::ToFile(_) | Flow::ToUsb { .. } => self.write_key(k),
-            Flow::Done(_) => {
+            Flow::Done(..) => {
                 if matches!(k.code, KeyCode::Enter | KeyCode::Esc) {
                     self.clientkeys.flow = Flow::List;
                     return Some(Action::Keys(KeyAct::Load));
@@ -484,7 +504,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), private);
         assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
         assert!(a.clientkeys.hand.is_none(), "not kept after it is written");
-        assert!(matches!(&a.clientkeys.flow, Flow::Done(p) if p.ends_with("magvault-client.key")));
+        assert!(matches!(&a.clientkeys.flow, Flow::Done(p, Privacy::Kept) if p.ends_with("magvault-client.key")));
         let text = std::fs::read_to_string(keys::path(&s.cfg.dir)).unwrap();
         assert!(!text.contains("PRIVATE"), "the server keeps the public key only");
         assert!(matches!(press(&mut a, &[key(KeyCode::Enter)]).as_slice(), [Action::Keys(KeyAct::Load)]));
@@ -500,6 +520,22 @@ mod tests {
             "still there to try again"
         );
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_key_file_others_can_read_gets_the_fat_note() {
+        let p = std::path::Path::new("/mnt/keystick/magvault-client.key");
+        let (privacy, line) = written_note("dit-cart-a", p, 0o600);
+        assert_eq!(privacy, Privacy::Kept);
+        assert_eq!(
+            line,
+            "private key for dit-cart-a written to /mnt/keystick/magvault-client.key; not kept on the server"
+        );
+        let (privacy, line) = written_note("dit-cart-a", p, 0o755);
+        assert_eq!(privacy, Privacy::Open);
+        assert!(line.ends_with(
+            "not kept on the server; this drive cannot keep the key private (FAT): move it to the client and delete it from the stick"
+        ));
     }
 
     #[test]

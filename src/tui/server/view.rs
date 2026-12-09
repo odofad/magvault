@@ -358,7 +358,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Bins => bins_help(),
         Popup::Help if app.screen == Screen::Settings => settings_help(),
         Popup::Help if app.screen == Screen::Logs => logs_help(),
-        Popup::Help if app.screen == Screen::Keys => keys_help(),
+        Popup::Help if app.screen == Screen::Keys => super::clientkeys::view::help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -488,28 +488,6 @@ fn keys_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     super::clientkeys::view::draw(f, body, &app.clientkeys);
     f.render_widget(Paragraph::new(Line::styled(super::clientkeys::view::keys_line(&app.clientkeys), dim())), keys);
     footer(f, foot, app, "");
-}
-
-fn keys_help() -> Panel {
-    let lines = [
-        "",
-        "  The client keys, by label (the client's name) and fingerprint. Admin only:",
-        "  nobody else can grant access, and there is no self-service enrollment.",
-        "",
-        "  g  generate a key pair here: the public key goes to serve, the private key is",
-        "     shown once; w writes it to a new file, u to a mounted USB drive",
-        "     (magvault-client.key). Esc on the shown key (leaving without writing)",
-        "     discards it and revokes its public key at once: a key nobody holds grants",
-        "     nothing. A private key is never kept on the server.",
-        "  p  paste a client's own public key (ssh-ed25519 …) with its label",
-        "  x  revoke the selected key (asks first) · n new key (g or p)",
-        "",
-        "  Keys live in client-keys.txt in the config folder; sshd reads them through",
-        "  `magvault authorized-keys` (see its --help). authorized_keys is not edited.",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Key module".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 86)
 }
 
 /// The Logs viewer with its header (follow on or off), keys line and footer.

@@ -61,6 +61,27 @@ Hardware for early testing:
 - [ ] Conflict test: change metadata, confirm old magcard is backed up to `.magvault/` and new card matches database
 - [ ] Re-verify a copied file against the stored hash
 
+## Key module hardware check (server, admin)
+
+Do not change `sshd_config` or `~magvaultclient/.ssh/authorized_keys` for this check.
+
+- [ ] `which ssh-keygen` prints a path (real OpenSSH)
+- [ ] `CFG=$(cat /etc/magvault/config-dir)`; back up `$CFG/client-keys.txt` if it exists
+- [ ] USB stick mounted for the magvault user with owner-only modes:
+      `sudo mkdir -p /mnt/keystick && sudo mount -o uid=magvault,gid=magvault,fmask=0077,dmask=0077 /dev/sdX1 /mnt/keystick`
+- [ ] `sudo -iu magvault tmux new -s keys "magvault --config $CFG ui"`, `k` opens the Key module
+- [ ] `g`, label `hwtest-usb`, Enter: fingerprint, the private key with every line whole
+      (70 characters; the list shrinks to a strip), then `✓ public key added to client-keys.txt`
+- [ ] `u`, the stick listed, Enter: `Private key written`; with `fmask=0077` no FAT note, the
+      file `-rw-------` (without it: the FAT note and a WARN `keys` line)
+- [ ] `ssh-keygen -y -f /mnt/keystick/magvault-client.key` matches the `hwtest-usb` line in
+      `$CFG/client-keys.txt`; `ssh-keygen -lf` on it shows the screen's fingerprint
+- [ ] nothing left in `/dev/shm` or `/tmp` named `magvault-key-*`; no `PRIVATE` in `client-keys.txt`
+- [ ] `sudo -u magvault magvault --config $CFG authorized-keys magvaultclient` prints the
+      `restrict,command="… gate … --client hwtest-usb"` line; for `root` it prints nothing
+- [ ] `g`, label `hwtest-esc`, wait for the add, Esc: gone from the list, the file and `authorized-keys`
+- [ ] clean up: `x` on `hwtest-usb`; delete the key file from the stick; unmount; `sudo rmdir /mnt/keystick`
+
 ## Later phases (not required for Phase 0)
 
 - [ ] Prepare formats a USB as ext4

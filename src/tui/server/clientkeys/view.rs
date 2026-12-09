@@ -9,10 +9,17 @@ use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
+/// The list pane's width while a generated private key is shown: a strip of labels, so
+/// the key's 70-character lines fit whole beside it.
+const STRIP: u16 = 24;
+
 pub fn draw(f: &mut Frame, area: Rect, k: &KeyScreen) {
     let wide = area.width >= 150;
-    let [left, right] =
-        Layout::horizontal([Constraint::Fill(1), Constraint::Length(if wide { 60 } else { 46 })]).areas(area);
+    let split = match k.flow {
+        Flow::Shown => [Constraint::Length(STRIP), Constraint::Fill(1)],
+        _ => [Constraint::Fill(1), Constraint::Length(if wide { 60 } else { 46 })],
+    };
+    let [left, right] = Layout::horizontal(split).areas(area);
     let list_focus = matches!(k.flow, Flow::List | Flow::Revoke);
     list_pane(f, left, k, if list_focus { Focus::On } else { Focus::Off });
     let (title, lines) = right_pane(k, right.width.saturating_sub(2) as usize);
@@ -33,21 +40,54 @@ pub fn keys_line(k: &KeyScreen) -> &'static str {
         }
         Flow::ToFile(_) => " Enter write · Esc back",
         Flow::ToUsb { .. } => " ↑↓ drive · Tab field · r look again · Enter write · Esc back",
-        Flow::Done(_) => " Enter done",
+        Flow::Done(..) => " Enter done",
         Flow::Revoke => " Enter revoke · Esc cancel",
     }
 }
 
+/// F1 on the Key module: (title, lines, width).
+pub fn help() -> (String, Vec<Line<'static>>, u16) {
+    let lines = [
+        "",
+        "  The client keys, by label (the client's name) and fingerprint. Admin only:",
+        "  nobody else can grant access, and there is no self-service enrollment.",
+        "",
+        "  g  generate a key pair here: the public key goes to serve, the private key is",
+        "     shown once (to check; hand it over with w or u, not by copying the screen);",
+        "     w writes it to a new file, u to a mounted USB drive",
+        "     (magvault-client.key). Esc on the shown key (leaving without writing)",
+        "     discards it and revokes its public key at once: a key nobody holds grants",
+        "     nothing. A private key is never kept on the server.",
+        "     A FAT stick cannot keep it private: move it to the client, delete it from the stick.",
+        "  p  paste a client's own public key (ssh-ed25519 …) with its label",
+        "  x  revoke the selected key (asks first) · n new key (g or p)",
+        "",
+        "  Keys live in client-keys.txt in the config folder; sshd reads them through",
+        "  `magvault authorized-keys` (see its --help). authorized_keys is not edited.",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Key module".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 86)
+}
+
 fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     let w = area.width.saturating_sub(2) as usize;
-    let mut lines = vec![Line::raw(""), Line::styled(format!("   {:<20}fingerprint", "label (client)"), dim())];
+    // A strip (a private key is shown beside it): labels only.
+    let strip = w < 40;
+    let head = if strip { "   label (client)".to_string() } else { format!("   {:<20}fingerprint", "label (client)") };
+    let mut lines = vec![Line::raw(""), Line::styled(head, dim())];
     for (i, key) in k.list.iter().enumerate() {
-        let fp = cut(&key.fingerprint(), w.saturating_sub(24));
-        lines.push(Line::raw(format!(" {}{:<20}{fp}", sel(i == k.sel), key.label)));
+        let row = if strip {
+            format!(" {}{}", sel(i == k.sel), key.label)
+        } else {
+            format!(" {}{:<20}{}", sel(i == k.sel), key.label, cut(&key.fingerprint(), w.saturating_sub(24)))
+        };
+        lines.push(Line::raw(cut(&row, w)));
     }
     lines.push(Line::raw(""));
     let n = k.list.len();
-    lines.push(Line::raw(format!(" {n} key{} in {}", if n == 1 { "" } else { "s" }, crate::keys::FILE)));
+    let keys = format!(" {n} key{}", if n == 1 { "" } else { "s" });
+    lines.push(Line::raw(if strip { keys } else { format!("{keys} in {}", crate::keys::FILE) }));
     if let Some(e) = &k.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
@@ -59,10 +99,14 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
                 .map(|t| Line::styled(format!(" {t}"), if *ok { good() } else { warn() })),
         );
     }
-    let foot = [
-        Line::styled(" Public keys and labels only. Server-generated private", dim()),
-        Line::styled(" keys are never kept after they have been shown.", dim()),
-    ];
+    let foot: Vec<Line<'static>> = if strip {
+        vec![Line::styled(" Public keys only.", dim())]
+    } else {
+        vec![
+            Line::styled(" Public keys and labels only. Server-generated private", dim()),
+            Line::styled(" keys are never kept after they have been shown.", dim()),
+        ]
+    };
     let room = area.height.saturating_sub(2) as usize;
     while lines.len() + foot.len() < room {
         lines.push(Line::raw(""));
@@ -123,8 +167,8 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
             to_usb(&mut l, &hand, (drives, *at), name, *field, w);
             "2 New key · write to USB"
         }
-        Flow::Done(path) => {
-            done(&mut l, k, path, w);
+        Flow::Done(path, privacy) => {
+            done(&mut l, k, path, *privacy, w);
             "2 New key · done"
         }
         Flow::Revoke => {
@@ -177,7 +221,7 @@ fn to_usb(
     l.push(Line::styled("  Enter  Write    Esc  Back", dim()));
 }
 
-fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, w: usize) {
+fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::Privacy, w: usize) {
     l.push(Line::styled(" Private key written", good()));
     if let Some(key) = k.selected() {
         who(l, &key.label, &key.fingerprint(), w);
@@ -185,6 +229,11 @@ fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, w: usize) {
     l.push(Line::raw(""));
     l.extend(wrap(path, w.saturating_sub(3)).into_iter().map(|t| Line::raw(format!("   {t}"))));
     l.push(Line::raw(""));
+    if privacy == super::Privacy::Open {
+        let warn_text = crate::keys::handover::NOT_PRIVATE;
+        l.extend(wrap(warn_text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+        l.push(Line::raw(""));
+    }
     l.push(Line::raw(" It is not kept on the server: only the public"));
     l.push(Line::raw(" key and the label stay."));
     l.push(Line::styled("  Enter  Done", dim()));
@@ -249,7 +298,7 @@ fn add(
 }
 
 fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: usize) {
-    l.push(Line::raw(" Step 2 of 2  ·  copy the private key now"));
+    l.push(Line::raw(" Step 2 of 2  ·  write the private key out now"));
     who(l, &hand.0, &hand.1, w);
     l.push(Line::raw(""));
     if k.list.iter().any(|x| x.label == hand.0) {
@@ -258,15 +307,16 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: 
         l.push(Line::styled(" public key sent to serve …", dim()));
     }
     l.push(Line::raw(""));
-    l.push(Line::raw(" Private key (shown once)"));
+    l.push(Line::raw(" Private key (shown once, to check it)"));
     if let Some(h) = &k.hand {
+        // Whole lines (70 characters): the pane is wide while the key is shown.
         for line in h.private.text().lines() {
-            l.push(Line::raw(format!("  {}", cut(line, w.saturating_sub(3)))));
+            l.push(Line::raw(format!(" {}", cut(line, w.saturating_sub(1)))));
         }
     }
     l.push(Line::raw(""));
-    l.push(Line::raw(" Hand it to the client: write it out now. It is not"));
-    l.push(Line::raw(" stored after that."));
+    let how = "Hand it to the client with w or u: a key copied off the screen can lose or break characters. It is not stored after that.";
+    l.extend(wrap(how, w.saturating_sub(2)).into_iter().map(|t| Line::raw(format!(" {t}"))));
     let esc = "Esc instead: the private key is discarded and its public key revoked: nobody holds it.";
     l.extend(wrap(esc, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
     l.push(Line::raw(""));
@@ -325,10 +375,10 @@ mod tests {
             has(
                 &t,
                 &[
-                    "Step 2 of 2  ·  copy the private key now",
+                    "Step 2 of 2  ·  write the private key out now",
                     "label (client)  wrangler-tablet",
                     "public key sent to serve",
-                    "Private key (shown once)",
+                    "Private key (shown once, to check it)",
                     "-----BEGIN OPENSSH PRIVATE KEY-----",
                     "w  Write to a chosen file",
                     "u  Write to a mounted USB drive",
@@ -389,6 +439,68 @@ mod tests {
             let t = screen(&a, size.0, size.1);
             has(&t, &["2 Revoke key", "Revoke this key?", "Enter revoke · Esc cancel"], size);
         }
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    /// A private key laid out as OpenSSH writes one: 70-character lines.
+    fn real_looking_key() -> String {
+        let body: String = (0..5)
+            .map(|i| format!("{}\n", std::iter::repeat_n(char::from(b'A' + i), 70).collect::<String>()))
+            .collect();
+        format!("-----BEGIN OPENSSH PRIVATE KEY-----\n{body}-----END OPENSSH PRIVATE KEY-----\n")
+    }
+
+    #[test]
+    fn a_shown_private_key_has_its_lines_whole_at_both_sizes() {
+        let (s, mut a) = screen_on("tui-keys-view-wide");
+        a.clientkeys.hand = Some(super::super::Hand {
+            label: "dit-cart-a".into(),
+            fingerprint: crate::keys::fixtures::ED_A_FP.into(),
+            private: crate::keys::handover::PrivateKey::for_tests(&real_looking_key()),
+        });
+        a.clientkeys.flow = super::super::Flow::Shown;
+        for size in [(120, 36), (150, 42)] {
+            let t = screen(&a, size.0, size.1);
+            for c in b'A'..b'F' {
+                let line: String = std::iter::repeat_n(char::from(c), 70).collect();
+                assert!(
+                    t.contains(&format!(" {line} ")) || t.contains(&format!(" {line}║")),
+                    "{}x{}: a whole line\n{t}",
+                    size.0,
+                    size.1
+                );
+            }
+            has(
+                &t,
+                &[
+                    "▶ dit-cart-a",
+                    "Public keys only.",
+                    "Private key (shown once, to check it)",
+                    "a key copied off the screen can lose or break",
+                ],
+                size,
+            );
+            assert!(!t.contains("copy the private key now"), "no longer says to copy it");
+        }
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_key_written_where_it_cannot_be_private_says_so() {
+        let (s, mut a) = screen_on("tui-keys-view-fat");
+        a.clientkeys.flow =
+            super::super::Flow::Done("/mnt/keystick/magvault-client.key".into(), super::super::Privacy::Open);
+        for size in [(120, 36), (150, 42)] {
+            let t = screen(&a, size.0, size.1);
+            has(
+                &t,
+                &["Private key written", "/mnt/keystick/magvault-client.key", "this drive cannot keep the key"],
+                size,
+            );
+        }
+        a.clientkeys.flow =
+            super::super::Flow::Done("/home/magvault/magvault-client.key".into(), super::super::Privacy::Kept);
+        assert!(!screen(&a, 120, 36).contains("cannot keep the key"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }
