@@ -4,7 +4,8 @@
 //! argument is checked here; the caller is not trusted.
 //!
 //!   zmag-create <name> <role> <disk> <disk> <disk> <disk>
-//!       raidz1 of the four raw disks with the fixed properties, mounted at
+//!       raidz1 of the four raw disks (by their /dev/disk/by-id paths) with the fixed
+//!       properties, mounted at
 //!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
@@ -70,7 +71,51 @@ fn check_raw(disk: &str) -> String {
     if code != Some(2) {
         die(&format!("{dev} has a filesystem or pool signature; only raw drives are used"));
     }
-    dev
+    by_id(disk).unwrap_or(dev)
+}
+
+/// The stable path of a whole disk, `/dev/disk/by-id/<name>`, so that a pool does not
+/// depend on `sdX` names, which can change between boots. `None` when the disk has none
+/// (a loop device).
+fn by_id(disk: &str) -> Option<String> {
+    let dir = Path::new("/dev/disk/by-id");
+    let names: Vec<String> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| {
+            std::fs::canonicalize(e.path()).is_ok_and(|t| t.file_name().is_some_and(|n| n.to_string_lossy() == disk))
+        })
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    pick_by_id(&names).map(|n| dir.join(n).to_string_lossy().into_owned())
+}
+
+/// Of a disk's by-id names: a `wwn-` one first (the drive's own world-wide name), then a
+/// bus one (`ata-`, `scsi-`, `nvme-`), then any other; never a partition's.
+fn pick_by_id(names: &[String]) -> Option<&String> {
+    let whole: Vec<&String> = names.iter().filter(|n| !n.contains("-part")).collect();
+    let first = |p: &[&str]| whole.iter().copied().filter(|n| p.iter().any(|x| n.starts_with(x))).min();
+    first(&["wwn-"]).or_else(|| first(&["ata-", "scsi-", "nvme-"])).or_else(|| whole.iter().copied().min())
+}
+
+/// `part` is `disk` or one of its partitions (`sdk`, `sdk1`, `nvme0n1p1`).
+fn same_disk(part: &str, disk: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    part.strip_prefix(disk).is_some_and(|r| r.is_empty() || digits(r) || r.strip_prefix('p').is_some_and(digits))
+}
+
+/// The old drive as the pool knows it: the path in `zpool status -P` that leads to this
+/// disk (a by-id path for a pool made by Magvault), else the name as given.
+fn pool_path(pool: &str, old: &str) -> String {
+    let (_, status) = capture("zpool", &["status", "-P", pool]);
+    status
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|p| p.starts_with("/dev/"))
+        .find(|p| {
+            std::fs::canonicalize(p).is_ok_and(|t| t.file_name().is_some_and(|n| same_disk(&n.to_string_lossy(), old)))
+        })
+        .map_or_else(|| old.to_string(), str::to_string)
 }
 
 /// A disk that belongs to a zmag (its ZFS partition is labelled with the pool's name).
@@ -150,7 +195,8 @@ fn replace(args: &[String]) {
         die(&format!("{old} is not a drive of {pool}"));
     }
     let dev = check_raw(new);
-    run("zpool", &["replace", pool, old, &dev]);
+    let old = if valid_disk_name(old) { pool_path(pool, old) } else { old.clone() };
+    run("zpool", &["replace", pool, &old, &dev]);
 }
 
 /// smartctl's exit status is a bit mask: bits 0 and 1 mean it could not read the drive;
@@ -222,6 +268,19 @@ mod tests {
             "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag \
              -O magvault:role=backup -m /mnt/zmags/zmag-04 zmag-04 raidz1 /dev/sdi /dev/sdj /dev/sdk /dev/sdl"
         );
+    }
+
+    #[test]
+    fn a_disk_is_named_by_its_wwn_then_its_bus_id_never_a_partition() {
+        let v = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let names = v(&["ata-ST2000NM0033_Z1X5EYHG", "wwn-0x5000c50086c4f6bf-part1", "wwn-0x5000c50086c4f6bf"]);
+        assert_eq!(pick_by_id(&names).unwrap(), "wwn-0x5000c50086c4f6bf");
+        let names = v(&["usb-Foo-0:0", "ata-ST2000NM0033_Z1X5EYHG-part9", "ata-ST2000NM0033_Z1X5EYHG"]);
+        assert_eq!(pick_by_id(&names).unwrap(), "ata-ST2000NM0033_Z1X5EYHG");
+        assert_eq!(pick_by_id(&v(&["usb-Foo-0:0"])).unwrap(), "usb-Foo-0:0");
+        assert!(pick_by_id(&v(&["wwn-0x1-part1"])).is_none());
+        assert!(same_disk("sdk1", "sdk") && same_disk("sdk", "sdk") && same_disk("nvme0n1p9", "nvme0n1"));
+        assert!(!same_disk("sdka1", "sdk") && !same_disk("sdl1", "sdk") && !same_disk("sdk1x", "sdk"));
     }
 
     #[test]
