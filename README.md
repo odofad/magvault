@@ -166,3 +166,11 @@ All modules have locked behaviour in PLAN.md and mockups in `docs/mockups/`. Sof
 - [docs/formats.md](docs/formats.md) — every file format Magvault writes.
 - [docs/tui-cli-parity.md](docs/tui-cli-parity.md) — every TUI action and its CLI command.
 - Phase notes and reports live under `docs/`.
+
+## License
+
+MIT
+
+Copyright (c) 2026 Painted Dog TV (Pty) Ltd
+
+See [LICENSE](LICENSE) for the full text.
