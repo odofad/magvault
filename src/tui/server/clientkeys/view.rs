@@ -191,7 +191,8 @@ fn to_file(l: &mut Vec<Line<'static>>, hand: &(String, String), path: &crate::tu
     l.push(Line::raw(""));
     l.extend(text_box(&path.with_cursor(w.saturating_sub(6)), "a full path", w, Focus::On));
     l.push(Line::styled("  Enter  Write    Esc  Back", dim()));
-    l.push(Line::styled("  A new file only, readable by its owner (0600).", dim()));
+    let new = "A new file only, readable by its owner (0600).";
+    l.extend(wrap(new, w.saturating_sub(3)).into_iter().map(|t| Line::styled(format!("  {t}"), dim())));
 }
 
 /// `(drives, the selected one)`.
@@ -234,8 +235,8 @@ fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::P
         l.extend(wrap(warn_text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
         l.push(Line::raw(""));
     }
-    l.push(Line::raw(" It is not kept on the server: only the public"));
-    l.push(Line::raw(" key and the label stay."));
+    let kept = "It is not kept on the server: only the public key and the label stay.";
+    l.extend(wrap(kept, w.saturating_sub(2)).into_iter().map(|t| Line::raw(format!(" {t}"))));
     l.push(Line::styled("  Enter  Done", dim()));
 }
 
@@ -500,7 +501,12 @@ mod tests {
         }
         a.clientkeys.flow =
             super::super::Flow::Done("/home/magvault/magvault-client.key".into(), super::super::Privacy::Kept);
-        assert!(!screen(&a, 120, 36).contains("cannot keep the key"));
+        let t = screen(&a, 120, 36);
+        assert!(!t.contains("cannot keep the key"));
+        // Wrapped to the pane (the hardware check saw "only the publ" cut at 120 columns).
+        has(&t, &["It is not kept on the server: only the", "public key and the label stay."], (120, 36));
+        a.clientkeys.flow = super::super::Flow::ToFile(crate::tui::input::TextInput::new("/home/magvault/k", 100));
+        has(&screen(&a, 120, 36), &["A new file only, readable by its owner", "(0600)."], (120, 36));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

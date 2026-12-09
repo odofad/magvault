@@ -68,11 +68,11 @@ Do not change `sshd_config` or `~magvaultclient/.ssh/authorized_keys` for this c
 - [ ] `which ssh-keygen` prints a path (real OpenSSH)
 - [ ] `CFG=$(cat /etc/magvault/config-dir)`; back up `$CFG/client-keys.txt` if it exists
 - [ ] USB stick mounted for the magvault user with owner-only modes:
-      `sudo mkdir -p /mnt/keystick && sudo mount -o uid=magvault,gid=magvault,fmask=0077,dmask=0077 /dev/sdX1 /mnt/keystick`
+      `sudo mkdir -p /mnt/keystick && sudo mount -o uid=magvault,gid=magvault,fmask=0177,dmask=0077 /dev/sdX1 /mnt/keystick`
 - [ ] `sudo -iu magvault tmux new -s keys "magvault --config $CFG ui"`, `k` opens the Key module
 - [ ] `g`, label `hwtest-usb`, Enter: fingerprint, the private key with every line whole
       (70 characters; the list shrinks to a strip), then `✓ public key added to client-keys.txt`
-- [ ] `u`, the stick listed, Enter: `Private key written`; with `fmask=0077` no FAT note, the
+- [ ] `u`, the stick listed, Enter: `Private key written`; with `fmask=0177` no FAT note, the
       file `-rw-------` (without it: the FAT note and a WARN `keys` line)
 - [ ] `ssh-keygen -y -f /mnt/keystick/magvault-client.key` matches the `hwtest-usb` line in
       `$CFG/client-keys.txt`; `ssh-keygen -lf` on it shows the screen's fingerprint
