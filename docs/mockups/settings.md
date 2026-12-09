@@ -1,6 +1,6 @@
 # Settings module mockup (ratatui)
 
-> **Mockup only.** Design reference for the Settings module. There is no code yet.
+> **Mockup.** Design reference for the Settings module. The server and client screens exist (first pass); where they differ is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values (including every path) are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Settings module"). Settings is admin-only on the server. The client shows only client-relevant settings. No other non-path settings are defined today; they are added when a module needs them.
@@ -212,3 +212,18 @@ A single list of `setting = value` rows with inline edit on the left, and the se
 | `Esc` | Return to the dashboard. If there are unsaved changes, prompt "Discard changes?" (same as the Profile Editor) |
 
 All sample values are placeholders.
+
+## Implementation notes (first pass)
+
+Server (admin only):
+- `s` on the server dashboard, listed for the admin only; another account (the producer) gets a notice that Settings are the admin's. serve refuses a `settings-save` from any account but its own, and logs it.
+- The ten roots are `path.conf`'s required roots. Checks: `✓ exists` (and writable by this account), `+ will be created` (the nearest existing folder is writable), `✖` what is wrong (no value, not a folder, a folder where a telemetry file goes, not writable, cannot be created). Telemetry roots are files: the save creates their folder.
+- A changed value is marked `*`; the header says `unsaved changes`.
+- Ctrl+S sends the changed roots to serve in one `settings-save` request; serve checks them again, writes only those lines of `path.conf` (comments and other keys kept), creates missing folders, logs it and answers. A save moves no data; serve is restarted to use the new roots (the answer says so).
+- Ctrl+S with an error says why in the status line, with nothing changed it says `nothing to save`. `r` and Esc ask "Discard changes?" (y / n) when something is unsaved.
+- No Tab: the right pane only shows. The title is `Settings (admin)`; the account and serve state are in the usual header. `magvault.conf` shows `none defined`.
+
+Client:
+- Rows: proxy cache, server host, server user. Host and user are "limited edit": a host name or address only (never starting with `-`, as it goes on ssh's command line; empty = no server, offline only) and a Unix user name. The SSH key and the transport are not changed here. With the local test transport the host and user are not shown.
+- The proxy cache shows as `path.conf` has it; when it names none, the default (`client-proxies/` beside staging).
+- A save writes the client's own `path.conf` directly (nothing goes to the server), only the changed lines, creates the proxy cache folder, and is logged in the client's log. It is used from the next start of magvault; the answer says so in the right pane.

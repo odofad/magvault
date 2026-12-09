@@ -99,6 +99,12 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 - `e` / `l` open the export in the Library for editing.
 - Not yet: the client view, CLI command (gap G9).
 
+**Phase 5 piece: Settings, first pass (server admin + client).**
+- Server, `s` (admin only): the ten `path.conf` roots, each checked as it is typed (exists, will be created, error). Ctrl+S sends the changed roots to serve (`settings-save`), which checks again, writes `path.conf`, creates what is missing and logs it; blocked while any root has an error. Restart serve to use new roots; a save moves no data.
+- Client, `s`: the proxy cache and the server host / user (a name only). Saved straight into the client's own `path.conf`, logged; used from the next start.
+- `r` reloads; Esc and `r` ask "Discard changes?" when something is unsaved. `magvault.conf` has no settings yet.
+- Not yet: CLI command (gap G10).
+
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
 - Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
@@ -108,7 +114,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server) is in, not yet on hardware.
+- Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server) and Settings (server + client) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.
 

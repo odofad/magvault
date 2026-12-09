@@ -127,6 +127,14 @@ refuses the new actions as unknown.
 (its folder in the bins) and `project:`; `export-add` carries `export:` and `clip:`;
 `export-start` carries `export:`.
 
+**Settings requests.** `settings-save` (admin only, from the server's Settings screen)
+carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the
+key is one of the ten roots, the value the rest of the line, spaces included). serve
+checks every value again, creates what is missing, rewrites only those lines of
+`path.conf` and answers `path.conf saved (<key>: <old> → <new>; …); restart serve to use
+the new roots`. The client's Settings write the client's own `path.conf` directly
+(`proxy_cache`, `server_host`, `server_user`), the same way: only the changed lines.
+
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for

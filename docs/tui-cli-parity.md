@@ -26,7 +26,8 @@ behaviour.
 | — | dashboard view: server reachable, committer up or down, this key's role, pending count | `magvault status` | same (G1 closed in wave 5) |
 | `d` | technical details on / off | — | n/a (display) |
 | `l` | open the Library | — | see Library screen (client) |
-| `g` `h` `s` | Logging, Server dashboard, Settings | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
+| `s` | open Settings | — | see Settings screen (client) |
+| `g` `h` | Logging, Server dashboard | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
 | F1, `q` | help, quit | `--help` | n/a |
 
 ### Ingest screen
@@ -75,6 +76,17 @@ No CLI commands were added: the gate verbs are what the screen uses.
 | `e` | start the export (`export-start` through the gate) | — | **gap G8** |
 | — | the export list and its cold pulls | — (gate verb `library-export`) | **gap G8** |
 
+### Settings screen (client)
+
+What the client may change in its own `path.conf` (PLAN.md "Settings module", client).
+No CLI commands were added.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the proxy cache, server host and user, each checked | read `<config>/path.conf` | **gap G10** |
+| Enter, Ctrl+S | edit a value; save into the client's `path.conf` (logged) | edit the file by hand (not checked) | **gap G10** |
+| `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
+
 ## Server TUI (`magvault ui`, server config)
 
 ### Dashboard
@@ -84,6 +96,7 @@ No CLI commands were added: the gate verbs are what the screen uses.
 | `m` | open the Project manager | `magvault projects` | same (see below) |
 | `t` | open the Encoder (admin) | `magvault encoder` | same (see below) |
 | `e` | open the Export bins browser | — | see Export bins screen |
+| `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -135,6 +148,16 @@ Read-only (PLAN.md "Export bins browser"). No CLI commands were added.
 | `e` / `l` | open the export in the Library for editing | — | n/a (navigation; the Library's own gap is G8) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
 
+### Settings screen (admin)
+
+The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands were added.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | each root with its check (exists, will be created, what is wrong) | read `<config>/path.conf` | **gap G10** |
+| Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | edit the file by hand (not checked, not logged) | **gap G10** |
+| `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
+
 ### Encoder screen (admin)
 
 | Key | Action | CLI | Status |
@@ -167,5 +190,6 @@ Read-only (PLAN.md "Export bins browser"). No CLI commands were added.
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
 | G9 | the Export bins browser (server) | none yet: a `magvault bins` command (list with status, show one export's card and files) |
+| G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
 
 Every other TUI action has a CLI path.
