@@ -13,6 +13,7 @@ use crate::textfile;
 use std::path::{Path, PathBuf};
 
 mod client;
+pub mod roots;
 mod server;
 mod settings;
 pub use client::{

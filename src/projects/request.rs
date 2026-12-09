@@ -41,6 +41,7 @@ crate::text_enum! {
         ExportCreate = "export-create",
         ExportAdd = "export-add",
         ExportStart = "export-start",
+        SettingsSave = "settings-save",
     }
 }
 
@@ -62,9 +63,21 @@ impl RequestAction {
         matches!(self, RequestAction::ExportCreate | RequestAction::ExportAdd | RequestAction::ExportStart)
     }
 
+    /// A Settings action (PLAN.md "Settings module", admin only): new `path.conf` roots.
+    pub fn is_settings(self) -> bool {
+        self == RequestAction::SettingsSave
+    }
+
+    /// The admin's only (the account serve runs as): the Encoder and Settings.
+    pub fn is_admin_only(self) -> bool {
+        self.is_encoder() || self.is_settings()
+    }
+
     /// The module serve logs the request under.
     pub fn module(self) -> &'static str {
-        if self.is_encoder() {
+        if self.is_settings() {
+            "settings"
+        } else if self.is_encoder() {
             "encoder"
         } else if self.is_logging() {
             "logging"
@@ -120,6 +133,9 @@ pub struct Request {
     /// Library (PLAN.md "Library module"): the export (`export-create` names it with `name`
     /// and its project with `project`; `export-add` adds `clip`).
     pub export: String,
+    /// Settings (`settings-save`): the changed `path.conf` roots as (key, value), written
+    /// `setting: <key> <value>`.
+    pub settings: Vec<(String, String)>,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
     /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
     /// requests in this order.
@@ -158,6 +174,9 @@ impl Request {
         for f in &self.files {
             s.push_str(&format!("file: {f}\n"));
         }
+        for (k, v) in &self.settings {
+            s.push_str(&format!("setting: {k} {v}\n"));
+        }
         if self.action == RequestAction::LogClip {
             s.push_str(&render_log(&self.clip, &self.log));
         } else if !self.clip.is_empty() {
@@ -194,6 +213,7 @@ impl Request {
             clip: get("clip"),
             log: parse_log(&kv)?,
             export: get("export"),
+            settings: parse_settings(&kv),
             seq: match get("seq").as_str() {
                 "" => None,
                 n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
@@ -211,21 +231,41 @@ impl Request {
         check_card_field("mag", &r.mag)?;
         check_card_field("profile", &r.profile)?;
         r.action = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
-        for (what, v) in [("project", &r.project), ("target", &r.target)] {
-            if !v.is_empty() && !crate::util::uuid_ok(v) {
-                crate::bail!("{what} is not a project UUID");
-            }
-        }
-        check_card_field("project name", &r.name)?;
-        check_card_field("project notes", &r.notes)?;
-        if r.action.is_logging() {
-            check_logging(&r)?;
-        }
-        if r.action.is_library() {
-            check_library(&r)?;
-        }
+        check_fields(&r)?;
         Ok(r)
     }
+}
+
+/// A request's fields as its action needs them (after the action is known).
+fn check_fields(r: &Request) -> Result<()> {
+    for (what, v) in [("project", &r.project), ("target", &r.target)] {
+        if !v.is_empty() && !crate::util::uuid_ok(v) {
+            crate::bail!("{what} is not a project UUID");
+        }
+    }
+    check_card_field("project name", &r.name)?;
+    check_card_field("project notes", &r.notes)?;
+    if r.action.is_logging() {
+        check_logging(r)?;
+    }
+    if r.action.is_library() {
+        check_library(r)?;
+    }
+    if r.action.is_settings() {
+        check_settings(r)?;
+    }
+    Ok(())
+}
+
+/// `setting: <key> <value>` lines.
+fn parse_settings(kv: &[(String, String)]) -> Vec<(String, String)> {
+    kv.iter()
+        .filter(|(k, _)| k == "setting")
+        .map(|(_, v)| {
+            let (k, v) = v.split_once(' ').unwrap_or((v, ""));
+            (k.to_string(), v.to_string())
+        })
+        .collect()
 }
 
 /// A `log-clip` request's fields: every one, so serve stores the clip's whole logging.
@@ -282,6 +322,20 @@ fn check_library(r: &Request) -> Result<()> {
         }
         RequestAction::ExportAdd if !crate::util::uuid_ok(&r.clip) => crate::bail!("clip is not a clip UUID"),
         _ => {}
+    }
+    Ok(())
+}
+
+/// A Settings request changes known roots, each to a one-line path.
+fn check_settings(r: &Request) -> Result<()> {
+    if r.settings.is_empty() {
+        crate::bail!("a settings-save request changes at least one root");
+    }
+    for (k, v) in &r.settings {
+        if !crate::config::roots::ROOTS.contains(&k.as_str()) {
+            crate::bail!("{k:?} is not a path.conf root");
+        }
+        check_card_field(k, v)?;
     }
     Ok(())
 }
@@ -607,12 +661,30 @@ mod tests {
                 "log-revert",
                 "export-create",
                 "export-add",
-                "export-start"
+                "export-start",
+                "settings-save"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
         assert_eq!(encoder.len(), 8);
         assert!(encoder.iter().all(|a| a.starts_with("encoder-") || a.starts_with("job-")));
+    }
+
+    #[test]
+    fn a_settings_request_carries_its_roots_and_is_the_admins() {
+        let mut r = Request::new(RequestAction::SettingsSave).unwrap();
+        r.settings = vec![("logs".into(), "/var/log/magvault".into()), ("bins".into(), "/srv/my bins".into())];
+        let text = r.render();
+        assert!(text.contains("setting: logs /var/log/magvault\nsetting: bins /srv/my bins\n"), "{text}");
+        assert_eq!(Request::parse(&text).unwrap(), r, "a path with a space too");
+        assert!(
+            r.action.is_admin_only() && RequestAction::JobNew.is_admin_only() && !RequestAction::Close.is_admin_only()
+        );
+        assert_eq!(r.action.module(), "settings");
+        let bad = text.replace("setting: logs", "setting: incoming");
+        assert!(Request::parse(&bad).unwrap_err().msg().contains("not a path.conf root"));
+        r.settings.clear();
+        assert!(Request::parse(&r.render()).unwrap_err().msg().contains("at least one root"));
     }
 
     #[test]

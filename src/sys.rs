@@ -22,6 +22,18 @@ extern "C" {
     fn signal(signum: c_int, handler: usize) -> usize;
     fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
     fn tzset();
+    fn access(path: *const c_char, mode: c_int) -> c_int;
+}
+
+/// `W_OK` for `access`.
+const W_OK: c_int = 2;
+
+/// May this process (its real uid and groups) write `path`? False when it does not exist.
+pub fn writable(path: &std::path::Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else { return false };
+    // SAFETY: `c` is a NUL-terminated string that lives across the call; access only reads it.
+    unsafe { access(c.as_ptr(), W_OK) == 0 }
 }
 
 /// Is this process running as root (effective uid 0)?

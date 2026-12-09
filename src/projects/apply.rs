@@ -42,11 +42,12 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
             }
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
-            Ok(r) if r.action.is_encoder() && !is_admin(owner, own_uid()) => {
+            Ok(r) if r.action.is_admin_only() && !is_admin(owner, own_uid()) => {
                 // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
                 // kept only its first clause).
-                log.warn("encoder", &format!("{} by {by} refused: {}", r.action, crate::encoder::NOT_ADMIN));
-                Outcome { ok: false, message: crate::encoder::NOT_ADMIN.into(), project: String::new() }
+                let why = if r.action.is_settings() { NOT_ADMIN_SETTINGS } else { crate::encoder::NOT_ADMIN };
+                log.warn(r.action.module(), &format!("{} by {by} refused: {why}", r.action));
+                Outcome { ok: false, message: why.into(), project: String::new() }
             }
             Ok(r) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
@@ -77,6 +78,10 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
     }
     n
 }
+
+/// Why a Settings change from another account is refused.
+pub const NOT_ADMIN_SETTINGS: &str =
+    "Settings are the admin's (the account serve runs as); this account cannot change path.conf";
 
 /// An INFO line in a project's log (the Project manager's actions).
 fn info_log(db: &Db, project: &str, msg: &str, now: &str) -> Result<()> {
@@ -208,15 +213,29 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
 
 type Applied = (String, String, Vec<(String, String)>);
 
+/// The actions of the other modules (Encoder, Logging, Library, Settings); `None` for the
+/// Project manager's own.
+fn module_apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Option<Result<Applied>> {
+    let a = r.action;
+    Some(if a.is_encoder() {
+        crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()))
+    } else if a.is_logging() {
+        crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
+    } else if a.is_library() {
+        crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
+    } else if a.is_settings() {
+        crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
+            let msg = format!("path.conf saved ({}); restart serve to use the new roots", said.join("; "));
+            (msg, String::new(), Vec::new())
+        })
+    } else {
+        return None;
+    })
+}
+
 fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
-    if r.action.is_encoder() {
-        return crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()));
-    }
-    if r.action.is_logging() {
-        return crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()));
-    }
-    if r.action.is_library() {
-        return crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()));
+    if let Some(applied) = module_apply(cfg, db, r, by, now) {
+        return applied;
     }
     match r.action {
         RequestAction::Create => create(db, r, by, now),
