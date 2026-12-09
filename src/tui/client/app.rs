@@ -8,7 +8,8 @@
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /
 //! Down the item, Enter selects, F1 help for the current screen. Dashboard letters: i
 //! Ingest, g Logging, l Library, h server dashboard, s Settings. Library letters (its own
-//! file): a add to the export list, e export, p pull proxies, r read again. Ingest letters: n new
+//! file): a add to the export list, e export, p pull proxies, r read again. Settings
+//! (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
 //! project (with its requirements), r rescan, p pull, o Prepare, c Clean, l log. Both
 //! screens: y sync pending mags, d show / hide technical details (paths, UUIDs, devices).
 //! While a step runs (pull, sync, Prepare, Clean) only x / Ctrl-C (abort) and d work.
@@ -72,6 +73,8 @@ pub enum Screen {
     JobCard,
     /// PLAN.md "Library module", client (`library`).
     Library,
+    /// PLAN.md "Settings module", client (`settings`).
+    Settings,
     Stub(Stub),
 }
 
@@ -79,7 +82,6 @@ pub enum Screen {
 pub enum Stub {
     Logging,
     ServerDashboard,
-    Settings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +299,10 @@ pub enum Action {
         folder: String,
         rels: Vec<String>,
     },
+    /// Settings: read the client's `path.conf` again.
+    SetLoad,
+    /// Settings: save these (key, value) changes into the client's `path.conf`.
+    SetSave(Vec<(String, String)>),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -354,6 +360,8 @@ pub struct App {
     pub clock: Option<i64>,
     /// The Library screen.
     pub lib: super::library::ClientLib,
+    /// The Settings screen.
+    pub settings: crate::tui::settings::Settings,
 }
 
 pub const MENU: [(char, &str); 6] = [
@@ -397,6 +405,7 @@ impl App {
             needs_sudo: true,
             clock: None,
             lib: Default::default(),
+            settings: Default::default(),
         }
     }
 

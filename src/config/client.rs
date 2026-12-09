@@ -212,7 +212,12 @@ pub fn editable(cc: &ClientConfig) -> (String, Option<(String, String)>) {
         Some(ServerLink::Ssh { user, host, .. }) => Some((host.clone(), user.clone())),
         None => Some((String::new(), "magvaultclient".into())),
     };
-    (cc.proxy_cache.display().to_string(), ssh)
+    // As path.conf has it (relative stays relative); the default when it names none.
+    let raw = std::fs::read_to_string(cc.dir.join("path.conf"))
+        .ok()
+        .and_then(|t| textfile::parse_config(&t).into_iter().rev().find(|(k, _)| k == PROXY_CACHE).map(|(_, v)| v))
+        .filter(|v| !v.is_empty());
+    (raw.unwrap_or_else(|| cc.proxy_cache.display().to_string()), ssh)
 }
 
 /// Save the client's Settings changes into its `path.conf` (its own file; nothing goes to
@@ -251,7 +256,17 @@ pub fn save_settings(cc: &ClientConfig, changes: &[(String, String)]) -> Result<
 /// `client-proxies/` beside the staging folder (`/home/magvaultclient/staging` →
 /// `/home/magvaultclient/client-proxies`, docs/test-checklist.md).
 fn default_proxy_cache(staging: &Path) -> PathBuf {
-    staging.parent().unwrap_or(staging).join(DEFAULT_PROXY_CACHE)
+    // Lexically: `config/../staging` gives `client-proxies` beside it, not `config/../`.
+    let mut p = PathBuf::new();
+    for c in staging.components() {
+        match c {
+            std::path::Component::ParentDir if p.file_name().is_some() => {
+                p.pop();
+            }
+            c => p.push(c),
+        }
+    }
+    p.parent().unwrap_or(&p).join(DEFAULT_PROXY_CACHE)
 }
 
 /// Staging rule (PLAN.md Implementation defaults): never a temporary filesystem.
@@ -337,6 +352,8 @@ mod tests {
         let cc = load_client(&dir).unwrap();
         assert_eq!(cc.proxy_cache, dir.join("data").join(DEFAULT_PROXY_CACHE));
         assert!(cc.unknown_keys.is_empty(), "{:?}", cc.unknown_keys);
+        write(&dir, "path.conf", "mode: client\nstaging: ../staging\nlogs: l\ncameras: c\n");
+        assert_eq!(load_client(&dir).unwrap().proxy_cache, dir.parent().unwrap().join(DEFAULT_PROXY_CACHE), "no ..");
         write(&dir, "path.conf", "mode: client\nstaging: s\nlogs: l\ncameras: c\nproxy_cache: /srv/px\n");
         assert_eq!(load_client(&dir).unwrap().proxy_cache, PathBuf::from("/srv/px"));
         let local = "server_transport: local\nlocal_spool: s\nlocal_results: r\nlocal_label: a\nlocal_config: server\n";
@@ -345,6 +362,41 @@ mod tests {
             Some(ServerLink::Local { config, .. }) => assert_eq!(config, Some(dir.join("server"))),
             other => panic!("expected the local transport, got {other:?}"),
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_client_settings_save_checks_first_and_keeps_the_rest() {
+        use super::super::roots::RootCheck;
+        assert_eq!(check_host("elever.local"), RootCheck::Exists);
+        assert_eq!(check_host(""), RootCheck::Exists, "no server: offline");
+        for bad in ["-oProxyCommand=x", "a b", "host;rm", "user@host"] {
+            assert!(!check_host(bad).ok(), "{bad}");
+        }
+        assert_eq!(check_user("magvaultclient"), RootCheck::Exists);
+        for bad in ["", "Root", "1st", "a b", "-x"] {
+            assert!(!check_user(bad).ok(), "{bad}");
+        }
+        let dir = crate::testkit::scratch("config-client-save");
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}# a note\nserver_host: courage\n"));
+        let cc = load_client(&dir).unwrap();
+        assert_eq!(
+            editable(&cc),
+            (dir.join(DEFAULT_PROXY_CACHE).display().to_string(), Some(("courage".into(), "magvaultclient".into())))
+        );
+        let e = save_settings(&cc, &[(SERVER_USER.into(), "Bad".into())]).unwrap_err();
+        assert!(e.msg().contains("server_user: a user name"), "{}", e.msg());
+        assert!(save_settings(&cc, &[("staging".into(), "x".into())])
+            .unwrap_err()
+            .msg()
+            .contains("not a client setting"));
+        let said =
+            save_settings(&cc, &[(PROXY_CACHE.into(), "px".into()), (SERVER_USER.into(), "dit".into())]).unwrap();
+        assert_eq!(said[1], "server_user: magvaultclient → dit");
+        assert!(dir.join("px").is_dir(), "created");
+        let text = std::fs::read_to_string(dir.join("path.conf")).unwrap();
+        assert!(text.contains("# a note\nserver_host: courage\nproxy_cache: px\nserver_user: dit\n"), "{text}");
+        assert_eq!(editable(&load_client(&dir).unwrap()).0, "px", "as path.conf has it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -179,6 +179,16 @@ impl Session<'_> {
             Action::LibLoad => self.lib_load(app),
             Action::LibSend(reqs) => self.lib_send(reqs),
             Action::LibPull { folder, rels } => self.lib_pull(folder, rels),
+            Action::SetLoad => super::settings::load(self.cc, &mut app.settings),
+            Action::SetSave(changes) => {
+                let r = crate::config::save_settings(self.cc, &changes).map_err(|e| e.into_msg());
+                match &r {
+                    Ok(said) => self.log.info("settings", &format!("path.conf saved: {}", said.join("; "))),
+                    Err(e) => self.log.warn("settings", &format!("path.conf not saved: {e}")),
+                }
+                super::settings::load(self.cc, &mut app.settings);
+                app.settings_saved(r);
+            }
             Action::SudoCancelled(what) => {
                 self.log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
                 client::queue_issue(self.cc, Level::Warn, &format!("sudo cancelled: {what}"));

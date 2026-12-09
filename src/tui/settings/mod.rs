@@ -72,6 +72,8 @@ pub struct Settings {
     /// "Discard changes?" is asked.
     pub asking: Option<Discard>,
     pub error: Option<String>,
+    /// The client's answer to a key or a save: (fine, text).
+    pub note: Option<(bool, String)>,
 }
 
 /// A value's check, by its key: a folder root, a telemetry file, the client's proxy cache,

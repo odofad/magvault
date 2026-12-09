@@ -11,6 +11,7 @@ mod ingest;
 mod job;
 mod jobcard;
 mod library;
+mod settings;
 
 use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
@@ -164,6 +165,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Ingest => ingest::draw(f, area, app),
         Screen::JobCard => jobcard::draw(f, area, app),
         Screen::Library => library::draw(f, area, app),
+        Screen::Settings => settings::draw(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
@@ -185,7 +187,6 @@ fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
         Stub::ServerDashboard => {
             ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
         }
-        Stub::Settings => ("Settings", "Settings come in Phase 5 (PLAN.md roadmap). Until then: magvault.conf."),
     };
     header(f, head, title, app);
     f.render_widget(Paragraph::new(format!("\n  {text}")).block(pane(title, true)), body);

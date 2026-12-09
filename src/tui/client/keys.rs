@@ -75,6 +75,7 @@ impl App {
             Screen::Ingest => self.ingest_key(k),
             Screen::JobCard => self.jobcard_key(k),
             Screen::Library => self.library_key(k),
+            Screen::Settings => self.settings_key(k),
         }
     }
 
@@ -170,10 +171,7 @@ impl App {
                 self.screen = Screen::Stub(Stub::ServerDashboard);
                 None
             }
-            's' => {
-                self.screen = Screen::Stub(Stub::Settings);
-                None
-            }
+            's' => self.open_settings(),
             _ => None,
         }
     }
@@ -546,7 +544,7 @@ mod tests {
         press(&mut app, &[ch('h')]);
         assert_eq!(app.screen, Screen::Stub(Stub::ServerDashboard));
         press(&mut app, &[key(KeyCode::Esc), ch('s')]);
-        assert_eq!(app.screen, Screen::Stub(Stub::Settings));
+        assert_eq!(app.screen, Screen::Settings);
         press(&mut app, &[key(KeyCode::Esc), ch('i')]);
         assert_eq!(app.pane, Pane::Detected);
         press(&mut app, &[key(KeyCode::Right)]);

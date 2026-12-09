@@ -49,6 +49,18 @@ fn library_help() -> Vec<String> {
     ]
 }
 
+/// F1 text for the client's Settings.
+fn settings_help() -> Vec<String> {
+    vec![
+        "  What this client may change in its own path.conf: the proxy cache, and".to_string(),
+        "  the server's SSH host and user (a name only). No server paths, no admin".to_string(),
+        "  settings: those are the server admin's.".to_string(),
+        "  ↑↓ setting · Enter edit (Enter keeps it, Esc puts it back) · Ctrl+S save".to_string(),
+        "  r read again · Esc dashboard (both ask if something is unsaved)".to_string(),
+        "  A save is used from the next start of magvault (ui, ingest, sync).".to_string(),
+    ]
+}
+
 /// F1 text for a screen.
 fn help_lines(screen: Screen) -> (String, Vec<String>) {
     let shared = vec![
@@ -65,7 +77,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             vec![
                 "  i Ingest   j Job card   g Logging   l Library   h Server dashboard   s Settings".to_string(),
                 "  y sync pending mags with the server   r refresh".to_string(),
-                "  Logging, Server dashboard and Settings come in later phases.".to_string(),
+                "  Logging and the Server dashboard come in later phases.".to_string(),
             ],
         ),
         Screen::Ingest => (
@@ -102,6 +114,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             ],
         ),
         Screen::Library => ("Help · Library", library_help()),
+        Screen::Settings => ("Help · Settings", settings_help()),
         Screen::Stub(_) => {
             ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
         }
@@ -121,6 +134,7 @@ mod tests {
             (Screen::Ingest, "5 Targets"),
             (Screen::JobCard, "producer key"),
             (Screen::Library, "p pull missing proxies"),
+            (Screen::Settings, "No server paths"),
         ] {
             let (title, lines) = help_lines(screen);
             assert!(title.starts_with("Help"), "{title}");
