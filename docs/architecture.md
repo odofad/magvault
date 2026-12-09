@@ -1,0 +1,179 @@
+# Magvault architecture
+
+A five-minute map of where things are and how they connect. Behaviour is specified in
+`PLAN.md`; file formats in `docs/formats.md`; coding rules in `docs/coding-rulebook.md`.
+
+## The shape of it
+
+Two kinds of machine run the same `magvault` binary, told apart by their config directory
+(`mode: client` or not):
+
+- **Server**: owns the mags, the database and every write to them. `magvault serve` runs
+  there as the `magvault` account (the *admin*). Other local accounts (a producer) only send
+  requests.
+- **Client** (a DIT cart, a field laptop): ingests cards, keeps a staging cache and field
+  USB backup sets, and talks to the server only over SSH through a forced command (`gate`).
+
+```mermaid
+flowchart LR
+  subgraph Client
+    CUI["client TUI / CLI"] --> CI["client ingest"]
+    CI --> ST["staging cache"]
+    CI --> FS["field USB sets"]
+    CUI --> CACHE["caches + proxy cache"]
+  end
+
+  subgraph Server
+    GATE["gate (forced command)"]
+    SPOOL[("incoming spool<br/>.clients/label/…")]
+    RES[(".results/…")]
+    SERVE["serve"]
+    DB[("SQLite database")]
+    MAGS[("mags/ (magcard, ASC MHL)")]
+    PROX[("proxies/")]
+    BINS[("bins/ (exportcard.txt)")]
+    ENC["encoder worker"]
+    ZW["zmag worker"]
+    ZM[("zmags (ZFS raidz1)")]
+    STUI["server TUI / CLI"]
+    HELP["magvault-helper (root, sudo)"]
+  end
+
+  CI -- "rsync over ssh (rrsync -wo)" --> GATE --> SPOOL
+  CUI -- "requests, gate verbs" --> GATE
+  GATE -- "answers, results" --> CUI
+  GATE -. "proxies (rrsync -ro)" .-> PROX
+  SPOOL --> SERVE
+  STUI -- "request files (.producer/)" --> SERVE
+  SERVE --> RES --> GATE
+  SERVE --> DB
+  SERVE --> MAGS
+  SERVE --> BINS
+  SERVE --- ENC --> PROX
+  SERVE --- ZW --> ZM
+  STUI -. "read-only" .-> DB
+  STUI -- "pool and drive actions" --> HELP --> ZM
+  CUI -- "USB format / clean" --> HELP
+```
+
+## Repository layout
+
+| Path | What lives there |
+|---|---|
+| `src/main.rs`, `src/lib.rs` | The binary is a thin entry into `cli::run`; everything else is the library (`lib.rs` also holds `testkit`, the test fixtures). |
+| `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots). Checks every argument itself. |
+| `src/shared/` | Rules compiled into both binaries (`rules.rs` for USB, `zmag_rules.rs` for zmags), so the helper never refuses what the program offers. |
+| `src/cli/` | Argument parsing, help text, one file per command group. |
+| `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`), shared `widgets`, `input`, `library`, `settings`. |
+| `tests/` | `run.sh fast` / `run.sh full`, integration tests (`*.rs`), the e2e scripts, `fake-bin/` test doubles (rsync, ssh-keygen), the recorded contract and the compliance measures. |
+| `docs/` | `formats.md`, `tui-cli-parity.md`, rulebooks, phase notes, `mockups/` (screen design per module), `tests/` (hardware reports). |
+| `PLAN.md` | Locked behaviour for every module; the source of truth when code and docs disagree. |
+
+## Modules and their one job
+
+**Foundations**
+
+| Module | Responsibility |
+|---|---|
+| `config/` | Find the config directory; read `path.conf` (data roots) and `magvault.conf` (settings); client config. |
+| `db/` | SQLite through the C API and the schema. Tables are owned by one *store* module each (below); nothing else writes SQL. |
+| `cmd.rs` | The one way to run an external tool: no shell, argument lists, C locale, timeouts. |
+| `sys.rs` | The one place for libc calls. |
+| `error.rs`, `out.rs`, `ui.rs` | One error type; operator output (`say!`) that the TUI can capture; the `Ui` trait pipelines talk through (CLI and TUI implement it). |
+| `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
+| `textfile.rs`, `time.rs`, `util.rs`, `hash.rs`, `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4; ASC MHL. |
+
+**Mags and ingest**
+
+| Module | Responsibility |
+|---|---|
+| `discover.rs`, `probe.rs`, `camera_meta.rs`, `cardinfo.rs`, `profiles.rs` | Find camera cards, walk and ffprobe them, guess the camera and shoot day, summarise against project requirements; camera / encoder profiles (files, no table). |
+| `ingest/` | The pipeline stages: check → copy (rsync) → hash / verify → cards (magcard, MHL) → commit (one transaction, staging folder renamed into `mags/`). Server-side manual ingest lives here too. |
+| `mag/store` | Owns `mags`, `clips`, `files` and clip tags / people. |
+| `magcard.rs`, `catalog.rs`, `reconcile.rs` | The `magcard.txt` format; the magcard as the database renders it; reconcile (the database wins for metadata). |
+| `cliplog/` | Clip logging fields and serve's side of Logging requests (database first, then the magcard's `# logging` section). |
+
+**Client side**
+
+| Module | Responsibility |
+|---|---|
+| `client/` | Transport to the gate, client ingest, sync of pending mags, the staging cache, temp projects, caches of what the server publishes, client issues sent to the server log. |
+| `fieldset/` | Field USB backup sets (master / slave, `magvault-backup.txt`), drive listing, Prepare and Clean, calling the helper through sudo. |
+
+**Server side**
+
+| Module | Responsibility |
+|---|---|
+| `gate.rs` | Forced command of every client SSH key: upload spool (`rrsync -wo`), proxy download (`rrsync -ro`), results, and the small verbs (projects, job card, library). Never writes the database. |
+| `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, runs log retention, hosts the encoder and zmag workers. |
+| `projects/` | Projects and their log (`store`), the request / outcome files and their checks, applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
+| `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies. |
+| `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, cold-pull requests, the Export bins scan, and what the gate answers a client's Library. |
+| `zmag/` | Zmags (ZFS raidz1 cold storage): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`; the serve worker (whole-mag rsync, hash check, auto-backup); requests; the helper calls. |
+| `keys/` | Client SSH keys (`client-keys.txt`, public keys only), what sshd reads through `authorized-keys`, the generate-and-hand-over flow. |
+| `init.rs` | `magvault init`: config directory, data roots, starter profiles, database. |
+
+## How data and control flow
+
+- **Card to server (client ingest).** The client TUI or CLI probes a card, the operator confirms
+  the details, rsync copies it into the client's staging (or onto a field set) with hashes
+  checked, then rsync uploads it through the gate into `<incoming>/.clients/<label>/<folder>/`
+  with a `.ready` marker. `serve` verifies it, commits it in one transaction (rename into
+  `mags/`, rows in the database, a 320p encoder job) and writes `.results/<label>/<folder>.result`,
+  which the client reads back through the gate and marks the mag synced.
+- **Every server-side change is a request.** The server TUIs open the database read-only. An
+  action becomes a request file (`format: magvault-request/1`, numbered with `seq:`) in a spool:
+  `.producer/` for local accounts, `.clients/<label>/jobcard|library/` for client keys (written
+  by the gate). `serve` applies each in order inside a transaction and answers
+  `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are refused unless
+  the requester is the account serve runs as. Every outcome is logged.
+- **Magcard and database.** `magcard.txt` travels with the mag; its manifest is fixed at ingest.
+  The database is the authority for metadata: Logging and reconcile rewrite the magcard from
+  the database (keeping one `.backup`), never the other way round.
+- **Field sets.** On a client, a master and a slave USB drive hold copies of mags until they reach
+  the server; `magvault-backup.txt` on each drive lists them. Formatting and cleaning go through
+  the root helper.
+- **Proxies.** The encoder worker writes 320p proxies under `proxies/db/<mag folder>/`. Clients
+  pull them read-only through the gate into their proxy cache for the Library.
+- **Exports and cold pulls.** The Library writes export requests; serve keeps the export in the
+  database and rewrites `bins/<name>/exportcard.txt`. Clips of mags not online become cold-pull
+  requests for the Zmag manager.
+- **Zmags.** The zmag worker in serve records mounted zmags, writes each zmag's
+  `magvault-zmag.txt`, and copies whole mags by rsync into `<zmag>/mags/<folder>/`, then checks
+  every file against its stored SHA-256 before the placement counts. Pool and drive actions go
+  from the TUI to the root helper with the sudo password, every time.
+- **Logs.** Every process appends to the daily log; clients queue their issues and the gate
+  hands them to serve to log. The Logs viewer reads the files, never the database.
+
+## Entry points
+
+| What | Where |
+|---|---|
+| `magvault` / `magvault --help` | `src/main.rs` → `cli::run` → `cli/mod.rs` dispatch (server or client group by config mode). |
+| `magvault serve` | `serve.rs`: the daemon (systemd `magvault-serve` on the server). |
+| `magvault gate` | `gate.rs`: run by sshd as each client key's forced command, never by hand. |
+| `magvault authorized-keys <user>` | `keys/`: sshd's `AuthorizedKeysCommand`. |
+| `magvault ui` (or no command on a client terminal) | `tui/client/run.rs` or `tui/server/run.rs`. |
+| `magvault ingest`, `sync`, `usb`, `projects`, `encoder`, `status`, … | `cli/*.rs`, each a thin front end over the library module of the same name. |
+| `magvault-helper <verb>` | `src/bin/magvault-helper/`: only through `sudo -k` (or as root). |
+| Tests | `tests/run.sh fast` per commit, `tests/run.sh full` before a push. |
+
+## Configuration, state and secrets
+
+| Kind | Where |
+|---|---|
+| Which config | `--config <dir>`, else `MAGVAULT_CONFIG`, else `~/.config/magvault/config-dir`, else `/etc/magvault/config-dir`. |
+| Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …); on a client also staging, the proxy cache and the server host / user. |
+| Settings | `<config>/magvault.conf` (debug, encoder, log retention, producer keys, zmag auto-backup, …); camera and encoder profiles in `<config>/cameras/`, `<config>/encoders/`. |
+| State (server) | The SQLite database in the db root (written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`; zmags under `/mnt/zmags/<name>/`. |
+| State (client) | Staging, the caches of server data (`*.cache`), the proxy cache, `issues.pending`, field sets on their drives. |
+| Secrets | A client's SSH private key lives only on that client; the server keeps public keys only (`<config>/client-keys.txt`). A key generated on the server is shown once and written to a file or USB drive, never stored. sudo passwords are typed each time and never stored or logged. There are no other secrets. |
+
+## Rules that tell you where to look
+
+- A table is read and written only by its store module (`mag/store`, `projects/store`,
+  `library/store`, `encoder/queue`, `zmag/store`).
+- External tools only through `cmd.rs`; libc only through `sys.rs`; root only through the helper.
+- A TUI screen has its state and keys in `mod.rs`, drawing in `view.rs`, data loading in `data.rs`;
+  the loop's work is an `Action` handled in `run.rs`.
+- Anything a TUI does has a CLI path or a recorded gap in `docs/tui-cli-parity.md`.
