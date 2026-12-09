@@ -1,0 +1,39 @@
+# Magvault Design Philosophy
+
+Magvault is built around a few hard principles. Everything else follows from them.
+
+## 1. It is an archive, not an editor
+The job is to keep raw camera mags organised, backed up, and findable, then hand people exactly the clips they ask for so they can cut in a real NLE. It never becomes a place where media is changed, renamed, or graded.
+
+## 2. Files are the long-term record
+The SQLite database is a fast index. The real source of truth is the files on disk:
+- Every mag is a self-describing folder.
+- `magcard.txt` holds the manifest and logging.
+- ASC MHL sits beside it.
+- If the database disappears, the archive can still be understood and rebuilt by hand.
+
+## 3. Hash at ingest, verify every copy
+SHA-256 is computed the first time the card is read. Every later copy (field USB, server, zmag) is checked against that hash. A mismatch is an integrity error. Nothing is committed until it matches.
+
+## 4. Terminal-first, keyboard-driven
+All core modules are ratatui screens. The system can boot straight into the tool. A separate mouse-first desktop client is allowed later, but the terminal version must always be complete and usable on its own.
+
+## 5. Unix users, not application accounts
+There are no Magvault logins. The server runs as `magvault` (admin). Clients share `magvaultclient` and are identified by unique SSH keys. Privileged operations go through one root-owned helper with a password every time. No root login.
+
+## 6. Opinionated where it matters, simple where it doesn’t
+Field backup sets follow the “Mac approach”: master + slave must match exactly, sized to the smaller drive, formatted ext4. The operator is not given a dozen options. Prepare and Clean are deliberate, sudo-gated actions. After Clean the set stays valid and ready — no re-prepare.
+
+## 7. Low resource by default
+320p proxies are the normal browsing format. Originals stay cold on zmags until explicitly requested. The system is designed to run on modest hardware and off-grid setups.
+
+## 8. Everything is a file
+Config is plain text. Logs are daily files. Profiles are `.cam` and `.enc` files. Export cards are plain text. You can `ls`, `rsync`, `cat`, or query with `sqlite3` when the interface is down.
+
+## 9. Safety through process, not through locks
+Soft lock warns that a mag has already been used on a production and requires an explicit override. It does not make files immutable. The warning is the record. The operator can still proceed; the action is logged.
+
+## 10. Phase by phase, always usable
+Each phase leaves a working terminal system. Nothing is half-built and left broken. Hardware tests on real cards, USB drives and ZFS pools are part of the process, not an afterthought.
+
+That is the philosophy: a durable, inspectable, keyboard-driven archive that treats the files as the source of truth, verifies every copy, and stays out of the way of the actual edit.

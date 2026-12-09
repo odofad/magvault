@@ -4,6 +4,7 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 
 ## Root (current reference)
 
+- `design-philosophy.md` — the core principles Magvault is built around
 - `glossary.md` — definitions of every term used in the project
 - `architecture.md` — module map, data flow, config and state
 - `coding-rulebook.md` — coding rules for all new and changed code
