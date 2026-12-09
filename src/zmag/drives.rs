@@ -5,13 +5,36 @@
 use crate::shared::zmag_rules::valid_disk_name;
 use std::collections::BTreeSet;
 
-/// A drive that can go into a zmag.
+/// A drive that can go into a zmag: one disk, however many paths lead to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawDrive {
-    /// `sdi` (the helper takes the name, never a path).
+    /// The kernel name the helper takes (`sdi`, or `dm-3` for a multipath device).
     pub name: String,
     pub size: u64,
     pub model: String,
+    /// Every path to this disk when there is more than one (`sdm`, `sdo`): a dual-ported
+    /// disk is one drive, never two.
+    pub paths: Vec<String>,
+    pub multipath: Multipath,
+}
+
+/// Whether the drive is a multipath device (preferred over its paths when it exists).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Multipath {
+    #[default]
+    No,
+    Device,
+}
+
+impl RawDrive {
+    /// What the drive list says after `raw, unused`.
+    pub fn note(&self) -> String {
+        match (self.multipath, self.paths.len()) {
+            (Multipath::Device, _) => format!("multipath ({})", self.paths.join(" ")),
+            (Multipath::No, 0 | 1) => String::new(),
+            (Multipath::No, _) => format!("{} paths: {}", self.paths.len(), self.paths.join(" ")),
+        }
+    }
 }
 
 /// Loop devices are listed only where the test switch exists (as for USB Prepare).
@@ -21,30 +44,71 @@ pub enum Loops {
     Listed,
 }
 
-/// The raw drives in `lsblk -b -P` output (the columns of `fieldset::disks`).
+/// The `lsblk -P -b` columns the drive list reads (the WWN groups a disk's paths).
+pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,PKNAME,MODEL,WWN";
+
+type Row = std::collections::BTreeMap<String, String>;
+
+fn get(r: &Row, k: &str) -> String {
+    r.get(k).map(|v| v.trim().to_string()).unwrap_or_default()
+}
+
+/// The kernel name (`KNAME`; `NAME` when the column is missing).
+fn kname(r: &Row) -> String {
+    let k = get(r, "KNAME");
+    if k.is_empty() {
+        get(r, "NAME")
+    } else {
+        k
+    }
+}
+
+/// The raw drives in `lsblk -P -b -o <COLUMNS>` output: whole disks and multipath devices
+/// with nothing on or under them. A multipath device is listed, its paths are not (they
+/// hold it); paths that share a WWN without one are listed once, with every path named.
 pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
-    let rows: Vec<_> = text.lines().map(crate::fieldset::disks::lsblk_pairs).collect();
-    let get = |r: &std::collections::BTreeMap<String, String>, k: &str| r.get(k).cloned().unwrap_or_default();
-    // A disk with any child (partition, holder) is in use.
+    let rows: Vec<Row> = text.lines().map(crate::fieldset::disks::lsblk_pairs).collect();
+    // A device with any child (partition, holder, multipath map) is in use.
     let parents: BTreeSet<String> = rows.iter().map(|r| get(r, "PKNAME")).filter(|p| !p.is_empty()).collect();
-    rows.iter()
-        .filter(|r| {
-            let name = get(r, "NAME");
-            let kind = get(r, "TYPE");
-            let is_loop = kind == "loop";
-            (kind == "disk" || (is_loop && loops == Loops::Listed))
-                && valid_disk_name(&name)
-                && !parents.contains(&name)
-                && get(r, "FSTYPE").is_empty()
-                && get(r, "MOUNTPOINT").is_empty()
-                && get(r, "SIZE").parse::<u64>().unwrap_or(0) > 0
-        })
-        .map(|r| RawDrive {
-            name: get(r, "NAME"),
-            size: get(r, "SIZE").parse().unwrap_or(0),
-            model: if get(r, "TYPE") == "loop" { "loop device".into() } else { get(r, "MODEL").trim().to_string() },
-        })
-        .collect()
+    let mut out: Vec<RawDrive> = Vec::new();
+    let mut wwns: Vec<(String, usize)> = Vec::new();
+    for r in &rows {
+        let (name, kind) = (kname(r), get(r, "TYPE"));
+        let size = get(r, "SIZE").parse::<u64>().unwrap_or(0);
+        let fits = match kind.as_str() {
+            "disk" => !name.starts_with("dm-"),
+            "mpath" => name.starts_with("dm-"),
+            "loop" => loops == Loops::Listed,
+            _ => false,
+        };
+        let unused = get(r, "FSTYPE").is_empty() && get(r, "MOUNTPOINT").is_empty() && size > 0;
+        if !fits || !unused || !valid_disk_name(&name) || parents.contains(&name) {
+            continue;
+        }
+        // A multipath device shows once per path, each line naming that path as parent.
+        if let Some(d) = out.iter_mut().find(|d| d.name == name) {
+            d.paths.push(get(r, "PKNAME"));
+            continue;
+        }
+        let model = match kind.as_str() {
+            "loop" => "loop device".to_string(),
+            "mpath" => rows.iter().find(|p| kname(p) == get(r, "PKNAME")).map(|p| get(p, "MODEL")).unwrap_or_default(),
+            _ => get(r, "MODEL"),
+        };
+        let wwn = get(r, "WWN");
+        if let Some((_, at)) = wwns.iter().find(|(w, _)| !w.is_empty() && *w == wwn) {
+            out[*at].paths.push(name);
+            continue;
+        }
+        let (paths, multipath) = if kind == "mpath" {
+            (vec![get(r, "PKNAME")], Multipath::Device)
+        } else {
+            (vec![name.clone()], Multipath::No)
+        };
+        wwns.push((wwn, out.len()));
+        out.push(RawDrive { name, size, model, paths, multipath });
+    }
+    out
 }
 
 /// The raw drives on this machine.
@@ -54,7 +118,9 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
 pub fn list() -> crate::error::Result<Vec<RawDrive>> {
     let loops =
         if std::path::Path::new(crate::fieldset::disks::ALLOW_LOOP).exists() { Loops::Listed } else { Loops::Hidden };
-    Ok(raw(&crate::fieldset::disks::lsblk_text()?, loops))
+    let text =
+        crate::cmd::Cmd::new("lsblk").args(["-P", "-b", "-o", COLUMNS]).c_locale().timeout(crate::cmd::QUICK).run()?;
+    Ok(raw(&text, loops))
 }
 
 #[cfg(test)]
@@ -72,6 +138,39 @@ NAME="sr0" PATH="/dev/sr0" SIZE="1073741312" TYPE="rom" RM="1" HOTPLUG="0" TRAN=
 NAME="loop3" PATH="/dev/loop3" SIZE="1073741824" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
 NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
 "#;
+
+    #[test]
+    fn a_disk_with_two_paths_is_one_drive_and_a_multipath_device_replaces_its_paths() {
+        let line = |n: &str, t: &str, pk: &str, m: &str, w: &str| {
+            format!("NAME=\"{n}\" KNAME=\"{n}\" SIZE=\"3000592982016\" TYPE=\"{t}\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"{pk}\" MODEL=\"{m}\" WWN=\"{w}\"\n")
+        };
+        // Blacklisted from multipath: both paths are plain disks with the same WWN.
+        let two = line("sdm", "disk", "", "HGST HUS724030ALS640", "0x5000cca05859fccc")
+            + &line("sdn", "disk", "", "MG04ACA2", "0x5000039aabb80159")
+            + &line("sdo", "disk", "", "HGST HUS724030ALS640", "0x5000cca05859fccc");
+        let d = raw(&two, Loops::Hidden);
+        assert_eq!(d.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["sdm", "sdn"]);
+        assert_eq!(
+            (d[0].paths.clone(), d[0].note()),
+            (vec!["sdm".to_string(), "sdo".into()], "2 paths: sdm sdo".into())
+        );
+        assert_eq!(d[1].note(), "");
+        // multipathd holds both paths: the device is listed once (kernel name dm-0), not its paths.
+        let mp = line("sdm", "disk", "", "HGST HUS724030ALS640", "0x5000cca05859fccc")
+            + &line("sdo", "disk", "", "HGST HUS724030ALS640", "0x5000cca05859fccc")
+            + &line("dm-0", "mpath", "sdm", "", "").replacen("NAME=\"dm-0\"", "NAME=\"mpatha\"", 1)
+            + &line("dm-0", "mpath", "sdo", "", "").replacen("NAME=\"dm-0\"", "NAME=\"mpatha\"", 1);
+        let d = raw(&mp, Loops::Hidden);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!(
+            (d[0].name.as_str(), d[0].model.as_str(), d[0].multipath),
+            ("dm-0", "HGST HUS724030ALS640", Multipath::Device)
+        );
+        assert_eq!(d[0].note(), "multipath (sdm sdo)");
+        // A partitioned multipath device is in use.
+        let used = mp + &line("dm-1", "part", "dm-0", "", "");
+        assert!(raw(&used, Loops::Hidden).is_empty());
+    }
 
     #[test]
     fn only_whole_unused_disks_are_raw() {

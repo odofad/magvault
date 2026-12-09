@@ -37,8 +37,9 @@ pub fn next_name<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
     format!("zmag-{:02}", top.map_or(1, |t| t + 1))
 }
 
-/// A whole-disk name under /dev the helper accepts: `sdX`, `vdX`, `xvdX`, `nvmeNnN`, and
-/// `loopN` (test machines only; the caller checks that).
+/// A whole-disk name under /dev the helper accepts: `sdX`, `vdX`, `xvdX`, `nvmeNnN`, `dm-N`
+/// (a multipath device only; the helper checks that) and `loopN` (test machines only; the
+/// caller checks that).
 pub fn valid_disk_name(name: &str) -> bool {
     let letters = |s: &str| (1..=3).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_lowercase());
     let digits = |s: &str| !s.is_empty() && s.len() <= 3 && s.bytes().all(|c| c.is_ascii_digit());
@@ -51,7 +52,7 @@ pub fn valid_disk_name(name: &str) -> bool {
     if let Some(r) = name.strip_prefix("nvme") {
         return r.split_once('n').is_some_and(|(a, b)| digits(a) && digits(b));
     }
-    name.strip_prefix("loop").is_some_and(digits)
+    name.strip_prefix("loop").or_else(|| name.strip_prefix("dm-")).is_some_and(digits)
 }
 
 /// A snapshot of a zmag: `<zmag>[/<child>…]@<name>`, plain characters only.
@@ -88,10 +89,10 @@ mod tests {
 
     #[test]
     fn disk_and_snapshot_names() {
-        for ok in ["sda", "sdab", "vdb", "xvdf", "nvme0n1", "nvme12n3", "loop7"] {
+        for ok in ["sda", "sdab", "vdb", "xvdf", "nvme0n1", "nvme12n3", "loop7", "dm-0"] {
             assert!(valid_disk_name(ok), "{ok}");
         }
-        for bad in ["sda1", "/dev/sda", "nvme0n1p1", "sd", "loop", "md0", "sda;rm", "dm-0", "nvme0"] {
+        for bad in ["sda1", "/dev/sda", "nvme0n1p1", "sd", "loop", "md0", "sda;rm", "dm-", "dm-0x", "nvme0"] {
             assert!(!valid_disk_name(bad), "{bad}");
         }
         assert!(valid_snapshot("zmag-02@auto-20251122-0200"));

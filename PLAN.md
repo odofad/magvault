@@ -1025,6 +1025,9 @@ A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
   - `magvault:type=zmag`
   - human name `zmag-01`, `zmag-02`, …
 - Only pools with that property (or matching name pattern) are ever imported or mounted. All other zpools are ignored.
+- Drives are named by `/dev/disk/by-id` (a multipath map by `dm-uuid-mpath-…`), never `sdX`.
+- Multipath safe (decided 2026-12-09): paths are grouped by WWN and each disk is listed once; a multipath device is preferred over its paths when one exists; two paths to the same disk can never be marked (the helper refuses it too).
+- Mixed drive sizes (decided 2026-12-09): as ZFS does, each drive is used at the smallest drive's size (the helper passes `-f` only for that, after its own raw-drive checks); the usable figure is worked out from the smallest drive.
 
 **Create flow** (opened with `n` from the Zmag manager)
 1. List available raw drives.

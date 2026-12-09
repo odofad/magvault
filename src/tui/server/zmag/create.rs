@@ -42,6 +42,8 @@ pub const HELP: &[&str] = &[
     "  A zmag is four drives in ZFS RAIDZ1. Only raw drives are listed: whole disks with no",
     "  partitions, no filesystem or pool signature, nothing mounted.",
     "",
+    "  A disk reached by two paths (dual-ported) is one row; a multipath device is listed",
+    "  instead of its paths. Drives of different sizes are each used at the smallest size.",
     "  Space marks or unmarks a drive; mark exactly four. In the confirm pane ←→ (or Space)",
     "  chooses the role: primary or backup (fixed once created). The name is the next free",
     "  zmag-NN. Enter creates it (asks for the sudo password): the four drives are erased,",
@@ -72,6 +74,13 @@ impl Create {
         self.sel = self.sel.min(self.drives.len().saturating_sub(1));
         self.name = crate::zmag::next_name(tabs.iter().map(|t| t.id.as_str()).chain(others.iter().map(String::as_str)));
         self.others = others.to_vec();
+    }
+
+    /// When the marked drives differ in size: the smallest, at which ZFS uses each of them.
+    pub fn smallest(&self) -> Option<u64> {
+        let sizes: Vec<u64> = self.drives.iter().filter(|d| self.marked.contains(&d.name)).map(|d| d.size).collect();
+        let min = sizes.iter().min().copied()?;
+        sizes.iter().any(|s| *s != min).then_some(min)
     }
 
     /// Usable space: three of the four drives (RAIDZ1), the smallest setting the size, less
@@ -149,6 +158,9 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
             &format!(" {}{mark} {:<7}{:<17}{:<9}raw, unused", sel(on), d.name, cut(&d.model, 16), human(d.size)),
             w,
         )));
+        if !d.note().is_empty() {
+            l.push(Line::styled(cut(&format!("         {} (one disk)", d.note()), w), dim()));
+        }
     }
     match &c.error {
         Some(e) => l.push(Line::styled(cut(&format!("   {e}"), w), warn())),
@@ -160,6 +172,7 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(""));
     l.push(Line::raw(" Space mark / unmark"));
     l.push(Line::styled(" Only drives with no pool and no partitions are listed.", dim()));
+    l.push(Line::styled(" A disk with two paths is one drive (one row).", dim()));
     l.push(Line::raw(""));
     l.push(Line::raw(" Pools already on the system (not listed, never touched):"));
     if c.others.is_empty() {
@@ -180,7 +193,10 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
         Line::raw(format!(" name          {}  (auto-generated, next free)", c.name)),
         Line::raw(format!(" role          {} {}   ←→ chooses", role(Role::Primary), role(Role::Backup))),
         Line::raw(format!(" layout        raidz1 · 4 drives · about {} usable", human(c.usable()))),
-        Line::raw(""),
+        match c.smallest() {
+            Some(min) => Line::styled(format!(" mixed sizes: each drive used at {}", human(min)), warn()),
+            None => Line::raw(""),
+        },
         Line::raw(" fixed properties"),
     ];
     for (k, v) in crate::shared::zmag_rules::FIXED_PROPS {
@@ -269,5 +285,46 @@ mod tests {
         assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("s".into()))))));
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!(a.zmag.sub, Sub::Main);
+    }
+
+    #[test]
+    fn a_dual_ported_disk_is_one_row_and_mixed_sizes_are_used_at_the_smallest() {
+        let mut a = zmag_app();
+        one(&mut a, ch('n'));
+        let disk = |n: &str, tb: u64, m: &str, w: &str| {
+            format!("NAME=\"{n}\" KNAME=\"{n}\" SIZE=\"{}\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\" MODEL=\"{m}\" WWN=\"{w}\"\n", tb * 1_000_000_000_000)
+        };
+        let lsblk = disk("sdk", 2, "ST2000NM0033-9ZM", "0x5000c50090a46e0d")
+            + &disk("sdl", 2, "ST2000NM0055-1V4", "0x5000c500a27ffad0")
+            + &disk("sdm", 3, "HGST HUS724030AL", "0x5000cca05859fccc")
+            + &disk("sdn", 2, "TOSHIBA MG04ACA2", "0x5000039aabb80159")
+            + &disk("sdo", 3, "HGST HUS724030AL", "0x5000cca05859fccc");
+        let (tabs, others) = (a.zmag.data.tabs.clone(), a.zmag.data.others.clone());
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.drives = crate::zmag::drives::raw(&lsblk, crate::zmag::drives::Loops::Hidden);
+        c.set_drives(&tabs, &others);
+        assert_eq!(c.drives.len(), 4, "sdo is sdm's second path, not a fifth drive");
+        // Mark every row: four, never both paths of the HGST.
+        press(
+            &mut a,
+            &[ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')],
+        );
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            for want in [
+                "[x] sdm    HGST HUS724030AL 3.0 TB   raw, unused",
+                "2 paths: sdm sdo (one disk)",
+                "4 of 4 marked",
+                "about 5.8 TB usable",
+                "mixed sizes: each drive used at 2.0 TB",
+            ] {
+                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+            }
+            assert!(!s.contains("[ ] sdo") && !s.contains("[x] sdo"), "{s}");
+        }
+        press(&mut a, &[key(KeyCode::Enter), ch('s')]);
+        let disks = ["sdk", "sdl", "sdm", "sdn"].map(String::from).to_vec();
+        let want = Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Primary, disks };
+        assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("s".into()))))));
     }
 }

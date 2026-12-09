@@ -4,8 +4,9 @@
 //! argument is checked here; the caller is not trusted.
 //!
 //!   zmag-create <name> <role> <disk> <disk> <disk> <disk>
-//!       raidz1 of the four raw disks (by their /dev/disk/by-id paths) with the fixed
-//!       properties, mounted at
+//!       raidz1 of the four raw disks (by their /dev/disk/by-id paths; a multipath map by
+//!       its dm-uuid-mpath path; never two paths to one disk; drives of different sizes are
+//!       used at the smallest, as ZFS does with -f) with the fixed properties, mounted at
 //!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
@@ -52,6 +53,10 @@ fn check_raw(disk: &str) -> String {
     if !sys.exists() || sys.join("partition").exists() {
         die(&format!("{disk} is not a whole disk"));
     }
+    // Of the device-mapper devices only a multipath map is a drive (never LVM, crypt, …).
+    if disk.starts_with("dm-") && !read(&sys.join("dm/uuid")).starts_with("mpath-") {
+        die(&format!("{disk} is not a multipath device"));
+    }
     let children = std::fs::read_dir(&sys)
         .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with(disk)))
         .unwrap_or(true);
@@ -90,12 +95,42 @@ fn by_id(disk: &str) -> Option<String> {
     pick_by_id(&names).map(|n| dir.join(n).to_string_lossy().into_owned())
 }
 
-/// Of a disk's by-id names: a `wwn-` one first (the drive's own world-wide name), then a
-/// bus one (`ata-`, `scsi-`, `nvme-`), then any other; never a partition's.
+/// Of a disk's by-id names: a multipath map's `dm-uuid-mpath-` first, then a `wwn-` one
+/// (the drive's own world-wide name), then a bus one (`ata-`, `scsi-`, `nvme-`), then any
+/// other; never a partition's.
 fn pick_by_id(names: &[String]) -> Option<&String> {
     let whole: Vec<&String> = names.iter().filter(|n| !n.contains("-part")).collect();
     let first = |p: &[&str]| whole.iter().copied().filter(|n| p.iter().any(|x| n.starts_with(x))).min();
-    first(&["wwn-"]).or_else(|| first(&["ata-", "scsi-", "nvme-"])).or_else(|| whole.iter().copied().min())
+    first(&["dm-uuid-mpath-"])
+        .or_else(|| first(&["wwn-"]))
+        .or_else(|| first(&["ata-", "scsi-", "nvme-"]))
+        .or_else(|| whole.iter().copied().min())
+}
+
+/// What names the disk itself, whatever the path to it: its multipath map's uuid, else the
+/// SCSI / ATA wwid the kernel reads from the drive (empty when there is none).
+fn identity(disk: &str) -> String {
+    let sys = PathBuf::from("/sys/class/block").join(disk);
+    let dm = read(&sys.join("dm/uuid"));
+    if dm.is_empty() {
+        read(&sys.join("device/wwid"))
+    } else {
+        dm
+    }
+}
+
+/// Two of the drives are paths to one disk (a dual-ported disk with no multipath map).
+fn same_disk_twice(ids: &[(String, String)]) -> Option<(&str, &str)> {
+    ids.iter().enumerate().find_map(|(i, (a, ia))| {
+        ids[..i].iter().find(|(_, ib)| !ia.is_empty() && ib == ia).map(|(b, _)| (b.as_str(), a.as_str()))
+    })
+}
+
+/// The drives' sizes differ: ZFS then uses each at the smallest size, but only with `-f`.
+fn sizes_differ(disks: &[String]) -> bool {
+    let sizes: Vec<String> =
+        disks.iter().map(|d| read(&PathBuf::from("/sys/class/block").join(d).join("size"))).collect();
+    sizes.windows(2).any(|w| w[0] != w[1])
 }
 
 /// `part` is `disk` or one of its partitions (`sdk`, `sdk1`, `nvme0n1p1`).
@@ -148,12 +183,21 @@ fn create(args: &[String]) {
         die(&format!("a pool named {name} exists already"));
     }
     let devs: Vec<String> = disks.iter().map(|d| check_raw(d)).collect();
+    let ids: Vec<(String, String)> = disks.iter().map(|d| (d.clone(), identity(d))).collect();
+    if let Some((a, b)) = same_disk_twice(&ids) {
+        die(&format!("{a} and {b} are two paths to the same disk; a zmag is four different disks"));
+    }
     let mp = Path::new(MOUNT_BASE).join(name);
     if std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(false) {
         die(&format!("{} is not empty", mp.display()));
     }
     let mps = mp.to_string_lossy().into_owned();
-    let a = create_args(name, role, &mps, &devs);
+    let mut a = create_args(name, role, &mps, &devs);
+    // Every check `-f` would skip (in use, mounted, a signature) is made above; the size
+    // mix is the one it is for (PLAN.md "Zmag manager": used at the smallest size, as ZFS).
+    if sizes_differ(disks) {
+        a.insert(1, "-f".into());
+    }
     run("zpool", &a.iter().map(String::as_str).collect::<Vec<_>>());
     let uid: u32 = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -279,6 +323,13 @@ mod tests {
         assert_eq!(pick_by_id(&names).unwrap(), "ata-ST2000NM0033_Z1X5EYHG");
         assert_eq!(pick_by_id(&v(&["usb-Foo-0:0"])).unwrap(), "usb-Foo-0:0");
         assert!(pick_by_id(&v(&["wwn-0x1-part1"])).is_none());
+        let mp = v(&["dm-name-mpatha", "dm-uuid-mpath-35000cca05859fccc", "wwn-0x5000cca05859fccc"]);
+        assert_eq!(pick_by_id(&mp).unwrap(), "dm-uuid-mpath-35000cca05859fccc");
+        let ids = |l: &[(&str, &str)]| l.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+        let two =
+            ids(&[("sdk", "naa.5000c50090a46e0d"), ("sdm", "naa.5000cca05859fccc"), ("sdo", "naa.5000cca05859fccc")]);
+        assert_eq!(same_disk_twice(&two), Some(("sdm", "sdo")));
+        assert_eq!(same_disk_twice(&ids(&[("sdk", ""), ("sdl", ""), ("sdm", "x")])), None, "no wwid: not compared");
         assert!(same_disk("sdk1", "sdk") && same_disk("sdk", "sdk") && same_disk("nvme0n1p9", "nvme0n1"));
         assert!(!same_disk("sdka1", "sdk") && !same_disk("sdl1", "sdk") && !same_disk("sdk1x", "sdk"));
     }
