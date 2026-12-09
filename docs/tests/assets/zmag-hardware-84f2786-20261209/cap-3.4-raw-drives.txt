@@ -1,0 +1,43 @@
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  new zmag  ·  magvault · admin                                                                   serve alive
+╔ 1 Raw drives (mark exactly four) ═══════════════════════════════════════════╗┌ 2 Confirm ──────────────────────────────────────────────────────────┐
+║                                                                             ║│                                                                     │
+║ drive      model            size     state                                  ║│ name          zmag-01  (auto-generated, next free)                  │
+║ ▶ [ ] sdk    ST2000NM0033-9ZM 2.0 TB   raw, unused                          ║│ role          [primary]  backup    ←→ chooses                       │
+║   [ ] sdl    ST2000NM0055-1V4 2.0 TB   raw, unused                          ║│ layout        raidz1 · 4 drives · about 0 B usable                  │
+║   [ ] sdm    ST2000NM0033-9ZM 2.0 TB   raw, unused                          ║│                                                                     │
+║   [ ] sdn    TOSHIBA MG04ACA2 2.0 TB   raw, unused                          ║│ fixed properties                                                    │
+║                                                                             ║│   recordsize=1M                                                     │
+║ 0 of 4 marked                                                               ║│   compression=lz4                                                   │
+║                                                                             ║│   atime=off                                                         │
+║ Space mark / unmark                                                         ║│   magvault:type=zmag                                                │
+║ Only drives with no pool and no partitions are listed.                      ║│   magvault:role=primary                                             │
+║                                                                             ║│                                                                     │
+║ Pools already on the system (not listed, never touched):                    ║│ Mark four drives (0 marked).                                        │
+║   wildraid  not a zmag, ignored                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│ Needs the sudo password (zpool create).                             │
+║                                                                             ║│                                                                     │
+║                                                                             ║│  Enter  CREATE ZMAG      Esc  cancel                                │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│ 3  Create the pool and mount it at /mnt/zmags/zmag-01.              │
+║                                                                             ║│     New zmag then appears in the contents pane.                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+╚═════════════════════════════════════════════════════════════════════════════╝└─────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · Esc back to zmag manager
+
