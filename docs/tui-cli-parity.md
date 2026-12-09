@@ -99,6 +99,7 @@ No CLI commands were added.
 | `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
 | `v` | open the Logs viewer | — | see Logs screen |
 | `k` | open the Key module (admin; another account is told it is the admin's) | — | see Key module screen |
+| `z` | open the Zmag manager (admin; another account is told it is the admin's) | — | see Zmag manager screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -175,6 +176,21 @@ equivalent; it prints the keys as sshd needs them.
 | `x` | revoke the selected key, after a confirm (`key-revoke`) | none | **gap G12** |
 | `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
 
+### Zmag manager screen (admin)
+
+PLAN.md "Zmag manager" (first pass). No CLI commands were added. The root actions run
+`magvault-helper zmag-…` through sudo, which can also be run by hand.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | online mags with their copies, a tab per zmag with its mags, the copy running and queued, open cold pulls | `zpool list`, `ls <zmag>/mags` (no copies count, no queue) | **gap G13** |
+| `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | none | **gap G13** |
+| `a` | auto-backup on / off (`zmag-auto`) | edit `zmag_auto_backup:` in magvault.conf (serve reads it on every pass; not logged) | **gap G13** |
+| `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `sudo magvault-helper zmag-hold\|zmag-release\|zmag-destroy <snapshot>` | **gap G13** (the helper, no list) |
+| `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `sudo magvault-helper zmag-scrub\|zmag-replace\|zmag-selftest\|zmag-smart …`, `zpool status` | **gap G13** (the helper) |
+| `n` | a new zmag from four raw drives with a role | `sudo magvault-helper zmag-create zmag-NN primary\|backup <4 disks>` | **gap G13** (the helper, no drive list) |
+| Tab, ←→, ↑↓, `f`, `r`, F1, Esc | panes, zmag, move, project filter, read again, help, back / dashboard | — | n/a |
+
 ### Settings screen (admin)
 
 The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands were added.
@@ -220,5 +236,6 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 | G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
 | G11 | the Logs viewer (server) | none yet: a `magvault logs` command (newest first, `--module`, `--level`, `--follow`) |
 | G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
+| G13 | the Zmag manager (server admin) | none yet: a `magvault zmag` command (list with copies, copy, auto-backup, snapshots, pool status) through the same requests and helper verbs |
 
 Every other TUI action has a CLI path.

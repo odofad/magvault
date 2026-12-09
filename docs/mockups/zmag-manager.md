@@ -1,6 +1,6 @@
 # Zmag manager mockup (ratatui)
 
-> **Mockup only.** Design reference for the Zmag manager. There is no code yet.
+> **Mockup.** Design reference for the Zmag manager. The server screens exist (first pass, `src/tui/server/zmag/`); where they differ is in "Implementation notes" at the end.
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the server. Anything that touches `zpool` / `zfs` asks for the sudo password. Remote zmag stations appear as additional zmags but their pool health is not managed from here.
@@ -403,3 +403,16 @@ Opened by key from the main view. `Esc` returns to the main two-pane view (not t
 
 - Remote zmag station management and the Key module (Phase 5).
 - All sample values (mags, sizes, drive names, SMART numbers, dates) are placeholders.
+
+## Implementation notes (first pass)
+
+- **Header and footer** are the server TUI's own (`MAGVAULT · server · Zmag manager · two-pane · <user> · admin … serve alive`); the zmags are the tab strip in pane 2, not the header.
+- **Copies column**: complete placements; a column per zmag as room allows (three at 150x42, two at 120x36): `●` copy, `…` copying, `✗` failed, `·` none. 0 or 1 copies in amber, 2+ in green. At 120 the note reads "copies = zmags holding it; 0 or 1 in amber."
+- **Tabs**: every local zmag pool, then every zmag the database knows that is not here: a remote station's (`remote station <name> · status only`) or a local one not plugged in (`not plugged in · last seen <date>`). `c` refuses both. Remote stations themselves are Phase 6; today a zmag is remote only by its database row.
+- **Operations strip**: five lines: auto-backup, the copy running (or "No copy running." and the last finished copy, with its error when it failed), its bar with percent and bytes, the queue per zmag ("waits until it is mounted" for one that is not), and the open cold-pull requests (the first, "and N more"). serve does the copies: `c` and `a` are requests (`zmag-copy`, `zmag-auto`).
+- **Copy**: rsync of `<mags>/<folder>/` into `<zmag>/mags/<folder>/`, then every file is checked against the SHA-256 stored at ingest; only then is the placement complete. Auto-backup (`zmag_auto_backup: on|off` in magvault.conf) skips a mag whose copy to that zmag failed (retry with `c`) and one larger than the space left.
+- **Snapshots**: `m` lists, for the mag selected in the main view, the snapshots taken since its copy on each zmag holding it (mags are folders on a zmag, not datasets). Magvault does not take snapshots in this pass; the screen lists, holds (tag `magvault`), releases and destroys the ones there are. Hold and release ask for the sudo password too (root only, like destroy). `r` reads again.
+- **Pool health**: the SMART panel needs root (smartctl), so `m` asks for the sudo password like the other actions. `r` opens a list of raw drives to replace the selected drive with. Remote or unplugged zmags: "not managed here" and no actions.
+- **New zmag**: the role (primary / backup, PLAN.md: chosen at creation) is a row of the Confirm pane, `←→` (or Space there). The pool is created with `ashift=12`, the fixed properties and `magvault:role=<role>`, mounted at `/mnt/zmags/<name>` and handed to the calling user with `mags/`; serve then lists it and writes its manifest (`magvault-zmag.txt`). The name is the next free `zmag-NN` over the pools here and the database's zmags.
+- **Sudo**: every root action asks for the password in a popup (dots; Enter runs, Esc / Ctrl-C cancels, nothing is run), unless Magvault runs as root. A refusal shows the helper's own messages in a notice; each action is logged under `zmag` with the account.
+- **Not built yet**: eject (`x`, `zpool export`) and import of an exported zmag, evict to cold, cold pulls (the requests are listed only), remote stations, the client view, a CLI (gap G13 in `docs/tui-cli-parity.md`).

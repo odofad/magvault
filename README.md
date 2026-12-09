@@ -126,6 +126,13 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
   then `sudo sshd -t && sudo systemctl reload ssh`. Before switching, add every existing client's public key with `p` (the hand-written `authorized_keys` is no longer read for that user). sshd requires the command (`/usr/local/bin/magvault`) to be owned by root and not writable by group or others.
 - Not yet: the producer flag in the module (still `producer_keys:` in magvault.conf), CLI command (gap G12).
 
+**Phase 4: Zmag manager, first pass (server TUI, admin).**
+- `z` on the server dashboard: online mags with how many zmags hold each (0 or 1 in amber) beside a tab per zmag (role, state, usage, its mags; a remote station's is status only), and an operations strip: auto-backup, the copy running with its progress, the queue, the open cold-pull requests.
+- `c` copies the selected mag to the selected zmag: serve runs rsync of the whole mag directory into `<zmag>/mags/<folder>/`, then checks every file against its stored SHA-256; only then is the placement complete. `a` turns auto-backup on or off (`zmag_auto_backup` in magvault.conf): each mounted zmag receives the online mags with no copy on a zmag of its role yet.
+- `s` snapshots (hold / release, destroy after a confirm), `p` pool health (state, drives, SMART; scrub, replace a drive, self-test), `n` a new zmag from four raw drives (raidz1, the fixed properties, the role chosen here, mounted at `/mnt/zmags/zmag-NN`).
+- Pool and drive actions go through the root helper (`magvault-helper zmag-…`, zmags only) with the sudo password every time. Server setup (once, as root): `apt install zfsutils-linux smartmontools`; install the helper as root:root 0755 in `/usr/lib/magvault/`; sudoers `Defaults:magvault timestamp_timeout=0` and `magvault ALL=(root) /usr/lib/magvault/magvault-helper`.
+- Not yet: eject / import, evict to cold, the cold pull itself, remote stations, the client view, CLI command (gap G13).
+
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
 - Wave 7 / D2 (request sequence numbers) closed (`f5297f3` + `3d41034`). Requests carry `seq:`, serve applies by sequence.
@@ -135,6 +142,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
+- Phase 4 Zmag manager first pass is in, not yet on hardware.
 - Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server), Settings (server + client) and the Logs viewer (server) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.

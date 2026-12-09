@@ -82,6 +82,34 @@ Do not change `sshd_config` or `~magvaultclient/.ssh/authorized_keys` for this c
 - [ ] `g`, label `hwtest-esc`, wait for the add, Esc: gone from the list, the file and `authorized-keys`
 - [ ] clean up: `x` on `hwtest-usb`; delete the key file from the stick; unmount; `sudo rmdir /mnt/keystick`
 
+## Zmag manager hardware check (server, admin)
+
+Needs `zfsutils-linux` and `smartmontools`, the helper installed as root
+(`/usr/lib/magvault/magvault-helper`, root:root 0755) and the sudoers line
+`magvault ALL=(root) /usr/lib/magvault/magvault-helper` with `Defaults:magvault timestamp_timeout=0`.
+Four spare drives (or, on a test machine, four loop devices with `/etc/magvault/allow-loop-devices`);
+everything on them is erased.
+
+- [ ] restart serve (`magvault --config $CFG serve`); with no zmag it logs nothing new for zmags
+- [ ] `sudo -iu magvault tmux new -s zmag "magvault --config $CFG ui"`, `z` opens the Zmag manager:
+      the online mags, `No zmag here yet.`, the operations strip
+- [ ] `n`: only the spare drives listed; other pools listed as "not a zmag, ignored"; mark four,
+      `←→` role primary, Enter, the password: `zmag-01 created and mounted`; it shows as a tab
+      within a few seconds; `zpool get all zmag-01` has the fixed properties and `magvault:role=primary`;
+      `/mnt/zmags/zmag-01` and `mags/` belong to magvault; `magvault-zmag.txt` there
+- [ ] `c` on a small mag: the copy shows in 3 Operations with progress, then the mag's dot is `●`
+      and its copies count 1; `ls /mnt/zmags/zmag-01/mags/<folder>` is the whole mag; the manifest
+      lists the mag; the log has `copy of … started` and `… copied to zmag-01 and verified (copy 1)`
+- [ ] `c` again on that mag: refused "already on zmag-01"
+- [ ] `a`: auto-backup ON; the other online mags are queued to zmag-01 and copied one by one; `a` again: off
+- [ ] `s`: `sudo zfs snapshot zmag-01@hwtest` in another terminal, `r`: listed; `h` + password: hold
+      `yes`; `d`: refused (held); `h` again: released; `d`, `y`, password: gone
+- [ ] `p`: zmag-01 ONLINE, raidz1, four drives; Tab to the drives, `m` + password: the SMART panel;
+      `t` + password: self-test started; `b` + password: the scrub line shows it running
+- [ ] a wrong password: "sudo did not accept the password; nothing was written", nothing runs
+- [ ] the log has an INFO `zmag` line per action with `by magvault`, and no password
+- [ ] clean up: `sudo zpool destroy zmag-01` by hand (eject and destroy are not in this pass); restart serve
+
 ## Later phases (not required for Phase 0)
 
 - [ ] Prepare formats a USB as ext4
