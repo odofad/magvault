@@ -119,7 +119,10 @@ everything on them is erased.
 - [ ] `x` + password: the zmag is exported (`zpool list` no longer shows it; the tab says not plugged in);
       `i` + password: it is imported again on by-id paths and its contents and copies are back
 - [ ] with copies on two zmags, `e` on a mag: it leaves the mag list, the contents pane says `hot & cold`,
-      `b` lists it; `u` puts it back online; `e` again, then `b`, `d`, `yes`: its folder is gone from mags/
+      `b` lists it; `u` puts it back online; `e` again, then `b`, `d`, `yes`, password: its folder is gone
+      from mags/ (no `.clearing-` folder left), including a mag uploaded by a client
+- [ ] `x` on a zmag not plugged in, its name typed: the tab says forgotten; mags whose only other copy
+      was there show one copy fewer, and `e` refuses them
 - [ ] an export in the Library that includes that cleared mag: the request shows `dock_needed` naming a zmag;
       import that zmag: the mag is copied back, checked, online; the request complete; its magcard rewritten
 - [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`

@@ -856,6 +856,8 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 - Once cold, the working copy may be removed from the server.
 - The placements remain in the database so the mag can be pulled back later.
 - Decided 2026-12-10: any two different zmags count, whatever their roles; the copies are not checked again (each was verified when it was made, and one may be offsite). Evicting keeps the folder: the mag is **hot & cold** and sits in the Zmag manager's recycle bin until it is cleared there (typed `yes`; serve checks the database again: cold, two complete copies, no copy or pull under way). A hot & cold mag goes back online at once (`u`), and a cold-pull request for it completes without a copy.
+- Clearing (fixed 2026-12-10 after the 664d23e test): the camera folders inside a mag belong to the client account, so serve cannot delete them. serve renames the folder in one step to `<mags>/.clearing-<folder>` (nothing is ever half-deleted; Magvault sees the mag cleared), and the root helper (`zmag-clear`, sudo password) deletes only such folders.
+- Copies that are not there do not count: a pool created again under a known name, a copy whose folder is missing from its mounted zmag, and every copy on a zmag the admin forgets (gone for good: `x` on a zmag not plugged in, its name typed) are marked suspect. Only complete copies count toward the two.
 
 ## Zmag manager
 | Key | Action |
@@ -864,7 +866,7 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 | `e` | Evict the selected mag to cold (needs copies on two different zmags) |
 | `b` | Recycle bin: hot & cold mags (`u` back online, `d` clear after a typed `yes`) |
 | `i` | Import the zmags on attached drives (sudo) |
-| `x` | Eject the selected zmag (`zpool export`, sudo) |
+| `x` | Eject the selected zmag (`zpool export`, sudo); on a zmag not plugged in: forget it (its name typed) |
 | `f` | Cycle project filter |
 | `←` / `→` | Switch zmag |
 | `a` | Toggle / trigger auto-backup |

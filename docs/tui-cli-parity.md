@@ -191,6 +191,8 @@ PLAN.md "Zmag manager" (first pass). No CLI commands were added. The root action
 | `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | none | **gap G13** |
 | `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | none | **gap G13** |
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `sudo magvault-helper zmag-import`, `sudo magvault-helper zmag-export <zmag>` | **gap G13** (the helper) |
+| `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | none | **gap G13** |
+| `b`: `x` | delete the cleared mags' files waiting in the mags folder | `sudo magvault-helper zmag-clear <mags folder>` | **gap G13** (the helper) |
 | — | cold pulls: done by serve when the zmag is docked (no key) | — | n/a |
 | `a` | auto-backup on / off (`zmag-auto`) | edit `zmag_auto_backup:` in magvault.conf (serve reads it on every pass; not logged) | **gap G13** |
 | `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `sudo magvault-helper zmag-hold\|zmag-release\|zmag-destroy <snapshot>` | **gap G13** (the helper, no list) |
