@@ -22,6 +22,8 @@ pub enum Op {
     Export(String),
     /// Import every zmag on the attached drives.
     Import,
+    /// Delete the cleared mags waiting in this mags folder.
+    Clear(String),
     Replace {
         pool: String,
         old: String,
@@ -47,6 +49,7 @@ impl Op {
             Op::Scrub(p) => one("zmag-scrub", p),
             Op::Export(p) => one("zmag-export", p),
             Op::Import => vec!["zmag-import".to_string()],
+            Op::Clear(d) => one("zmag-clear", d),
             Op::Replace { pool, old, new } => vec!["zmag-replace".into(), pool.clone(), old.clone(), new.clone()],
             Op::Smart(d) => one("zmag-smart", d),
             Op::SelfTest(d) => one("zmag-selftest", d),
@@ -63,6 +66,7 @@ impl Op {
             Op::Scrub(p) => format!("Scrub {p}"),
             Op::Export(p) => format!("Eject {p}"),
             Op::Import => "Import the zmags on the attached drives".into(),
+            Op::Clear(_) => "Delete the cleared mags' files".into(),
             Op::Replace { pool, old, new } => format!("Replace {old} in {pool} with {new}"),
             Op::Smart(d) => format!("Read SMART of {d}"),
             Op::SelfTest(d) => format!("Start a SMART self-test on {d}"),
@@ -79,6 +83,7 @@ impl Op {
             Op::Scrub(p) => format!("scrub of {p} started; progress shows in its scrub line"),
             Op::Export(p) => format!("{p} ejected; its drives can be removed"),
             Op::Import => "import done; imported zmags show within a few seconds".into(),
+            Op::Clear(_) => "the cleared mags' files are deleted".into(),
             Op::Replace { pool, old, new } => {
                 format!("{old} in {pool} is being replaced by {new}; resilver runs by itself")
             }
@@ -162,6 +167,7 @@ mod tests {
             Op::Scrub("p".into()),
             Op::Export("p".into()),
             Op::Import,
+            Op::Clear("/m".into()),
             Op::Smart("d".into()),
             Op::SelfTest("d".into()),
             Op::Hold("s".into()),
@@ -177,6 +183,7 @@ mod tests {
                 "zmag-scrub",
                 "zmag-export",
                 "zmag-import",
+                "zmag-clear",
                 "zmag-smart",
                 "zmag-selftest",
                 "zmag-hold",

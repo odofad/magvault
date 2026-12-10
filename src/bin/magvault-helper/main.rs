@@ -356,7 +356,7 @@ fn main() {
         Some(verb) if zmag::dispatch(verb, &args[1..]) => {}
         _ => die(
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
-             | zmag-create|zmag-export|zmag-import|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy …",
+             | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy …",
         ),
     }
 }

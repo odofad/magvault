@@ -21,6 +21,22 @@ pub const HOLD_TAG: &str = "magvault";
 pub const FIXED_PROPS: [(&str, &str); 4] =
     [("recordsize", "1M"), ("compression", "lz4"), ("atime", "off"), (TYPE_PROP, TYPE_VALUE)];
 
+/// A cleared mag's folder waits under `<mags>/.clearing-<folder>` until the root helper
+/// deletes it (`zmag-clear`), which deletes nothing else.
+pub const CLEARING: &str = ".clearing-";
+
+/// A mag folder name: `YYYYMMDD_<uuid>` (36 characters of hex and dashes).
+pub fn valid_mag_folder(name: &str) -> bool {
+    let Some((date, id)) = name.split_once('_') else { return false };
+    date.len() == 8
+        && date.bytes().all(|c| c.is_ascii_digit())
+        && id.len() == 36
+        && id
+            .bytes()
+            .enumerate()
+            .all(|(i, c)| if [8, 13, 18, 23].contains(&i) { c == b'-' } else { c.is_ascii_hexdigit() })
+}
+
 /// `zmag-01` … `zmag-999`: two or three digits.
 pub fn valid_name(name: &str) -> bool {
     let Some(n) = name.strip_prefix("zmag-") else { return false };
@@ -85,6 +101,20 @@ mod tests {
         assert_eq!(next_name([]), "zmag-01");
         assert_eq!(next_name(["zmag-01", "tank", "zmag-03"]), "zmag-04");
         assert_eq!(next_name(["zmag-99"]), "zmag-100");
+    }
+
+    #[test]
+    fn mag_folder_names() {
+        assert!(valid_mag_folder("20261127_fbbc7e00-0000-4000-8000-000000000000"));
+        for bad in [
+            "20261127_x",
+            "2026112_fbbc7e00-0000-4000-8000-000000000000",
+            "../etc",
+            "20261127_fbbc7e00-0000-4000-8000-00000000000/",
+            "",
+        ] {
+            assert!(!valid_mag_folder(bad), "{bad}");
+        }
     }
 
     #[test]

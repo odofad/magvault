@@ -26,6 +26,7 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
         RequestAction::MagEvict => return evict(cfg, db, &r.mag, now),
         RequestAction::MagUnevict => return unevict(cfg, db, &r.mag, now),
         RequestAction::MagPurge => return purge(cfg, db, &r.mag),
+        RequestAction::ZmagForget => return forget(db, &r.name),
         _ => {}
     }
     if r.action == RequestAction::ZmagAuto {
@@ -131,9 +132,28 @@ fn unevict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
     Ok(format!("{} is online again (it was still on the server)", m.folder))
 }
 
-/// `mag-purge`: delete a hot & cold mag's working copy. Checked against the database only
+/// Where a cleared mag's folder waits for the root helper (`zmag-clear`) to delete it.
+pub fn clearing_name(folder: &str) -> String {
+    format!("{}{folder}", crate::shared::zmag_rules::CLEARING)
+}
+
+/// `zmag-forget`: a zmag gone for good (not plugged in here): its copies stop counting.
+fn forget(db: &Db, zmag: &str) -> Result<String> {
+    let Some(z) = store::zmags(db)?.into_iter().find(|z| z.id == zmag) else {
+        crate::bail!("no zmag {zmag}");
+    };
+    if z.is_forgotten() {
+        crate::bail!("{zmag} is forgotten already");
+    }
+    let n = store::forget(db, zmag)?;
+    Ok(format!("{zmag} forgotten: its {n} copy(ies) no longer count (they come back only by copying again)"))
+}
+
+/// `mag-purge`: clear a hot & cold mag's working copy. Checked against the database only
 /// (cold, two complete copies still recorded, no copy or pull of it under way); the folder
-/// name must be a mag folder name directly under the mags root.
+/// name must be a mag folder name directly under the mags root. The folder is renamed in
+/// one step to `.clearing-<folder>` (nothing is half-deleted; Magvault sees it gone), and
+/// the root helper deletes it: the camera folders inside belong to the client account.
 fn purge(cfg: &Config, db: &Db, mag: &str) -> Result<String> {
     let m = mag_of(db, mag)?;
     if m.status != MagStatus::Cold {
@@ -146,19 +166,21 @@ fn purge(cfg: &Config, db: &Db, mag: &str) -> Result<String> {
     if crate::library::store::open_pulls(db)?.iter().any(|p| p.mag_id == mag) {
         crate::bail!("{} has an open cold-pull request; it is about to come back online", m.folder);
     }
-    let named =
-        m.folder.len() > 9 && m.folder.as_bytes()[8] == b'_' && m.folder[..8].bytes().all(|c| c.is_ascii_digit());
-    if !named || m.folder.contains('/') || m.folder.contains("..") {
-        crate::bail!("{:?} is not a mag folder name; nothing is deleted", m.folder);
+    if !crate::shared::zmag_rules::valid_mag_folder(&m.folder) {
+        crate::bail!("{:?} is not a mag folder name; nothing is cleared", m.folder);
     }
     let dir = cfg.paths.mags.join(&m.folder);
+    let waiting = cfg.paths.mags.join(clearing_name(&m.folder));
+    if waiting.exists() {
+        crate::bail!("an earlier clear of {} still waits to be deleted (recycle bin, x)", m.folder);
+    }
     if !dir.is_dir() {
         crate::bail!("{} is not on the server (already cleared)", m.folder);
     }
-    std::fs::remove_dir_all(&dir)
-        .map_err(|e| crate::error::Error::new(format!("{} not fully cleared: {e}", dir.display())))?;
+    std::fs::rename(&dir, &waiting)
+        .map_err(|e| crate::error::Error::new(format!("{} not cleared (nothing deleted): {e}", dir.display())))?;
     Ok(format!(
-        "{} cleared from the server ({} freed); its copies stay on {}",
+        "{} cleared from the server; its {} are deleted next (sudo); its copies stay on {}",
         m.folder,
         crate::util::human(m.size),
         z.join(", ")
@@ -251,9 +273,19 @@ mod tests {
             "{cleared}"
         );
         assert!(!dir.exists());
+        let waiting = s.cfg.paths.mags.join(clearing_name(&testkit::folder(M)));
+        assert!(waiting.join("A/C1.MP4").is_file(), "renamed whole, for the helper to delete");
         assert_eq!(status(), MagStatus::Cold, "cold: placements stay for a cold pull");
         assert!(ap(RequestAction::MagUnevict).unwrap_err().contains("comes back by a cold pull"));
+        assert!(ap(RequestAction::MagPurge).unwrap_err().contains("still waits to be deleted"));
+        std::fs::remove_dir_all(&waiting).unwrap();
         assert!(ap(RequestAction::MagPurge).unwrap_err().contains("already cleared"));
+        // Forgetting zmag-02: M's copy there stops counting.
+        let f = req(RequestAction::ZmagForget, "", "zmag-02");
+        let said = apply_tx(&s.cfg, &s.db, &f, "magvault", "t4").unwrap();
+        assert_eq!(said, "zmag-02 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)");
+        assert!(apply_tx(&s.cfg, &s.db, &f, "magvault", "t4").unwrap_err().into_msg().contains("forgotten already"));
+        assert_eq!(copies(&s.db, M).unwrap(), ["zmag-01"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

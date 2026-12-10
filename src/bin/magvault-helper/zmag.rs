@@ -12,6 +12,10 @@
 //!   zmag-import                             import every zmag-NN pool on the attached drives
 //!                                           (by-id paths); one without magvault:type=zmag is
 //!                                           exported again at once. Other pools are never touched.
+//!   zmag-clear <mags folder>                delete the cleared mags waiting there: only
+//!                                           directories named .clearing-YYYYMMDD_<uuid>
+//!                                           directly in it (serve renamed them after its
+//!                                           checks); nothing else, no symlink followed
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
 //!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest (a multipath
@@ -21,8 +25,8 @@
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
 
 use super::zmag_rules::{
-    snapshot_pool, valid_disk_name, valid_name, valid_role, valid_snapshot, FIXED_PROPS, HOLD_TAG, MOUNT_BASE,
-    ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+    snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot, CLEARING, FIXED_PROPS,
+    HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
 };
 use super::{cmd, die, mounts, read, run, tool, Cmd, ALLOW_LOOP, TOOL_PATH};
 use std::path::{Path, PathBuf};
@@ -352,6 +356,41 @@ fn import() {
     }
 }
 
+/// The entries of `dir` that are cleared mags waiting to be deleted.
+fn waiting(names: &[String]) -> Vec<&String> {
+    names.iter().filter(|n| n.strip_prefix(CLEARING).is_some_and(valid_mag_folder)).collect()
+}
+
+/// Delete the cleared mags waiting in the mags folder `dir`.
+fn clear(dir: &str) {
+    let root = Path::new(dir);
+    if !root.is_absolute() || !root.is_dir() || dir.contains("..") {
+        die(&format!("{dir:?} is not a mags folder"));
+    }
+    let names: Vec<String> = std::fs::read_dir(root)
+        .unwrap_or_else(|e| die(&format!("cannot read {dir}: {e}")))
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    let todo = waiting(&names);
+    if todo.is_empty() {
+        println!("nothing waiting to be deleted");
+        return;
+    }
+    for name in todo {
+        let path = root.join(name);
+        // Only a real directory: a symlink with that name is left alone.
+        if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir()) {
+            println!("{name}: not a directory; left alone");
+            continue;
+        }
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => println!("{} deleted", &name[CLEARING.len()..]),
+            Err(e) => die(&format!("{} not fully deleted: {e}", path.display())),
+        }
+    }
+}
+
 /// A zmag verb; `false` when `verb` is not one.
 pub fn dispatch(verb: &str, args: &[String]) -> bool {
     match verb {
@@ -360,6 +399,10 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
             let [pool] = args else { die(&format!("usage: {verb} <pool>")) };
             check_zmag(pool);
             run("zpool", &[if verb == "zmag-scrub" { "scrub" } else { "export" }, pool]);
+        }
+        "zmag-clear" => {
+            let [dir] = args else { die("usage: zmag-clear <mags folder>") };
+            clear(dir);
         }
         "zmag-import" => {
             if !args.is_empty() {
@@ -423,6 +466,19 @@ mod tests {
         assert_eq!(first_path(v(&["sdo", "sdm"])).as_deref(), Some("sdm"));
         assert_eq!(first_path(v(&["dm-2", "sdo"])).as_deref(), Some("sdo"));
         assert_eq!(first_path(v(&[])), None);
+    }
+
+    #[test]
+    fn only_cleared_mag_folders_are_deleted() {
+        let v = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let names = v(&[
+            ".clearing-20261127_fbbc7e00-0000-4000-8000-000000000000",
+            "20261127_fbbc7e00-0000-4000-8000-000000000001",
+            ".clearing-etc",
+            ".clearing-../x",
+            ".incoming",
+        ]);
+        assert_eq!(waiting(&names), [&names[0]]);
     }
 
     #[test]

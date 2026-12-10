@@ -72,6 +72,10 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
                 crate::bail!("mag is not a mag UUID");
             }
         }
+        RequestAction::ZmagForget if !crate::zmag::valid_name(&r.name) => {
+            crate::bail!("{:?} is not a zmag name (zmag-NN)", r.name)
+        }
+        RequestAction::ZmagForget => {}
         RequestAction::ZmagCopy => {
             if !crate::util::uuid_ok(&r.mag) {
                 crate::bail!("mag is not a mag UUID");

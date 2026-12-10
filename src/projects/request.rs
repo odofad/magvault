@@ -49,6 +49,7 @@ crate::text_enum! {
         MagEvict = "mag-evict",
         MagUnevict = "mag-unevict",
         MagPurge = "mag-purge",
+        ZmagForget = "zmag-forget",
     }
 }
 
@@ -92,6 +93,7 @@ impl RequestAction {
                 | RequestAction::MagEvict
                 | RequestAction::MagUnevict
                 | RequestAction::MagPurge
+                | RequestAction::ZmagForget
         )
     }
 
@@ -669,7 +671,8 @@ mod tests {
                 "zmag-auto",
                 "mag-evict",
                 "mag-unevict",
-                "mag-purge"
+                "mag-purge",
+                "zmag-forget"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
