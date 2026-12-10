@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                                serve alive
+┌ 1 Pools ───────────────────┐╔ 2 zmag-03 status ════════════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│   zmag-01     away         │║ state   ONLINE      raidz1 · 4 drives · 5.7 TB · 779.7 KB used                                                       ║
+│     not managed here       │║ errors  No known data errors                                                                                         ║
+│   zmag-02     away         │║ scrub   none yet                                                                                                     ║
+│     not managed here       │║                                                                                                                      ║
+│ ▶ zmag-03     ONLINE       │║ drive       state       read/write/cksum                                                                             ║
+│                            │║   sdk       ONLINE      0 0 0                                                                                        ║
+│                            │║   sdl       ONLINE      0 0 0                                                                                        ║
+│                            │║ ▶ dm-1      ONLINE      0 0 0                                                                                        ║
+│                            │║   sdn       ONLINE      0 0 0                                                                                        ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                          ╔ Read SMART of dm-1 did not run ══════════════════════════════════════════════════════════════╗                          ║
+│                          ║                                                                                              ║                          ║
+│                          ║  the helper refused: smartctl could not read /dev/dm-1                                       ║══════════════════════════╝
+│                          ║                                                                                              ║──────────────────────────┐
+│                          ║  any key closes                                                                              ║                          │
+│                          ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                          │
+│                            ││                                                                                                                      │
+│                            ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+│                            ││ zpool actions need the sudo password. Local pools only.                                                              │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+└────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager
+ Read SMART of dm-1: the helper refused: smartctl could not read /dev/dm-1

@@ -1,0 +1,46 @@
+
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /home/magvault/backup-20261210-pre31dd6bb/multipath.conf.pre-blacklist
+defaults {
+    user_friendly_names yes
+}
+09:18:50
+ok
+--- ll
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+name   sysfs uuid             
+mpatha dm-1  35000cca05859fccc
+--- paths
+dev uuid                                    dm_st  dev_st  chk_st vend/prod/rev            
+sdo 35000cca05859fccc                       active running ready  HGST,HUS724030ALS640,A1C4
+sdm 35000cca05859fccc                       active running ready  HGST,HUS724030ALS640,A1C4
+sdl 35000c500a27ffad0                       undef  unknown undef  ATA,ST2000NM0055-1V4,TN04
+sdn 35000039aabb80159                       undef  unknown undef  ATA,TOSHIBA MG04ACA2,FJ2H
+sdk 35000c50090a46e0d                       undef  unknown undef  ATA,ST2000NM0033-9ZM,SN06
+--- by-id
+dm-name-mpatha ../../dm-1
+dm-name-ubuntu--vg-ubuntu--lv ../../dm-0
+dm-uuid-LVM-mgo43C9ZtonkPSKVTea5Dar44156bFeDYcIR7oMgjNa930ZMYE5xDabcBWUncc5O ../../dm-0
+dm-uuid-mpath-35000cca05859fccc ../../dm-1
+scsi-35000cca05859fccc ../../dm-1
+wwn-0x5000cca05859fccc ../../dm-1
+mpatha	(252:1)
+ubuntu--vg-ubuntu--lv	(252:0)
+NAME      SIZE TYPE  FSTYPE       SERIAL
+sdk       1.8T disk               Z1X6PD0V
+sdl       1.8T disk               ZC20L2LA
+sdm       2.7T disk  mpath_member P9HLH5VW
+└─mpatha  2.7T mpath              
+sdn       1.8T disk               314AKTRKFWCC
+sdo       2.7T disk  mpath_member P9HLH5VW
+└─mpatha  2.7T mpath              
+sdk wipefs:[] holders:0
+sdl wipefs:[] holders:0
+sdn wipefs:[] holders:0
+active
+wildraid

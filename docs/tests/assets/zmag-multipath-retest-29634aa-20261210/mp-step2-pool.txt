@@ -1,0 +1,52 @@
+
+  pool: zmag-03
+ state: ONLINE
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-03                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+---
+2026-12-10.09:19:44 zpool create -f -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag -O magvault:role=primary -m /mnt/zmags/zmag-03 zmag-03 raidz1 /dev/disk/by-id/wwn-0x5000c50090a46e0d /dev/disk/by-id/wwn-0x5000c500a27ffad0 /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc /dev/disk/by-id/wwn-0x5000039aabb80159
+779712	5666805914176
+7988639170560
+dm-name-mpatha ../../dm-1
+dm-uuid-mpath-35000cca05859fccc ../../dm-1
+scsi-35000cca05859fccc ../../dm-1
+wwn-0x5000cca05859fccc ../../dm-1
+
+/srv/magvault/logs/2026-12-10.log:2026-12-10T09:19:44Z  INFO   zmag      Create zmag-03 (primary) from sdk sdl dm-1 sdn by magvault: zmag-03 created and mounted; serve lists it within a few seconds
+/srv/magvault/logs/2026-12-10.log:2026-12-10T09:19:46Z  INFO   zmag      zmag-03 (primary) seen for the first time, mounted at /mnt/zmags/zmag-03
+name   sysfs uuid             
+mpatha dm-1  35000cca05859fccc
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+0
+
+NAME      SIZE TYPE  FSTYPE       LABEL
+sdm       2.7T disk  mpath_member 
+└─mpatha  2.7T mpath zfs_member   zmag-03
+sdo       2.7T disk  mpath_member 
+└─mpatha  2.7T mpath zfs_member   zmag-03
+mpatha	(252:1)
+ubuntu--vg-ubuntu--lv	(252:0)
+lrwxrwxrwx 1 root root       7 Dec 10 09:18 mpatha -> ../dm-1
+10:	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+                    path: '/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1'
+                    devid: 'scsi-35000c50090a46e0d-part1'
+                    phys_path: 'pci-0000:05:00.0-sas-exp0x500c04f2b3c95d3f-phy28-lun-0'
+                    whole_disk: 1
+                    path: '/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1'
+                    devid: 'scsi-35000c500a27ffad0-part1'
+                    phys_path: 'pci-0000:05:00.0-sas-exp0x500c04f2b3c95d3f-phy25-lun-0'
+                    whole_disk: 1
