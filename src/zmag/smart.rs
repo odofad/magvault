@@ -1,7 +1,8 @@
 //! A drive's SMART panel (the pool health screen): what `smartctl -i -H -A -l selftest`
 //! prints, read into the few values the screen shows. smartctl needs root, so the text comes
-//! from the root helper (`zmag-smart`); this file only reads it. ATA and NVMe drives word
-//! their output differently; both are read.
+//! from the root helper (`zmag-smart`); this file only reads it. ATA, NVMe and SAS drives
+//! word their output differently; all three are read. A SAS drive reports grown defects
+//! (shown as reallocated) and has no pending-sector count.
 
 /// What the SMART panel shows; a value smartctl did not print stays empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -30,10 +31,49 @@ fn after(line: &str, key: &str) -> Option<String> {
     line.trim_start().strip_prefix(key).map(|v| v.trim().to_string())
 }
 
+/// What a SAS drive says in its own words (`Vendor:` / `Product:`, `Current Drive
+/// Temperature:`, `Accumulated power on time, hours:minutes`, `Elements in grown defect
+/// list:`). Returns true when the line was one of them.
+fn sas_line(line: &str, s: &mut Smart, vendor: &mut String) -> bool {
+    if let Some(v) = after(line, "Vendor:") {
+        *vendor = v;
+    } else if let Some(v) = after(line, "Product:") {
+        s.model = if vendor.is_empty() { v } else { format!("{vendor} {v}") };
+    } else if let Some(v) = after(line, "Current Drive Temperature:") {
+        s.temperature = v.split_whitespace().next().map_or(v.clone(), |t| format!("{t} C"));
+    } else if let Some(v) = after(line, "Accumulated power on time, hours:minutes") {
+        s.power_on_hours = v.split(':').next().unwrap_or("").trim().to_string();
+    } else if let Some(v) = after(line, "Elements in grown defect list:") {
+        s.reallocated = format!("{v} (grown defects)");
+        s.pending = "none on SAS".into();
+    } else {
+        return false;
+    }
+    true
+}
+
+/// The newest self-test (`# 1`): its description and status, before the remaining-percent
+/// column (ATA) or the segment number (SAS: `-` or a number).
+fn last_test(rest: &str) -> String {
+    let words: Vec<&str> = rest.split_whitespace().collect();
+    let end = words
+        .iter()
+        .position(|w| w.ends_with('%'))
+        .or_else(|| {
+            words.iter().skip(2).position(|w| *w == "-" || w.bytes().all(|c| c.is_ascii_digit())).map(|i| i + 2)
+        })
+        .unwrap_or(words.len());
+    words[..end].join(" ")
+}
+
 pub fn parse(text: &str) -> Smart {
     let mut s = Smart::default();
     let mut failing_now = false;
+    let mut vendor = String::new();
     for line in text.lines() {
+        if sas_line(line, &mut s, &mut vendor) {
+            continue;
+        }
         if let Some(v) = after(line, "Device Model:").or_else(|| after(line, "Model Number:")) {
             s.model = v;
         } else if let Some(v) = after(line, "SMART overall-health self-assessment test result:")
@@ -61,12 +101,8 @@ pub fn parse(text: &str) -> Smart {
         if let Some(v) = attribute(line, "Current_Pending_Sector") {
             s.pending = v;
         }
-        // The newest self-test is `# 1`: its description and status, before the
-        // remaining-percent column.
         if let Some(rest) = line.strip_prefix("# 1 ") {
-            let words: Vec<&str> = rest.split_whitespace().collect();
-            let end = words.iter().position(|w| w.ends_with('%')).unwrap_or(words.len());
-            s.last_self_test = words[..end].join(" ");
+            s.last_self_test = last_test(rest);
         }
     }
     if failing_now && !s.health.is_empty() {
@@ -109,6 +145,43 @@ Num  Test_Description    Status                  Remaining  LifeTime(hours)  LBA
         assert_eq!((s.temperature.as_str(), s.power_on_hours.as_str()), ("41 C", "31402"));
         assert_eq!((s.reallocated.as_str(), s.pending.as_str()), ("288", "16"));
         assert_eq!(s.last_self_test, "Short offline Completed: read failure");
+    }
+
+    /// `smartctl -i -H -A -l selftest` of a SAS drive (the HGST on elever, in smartctl's SAS wording).
+    const SAS: &str = "smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)
+=== START OF INFORMATION SECTION ===
+Vendor:               HGST
+Product:              HUS724030ALS640
+Revision:             A1C4
+User Capacity:        3,000,592,982,016 bytes [3.00 TB]
+Transport protocol:   SAS (SPL-4)
+
+=== START OF READ SMART DATA SECTION ===
+SMART Health Status: OK
+
+Current Drive Temperature:     36 C
+Drive Trip Temperature:        85 C
+
+Accumulated power on time, hours:minutes 46511:24
+Manufactured in week 30 of year 2014
+Elements in grown defect list: 3
+
+SMART Self-test log
+Num  Test              Status                 segment  LifeTime  LBA_first_err [SK ASC ASQ]
+     Description                              number   (hours)
+# 1  Background short  Completed                   -     508                 - [-   -    -]
+";
+
+    #[test]
+    fn a_sas_drive_in_its_own_words() {
+        let s = parse(SAS);
+        assert_eq!(s.model, "HGST HUS724030ALS640");
+        assert_eq!((s.health.as_str(), s.temperature.as_str(), s.power_on_hours.as_str()), ("OK", "36 C", "46511"));
+        assert_eq!((s.reallocated.as_str(), s.pending.as_str()), ("3 (grown defects)", "none on SAS"));
+        assert_eq!(s.last_self_test, "Background short Completed");
+        // A failed SAS test keeps its status words up to the segment number.
+        let failed = " Background long   Failed in segment -->       3     512  12345 [0x3 0x11 0x0]";
+        assert_eq!(last_test(failed), "Background long Failed in segment -->");
     }
 
     #[test]
