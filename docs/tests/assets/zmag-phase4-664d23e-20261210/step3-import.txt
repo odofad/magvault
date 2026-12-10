@@ -1,0 +1,20 @@
+
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-05   7.27T  32.8M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+  pool: zmag-05
+ state: ONLINE
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-05                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+/mnt/zmags/zmag-05
+yes
+Thu Dec 10 20:39:34 UTC 2026

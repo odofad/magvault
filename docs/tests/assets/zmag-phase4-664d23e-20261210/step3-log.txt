@@ -1,0 +1,5 @@
+
+2026-12-10T20:37:17Z  INFO   zmag      Read SMART of dm-1 by magvault: SMART of dm-1 read
+2026-12-10T20:38:35Z  INFO   zmag      Eject zmag-05 by magvault: zmag-05 ejected; its drives can be removed
+2026-12-10T20:39:20Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-05: imported
+2026-12-10T20:39:54Z  INFO   zmag      Import the zmags on the attached drives by magvault: no zmag to import on the attached drives

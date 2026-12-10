@@ -1,0 +1,10 @@
+
+mags
+magvault-zmag.txt
+Z=/mnt/zmags/zmag-05/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+== server vs safety
+Only in /home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e: ascmhl
+Only in /home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e: magcard.txt
+== zmag-05 vs safety
+uid=108(magvault) gid=108(magvault) groups=108(magvault),991(render),1001(magvault-spool),1002(magvault-producer)
+magvault-spool:x:1001:magvault,elever

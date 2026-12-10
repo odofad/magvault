@@ -1,0 +1,55 @@
+
+ok
+Thu Dec 10 20:32:51 UTC 2026
+wildraid/magvault/db@pre-664d23e                                   Thu Dec 10 20:32 2026
+total 6756
+drwxr-xr-x   4 magvault magvault    4096 Dec 10 20:32 .
+drwxr-x---+ 40 magvault magvault    4096 Dec 10 20:32 ..
+drwxr-xr-x   2 magvault magvault    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault    4096 Dec  8 07:19 etc-magvault
+-rwxr-xr-x   1 magvault magvault  797648 Dec 10 10:21 magvault-helper.975e052
+-rwxr-xr-x   1 magvault magvault 5646704 Dec 10 10:21 magvault.975e052
+-rw-r--r--   1 magvault magvault  454656 Dec 10 20:32 magvault.sqlite
+c5014d94187a81ace1f7ee1fc277a41fd69e516ddd489c36fd3a99ac349bdd66  /home/magvault/backup-20261210-pre664d23e/magvault.975e052
+b197ed7272fae597efab82b83e33dbad601ddde0494bc8c85c486086bd3fe835  /home/magvault/backup-20261210-pre664d23e/magvault-helper.975e052
+
+ create mode 100644 docs/tests/assets/zmag-multipath-recheck-975e052-20261210/step4.txt
+ create mode 100644 docs/tests/assets/zmag-multipath-recheck-975e052-20261210/step5.txt
+ create mode 100644 docs/tests/zmag-multipath-recheck-975e052-20261210.md
+ create mode 100644 src/tui/server/zmag/bin.rs
+ create mode 100644 src/zmag/pull.rs
+664d23e zmag: a waiting cold pull names the zmag seen most recently
+664d23e zmag: a waiting cold pull names the zmag seen most recently
+9dc4919 docs: eject, import, evict, the recycle bin and cold pull
+baff32b feat(tui): eject, import, evict and the recycle bin in the Zmag manager
+3f83142 zmag: evict to cold, the recycle bin, and cold pull in serve
+1db17b5 helper: zmag-export (eject) and zmag-import
+b67cc4f zmag: read a SAS drive's SMART in its own words
+b9fca7b docs: zmag multipath recheck on 975e052 (2026-12-10)
+
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 36.79s
+
+real	0m36.896s
+user	3m0.853s
+sys	0m3.248s
+-rwxr-xr-x 2 magvault magvault 5752640 Dec 10 20:33 target/release/magvault
+-rwxr-xr-x 2 magvault magvault  805648 Dec 10 20:33 target/release/magvault-helper
+
+active
+c345aa05dd734d6c5e0bdb3fa00c247bcdbceb7ea181caa044047eead5492802  /usr/local/bin/magvault
+bc38ac364b1cfd212cf249f32ea2f4b9165736aabf4747f5f88351177c0a5c85  /usr/lib/magvault/magvault-helper
+c345aa05dd734d6c5e0bdb3fa00c247bcdbceb7ea181caa044047eead5492802  /proc/418514/exe
+-rwxr-xr-x 1 root root  805648 Dec 10 20:33 /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 5752640 Dec 10 20:33 /usr/local/bin/magvault
+magvault P
+    (root) /usr/lib/magvault/magvault-helper
+    (root) /usr/lib/magvault/magvault-helper
+Dec 10 20:33:51 elever systemd[1]: magvault-serve.service: Deactivated successfully.
+Dec 10 20:33:51 elever systemd[1]: Stopped magvault-serve.service - Magvault serve (client committer).
+Dec 10 20:33:51 elever systemd[1]: magvault-serve.service: Consumed 4min 29.786s CPU time over 10h 12min 26.013s wall clock time, 13.1M memory peak.
+Dec 10 20:33:52 elever systemd[1]: Started magvault-serve.service - Magvault serve (client committer).
+Dec 10 20:33:52 elever magvault[418514]: serving client commits from /srv/magvault/mags/.incoming/.clients (Ctrl+C to stop)
+2026-12-08.log
+2026-12-09.log
+2026-12-10.log

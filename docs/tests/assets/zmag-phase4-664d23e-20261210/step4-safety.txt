@@ -1,0 +1,19 @@
+
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+97559702	/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+97559702	/home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+15
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/ascmhl_chain.xml
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/0001_20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e_2026-12-08_071102Z.mhl
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INT
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INP
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.BNP
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/PRV00001.BIN

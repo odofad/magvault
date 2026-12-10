@@ -1,0 +1,42 @@
+
+drwxrws--- magvaultclient:magvault-spool 4 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+drwxr-s--- magvaultclient:magvault-spool 5 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+drwxr-s--- magvaultclient:magvault-spool 6 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT
+-rwxr-x--- magvaultclient:magvault-spool 7 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/STATUS.BIN
+-rwxr-x--- magvaultclient:magvault-spool 786 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/MEDIAPRO.XML
+drwxr-s--- magvaultclient:magvault-spool 3 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL
+-rwxr-x--- magvaultclient:magvault-spool 219873 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG
+drwxr-s--- magvaultclient:magvault-spool 4 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP
+-rwxr-x--- magvaultclient:magvault-spool 25171320 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+-rwxr-x--- magvaultclient:magvault-spool 1435 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001M01.XML
+drwxr-s--- magvaultclient:magvault-spool 3 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY
+-rwxr-x--- magvaultclient:magvault-spool 0 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY/SONYCARD.IND
+drwxr-s--- magvaultclient:magvault-spool 3 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD
+drwxr-s--- magvaultclient:magvault-spool 4 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV
+-rwxr-x--- magvaultclient:magvault-spool 562 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/INDEX.BDM
+-rwxr-x--- magvaultclient:magvault-spool 58 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/MOVIEOBJ.BDM
+drwxr-s--- magvaultclient:magvault-spool 6 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+-rwxr-x--- magvaultclient:magvault-spool 2457600 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INT
+-rwxr-x--- magvaultclient:magvault-spool 33554432 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INP
+-rwxr-x--- magvaultclient:magvault-spool 33554432 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.BNP
+-rwxr-x--- magvaultclient:magvault-spool 2592512 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/PRV00001.BIN
+# file: /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+# owner: magvaultclient
+# group: magvault-spool
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+drwxr-xr-x 52 magvault magvault 52 Dec  8 14:19 /srv/magvault/mags
+# file: /srv/magvault/mags
+# owner: magvault
+# group: magvault
+user::rwx
+group::r-x
+other::r-x
+
+---------------------- /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+USER         PID CMD
+magvault  418514 /usr/local/bin/magvault --config /home/magvault/config serve
+magvault  419139 /usr/local/bin/magvault ui

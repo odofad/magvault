@@ -1,0 +1,33 @@
+
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-05   7.27T  32.5M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+zmag_auto_backup: off
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e|cold
+0
+Error: in prepare, ambiguous column name: status
+  select zmag_id,status,copied_at from placements p join mags m on m.id=p.mag_id
+                 ^--- error here
+2026-12-10T20:33:51Z  INFO   system    serve stopped
+2026-12-10T20:33:52Z  INFO   system    serve started (client commits)
+2026-12-10T20:35:45Z  INFO   zmag      Create zmag-05 (primary) from sdk sdl dm-1 sdn by magvault: zmag-05 created and mounted; serve lists it within a few seconds
+2026-12-10T20:35:48Z  INFO   zmag      zmag-05 (primary) seen for the first time, mounted at /mnt/zmags/zmag-05
+2026-12-10T20:36:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-05 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-10T20:36:19Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-05 started (rsync, whole mag)
+2026-12-10T20:36:21Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-05 and verified (copy 3)
+2026-12-10T20:37:17Z  INFO   zmag      Read SMART of dm-1 by magvault: SMART of dm-1 read
+2026-12-10T20:38:35Z  INFO   zmag      Eject zmag-05 by magvault: zmag-05 ejected; its drives can be removed
+2026-12-10T20:39:20Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-05: imported
+2026-12-10T20:39:54Z  INFO   zmag      Import the zmags on the attached drives by magvault: no zmag to import on the attached drives
+2026-12-10T20:40:29Z  INFO   zmag      mag-evict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is cold (copies on zmag-01, zmag-04, zmag-05); its folder stays on the server until it is cleared from the recycle bin
+2026-12-10T20:41:53Z  INFO   zmag      mag-unevict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is online again (it was still on the server)
+2026-12-10T20:42:21Z  INFO   zmag      mag-evict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is cold (copies on zmag-01, zmag-04, zmag-05); its folder stays on the server until it is cleared from the recycle bin
+2026-12-10T20:43:46Z  WARN   zmag      mag-purge by magvault refused: /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e not fully cleared: Permission denied (os error 13)
+Thu Dec 10 20:45:08 UTC 2026

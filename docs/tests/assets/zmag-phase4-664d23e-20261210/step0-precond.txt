@@ -1,0 +1,175 @@
+
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+== Z1X6PD0V  -> 
+readlink: missing operand
+Try 'readlink --help' for more information.
+wipefs: no device specified
+Try 'wipefs --help' for more information.
+loop0                      66.8M loop
+loop2                       1.5M loop
+loop3                       1.5M loop
+loop4                      44.7M loop
+loop5                      32.5M loop
+loop6                      66.8M loop
+sda                       167.7G disk
+├─sda1                        1M part
+├─sda2                        2G part
+└─sda3                    165.7G part
+  └─ubuntu--vg-ubuntu--lv   165G lvm
+sdb                         7.3T disk
+├─sdb1                      7.3T part
+└─sdb9                        8M part
+sdc                         7.3T disk
+├─sdc1                      7.3T part
+└─sdc9                        8M part
+sdd                         7.3T disk
+├─sdd1                      7.3T part
+└─sdd9                        8M part
+sde                         7.3T disk
+├─sde1                      7.3T part
+└─sde9                        8M part
+sdf                         1.8T disk
+├─sdf1                      1.8T part
+└─sdf9                        8M part
+sdg                         1.8T disk
+├─sdg1                      1.8T part
+└─sdg9                        8M part
+sdh                         1.8T disk
+├─sdh1                      1.8T part
+└─sdh9                        8M part
+sdi                         1.8T disk
+├─sdi1                      1.8T part
+└─sdi9                        8M part
+sdj                         7.5G disk
+└─sdj1                      7.5G part
+sdk                         1.8T disk
+sdl                         1.8T disk
+sdm                         2.7T disk
+└─mpatha                    2.7T mpath
+sdn                         1.8T disk
+sdo                         2.7T disk
+└─mpatha                    2.7T mpath
+== ZC20L2LA  -> 
+readlink: missing operand
+Try 'readlink --help' for more information.
+wipefs: no device specified
+Try 'wipefs --help' for more information.
+loop0                      66.8M loop
+loop2                       1.5M loop
+loop3                       1.5M loop
+loop4                      44.7M loop
+loop5                      32.5M loop
+loop6                      66.8M loop
+sda                       167.7G disk
+├─sda1                        1M part
+├─sda2                        2G part
+└─sda3                    165.7G part
+  └─ubuntu--vg-ubuntu--lv   165G lvm
+sdb                         7.3T disk
+├─sdb1                      7.3T part
+└─sdb9                        8M part
+sdc                         7.3T disk
+├─sdc1                      7.3T part
+└─sdc9                        8M part
+sdd                         7.3T disk
+├─sdd1                      7.3T part
+└─sdd9                        8M part
+sde                         7.3T disk
+├─sde1                      7.3T part
+└─sde9                        8M part
+sdf                         1.8T disk
+├─sdf1                      1.8T part
+└─sdf9                        8M part
+sdg                         1.8T disk
+├─sdg1                      1.8T part
+└─sdg9                        8M part
+sdh                         1.8T disk
+├─sdh1                      1.8T part
+└─sdh9                        8M part
+sdi                         1.8T disk
+├─sdi1                      1.8T part
+└─sdi9                        8M part
+sdj                         7.5G disk
+└─sdj1                      7.5G part
+sdk                         1.8T disk
+sdl                         1.8T disk
+sdm                         2.7T disk
+└─mpatha                    2.7T mpath
+sdn                         1.8T disk
+sdo                         2.7T disk
+└─mpatha                    2.7T mpath
+== 314AKTRKFWCC  -> 
+readlink: missing operand
+Try 'readlink --help' for more information.
+wipefs: no device specified
+Try 'wipefs --help' for more information.
+loop0                      66.8M loop
+loop2                       1.5M loop
+loop3                       1.5M loop
+loop4                      44.7M loop
+loop5                      32.5M loop
+loop6                      66.8M loop
+sda                       167.7G disk
+├─sda1                        1M part
+├─sda2                        2G part
+└─sda3                    165.7G part
+  └─ubuntu--vg-ubuntu--lv   165G lvm
+sdb                         7.3T disk
+├─sdb1                      7.3T part
+└─sdb9                        8M part
+sdc                         7.3T disk
+├─sdc1                      7.3T part
+└─sdc9                        8M part
+sdd                         7.3T disk
+├─sdd1                      7.3T part
+└─sdd9                        8M part
+sde                         7.3T disk
+├─sde1                      7.3T part
+└─sde9                        8M part
+sdf                         1.8T disk
+├─sdf1                      1.8T part
+└─sdf9                        8M part
+sdg                         1.8T disk
+├─sdg1                      1.8T part
+└─sdg9                        8M part
+sdh                         1.8T disk
+├─sdh1                      1.8T part
+└─sdh9                        8M part
+sdi                         1.8T disk
+├─sdi1                      1.8T part
+└─sdi9                        8M part
+sdj                         7.5G disk
+└─sdj1                      7.5G part
+sdk                         1.8T disk
+sdl                         1.8T disk
+sdm                         2.7T disk
+└─mpatha                    2.7T mpath
+sdn                         1.8T disk
+sdo                         2.7T disk
+└─mpatha                    2.7T mpath
+== mpath
+mpatha  2.7T mpath
+lrwxrwxrwx  1 root root   10 Dec 10 09:18 dm-uuid-mpath-35000cca05859fccc -> ../../dm-1
+lrwxrwxrwx  1 root root   10 Dec 10 09:18 scsi-35000cca05859fccc -> ../../dm-1
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+2026-12-10T20:33:51Z  INFO   system    serve stopped
+2026-12-10T20:33:52Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-10T20:33:52Z  INFO   system    serve started (client commits)
+0
+
+lrwxrwxrwx  1 root root    9 Dec  9 19:14 scsi-35000039aabb80159 -> ../../sdn
+lrwxrwxrwx  1 root root    9 Dec  9 21:34 scsi-35000c50090a46e0d -> ../../sdk
+lrwxrwxrwx  1 root root    9 Dec  9 19:14 scsi-35000c500a27ffad0 -> ../../sdl
+lrwxrwxrwx  1 root root    9 Dec  9 19:14 wwn-0x5000039aabb80159 -> ../../sdn
+lrwxrwxrwx  1 root root    9 Dec  9 21:34 wwn-0x5000c50090a46e0d -> ../../sdk
+lrwxrwxrwx  1 root root    9 Dec  9 19:14 wwn-0x5000c500a27ffad0 -> ../../sdl
+== sdk Model Family: Seagate Constellation ES.3 Device Model: ST2000NM0033-9ZM175 Serial Number: Z1X6PD0V 
+== sdl Model Family: Seagate Enterprise Capacity 3.5 HDD Device Model: ST2000NM0055-1V4104 Serial Number: ZC20L2LA 
+== sdn Model Family: Toshiba MG04ACA... Enterprise HDD Device Model: TOSHIBA MG04ACA200N Serial Number: 314AKTRKFWCC 

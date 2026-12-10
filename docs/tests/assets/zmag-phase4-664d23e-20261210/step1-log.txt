@@ -1,0 +1,6 @@
+
+2026-12-10T20:35:45Z  INFO   zmag      Create zmag-05 (primary) from sdk sdl dm-1 sdn by magvault: zmag-05 created and mounted; serve lists it within a few seconds
+2026-12-10T20:35:48Z  INFO   zmag      zmag-05 (primary) seen for the first time, mounted at /mnt/zmags/zmag-05
+2026-12-10T20:36:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-05 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-10T20:36:19Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-05 started (rsync, whole mag)
+2026-12-10T20:36:21Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-05 and verified (copy 3)

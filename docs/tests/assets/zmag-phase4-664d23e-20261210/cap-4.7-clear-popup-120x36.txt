@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  recycle bin  ·  magvault · admin                                  serve alive
+╔ Recycle bin · hot & cold ════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                      ║
+║ 1 mag(s) hot & cold, 97.6 MB on the server                                                                           ║
+║                                                                                                                      ║
+║     mag                 size        copies on                                                                        ║
+║ ▶ [ ] 20261127_fbbc7e  97.6 MB     zmag-01, zmag-04, zmag-05                                                         ║
+║                                                                                                                      ║
+║ d deletes only the server's working copy; the zmag copies stay.                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                     ╔ Clear from the recycle bin ══════════════════════════════════════════════╗                     ║
+║                     ║                                                                          ║                     ║
+║                     ║  Clear 1 mag(s) from the server, 97.6 MB in all:                         ║                     ║
+║                     ║    20261127_fbbc7e  97.6 MB                                              ║                     ║
+║                     ║                                                                          ║                     ║
+║                     ║  Their working copies are deleted; the zmag copies stay.                 ║                     ║
+║                     ║  Type yes to clear:  ▏                                                   ║                     ║
+║                     ║                                                                          ║                     ║
+║                     ║  Enter clear · Esc cancel                                                ║                     ║
+║                     ╚══════════════════════════════════════════════════════════════════════════╝                     ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · r refresh · Esc back to zmag manager
+ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is cold (copies on zmag-01, zmag-04, zmag-05); its folder stays on the se

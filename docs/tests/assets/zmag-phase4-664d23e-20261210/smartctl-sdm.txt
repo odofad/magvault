@@ -1,0 +1,57 @@
+
+smartctl 7.5 2025-04-30 r5714 [x86_64-linux-7.0.0-44-generic] (local build)
+Copyright (C) 2002-25, Bruce Allen, Christian Franke, www.smartmontools.org
+
+=== START OF INFORMATION SECTION ===
+Vendor:               HGST
+Product:              HUS724030ALS640
+Revision:             A1C4
+Compliance:           SPC-4
+User Capacity:        3,000,592,982,016 bytes [3.00 TB]
+Logical block size:   512 bytes
+LU is resource provisioned, LBPRZ=0
+Rotation Rate:        7200 rpm
+Form Factor:          3.5 inches
+Logical Unit id:      0x5000cca05859fccc
+Serial number:        P9HLH5VW
+Device type:          disk
+Transport protocol:   SAS (SPL-4)
+Local Time is:        Thu Dec 10 20:37:30 2026 UTC
+SMART support is:     Available - device has SMART capability.
+SMART support is:     Enabled
+Temperature Warning:  Enabled
+
+=== START OF READ SMART DATA SECTION ===
+SMART Health Status: OK
+
+Current Drive Temperature:     31 C
+Drive Trip Temperature:        85 C
+
+Accumulated power on time, hours:minutes 518:17
+Manufactured in week 07 of year 2015
+Specified cycle count over device lifetime:  50000
+Accumulated start-stop cycles:  39
+Specified load-unload count over device lifetime:  600000
+Accumulated load-unload cycles:  3025
+Elements in grown defect list: 0
+
+Vendor (Seagate Cache) information
+  Blocks sent to initiator = 34118613770174464
+
+Error counter log:
+           Errors Corrected by           Total   Correction     Gigabytes    Total
+               ECC          rereads/    errors   algorithm      processed    uncorrected
+           fast | delayed   rewrites  corrected  invocations   [10^9 bytes]  errors
+read:    1285054        0         0   1285054   15577829     129900.128           0
+write:         0        0         0         0    1634222     160853.048           0
+verify:   667211        0         0    667211       5850     103469.454           0
+
+Non-medium error count:        0
+
+SMART Self-test log
+Num  Test              Status                 segment  LifeTime  LBA_first_err [SK ASC ASQ]
+     Description                              number   (hours)
+# 1  Background short  Completed                   -     508                 - [-   -    -]
+
+Long (extended) Self-test duration: 29637 seconds [8.2 hours]
+
