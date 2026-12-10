@@ -117,17 +117,37 @@ fn mounted<'a>(pools: &'a [Pool], zmag: &str) -> Option<&'a Pool> {
 fn record(db: &Db, log: &Log, p: &Pool, now: &str) {
     let (Some(role), Some(mount)) = (p.role, &p.mountpoint) else { return };
     match store::seen(db, &p.name, role, &p.guid, p.size, now) {
-        Ok(true) => {
+        Ok(store::Seen::New) => {
             log.info("zmag", &format!("{} ({role}) seen for the first time, mounted at {}", p.name, mount.display()))
         }
-        Ok(false) => {}
+        Ok(store::Seen::Recreated) => log.warn(
+            "zmag",
+            &format!("{} is a new pool under a known name: the copies recorded on the old one no longer count", p.name),
+        ),
+        Ok(store::Seen::Known) => {}
         Err(e) => log.error("zmag", &format!("cannot record {}: {}", p.name, e.msg()), &[]),
+    }
+    if let Err(e) = check_folders(db, log, p, mount) {
+        log.error("zmag", &format!("{}: copies not checked: {}", p.name, e.msg()), &[]);
     }
     if !mount.join(MANIFEST).exists() {
         if let Err(e) = write_manifest(db, &p.name, mount) {
             log.warn("zmag", &format!("{}: manifest not written: {}", p.name, e.msg()));
         }
     }
+}
+
+/// A complete copy whose folder is not on the mounted zmag no longer counts (suspect).
+fn check_folders(db: &Db, log: &Log, p: &Pool, mount: &Path) -> Result<()> {
+    let mags = crate::mag::store::sizes(db)?;
+    for id in store::complete_on(db, &p.name)? {
+        let Some(m) = mags.iter().find(|m| m.id == id) else { continue };
+        if !mount.join(super::MAGS_DIR).join(&m.folder).is_dir() {
+            store::suspect(db, &p.name, Some(&id), "its folder is not on the zmag")?;
+            log.warn("zmag", &format!("{}: {} is not on it; that copy no longer counts", p.name, m.folder));
+        }
+    }
+    Ok(())
 }
 
 /// `<mount>/magvault-zmag.txt` from the database (id, role, created, the mags it holds).
@@ -338,6 +358,11 @@ mod tests {
         assert_eq!((j.status, j.bytes_done), (CopyJobStatus::Done, 7));
         let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
         assert!(manifest.ends_with(&format!("mag: {M}\n")), "{manifest}");
+        // The copy's folder disappears from the zmag: on the next pass it no longer counts.
+        std::fs::remove_dir_all(&copied).unwrap();
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        let p = &store::placements(&s.db).unwrap()[0];
+        assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "its folder is not on the zmag"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

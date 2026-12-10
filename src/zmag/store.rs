@@ -37,6 +37,8 @@ crate::text_enum! {
 
 /// Where a zmag is: on this server, or a remote station (status only here).
 pub const LOCAL: &str = "local";
+/// A zmag the admin said is gone for good (destroyed, retired): its copies do not count.
+pub const FORGOTTEN: &str = "forgotten";
 
 /// A `zmags` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +57,20 @@ impl Zmag {
     pub fn is_local(&self) -> bool {
         self.station == LOCAL
     }
+
+    pub fn is_forgotten(&self) -> bool {
+        self.station == FORGOTTEN
+    }
+}
+
+/// What recording a local pool found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seen {
+    New,
+    Known,
+    /// Known by name, but the pool is another one (destroyed and created again): the
+    /// copies recorded on the old pool are no longer there.
+    Recreated,
 }
 
 impl FromRow for Zmag {
@@ -82,25 +98,60 @@ pub fn zmags(db: &Db) -> Result<Vec<Zmag>> {
     )
 }
 
-/// A local pool seen now: added the first time (its role from the pool), else its size and
-/// last-seen time brought up to date. Returns true when it was new.
+/// A local pool seen now: added the first time (its role from the pool), else its size,
+/// last-seen time and place (back to local, if it had been forgotten) brought up to date.
+/// A pool recreated under a known name has its old copies marked suspect.
 ///
 /// # Errors
 /// A database error.
-pub fn seen(db: &Db, id: &str, role: Role, guid: &str, size: u64, now: &str) -> Result<bool> {
+pub fn seen(db: &Db, id: &str, role: Role, guid: &str, size: u64, now: &str) -> Result<Seen> {
+    let before = zmags(db)?.into_iter().find(|z| z.id == id);
     let n = db.execute(
-        "UPDATE zmags SET pool_guid = ?2, capacity_bytes = ?3, last_seen_at = ?4 WHERE id = ?1",
-        &[id.into(), guid.into(), size.into(), now.into()],
+        "UPDATE zmags SET pool_guid = ?2, capacity_bytes = ?3, last_seen_at = ?4, station = ?5 WHERE id = ?1",
+        &[id.into(), guid.into(), size.into(), now.into(), LOCAL.into()],
     )?;
     if n > 0 {
-        return Ok(false);
+        if before.is_some_and(|z| z.pool_guid != guid) {
+            suspect(db, id, None, "the pool was created again under this name; this copy is not on it")?;
+            return Ok(Seen::Recreated);
+        }
+        return Ok(Seen::Known);
     }
     db.execute(
         "INSERT INTO zmags(id, role, pool_guid, station, capacity_bytes, created_at, last_seen_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
         &[id.into(), role.as_str().into(), guid.into(), LOCAL.into(), size.into(), now.into()],
     )?;
-    Ok(true)
+    Ok(Seen::New)
+}
+
+/// Complete copies on `zmag` (one mag's, or all) are no longer counted: marked suspect with
+/// the reason. Returns how many.
+///
+/// # Errors
+/// A database error.
+pub fn suspect(db: &Db, zmag: &str, mag: Option<&str>, why: &str) -> Result<usize> {
+    db.execute(
+        "UPDATE placements SET status = ?3, error = ?4 WHERE zmag_id = ?1 AND status = ?2 AND (?5 IS NULL OR mag_id = ?5)",
+        &[
+            zmag.into(),
+            PlacementStatus::Complete.as_str().into(),
+            PlacementStatus::Suspect.as_str().into(),
+            why.into(),
+            Value::from(mag),
+        ],
+    )
+}
+
+/// A zmag gone for good (`zmag-forget`): its copies are suspect and its tab says forgotten.
+/// It comes back as local, its copies still suspect, if it is ever plugged in again.
+///
+/// # Errors
+/// A database error.
+pub fn forget(db: &Db, zmag: &str) -> Result<usize> {
+    let n = suspect(db, zmag, None, "the zmag was forgotten (destroyed or retired)")?;
+    db.execute("UPDATE zmags SET station = ?2 WHERE id = ?1", &[zmag.into(), FORGOTTEN.into()])?;
+    Ok(n)
 }
 
 /// A mag on a zmag.
@@ -338,8 +389,8 @@ mod tests {
         let db = &s.db;
         testkit::project(db, P, "Bamba", Kind::Real, Some(25));
         testkit::mag(db, M, P, &[("A/C1.MP4", b"one")]);
-        assert!(seen(db, "zmag-01", Role::Primary, "g1", 100, "t1").unwrap());
-        assert!(!seen(db, "zmag-01", Role::Backup, "g1", 200, "t2").unwrap(), "known: role kept");
+        assert_eq!(seen(db, "zmag-01", Role::Primary, "g1", 100, "t1").unwrap(), Seen::New);
+        assert_eq!(seen(db, "zmag-01", Role::Backup, "g1", 200, "t2").unwrap(), Seen::Known, "known: role kept");
         let z = &zmags(db).unwrap()[0];
         assert_eq!((z.role, z.capacity, z.last_seen_at.as_str(), z.is_local()), (Role::Primary, Some(200), "t2", true));
         queue(db, "j1", M, "zmag-01", 3, "magvault", "t3").unwrap();
@@ -363,6 +414,18 @@ mod tests {
         let p = &placements(db).unwrap()[0];
         assert_eq!((p.status, p.copy_number, p.error.as_str()), (PlacementStatus::Complete, Some(1), ""));
         assert_eq!(complete_on(db, "zmag-01").unwrap(), [M]);
+        // Recreated under the same name: the old copy is suspect, not counted.
+        assert_eq!(seen(db, "zmag-01", Role::Primary, "g1-new", 200, "t8").unwrap(), Seen::Recreated);
+        let p = &placements(db).unwrap()[0];
+        assert_eq!(p.status, PlacementStatus::Suspect);
+        assert!(p.error.starts_with("the pool was created again"), "{}", p.error);
+        // Forgotten: its copies suspect, its tab forgotten; seen again: local, copies still suspect.
+        placement_copying(db, "p3", M, "zmag-01").unwrap();
+        placement_complete(db, M, "zmag-01", "t9").unwrap();
+        assert_eq!(forget(db, "zmag-01").unwrap(), 1);
+        assert!(zmags(db).unwrap()[0].is_forgotten() && complete_on(db, "zmag-01").unwrap().is_empty());
+        assert_eq!(seen(db, "zmag-01", Role::Primary, "g1-new", 200, "t10").unwrap(), Seen::Known);
+        assert!(zmags(db).unwrap()[0].is_local() && complete_on(db, "zmag-01").unwrap().is_empty());
         let m = &crate::mag::store::sizes(db).unwrap()[0];
         assert_eq!((m.id.as_str(), m.size), (M, 3));
         // Every state the enums name is one the schema accepts.
