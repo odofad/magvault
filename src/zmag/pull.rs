@@ -5,7 +5,8 @@
 //! - the mag is online already: the request is complete;
 //! - the mag is cold but still on the server (hot & cold): it goes back online at once;
 //! - a mounted zmag holds a complete copy: the mag is copied back (one per pass);
-//! - none is mounted: the request waits as "dock needed", naming a zmag that holds it.
+//! - none is mounted: the request waits as "dock needed", naming the zmag holding it that
+//!   was seen most recently.
 //!
 //! The copy: a free-space check, rsync of the zmag's whole mag folder into
 //! `<incoming>/.pull-<folder>/`, every file checked against the SHA-256 stored at ingest,
@@ -67,13 +68,17 @@ fn pass(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> Result<()> {
     let mags = crate::mag::store::sizes(db)?;
     let placed = store::placements(db)?;
     let mounted: Vec<String> = pools.iter().filter(|p| p.mountpoint.is_some()).map(|p| p.name.clone()).collect();
+    // A request waits for the zmag seen most recently: the likeliest to still exist.
+    let seen: Vec<(String, String)> = store::zmags(db)?.into_iter().map(|z| (z.id, z.last_seen_at)).collect();
+    let last_seen = |z: &str| seen.iter().find(|(id, _)| id == z).map(|(_, t)| t.clone()).unwrap_or_default();
     for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.status != PullStatus::Pulling) {
         let Some(m) = mags.iter().find(|m| m.id == r.mag_id) else { continue };
-        let zmags: Vec<String> = placed
+        let mut zmags: Vec<String> = placed
             .iter()
             .filter(|p| p.mag_id == m.id && p.status == PlacementStatus::Complete)
             .map(|p| p.zmag_id.clone())
             .collect();
+        zmags.sort_by_key(|z| std::cmp::Reverse(last_seen(z)));
         let folder = if cfg.paths.mags.join(&m.folder).is_dir() { Folder::OnServer } else { Folder::Gone };
         match step(m, folder, &zmags, &mounted) {
             Step::Done(why) => {
@@ -286,7 +291,11 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         export(&s.db);
         crate::library::store::request_pull(&s.db, "r1", M, E, "magvault", "t3").unwrap();
-        // Not docked: dock needed, naming the zmag.
+        // An older copy on a zmag seen long ago (first by name): the request names zmag-01.
+        store::seen(&s.db, "zmag-00", Role::Backup, "g0", 100, "2020-01-01T00:00:00Z").unwrap();
+        store::placement_copying(&s.db, "p0", M, "zmag-00").unwrap();
+        store::placement_complete(&s.db, M, "zmag-00", "2020-01-01T00:00:00Z").unwrap();
+        // Not docked: dock needed, naming the zmag seen most recently.
         tick(&s.cfg, &s.db, &log, &[]);
         let r = &crate::library::store::open_pulls(&s.db).unwrap()[0];
         assert_eq!((r.status, r.zmag_id.as_str()), (PullStatus::DockNeeded, "zmag-01"));
