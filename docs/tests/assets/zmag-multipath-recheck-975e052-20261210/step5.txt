@@ -1,0 +1,49 @@
+
+10:29:13
+wildraid
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x00004000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x00044000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x1d1c0784000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x1d1c07c4000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: calling ioctl to re-read partition table: Success
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1: 16 bytes were erased at offset 0x00004000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1: 16 bytes were erased at offset 0x00044000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1: 16 bytes were erased at offset 0x1d1c0784000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1: 16 bytes were erased at offset 0x1d1c07c4000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: calling ioctl to re-read partition table: Success
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x00004000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x00044000 (zfs_member)
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x1d1c0784000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x1d1c07c4000 (zfs_memb
+/dev/disk/by-id/wwn-0x5000039aabb80159: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 
+/dev/disk/by-id/wwn-0x5000039aabb80159: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 
+/dev/disk/by-id/wwn-0x5000039aabb80159: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000039aabb80159: calling ioctl to re-read partition table: Success
+-- mpath
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x00004000 (zfs_member): 01 01
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x00044000 (zfs_member): 01 01
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x2baa13c4000 (zfs_member): 01
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x2baa1404000 (zfs_member): 01
+ls: cannot access '/mnt/zmags': No such file or directory
+--- verify
+sdk Z1X6PD0V wipefs:[] pt:[] parts:0
+sdl ZC20L2LA wipefs:[] pt:[] parts:0
+sdn 314AKTRKFWCC wipefs:[] pt:[] parts:0
+sdm P9HLH5VW wipefs:[] pt:[] parts:0
+sdo P9HLH5VW wipefs:[] pt:[] parts:0
+mpatha wipefs:[]
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+active
+wildraid
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf

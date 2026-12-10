@@ -1,0 +1,19 @@
+
+  pool: zmag-04
+ state: ONLINE
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-04                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+0
+2026-12-10.10:22:26 zpool create -f -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag -O magvault:role=primary -m /mnt/zmags/zmag-04 zmag-04 raidz1 /dev/disk/by-id/wwn-0x5000c50090a46e0d /dev/disk/by-id/wwn-0x5000c500a27ffad0 /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc /dev/disk/by-id/wwn-0x5000039aabb80159
+744000	5666805949888
+2026-12-10T10:22:26Z  INFO   zmag      Create zmag-04 (primary) from sdk sdl dm-1 sdn by magvault: zmag-04 created and mounted; serve lists it within a few seconds
+2026-12-10T10:22:26Z  INFO   zmag      zmag-04 (primary) seen for the first time, mounted at /mnt/zmags/zmag-04

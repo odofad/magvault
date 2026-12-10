@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                                serve alive
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-04 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-01     away         ║│ state   ONLINE      raidz1 · 4 drives · 5.7 TB · 24.9 MB used                                                        │
+║     not managed here       ║│ errors  No known data errors                                                                                         │
+║   zmag-02     away         ║│ scrub   scrub repaired 0B in 00:00:00 with 0 errors on Thu Dec 10 10:28:36 2026                                      │
+║     not managed here       ║│                                                                                                                      │
+║   zmag-03     away         ║│ drive       state       read/write/cksum                                                                             │
+║     not managed here       ║│   sdk       ONLINE      0 0 0                                                                                        │
+║ ▶ zmag-04     ONLINE       ║│   sdl       ONLINE      0 0 0                                                                                        │
+║                            ║│   dm-1      ONLINE      0 0 0   multipath (sdm sdo)                                                                  │
+║                            ║│   sdn       ONLINE      0 0 0                                                                                        │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║                            ║┌ 3 SMART · selected drive sdk ────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│ m reads SMART for the selected drive (sudo password).                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│ zpool actions need the sudo password. Local pools only.                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager
+ scrub of zmag-04 started; progress shows in its scrub line

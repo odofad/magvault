@@ -1,0 +1,22 @@
+
+  pool: zmag-04
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:00 with 0 errors on Thu Dec 10 10:28:36 2026
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-04                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+2026-12-10T10:28:36Z  INFO   zmag      Scrub zmag-04 by magvault: scrub of zmag-04 started; progress shows in its scrub line
