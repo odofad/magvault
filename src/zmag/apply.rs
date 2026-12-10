@@ -1,6 +1,11 @@
 //! serve's side of the Zmag manager's requests (admin only): `zmag-copy` queues a whole-mag
 //! copy to a zmag, `zmag-auto` turns auto-backup on or off. The copy itself runs in serve's
 //! zmag worker (`copy`).
+//!
+//! Evict (PLAN.md "Becoming cold", decided 2026-12-10): `mag-evict` marks a mag cold once it
+//! has complete, verified copies on two different zmags (no re-check: one may be offsite).
+//! Its folder stays on the server ("hot & cold", the recycle bin) until `mag-purge` clears
+//! it; `mag-unevict` puts a hot & cold mag back online.
 
 use super::store::{self, PlacementStatus};
 use super::{set_auto_backup, Auto};
@@ -17,6 +22,12 @@ pub const NOT_ADMIN: &str =
 /// # Errors
 /// The request cannot be applied (the reason is the answer).
 pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<String> {
+    match r.action {
+        RequestAction::MagEvict => return evict(cfg, db, &r.mag, now),
+        RequestAction::MagUnevict => return unevict(cfg, db, &r.mag, now),
+        RequestAction::MagPurge => return purge(cfg, db, &r.mag),
+        _ => {}
+    }
     if r.action == RequestAction::ZmagAuto {
         let a = Auto::parse_word(&r.name).unwrap_or_default();
         set_auto_backup(&cfg.dir, a)?;
@@ -58,6 +69,100 @@ pub fn queue_copy(cfg: &Config, db: &Db, mag: &str, zmag: &str, by: &str, now: &
     }
     store::queue(db, &crate::util::uuid_v4()?, mag, zmag, m.size as i64, by, now)?;
     Ok(format!("copy of {} to {zmag} ({}) queued: rsync of the whole mag, then a hash check", m.folder, z.role))
+}
+
+/// The zmags holding a complete copy of `mag`, each once.
+fn copies(db: &Db, mag: &str) -> Result<Vec<String>> {
+    let mut z: Vec<String> = store::placements(db)?
+        .into_iter()
+        .filter(|p| p.mag_id == mag && p.status == PlacementStatus::Complete)
+        .map(|p| p.zmag_id)
+        .collect();
+    z.dedup();
+    Ok(z)
+}
+
+fn mag_of(db: &Db, mag: &str) -> Result<crate::mag::store::MagSize> {
+    match crate::mag::store::sizes(db)?.into_iter().find(|m| m.id == mag) {
+        Some(m) => Ok(m),
+        None => crate::bail!("no mag {mag}"),
+    }
+}
+
+/// Two complete copies on different zmags, or why not.
+fn two_copies(db: &Db, m: &crate::mag::store::MagSize) -> Result<Vec<String>> {
+    let z = copies(db, &m.id)?;
+    if z.len() < 2 {
+        crate::bail!(
+            "{} has {} verified zmag copy(ies){}; evicting needs copies on two different zmags",
+            m.folder,
+            z.len(),
+            if z.is_empty() { String::new() } else { format!(" ({})", z.join(", ")) }
+        );
+    }
+    Ok(z)
+}
+
+/// `mag-evict`: online, on disk, two copies → cold (the folder stays).
+fn evict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
+    let m = mag_of(db, mag)?;
+    if m.status != MagStatus::Online || !cfg.paths.mags.join(&m.folder).is_dir() {
+        crate::bail!("{} is not online on the server ({}); only an online mag is evicted", m.folder, m.status);
+    }
+    let z = two_copies(db, &m)?;
+    crate::mag::store::set_status(db, mag, MagStatus::Cold, now)?;
+    Ok(format!(
+        "{} is cold (copies on {}); its folder stays on the server until it is cleared from the recycle bin",
+        m.folder,
+        z.join(", ")
+    ))
+}
+
+/// `mag-unevict`: a cold mag still on disk goes back online (nothing is copied).
+fn unevict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
+    let m = mag_of(db, mag)?;
+    if m.status != MagStatus::Cold {
+        crate::bail!("{} is not cold ({})", m.folder, m.status);
+    }
+    if !cfg.paths.mags.join(&m.folder).is_dir() {
+        crate::bail!("{} is no longer on the server (cleared); it comes back by a cold pull", m.folder);
+    }
+    crate::mag::store::set_status(db, mag, MagStatus::Online, now)?;
+    Ok(format!("{} is online again (it was still on the server)", m.folder))
+}
+
+/// `mag-purge`: delete a hot & cold mag's working copy. Checked against the database only
+/// (cold, two complete copies still recorded, no copy or pull of it under way); the folder
+/// name must be a mag folder name directly under the mags root.
+fn purge(cfg: &Config, db: &Db, mag: &str) -> Result<String> {
+    let m = mag_of(db, mag)?;
+    if m.status != MagStatus::Cold {
+        crate::bail!("{} is not cold ({}); only an evicted mag is cleared", m.folder, m.status);
+    }
+    let z = two_copies(db, &m)?;
+    if store::jobs(db, 0)?.iter().any(|j| j.mag_id == mag) {
+        crate::bail!("a zmag copy of {} is queued or running; clear it after", m.folder);
+    }
+    if crate::library::store::open_pulls(db)?.iter().any(|p| p.mag_id == mag) {
+        crate::bail!("{} has an open cold-pull request; it is about to come back online", m.folder);
+    }
+    let named =
+        m.folder.len() > 9 && m.folder.as_bytes()[8] == b'_' && m.folder[..8].bytes().all(|c| c.is_ascii_digit());
+    if !named || m.folder.contains('/') || m.folder.contains("..") {
+        crate::bail!("{:?} is not a mag folder name; nothing is deleted", m.folder);
+    }
+    let dir = cfg.paths.mags.join(&m.folder);
+    if !dir.is_dir() {
+        crate::bail!("{} is not on the server (already cleared)", m.folder);
+    }
+    std::fs::remove_dir_all(&dir)
+        .map_err(|e| crate::error::Error::new(format!("{} not fully cleared: {e}", dir.display())))?;
+    Ok(format!(
+        "{} cleared from the server ({} freed); its copies stay on {}",
+        m.folder,
+        crate::util::human(m.size),
+        z.join(", ")
+    ))
 }
 
 #[cfg(test)]
@@ -104,6 +209,51 @@ mod tests {
         assert!(bad.contains("is not a zmag name"), "{bad}");
         let bad = Request::parse(&req(RequestAction::ZmagAuto, "", "maybe").render()).unwrap_err().into_msg();
         assert!(bad.contains("takes on or off"), "{bad}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn evict_needs_two_copies_keeps_the_folder_and_the_bin_clears_it() {
+        let s = testkit::server("zmag-evict");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        let ap = |a: RequestAction| apply_tx(&s.cfg, &s.db, &req(a, M, ""), "magvault", "t1").map_err(|e| e.into_msg());
+        let status = || crate::mag::store::sizes(&s.db).unwrap()[0].status;
+        for (z, role) in [("zmag-01", Role::Primary), ("zmag-02", Role::Backup)] {
+            store::seen(&s.db, z, role, &format!("g-{z}"), 100, "t0").unwrap();
+        }
+        store::placement_copying(&s.db, "p1", M, "zmag-01").unwrap();
+        store::placement_complete(&s.db, M, "zmag-01", "t0").unwrap();
+        let one = ap(RequestAction::MagEvict).unwrap_err();
+        assert!(
+            one.contains("has 1 verified zmag copy(ies) (zmag-01); evicting needs copies on two different zmags"),
+            "{one}"
+        );
+        store::placement_copying(&s.db, "p2", M, "zmag-02").unwrap();
+        store::placement_complete(&s.db, M, "zmag-02", "t0").unwrap();
+        let said = ap(RequestAction::MagEvict).unwrap();
+        assert!(said.ends_with("is cold (copies on zmag-01, zmag-02); its folder stays on the server until it is cleared from the recycle bin"), "{said}");
+        assert_eq!(status(), MagStatus::Cold);
+        assert!(dir.is_dir(), "hot & cold: still on disk");
+        assert!(ap(RequestAction::MagEvict).unwrap_err().contains("is not online"));
+        // Un-evict: back online with nothing copied; evict again.
+        assert!(ap(RequestAction::MagUnevict).unwrap().ends_with("is online again (it was still on the server)"));
+        assert_eq!(status(), MagStatus::Online);
+        assert!(ap(RequestAction::MagPurge).unwrap_err().contains("only an evicted mag is cleared"));
+        ap(RequestAction::MagEvict).unwrap();
+        // A copy of it queued: not cleared yet.
+        store::queue(&s.db, "j1", M, "zmag-02", 3, "magvault", "t2").unwrap();
+        assert!(ap(RequestAction::MagPurge).unwrap_err().contains("is queued or running"));
+        store::set_status(&s.db, "j1", store::CopyJobStatus::Cancelled, None, "t3").unwrap();
+        let cleared = ap(RequestAction::MagPurge).unwrap();
+        assert!(
+            cleared.contains("cleared from the server") && cleared.ends_with("its copies stay on zmag-01, zmag-02"),
+            "{cleared}"
+        );
+        assert!(!dir.exists());
+        assert_eq!(status(), MagStatus::Cold, "cold: placements stay for a cold pull");
+        assert!(ap(RequestAction::MagUnevict).unwrap_err().contains("comes back by a cold pull"));
+        assert!(ap(RequestAction::MagPurge).unwrap_err().contains("already cleared"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

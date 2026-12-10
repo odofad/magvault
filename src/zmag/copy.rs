@@ -59,6 +59,11 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         Ok(n) => log.info("zmag", &format!("{n} copy(ies) that were running when serve stopped are queued again")),
         Err(e) => log.error("zmag", &format!("cannot queue the interrupted copies again: {}", e.msg()), &[]),
     }
+    match super::pull::requeue_interrupted(&db) {
+        Ok(0) => {}
+        Ok(n) => log.info("zmag", &format!("{n} cold pull(s) that were running when serve stopped wait again")),
+        Err(e) => log.error("zmag", &format!("cannot reset the interrupted cold pulls: {}", e.msg()), &[]),
+    }
     let mut said_no_zfs = false;
     while !stop.load(Ordering::SeqCst) {
         match super::zfs::pools() {
@@ -80,7 +85,8 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
     }
 }
 
-/// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy.
+/// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy, then
+/// the next cold pull (`pull`).
 pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
     let now = time::iso_utc(time::now_secs());
     for p in pools {
@@ -99,6 +105,7 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
             run(cfg, db, log, &job, pool);
         }
     }
+    super::pull::tick(cfg, db, log, pools);
 }
 
 /// The pool of this zmag when it is mounted.
@@ -218,7 +225,7 @@ fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<(
     let files = crate::probe::walk(&src)?;
     let rels: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
     let list = cfg.paths.incoming.join(format!(".zmag-copy-{}.list", job.id));
-    let ui = Progress::new(&cfg.paths.db_file(), &job.id);
+    let ui = Progress::new(&cfg.paths.db_file(), Some(&job.id));
     let copied = crate::ingest::rsync_copy(&src, &rels, &dest, &list, &ui);
     let _ = std::fs::remove_file(&list); // Only the file list; a leftover is rewritten next time.
     copied?;
@@ -229,15 +236,16 @@ fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<(
 
 /// rsync's progress, written to the copy's row every two seconds (through its own
 /// connection: the copy runs on the worker's thread, the Ui must be `Sync`).
-struct Progress {
+pub(super) struct Progress {
     db: PathBuf,
-    job: String,
+    /// The copy's row; `None` (a cold pull) records nothing.
+    job: Option<String>,
     last: Mutex<Option<Instant>>,
 }
 
 impl Progress {
-    fn new(db: &Path, job: &str) -> Progress {
-        Progress { db: db.to_path_buf(), job: job.into(), last: Mutex::new(None) }
+    pub(super) fn new(db: &Path, job: Option<&str>) -> Progress {
+        Progress { db: db.to_path_buf(), job: job.map(str::to_string), last: Mutex::new(None) }
     }
 }
 
@@ -245,7 +253,8 @@ impl Progress {
     /// Progress only: a write that fails is said in the debug log, and the next one (or
     /// the end of the copy) brings the row up to date.
     fn record(&self, done: u64) {
-        if let Err(e) = Db::open(&self.db).and_then(|db| store::set_progress(&db, &self.job, done)) {
+        let Some(job) = &self.job else { return };
+        if let Err(e) = Db::open(&self.db).and_then(|db| store::set_progress(&db, job, done)) {
             crate::log::dbg("zmag", &format!("copy progress not recorded: {}", e.msg()));
         }
     }

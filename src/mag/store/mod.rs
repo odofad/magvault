@@ -192,6 +192,18 @@ impl FromRow for MagSize {
     }
 }
 
+/// A mag's state changes (the Zmag manager: evict to cold, back online, being pulled).
+///
+/// # Errors
+/// A database error.
+pub fn set_status(db: &Db, mag: &str, status: MagStatus, now: &str) -> Result<()> {
+    db.execute(
+        "UPDATE mags SET status = ?2, updated_at = ?3 WHERE id = ?1",
+        &[mag.into(), status.as_str().into(), now.into()],
+    )
+    .map(drop)
+}
+
 /// Every mag with its size and state, newest folder first.
 ///
 /// # Errors

@@ -63,9 +63,15 @@ pub(super) fn check_logging(r: &Request) -> Result<()> {
 }
 
 /// A Zmag manager request: `zmag-copy` names the mag and the zmag (`name`), `zmag-auto`
-/// turns auto-backup `on` or `off` (`name`).
+/// turns auto-backup `on` or `off` (`name`); `mag-evict`, `mag-unevict` and `mag-purge`
+/// name the mag.
 pub(super) fn check_zmag(r: &Request) -> Result<()> {
     match r.action {
+        RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge => {
+            if !crate::util::uuid_ok(&r.mag) {
+                crate::bail!("mag is not a mag UUID");
+            }
+        }
         RequestAction::ZmagCopy => {
             if !crate::util::uuid_ok(&r.mag) {
                 crate::bail!("mag is not a mag UUID");

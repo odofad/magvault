@@ -201,6 +201,7 @@ pub fn pulls_of(db: &Db, export: &str) -> Result<Vec<ColdPull>> {
 /// A cold-pull request still open, for the Zmag manager's operations strip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenPull {
+    pub id: String,
     pub mag_id: String,
     pub folder: String,
     pub export_name: String,
@@ -212,6 +213,7 @@ pub struct OpenPull {
 impl FromRow for OpenPull {
     fn from_row(r: &NamedRow) -> Result<Self> {
         Ok(OpenPull {
+            id: r.text("id")?,
             mag_id: r.text("mag_id")?,
             folder: r.opt_text("folder")?.unwrap_or_default(),
             export_name: r.opt_text("name")?.unwrap_or_default(),
@@ -228,11 +230,33 @@ impl FromRow for OpenPull {
 pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
     let open: Vec<Value> = PullStatus::ALL.iter().filter(|s| s.open()).map(|s| s.as_str().into()).collect();
     db.query_as(
-        "SELECT p.mag_id, m.folder, e.name, p.zmag_id, p.status FROM cold_pull_requests p
+        "SELECT p.id, p.mag_id, m.folder, e.name, p.zmag_id, p.status FROM cold_pull_requests p
          LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
          WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id",
         &open,
     )
+}
+
+/// A cold pull moves on (the Zmag manager's worker): the zmag it waits for or comes from,
+/// and why it failed. A finished one (complete, failed, cancelled) gets its time.
+///
+/// # Errors
+/// A database error.
+pub fn set_pull(
+    db: &Db,
+    id: &str,
+    status: PullStatus,
+    zmag: Option<&str>,
+    error: Option<&str>,
+    now: &str,
+) -> Result<()> {
+    let done = (!status.open()).then_some(now);
+    db.execute(
+        "UPDATE cold_pull_requests SET status = ?2, zmag_id = COALESCE(?3, zmag_id), error = ?4,
+         completed_at = ?5 WHERE id = ?1",
+        &[id.into(), status.as_str().into(), Value::from(zmag), Value::from(error), Value::from(done)],
+    )
+    .map(drop)
 }
 
 #[cfg(test)]
@@ -274,6 +298,8 @@ mod tests {
         assert!(!PullStatus::Complete.open());
         let open = open_pulls(&s.db).unwrap();
         assert_eq!((open[0].folder.as_str(), open[0].export_name.as_str()), (testkit::folder(M).as_str(), "Cutaways"));
+        set_pull(&s.db, &open[0].id, PullStatus::Complete, None, None, "t9").unwrap();
+        assert!(open_pulls(&s.db).unwrap().iter().all(|p| p.id != open[0].id), "complete: no longer open");
         assert_eq!(PullStatus::ALL.iter().filter(|s| s.open()).count(), 3, "the three IN (…) slots");
         let _ = std::fs::remove_dir_all(&s.root);
     }

@@ -96,6 +96,7 @@ pub fn data() -> ZData {
         job(&mags[4], "zmag-02", CopyJobStatus::Queued, 0),
     ];
     let pulls = vec![OpenPull {
+        id: "pull-1".into(),
         mag_id: mags[4].id.clone(),
         folder: mags[4].folder.clone(),
         export_name: "Bamba_Cutaways".into(),

@@ -46,6 +46,9 @@ crate::text_enum! {
         KeyRevoke = "key-revoke",
         ZmagCopy = "zmag-copy",
         ZmagAuto = "zmag-auto",
+        MagEvict = "mag-evict",
+        MagUnevict = "mag-unevict",
+        MagPurge = "mag-purge",
     }
 }
 
@@ -79,9 +82,17 @@ impl RequestAction {
     }
 
     /// A Zmag manager action (PLAN.md "Zmag manager", the server's admin): a whole-mag
-    /// copy to a zmag, auto-backup on or off.
+    /// copy to a zmag, auto-backup on or off, evicting a mag to cold, undoing that, and
+    /// clearing a cold mag's working copy (the recycle bin).
     pub fn is_zmag(self) -> bool {
-        matches!(self, RequestAction::ZmagCopy | RequestAction::ZmagAuto)
+        matches!(
+            self,
+            RequestAction::ZmagCopy
+                | RequestAction::ZmagAuto
+                | RequestAction::MagEvict
+                | RequestAction::MagUnevict
+                | RequestAction::MagPurge
+        )
     }
 
     /// The admin's only (the account serve runs as): the Encoder, Settings, keys, zmags.
@@ -655,7 +666,10 @@ mod tests {
                 "key-add",
                 "key-revoke",
                 "zmag-copy",
-                "zmag-auto"
+                "zmag-auto",
+                "mag-evict",
+                "mag-unevict",
+                "mag-purge"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
