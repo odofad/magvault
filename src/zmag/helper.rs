@@ -12,9 +12,21 @@ pub const HELPER: &str = crate::config::DEFAULT_HELPER;
 /// One privileged zmag action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
-    Create { name: String, role: super::Role, disks: Vec<String> },
+    Create {
+        name: String,
+        role: super::Role,
+        disks: Vec<String>,
+    },
     Scrub(String),
-    Replace { pool: String, old: String, new: String },
+    /// Eject: `zpool export`.
+    Export(String),
+    /// Import every zmag on the attached drives.
+    Import,
+    Replace {
+        pool: String,
+        old: String,
+        new: String,
+    },
     Smart(String),
     SelfTest(String),
     Hold(String),
@@ -33,6 +45,8 @@ impl Op {
                 a
             }
             Op::Scrub(p) => one("zmag-scrub", p),
+            Op::Export(p) => one("zmag-export", p),
+            Op::Import => vec!["zmag-import".to_string()],
             Op::Replace { pool, old, new } => vec!["zmag-replace".into(), pool.clone(), old.clone(), new.clone()],
             Op::Smart(d) => one("zmag-smart", d),
             Op::SelfTest(d) => one("zmag-selftest", d),
@@ -47,6 +61,8 @@ impl Op {
         match self {
             Op::Create { name, role, disks } => format!("Create {name} ({role}) from {}", disks.join(" ")),
             Op::Scrub(p) => format!("Scrub {p}"),
+            Op::Export(p) => format!("Eject {p}"),
+            Op::Import => "Import the zmags on the attached drives".into(),
             Op::Replace { pool, old, new } => format!("Replace {old} in {pool} with {new}"),
             Op::Smart(d) => format!("Read SMART of {d}"),
             Op::SelfTest(d) => format!("Start a SMART self-test on {d}"),
@@ -61,6 +77,8 @@ impl Op {
         match self {
             Op::Create { name, .. } => format!("{name} created and mounted; serve lists it within a few seconds"),
             Op::Scrub(p) => format!("scrub of {p} started; progress shows in its scrub line"),
+            Op::Export(p) => format!("{p} ejected; its drives can be removed"),
+            Op::Import => "import done; imported zmags show within a few seconds".into(),
             Op::Replace { pool, old, new } => {
                 format!("{old} in {pool} is being replaced by {new}; resilver runs by itself")
             }
@@ -142,6 +160,8 @@ mod tests {
         assert_eq!(r.args(), ["zmag-replace", "zmag-02", "sdg", "sdm"]);
         let verbs: Vec<String> = [
             Op::Scrub("p".into()),
+            Op::Export("p".into()),
+            Op::Import,
             Op::Smart("d".into()),
             Op::SelfTest("d".into()),
             Op::Hold("s".into()),
@@ -151,7 +171,19 @@ mod tests {
         .iter()
         .map(|o| o.args()[0].clone())
         .collect();
-        assert_eq!(verbs, ["zmag-scrub", "zmag-smart", "zmag-selftest", "zmag-hold", "zmag-release", "zmag-destroy"]);
+        assert_eq!(
+            verbs,
+            [
+                "zmag-scrub",
+                "zmag-export",
+                "zmag-import",
+                "zmag-smart",
+                "zmag-selftest",
+                "zmag-hold",
+                "zmag-release",
+                "zmag-destroy"
+            ]
+        );
         // The helper knows each of these verbs.
         let helper = include_str!("../bin/magvault-helper/zmag.rs");
         for v in verbs.iter().chain(["zmag-create".to_string(), "zmag-replace".to_string()].iter()) {

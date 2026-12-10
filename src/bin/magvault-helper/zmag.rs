@@ -8,6 +8,10 @@
 //!       its dm-uuid-mpath path; never two paths to one disk; drives of different sizes are
 //!       used at the smallest, as ZFS does with -f) with the fixed properties, mounted at
 //!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
+//!   zmag-export <pool>                      eject: zpool export, the drives can then be removed
+//!   zmag-import                             import every zmag-NN pool on the attached drives
+//!                                           (by-id paths); one without magvault:type=zmag is
+//!                                           exported again at once. Other pools are never touched.
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
 //!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest (a multipath
@@ -297,14 +301,71 @@ fn snapshot(verb: &str, args: &[String]) {
     }
 }
 
+/// The pools `zpool import` (no arguments) offers: (name, id, state) per `pool:` block.
+fn importable(text: &str) -> Vec<(String, String, String)> {
+    let mut out: Vec<(String, String, String)> = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if let Some(n) = line.strip_prefix("pool:") {
+            out.push((n.trim().to_string(), String::new(), String::new()));
+        } else if let (Some(v), Some(last)) = (line.strip_prefix("id:"), out.last_mut()) {
+            last.1 = v.trim().to_string();
+        } else if let (Some(v), Some(last)) = (line.strip_prefix("state:"), out.last_mut()) {
+            last.2 = v.trim().to_string();
+        }
+    }
+    out
+}
+
+/// Import every zmag the attached drives offer, each by its pool id (two exported pools can
+/// share a name), searching /dev/disk/by-id so the pool keeps its stable paths.
+fn import() {
+    let (_, offered) = capture("zpool", &["import"]);
+    let (_, here) = capture("zpool", &["list", "-H", "-o", "name"]);
+    let candidates: Vec<(String, String, String)> =
+        importable(&offered).into_iter().filter(|(n, id, _)| valid_name(n) && !id.is_empty()).collect();
+    if candidates.is_empty() {
+        println!("no zmag to import on the attached drives");
+        return;
+    }
+    let mut imported = 0;
+    for (name, id, state) in candidates {
+        if here.lines().any(|p| p == name) {
+            println!("{name}: a pool of that name is already imported; not imported");
+            continue;
+        }
+        let (code, _) = capture("zpool", &["import", "-d", "/dev/disk/by-id", &id]);
+        if code != Some(0) {
+            println!("{name}: not imported ({state})");
+            continue;
+        }
+        let (_, kind) = capture("zfs", &["get", "-H", "-o", "value", TYPE_PROP, &name]);
+        if kind.trim() != TYPE_VALUE {
+            run("zpool", &["export", &name]);
+            println!("{name}: not a zmag (no {TYPE_PROP}={TYPE_VALUE}); exported again");
+            continue;
+        }
+        println!("{name}: imported");
+        imported += 1;
+    }
+    if imported == 0 {
+        die("no zmag was imported");
+    }
+}
+
 /// A zmag verb; `false` when `verb` is not one.
 pub fn dispatch(verb: &str, args: &[String]) -> bool {
     match verb {
         "zmag-create" => create(args),
-        "zmag-scrub" => {
-            let [pool] = args else { die("usage: zmag-scrub <pool>") };
+        "zmag-scrub" | "zmag-export" => {
+            let [pool] = args else { die(&format!("usage: {verb} <pool>")) };
             check_zmag(pool);
-            run("zpool", &["scrub", pool]);
+            run("zpool", &[if verb == "zmag-scrub" { "scrub" } else { "export" }, pool]);
+        }
+        "zmag-import" => {
+            if !args.is_empty() {
+                die("usage: zmag-import");
+            }
+            import();
         }
         "zmag-replace" => replace(args),
         "zmag-smart" | "zmag-selftest" => {
@@ -362,6 +423,20 @@ mod tests {
         assert_eq!(first_path(v(&["sdo", "sdm"])).as_deref(), Some("sdm"));
         assert_eq!(first_path(v(&["dm-2", "sdo"])).as_deref(), Some("sdo"));
         assert_eq!(first_path(v(&[])), None);
+    }
+
+    #[test]
+    fn the_pools_zpool_import_offers() {
+        let text = "   pool: zmag-02\n     id: 1234567890123\n  state: ONLINE\n action: The pool can be imported.\n config:\n\n\
+\tzmag-02  ONLINE\n\n   pool: tank\n     id: 99\n  state: DEGRADED\n";
+        assert_eq!(
+            importable(text),
+            vec![
+                ("zmag-02".to_string(), "1234567890123".to_string(), "ONLINE".to_string()),
+                ("tank".into(), "99".into(), "DEGRADED".into())
+            ]
+        );
+        assert!(importable("no pools available to import\n").is_empty());
     }
 
     #[test]
