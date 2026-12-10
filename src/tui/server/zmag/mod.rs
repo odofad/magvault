@@ -19,6 +19,7 @@ use crate::zmag::helper::Op;
 use crate::zmag::Auto;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+pub mod bin;
 pub mod create;
 pub mod data;
 pub mod health;
@@ -42,6 +43,8 @@ pub enum Sub {
     Snaps(snaps::Snaps),
     Health(Box<health::Health>),
     Create(create::Create),
+    /// Cold mags still on the server (hot & cold): un-evict or clear.
+    Bin(bin::Bin),
 }
 
 /// The sudo password as typed (shown as dots, never logged; handed to sudo once).
@@ -64,6 +67,11 @@ pub enum Ask {
     },
     Password {
         op: Op,
+        text: String,
+    },
+    /// Clearing mags from the recycle bin (id, folder, size): typed `yes`, then Enter.
+    Clear {
+        mags: Vec<(String, String, u64)>,
         text: String,
     },
 }
@@ -176,11 +184,15 @@ impl App {
             Sub::Snaps(_) => self.snaps_key(k),
             Sub::Health(_) => self.health_key(k),
             Sub::Create(_) => self.create_key(k),
+            Sub::Bin(_) => self.bin_key(k),
         }
     }
 
     fn ask_key(&mut self, ask: Ask, k: KeyEvent) -> Option<Action> {
         let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
+        if let Ask::Clear { mags, text } = ask {
+            return self.clear_key(mags, text, k);
+        }
         match ask {
             Ask::Confirm { op, .. } if k.code == KeyCode::Char('y') => self.zmag.sudo_step(op),
             Ask::Confirm { op, lines } if !matches!(k.code, KeyCode::Char('n') | KeyCode::Esc) => {
@@ -199,6 +211,7 @@ impl App {
                 self.status = Some((true, format!("{}: running …", op.what())));
                 Some(Action::Zmag(ZAct::Helper(op, Some(Pw(text)))))
             }
+            Ask::Clear { .. } => None,
             Ask::Password { op, mut text } => {
                 match k.code {
                     KeyCode::Backspace => {
@@ -250,6 +263,10 @@ impl App {
                 r.name = to.word().into();
                 return self.zmag_submit(r);
             }
+            KeyCode::Char('e') => return self.evict_request(),
+            KeyCode::Char('b') => return self.open_bin(),
+            KeyCode::Char('i') => return self.zmag.sudo_step(Op::Import),
+            KeyCode::Char('x') => return self.eject(),
             KeyCode::Char('s') => return self.open_snaps(),
             KeyCode::Char('p') => return self.open_health(),
             KeyCode::Char('n') => return self.open_create(),
@@ -265,6 +282,92 @@ impl App {
             return None;
         }
         Some(Action::Submit(vec![r]))
+    }
+
+    /// `e`: evict the selected mag, once it has verified copies on two different zmags.
+    fn evict_request(&mut self) -> Option<Action> {
+        let Some(m) = self.zmag.mag() else {
+            self.status = Some((false, "select a mag first".into()));
+            return None;
+        };
+        let copies = self.zmag.data.copies(&m.id);
+        if copies.len() < 2 {
+            self.status =
+                Some((false, format!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len())));
+            return None;
+        }
+        let mut r = Request::new(RequestAction::MagEvict).ok()?;
+        r.mag = m.id.clone();
+        self.zmag_submit(r)
+    }
+
+    /// `x`: eject the selected zmag (not while a copy or pull uses it).
+    fn eject(&mut self) -> Option<Action> {
+        let z = &self.zmag;
+        let Some(t) = z.zmag().filter(|t| matches!(t.place, Place::Local { .. })) else {
+            self.status = Some((false, "select a zmag plugged in here to eject".into()));
+            return None;
+        };
+        let busy = z
+            .data
+            .jobs
+            .iter()
+            .any(|j| j.zmag_id == t.id && j.status == crate::zmag::store::CopyJobStatus::Running)
+            || z.data.pulls.iter().any(|p| p.zmag_id == t.id && p.status == crate::library::store::PullStatus::Pulling);
+        if busy {
+            self.status = Some((false, format!("{} is in use by a copy or pull; eject it when that ends", t.id)));
+            return None;
+        }
+        let op = Op::Export(t.id.clone());
+        self.zmag.sudo_step(op)
+    }
+
+    /// Typing the `yes` that clears mags from the recycle bin.
+    fn clear_key(&mut self, mags: Vec<(String, String, u64)>, mut text: String, k: KeyEvent) -> Option<Action> {
+        match k.code {
+            KeyCode::Esc => {
+                self.status = Some((false, "clear cancelled; nothing was deleted".into()));
+                None
+            }
+            KeyCode::Enter if text.trim() == "yes" => {
+                let reqs: Vec<Request> = mags
+                    .iter()
+                    .filter_map(|(id, _, _)| {
+                        let mut r = Request::new(RequestAction::MagPurge).ok()?;
+                        r.mag = id.clone();
+                        Some(r)
+                    })
+                    .collect();
+                if let Sub::Bin(b) = &mut self.zmag.sub {
+                    b.marked.clear();
+                }
+                self.zmag_submit_all(reqs)
+            }
+            KeyCode::Enter => {
+                self.status = Some((false, "type yes to clear; nothing was deleted".into()));
+                None
+            }
+            code => {
+                match code {
+                    KeyCode::Backspace => {
+                        text.pop();
+                    }
+                    KeyCode::Char(c) if !c.is_control() => text.push(c),
+                    _ => {}
+                }
+                self.zmag.ask = Some(Ask::Clear { mags, text });
+                None
+            }
+        }
+    }
+
+    /// Send several requests at once (one per mag) unless one is still waiting for serve.
+    fn zmag_submit_all(&mut self, reqs: Vec<Request>) -> Option<Action> {
+        if self.pending.is_some() {
+            self.status = Some((false, "still waiting for serve's answer to the last request".into()));
+            return None;
+        }
+        (!reqs.is_empty()).then_some(Action::Submit(reqs))
     }
 
     /// `c`: the selected mag to the selected zmag, when that can be done.
@@ -314,6 +417,7 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
         Sub::Snaps(s) => s.load(&tabs, &mags),
         Sub::Health(h) => h.load(&tabs),
         Sub::Create(c) => c.load(&tabs, &z.data.others),
+        Sub::Bin(b) => b.fit(&z.data.bin),
     }
 }
 
@@ -324,7 +428,9 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
     let (out, lines) = crate::zmag::helper::call(op, pw.map(|p| crate::fieldset::Secret(p.0)));
     match out {
         Ok(out) => {
-            let done = op.done();
+            // Import says per pool what happened; that is the answer to show.
+            let said: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+            let done = if *op == Op::Import && !said.is_empty() { said.join("; ") } else { op.done() };
             // The screen says it; a log the account cannot write is said there too.
             let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {done}", op.what()), &[]);
             app.status = Some((true, if logged.is_ok() { done } else { format!("{done} (not logged)") }));

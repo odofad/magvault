@@ -55,6 +55,8 @@ pub struct ZData {
     pub mags: Vec<MagSize>,
     /// Every mag (a zmag also holds mags that are cold on the server now).
     pub all_mags: Vec<MagSize>,
+    /// Cold mags whose folder is still on the server ("hot & cold": the recycle bin), newest first.
+    pub bin: Vec<MagSize>,
     /// Projects with online mags: (id, name), by name.
     pub projects: Vec<(String, String)>,
     pub tabs: Vec<Tab>,
@@ -77,6 +79,17 @@ impl ZData {
             .filter(|p| p.mag_id == mag && p.status == PlacementStatus::Complete)
             .map(|p| p.zmag_id.as_str())
             .collect()
+    }
+
+    /// What the contents pane says of a mag that is not online: `hot & cold` (evicted, still
+    /// on the server), `cold`, `pulling`; empty when it is online.
+    pub fn state_word(&self, mag: &str) -> &'static str {
+        match self.all_mags.iter().find(|m| m.id == mag).map(|m| m.status) {
+            Some(MagStatus::Cold) if self.bin.iter().any(|b| b.id == mag) => "hot & cold",
+            Some(MagStatus::Cold) => "cold",
+            Some(MagStatus::Pulling) => "pulling",
+            _ => "",
+        }
     }
 
     pub fn placement(&self, mag: &str, zmag: &str) -> Option<&Placement> {
@@ -122,6 +135,11 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     let db = Db::open_readonly(&cfg.paths.db_file())?;
     let all = crate::mag::store::sizes(&db)?;
     d.mags = all.iter().filter(|m| m.status == MagStatus::Online).cloned().collect();
+    d.bin = all
+        .iter()
+        .filter(|m| m.status == MagStatus::Cold && cfg.paths.mags.join(&m.folder).is_dir())
+        .cloned()
+        .collect();
     d.all_mags = all;
     let names: std::collections::BTreeMap<String, String> =
         crate::projects::store::list(&db)?.into_iter().map(|p| (p.id, p.name)).collect();

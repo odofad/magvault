@@ -105,6 +105,7 @@ pub fn data() -> ZData {
     }];
     ZData {
         all_mags: mags.clone(),
+        bin: Vec::new(),
         mags,
         projects: vec![(ACME.into(), "ACME_Campaign_2025".into()), (BAMBA.into(), "Bamba".into())],
         tabs: vec![

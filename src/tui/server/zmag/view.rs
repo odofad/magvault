@@ -25,6 +25,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     let z = &app.zmag;
     let (title, line) = match &z.sub {
         Sub::Main => ("two-pane", main_keys(body.width)),
+        Sub::Bin(_) => ("recycle bin", super::bin::keys_line()),
         Sub::Snaps(_) => ("snapshots", super::snaps::keys_line()),
         Sub::Health(_) => ("pool health", super::health::keys_line()),
         Sub::Create(_) => ("new zmag", super::create::keys_line()),
@@ -32,6 +33,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     super::super::view::header(f, head, &format!("Zmag manager  ·  {title}"), app);
     match &z.sub {
         Sub::Main => draw(f, body, z),
+        Sub::Bin(b) => super::bin::draw(f, body, b, &z.data),
         Sub::Snaps(s) => super::snaps::draw(f, body, s, &z.data),
         Sub::Health(h) => super::health::draw(f, body, h, &z.data),
         Sub::Create(c) => super::create::draw(f, body, c),
@@ -45,9 +47,9 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
 
 fn main_keys(w: u16) -> &'static str {
     if w >= 150 {
-        " Tab pane · ↑↓ move · ←→ zmag · c copy · f project · a auto-backup · n new zmag · s snapshots · p health · r refresh · F1 · Esc dashboard"
+        " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
     } else {
-        " Tab · ↑↓ · ←→ zmag · c copy · f project · a auto · n new · s snaps · p health · F1 · Esc dash"
+        " Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · Esc"
     }
 }
 
@@ -196,7 +198,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
             let start = (z.csel + 1).saturating_sub(room);
             for (i, (p, folder, size)) in rows.iter().enumerate().skip(start).take(room) {
                 let note = match p.status {
-                    PlacementStatus::Complete => Span::raw(""),
+                    PlacementStatus::Complete => Span::styled(z.data.state_word(&p.mag_id), dim()),
                     PlacementStatus::Copying => Span::styled("copying", warn()),
                     PlacementStatus::Failed | PlacementStatus::Suspect => {
                         Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(36)), warn())
@@ -326,6 +328,27 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             l.extend(lines.iter().map(|t| Line::raw(format!(" {t}"))));
             popup_frame(f, area, "Confirm destroy", l, 76);
         }
+        Ask::Clear { mags, text } => {
+            let total: u64 = mags.iter().map(|(_, _, size)| size).sum();
+            let mut l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Clear {} mag(s) from the server, {} in all:", mags.len(), human(total))),
+            ];
+            l.extend(
+                mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short_folder(f), human(*size)))),
+            );
+            if mags.len() > 6 {
+                l.push(Line::raw(format!("    and {} more", mags.len() - 6)));
+            }
+            l.extend([
+                Line::raw(""),
+                Line::raw("  Their working copies are deleted; the zmag copies stay."),
+                Line::raw(format!("  Type yes to clear:  {text}▏")),
+                Line::raw(""),
+                Line::styled("  Enter clear · Esc cancel", dim()),
+            ]);
+            popup_frame(f, area, "Clear from the recycle bin", l, 76);
+        }
         Ask::Password { op, text } => {
             let l = vec![
                 Line::raw(""),
@@ -353,6 +376,10 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "",
             "  c copies the selected mag to the selected zmag: rsync of the whole mag",
             "    directory by serve, then every file is checked against its SHA-256.",
+            "  e evicts the selected mag to cold once it has verified copies on two zmags;",
+            "    it stays on the server (hot & cold) until b, the recycle bin, clears it.",
+            "  i imports the zmags on attached drives; x ejects the selected zmag.",
+            "  A cold mag an export asks for comes back by itself when its zmag is docked.",
             "  a turns auto-backup on or off: each mounted zmag receives the mags that",
             "    have no copy on a zmag of its role yet (primary, then backup).",
             "  s snapshots · p pool health · n new zmag (four raw drives) · r read again",
@@ -361,6 +388,7 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "  any key closes",
         ],
         Sub::Snaps(_) => super::snaps::HELP,
+        Sub::Bin(_) => super::bin::HELP,
         Sub::Health(_) => super::health::HELP,
         Sub::Create(_) => super::create::HELP,
     };
