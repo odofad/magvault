@@ -111,6 +111,23 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
     out
 }
 
+/// The paths of a multipath drive (`dm-1` → `sdm`, `sdo`), by name; empty for any other.
+pub fn multipath_paths(name: &str) -> Vec<String> {
+    paths_in(std::path::Path::new("/sys/class/block"), name)
+}
+
+/// As `multipath_paths`, under `sys` (`/sys/class/block`; a scratch folder in tests).
+pub fn paths_in(sys: &std::path::Path, name: &str) -> Vec<String> {
+    if !name.starts_with("dm-") {
+        return Vec::new();
+    }
+    let mut v: Vec<String> = std::fs::read_dir(sys.join(name).join("slaves"))
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
 /// The raw drives on this machine.
 ///
 /// # Errors
@@ -138,6 +155,17 @@ NAME="sr0" PATH="/dev/sr0" SIZE="1073741312" TYPE="rom" RM="1" HOTPLUG="0" TRAN=
 NAME="loop3" PATH="/dev/loop3" SIZE="1073741824" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
 NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
 "#;
+
+    #[test]
+    fn a_multipath_drives_paths_are_its_slaves() {
+        let sys = crate::testkit::scratch("zmag-slaves");
+        std::fs::create_dir_all(sys.join("dm-1/slaves/sdo")).unwrap();
+        std::fs::create_dir_all(sys.join("dm-1/slaves/sdm")).unwrap();
+        std::fs::create_dir_all(sys.join("sdk/slaves")).unwrap();
+        assert_eq!(paths_in(&sys, "dm-1"), ["sdm", "sdo"]);
+        assert!(paths_in(&sys, "sdk").is_empty() && paths_in(&sys, "dm-9").is_empty());
+        let _ = std::fs::remove_dir_all(&sys);
+    }
 
     #[test]
     fn a_disk_with_two_paths_is_one_drive_and_a_multipath_device_replaces_its_paths() {

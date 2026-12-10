@@ -116,7 +116,12 @@ everything on them is erased.
       `t` + password: self-test started; `b` + password: the scrub line shows it running
 - [ ] a wrong password: "sudo did not accept the password; nothing was written", nothing runs
 - [ ] the log has an INFO `zmag` line per action with `by magvault`, and no password
-- [ ] clean up: `sudo zpool destroy zmag-01` by hand (eject and destroy are not in this pass); restart serve
+- [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`
+      shows `/dev/disk/by-id/dm-uuid-mpath-…`; pool health shows the paths beside `dm-N`; `m` reads its SMART
+      (through the first path)
+- [ ] clean up: `sudo zpool destroy zmag-01` by hand (eject and destroy are not in this pass); `sudo wipefs -a`
+      each drive's by-id `-part1`, `-part9` and whole-disk path; a multipath drive has no partitions (ZFS labels
+      the map itself), so wipe its `dm-uuid-mpath-…` path, never its sdX paths; restart serve
 
 ## Later phases (not required for Phase 0)
 

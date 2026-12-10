@@ -10,7 +10,8 @@
 //!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
-//!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest
+//!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest (a multipath
+//!                                           drive is read through its first path)
 //!   zmag-selftest <disk>                    start a short SMART self-test
 //!   zmag-hold | zmag-release <snapshot>     hold tag `magvault`
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
@@ -246,7 +247,9 @@ fn replace(args: &[String]) {
 /// smartctl's exit status is a bit mask: bits 0 and 1 mean it could not read the drive;
 /// the others report what it found (a failing drive is still read).
 fn smart(disk: &str, args: &[&str]) {
-    let dev = check_member(disk);
+    let member = check_member(disk);
+    // smartctl cannot read a multipath map; it reads the disk through one of its paths.
+    let dev = if disk.starts_with("dm-") { multipath_path(disk) } else { member };
     let mut a = args.to_vec();
     a.push(&dev);
     let (code, out) = capture("smartctl", &a);
@@ -254,6 +257,25 @@ fn smart(disk: &str, args: &[&str]) {
     if !smart_read(code) {
         die(&format!("smartctl could not read {dev}"));
     }
+}
+
+/// A path of the multipath map `disk` (its first slave by name, `/dev/sdm`).
+fn multipath_path(disk: &str) -> String {
+    let sys = PathBuf::from("/sys/class/block").join(disk);
+    if !read(&sys.join("dm/uuid")).starts_with("mpath-") {
+        die(&format!("{disk} is not a multipath device"));
+    }
+    let slaves: Vec<String> = std::fs::read_dir(sys.join("slaves"))
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    let Some(path) = first_path(slaves) else { die(&format!("{disk} has no path smartctl can read")) };
+    format!("/dev/{path}")
+}
+
+/// Of a multipath map's slaves: the first plain disk by name (never another dm device).
+fn first_path(mut slaves: Vec<String>) -> Option<String> {
+    slaves.sort();
+    slaves.into_iter().find(|s| valid_disk_name(s) && !s.starts_with("dm-") && !s.starts_with("loop"))
 }
 
 fn snapshot(verb: &str, args: &[String]) {
@@ -332,6 +354,14 @@ mod tests {
         assert_eq!(same_disk_twice(&ids(&[("sdk", ""), ("sdl", ""), ("sdm", "x")])), None, "no wwid: not compared");
         assert!(same_disk("sdk1", "sdk") && same_disk("sdk", "sdk") && same_disk("nvme0n1p9", "nvme0n1"));
         assert!(!same_disk("sdka1", "sdk") && !same_disk("sdl1", "sdk") && !same_disk("sdk1x", "sdk"));
+    }
+
+    #[test]
+    fn smart_of_a_multipath_drive_is_read_through_its_first_path() {
+        let v = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(first_path(v(&["sdo", "sdm"])).as_deref(), Some("sdm"));
+        assert_eq!(first_path(v(&["dm-2", "sdo"])).as_deref(), Some("sdo"));
+        assert_eq!(first_path(v(&[])), None);
     }
 
     #[test]

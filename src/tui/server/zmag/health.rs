@@ -40,6 +40,8 @@ pub struct Health {
     pub raw: Vec<RawDrive>,
     /// `r`: the replacement being chosen (index into `raw`).
     pub pick: Option<usize>,
+    /// A multipath drive's paths (`dm-1` → `sdm`, `sdo`), shown beside it.
+    pub paths: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 pub const HELP: &[&str] = &[
@@ -47,6 +49,7 @@ pub const HELP: &[&str] = &[
     "  The selected zmag: state, errors, last scrub, layout and size, then each drive with",
     "  its state and read / write / checksum errors. The SMART panel shows the last read of",
     "  the selected drive (m reads it; t starts a short self-test, m shows its result later).",
+    "  A multipath drive (dm-N) shows its paths; SMART reads the disk through the first one.",
     "",
     "  b scrub the pool · r replace the selected drive with a raw one (resilver runs by",
     "  itself) · t SMART self-test · m read SMART. Each asks for the sudo password.",
@@ -74,6 +77,13 @@ impl Health {
             _ => (None, None),
         };
         self.raw = crate::zmag::drives::list().unwrap_or_default();
+        self.paths = self
+            .status
+            .iter()
+            .flat_map(|s| s.drives.iter())
+            .map(|d| (d.name.clone(), crate::zmag::drives::multipath_paths(&d.name)))
+            .filter(|(_, p)| !p.is_empty())
+            .collect();
         self.dsel = self.dsel.min(self.status.as_ref().map_or(0, |s| s.drives.len()).saturating_sub(1));
     }
 
@@ -243,6 +253,10 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
                     Span::raw(format!(" {}{:<10}", sel(i == h.dsel && h.pane == Pane::Drives), dr.name)),
                     Span::styled(format!("{:<12}", dr.state), health_style(&dr.state)),
                     Span::raw(format!("{} {} {}", dr.read, dr.write, dr.cksum)),
+                    match h.paths.get(&dr.name) {
+                        Some(p) => Span::styled(format!("   multipath ({})", p.join(" ")), dim()),
+                        None => Span::raw(""),
+                    },
                 ]));
             }
             if let Some(bad) = s.drives.iter().find(|x| x.state != "ONLINE") {
@@ -308,6 +322,8 @@ mod tests {
         assert_eq!(one(&mut a, ch('p')), Some(Action::Zmag(ZAct::Load)));
         let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
         h.status = Some(parse_status(samples::STATUS));
+        // A multipath drive shows its paths (here as if sdh were one).
+        h.paths.insert("sdh".into(), vec!["sdm".into(), "sdo".into()]);
         h.raw = crate::zmag::drives::raw(
             r#"NAME="sdm" PATH="/dev/sdm" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX""#,
             crate::zmag::drives::Loops::Hidden,
@@ -325,6 +341,7 @@ mod tests {
                 "FAULTED",
                 "12 4 0",
                 "[!] replace sdg, then resilver runs automatically",
+                "multipath (sdm sdo)",
                 "zmag-03",
                 "not managed here",
                 "3 SMART · selected drive sde",
