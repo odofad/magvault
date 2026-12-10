@@ -40,7 +40,17 @@ impl Tab {
     }
 
     pub fn remote(&self) -> bool {
-        matches!(&self.place, Place::Away { station } if station != store::LOCAL)
+        matches!(&self.place, Place::Away { station } if station != store::LOCAL && station != store::FORGOTTEN)
+    }
+
+    /// The admin said it is gone for good: its copies do not count.
+    pub fn forgotten(&self) -> bool {
+        matches!(&self.place, Place::Away { station } if station == store::FORGOTTEN)
+    }
+
+    /// Known here but not plugged in (and not forgotten): it can be forgotten.
+    pub fn unplugged(&self) -> bool {
+        matches!(&self.place, Place::Away { station } if station == store::LOCAL)
     }
 
     /// `01` of `zmag-01` (the copies column heads).
@@ -57,6 +67,10 @@ pub struct ZData {
     pub all_mags: Vec<MagSize>,
     /// Cold mags whose folder is still on the server ("hot & cold": the recycle bin), newest first.
     pub bin: Vec<MagSize>,
+    /// Cleared mags whose files wait for the root helper to delete them (their folder names).
+    pub waiting: Vec<String>,
+    /// The server's mags folder (where the helper deletes what waits).
+    pub mags_root: String,
     /// Projects with online mags: (id, name), by name.
     pub projects: Vec<(String, String)>,
     pub tabs: Vec<Tab>,
@@ -135,6 +149,8 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     let db = Db::open_readonly(&cfg.paths.db_file())?;
     let all = crate::mag::store::sizes(&db)?;
     d.mags = all.iter().filter(|m| m.status == MagStatus::Online).cloned().collect();
+    d.mags_root = cfg.paths.mags.to_string_lossy().into_owned();
+    d.waiting = waiting(&cfg.paths.mags);
     d.bin = all
         .iter()
         .filter(|m| m.status == MagStatus::Cold && cfg.paths.mags.join(&m.folder).is_dir())
@@ -156,6 +172,24 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     d.pulls = crate::library::store::open_pulls(&db)?;
     d.tabs = tabs(pools, &store::zmags(&db)?);
     Ok(())
+}
+
+/// The cleared mags waiting in the mags folder (`.clearing-<folder>`), by folder.
+pub fn waiting(mags: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(mags)
+        .map(|d| {
+            d.flatten()
+                .filter_map(|e| {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    n.strip_prefix(crate::shared::zmag_rules::CLEARING)
+                        .filter(|f| crate::shared::zmag_rules::valid_mag_folder(f))
+                        .map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
 }
 
 /// A tab per local zmag pool, then per zmag the database knows that is not here (a remote

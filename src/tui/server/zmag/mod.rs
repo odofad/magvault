@@ -69,6 +69,11 @@ pub enum Ask {
         op: Op,
         text: String,
     },
+    /// Forgetting a zmag that is gone for good: its name typed, then Enter.
+    Forget {
+        zmag: String,
+        text: String,
+    },
     /// Clearing mags from the recycle bin (id, folder, size): typed `yes`, then Enter.
     Clear {
         mags: Vec<(String, String, u64)>,
@@ -98,6 +103,9 @@ pub struct Zmags {
     pub sub: Sub,
     pub ask: Option<Ask>,
     pub sudo: Sudo,
+    /// A clear was sent: once serve has moved the folders aside, ask the password that
+    /// lets the helper delete them.
+    pub clear_after: bool,
 }
 
 /// The loop's work for the Zmag manager.
@@ -193,6 +201,9 @@ impl App {
         if let Ask::Clear { mags, text } = ask {
             return self.clear_key(mags, text, k);
         }
+        if let Ask::Forget { zmag, text } = ask {
+            return self.forget_key(zmag, text, k);
+        }
         match ask {
             Ask::Confirm { op, .. } if k.code == KeyCode::Char('y') => self.zmag.sudo_step(op),
             Ask::Confirm { op, lines } if !matches!(k.code, KeyCode::Char('n') | KeyCode::Esc) => {
@@ -211,7 +222,7 @@ impl App {
                 self.status = Some((true, format!("{}: running …", op.what())));
                 Some(Action::Zmag(ZAct::Helper(op, Some(Pw(text)))))
             }
-            Ask::Clear { .. } => None,
+            Ask::Clear { .. } | Ask::Forget { .. } => None,
             Ask::Password { op, mut text } => {
                 match k.code {
                     KeyCode::Backspace => {
@@ -301,11 +312,17 @@ impl App {
         self.zmag_submit(r)
     }
 
-    /// `x`: eject the selected zmag (not while a copy or pull uses it).
+    /// `x`: eject the selected zmag (not while a copy or pull uses it); on a zmag known here
+    /// but not plugged in, forget it (its name typed).
     fn eject(&mut self) -> Option<Action> {
         let z = &self.zmag;
+        if let Some(t) = z.zmag().filter(|t| t.unplugged()) {
+            self.zmag.ask = Some(Ask::Forget { zmag: t.id.clone(), text: String::new() });
+            return None;
+        }
         let Some(t) = z.zmag().filter(|t| matches!(t.place, Place::Local { .. })) else {
-            self.status = Some((false, "select a zmag plugged in here to eject".into()));
+            self.status =
+                Some((false, "select a zmag plugged in here to eject (or an unplugged one to forget)".into()));
             return None;
         };
         let busy = z
@@ -320,6 +337,36 @@ impl App {
         }
         let op = Op::Export(t.id.clone());
         self.zmag.sudo_step(op)
+    }
+
+    /// Typing the zmag's name that forgets it.
+    fn forget_key(&mut self, zmag: String, mut text: String, k: KeyEvent) -> Option<Action> {
+        match k.code {
+            KeyCode::Esc => {
+                self.status = Some((false, format!("{zmag} not forgotten")));
+                None
+            }
+            KeyCode::Enter if text.trim() == zmag => {
+                let mut r = Request::new(RequestAction::ZmagForget).ok()?;
+                r.name = zmag;
+                self.zmag_submit(r)
+            }
+            KeyCode::Enter => {
+                self.status = Some((false, format!("type {zmag} to forget it; nothing was changed")));
+                None
+            }
+            code => {
+                match code {
+                    KeyCode::Backspace => {
+                        text.pop();
+                    }
+                    KeyCode::Char(c) if !c.is_control() => text.push(c),
+                    _ => {}
+                }
+                self.zmag.ask = Some(Ask::Forget { zmag, text });
+                None
+            }
+        }
     }
 
     /// Typing the `yes` that clears mags from the recycle bin.
@@ -341,7 +388,9 @@ impl App {
                 if let Sub::Bin(b) = &mut self.zmag.sub {
                     b.marked.clear();
                 }
-                self.zmag_submit_all(reqs)
+                let sent = self.zmag_submit_all(reqs);
+                self.zmag.clear_after = sent.is_some();
+                sent
             }
             KeyCode::Enter => {
                 self.status = Some((false, "type yes to clear; nothing was deleted".into()));
@@ -418,6 +467,15 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
         Sub::Health(h) => h.load(&tabs),
         Sub::Create(c) => c.load(&tabs, &z.data.others),
         Sub::Bin(b) => b.fit(&z.data.bin),
+    }
+    ask_to_delete(z);
+}
+
+/// serve has moved cleared folders aside: the helper deletes them, after the password.
+fn ask_to_delete(z: &mut Zmags) {
+    if z.clear_after && !z.data.waiting.is_empty() && z.ask.is_none() && z.sudo == Sudo::Asks {
+        z.clear_after = false;
+        z.ask = Some(Ask::Password { op: Op::Clear(z.data.mags_root.clone()), text: String::new() });
     }
 }
 

@@ -159,6 +159,9 @@ pub fn tab_head(t: &Tab, held: usize) -> [Line<'static>; 2] {
     let (place, style) = match &t.place {
         Place::Local { mounted: true } => (format!("local · {}", t.health), health_style(&t.health)),
         Place::Local { mounted: false } => (format!("local · {} · not mounted", t.health), warn()),
+        Place::Away { station } if station == crate::zmag::store::FORGOTTEN => {
+            ("forgotten · its copies do not count".to_string(), dim())
+        }
         Place::Away { station } if station == crate::zmag::store::LOCAL => {
             (format!("not plugged in · last seen {}", t.last_seen.get(..10).unwrap_or("?")), dim())
         }
@@ -328,6 +331,20 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             l.extend(lines.iter().map(|t| Line::raw(format!(" {t}"))));
             popup_frame(f, area, "Confirm destroy", l, 76);
         }
+        Ask::Forget { zmag, text } => {
+            let l = vec![
+                Line::raw(""),
+                Line::raw(format!("  Forget {zmag}: it is destroyed or retired, gone for good.")),
+                Line::raw("  Its copies stop counting (evict needs copies on two zmags);"),
+                Line::raw("  nothing is deleted. If it is ever plugged in again it shows,"),
+                Line::raw("  its copies still not counted."),
+                Line::raw(""),
+                Line::raw(format!("  Type {zmag} to forget it:  {text}▏")),
+                Line::raw(""),
+                Line::styled("  Enter forget · Esc cancel", dim()),
+            ];
+            popup_frame(f, area, "Forget a zmag", l, 76);
+        }
         Ask::Clear { mags, text } => {
             let total: u64 = mags.iter().map(|(_, _, size)| size).sum();
             let mut l = vec![
@@ -378,7 +395,8 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "    directory by serve, then every file is checked against its SHA-256.",
             "  e evicts the selected mag to cold once it has verified copies on two zmags;",
             "    it stays on the server (hot & cold) until b, the recycle bin, clears it.",
-            "  i imports the zmags on attached drives; x ejects the selected zmag.",
+            "  i imports the zmags on attached drives; x ejects the selected zmag, or forgets",
+            "    one not plugged in (destroyed or retired): its copies stop counting.",
             "  A cold mag an export asks for comes back by itself when its zmag is docked.",
             "  a turns auto-backup on or off: each mounted zmag receives the mags that",
             "    have no copy on a zmag of its role yet (primary, then backup).",

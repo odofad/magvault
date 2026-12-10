@@ -27,15 +27,16 @@ pub const HELP: &[&str] = &[
     "  hot & cold. Their copies are on at least two zmags; nothing here has been deleted.",
     "",
     "  Space marks a mag, a marks all (or none). u puts the selected or marked mags back",
-    "  online at once (nothing is copied). d clears them from the server: type yes, Enter.",
-    "  Only the server's working copy is deleted; the zmag copies stay, and a cold pull",
-    "  brings a mag back when an export needs it.",
+    "  online at once (nothing is copied). d clears them from the server: type yes, Enter;",
+    "  serve moves each folder aside at once, then the sudo password lets the helper delete",
+    "  its files (they belong to the client account). x deletes what still waits, if the",
+    "  password was not given then. The zmag copies stay; a cold pull brings a mag back.",
     "",
     "  Esc back to the zmag manager · any key closes",
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · r refresh · Esc back to zmag manager"
+    " ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · Esc back"
 }
 
 impl Bin {
@@ -97,6 +98,13 @@ impl App {
                 b.marked.clear();
                 return self.zmag_submit_all(reqs);
             }
+            KeyCode::Char('x') if self.zmag.data.waiting.is_empty() => {
+                self.status = Some((false, "nothing waits to be deleted".into()));
+            }
+            KeyCode::Char('x') => {
+                let op = crate::zmag::helper::Op::Clear(self.zmag.data.mags_root.clone());
+                return self.zmag.sudo_step(op);
+            }
             KeyCode::Char('d') => {
                 let mags: Vec<(String, String, u64)> =
                     b.chosen(&list).iter().map(|m| (m.id.clone(), m.folder.clone(), m.size)).collect();
@@ -147,6 +155,16 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     if d.bin.is_empty() {
         l.push(Line::styled("   empty: no evicted mag is still on the server", dim()));
     }
+    if !d.waiting.is_empty() {
+        l.push(Line::raw(""));
+        l.push(Line::styled(
+            cut(&format!(" {} cleared mag(s) wait to be deleted: x (sudo password)", d.waiting.len()), w),
+            crate::tui::widgets::warn(),
+        ));
+        for f in d.waiting.iter().take(4) {
+            l.push(Line::styled(format!("     {}", super::view::short_folder(f)), dim()));
+        }
+    }
     l.push(Line::raw(""));
     l.push(Line::styled(" d deletes only the server's working copy; the zmag copies stay.", dim()));
     f.render_widget(Paragraph::new(l).block(pane("Recycle bin · hot & cold", true)), area);
@@ -193,6 +211,34 @@ mod tests {
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.contains("is in use by a copy or pull"));
         press(&mut a, &[key(KeyCode::Right), ch('x')]);
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.contains("select a zmag plugged in here"));
+        // A zmag known here but not plugged in: x forgets it, its name typed.
+        let mut d = data();
+        d.tabs.push(Tab {
+            id: "zmag-04".into(),
+            role: Some(crate::zmag::Role::Primary),
+            place: Place::Away { station: crate::zmag::store::LOCAL.into() },
+            health: String::new(),
+            size: 0,
+            alloc: 0,
+            last_seen: "2026-12-09T20:00:00Z".into(),
+        });
+        a.zmag.set_data(d);
+        press(&mut a, &[key(KeyCode::Right), ch('x')]);
+        assert!(screen(&a, 120, 36).contains("Type zmag-04 to forget it:"));
+        press(&mut a, &[ch('z'), key(KeyCode::Enter)]);
+        assert!(a.status.as_ref().unwrap().1.contains("type zmag-04 to forget it; nothing was changed"));
+        press(&mut a, &[ch('x')]);
+        for c in "zmag-04".chars() {
+            press(&mut a, &[ch(c)]);
+        }
+        let Some(Action::Submit(r)) = one(&mut a, key(KeyCode::Enter)) else { panic!("a forget request") };
+        assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagForget, "zmag-04"));
+        // A forgotten zmag's tab says so.
+        let mut d = data();
+        d.tabs[2].place = Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
+        a.zmag.set_data(d);
+        a.zmag.tab = 2;
+        assert!(screen(&a, 150, 42).contains("zmag-03  backup · forgotten · its copies do not count"));
         // i imports, after the password.
         press(&mut a, &[ch('i')]);
         assert!(screen(&a, 120, 36).contains("Import the zmags on the attached drives needs your sudo password."));
@@ -235,6 +281,21 @@ mod tests {
         press(&mut a, &[ch('d'), ch('y'), ch('e'), ch('s')]);
         let Some(Action::Submit(r)) = one(&mut a, key(KeyCode::Enter)) else { panic!("clear requests") };
         assert_eq!(r.iter().map(|x| x.action).collect::<Vec<_>>(), [RequestAction::MagPurge, RequestAction::MagPurge]);
+        assert!(a.zmag.clear_after, "the password comes once serve has moved them aside");
+        // serve moved one aside: the next read asks for the password; the helper deletes it.
+        let mut d = a.zmag.data.clone();
+        d.waiting = vec![d.bin[0].folder.clone()];
+        a.zmag.set_data(d);
+        super::super::ask_to_delete(&mut a.zmag);
+        assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(root), .. }) if root == "/srv/magvault/mags"));
+        assert!(!a.zmag.clear_after);
+        press(&mut a, &[key(KeyCode::Esc)]);
+        // Cancelled: the bin says what waits; x asks again.
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("1 cleared mag(s) wait to be deleted: x (sudo password)"), "{s}");
+        press(&mut a, &[ch('x')]);
+        assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(_), .. })));
+        press(&mut a, &[key(KeyCode::Esc)]);
         press(&mut a, &[ch('d'), key(KeyCode::Esc)]);
         assert!(a.status.as_ref().unwrap().1.contains("clear cancelled"));
         press(&mut a, &[key(KeyCode::Esc)]);
