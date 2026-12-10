@@ -188,6 +188,10 @@ PLAN.md "Zmag manager" (first pass). No CLI commands were added. The root action
 |---|---|---|---|
 | — | online mags with their copies, a tab per zmag with its mags, the copy running and queued, open cold pulls | `zpool list`, `ls <zmag>/mags` (no copies count, no queue) | **gap G13** |
 | `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | none | **gap G13** |
+| `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | none | **gap G13** |
+| `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | none | **gap G13** |
+| `i`, `x` | import the zmags on attached drives; eject the selected zmag | `sudo magvault-helper zmag-import`, `sudo magvault-helper zmag-export <zmag>` | **gap G13** (the helper) |
+| — | cold pulls: done by serve when the zmag is docked (no key) | — | n/a |
 | `a` | auto-backup on / off (`zmag-auto`) | edit `zmag_auto_backup:` in magvault.conf (serve reads it on every pass; not logged) | **gap G13** |
 | `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `sudo magvault-helper zmag-hold\|zmag-release\|zmag-destroy <snapshot>` | **gap G13** (the helper, no list) |
 | `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `sudo magvault-helper zmag-scrub\|zmag-replace\|zmag-selftest\|zmag-smart …`, `zpool status` | **gap G13** (the helper) |

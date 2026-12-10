@@ -52,6 +52,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
 | `<zmag>/magvault-zmag.txt` | `serve` (zmag worker: when it is missing, after each copy) | people (PLAN.md "On-zmag manifest") | travels with the zmag | `format: magvault-zmag/1`, then `id:`, `role:`, `created:`, `# mags`, `mag: <uuid>` lines | `zmag::copy::a_queued_copy_runs_…` | no |
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
+| `<incoming>/.pull-<folder>/`, `.pull-<folder>.list` | serve (cold pull: the copy before its check and rename into `mags/`) | serve | no | exempt (transient: a mag folder, rsync's list) | — | no |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
 
 ### Client
@@ -142,7 +143,9 @@ is written only where the admin chooses (`magvault-client.key` by default, a new
 **Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in
 `mag:` and the zmag in `name:` (`zmag-NN`); `zmag-auto` carries `on` or `off` in `name:`
 and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued (the copy
-itself runs in serve's zmag worker and is logged when it starts and ends).
+itself runs in serve's zmag worker and is logged when it starts and ends). `mag-evict`,
+`mag-unevict` and `mag-purge` carry the mag in `mag:` (evict to cold, back online while
+still on disk, clear its working copy from the server).
 
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the

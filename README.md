@@ -135,7 +135,8 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
   - `apt install zfsutils-linux smartmontools`; install the helper as root:root 0755 in `/usr/lib/magvault/`.
   - `magvault` needs a password for sudo: a service account is created locked (`passwd -S magvault` shows `L`), and then every root action is refused. Set one with `sudo passwd magvault`.
   - sudoers: `Defaults:magvault timestamp_timeout=0`, and `magvault ALL=(root) /usr/lib/magvault/magvault-helper` unless a file in `/etc/sudoers.d/` already grants it (`sudo -l -U magvault`). Check with `visudo -c`.
-- Not yet: eject / import, evict to cold, the cold pull itself, remote stations, the client view, CLI command (gap G13).
+- `x` ejects a zmag, `i` imports the zmags on attached drives (sudo password each time, no typed commands). `e` evicts a mag with copies on two zmags: it stays on the server as hot & cold in `b`, the recycle bin, until cleared there after a typed `yes` (or `u` puts it back online). serve pulls a cold mag back by itself when an export asks for it and a zmag holding it is docked (rsync, hash check, magcard rewritten).
+- Not yet: remote stations, the media copy into export bins, the client view, CLI command (gap G13).
 
 **Formats / consistency waves closed.**
 - Wave 6 (version lines on formats) closed.
@@ -146,7 +147,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 **Progress**
 - Phase 0 and Phase 1 closed and hardware-verified.
 - Phase 2 paused (slices 5–6 open).
-- Phase 4 Zmag manager first pass is in and was checked on elever (`docs/tests/zmag-hardware-84f2786-20261209.md`); the fixes from that check and the recheck (by-id drive paths, usable size, multipath-safe drive list, mixed sizes, refusal messages) passed the retest (`docs/tests/zmag-retest-29634aa-20261210.md`). Eject / import are still to build.
+- Phase 4 Zmag manager first pass is in and was checked on elever (`docs/tests/zmag-hardware-84f2786-20261209.md`); the fixes from that check and the recheck (by-id drive paths, usable size, multipath-safe drive list, mixed sizes, refusal messages) passed the retest (`docs/tests/zmag-retest-29634aa-20261210.md`). Eject / import, evict with the recycle bin, and cold pull are built and await their hardware check.
 - Phase 3 Logging first pass is on the server and short-checked; the two visual fixes are in. Library's server and client first passes are in, not yet on hardware. The Export bins browser (server), Settings (server + client) and the Logs viewer (server) are in, not yet on hardware.
 - Request format now versioned and sequenced.
 - Compliance rework through Wave 5 complete.

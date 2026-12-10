@@ -116,6 +116,12 @@ everything on them is erased.
       `t` + password: self-test started; `b` + password: the scrub line shows it running
 - [ ] a wrong password: "sudo did not accept the password; nothing was written", nothing runs
 - [ ] the log has an INFO `zmag` line per action with `by magvault`, and no password
+- [ ] `x` + password: the zmag is exported (`zpool list` no longer shows it; the tab says not plugged in);
+      `i` + password: it is imported again on by-id paths and its contents and copies are back
+- [ ] with copies on two zmags, `e` on a mag: it leaves the mag list, the contents pane says `hot & cold`,
+      `b` lists it; `u` puts it back online; `e` again, then `b`, `d`, `yes`: its folder is gone from mags/
+- [ ] an export in the Library that includes that cleared mag: the request shows `dock_needed` naming a zmag;
+      import that zmag: the mag is copied back, checked, online; the request complete; its magcard rewritten
 - [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`
       shows `/dev/disk/by-id/dm-uuid-mpath-…`; pool health shows the paths beside `dm-N`; `m` reads its SMART
       (through the first path)
@@ -128,7 +134,7 @@ everything on them is erased.
 - [x] Prepare formats a USB as ext4 (Phase 1, closed)
 - [ ] Client can pull 320p proxies (built, not yet on hardware)
 - [x] Zmag create / copy / auto-backup (`docs/tests/zmag-retest-29634aa-20261210.md`)
-- [ ] Zmag eject / import (not built yet)
+- [ ] Zmag eject / import, evict and recycle bin, cold pull (built, not yet on hardware)
 - [x] Logging writes back to magcard (short check at `c65eaad`)
 - [ ] Export card and cold-pull request (built, not yet on hardware)
 - [x] Key module generate + USB export (Key module hardware check above)

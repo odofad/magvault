@@ -855,11 +855,16 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 - Allowed only if the mag has at least two complete placements on different zmags.
 - Once cold, the working copy may be removed from the server.
 - The placements remain in the database so the mag can be pulled back later.
+- Decided 2026-12-10: any two different zmags count, whatever their roles; the copies are not checked again (each was verified when it was made, and one may be offsite). Evicting keeps the folder: the mag is **hot & cold** and sits in the Zmag manager's recycle bin until it is cleared there (typed `yes`; serve checks the database again: cold, two complete copies, no copy or pull under way). A hot & cold mag goes back online at once (`u`), and a cold-pull request for it completes without a copy.
 
 ## Zmag manager
 | Key | Action |
 |-----|--------|
 | `c` | Copy whole mag to selected zmag |
+| `e` | Evict the selected mag to cold (needs copies on two different zmags) |
+| `b` | Recycle bin: hot & cold mags (`u` back online, `d` clear after a typed `yes`) |
+| `i` | Import the zmags on attached drives (sudo) |
+| `x` | Eject the selected zmag (`zpool export`, sudo) |
 | `f` | Cycle project filter |
 | `←` / `→` | Switch zmag |
 | `a` | Toggle / trigger auto-backup |
@@ -1038,7 +1043,7 @@ A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
 6. New zmag appears in the right pane.
 
 **Local operation**
-- Plug in drives → zmag manager auto-imports and mounts only recognised zmags.
+- Plug in drives → `i` (with the sudo password) imports and mounts only recognised zmags: pools named `zmag-NN`, by their by-id paths; one without `magvault:type=zmag` is exported again at once (decided 2026-12-10: sudo asks every time, so import cannot run unattended; no command is typed).
 - Multiple zmags may be mounted simultaneously.
 - Two-pane (or multi-pane) view: left = online server mags (filterable by project), right = contents of the selected zmag.
 - Copy is whole-mag only.
@@ -1076,6 +1081,7 @@ Identity lives in the manifest and database, not in a UUID name.
 **Cold pull**
 - Driven by requests from the library/export side.
 - Wrangler docks the correct zmag (local or remote); manager copies requested mags back to the server.
+- Built in serve's zmag worker: no key. When a mounted zmag holds a complete copy, the whole mag is copied back (free-space check, rsync into incoming, SHA-256 check, rename into `mags/`, magcard rewritten from the database), the mag goes online and its requests complete. Otherwise the request waits as `dock_needed`, naming a zmag that holds it.
 
 **Key module** (admin only)
 
