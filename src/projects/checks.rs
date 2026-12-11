@@ -76,6 +76,13 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
             crate::bail!("{:?} is not a zmag name (zmag-NN)", r.name)
         }
         RequestAction::ZmagForget => {}
+        RequestAction::DriveFailing if !crate::zmag::valid_serial(&r.name) => {
+            crate::bail!("{:?} is not a drive serial", r.name)
+        }
+        RequestAction::DriveFailing if r.notes.len() > 300 || r.notes.contains('\n') => {
+            crate::bail!("what the helper said must be one line of at most 300 bytes")
+        }
+        RequestAction::DriveFailing => {}
         RequestAction::ZmagCopy => {
             if !crate::util::uuid_ok(&r.mag) {
                 crate::bail!("mag is not a mag UUID");

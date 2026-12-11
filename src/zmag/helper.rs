@@ -76,6 +76,17 @@ impl Op {
         }
     }
 
+    /// A drive the helper refused as failing (create, replace): its serial, from
+    /// "<drive> (serial <S>): SMART says this drive is failing; …".
+    pub fn failing_serial(&self, msg: &str) -> Option<String> {
+        if !matches!(self, Op::Create { .. } | Op::Replace { .. }) || !msg.contains(super::FAILING) {
+            return None;
+        }
+        let rest = msg.split_once("(serial ")?.1;
+        let serial = rest.split_once(')')?.0;
+        super::valid_serial(serial).then(|| serial.to_string())
+    }
+
     /// The helper's own output says what happened, per pool or per mag (import: imported or
     /// why not; clear: each mag deleted), so that is shown instead of [`Op::done`].
     pub fn says_itself(&self) -> bool {
@@ -171,6 +182,11 @@ mod tests {
         assert_eq!(r.args(), ["zmag-replace", "zmag-02", "sdg", "sdm"]);
         // Import and clear answer per pool or per mag in their own words.
         assert!(Op::Import.says_itself() && Op::Clear("/m".into()).says_itself() && !r.says_itself());
+        // A replace refused for a failing drive names its serial; other refusals do not.
+        let said = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used";
+        assert_eq!(r.failing_serial(said).as_deref(), Some("Z1Z91EMK"));
+        assert_eq!(r.failing_serial("dm-2 is not a raw drive"), None);
+        assert_eq!(Op::Smart("dm-2".into()).failing_serial(said), None);
         let verbs: Vec<String> = [
             Op::Scrub("p".into()),
             Op::Export("p".into()),

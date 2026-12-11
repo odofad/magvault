@@ -33,6 +33,11 @@ pub fn warn() -> Style {
     Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
 }
 
+/// Something that must not be used (a drive SMART calls failing).
+pub fn bad() -> Style {
+    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+}
+
 pub fn good() -> Style {
     Style::default().fg(Color::Green)
 }

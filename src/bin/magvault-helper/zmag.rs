@@ -27,8 +27,8 @@
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
 
 use super::zmag_rules::{
-    snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot, CLEARING, FIXED_PROPS,
-    HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+    snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot, CLEARING, FAILING,
+    FIXED_PROPS, HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
 };
 use super::{cmd, die, mounts, read, run, tool, Cmd, ALLOW_LOOP, TOOL_PATH};
 use std::path::{Path, PathBuf};
@@ -266,7 +266,7 @@ fn check_healthy(disk: &str) {
     let (code, out) = capture("smartctl", &["-i", "-H", &dev]);
     if failing(code, &out) {
         let serial = serial(&out);
-        die(&format!("{disk}{serial}: SMART says this drive is failing; it is not used"));
+        die(&format!("{disk}{serial}: {FAILING}; it is not used"));
     }
 }
 

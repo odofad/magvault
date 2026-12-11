@@ -168,6 +168,12 @@ Single file `db/magvault.sqlite`. Files on disk remain the source of truth for m
 - copied_at
 - notes
 
+### failing_drives (schema 4)
+- serial (primary key; the kernel name moves, the serial does not)
+- said (what the root helper said when it refused the drive)
+- seen_at, seen_by
+- A drive the helper refused because SMART calls it failing (create or replace) is remembered here, through a `drive-failing` request the Zmag manager sends. The drive lists show it red as "SMART failing" and it can be neither marked nor chosen.
+
 ### exports
 - id (UUID, primary key)
 - name (operator-assigned folder name)

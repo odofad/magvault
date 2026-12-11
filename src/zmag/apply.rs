@@ -27,6 +27,10 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
         RequestAction::MagUnevict => return unevict(cfg, db, &r.mag, now),
         RequestAction::MagPurge => return purge(cfg, db, &r.mag),
         RequestAction::ZmagForget => return forget(db, &r.name),
+        RequestAction::DriveFailing => {
+            store::mark_failing(db, &r.name, &r.notes, by, now)?;
+            return Ok(format!("drive {} is remembered as SMART failing: red and skipped in the drive lists", r.name));
+        }
         _ => {}
     }
     if r.action == RequestAction::ZmagAuto {
@@ -286,6 +290,12 @@ mod tests {
         assert_eq!(said, "zmag-02 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)");
         assert!(apply_tx(&s.cfg, &s.db, &f, "magvault", "t4").unwrap_err().into_msg().contains("forgotten already"));
         assert_eq!(copies(&s.db, M).unwrap(), ["zmag-01"]);
+        // A drive SMART calls failing is remembered by serial, once however often it is said.
+        let mut d = req(RequestAction::DriveFailing, "", "Z1Z91EMK");
+        d.notes = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used".into();
+        assert!(apply_tx(&s.cfg, &s.db, &d, "magvault", "t5").unwrap().contains("Z1Z91EMK is remembered"));
+        apply_tx(&s.cfg, &s.db, &d, "magvault", "t6").unwrap();
+        assert_eq!(store::failing(&s.db).unwrap().into_iter().collect::<Vec<_>>(), ["Z1Z91EMK"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

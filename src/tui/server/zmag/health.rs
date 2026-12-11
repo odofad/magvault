@@ -6,7 +6,7 @@
 
 use super::view::health_style;
 use super::{Action, App, Place, Sub, Tab, ZAct, ZData};
-use crate::tui::widgets::{cut, dim, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{bad, cut, dim, pane, popup_frame, sel, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
@@ -79,8 +79,9 @@ impl Health {
         tabs.get(self.psel)
     }
 
-    /// Read the selected pool's status (when it is here) and the raw drives.
-    pub fn load(&mut self, tabs: &[Tab]) {
+    /// Read the selected pool's status (when it is here) and the raw drives (those SMART
+    /// called failing marked).
+    pub fn load(&mut self, tabs: &[Tab], failing: &std::collections::BTreeSet<String>) {
         (self.status, self.error) = match self.tab(tabs) {
             Some(t) if matches!(t.place, Place::Local { .. }) => match crate::zmag::zfs::status(&t.id) {
                 Ok(s) => (Some(s), None),
@@ -90,6 +91,7 @@ impl Health {
         };
         let found = crate::zmag::drives::list().unwrap_or_default();
         (self.raw, self.left_out) = (found.raw, found.left_out);
+        crate::zmag::drives::mark_failing(&mut self.raw, failing);
         self.paths = self
             .status
             .iter()
@@ -98,6 +100,11 @@ impl Health {
             .filter(|(_, p)| !p.is_empty())
             .collect();
         self.dsel = self.dsel.min(self.status.as_ref().map_or(0, |s| s.drives.len()).saturating_sub(1));
+    }
+
+    /// The raw drives a replacement may use (not those SMART called failing), by index.
+    pub fn usable(&self) -> Vec<usize> {
+        self.raw.iter().enumerate().filter(|(_, d)| !d.failing).map(|(i, _)| i).collect()
     }
 
     pub fn drive(&self) -> Option<&str> {
@@ -154,15 +161,19 @@ impl App {
                 };
                 return self.zmag.sudo_step(if c == 't' { Op::SelfTest(d) } else { Op::Smart(d) });
             }
-            KeyCode::Char('r') if h.drive().is_none() || h.raw.is_empty() => {
+            KeyCode::Char('r') if h.drive().is_none() || h.usable().is_empty() => {
                 let why = if h.drive().is_none() {
-                    "select the drive to replace first"
+                    "select the drive to replace first".to_string()
                 } else {
-                    "no raw drive to replace it with"
+                    let failing = h.raw.iter().filter(|d| d.failing).count();
+                    format!("no raw drive to replace it with ({failing} SMART failing, not used)")
                 };
-                self.status = Some((false, why.into()));
+                self.status = Some((false, why));
             }
-            KeyCode::Char('r') => h.pick = Some(if h.raw.len() == 1 { Pick::At(0) } else { Pick::Nothing }),
+            KeyCode::Char('r') => {
+                let usable = h.usable();
+                h.pick = Some(if usable.len() == 1 { Pick::At(usable[0]) } else { Pick::Nothing });
+            }
             _ => {}
         }
         None
@@ -172,12 +183,20 @@ impl App {
     fn pick_key(&mut self, pick: Pick, k: KeyEvent) -> Option<Action> {
         let tabs = self.zmag.data.tabs.clone();
         let Sub::Health(h) = &mut self.zmag.sub else { return None };
-        let last = h.raw.len().saturating_sub(1);
+        // ↑↓ move among the usable drives only: a failing one is never under the cursor.
+        let usable = h.usable();
+        let at = |i: usize| usable.iter().position(|&u| u == i).unwrap_or(0);
+        let step = |i: Option<usize>, down: bool| match i {
+            None => usable.first().copied(),
+            Some(i) if down => usable.get((at(i) + 1).min(usable.len().saturating_sub(1))).copied(),
+            Some(i) => usable.get(at(i).saturating_sub(1)).copied(),
+        };
         match (k.code, pick) {
             (KeyCode::Esc, _) => h.pick = None,
-            (KeyCode::Up | KeyCode::Down, Pick::Nothing) => h.pick = Some(Pick::At(0)),
-            (KeyCode::Up, Pick::At(i)) => h.pick = Some(Pick::At(i.saturating_sub(1))),
-            (KeyCode::Down, Pick::At(i)) => h.pick = Some(Pick::At((i + 1).min(last))),
+            (KeyCode::Up | KeyCode::Down, p) => {
+                let from = if let Pick::At(i) = p { Some(i) } else { None };
+                h.pick = Some(step(from, k.code == KeyCode::Down).map_or(Pick::Nothing, Pick::At));
+            }
             (KeyCode::Enter, Pick::Nothing) => {
                 self.status = Some((false, "choose the new drive with ↑↓ first (check its serial)".into()));
             }
@@ -209,10 +228,12 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
         for (n, r) in h.raw.iter().enumerate() {
             let (model, serial) = (cut(&r.model, 16), cut(&r.serial, 12));
             let on = p == Pick::At(n);
-            l.push(Line::raw(format!(" {}{:<8}{model:<17}{serial:<13}{}", sel(on), r.name, human(r.size))));
+            let row = format!(" {}{:<8}{model:<17}{serial:<13}{}", sel(on), r.name, human(r.size));
+            l.push(if r.failing { Line::styled(format!("{row}  SMART failing"), bad()) } else { Line::raw(row) });
         }
         for o in &h.left_out {
-            l.push(Line::styled(cut(&format!(" not listed: {} {}", o.drive, o.why), 66), warn()));
+            let text = format!("not listed: {} {}", o.drive, o.why);
+            l.extend(wrap(&text, 64).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
         }
         l.push(Line::raw(""));
         if p == Pick::Nothing {
@@ -361,14 +382,7 @@ mod tests {
         // A multipath drive shows its paths (here as if sdh were one).
         let path = |n: &str, st: &str| crate::zmag::paths::PathState { name: n.into(), state: st.into() };
         h.paths.insert("sdh".into(), vec![path("sdm", "running"), path("sdo", "running")]);
-        h.raw = crate::zmag::drives::raw(
-            concat!(
-                r#"NAME="sdm" PATH="/dev/sdm" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-A1""#,
-                "\n",
-                r#"NAME="sdq" PATH="/dev/sdq" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-B2""#,
-            ),
-            crate::zmag::drives::Loops::Hidden,
-        );
+        h.raw = two_raw();
         for (w, hh) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, hh);
             for want in [
@@ -445,5 +459,50 @@ mod tests {
         a.zmag.sudo = Sudo::Root;
         press(&mut a, &[key(KeyCode::Up)]);
         assert_eq!(one(&mut a, ch('b')), Some(Action::Zmag(ZAct::Helper(Op::Scrub("zmag-02".into()), None))));
+    }
+
+    #[test]
+    fn a_drive_smart_called_failing_is_red_and_never_chosen() {
+        let mut a = zmag_app();
+        press(&mut a, &[key(KeyCode::Right)]);
+        one(&mut a, ch('p'));
+        let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
+        h.status = Some(parse_status(samples::STATUS));
+        h.raw = two_raw();
+        press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down), key(KeyCode::Down)]);
+        let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
+        // sdm is remembered as SMART failing: red, the cursor skips it, sdq is the only choice.
+        h.raw[0].failing = true;
+        h.left_out = crate::zmag::drives::left_out(
+            "NAME=\"sdr\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" PTTYPE=\"gpt\" MOUNTPOINT=\"\" PKNAME=\"\"\n",
+        );
+        press(&mut a, &[ch('r')]);
+        for (w, hh) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, hh);
+            assert!(s.contains("WD-A1") && s.contains("SMART failing") && s.contains("▶ sdq"), "{w}x{hh}\n{s}");
+            assert!(
+                s.contains("not listed: sdr has a partition table") && s.contains("use it"),
+                "whole: {w}x{hh}\n{s}"
+            );
+        }
+        press(&mut a, &[key(KeyCode::Up), key(KeyCode::Up)]);
+        assert!(matches!(&a.zmag.sub, Sub::Health(h) if h.pick == Some(super::Pick::At(1))), "never onto sdm");
+        press(&mut a, &[key(KeyCode::Esc)]);
+        let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
+        h.raw[1].failing = true;
+        press(&mut a, &[ch('r')]);
+        assert!(a.status.as_ref().unwrap().1.contains("no raw drive to replace it with (2 SMART failing"));
+    }
+
+    /// Two raw drives of one model, told apart by serial.
+    fn two_raw() -> Vec<crate::zmag::drives::RawDrive> {
+        crate::zmag::drives::raw(
+            concat!(
+                r#"NAME="sdm" PATH="/dev/sdm" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-A1""#,
+                "\n",
+                r#"NAME="sdq" PATH="/dev/sdq" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-B2""#,
+            ),
+            crate::zmag::drives::Loops::Hidden,
+        )
     }
 }

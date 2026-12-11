@@ -18,6 +18,16 @@ pub struct RawDrive {
     /// disk is one drive, never two.
     pub paths: Vec<String>,
     pub multipath: Multipath,
+    /// The root helper refused it once because SMART calls it failing (remembered by serial
+    /// in the database; [`mark_failing`]). Shown red, never marked or chosen.
+    pub failing: bool,
+}
+
+/// Mark the drives whose serial is among those SMART called failing.
+pub fn mark_failing(drives: &mut [RawDrive], failing: &BTreeSet<String>) {
+    for d in drives {
+        d.failing = !d.serial.is_empty() && failing.contains(&d.serial);
+    }
 }
 
 /// Whether the drive is a multipath device (preferred over its paths when it exists).
@@ -112,7 +122,7 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
             (vec![name.clone()], Multipath::No)
         };
         wwns.push((wwn, out.len()));
-        out.push(RawDrive { name, size, model, serial, paths, multipath });
+        out.push(RawDrive { name, size, model, serial, paths, multipath, failing: false });
     }
     out
 }

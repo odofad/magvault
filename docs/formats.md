@@ -148,7 +148,10 @@ and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued 
 itself runs in serve's zmag worker and is logged when it starts and ends). `mag-evict`,
 `mag-unevict` and `mag-purge` carry the mag in `mag:` (evict to cold, back online while
 still on disk, clear its working copy from the server); `zmag-forget` carries the zmag in
-`name:` (its copies stop counting).
+`name:` (its copies stop counting); `drive-failing` carries a drive's serial in `name:`
+(letters, digits, `-`, `_`, `.`; at most 40) and what the root helper said in `notes:` (one
+line, at most 300 bytes): serve remembers the drive as SMART failing (`failing_drives`,
+schema 4).
 
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the

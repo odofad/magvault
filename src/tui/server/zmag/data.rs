@@ -81,6 +81,8 @@ pub struct ZData {
     pub auto: Auto,
     /// Pools on the system that are not zmags (never touched).
     pub others: Vec<String>,
+    /// Serials of drives SMART called failing (the helper refused them).
+    pub failing: std::collections::BTreeSet<String>,
     /// Why the pools or the database could not be read.
     pub error: Option<String>,
 }
@@ -157,6 +159,7 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     let all = crate::mag::store::sizes(&db)?;
     d.mags = all.iter().filter(|m| m.status == MagStatus::Online).cloned().collect();
     d.mags_root = cfg.paths.mags.to_string_lossy().into_owned();
+    d.failing = crate::zmag::store::failing(&db)?;
     d.waiting = waiting(&cfg.paths.mags);
     d.bin = all
         .iter()

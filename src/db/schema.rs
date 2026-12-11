@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -43,6 +43,12 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
             db.set_schema_version(3)
         })?;
         v = 3;
+    }
+    if v == 3 {
+        // 3 → 4 (PLAN.md "Zmag manager"): drives SMART called failing, remembered by serial
+        // (failing_drives comes from SCHEMA above).
+        migrate(db, || db.set_schema_version(4))?;
+        v = 4;
     }
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
@@ -168,6 +174,15 @@ CREATE TABLE IF NOT EXISTS clip_field_times (
   edited_at  TEXT NOT NULL,
   edited_by  TEXT NOT NULL,
   PRIMARY KEY (clip_id, field)
+);
+
+-- Drives the root helper refused because SMART calls them failing (schema 4): shown red and
+-- skipped in the Zmag manager's drive lists. Kept by serial; the kernel name moves.
+CREATE TABLE IF NOT EXISTS failing_drives (
+  serial   TEXT PRIMARY KEY,
+  said     TEXT NOT NULL,
+  seen_at  TEXT NOT NULL,
+  seen_by  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS zmags (
@@ -363,8 +378,9 @@ mod tests {
             .unwrap();
         assert_eq!(
             db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(),
-            "3"
+            "4"
         );
+        db.execute("INSERT INTO failing_drives VALUES ('Z1Z91EMK','x','t','magvault')", &[]).unwrap();
         assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='p1'", &[]).unwrap().unwrap()[0].s(), "real");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);

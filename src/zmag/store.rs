@@ -154,6 +154,33 @@ pub fn forget(db: &Db, zmag: &str) -> Result<usize> {
     Ok(n)
 }
 
+/// Remember a drive SMART calls failing (by serial; again updates what was said).
+///
+/// # Errors
+/// A database error.
+pub fn mark_failing(db: &Db, serial: &str, said: &str, by: &str, now: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO failing_drives (serial, said, seen_at, seen_by) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(serial) DO UPDATE SET said = ?2, seen_at = ?3, seen_by = ?4",
+        &[serial.into(), said.into(), now.into(), by.into()],
+    )?;
+    Ok(())
+}
+
+/// The serials of the drives SMART called failing.
+///
+/// # Errors
+/// A database error.
+pub fn failing(db: &Db) -> Result<std::collections::BTreeSet<String>> {
+    struct Serial(String);
+    impl FromRow for Serial {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Serial(r.text("serial")?))
+        }
+    }
+    Ok(db.query_as::<Serial>("SELECT serial FROM failing_drives", &[])?.into_iter().map(|s| s.0).collect())
+}
+
 /// A mag on a zmag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placement {

@@ -4,7 +4,7 @@
 //! helper creates the pool and mounts it, and the new zmag shows in the contents pane.
 
 use super::{Action, App, Sub, Tab, ZAct};
-use crate::tui::widgets::{cut, dim, pane, sel, warn};
+use crate::tui::widgets::{bad, cut, dim, pane, sel, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
@@ -62,12 +62,14 @@ pub fn keys_line() -> &'static str {
 }
 
 impl Create {
-    /// Read the raw drives again (marks kept on drives still there) and the next name.
-    pub fn load(&mut self, tabs: &[Tab], others: &[String]) {
+    /// Read the raw drives again (marks kept on drives still there, those SMART called
+    /// failing marked) and the next name.
+    pub fn load(&mut self, tabs: &[Tab], others: &[String], failing: &std::collections::BTreeSet<String>) {
         match crate::zmag::drives::list() {
             Ok(d) => (self.drives, self.left_out, self.error) = (d.raw, d.left_out, None),
             Err(e) => (self.drives, self.left_out, self.error) = (Vec::new(), Vec::new(), Some(e.into_msg())),
         }
+        crate::zmag::drives::mark_failing(&mut self.drives, failing);
         self.set_drives(tabs, others);
     }
 
@@ -124,6 +126,10 @@ impl App {
             }
             KeyCode::Up => c.sel = c.sel.saturating_sub(1),
             KeyCode::Down => c.sel = (c.sel + 1).min(c.drives.len().saturating_sub(1)),
+            KeyCode::Char(' ') if c.pane == Pane::Drives && c.drives.get(c.sel).is_some_and(|d| d.failing) => {
+                let d = c.drives.get(c.sel)?;
+                self.status = Some((false, format!("{} ({}) is SMART failing; it is not used", d.name, d.serial)));
+            }
             KeyCode::Char(' ') if c.pane == Pane::Drives => {
                 let name = c.drives.get(c.sel)?.name.clone();
                 if let Some(i) = c.marked.iter().position(|m| *m == name) {
@@ -161,10 +167,10 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
         let mark = if c.marked.contains(&d.name) { "[x]" } else { "[ ]" };
         let on = i == c.sel && c.pane == Pane::Drives;
         let (model, serial) = (cut(&d.model, 14), cut(&d.serial, 12));
-        l.push(Line::raw(cut(
-            &format!(" {}{mark} {:<7}{model:<15}{serial:<13}{:<9}raw", sel(on), d.name, human(d.size)),
-            w,
-        )));
+        let state = if d.failing { "SMART failing" } else { "raw" };
+        let row =
+            cut(&format!(" {}{mark} {:<7}{model:<15}{serial:<13}{:<9}{state}", sel(on), d.name, human(d.size)), w);
+        l.push(if d.failing { Line::styled(row, bad()) } else { Line::raw(row) });
         if !d.note().is_empty() {
             l.push(Line::styled(cut(&format!("         {} (one disk)", d.note()), w), dim()));
         }
@@ -175,7 +181,8 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
         None => {}
     }
     for o in &c.left_out {
-        l.push(Line::styled(cut(&format!("   not listed: {} {}", o.drive, o.why), w), warn()));
+        let text = format!("not listed: {} {}", o.drive, o.why);
+        l.extend(wrap(&text, w.saturating_sub(3)).into_iter().map(|t| Line::styled(format!("   {t}"), warn())));
     }
     l.push(Line::raw(""));
     l.push(Line::raw(format!(" {} of 4 marked", c.marked.len())));
@@ -263,6 +270,14 @@ mod tests {
         assert!(a.status.as_ref().unwrap().1.contains("mark exactly four drives (3 marked)"));
         press(&mut a, &[key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')]);
         assert!(a.status.as_ref().unwrap().1.contains("four drives are marked already"));
+        // A drive SMART called failing is red and cannot be marked.
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.drives[4].failing = true;
+        press(&mut a, &[ch(' ')]);
+        assert!(a.status.as_ref().unwrap().1.contains("sdm (ZC2sdm) is SMART failing; it is not used"));
+        assert!(screen(&a, 150, 42).contains("SMART failing"));
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.drives[4].failing = false;
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
@@ -271,6 +286,8 @@ mod tests {
                 "[x] sdi    ST4000VN006    ZC2sdi       4.0 TB   raw",
                 "[ ] sdm",
                 "not listed: dm-3 (mpathc) has a partition table",
+                "nothing on it;",
+                "to use it",
                 "4 of 4 marked",
                 "tank      not a zmag, ignored",
                 "2 Confirm",

@@ -18,7 +18,9 @@ pub mod smart;
 pub mod store;
 pub mod zfs;
 
-pub use crate::shared::zmag_rules::{next_name, valid_name, HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE};
+pub use crate::shared::zmag_rules::{
+    next_name, valid_name, valid_serial, FAILING, HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+};
 
 crate::text_enum! {
     /// A zmag's role (`zmags.role`, pool property `magvault:role`).

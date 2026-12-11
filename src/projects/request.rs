@@ -50,6 +50,7 @@ crate::text_enum! {
         MagUnevict = "mag-unevict",
         MagPurge = "mag-purge",
         ZmagForget = "zmag-forget",
+        DriveFailing = "drive-failing",
     }
 }
 
@@ -83,8 +84,10 @@ impl RequestAction {
     }
 
     /// A Zmag manager action (PLAN.md "Zmag manager", the server's admin): a whole-mag
-    /// copy to a zmag, auto-backup on or off, evicting a mag to cold, undoing that, and
-    /// clearing a cold mag's working copy (the recycle bin).
+    /// copy to a zmag, auto-backup on or off, evicting a mag to cold, undoing that,
+    /// clearing a cold mag's working copy (the recycle bin), forgetting a zmag, and
+    /// remembering a drive SMART calls failing (`drive-failing`: its serial in `name`,
+    /// what the helper said in `notes`).
     pub fn is_zmag(self) -> bool {
         matches!(
             self,
@@ -94,6 +97,7 @@ impl RequestAction {
                 | RequestAction::MagUnevict
                 | RequestAction::MagPurge
                 | RequestAction::ZmagForget
+                | RequestAction::DriveFailing
         )
     }
 
@@ -672,7 +676,8 @@ mod tests {
                 "mag-evict",
                 "mag-unevict",
                 "mag-purge",
-                "zmag-forget"
+                "zmag-forget",
+                "drive-failing"
             ]
         );
         let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();

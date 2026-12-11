@@ -87,6 +87,15 @@ pub fn snapshot_pool(snap: &str) -> &str {
     ds.split('/').next().unwrap_or("")
 }
 
+/// The helper's words when it refuses a drive SMART calls failing; the screen finds the
+/// drive's serial after them and has serve remember it.
+pub const FAILING: &str = "SMART says this drive is failing";
+
+/// A drive serial as lsblk and smartctl print it: 1–40 letters, digits, `-`, `_`, `.`.
+pub fn valid_serial(s: &str) -> bool {
+    (1..=40).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,6 +110,10 @@ mod tests {
         assert_eq!(next_name([]), "zmag-01");
         assert_eq!(next_name(["zmag-01", "tank", "zmag-03"]), "zmag-04");
         assert_eq!(next_name(["zmag-99"]), "zmag-100");
+        assert!(valid_serial("Z1Z91EMK") && valid_serial("WD-WCC4E1234567") && valid_serial("314AKTRKFWCC"));
+        for bad in ["", "a b", "x;rm", "Z1Z9/1", &"9".repeat(41)] {
+            assert!(!valid_serial(bad), "{bad}");
+        }
     }
 
     #[test]

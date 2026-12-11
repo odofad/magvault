@@ -118,6 +118,12 @@ CREATE TABLE exports (
   updated_at  TEXT NOT NULL,
   notes       TEXT
 );
+CREATE TABLE failing_drives (
+  serial   TEXT PRIMARY KEY,
+  said     TEXT NOT NULL,
+  seen_at  TEXT NOT NULL,
+  seen_by  TEXT NOT NULL
+);
 CREATE TABLE files (
   mag_id         TEXT NOT NULL REFERENCES mags(id),
   relative_path  TEXT NOT NULL,
@@ -217,4 +223,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-3
+4

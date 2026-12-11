@@ -120,6 +120,7 @@ pub fn data() -> ZData {
         pulls,
         auto: Auto::On,
         others: vec!["tank".into()],
+        failing: Default::default(),
         error: None,
     }
 }

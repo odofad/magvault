@@ -467,8 +467,8 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
     match &mut z.sub {
         Sub::Main => {}
         Sub::Snaps(s) => s.load(&tabs, &mags),
-        Sub::Health(h) => h.load(&tabs),
-        Sub::Create(c) => c.load(&tabs, &z.data.others),
+        Sub::Health(h) => h.load(&tabs, &z.data.failing),
+        Sub::Create(c) => c.load(&tabs, &z.data.others, &z.data.failing),
         Sub::Bin(b) => b.fit(&z.data.bin),
     }
     ask_to_delete(z);
@@ -504,6 +504,7 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
         }
         Err(e) => {
             let msg = e.into_msg();
+            remember_failing(cfg, &log, op, &msg);
             let line = format!("{} by {by} failed: {msg}", op.what());
             // As above: the popup shows it whether or not the log line was written.
             let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
@@ -515,6 +516,18 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             said.push(msg);
             app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), said));
         }
+    }
+}
+
+/// The helper refused a drive SMART calls failing: have serve remember its serial, so the
+/// drive lists show it red and skip it from now on. Sent without waiting for the answer.
+fn remember_failing(cfg: &Config, log: &crate::log::Log, op: &Op, msg: &str) {
+    let Some(serial) = op.failing_serial(msg) else { return };
+    let Ok(mut r) = Request::new(RequestAction::DriveFailing) else { return };
+    r.name = serial;
+    r.notes = crate::tui::widgets::cut(msg, 300);
+    if let Err(e) = crate::projects::submit(cfg, &r) {
+        log.warn("zmag", &format!("drive {} not remembered as failing: {}", r.name, e.msg()));
     }
 }
 
