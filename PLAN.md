@@ -1951,22 +1951,22 @@ Clients are not required to use ZFS. Their local config and WireGuard files must
 - The server does not store client private keys.
 
 
-### P24. Client terminal (added 2026-12-12)
+### P24. Client terminal (added 2026-12-12, updated)
 
-A TUI module that lists and manages the connected clients. This replaces the earlier Key module as the place the operator sees and controls clients.
+A TUI module that lists and manages clients. A client is a key pair plus a WireGuard slot. It is not a physical machine.
 
 **What it shows**
-- Each client: label, last seen, connection type (SSH gate or WireGuard), and status (online / offline).
-- For WireGuard clients: last handshake and allowed IP.
-- For Magvault clients: last successful sync or status check.
+- Each active client: label, connected or not, and its ping.
+- Connection status is polled slowly. There is no continuous flood of checks.
+- Optional detail: last handshake, allowed IP, fingerprint.
 
 **Actions**
-- Add a new client (generates keys, installs them, writes the client config).
-- Revoke a client (removes the peer or the forced-command key).
+- Add a new client (generates the key pair and the WireGuard slot).
+- Revoke a client (removes the peer and the key).
 - Re-pair a client over SSH (re-runs the key install). No USB export.
-- Open the client’s detail pane (fingerprint, created date, notes).
 
 **Rules**
-- The module is server-only. Clients do not run it.
+- The module is server-only.
 - It uses the same key conventions as the other modules (`Esc` back to dashboard, etc.).
 - Adding or revoking a client is logged.
+- Ping and status checks are slow and low-frequency.
