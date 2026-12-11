@@ -1,0 +1,12 @@
+
+== find .clearing-*
+== end
+ls: cannot access '/srv/magvault/mags/20261127_fbbc7e*': No such file or directory
+2026-12-11T01:04:37Z  INFO   zmag      mag-evict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is cold (copies on zmag-05, zmag-06); its folder stays on the server until it is cleared from the recycle bin
+2026-12-11T01:05:44Z  INFO   zmag      mag-purge by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-05, zmag-06
+2026-12-11T01:06:40Z  INFO   zmag      Delete the cleared mags' files by magvault: the cleared mags' files are deleted
+cold
+zmag-01|suspect
+zmag-04|suspect
+zmag-05|complete
+zmag-06|complete

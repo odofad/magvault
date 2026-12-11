@@ -1,0 +1,23 @@
+
+== diff -rq after pull
+Only in /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/: .magvault
+Files /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt and /home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt differ
+rc=1
+== magcard diff
+17c17
+< updated_at: 2026-12-11T01:11:19Z
+---
+> updated_at: 2026-12-08T07:11:02Z
+drwxr-xr-x magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+drwxr-x--- magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+-rw-r--r-- magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+drwxr-x--- magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+drwxr-xr-x magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault
+drwxr-x--- magvault:magvault /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl
+total 21
+drwxr-xr-x 2 magvault magvault    4 Dec 11 01:11 .
+drwxr-xr-x 6 magvault magvault    7 Dec 11 01:11 ..
+-rw-r--r-- 1 magvault magvault 2367 Dec 11 01:11 magcard.20261211-011119.backup
+-rw-r--r-- 1 magvault magvault    0 Dec 11 01:11 magcard.lock
+online
+complete|2026-12-11T01:11:20Z

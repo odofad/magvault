@@ -1,0 +1,45 @@
+
+ok
+Fri Dec 11 00:56:08 UTC 2026
+wildraid/magvault/db@pre-893e89c                                   Fri Dec 11  0:56 2026
+total 6868
+drwxr-xr-x   4 magvault magvault    4096 Dec 11 00:56 .
+drwxr-x---+ 41 magvault magvault    4096 Dec 11 00:56 ..
+drwxr-xr-x   2 magvault magvault    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault    4096 Dec  8 07:19 etc-magvault
+-rwxr-xr-x   1 magvault magvault  805648 Dec 10 20:33 magvault-helper.664d23e
+-rwxr-xr-x   1 magvault magvault 5752640 Dec 10 20:33 magvault.664d23e
+-rw-r--r--   1 magvault magvault  454656 Dec 11 00:56 magvault.sqlite
+c345aa05dd734d6c5e0bdb3fa00c247bcdbceb7ea181caa044047eead5492802  /home/magvault/backup-20261211-pre893e89c/magvault.664d23e
+bc38ac364b1cfd212cf249f32ea2f4b9165736aabf4747f5f88351177c0a5c85  /home/magvault/backup-20261211-pre893e89c/magvault-helper.664d23e
+893e89c docs: clearing through the helper, copies that count, forgetting a zmag
+ 14 files changed, 427 insertions(+), 34 deletions(-)
+
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 38.55s
+
+real	0m38.824s
+user	3m10.963s
+sys	0m4.536s
+Fri Dec 11 00:56:57 UTC 2026
+active
+880f82a0b52efd0491cfea02b2209939e420eb1a21abc7785c0c4f860c8cd5ad  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper
+880f82a0b52efd0491cfea02b2209939e420eb1a21abc7785c0c4f860c8cd5ad  /proc/475139/exe
+-rwxr-xr-x 1 root root  811584 Dec 11 00:56 /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 5793864 Dec 11 00:56 /usr/local/bin/magvault
+P
+2
+2026-12-11T00:56:57Z  INFO   system    serve stopped
+2026-12-11T00:56:57Z  INFO   system    serve started (client commits)
+
+2026-12-11T00:56:57Z  INFO   system    serve stopped
+2026-12-11T00:56:57Z  INFO   system    serve started (client commits)
+zmag-01|complete|2026-12-09T19:23:11Z
+zmag-04|complete|2026-12-10T10:27:39Z
+zmag-05|complete|2026-12-10T20:36:21Z
+zmag-01|primary|local|2026-12-09T19:30:20Z|
+zmag-02|primary|local|2026-12-09T22:28:48Z|
+zmag-03|primary|local|2026-12-10T09:21:59Z|
+zmag-04|primary|local|2026-12-10T10:29:11Z|
+zmag-05|primary|local|2026-12-11T00:57:28Z|

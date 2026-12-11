@@ -1,0 +1,33 @@
+
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+/dev/disk/by-id/wwn-0x5000c50090a46e0d -> /dev/sdk
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1 -> /dev/sdk1
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part9 -> /dev/sdk9
+  serial Serial Number: Z1X6PD0V
+/dev/disk/by-id/wwn-0x5000c500a27ffad0 -> /dev/sdl
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part1 -> /dev/sdl1
+/dev/disk/by-id/wwn-0x5000c500a27ffad0-part9 -> /dev/sdl9
+  serial Serial Number: ZC20L2LA
+/dev/disk/by-id/wwn-0x5000039aabb80159 -> /dev/sdn
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1 -> /dev/sdn1
+/dev/disk/by-id/wwn-0x5000039aabb80159-part9 -> /dev/sdn9
+  serial Serial Number: 314AKTRKFWCC
+mpath -> /dev/dm-1
+dm-uuid-mpath-35000cca05859fccc
+scsi-35000cca05859fccc
+wwn-0x5000cca05859fccc
+/dev/loop1         0      0         0  0 /srv/zmagtest/l1.img                    0     512
+/dev/loop8         0      0         0  0 /srv/zmagtest/l3.img                    0     512
+/dev/loop9         0      0         0  0 /srv/zmagtest/l4.img                    0     512
+/dev/loop7         0      0         0  0 /srv/zmagtest/l2.img                    0     512
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  66.8G  7.20T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-05   7.27T  64.2M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+total 12
+drwxr-xr-x 4 root     root     4096 Dec 11 01:02 .
+drwxr-xr-x 4 root     root     4096 Dec 10 20:35 ..
+drwxr-xr-x 3 magvault magvault    4 Dec 11 01:03 zmag-05
+drwxr-xr-x 2 root     root     4096 Dec 11 01:02 zmag-06

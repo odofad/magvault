@@ -1,0 +1,20 @@
+
+  pool: zmag-06
+ state: ONLINE
+config:
+
+	NAME        STATE     READ WRITE CKSUM
+	zmag-06     ONLINE       0     0     0
+	  raidz1-0  ONLINE       0     0     0
+	    loop1   ONLINE       0     0     0
+	    loop7   ONLINE       0     0     0
+	    loop8   ONLINE       0     0     0
+	    loop9   ONLINE       0     0     0
+
+errors: No known data errors
+mountpoint	/mnt/zmags/zmag-06
+magvault:type	zmag
+magvault:role	backup
+2026-12-11T01:00:16Z  INFO   zmag      zmag-forget by magvault: zmag-04 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T01:02:10Z  INFO   zmag      Create zmag-06 (backup) from loop1 loop7 loop8 loop9 by magvault: zmag-06 created and mounted; serve lists it within a few seconds
+2026-12-11T01:02:13Z  INFO   zmag      zmag-06 (backup) seen for the first time, mounted at /mnt/zmags/zmag-06

@@ -1,0 +1,11 @@
+
+2026-12-11T01:12:45Z  WARN   library   export-create by magvault refused: an export is already named PullTest-893e89c
+2026-12-11T01:12:45Z  WARN   library   export-add by magvault refused: no export 9b58f626-a860-4872-9994-289320f8877b
+2026-12-11T01:14:07Z  INFO   library   export-add by magvault: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to PullTest-893e89c (2 clip(s))
+2026-12-11T01:14:21Z  INFO   library   export-start by magvault: export PullTest-893e89c started: 1 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager
+2026-12-11T01:14:24Z  INFO   zmag      cold pull of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4: 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 was still on the server; it is online again
+online
+fbbc7ec4|complete|zmag-05|2026-12-11T01:11:20Z
+f0ec99a3|complete||2026-12-11T01:14:24Z
+drwxrws--- 6 magvaultclient magvault-spool 7 Dec  7 18:02 /srv/magvault/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4
+17

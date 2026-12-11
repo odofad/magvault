@@ -1,0 +1,20 @@
+
+2026-12-11T00:59:08Z  INFO   zmag      zmag-forget by magvault: zmag-01 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T00:59:34Z  INFO   zmag      zmag-forget by magvault: zmag-02 forgotten: its 34 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T00:59:56Z  INFO   zmag      zmag-forget by magvault: zmag-03 forgotten: its 0 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T01:00:16Z  INFO   zmag      zmag-forget by magvault: zmag-04 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+zmag-01|
+zmag-02|
+zmag-03|
+zmag-04|
+zmag-05|
+CREATE TABLE zmags (
+  id             TEXT PRIMARY KEY,
+  role           TEXT NOT NULL CHECK (role IN ('primary','backup')),
+  pool_guid      TEXT NOT NULL UNIQUE,
+  station        TEXT NOT NULL DEFAULT 'local',
+  capacity_bytes INTEGER,
+  created_at     TEXT NOT NULL,
+  last_seen_at   TEXT,
+  notes          TEXT
+);

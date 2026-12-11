@@ -1,0 +1,41 @@
+
+loop1 -> /srv/zmagtest/l1.img ok
+loop7 -> /srv/zmagtest/l2.img ok
+loop8 -> /srv/zmagtest/l3.img ok
+loop9 -> /srv/zmagtest/l4.img ok
+0
+labelclear loop1 rc=0
+labelclear loop7 rc=0
+labelclear loop8 rc=0
+labelclear loop9 rc=0
+1
+magvault
+config-dir
+total 12
+drwxr-xr-x  3 root root 4096 Dec 11 01:15 .
+drwxr-xr-x 21 root root 4096 Oct 17 16:09 ..
+drwxr-xr-x  2 root root 4096 Dec  2 07:53 backup
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  66.8G  7.20T        -         -     0%     0%  1.00x    ONLINE  -
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 3:0:12:0 sdo 8:224 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 3:0:11:0 sdm 8:192 active ready running
+sdk
+sdl
+sdn
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+zmag_auto_backup: off
+Fri Dec 11 01:15:44 UTC 2026
+
+NAME       SIZELIMIT OFFSET AUTOCLEAR RO BACK-FILE                             DIO LOG-SEC
+/dev/loop6         0      0         1  1 /var/lib/snapd/snaps/core24_2322.snap   0     512
+/dev/loop4         0      0         1  1 /var/lib/snapd/snaps/snapd_28254.snap   0     512
+/dev/loop2         0      0         1  1 /var/lib/snapd/snaps/hwctl_131.snap     0     512
+/dev/loop0         0      0         1  1 /var/lib/snapd/snaps/core24_2307.snap   0     512
+/dev/loop5         0      0         1  1 /var/lib/snapd/snaps/snapd_28332.snap   0     512
+/dev/loop3         0      0         1  1 /var/lib/snapd/snaps/hwctl_146.snap     0     512
+0
+1

@@ -1,0 +1,51 @@
+
+20261127_f0ec99a|online
+20261127_fbbc7ec|online
+20261127_fbbc7ec|zmag-05|complete
+20261127_fbbc7ec|zmag-06|complete
+20261127_f0ec99a|zmag-06|complete
+20261127_f0ec99a|zmag-05|complete
+35
+exportcard.txt
+exportcard.txt.backup
+/home/magvault/backup-20261210-pre29634aa
+/home/magvault/backup-20261210-pre31dd6bb
+/home/magvault/backup-20261210-pre664d23e
+/home/magvault/backup-20261210-pre975e052
+/home/magvault/backup-20261211-pre893e89c
+2026-12-11T00:56:57Z  INFO   system    serve stopped
+2026-12-11T00:56:57Z  INFO   system    serve started (client commits)
+2026-12-11T00:58:30Z  INFO   zmag      mag-unevict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is online again (it was still on the server)
+2026-12-11T00:59:08Z  INFO   zmag      zmag-forget by magvault: zmag-01 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T00:59:34Z  INFO   zmag      zmag-forget by magvault: zmag-02 forgotten: its 34 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T00:59:56Z  INFO   zmag      zmag-forget by magvault: zmag-03 forgotten: its 0 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T01:00:16Z  INFO   zmag      zmag-forget by magvault: zmag-04 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T01:02:10Z  INFO   zmag      Create zmag-06 (backup) from loop1 loop7 loop8 loop9 by magvault: zmag-06 created and mounted; serve lists it within a few seconds
+2026-12-11T01:02:13Z  INFO   zmag      zmag-06 (backup) seen for the first time, mounted at /mnt/zmags/zmag-06
+2026-12-11T01:02:57Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-06 (backup) queued: rsync of the whole mag, then a hash check
+2026-12-11T01:02:59Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-06 started (rsync, whole mag)
+2026-12-11T01:03:01Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-06 and verified (copy 2)
+2026-12-11T01:03:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-06 (backup) queued: rsync of the whole mag, then a hash check
+2026-12-11T01:03:38Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-06 started (rsync, whole mag)
+2026-12-11T01:03:39Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-05 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T01:03:40Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-06 and verified (copy 1)
+2026-12-11T01:03:46Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-05 started (rsync, whole mag)
+2026-12-11T01:03:47Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-05 and verified (copy 2)
+2026-12-11T01:04:15Z  INFO   zmag      mag-evict by magvault: 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 is cold (copies on zmag-05, zmag-06); its folder stays on the server until it is cleared from the recycle bin
+2026-12-11T01:04:37Z  INFO   zmag      mag-evict by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is cold (copies on zmag-05, zmag-06); its folder stays on the server until it is cleared from the recycle bin
+2026-12-11T01:05:44Z  INFO   zmag      mag-purge by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-05, zmag-06
+2026-12-11T01:06:40Z  INFO   zmag      Delete the cleared mags' files by magvault: the cleared mags' files are deleted
+2026-12-11T01:07:54Z  INFO   zmag      Eject zmag-06 by magvault: zmag-06 ejected; its drives can be removed
+2026-12-11T01:08:34Z  INFO   zmag      Eject zmag-05 by magvault: zmag-05 ejected; its drives can be removed
+2026-12-11T01:10:06Z  INFO   library   export-create by magvault: export PullTest-893e89c created for W3Test
+2026-12-11T01:10:06Z  INFO   library   export-add by magvault: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to PullTest-893e89c (1 clip(s))
+2026-12-11T01:10:19Z  INFO   library   export-start by magvault: export PullTest-893e89c started: 0 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager
+2026-12-11T01:10:20Z  INFO   zmag      cold pull of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e: dock zmag-05
+2026-12-11T01:11:12Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-06: not imported (ONLINE); zmag-05: imported
+2026-12-11T01:11:17Z  INFO   zmag      cold pull of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e from zmag-05 started (rsync, whole mag)
+2026-12-11T01:11:20Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e pulled back from zmag-05 and verified; online
+2026-12-11T01:12:45Z  WARN   library   export-create by magvault refused: an export is already named PullTest-893e89c
+2026-12-11T01:12:45Z  WARN   library   export-add by magvault refused: no export 9b58f626-a860-4872-9994-289320f8877b
+2026-12-11T01:14:07Z  INFO   library   export-add by magvault: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to PullTest-893e89c (2 clip(s))
+2026-12-11T01:14:21Z  INFO   library   export-start by magvault: export PullTest-893e89c started: 1 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager
+2026-12-11T01:14:24Z  INFO   zmag      cold pull of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4: 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 was still on the server; it is online again

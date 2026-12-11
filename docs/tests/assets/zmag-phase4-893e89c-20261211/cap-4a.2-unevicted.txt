@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  recycle bin  ·  magvault · admin                                                                serve alive
+╔ Recycle bin · hot & cold ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                                                    ║
+║ 0 mag(s) hot & cold, 0 B on the server                                                                                                             ║
+║                                                                                                                                                    ║
+║     mag                 size        copies on                                                                                                      ║
+║   empty: no evicted mag is still on the server                                                                                                     ║
+║                                                                                                                                                    ║
+║ d deletes only the server's working copy; the zmag copies stay.                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · Esc back
+ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e is online again (it was still on the server)

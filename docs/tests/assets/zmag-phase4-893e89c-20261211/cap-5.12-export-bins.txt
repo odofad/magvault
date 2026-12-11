@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Export bins  ·  magvault · admin                                                                                 serve alive
+╔ 1 Exports (bins/) ═══════════════════════════════════════════════╗┌ 2 Export card · PullTest-893e89c ──────────────────────────────────────────────┐
+║                                                                  ║│                                                                                │
+║   name              project             date       status        ║│ name          PullTest-893e89c                                                 │
+║ ▶ PullTest-893e89c  W3Test              2026-12-11 warm          ║│ project_name  W3Test                                                           │
+║   cl-test-20261209  RealTest            2026-12-08 warm          ║│ created       2026-12-11T01:10:06Z by magvault                                 │
+║                                                                  ║│ updated       2026-12-11T01:10:18Z                                             │
+║ status: warm · cold · copying · done                             ║│ notes                                                                          │
+║                                                                  ║│                                                                                │
+║                                                                  ║│ Clips                                                                          │
+║                                                                  ║│   original_filename in        out       status                                 │
+║                                                                  ║│ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e                                  │
+║                                                                  ║│   C0001.MP4         ·         ·         warm                                   │
+║                                                                  ║│ Export status: warm                                                            │
+║                                                                  ║│ clips: 1 warm                                                                  │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║└────────────────────────────────────────────────────────────────────────────────┘
+║                                                                  ║┌ 3 On disk ─────────────────────────────────────────────────────────────────────┐
+║                                                                  ║│ bins/PullTest-893e89c/                                                         │
+║                                                                  ║│   exportcard.txt                                                               │
+║                                                                  ║│   exportcard.txt.backup                                                        │
+║                                                                  ║│   20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/  (no files yet)               │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║ Read-only. No editing and no delete here.                        ║│                                                                                │
+║ Exports are found by walking bins/ and                           ║│                                                                                │
+║ reading each exportcard.txt.                                     ║│                                                                                │
+║                                                                  ║│ e / l  open in Library for editing                                             │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard
+ refused: an export is already named PullTest-893e89c · refused: no export 9b58f626-a860-4872-9994-289320f8877b
