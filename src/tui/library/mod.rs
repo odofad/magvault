@@ -177,13 +177,13 @@ impl Library {
             self.note = Some(format!("{} is on the export list already", clip.rel));
             return None;
         }
-        let Some(e) = &self.export else {
+        // An export belongs to one project: in another project `a` closes it (its name
+        // reopens it later) and asks for one of this project's.
+        let other = |e: &ExportView| self.project().is_some_and(|p| p.id != e.project_id);
+        if self.export.as_ref().is_none_or(other) {
+            (self.export, self.export_id) = (None, String::new());
             self.naming = Some(TextInput::new("", crate::library::NAME_MAX));
             self.naming_clip = clip.id;
-            return None;
-        };
-        if self.project().is_some_and(|p| p.id != e.project_id) {
-            self.note = Some(format!("{} is an export of another project", e.name));
             return None;
         }
         let mut r = self.request(RequestAction::ExportAdd)?;
@@ -211,7 +211,7 @@ impl Library {
         let mut reqs = Vec::new();
         match taken {
             Some((_, false)) => {
-                self.note = Some(format!("{name} is an export of another project; pick another name"));
+                self.note = Some("another project's export has that name; pick another".into());
                 return None;
             }
             Some((id, true)) => self.export_id = id,
@@ -457,9 +457,10 @@ mod tests {
         l.csel = 1;
         assert_eq!(l.add(), None);
         assert!(l.note.as_deref().unwrap().contains("already"));
+        // In another project `a` closes this export and asks for a name.
         (l.psel, l.csel) = (1, 0);
         assert_eq!(l.add(), None);
-        assert!(l.note.as_deref().unwrap().contains("another project"));
+        assert!(l.naming.is_some() && l.export.is_none() && l.export_id.is_empty());
     }
 
     #[test]
