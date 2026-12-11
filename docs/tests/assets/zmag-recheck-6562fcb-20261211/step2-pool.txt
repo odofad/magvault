@@ -1,0 +1,34 @@
+
+Fri Dec 11 20:09:56 UTC 2026
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-11   7.27T  1.53M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+  pool: zmag-11
+ state: ONLINE
+config:
+
+	NAME        STATE     READ WRITE CKSUM
+	zmag-11     ONLINE       0     0     0
+	  raidz1-0  ONLINE       0     0     0
+	    dm-1    ONLINE       0     0     0
+	    sdi     ONLINE       0     0     0
+	    sdk     ONLINE       0     0     0
+	    sdo     ONLINE       0     0     0
+
+errors: No known data errors
+History for 'zmag-11':
+2026-12-11.20:09:47 zpool create -f -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag -O magvault:role=primary -m /mnt/zmags/zmag-11 zmag-11 raidz1 /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc /dev/disk/by-id/wwn-0x5000c500a27ffad0 /dev/disk/by-id/wwn-0x5000c50090a46e0d /dev/disk/by-id/wwn-0x5000039aabb80159
+
+magvault:role	primary
+magvault:type	zmag
+mountpoint	/mnt/zmags/zmag-11
+total 4
+drwxr-xr-x 3 magvault magvault    4 Dec 11 20:09 .
+drwxr-xr-x 3 root     root     4096 Dec 11 20:09 ..
+drwxr-xr-x 2 magvault magvault    2 Dec 11 20:09 mags
+-rw-r--r-- 1 magvault magvault   87 Dec 11 20:09 magvault-zmag.txt
+2026-12-11T20:09:47Z  INFO   zmag      Create zmag-11 (primary) from dm-1 sdi sdk sdo by magvault: zmag-11 created and mounted; serve lists it within a few seconds
+2026-12-11T20:09:49Z  INFO   zmag      zmag-11 (primary) seen for the first time, mounted at /mnt/zmags/zmag-11
+2026-12-11T20:09:43+00:00 elever kernel:  sdi: sdi1 sdi9
+2026-12-11T20:09:44+00:00 elever kernel:  sdk: sdk1 sdk9
+2026-12-11T20:09:45+00:00 elever kernel:  sdo: sdo1 sdo9

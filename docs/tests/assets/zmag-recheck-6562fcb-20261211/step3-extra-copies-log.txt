@@ -1,0 +1,6 @@
+2026-12-11T20:13:14Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:13:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:13:19Z  INFO   zmag      copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:13:21Z  INFO   zmag      20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:13:27Z  INFO   zmag      copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:13:30Z  INFO   zmag      20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 copied to zmag-11 and verified (copy 1)

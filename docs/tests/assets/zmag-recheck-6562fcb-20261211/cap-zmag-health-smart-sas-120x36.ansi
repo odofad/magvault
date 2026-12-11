@@ -1,0 +1,36 @@
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                  [38;5;2mserve alive[39m
+┌ 1 Pools ───────────────┐╔ 2 zmag-11 status ══════════════════════════════════════════════════════════════════════════╗
+│                        │║                                                                                            ║
+│   zmag-01     away     │║ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 326.4 MB used                             ║
+│[38;5;8m     not managed here[39m   │║ errors  No known data errors                                                               ║
+│   zmag-02     away     │║ scrub   none yet                                                                           ║
+│[38;5;8m     not managed here[39m   │║                                                                                            ║
+│   zmag-03     away     │║[38;5;8m drive       state       read/write/cksum[39m                                                   ║
+│[38;5;8m     not managed here[39m   │║ ▶ dm-1      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdg sdh)[39m                                        ║
+│   zmag-04     away     │║   sdi       [38;5;2mONLINE      [39m0 0 0                                                              ║
+│[38;5;8m     not managed here[39m   │║   sdk       [38;5;2mONLINE      [39m0 0 0                                                              ║
+│   zmag-05     away     │║   sdo       [38;5;2mONLINE      [39m0 0 0                                                              ║
+│[38;5;8m     not managed here[39m   │║                                                                                            ║
+│   zmag-06     away     │║                                                                                            ║
+│[38;5;8m     not managed here[39m   │║                                                                                            ║
+│   zmag-07     away     │║                                                                                            ║
+│[38;5;8m     not managed here[39m   │║                                                                                            ║
+│   zmag-08     away     │╚════════════════════════════════════════════════════════════════════════════════════════════╝
+│[38;5;8m     not managed here[39m   │┌ 3 SMART · selected drive dm-1 ─────────────────────────────────────────────────────────────┐
+│   zmag-09     away     ││                                                                                            │
+│[38;5;8m     not managed here[39m   ││ model                 HGST HUS724030ALS640                                                 │
+│   zmag-10     away     ││ health                [1m[38;5;3mOK[0m                                                                   │
+│[38;5;8m     not managed here[39m   ││ temperature           27 C                                                                 │
+│ ▶ zmag-11     [38;5;2mONLINE[39m   ││ power-on hours        541                                                                  │
+│                        ││ reallocated sectors   0 (grown defects)                                                    │
+│                        ││ pending sectors       none on SAS                                                          │
+│                        ││ last self-test        Background short Completed                                           │
+│                        ││                                                                                            │
+│                        ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                        │
+│                        ││[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                    │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+└────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m SMART of dm-1 read[39m

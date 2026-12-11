@@ -1,0 +1,18 @@
+2026-12-11T20:11:33Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:38Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:43Z  INFO   zmag      copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:45Z  INFO   zmag      20261127_ea289188-1962-4997-9c27-d48239c1b766 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:50Z  INFO   zmag      copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:51Z  INFO   zmag      20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:57Z  INFO   zmag      copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:58Z  INFO   zmag      20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:12:04Z  INFO   zmag      copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:12:05Z  INFO   zmag      20261127_d6d7e069-49f5-4210-b153-8372a96df410 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:12:11Z  INFO   zmag      copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-11 started (rsync, whole mag)
+2026-12-11T20:12:12Z  INFO   zmag      20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f copied to zmag-11 and verified (copy 1)

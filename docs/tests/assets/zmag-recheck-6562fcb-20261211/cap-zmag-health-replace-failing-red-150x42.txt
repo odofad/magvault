@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                                serve alive
+┌ 1 Pools ───────────────────┐╔ 2 zmag-11 status ════════════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│   zmag-01     away         │║ state   ONLINE      raidz1 · 4 drives · 5.7 TB · 744.0 KB used                                                       ║
+│     not managed here       │║ errors  No known data errors                                                                                         ║
+│   zmag-02     away         │║ scrub   none yet                                                                                                     ║
+│     not managed here       │║                                                                                                                      ║
+│   zmag-03     away         │║ drive       state       read/write/cksum                                                                             ║
+│     not managed here       │║   dm-1      ONLINE      0 0 0   multipath (sdg sdh)                                                                  ║
+│   zmag-04     away         │║ ▶ sdi       ONLINE      0 0 0                                                                                        ║
+│     not managed here       │║   sdk       ONLINE      0 0 0                                                                                        ║
+│   zmag-05     away         │║   sdo       ONLINE      0 0 0                                                                                        ║
+│     not managed here       │║                                                                                                                      ║
+│   zmag-06     away         │║                                                                                                                      ║
+│     not managed here       │║                                                                                                                      ║
+│   zmag-07     away         │║         ╔ Replace drive ═════════════════════════════════════════════════════╗                                       ║
+│     not managed here       │║         ║                                                                    ║                                       ║
+│   zmag-08     away         │║         ║ Replace sdi with:                                                  ║                                       ║
+│     not managed here       │║         ║   drive   model            serial       size                       ║                                       ║
+│   zmag-09     away         │║         ║   dm-2    ST4000NM0063     Z1Z91EMK     4.0 TB  SMART failing      ║                                       ║
+│     not managed here       │╚═════════║ ▶ dm-3    ST4000NM0023     Z1Z9V8K5     4.0 TB                     ║═══════════════════════════════════════╝
+│   zmag-10     away         │┌ 3 SMART ║                                                                    ║───────────────────────────────────────┐
+│     not managed here       ││         ║ A drive SMART calls failing is refused by the helper.              ║                                       │
+│ ▶ zmag-11     ONLINE       ││ m reads ║ ↑↓ choose · Enter replace (asks sudo password) · Esc cancel        ║                                       │
+│                            ││         ╚════════════════════════════════════════════════════════════════════╝                                       │
+│                            ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+│                            ││ zpool actions need the sudo password. Local pools only.                                                              │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+└────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager
+ zmag-11 created and mounted; serve lists it within a few seconds

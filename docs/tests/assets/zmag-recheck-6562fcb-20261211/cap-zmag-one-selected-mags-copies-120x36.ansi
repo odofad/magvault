@@ -1,0 +1,36 @@
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin[0m                                     [38;5;2mserve alive[39m
+╔ 1 Server mags ═════════════════════════════════╗┌ 2 Zmag contents ───────────────────────────────────────────────────┐
+║                                                ║│                                                                    │
+║ project all projects ▾   (f)                   ║│ ‹ zmag-06   zmag-07   zmag-08   zmag-09   zmag-10   [7m[zmag-11][0m      │
+║                                                ║│                                                                    │
+║[38;5;8m   mag               size       copies  11 [39m     ║│ zmag-11  primary · [38;5;2mlocal · ONLINE[39m                                  │
+║   20261127_fbbc7e   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│ 144.6 MB used of 5.7 TB · 6 mags                                   │
+║   20261127_f0ec99   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│                                                                    │
+║   20261127_ea2891   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│[38;5;8m mag                 size[39m                                           │
+║   20261127_e5c2fb   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│   20261127_f0ec99   97.6 MB                                        │
+║   20261127_dc775f   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│   20261127_ea2891   97.6 MB                                        │
+║   20261127_d6d7e0   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│   20261127_e5c2fb   97.6 MB                                        │
+║ ▶ 20261127_c99a82   97.6 MB    [1m[38;5;3m  1   [0m  ●       ║│   20261127_dc775f   97.6 MB                                        │
+║   20261127_ba5b83   165.1 MB   [1m[38;5;3m  0   [0m  ·       ║│   20261127_d6d7e0   97.6 MB                                        │
+║   20261127_ad4047   165.1 MB   [1m[38;5;3m  0   [0m  ·       ║│   20261127_c99a82   97.6 MB                                        │
+║   20261127_ab6b06   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_a5a447   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_9dd657   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_995349   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_98af79   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_92a7fe   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║   20261127_8a2799   97.6 MB    [1m[38;5;3m  0   [0m  ·       ║│                                                                    │
+║                                                ║│                                                                    │
+║[38;5;8m copies = zmags holding it; 0 or 1 in amber.[39m    ║│                                                                    │
+║ c copy to selected zmag (whole mag)            ║│ ← → switch zmag                                                    │
+║ s snapshots   p pool health   n new zmag       ║│                                                                    │
+╚════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   [38;5;8moff[39m  a turns it on                                                                                     │
+│[38;5;8m No copy running.[39m                                                                                                     │
+│[38;5;8m last: 20261127_c99a82 → zmag-11 done[39m                                                                                 │
+│[38;5;8m queued  nothing[39m                                                                                                      │
+│[38;5;8m Cold pull requests  none[39m                                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · Esc[39m
+[38;5;2m copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-11 (primary) queued: rsync of the whole mag, then a hash

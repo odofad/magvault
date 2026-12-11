@@ -1,0 +1,9 @@
+
+Fri Dec 11 20:19:16 UTC 2026
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 20:09 .
+drwxr-xr-x 3 root root 4096 Dec 11 20:09 ..
+removed /mnt/zmags/zmag-11
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 20:19 .
+drwxr-xr-x 4 root root 4096 Dec 11 15:40 ..

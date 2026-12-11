@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                                                [38;5;2mserve alive[39m
+┌ 1 Pools ───────────────────┐╔ 2 zmag-11 status ════════════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│   zmag-01     away         │║ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 326.4 MB used                                                       ║
+│[38;5;8m     not managed here[39m       │║ errors  No known data errors                                                                                         ║
+│   zmag-02     away         │║ scrub   none yet                                                                                                     ║
+│[38;5;8m     not managed here[39m       │║                                                                                                                      ║
+│   zmag-03     away         │║[38;5;8m drive       state       read/write/cksum[39m                                                                             ║
+│[38;5;8m     not managed here[39m       │║   dm-1      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdg sdh)[39m                                                                  ║
+│   zmag-04     away         │║ ▶ sdi       [38;5;2mONLINE      [39m0 0 0                                                                                        ║
+│[38;5;8m     not managed here[39m       │║   sdk       [38;5;2mONLINE      [39m0 0 0                                                                                        ║
+│   zmag-05     away         │║   sdo       [38;5;2mONLINE      [39m0 0 0                                                                                        ║
+│[38;5;8m     not managed here[39m       │║                                                                                                                      ║
+│   zmag-06     away         │║                                                                                                                      ║
+│[38;5;8m     not managed here[39m       │║                                                                                                                      ║
+│   zmag-07     away         │║                                                                                                                      ║
+│[38;5;8m     not managed here[39m       │║                                                                                                                      ║
+│   zmag-08     away         │║                                                                                                                      ║
+│[38;5;8m     not managed here[39m       │║                                                                                                                      ║
+│   zmag-09     away         │║                                                                                                                      ║
+│[38;5;8m     not managed here[39m       │╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+│   zmag-10     away         │┌ 3 SMART · selected drive sdi ────────────────────────────────────────────────────────────────────────────────────────┐
+│[38;5;8m     not managed here[39m       ││                                                                                                                      │
+│ ▶ zmag-11     [38;5;2mONLINE[39m       ││ model                 ST2000NM0055-1V4104                                                                            │
+│                            ││ health                [38;5;8mPASSED[39m                                                                                         │
+│                            ││ temperature           25 C                                                                                           │
+│                            ││ power-on hours        55146                                                                                          │
+│                            ││ reallocated sectors   0                                                                                              │
+│                            ││ pending sectors       0                                                                                              │
+│                            ││ last self-test        -                                                                                              │
+│                            ││                                                                                                                      │
+│                            ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+│                            ││[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                                              │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+│                            ││                                                                                                                      │
+└────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m SMART of sdi read[39m

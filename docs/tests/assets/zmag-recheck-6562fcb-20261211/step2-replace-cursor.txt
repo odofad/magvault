@@ -1,0 +1,9 @@
+Up -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Up -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Down -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Down -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Up -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Down -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Down -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Up -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝
+Up -> │ zmag-09 away │║ ║ dm-2 ST4000NM0063 Z1Z91EMK 4.0 TB SMART failing ║ ║ │ not managed here │╚═════════║ ▶ dm-3 ST4000NM0023 Z1Z9V8K5 4.0 TB ║═══════════════════════════════════════╝

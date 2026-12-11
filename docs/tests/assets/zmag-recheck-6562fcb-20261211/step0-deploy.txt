@@ -1,0 +1,31 @@
+
+Fri Dec 11 20:06:06 UTC 2026
+active
+05cfcbd7d3b9c975488fde7015a5e2fbf45e2539f11e9db682e3d62b462c3bd0  /usr/local/bin/magvault
+ad299f59931293821ae636cb764eaad725ec8bc9e1d0d1e0ac9b2f0f8c91b60b  /usr/lib/magvault/magvault-helper
+05cfcbd7d3b9c975488fde7015a5e2fbf45e2539f11e9db682e3d62b462c3bd0  /proc/208481/exe
+root:root 755 /usr/local/bin/magvault
+root:root 755 /usr/lib/magvault/magvault-helper
+elever ALL=(root) /usr/lib/magvault/magvault-helper
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+/srv/magvault/logs/2026-12-11.log
+2026-12-11T15:45:36Z  INFO   zmag      20261127_92a7fe65-4ed2-49f0-938e-2a4faf7c7895 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:42Z  INFO   zmag      copy of 20261127_98af7995-7d89-49e4-8a25-033a09cbd695 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:44Z  INFO   zmag      20261127_98af7995-7d89-49e4-8a25-033a09cbd695 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:57Z  INFO   zmag      zmag-10 drive dm-1 has all 2 paths up again
+2026-12-11T15:49:23Z  INFO   zmag      zmag-forget by magvault: zmag-10 forgotten: its 16 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T20:06:06Z  INFO   system    serve stopped
+2026-12-11T20:06:06Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T20:06:06Z  INFO   system    serve started (client commits)
+---
+no ERROR/WARN since 20:05Z
+---
+4
+CREATE TABLE failing_drives (
+  serial   TEXT PRIMARY KEY,
+  said     TEXT NOT NULL,
+  seen_at  TEXT NOT NULL,
+  seen_by  TEXT NOT NULL
+);
+0

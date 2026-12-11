@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  snapshots  ·  magvault · admin                                                                  serve alive
+┌ 1 Scope ───────────────────┐╔ 2 Snapshots · zmag-11 ═══════════════════════════════════════════════════════════════════════════════════════════════╗
+│                            │║                                                                                                                      ║
+│   zmag-01   away           │║   snapshot                                  created           used      hold                                         ║
+│   zmag-02   away           │║   no snapshots                                                                                                       ║
+│   zmag-03   away           │║                                                                                                                      ║
+│   zmag-04   away           │║ h  hold / release      d  destroy (asks)                                                                             ║
+│   zmag-05   away           │║                                                                                                                      ║
+│   zmag-06   away           │║                                                                                                                      ║
+│   zmag-07   away           │║                                                                                                                      ║
+│   zmag-08   away           │║                                                                                                                      ║
+│   zmag-09   away           │║                                                                                                                      ║
+│   zmag-10   away           │║                                                                                                                      ║
+│ ▶ zmag-11                  │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│ selected mag               │║                                                                                                                      ║
+│ 20261127_ad4047            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│ m mag snapshots            │║                                                                                                                      ║
+│ z zmag snapshots           │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║                                                                                                                      ║
+│                            │║ Held snapshots cannot be destroyed until released.                                                                   ║
+│                            │║                                                                                                                      ║
+└────────────────────────────┘╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · r refresh · Esc back to zmag manager
+ Import the zmags on the attached drives: cancelled; nothing was run

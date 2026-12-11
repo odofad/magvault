@@ -1,0 +1,20 @@
+
+20:08:29.072992343
+wildraid
+zpool create lines in history: 1
+dm-uuid-mpath-35000cca05859fccc wipefs-n=[] parts=0
+wwn-0x5000c500a27ffad0 wipefs-n=[] parts=0
+wwn-0x5000c50090a46e0d wipefs-n=[] parts=0
+dm-uuid-mpath-35000c50083def087 (Z1Z91EMK): wipefs -n SKIPPED (no reads on the failing drive); udev view: parts=0 holders= children=0
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 15:48 .
+drwxr-xr-x 4 root root 4096 Dec 11 15:40 ..
+2026-12-11T20:06:06Z  INFO   system    serve stopped
+2026-12-11T20:06:06Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T20:06:06Z  INFO   system    serve started (client commits)
+2026-12-11T20:08:18Z  WARN   zmag      Create zmag-11 (primary) from dm-1 sdi sdk dm-2 by magvault failed: the helper refused: dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used
+2026-12-11T20:08:19Z  INFO   zmag      drive-failing by magvault: drive Z1Z91EMK is remembered as SMART failing: red and skipped in the drive lists
+---
+Z1Z91EMK|magvault|2026-12-11T20:08:19Z|the helper refused: dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used
+---
+-- No entries --

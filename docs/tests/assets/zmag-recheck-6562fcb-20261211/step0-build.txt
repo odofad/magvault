@@ -1,0 +1,14 @@
+
+ create mode 100644 docs/tests/assets/zmag-rerun-6116c92-20261211/step5-blank-check.txt
+ create mode 100644 docs/tests/assets/zmag-rerun-6116c92-20261211/step5-cleanup.txt
+ create mode 100644 docs/tests/zmag-rerun-6116c92-20261211.md
+6562fcb docs: screen tour lists the SMART failing states
+6562fcb9d4f3c6f9e7317c8724b3c444dcab45d8
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 31.02s
+
+real	0m31.120s
+user	2m37.304s
+sys	0m2.856s
+05cfcbd7d3b9c975488fde7015a5e2fbf45e2539f11e9db682e3d62b462c3bd0  target/release/magvault
+ad299f59931293821ae636cb764eaad725ec8bc9e1d0d1e0ac9b2f0f8c91b60b  target/release/magvault-helper

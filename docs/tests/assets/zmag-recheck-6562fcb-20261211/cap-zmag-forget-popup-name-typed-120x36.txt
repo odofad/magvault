@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                     serve alive
+╔ 1 Server mags ═════════════════════════════════╗┌ 2 Zmag contents ───────────────────────────────────────────────────┐
+║                                                ║│                                                                    │
+║ project all projects ▾   (f)                   ║│ ‹ zmag-06   zmag-07   zmag-08   zmag-09   zmag-10   [zmag-11]      │
+║                                                ║│                                                                    │
+║   mag               size       copies  11      ║│ zmag-11  primary · not plugged in · last seen 2026-12-11           │
+║ ▶ 20261127_fbbc7e   97.6 MB      0     ·       ║│ 5.7 TB · 8 mags                                                    │
+║   20261127_f0ec99   97.6 MB      1     ●       ║│                                                                    │
+║   20261127_ea2891   97.6 MB      1     ●       ║│ mag                 size                                           │
+║   20261127_e5c2fb   97.6 MB      1     ●       ║│   20261127_f0ec99   97.6 MB                                        │
+║   20261127_dc775f   97.6 MB      1     ●       ║│   20261127_ea2891   97.6 MB                                        │
+║   20261127_d6d7e0   97.6 MB      1     ●       ║│   20261127_e5c2fb   97.6 MB                                        │
+║   20261127_c99a82   ╔ Forget a zmag ═══════════════════════════════════════════════════════════╗                     │
+║   20261127_ba5b83   ║                                                                          ║                     │
+║   20261127_ad4047   ║  Forget zmag-11: it is destroyed or retired, gone for good.              ║                     │
+║   20261127_ab6b06   ║  Its copies stop counting (evict needs copies on two zmags);             ║                     │
+║   20261127_a5a447   ║  nothing is deleted. If it is ever plugged in again it shows,            ║                     │
+║   20261127_9dd657   ║  its copies still not counted.                                           ║                     │
+║   20261127_995349   ║                                                                          ║                     │
+║   20261127_98af79   ║  Type zmag-11 to forget it:  zmag-11▏                                    ║                     │
+║   20261127_92a7fe   ║                                                                          ║                     │
+║   20261127_8a2799   ║  Enter forget · Esc cancel                                               ║                     │
+║                     ╚══════════════════════════════════════════════════════════════════════════╝                     │
+║ copies = zmags holding it; 0 or 1 in amber.    ║│                                                                    │
+║ c copy to selected zmag (whole mag)            ║│ ← → switch zmag                                                    │
+║ s snapshots   p pool health   n new zmag       ║│                                                                    │
+╚════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                     │
+│ No copy running.                                                                                                     │
+│ last: 20261127_ad4047 → zmag-11 done                                                                                 │
+│ queued  nothing                                                                                                      │
+│ Cold pull requests  none                                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · Esc
+

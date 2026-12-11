@@ -1,0 +1,25 @@
+
+Fri Dec 11 20:06:24 UTC 2026
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+zmag_auto_backup: off
+lsblk: /dev/disk/by-id/ata-*Z9J0A0X7FKRE: not a block device
+lsblk: /dev/disk/by-id/ata-*99C0A015FKRE: not a block device
+lsblk: /dev/disk/by-id/ata-*99Q0A09JFKRE: not a block device
+lsblk: /dev/disk/by-id/ata-*5930A070FKRE: not a block device
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+  pool: wildraid
+ state: ONLINE
+  scan: scrub repaired 0B in 00:04:59 with 0 errors on Fri Nov 27 08:50:17 2026
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+-- mpathb: mpathb:mpath-35000c50083def087:0 slaves=sdp sdq
+active
+active
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 15:48 .
+drwxr-xr-x 4 root root 4096 Dec 11 15:40 ..

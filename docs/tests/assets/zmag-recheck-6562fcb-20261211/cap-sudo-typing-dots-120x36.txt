@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                  serve alive
+┌ 1 Pools ───────────────┐╔ 2 zmag-11 status ══════════════════════════════════════════════════════════════════════════╗
+│                        │║                                                                                            ║
+│   zmag-01     away     │║ state   ONLINE      raidz1 · 4 drives · 5.7 TB · 326.4 MB used                             ║
+│     not managed here   │║ errors  No known data errors                                                               ║
+│   zmag-02     away     │║ scrub   none yet                                                                           ║
+│     not managed here   │║                                                                                            ║
+│   zmag-03     away     │║ drive       state       read/write/cksum                                                   ║
+│     not managed here   │║ ▶ dm-1      ONLINE      0 0 0   multipath (sdg sdh)                                        ║
+│   zmag-04     away     │║   sdi       ONLINE      0 0 0                                                              ║
+│     not managed here   │║   sdk       ONLINE      0 0 0                                                              ║
+│   zmag-05     away     │║   sdo       ONLINE      0 0 0                                                              ║
+│     not managed here   │║                                                                                            ║
+│   zmag-06     away  ╔ sudo ════════════════════════════════════════════════════════════════════╗                     ║
+│     not managed here║                                                                          ║                     ║
+│   zmag-07     away  ║  Read SMART of dm-1 needs your sudo password.                            ║                     ║
+│     not managed here║                                                                          ║                     ║
+│   zmag-08     away  ║  Password  •••••••••▏                                                    ║═════════════════════╝
+│     not managed here║                                                                          ║─────────────────────┐
+│   zmag-09     away  ║  Enter run · Esc or Ctrl-C cancel (nothing is run)                       ║                     │
+│     not managed here║  The password goes to sudo only; it is never logged.                     ║                     │
+│   zmag-10     away  ╚══════════════════════════════════════════════════════════════════════════╝                     │
+│     not managed here   ││ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                        │
+│ ▶ zmag-11     ONLINE   ││ zpool actions need the sudo password. Local pools only.                                    │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+│                        ││                                                                                            │
+└────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager
+ Import the zmags on the attached drives: cancelled; nothing was run

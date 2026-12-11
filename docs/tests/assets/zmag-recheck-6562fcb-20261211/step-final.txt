@@ -1,0 +1,40 @@
+
+Fri Dec 11 20:19:18 UTC 2026
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+zmag_auto_backup: off
+sdb                       Z9J0A0X7FKRE           7.3T                                               
+├─sdb1                                           7.3T 2d6357e2-88c5-8a47-809e-dd0d2e4b931f zmag     zfs_member
+└─sdb9                                             8M 423ea61e-f4fb-8d4b-8c62-4aee41b63632          
+sdc                       99C0A015FKRE           7.3T                                               
+├─sdc1                                           7.3T 1b7fe6ba-6f2f-5544-b650-3984f645d7da zmag     zfs_member
+└─sdc9                                             8M 9372f9b3-399b-c440-8d82-31400aeddcc9          
+sdd                       99Q0A09JFKRE           7.3T                                               
+├─sdd1                                           7.3T 6f328b7c-c192-f44f-a415-0f815c4306af zmag     zfs_member
+└─sdd9                                             8M 24142075-9780-6845-a942-1843578a10f4          
+sde                       5930A070FKRE           7.3T                                               
+├─sde1                                           7.3T 52c4e612-759c-3a40-a04d-9f5dd587babd zmag     zfs_member
+└─sde9                                             8M ebcfc67c-1648-1347-a5fe-ba11fa9813c7          
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+  pool: wildraid
+ state: ONLINE
+  scan: scrub repaired 0B in 00:04:59 with 0 errors on Fri Nov 27 08:50:17 2026
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+-- mpathb: mpathb:mpath-35000c50083def087:0 slaves=sdp sdq
+active
+active
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 20:19 .
+drwxr-xr-x 4 root root 4096 Dec 11 15:40 ..
+Z1Z91EMK|magvault|2026-12-11T20:08:19Z
+05cfcbd7d3b9c975488fde7015a5e2fbf45e2539f11e9db682e3d62b462c3bd0  /usr/local/bin/magvault
+ad299f59931293821ae636cb764eaad725ec8bc9e1d0d1e0ac9b2f0f8c91b60b  /usr/lib/magvault/magvault-helper
+05cfcbd7d3b9c975488fde7015a5e2fbf45e2539f11e9db682e3d62b462c3bd0  /proc/208481/exe
+ls: cannot access '/home/magvault/*.sqlite': No such file or directory
+4:0:0:0 running
+4:0:2:0 running

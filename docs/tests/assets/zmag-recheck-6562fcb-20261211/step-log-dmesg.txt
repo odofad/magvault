@@ -1,0 +1,48 @@
+
+2026-12-11T20:06:06Z  INFO   system    serve stopped
+2026-12-11T20:06:06Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T20:06:06Z  INFO   system    serve started (client commits)
+2026-12-11T20:08:18Z  WARN   zmag      Create zmag-11 (primary) from dm-1 sdi sdk dm-2 by magvault failed: the helper refused: dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used
+2026-12-11T20:08:19Z  INFO   zmag      drive-failing by magvault: drive Z1Z91EMK is remembered as SMART failing: red and skipped in the drive lists
+2026-12-11T20:09:47Z  INFO   zmag      Create zmag-11 (primary) from dm-1 sdi sdk sdo by magvault: zmag-11 created and mounted; serve lists it within a few seconds
+2026-12-11T20:09:49Z  INFO   zmag      zmag-11 (primary) seen for the first time, mounted at /mnt/zmags/zmag-11
+2026-12-11T20:11:33Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:11:36Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:38Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:43Z  INFO   zmag      copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:45Z  INFO   zmag      20261127_ea289188-1962-4997-9c27-d48239c1b766 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:50Z  INFO   zmag      copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:51Z  INFO   zmag      20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:11:57Z  INFO   zmag      copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:11:58Z  INFO   zmag      20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:12:04Z  INFO   zmag      copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:12:05Z  INFO   zmag      20261127_d6d7e069-49f5-4210-b153-8372a96df410 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:12:11Z  INFO   zmag      copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-11 started (rsync, whole mag)
+2026-12-11T20:12:12Z  INFO   zmag      20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f copied to zmag-11 and verified (copy 1)
+2026-12-11T20:13:14Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:13:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-11 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T20:13:19Z  INFO   zmag      copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:13:21Z  INFO   zmag      20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:13:27Z  INFO   zmag      copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-11 started (rsync, whole mag)
+2026-12-11T20:13:30Z  INFO   zmag      20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 copied to zmag-11 and verified (copy 1)
+2026-12-11T20:16:05Z  WARN   zmag      Read SMART of dm-1 by magvault failed: sudo did not accept the password; nothing was written
+2026-12-11T20:16:29Z  INFO   zmag      Read SMART of dm-1 by magvault: SMART of dm-1 read
+2026-12-11T20:16:52Z  INFO   zmag      Read SMART of sdi by magvault: SMART of sdi read
+2026-12-11T20:18:47Z  INFO   zmag      zmag-forget by magvault: zmag-11 forgotten: its 8 copy(ies) no longer count (they come back only by copying again)
+---
+0
+--- dmesg
+2026-12-11T20:09:43.712645+00:00 elever kernel:  sdi: sdi1 sdi9
+2026-12-11T20:09:44.169641+00:00 elever kernel:  sdk: sdk1 sdk9
+2026-12-11T20:09:45.645707+00:00 elever kernel:  sdo: sdo1 sdo9
+--- Z1Z91EMK
+none
+--- errors
+none
+--- multipathd
+-- No entries --

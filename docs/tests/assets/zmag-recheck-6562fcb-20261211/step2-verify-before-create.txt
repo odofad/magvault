@@ -1,0 +1,6 @@
+
+20:09:24.968508543
+OK dm-1 (sdg sdh) serial=P9HLH5VW want=P9HLH5VW by-id=wwn-0x5000cca05859fccc dm-uuid-mpath-35000cca05859fccc
+OK sdi (sdi) serial=ZC20L2LA want=ZC20L2LA by-id=wwn-0x5000c500a27ffad0
+OK sdk (sdk) serial=Z1X6PD0V want=Z1X6PD0V by-id=wwn-0x5000c50090a46e0d
+OK sdo (sdo) serial=314AKTRKFWCC want=314AKTRKFWCC by-id=wwn-0x5000039aabb80159

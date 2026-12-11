@@ -1,0 +1,10 @@
+
+20:07:55.050472052
+OK dm-1 (sdg sdh) serial=P9HLH5VW want=P9HLH5VW by-id=wwn-0x5000cca05859fccc dm-uuid-mpath-35000cca05859fccc
+OK sdi (sdi) serial=ZC20L2LA want=ZC20L2LA by-id=wwn-0x5000c500a27ffad0
+OK sdk (sdk) serial=Z1X6PD0V want=Z1X6PD0V by-id=wwn-0x5000c50090a46e0d
+OK dm-2 (sdp sdq) serial=Z1Z91EMK want=Z1Z91EMK by-id=wwn-0x5000c50083def087 dm-uuid-mpath-35000c50083def087
+wildraid
+1
+2026-11-27.08:34:00 zpool create -f -o ashift=12 -O compression=lz4 -O atime=off -O xattr=sa -O acltype=posixacl -O recordsize=1M -O mountpoint=/wildraid wildraid raidz2 /dev/disk/by-id/wwn-0x5000cca223c5343c /dev/disk/by-id/wwn-0x5000cca22dc24e04 /dev/disk/by-id/wwn-0x5000cca22dc24fec /dev/disk/by-id/wwn-0x5000cca223c53424
+2026-12-11T20:05:08.549966+00:00 elever kernel: audit: type=1400 audit(1797019508.548:276): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=207861 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0

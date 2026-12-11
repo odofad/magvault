@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  new zmag  ·  magvault · admin[0m                                                                   [38;5;2mserve alive[39m
+╔ 1 Raw drives (mark exactly four) ═══════════════════════════════════════════╗┌ 2 Confirm ──────────────────────────────────────────────────────────┐
+║                                                                             ║│                                                                     │
+║[38;5;8m drive      model          serial       size     state[39m                       ║│ name          zmag-11  (auto-generated, next free)                  │
+║ ▶ [ ] dm-1   HUS724030ALS6… P9HLH5VW     3.0 TB   raw                       ║│ role          [primary]  backup    ←→ chooses                       │
+║[38;5;8m         multipath (sdg sdh) (one disk)[39m                                      ║│ layout        raidz1 · 4 drives · about 0 B usable                  │
+║   [ ] sdi    ST2000NM0055-… ZC20L2LA     2.0 TB   raw                       ║│                                                                     │
+║   [ ] sdk    ST2000NM0033-… Z1X6PD0V     2.0 TB   raw                       ║│ fixed properties                                                    │
+║   [ ] sdo    TOSHIBA MG04A… 314AKTRKFWCC 2.0 TB   raw                       ║│   recordsize=1M                                                     │
+║[1m[38;5;1m   [ ] dm-2   ST4000NM0063   Z1Z91EMK     4.0 TB   SMART failing[0m             ║│   compression=lz4                                                   │
+║[38;5;8m         multipath (sdp sdq) (one disk)[39m                                      ║│   atime=off                                                         │
+║   [ ] dm-3   ST4000NM0023   Z1Z9V8K5     4.0 TB   raw                       ║│   magvault:type=zmag                                                │
+║[38;5;8m         multipath (sdr sds) (one disk)[39m                                      ║│   magvault:role=primary                                             │
+║                                                                             ║│                                                                     │
+║ 0 of 4 marked                                                               ║│[38;5;8m Mark four drives (0 marked).[39m                                        │
+║                                                                             ║│                                                                     │
+║ Space mark / unmark                                                         ║│                                                                     │
+║[38;5;8m Only drives with no pool and no partitions are listed.[39m                      ║│ Needs the sudo password (zpool create).                             │
+║[38;5;8m A disk with two paths is one drive (one row).[39m                               ║│                                                                     │
+║                                                                             ║│  Enter  CREATE ZMAG      Esc  cancel                                │
+║ Pools already on the system (not listed, never touched):                    ║│                                                                     │
+║[38;5;8m   wildraid  not a zmag, ignored[39m                                             ║│                                                                     │
+║                                                                             ║│ 3  Create the pool and mount it at /mnt/zmags/zmag-11.              │
+║                                                                             ║│     New zmag then appears in the contents pane.                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+╚═════════════════════════════════════════════════════════════════════════════╝└─────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · Esc back to zmag manager[39m
+[1m[38;5;3m Create zmag-11 (primary) from dm-1 sdi sdk dm-2: the helper refused: dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used[0m
