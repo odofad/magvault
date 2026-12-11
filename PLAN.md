@@ -1892,15 +1892,15 @@ ZFS native encryption is allowed if the operator enables it on a dataset. Magvau
 
 ### P21. Pairing (SSH push of the whole client) (added 2026-12-12, updated)
 
-Pairing is an SSH push from the server that installs the whole Magvault client. Nothing is downloaded or executed on the client during pairing.
+Pairing is started from the Client terminal on the server. The operator does not SSH into the client.
 
 **How it works**
 - Operator installs Ubuntu Server on the remote machine.
-- Operator SSHs into it as a normal user.
-- From the Client terminal the operator chooses Pair.
-- The server pushes the Magvault binary, required packages, the client key, and the config over the existing SSH session.
+- In the Client terminal the operator selects Pair client.
+- Operator enters the IP address, username and password.
+- The server connects and pushes the Magvault binary, required packages, the client key, and the config.
 - The server creates the `magvaultclient` user, installs the public key into the forced-command gate, applies the security rules, and writes the pointer file.
-- No installer is run on the client. The client only receives files and configuration.
+- Nothing is downloaded or executed on the client. The client only receives files and configuration.
 
 **Rules**
 - Pairing does not install a desktop environment.
@@ -1969,7 +1969,8 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - Add a new client (generates the key pair and the WireGuard slot).
 - Revoke a client (removes the peer and the key).
 - Re-pair a client over SSH (re-runs the key install). No USB export.
-- Pair (shown next to each client name).
+- Pair client (shown next to each client name).
+  - Operator enters IP address, username and password.
   - Allowed only on a supported Ubuntu Server version or a supported LTS desktop.
   - Pairing is an SSH push of the whole client. Nothing is downloaded or executed on the client.
   - On a server: the paired machine boots straight into the Magvault UI.
