@@ -1944,10 +1944,11 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 Clients are not required to use ZFS. Their local config and WireGuard files must still be backed up.
 
 - The remote terminal setup tool (P21) and the WireGuard tool (P22) write the client’s config directory and WireGuard files to a known location.
-- Magvault can export that directory (and the WireGuard config) to a USB drive or to the server as a simple archive.
-- The export is a normal folder or tar. It is not a ZFS dataset.
-- Restoring a client is: install Ubuntu, run the setup tool, then drop the backed-up config and WireGuard files back in place.
-- The server does not store client WireGuard private keys. Only the client holds them.
+- Client pairing is SSH only. There is no USB key copy.
+- The setup tool (P21) installs the client’s SSH public key into the server’s forced-command gate over the existing SSH session.
+- WireGuard configs (if used) are written on the client and are not copied by USB.
+- Restoring a client is: install Ubuntu, run the setup tool over SSH, and the keys are re-established. No offline key transfer is required.
+- The server does not store client private keys.
 
 
 ### P24. Client terminal (added 2026-12-12)
@@ -1962,7 +1963,7 @@ A TUI module that lists and manages the connected clients. This replaces the ear
 **Actions**
 - Add a new client (generates keys, installs them, writes the client config).
 - Revoke a client (removes the peer or the forced-command key).
-- Export a client’s config and WireGuard files to USB (P23).
+- Re-pair a client over SSH (re-runs the key install). No USB export.
 - Open the client’s detail pane (fingerprint, created date, notes).
 
 **Rules**
