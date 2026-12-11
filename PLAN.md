@@ -1937,3 +1937,14 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 - The tool does not open any ports beyond the WireGuard UDP port and SSH.
 - Client configs are written once and not stored in cleartext after the operator has copied them.
 - Magvault itself does not depend on WireGuard. The tool is optional and separate.
+
+
+### P23. Client config and WireGuard backup (added 2026-12-12)
+
+Clients are not required to use ZFS. Their local config and WireGuard files must still be backed up.
+
+- The remote terminal setup tool (P21) and the WireGuard tool (P22) write the client’s config directory and WireGuard files to a known location.
+- Magvault can export that directory (and the WireGuard config) to a USB drive or to the server as a simple archive.
+- The export is a normal folder or tar. It is not a ZFS dataset.
+- Restoring a client is: install Ubuntu, run the setup tool, then drop the backed-up config and WireGuard files back in place.
+- The server does not store client WireGuard private keys. Only the client holds them.
