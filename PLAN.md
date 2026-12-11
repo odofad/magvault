@@ -1888,3 +1888,25 @@ ZFS native encryption is allowed if the operator enables it on a dataset. Magvau
 - Magvault does not encrypt or decrypt data itself.
 - Large-scale encryption is not a goal for the current phases.
 - If a dataset is encrypted, Magvault treats it like any other ZFS dataset once it is mounted and unlocked.
+
+
+### P21. Remote terminal setup tool (added 2026-12-12)
+
+A simple setup tool that turns a freshly installed Ubuntu Server into a Magvault client (or remote station).
+
+**How it works**
+- Operator installs Ubuntu Server on the remote machine.
+- Operator SSHs into it as a normal user.
+- Operator runs one command (or a short script) that:
+  - Installs the Magvault binary and required packages (rsync, ffmpeg, sqlite, etc.).
+  - Creates the `magvaultclient` user.
+  - Generates an SSH key pair for that user.
+  - Installs the public key into the server's forced-command gate (or prints it for the operator to add).
+  - Applies the locked security rules (no password auth, forced command, limited sudo only for local USB format if needed).
+  - Writes the pointer file so the client can find its local config.
+
+**Rules**
+- The tool does not install a desktop environment.
+- The tool does not open any ports beyond SSH.
+- The tool does not create root logins.
+- After the tool finishes, the remote machine can run `magvault` as a client and talk to the server over the existing SSH gate.
