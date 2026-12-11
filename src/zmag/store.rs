@@ -312,7 +312,8 @@ impl FromRow for CopyJob {
 const SELECT_JOB: &str = "SELECT j.id, j.mag_id, m.folder, j.zmag_id, j.status, j.bytes_total, j.bytes_done,
     j.requested_by, j.created_at, j.error FROM copy_jobs j LEFT JOIN mags m ON m.id = j.mag_id";
 
-/// The zmag copies still to do or running, oldest first, then the last `finished` others.
+/// The zmag copies still to do or running, oldest first (in the order queued within one
+/// second), then the last `finished` others.
 ///
 /// # Errors
 /// A database error.
@@ -320,7 +321,7 @@ pub fn jobs(db: &Db, finished: i64) -> Result<Vec<CopyJob>> {
     let kind = Value::from(CopyKind::ZmagCopy.as_str());
     let (q, r) = (CopyJobStatus::Queued.as_str(), CopyJobStatus::Running.as_str());
     let mut open: Vec<CopyJob> = db.query_as(
-        &format!("{SELECT_JOB} WHERE j.kind = ?1 AND j.status IN (?2, ?3) ORDER BY j.created_at, j.id"),
+        &format!("{SELECT_JOB} WHERE j.kind = ?1 AND j.status IN (?2, ?3) ORDER BY j.created_at, j.rowid"),
         &[kind.clone(), q.into(), r.into()],
     )?;
     let old: Vec<CopyJob> = db.query_as(
@@ -462,6 +463,13 @@ mod tests {
         for st in PlacementStatus::ALL {
             db.execute("UPDATE placements SET status = ?1", &[st.as_str().into()]).unwrap();
         }
+        // Queued in one second: they run in the order queued, whatever their ids.
+        db.execute("DELETE FROM copy_jobs", &[]).unwrap();
+        for id in ["jz", "ja", "jm"] {
+            queue(db, id, M, "zmag-01", 3, "magvault", "t20").unwrap();
+        }
+        let order: Vec<String> = jobs(db, 0).unwrap().into_iter().map(|j| j.id).collect();
+        assert_eq!(order, ["jz", "ja", "jm"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }
