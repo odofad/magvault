@@ -1,0 +1,26 @@
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-07   3.75G  1008K  3.75G        -         -     1%     0%  1.00x    ONLINE  -
+zmag-08   3.75G  1008K  3.75G        -         -     1%     0%  1.00x    ONLINE  -
+  pool: zmag-07
+ state: ONLINE
+	  raidz1-0  ONLINE       0     0     0
+	    loop6   ONLINE       0     0     0
+	    loop7   ONLINE       0     0     0
+	    loop8   ONLINE       0     0     0
+	    loop9   ONLINE       0     0     0
+  pool: zmag-08
+ state: ONLINE
+	  raidz1-0  ONLINE       0     0     0
+	    loop10  ONLINE       0     0     0
+	    loop11  ONLINE       0     0     0
+	    loop12  ONLINE       0     0     0
+	    loop13  ONLINE       0     0     0
+zmag-07	mountpoint	/mnt/zmags/zmag-07
+zmag-07	magvault:role	primary
+zmag-08	mountpoint	/mnt/zmags/zmag-08
+zmag-08	magvault:role	backup
+2026-12-11T09:42:44Z  INFO   zmag      Create zmag-07 (primary) from loop6 loop7 loop8 loop9 by magvault: zmag-07 created and mounted; serve lists it within a few seconds
+2026-12-11T09:42:45Z  INFO   zmag      zmag-07 (primary) seen for the first time, mounted at /mnt/zmags/zmag-07
+2026-12-11T09:43:24Z  INFO   zmag      Create zmag-08 (backup) from loop10 loop11 loop12 loop13 by magvault: zmag-08 created and mounted; serve lists it within a few seconds
+2026-12-11T09:43:26Z  INFO   zmag      zmag-08 (backup) seen for the first time, mounted at /mnt/zmags/zmag-08

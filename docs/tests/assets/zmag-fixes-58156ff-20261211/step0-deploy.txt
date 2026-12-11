@@ -1,0 +1,22 @@
+
+58156ff docs: forget a zmag destroyed outside Magvault; the 893e89c fixes
+58156ff0f88ccc29edaaaec540974c529994d795
+ 123 files changed, 2680 insertions(+), 71 deletions(-)
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 33.12s
+
+real	0m33.355s
+user	2m34.543s
+sys	0m3.549s
+Fri Dec 11 09:40:25 UTC 2026
+active
+835edde1eaed9ec995d1195677fd22d05d7431c7bee5b7e6fec849859fb7ed5e  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper
+835edde1eaed9ec995d1195677fd22d05d7431c7bee5b7e6fec849859fb7ed5e  target/release/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  target/release/magvault-helper
+835edde1eaed9ec995d1195677fd22d05d7431c7bee5b7e6fec849859fb7ed5e  /proc/52725/exe
+-rwxr-xr-x 1 root root  811584 Dec 11 09:40 /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 5813488 Dec 11 09:40 /usr/local/bin/magvault
+2026-12-11T09:40:23Z  INFO   system    serve stopped
+2026-12-11T09:40:23Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T09:40:23Z  INFO   system    serve started (client commits)

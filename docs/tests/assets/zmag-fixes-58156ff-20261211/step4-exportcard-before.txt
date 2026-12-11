@@ -1,0 +1,19 @@
+total 16
+drwxr-xr-x 2 magvault magvault   4 Dec 11 01:14 .
+drwxr-xr-x 4 magvault magvault   4 Dec 11 01:10 ..
+-rw-r--r-- 1 magvault magvault 651 Dec 11 01:14 exportcard.txt
+-rw-r--r-- 1 magvault magvault 651 Dec 11 01:14 exportcard.txt.backup
+format: magvault-exportcard/1
+name: PullTest-893e89c
+project_uuid: 65caf1d4-b3ac-45d5-b745-0ef7f18b474c
+project_name: W3Test
+created: 2026-12-11T01:10:06Z
+created_by: magvault
+updated: 2026-12-11T01:14:21Z
+started: 2026-12-11T01:14:21Z
+notes: 
+
+# clips
+# mag_folder | original_filename | source_path | optional_in | optional_out
+20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 | C0001.MP4 | /srv/magvault/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e | C0001.MP4 | /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 

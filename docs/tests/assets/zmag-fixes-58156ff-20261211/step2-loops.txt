@@ -1,0 +1,22 @@
+
+total 20
+drwxr-xr-x   2 root magvault-producer  4096 Dec 11 09:42 .
+drwxr-xr-x 125 root root              12288 Dec 10 06:31 ..
+-rw-r--r--   1 root root                  0 Dec 11 09:42 allow-loop-devices
+-rw-r--r--   1 root magvault-producer    22 Dec  2 08:13 config-dir
+/dev/loop6
+/dev/loop7
+/dev/loop8
+/dev/loop9
+/dev/loop10
+/dev/loop11
+/dev/loop12
+/dev/loop13
+/dev/loop8          0      0         0  0 /srv/zmagtest/l3.img                    0     512
+/dev/loop6          0      0         0  0 /srv/zmagtest/l1.img                    0     512
+/dev/loop13         0      0         0  0 /srv/zmagtest/l8.img                    0     512
+/dev/loop11         0      0         0  0 /srv/zmagtest/l6.img                    0     512
+/dev/loop9          0      0         0  0 /srv/zmagtest/l4.img                    0     512
+/dev/loop7          0      0         0  0 /srv/zmagtest/l2.img                    0     512
+/dev/loop12         0      0         0  0 /srv/zmagtest/l7.img                    0     512
+/dev/loop10         0      0         0  0 /srv/zmagtest/l5.img                    0     512

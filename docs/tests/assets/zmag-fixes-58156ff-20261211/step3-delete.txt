@@ -1,0 +1,4 @@
+2026-12-11T01:06:40Z  INFO   zmag      Delete the cleared mags' files by magvault: the cleared mags' files are deleted
+2026-12-11T09:48:46Z  INFO   zmag      mag-purge by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-07, zmag-08
+2026-12-11T09:49:13Z  INFO   zmag      Delete the cleared mags' files by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e deleted
+no .clearing- / no M folder

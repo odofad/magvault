@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                     serve alive
+╔ 1 Projects ════════════╗┌ 2 Mags ────────────────────┐┌ 3 Clips ─────────────────────────────────┐┌ 4 Player and export list ──────────────────────┐
+║                        ║│                            ││                                          ││                                                │
+║  RealTest              ║│▶ 20261127_fbbc7ec4-… cold  ││▶  PRIVATE/M4ROOT/CLIP/C0001.MP4          ││         Playback comes in a later pass         │
+║  open                  ║│  20261127_f0e… hot & cold  ││                                          ││            (mpv on the 320p proxy)             │
+║  S2CliApproved2        ║│  20261127_a5a447f3-… warm  ││                                          ││                                                │
+║  open                  ║│  20261127_9dd6573b-… warm  ││                                          ││ ▶  PRIVATE/M4ROOT/CLIP/C0001.MP4               │
+║  S2CliRenamed          ║│  20261127_9953490e-… warm  ││                                          ││                                                │
+║  open                  ║│  20261127_92a7fe65-… warm  ││                                          ││ ────────────────────────────────────────────── │
+║  S2RetestApproved      ║│  20261127_89daa6dc-… warm  ││                                          ││ Export list (exportcard.txt)                   │
+║  open                  ║│  20261127_6e57617d-… warm  ││                                          ││ no export open: a asks for its name            │
+║  S2RetestReal          ║│  20261127_69e7e6c1-… warm  ││                                          ││ (1 earlier: its name reopens it)               │
+║  open                  ║│  20261127_615c209b-… warm  ││                                          ││                                                │
+║  S2TuiApproved         ║│  20261127_4abf2dfc-… warm  ││                                          ││                                                │
+║  open                  ║│  20261127_40b2f4c5-… warm  ││                                          ││                                                │
+║  S2TuiReal             ║│  20261127_2526bcf1-… warm  ││                                          ││                                                │
+║  open                  ║│  20261127_1b69ebfd-… warm  ││                                          ││                                                │
+║▶ W3Test                ║│  20150101_81c727e3-… warm  ││                                          ││                                                │
+║  open                  ║│  20150101_575f77cb-… warm  ││                                          ││                                                │
+║  RetestTemp (T)        ║│  20150101_41909c85-… warm  ││                                          ││                                                │
+║  open                  ║│  20150101_22b85bf3-… warm  ││                                          ││                                                │
+║  W2Fps (T)             ║│                            ││                                          ││                                                │
+║  open                  ║│                            ││                                          ││                                                │
+║  W8Temp (T)            ║│                            ││                                          ││                                                │
+║  open                  ║│                            ││                                          ││                                                │
+║  W9Temp (T)            ║│                            ││                                          ││                                                │
+║  open                  ║│                            ││                                          ││                                                │
+║  ForgeReal (T)         ║│                            ││                                          ││                                                │
+║  closed                ║│                            ││                                          ││                                                │
+║  RetestClient (T)      ║│                            ││                                          ││                                                │
+║  closed                ║│                            ││                                          ││                                                │
+║  W5Temp (T)            ║│                            ││                                          ││                                                │
+║  closed                ║│                            ││                                          ││                                                │
+║  W5TempB (T)           ║│                            ││                                          ││                                                │
+║  closed                ║│                            ││                                          ││                                                │
+║  W7Temp (T)            ║│ warm = online on server    ││                                          ││                                                │
+║  closed                ║│ cold = on a zmag only      ││ + on the export list                     ││                                                │
+║ open + closed shown    ║│ hot & cold = both          ││ a add to list                            ││                                                │
+╚════════════════════════╝└────────────────────────────┘└──────────────────────────────────────────┘└────────────────────────────────────────────────┘
+ Status   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e deleted

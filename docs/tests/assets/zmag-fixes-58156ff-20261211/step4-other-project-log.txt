@@ -1,0 +1,2 @@
+2026-12-11T01:14:21Z  INFO   library   export-start by magvault: export PullTest-893e89c started: 1 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager
+2026-12-11T09:50:10Z  WARN   library   export-add by magvault refused: PRIVATE/M4ROOT/CLIP/C0001.MP4 is on PullTest-893e89c already

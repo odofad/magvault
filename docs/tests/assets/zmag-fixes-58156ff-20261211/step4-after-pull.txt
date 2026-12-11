@@ -1,0 +1,82 @@
+
+== key three
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+== dirs
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl
+== files
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.20261211-095548.backup
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.lock
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.BNP
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INP
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INT
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/PRV00001.BIN
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/INDEX.BDM
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/MOVIEOBJ.BDM
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001M01.XML
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/MEDIAPRO.XML
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/STATUS.BIN
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY/SONYCARD.IND
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/0001_20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e_2026-12-08_071102Z.mhl
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/ascmhl_chain.xml
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+== dirs not 2770:
+0
+== files not 660:
+0
+== find ! -group magvault-spool:
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/ascmhl_chain.xml
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/0001_20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e_2026-12-08_071102Z.mhl
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.lock
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.20261211-095548.backup
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INP
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.BNP
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INT
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/PRV00001.BIN
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY/SONYCARD.IND
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/MEDIAPRO.XML
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/STATUS.BIN
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001M01.XML
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/MOVIEOBJ.BDM
+/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/INDEX.BDM
+(end, rc=0)
+== readable
+== diff -rq
+head: cannot open '/srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4' for reading: Permission denied
+Only in /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e: .magvault
+Files /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt and /home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt differ
+rc=1
+== magcard diff
+17c17
+< updated_at: 2026-12-11T09:55:48Z
+---
+> updated_at: 2026-12-08T07:11:02Z
+== status
+mags

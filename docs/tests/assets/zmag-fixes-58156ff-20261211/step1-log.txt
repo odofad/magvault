@@ -1,0 +1,6 @@
+2026-12-11T01:00:16Z  INFO   zmag      zmag-forget by magvault: zmag-04 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T09:41:26Z  INFO   zmag      zmag-forget by magvault: zmag-05 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T09:41:48Z  INFO   zmag      zmag-forget by magvault: zmag-06 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+2026-12-09.log
+2026-12-10.log
+2026-12-11.log

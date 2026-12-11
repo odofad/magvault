@@ -1,0 +1,61 @@
+    let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
+    crate::ingest::verify_tree(staging, &expected, "verifying", &ui)?;
+    std::fs::rename(staging, &dest)?;
+    if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
+        crate::reconcile::rewrite_from_db(&dest, &rec)?;
+    }
+    share_with_group(&dest, &cfg.paths.mags)
+}
+
+/// Give a pulled-back mag the access a committed one has: the mags folder's group
+/// (`magvault-spool` on a server), setgid group-writable folders, group-writable files,
+/// nothing for others. rsync wrote it as serve's user, with the zmag copy's modes.
+fn share_with_group(dir: &std::path::Path, mags: &std::path::Path) -> Result<()> {
+    use crate::error::Context;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let gid = std::fs::metadata(mags).ctx("cannot read the mags folder")?.gid();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(path) = todo.pop() {
+        let meta = std::fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let mode = if meta.is_dir() { DIR_MODE } else { FILE_MODE };
+        std::os::unix::fs::chown(&path, None, Some(gid)).ctx(format!("cannot set the group of {}", path.display()))?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
+        if meta.is_dir() {
+            for entry in std::fs::read_dir(&path)? {
+                todo.push(entry?.path());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A pulled-back mag's folders: setgid, the group may write, others nothing.
+const DIR_MODE: u32 = 0o2770;
+/// A pulled-back mag's files: the group may write, others nothing.
+const FILE_MODE: u32 = 0o660;
+
+/// The space left on the file system holding `path` (`df`), when it can be read.
+fn free_bytes(path: &std::path::Path) -> Option<u64> {
+    let out = crate::cmd::Cmd::new("df")
+        .args(["-B1", "--output=avail"])
+        .arg(path)
+        .c_locale()
+        .timeout(crate::cmd::QUICK)
+        .run()
+        .ok()?;
+    parse_df(&out)
+}
+
+/// `df -B1 --output=avail`: a heading, then the bytes free.
+fn parse_df(text: &str) -> Option<u64> {
+    text.lines().nth(1)?.trim().parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Role;
+    use super::*;
+    use crate::ingest::Kind;

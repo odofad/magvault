@@ -1,0 +1,31 @@
+
+ok
+Fri Dec 11 09:39:40 UTC 2026
+wildraid/magvault/db@pre-58156ff	Fri Dec 11  9:39 2026
+/home/magvault/backup-20261211-pre58156ff:
+total 6920
+drwxr-xr-x   4 magvault magvault             4096 Dec 11 09:39 .
+drwxr-x---+ 42 magvault magvault             4096 Dec 11 09:39 ..
+drwxr-xr-x   2 magvault magvault-producer    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault             4096 Dec 11 01:15 etc-magvault
+-rwxr-xr-x   1 magvault magvault           811584 Dec 11 09:39 magvault-helper.893e89c
+-rwxr-xr-x   1 magvault magvault          5793864 Dec 11 09:39 magvault.893e89c
+-rw-r--r--   1 magvault magvault           458752 Dec 11 09:39 magvault.sqlite
+
+/home/magvault/backup-20261211-pre58156ff/config:
+total 20
+drwxr-xr-x 2 magvault magvault-producer 4096 Dec  9 22:27 .
+drwxr-xr-x 4 magvault magvault          4096 Dec 11 09:39 ..
+-rw-r----- 1 magvault magvault            31 Dec  9 15:35 client-keys.txt
+-rw-r--r-- 1 magvault magvault           418 Dec  9 22:27 magvault.conf
+-rw-r--r-- 1 magvault magvault-producer  403 Dec  2 08:13 path.conf
+
+/home/magvault/backup-20261211-pre58156ff/etc-magvault:
+total 12
+drwxr-xr-x 2 magvault magvault 4096 Dec 11 01:15 .
+drwxr-xr-x 4 magvault magvault 4096 Dec 11 09:39 ..
+-rw-r--r-- 1 magvault magvault   22 Dec  2 08:13 config-dir
+880f82a0b52efd0491cfea02b2209939e420eb1a21abc7785c0c4f860c8cd5ad  /home/magvault/backup-20261211-pre58156ff/magvault.893e89c
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /home/magvault/backup-20261211-pre58156ff/magvault-helper.893e89c
+880f82a0b52efd0491cfea02b2209939e420eb1a21abc7785c0c4f860c8cd5ad  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper

@@ -1,0 +1,8 @@
+2026-12-11T09:48:46Z  INFO   zmag      mag-purge by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-07, zmag-08
+2026-12-11T09:49:13Z  INFO   zmag      Delete the cleared mags' files by magvault: 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e deleted
+2026-12-11T09:50:10Z  WARN   library   export-add by magvault refused: PRIVATE/M4ROOT/CLIP/C0001.MP4 is on PullTest-893e89c already
+2026-12-11T09:55:37Z  WARN   library   export-add by magvault refused: PRIVATE/M4ROOT/CLIP/C0001.MP4 is on PullTest-893e89c already
+2026-12-11T09:55:43Z  INFO   library   export-start by magvault: export PullTest-893e89c started: 0 warm clip(s) (the media copy comes later); cold mag(s): 2 pull request(s) for the Zmag manager
+2026-12-11T09:55:47Z  INFO   zmag      cold pull of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e from zmag-07 started (rsync, whole mag)
+2026-12-11T09:55:48Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e pulled back from zmag-07 and verified; online
+2026-12-11T09:55:53Z  INFO   zmag      cold pull of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4: 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 was still on the server; it is online again

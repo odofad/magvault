@@ -1,0 +1,62 @@
+
+== zpool list
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-07   3.75G  64.1M  3.69G        -         -     1%     1%  1.00x    ONLINE  -
+zmag-08   3.75G  64.1M  3.69G        -         -     1%     1%  1.00x    ONLINE  -
+== mpatha
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+== autobackup
+zmag_auto_backup: off
+== loops
+/dev/loop8          0      0         0  0 /srv/zmagtest/l3.img                    0     512
+/dev/loop6          0      0         0  0 /srv/zmagtest/l1.img                    0     512
+/dev/loop13         0      0         0  0 /srv/zmagtest/l8.img                    0     512
+/dev/loop11         0      0         0  0 /srv/zmagtest/l6.img                    0     512
+/dev/loop9          0      0         0  0 /srv/zmagtest/l4.img                    0     512
+/dev/loop7          0      0         0  0 /srv/zmagtest/l2.img                    0     512
+/dev/loop12         0      0         0  0 /srv/zmagtest/l7.img                    0     512
+/dev/loop10         0      0         0  0 /srv/zmagtest/l5.img                    0     512
+total 20
+drwxr-xr-x   2 root magvault-producer  4096 Dec 11 09:42 .
+drwxr-xr-x 125 root root              12288 Dec 10 06:31 ..
+-rw-r--r--   1 root root                  0 Dec 11 09:42 allow-loop-devices
+-rw-r--r--   1 root magvault-producer    22 Dec  2 08:13 config-dir
+== M N on server
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvaultclient:magvault-spool 2770 /srv/magvault/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4
+ls: cannot access '/srv/magvault/mags/.clearing-*': No such file or directory
+CREATE TABLE mags (
+  id                TEXT PRIMARY KEY,
+  project_id        TEXT NOT NULL REFERENCES projects(id),
+  folder            TEXT NOT NULL UNIQUE,
+  shoot_date        TEXT NOT NULL,
+  camera_profile_id TEXT,
+  file_format       TEXT NOT NULL,
+  gamma             TEXT NOT NULL,
+  gamut             TEXT NOT NULL,
+  status            TEXT NOT NULL CHECK (status IN ('ingesting','online','cold','pulling','failed')),
+  logging_complete  INTEGER NOT NULL DEFAULT 0,
+  size_bytes        INTEGER NOT NULL,
+  file_count        INTEGER NOT NULL,
+  source_label      TEXT,
+  ingested_by       TEXT NOT NULL,
+  ingested_at       TEXT NOT NULL,
+  notes             TEXT,
+  updated_at        TEXT NOT NULL,
+  seq               INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX mags_by_project   ON mags(project_id);
+20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4|online
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e|online
+?? docs/test-report-wave1-followup.md
+?? docs/test-report-wave1-hw.md
+?? docs/test-report-wave2-fixes.md
+?? docs/test-report-wave2-hw.md
+?? docs/tests/wave5-rework-w5-hw-retest-20261208.md
+58156ff docs: forget a zmag destroyed outside Magvault; the 893e89c fixes

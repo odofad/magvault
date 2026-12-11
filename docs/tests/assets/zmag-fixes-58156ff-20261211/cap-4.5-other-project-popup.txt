@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                     serve alive
+┌ 1 Projects ────────────┐┌ 2 Mags ────────────────────┐╔ 3 Clips ═════════════════════════════════╗┌ 4 Player and export list ──────────────────────┐
+│                        ││                            │║                                          ║│                                                │
+│  RealTest              ││▶ 20261127_ab6b0673-… warm  │║▶  PRIVATE/M4ROOT/CLIP/C0001.MP4          ║│         Playback comes in a later pass         │
+│  open                  ││                            │║                                          ║│            (mpv on the 320p proxy)             │
+│  S2CliApproved2        ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│ ▶  PRIVATE/M4ROOT/CLIP/C0001.MP4               │
+│  S2CliRenamed          ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│ ────────────────────────────────────────────── │
+│  S2RetestApproved      ││                            │║                                          ║│ Export list (exportcard.txt)                   │
+│  open                  ││                            │║                                          ║│ name  PullTest-893e89c                         │
+│  S2RetestReal          ││                            │║                                          ║│ mag / clip                        in     out   │
+│  open                  ││                            │║                                          ║│ 20261127_f0ec99a3-c206-41e5-8f89-466fc73… cold │
+│  S2TuiApproved         ││                            │║                                          ║│   C0001.MP4                                    │
+│  open                  ││                            │║                                          ║│ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae… cold │
+│▶ S2TuiReal             ││                            │║                                          ║│   C0001.MP4                                    │
+│  open                  ││                            │║                                          ║│                                                │
+│  W3Test                ││                            │║                                          ║│ card updated on every add                      │
+│  open                  ││                            │║                                          ║│ previous version kept as .backup               │
+│  RetestTemp (T)        ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│ started 2026-12-11T01:14:21Z                   │
+│  W2Fps (T)             ││                            │║                                          ║│ the media copy comes in a later pass           │
+│  open                  ││                            │║                                          ║│                                                │
+│  W8Temp (T)            ││                            │║                                          ║│ PullTest-893e89c is an export of another proje…│
+│  open                  ││                            │║                                          ║│                                                │
+│  W9Temp (T)            ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  ForgeReal (T)         ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  RetestClient (T)      ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5Temp (T)            ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5TempB (T)           ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W7Temp (T)            ││ warm = online on server    │║                                          ║│                                                │
+│  closed                ││ cold = on a zmag only      │║ + on the export list                     ║│                                                │
+│ open + closed shown    ││ hot & cold = both          │║ a add to list                            ║│                                                │
+└────────────────────────┘└────────────────────────────┘╚══════════════════════════════════════════╝└────────────────────────────────────────────────┘
+ Status   warm 0   cold 2   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+ refused: PRIVATE/M4ROOT/CLIP/C0001.MP4 is on PullTest-893e89c already

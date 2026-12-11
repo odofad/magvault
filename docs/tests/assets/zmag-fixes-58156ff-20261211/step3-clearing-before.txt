@@ -1,0 +1,3 @@
+drwxr-xr-x  6 magvault       magvault        7 Dec 11 01:11 .clearing-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+97562069	/srv/magvault/mags/.clearing-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+17
