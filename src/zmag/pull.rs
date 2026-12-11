@@ -203,16 +203,29 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
         crate::reconcile::rewrite_from_db(&dest, &rec)?;
     }
-    share_with_group(&dest, &cfg.paths.mags)
+    share_with_group(&dest, &group_source(cfg))
 }
 
-/// Give a pulled-back mag the access a committed one has: the mags folder's group
-/// (`magvault-spool` on a server), setgid group-writable folders, group-writable files,
-/// nothing for others. rsync wrote it as serve's user, with the zmag copy's modes.
-fn share_with_group(dir: &std::path::Path, mags: &std::path::Path) -> Result<()> {
+/// The folder whose group a pulled-back mag gets: the client spool (`.incoming/.clients`,
+/// group `magvault-spool`), where committed mags come from, so a pulled mag is reached as a
+/// committed one is. The mags folder itself is the server user's (`magvault:magvault` on
+/// elever); it is used only where there is no client spool.
+fn group_source(cfg: &Config) -> std::path::PathBuf {
+    let spool = crate::serve::spool_dir(cfg);
+    if spool.is_dir() {
+        spool
+    } else {
+        cfg.paths.mags.clone()
+    }
+}
+
+/// Give a pulled-back mag the access a committed one has: `from`'s group, setgid
+/// group-writable folders, group-writable files, nothing for others. rsync wrote it as
+/// serve's user, with the zmag copy's modes.
+fn share_with_group(dir: &std::path::Path, from: &std::path::Path) -> Result<()> {
     use crate::error::Context;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    let gid = std::fs::metadata(mags).ctx("cannot read the mags folder")?.gid();
+    let gid = std::fs::metadata(from).ctx(format!("cannot read {}", from.display()))?.gid();
     let mut todo = vec![dir.to_path_buf()];
     while let Some(path) = todo.pop() {
         let meta = std::fs::symlink_metadata(&path)?;
@@ -298,6 +311,19 @@ mod tests {
     }
 
     #[test]
+    fn a_pulled_mag_takes_the_client_spools_group() {
+        let s = testkit::server("zmag-pull-group");
+        let spool = crate::serve::spool_dir(&s.cfg);
+        // No client spool: the mags folder's group.
+        if spool.is_dir() {
+            std::fs::remove_dir_all(&spool).unwrap();
+        }
+        assert_eq!(group_source(&s.cfg), s.cfg.paths.mags);
+        std::fs::create_dir_all(&spool).unwrap();
+        assert_eq!(group_source(&s.cfg), spool);
+    }
+
+    #[test]
     fn a_cleared_mag_is_pulled_back_when_its_zmag_is_docked() {
         let s = testkit::server("zmag-pull");
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
@@ -335,10 +361,10 @@ mod tests {
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
         assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
         assert!(dir.join(crate::magcard::FILE_NAME).is_file());
-        // The group may read and write it again, like a committed mag.
+        // The group may read and write it again, like a committed mag: the spool's group.
         {
             use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            let gid = std::fs::metadata(&s.cfg.paths.mags).unwrap().gid();
+            let gid = std::fs::metadata(group_source(&s.cfg)).unwrap().gid();
             for (p, mode) in [(dir.clone(), DIR_MODE), (dir.join("A/C1.MP4"), FILE_MODE)] {
                 let meta = std::fs::metadata(&p).unwrap();
                 assert_eq!((meta.permissions().mode() & 0o7777, meta.gid()), (mode, gid), "{}", p.display());
