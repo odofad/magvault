@@ -1,0 +1,57 @@
+
+15:44:47.257   `- 4:0:2:0 sdh 8:112 active ready running
+15:44:47.257 states: 4:0:0:0=running 4:0:2:0=running
+15:44:47.257 0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 2101248 1 
+15:44:47.257  state: ONLINE
+15:44:49.887   `- 4:0:2:0 sdh 8:112 failed faulty offline
+15:44:49.887 states: 4:0:0:0=running 4:0:2:0=offline
+15:44:49.887 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+15:44:49.887  state: ONLINE
+15:44:52.429   `- 4:0:2:0 sdh 8:112 failed faulty offline
+15:44:52.429 states: 4:0:0:0=running 4:0:2:0=offline
+15:44:52.429 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+15:44:52.429  state: ONLINE
+15:45:51.075   `- 4:0:2:0 sdh 8:112 failed faulty offline
+15:45:51.075 states: 4:0:0:0=running 4:0:2:0=offline
+15:45:51.075 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+15:45:51.075  state: ONLINE
+15:45:53.758   `- 4:0:2:0 sdh 8:112 failed ready running
+15:45:53.758 states: 4:0:0:0=running 4:0:2:0=running
+15:45:53.758 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+15:45:53.758  state: ONLINE
+15:45:56.598   `- 4:0:2:0 sdh 8:112 active ready running
+15:45:56.598 states: 4:0:0:0=running 4:0:2:0=running
+15:45:56.598 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+15:45:56.598  state: ONLINE
+15:45:59.485   `- 4:0:2:0 sdh 8:112 active ready running
+15:45:59.485 states: 4:0:0:0=running 4:0:2:0=running
+15:45:59.485 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+15:45:59.485  state: ONLINE
+15:46:02.348   `- 4:0:2:0 sdh 8:112 active ready running
+15:46:02.348 states: 4:0:0:0=running 4:0:2:0=running
+15:46:02.348 0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+15:46:02.348  state: ONLINE
+
+2026-12-11T15:44:48.894444+00:00 elever multipathd[1077]: sdh: mark as failed
+2026-12-11T15:44:48.894444+00:00 elever multipathd[1077]: mpatha: remaining active paths: 1
+2026-12-11T15:44:48.895204+00:00 elever kernel: sd 4:0:2:0: rejecting I/O to offline device
+2026-12-11T15:44:48.895843+00:00 elever kernel: device-mapper: multipath: 252:1: Failing path 8:112.
+2026-12-11T15:44:53.781736+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:44:57.325737+00:00 elever sudo[134905]: elever :  PWD=/home/elever ; USER=root ; COMMAND=/usr/bin/bash -c grep -a \"2026-12-11T15:4[4-9]\" /srv/magvault/logs/2026-12-11.log | grep -a -E 
+2026-12-11T15:44:57.787809+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:01.793577+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:06.794312+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:11.820322+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:16.806956+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:21.812990+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:26.813716+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:31.820284+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:36.826384+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:41.832357+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:46.833110+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:51.839341+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: mpatha: sdh - tur checker reports path is up
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: 8:112: reinstated
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: mpatha: remaining active paths: 2
+2026-12-11T15:45:56.851540+00:00 elever kernel: device-mapper: multipath: 252:1: Reinstating path 8:112.
+2026-12-11T15:46:05.811990+00:00 elever sudo[136409]: elever :  PWD=/home/elever ; USER=root ; COMMAND=/usr/bin/bash -c multipath -ll mpatha | tail -4; grep -a \"2026-12-11T15:4[4-9]\" /srv/magvault/l

@@ -1,0 +1,7 @@
+
+154428.798 | multipath (sdg sdh)[39m                                                                  ║ | color=38;5;8m | warnline=0
+154430.426 |  | color= | warnline=0
+154441.943 | multipath (sdg sdh)[39m | color=38;5;8m | warnline=0
+154449.879 | multipath (sdg, sdh offline) · 1 of 2 paths up[0m | color=38;5;8m | warnline=1
+154556.590 | multipath (sdg sdh)[39m | color=38;5;8m | warnline=0
+47

@@ -1,0 +1,31 @@
+
+Fri Dec 11 15:48:21 UTC 2026
+  pool: zmag-10
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+config:
+
+	NAME                                 STATE     READ WRITE CKSUM
+	zmag-10                              ONLINE       0     0     0
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+errors: No known data errors
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+--- dmesg 15:37-now (filtered: no audit/apparmor)
+2026-12-11T15:40:10.858644+00:00 elever kernel:  sdi: sdi1 sdi9
+2026-12-11T15:40:12.464642+00:00 elever kernel:  sdk: sdk1 sdk9
+2026-12-11T15:40:13.170638+00:00 elever kernel:  sdo: sdo1 sdo9
+2026-12-11T15:44:48.895204+00:00 elever kernel: sd 4:0:2:0: rejecting I/O to offline device
+2026-12-11T15:44:48.895843+00:00 elever kernel: device-mapper: multipath: 252:1: Failing path 8:112.
+2026-12-11T15:45:56.851540+00:00 elever kernel: device-mapper: multipath: 252:1: Reinstating path 8:112.
+--- any sdp/sdq/4:0:11/4:0:12/dm-2 lines:
+0

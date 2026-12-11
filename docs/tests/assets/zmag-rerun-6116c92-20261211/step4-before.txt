@@ -1,0 +1,11 @@
+
+-rwx------ 1 root root 1099 Dec 11 15:44 /tmp/mvrr-failover.sh
+-rwx------ 1 root root  774 Dec 11 15:44 /tmp/mvrr-mon.sh
+syntax-ok
+Fri Dec 11 15:44:18 UTC 2026
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running

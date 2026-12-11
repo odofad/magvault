@@ -1,0 +1,13 @@
+
+Fri Dec 11 15:37:51 UTC 2026
+active
+fa06b6df021ac5ec6ffb46f2511bf99f3364523ed14b7f0237f03d0ee094d958  /usr/local/bin/magvault
+beef306c7173a5defd0a726278b1228cb945d1e834f12fad4ba598c9d4fdb99f  /usr/lib/magvault/magvault-helper
+fa06b6df021ac5ec6ffb46f2511bf99f3364523ed14b7f0237f03d0ee094d958  /proc/127880/exe
+root:root 755 /usr/local/bin/magvault
+root:root 755 /usr/lib/magvault/magvault-helper
+/srv/magvault/logs/2026-12-11.log
+2026-12-11T14:02:04Z  INFO   zmag      zmag-forget by magvault: zmag-09 forgotten: its 10 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T15:37:51Z  INFO   system    serve stopped
+2026-12-11T15:37:51Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T15:37:51Z  INFO   system    serve started (client commits)

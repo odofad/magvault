@@ -1,0 +1,706 @@
+
+=== 15:44:28.806
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:30.434
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:33.907
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 8192 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:37.564
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:41.951
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:44.583
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:47.257
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 2 E 0 1 2 8:96 A 2 0 1 A 0 1 2 8:112 A 1 2101248 1 
+ state: ONLINE
+  scan: scrub in progress since Fri Dec 11 15:44:48 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:49.887
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:52.429
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:55.129
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:44:58.099
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:01.146
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:03.371
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:07.051
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:09.902
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:12.675
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:15.468
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:18.283
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:22.304
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:24.999
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:27.605
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:30.104
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:32.794
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:35.346
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 8192 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:38.229
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:40.703
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:43.439
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:45.913
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:48.542
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:51.075
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready  running
+`-+- policy='service-time 0' prio=0 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed faulty offline
+states: 4:0:0:0=running 4:0:2:0=offline
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:53.758
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 failed ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 F 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:56.598
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:45:59.485
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:02.348
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:05.355
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:07.692
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:10.563
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:13.456
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:16.328
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:19.024
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:23.500
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:26.267
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:29.159
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:32.209
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:34.637
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:37.498
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 15:46:40.939
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+states: 4:0:0:0=running 4:0:2:0=running
+0 5860533168 multipath 2 0 0 0 2 1 A 0 1 2 8:96 A 2 0 1 E 0 1 2 8:112 A 2 0 1 
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+

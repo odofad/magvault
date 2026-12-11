@@ -1,0 +1,33 @@
+
+Fri Dec 11 15:37:05 UTC 2026
+ok
+NAME                              CREATION
+wildraid/magvault/db@pre-6116c92  Fri Dec 11 15:37 2026
+/home/magvault/backup-20261211-pre6116c92:
+total 6948
+drwxr-xr-x   4 magvault magvault             4096 Dec 11 15:37 .
+drwxr-x---+ 44 magvault magvault             4096 Dec 11 15:37 ..
+drwxr-xr-x   2 magvault magvault-producer    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault             4096 Dec 11 15:37 etc-magvault
+-rwxr-xr-x   1 magvault magvault           811584 Dec 11 11:08 magvault-helper.6ce2292
+-rwxr-xr-x   1 magvault magvault          5818864 Dec 11 11:08 magvault.6ce2292
+-rw-r--r--   1 magvault magvault           462848 Dec 11 15:37 magvault.sqlite
+
+/home/magvault/backup-20261211-pre6116c92/config:
+total 20
+drwxr-xr-x 2 magvault magvault-producer 4096 Dec  9 22:27 .
+drwxr-xr-x 4 magvault magvault          4096 Dec 11 15:37 ..
+-rw-r----- 1 magvault magvault            31 Dec  9 15:35 client-keys.txt
+-rw-r--r-- 1 magvault magvault           418 Dec  9 22:27 magvault.conf
+-rw-r--r-- 1 magvault magvault-producer  403 Dec  2 08:13 path.conf
+
+/home/magvault/backup-20261211-pre6116c92/etc-magvault:
+total 12
+drwxr-xr-x 2 magvault magvault 4096 Dec 11 15:37 .
+drwxr-xr-x 4 magvault magvault 4096 Dec 11 15:37 ..
+-rw-r--r-- 1 magvault magvault   22 Dec  2 08:13 config-dir
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /home/magvault/backup-20261211-pre6116c92/magvault.6ce2292
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /home/magvault/backup-20261211-pre6116c92/magvault-helper.6ce2292
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper
+ls: cannot access '/home/magvault/*.sqlite': No such file or directory

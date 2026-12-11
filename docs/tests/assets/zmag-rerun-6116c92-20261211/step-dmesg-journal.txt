@@ -1,0 +1,24 @@
+2026-12-11T15:40:10.858644+00:00 elever kernel:  sdi: sdi1 sdi9
+2026-12-11T15:40:12.464642+00:00 elever kernel:  sdk: sdk1 sdk9
+2026-12-11T15:40:13.170638+00:00 elever kernel:  sdo: sdo1 sdo9
+2026-12-11T15:44:48.894444+00:00 elever multipathd[1077]: sdh: mark as failed
+2026-12-11T15:44:48.894444+00:00 elever multipathd[1077]: mpatha: remaining active paths: 1
+2026-12-11T15:44:48.895204+00:00 elever kernel: sd 4:0:2:0: rejecting I/O to offline device
+2026-12-11T15:44:48.895843+00:00 elever kernel: device-mapper: multipath: 252:1: Failing path 8:112.
+2026-12-11T15:44:53.781736+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:44:57.787809+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:01.793577+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:06.794312+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:11.820322+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:16.806956+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:21.812990+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:26.813716+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:31.820284+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:36.826384+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:41.832357+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:46.833110+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:51.839341+00:00 elever multipathd[1077]: mpatha: sdh - path offline
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: mpatha: sdh - tur checker reports path is up
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: 8:112: reinstated
+2026-12-11T15:45:56.850594+00:00 elever multipathd[1077]: mpatha: remaining active paths: 2
+2026-12-11T15:45:56.851540+00:00 elever kernel: device-mapper: multipath: 252:1: Reinstating path 8:112.

@@ -1,0 +1,60 @@
+2026-12-11T15:37:51Z  INFO   system    serve stopped
+2026-12-11T15:37:51Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T15:37:51Z  INFO   system    serve started (client commits)
+2026-12-11T15:40:15Z  INFO   zmag      Create zmag-10 (primary) from dm-1 sdi sdk sdo by magvault: zmag-10 created and mounted; serve lists it within a few seconds
+2026-12-11T15:40:18Z  INFO   zmag      zmag-10 (primary) seen for the first time, mounted at /mnt/zmags/zmag-10
+2026-12-11T15:40:56Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:58Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:58Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:58Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:58Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:58Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:40:59Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:01Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:41:06Z  INFO   zmag      copy of 20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:08Z  INFO   zmag      20261127_c99a8220-8d97-4e8a-9d47-f70f0692f28f copied to zmag-10 and verified (copy 1)
+2026-12-11T15:41:13Z  INFO   zmag      copy of 20261127_d6d7e069-49f5-4210-b153-8372a96df410 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:15Z  INFO   zmag      20261127_d6d7e069-49f5-4210-b153-8372a96df410 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:41:20Z  INFO   zmag      copy of 20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:22Z  INFO   zmag      20261127_e5c2fb31-8dd4-4764-b6b7-bf84c6148c10 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:41:27Z  INFO   zmag      copy of 20261127_ea289188-1962-4997-9c27-d48239c1b766 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:29Z  INFO   zmag      20261127_ea289188-1962-4997-9c27-d48239c1b766 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:41:34Z  INFO   zmag      copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:36Z  INFO   zmag      20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:43:20Z  INFO   zmag      Replace sdi in zmag-10 with dm-3 by magvault: sdi in zmag-10 is being replaced by dm-3; resilver runs by itself
+2026-12-11T15:43:39Z  INFO   zmag      Scrub zmag-10 by magvault: scrub of zmag-10 started; progress shows in its scrub line
+2026-12-11T15:44:33Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:34Z  INFO   zmag      copy of 20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:44:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ab6b0673-c7b4-4aee-b463-9f2a91447121 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:35Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_a5a447f3-e433-49e2-9390-ceee252e3ce4 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_9dd6573b-751c-4014-a660-660d450d47b1 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_9953490e-e6de-4fca-8a93-8d50b0ff785c to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_98af7995-7d89-49e4-8a25-033a09cbd695 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_92a7fe65-4ed2-49f0-938e-2a4faf7c7895 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_8a2799e7-062d-4810-b749-c75292245fa4 to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:36Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_89daa6dc-0a4e-4409-9a65-14054d20748e to zmag-10 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T15:44:38Z  INFO   zmag      20261127_ba5b8373-2538-4913-b8dc-06a418ccb660 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:44:43Z  INFO   zmag      copy of 20261127_a5a447f3-e433-49e2-9390-ceee252e3ce4 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:44:45Z  INFO   zmag      20261127_a5a447f3-e433-49e2-9390-ceee252e3ce4 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:44:48Z  INFO   zmag      Scrub zmag-10 by magvault: scrub of zmag-10 started; progress shows in its scrub line
+2026-12-11T15:44:50Z  INFO   zmag      copy of 20261127_9dd6573b-751c-4014-a660-660d450d47b1 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:44:51Z  WARN   zmag      zmag-10 drive dm-1 lost a path: 1 of 2 paths up (sdh down)
+2026-12-11T15:44:52Z  INFO   zmag      20261127_9dd6573b-751c-4014-a660-660d450d47b1 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:44:57Z  INFO   zmag      copy of 20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:00Z  INFO   zmag      20261127_ad404700-41d7-44b4-820d-e4ef59d4a814 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:05Z  INFO   zmag      copy of 20261127_ab6b0673-c7b4-4aee-b463-9f2a91447121 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:07Z  INFO   zmag      20261127_ab6b0673-c7b4-4aee-b463-9f2a91447121 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:13Z  INFO   zmag      copy of 20261127_9953490e-e6de-4fca-8a93-8d50b0ff785c to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:15Z  INFO   zmag      20261127_9953490e-e6de-4fca-8a93-8d50b0ff785c copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:20Z  INFO   zmag      copy of 20261127_89daa6dc-0a4e-4409-9a65-14054d20748e to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:22Z  INFO   zmag      20261127_89daa6dc-0a4e-4409-9a65-14054d20748e copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:25Z  INFO   zmag      Scrub zmag-10 by magvault: scrub of zmag-10 started; progress shows in its scrub line
+2026-12-11T15:45:27Z  INFO   zmag      copy of 20261127_8a2799e7-062d-4810-b749-c75292245fa4 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:29Z  INFO   zmag      20261127_8a2799e7-062d-4810-b749-c75292245fa4 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:34Z  INFO   zmag      copy of 20261127_92a7fe65-4ed2-49f0-938e-2a4faf7c7895 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:36Z  INFO   zmag      20261127_92a7fe65-4ed2-49f0-938e-2a4faf7c7895 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:42Z  INFO   zmag      copy of 20261127_98af7995-7d89-49e4-8a25-033a09cbd695 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:45:44Z  INFO   zmag      20261127_98af7995-7d89-49e4-8a25-033a09cbd695 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:45:57Z  INFO   zmag      zmag-10 drive dm-1 has all 2 paths up again
+2026-12-11T15:49:23Z  INFO   zmag      zmag-forget by magvault: zmag-10 forgotten: its 16 copy(ies) no longer count (they come back only by copying again)

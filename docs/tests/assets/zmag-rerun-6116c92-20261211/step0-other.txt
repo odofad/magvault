@@ -1,0 +1,34 @@
+
+Fri Dec 11 15:38:21 UTC 2026
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+zmag_auto_backup: off
+NAME   SERIAL        SIZE PARTUUID                             LABEL FSTYPE
+sdb    Z9J0A0X7FKRE  7.3T                                            
+├─sdb1               7.3T 2d6357e2-88c5-8a47-809e-dd0d2e4b931f zmag  zfs_member
+└─sdb9                 8M 423ea61e-f4fb-8d4b-8c62-4aee41b63632       
+sdc    99C0A015FKRE  7.3T                                            
+├─sdc1               7.3T 1b7fe6ba-6f2f-5544-b650-3984f645d7da zmag  zfs_member
+└─sdc9                 8M 9372f9b3-399b-c440-8d82-31400aeddcc9       
+sdd    99Q0A09JFKRE  7.3T                                            
+├─sdd1               7.3T 6f328b7c-c192-f44f-a415-0f815c4306af zmag  zfs_member
+└─sdd9                 8M 24142075-9780-6845-a942-1843578a10f4       
+sde    5930A070FKRE  7.3T                                            
+├─sde1               7.3T 52c4e612-759c-3a40-a04d-9f5dd587babd zmag  zfs_member
+└─sde9                 8M ebcfc67c-1648-1347-a5fe-ba11fa9813c7       
+  pool: wildraid
+ state: ONLINE
+  scan: scrub repaired 0B in 00:04:59 with 0 errors on Fri Nov 27 08:50:17 2026
+config:
+
+	NAME                        STATE     READ WRITE CKSUM
+	wildraid                    ONLINE       0     0     0
+	  raidz2-0                  ONLINE       0     0     0
+	    wwn-0x5000cca223c5343c  ONLINE       0     0     0
+	    wwn-0x5000cca22dc24e04  ONLINE       0     0     0
+	    wwn-0x5000cca22dc24fec  ONLINE       0     0     0
+	    wwn-0x5000cca223c53424  ONLINE       0     0     0
+
+errors: No known data errors
+[Fri Dec 11 15:36:36 2026] 2026-12-11T15:36:36,401370+00:00 audit: type=1400 audit(1797003398.685:270): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=127277 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Fri Dec 11 15:36:36 2026] 2026-12-11T15:36:36,401629+00:00 audit: type=1400 audit(1797003398.686:271): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=127277 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Fri Dec 11 15:36:36 2026] 2026-12-11T15:36:36,401640+00:00 audit: type=1400 audit(1797003398.686:272): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=127277 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0

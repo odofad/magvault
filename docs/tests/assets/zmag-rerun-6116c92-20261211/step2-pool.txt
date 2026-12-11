@@ -1,0 +1,20 @@
+
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+zmag-10   7.27T  1.23M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+  pool: zmag-10
+ state: ONLINE
+config:
+
+	NAME                                 STATE     READ WRITE CKSUM
+	zmag-10                              ONLINE       0     0     0
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    wwn-0x5000c500a27ffad0           ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+errors: No known data errors
+2026-12-11T15:37:51Z  INFO   system    serve started (client commits)
+2026-12-11T15:40:15Z  INFO   zmag      Create zmag-10 (primary) from dm-1 sdi sdk sdo by magvault: zmag-10 created and mounted; serve lists it within a few seconds
+2026-12-11T15:40:18Z  INFO   zmag      zmag-10 (primary) seen for the first time, mounted at /mnt/zmags/zmag-10

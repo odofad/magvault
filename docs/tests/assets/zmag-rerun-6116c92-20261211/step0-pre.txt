@@ -1,0 +1,66 @@
+
+6ce2292 fix(library): a in another project asks for one of its exports
+?? docs/test-report-wave1-followup.md
+?? docs/test-report-wave1-hw.md
+?? docs/test-report-wave2-fixes.md
+?? docs/test-report-wave2-hw.md
+?? docs/tests/wave5-rework-w5-hw-retest-20261208.md
+origin	https://github.com/odofad/magvault.git (fetch)
+origin	https://github.com/odofad/magvault.git (push)
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper
+root:root 755 /usr/local/bin/magvault
+root:root 755 /usr/lib/magvault/magvault-helper
+README
+magvault-helper
+magvault-zmag
+zfs
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+elever ALL=(root) /usr/lib/magvault/magvault-helper
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+/home/magvault/backup-20261202-pre0faf4bb
+/home/magvault/backup-20261202-pre192a09a
+/home/magvault/backup-20261202-pre4fd5e5b
+/home/magvault/backup-20261202-pre6bf6b2f
+/home/magvault/backup-20261202-pre8f053b3
+/home/magvault/backup-20261202-pre9839732
+/home/magvault/backup-20261202-prec044c85
+/home/magvault/backup-20261203-pre1164b02
+/home/magvault/backup-20261203-pre5d6f535
+/home/magvault/backup-20261203-pre673a321
+/home/magvault/backup-20261203-pre694404b
+/home/magvault/backup-20261203-pre6a4483a
+/home/magvault/backup-20261203-preade3657
+/home/magvault/backup-20261203-preeb51722
+/home/magvault/backup-20261204-pre17225e0
+/home/magvault/backup-20261204-pref17053a
+/home/magvault/backup-20261207-pre17225e0
+/home/magvault/backup-20261208-pre036686d
+/home/magvault/backup-20261208-pre3add50f
+/home/magvault/backup-20261208-pre3d41034
+/home/magvault/backup-20261208-pre4b38e5c
+/home/magvault/backup-20261208-prec65eaad
+/home/magvault/backup-20261208-predd9a60d
+/home/magvault/backup-20261209-pre4023991
+/home/magvault/backup-20261209-pre4f5f7cd
+/home/magvault/backup-20261209-pre657ebd7
+/home/magvault/backup-20261209-pre6c9768c
+/home/magvault/backup-20261209-pre84f2786
+/home/magvault/backup-20261210-pre29634aa
+/home/magvault/backup-20261210-pre31dd6bb
+/home/magvault/backup-20261210-pre664d23e
+/home/magvault/backup-20261210-pre975e052
+/home/magvault/backup-20261211-pre58156ff
+/home/magvault/backup-20261211-pre6ce2292
+/home/magvault/backup-20261211-pre893e89c
+config-dir
+/home/magvault/config
+total 20
+drwxr-xr-x   2 root magvault-producer  4096 Dec 11 11:11 .
+drwxr-xr-x 125 root root              12288 Dec 10 06:31 ..
+-rw-r--r--   1 root magvault-producer    22 Dec  2 08:13 config-dir
+active
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+ls: cannot access '/home/magvault/*.sqlite': No such file or directory
+no server running on /tmp/tmux-108/default

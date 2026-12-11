@@ -1,0 +1,50 @@
+
+total 6944
+drwxr-xr-x   4 magvault magvault             4096 Dec 11 11:07 .
+drwxr-x---+ 43 magvault magvault             4096 Dec 11 13:52 ..
+drwxr-xr-x   2 magvault magvault-producer    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault             4096 Dec 11 09:42 etc-magvault
+-rwxr-xr-x   1 magvault magvault           811584 Dec 11 11:07 magvault-helper.58156ff
+-rwxr-xr-x   1 magvault magvault          5813488 Dec 11 11:07 magvault.58156ff
+-rw-r--r--   1 magvault magvault           462848 Dec 11 11:07 magvault.sqlite
+From https://github.com/odofad/magvault
+   6ce2292..6116c92  main       -> origin/main
+6116c92 fix(zmag): a drive with a bare partition table is named, not listed
+bfc33f9 docs: path state, safer drive lists and the Phase 4 list
+51ea80e fix(tui): zmag keys pressed while serve answers are kept, not lost
+61734ba fix(zmag): the tab strip scrolls to the selected zmag
+f916f4a fix(zmag): drive lists show serials, preselect nothing, name left-out drives
+c29ef1c fix(helper): never build or rebuild a zmag onto a drive SMART calls failing
+4abb47d feat(zmag): pool health and the log show a multipath path that is down
+2904084 docs: zmag replace and multipath failover on real drives, 6ce2292 (2026-12-11): PASS, pool health does not show a failed path
+1ad6643 docs: group fix retest on 6ce2292 and deferred zmag clean-up (2026-12-11): PASS
+ .../step1-copy.txt                                 |   8 +
+ .../step1-pool.txt                                 |  21 +
+ .../step1-resilver-start.txt                       |  25 +
+ .../step1-scrub-verify.txt                         |  18 +
+ .../step1-verify-before-create.txt                 |   9 +
+ .../step1-verify-before-replace.txt                |   3 +
+ .../step1-wipe-mpathc.txt                          |  28 ++
+ .../step2-after-restore.txt                        |  21 +
+ .../step2-journal.txt                              |  30 ++
+ .../step2-monitor-log.txt                          | 555 +++++++++++++++++++++
+ .../step2-restore.txt                              |  14 +
+ .../step2-summary.txt                              |  47 ++
+ .../step2-verify-all.txt                           |   3 +
+ .../step3-blank-check.txt                          |  37 ++
+ .../step3-cleanup.txt                              |  43 ++
+ docs/tests/zmag-group-6ce2292-20261211.md          | 167 +++++++
+ .../zmag-replace-failover-6ce2292-20261211.md      | 216 ++++++++
+ src/bin/magvault-helper/zmag.rs                    |  54 +-
+ src/tui/server/app.rs                              |   9 +
+ src/tui/server/run.rs                              |   6 +
+ src/tui/server/view.rs                             |   4 +
+ src/tui/server/zmag/create.rs                      |  29 +-
+ src/tui/server/zmag/health.rs                      | 103 +++-
+ src/tui/server/zmag/mod.rs                         |  17 +-
+ src/tui/server/zmag/view.rs                        |  43 +-
+ src/zmag/copy.rs                                   |  19 +-
+ src/zmag/drives.rs                                 |  98 +++-
+ src/zmag/mod.rs                                    |   1 +
+ src/zmag/paths.rs                                  | 189 +++++++
+ 122 files changed, 3790 insertions(+), 72 deletions(-)

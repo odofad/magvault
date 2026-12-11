@@ -1,0 +1,44 @@
+
+Fri Dec 11 15:49:40 UTC 2026
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+running
+running
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:13:0 sdr 65:16 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:14:0 sds 65:32 active ready running
+mpathb (35000c50083def087) dm-2 SEAGATE,ST4000NM0063
+zmag_auto_backup: off
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+NAME   SERIAL       PARTUUID                             LABEL FSTYPE
+sdb    Z9J0A0X7FKRE                                            
+├─sdb1              2d6357e2-88c5-8a47-809e-dd0d2e4b931f zmag  zfs_member
+└─sdb9              423ea61e-f4fb-8d4b-8c62-4aee41b63632       
+sdc    99C0A015FKRE                                            
+├─sdc1              1b7fe6ba-6f2f-5544-b650-3984f645d7da zmag  zfs_member
+└─sdc9              9372f9b3-399b-c440-8d82-31400aeddcc9       
+sdd    99Q0A09JFKRE                                            
+├─sdd1              6f328b7c-c192-f44f-a415-0f815c4306af zmag  zfs_member
+└─sdd9              24142075-9780-6845-a942-1843578a10f4       
+sde    5930A070FKRE                                            
+├─sde1              52c4e612-759c-3a40-a04d-9f5dd587babd zmag  zfs_member
+└─sde9              ebcfc67c-1648-1347-a5fe-ba11fa9813c7       
+ state: ONLINE
+  scan: scrub repaired 0B in 00:04:59 with 0 errors on Fri Nov 27 08:50:17 2026
+active
+active
+fa06b6df021ac5ec6ffb46f2511bf99f3364523ed14b7f0237f03d0ee094d958  /usr/local/bin/magvault
+beef306c7173a5defd0a726278b1228cb945d1e834f12fad4ba598c9d4fdb99f  /usr/lib/magvault/magvault-helper
+fa06b6df021ac5ec6ffb46f2511bf99f3364523ed14b7f0237f03d0ee094d958  /proc/127880/exe
+ls: cannot access '/home/magvault/*.sqlite': No such file or directory
+total 8
+drwxr-xr-x 2 root root 4096 Dec 11 15:48 .
+drwxr-xr-x 4 root root 4096 Dec 11 15:40 ..
+kernel-err-check-done

@@ -1,0 +1,17 @@
+
+Fri Dec 11 15:39:30 UTC 2026
+dm-3 slave sdr serial Z1Z9V8K5
+dm-3 slave sds serial Z1Z9V8K5
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 8 bytes were erased at offset 0x3a3817d5e00 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)
+blkid -p rc=2
+Fri Dec 11 15:39:31 UTC 2026

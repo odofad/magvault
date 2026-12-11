@@ -1,0 +1,8 @@
+
+Fri Dec 11 15:43:48 UTC 2026
+  pool: zmag-10
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:43:39 2026
+config:
+2026-12-11T15:43:20Z  INFO   zmag      Replace sdi in zmag-10 with dm-3 by magvault: sdi in zmag-10 is being replaced by dm-3; resilver runs by itself
+2026-12-11T15:43:39Z  INFO   zmag      Scrub zmag-10 by magvault: scrub of zmag-10 started; progress shows in its scrub line

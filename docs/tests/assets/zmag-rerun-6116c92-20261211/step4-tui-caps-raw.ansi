@@ -1,0 +1,173 @@
+
+##### 154447.249.ansi
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                                                [38;5;2mserve alive[39m
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-10 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-01     away         ║│ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 259.4 MB used                                                       │
+║[38;5;8m     not managed here[39m       ║│ errors  No known data errors                                                                                         │
+║   zmag-02     away         ║│ scrub   scrub in progress since Fri Dec 11 15:44:48 2026 · 0B repaired, 56.53% done, 00:00:00 to go                  │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-03     away         ║│[38;5;8m drive       state       read/write/cksum[39m                                                                             │
+║[38;5;8m     not managed here[39m       ║│   dm-1      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdg sdh)[39m                                                                  │
+║   zmag-04     away         ║│   dm-3      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdr sds)[39m                                                                  │
+║[38;5;8m     not managed here[39m       ║│   sdk       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║   zmag-05     away         ║│   sdo       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-06     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-07     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-08     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-09     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║ ▶ zmag-10     [38;5;2mONLINE[39m       ║┌ 3 SMART · selected drive dm-1 ───────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│[38;5;8m m reads SMART for the selected drive (sudo password).[39m                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m scrub of zmag-10 started; progress shows in its scrub line[39m
+##### 154449.879.ansi
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                                                [38;5;2mserve alive[39m
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-10 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-01     away         ║│ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 259.4 MB used                                                       │
+║[38;5;8m     not managed here[39m       ║│ errors  No known data errors                                                                                         │
+║   zmag-02     away         ║│ scrub   scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:44:49 2026                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-03     away         ║│[38;5;8m drive       state       read/write/cksum[39m                                                                             │
+║[38;5;8m     not managed here[39m       ║│   dm-1      [38;5;2mONLINE      [39m0 0 0[1m[38;5;3m   multipath (sdg, sdh offline) · 1 of 2 paths up[0m                                       │
+║   zmag-04     away         ║│   dm-3      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdr sds)[39m                                                                  │
+║[38;5;8m     not managed here[39m       ║│   sdk       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║   zmag-05     away         ║│   sdo       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║[38;5;8m     not managed here[39m       ║│[1m[38;5;3m [!] dm-1 has 1 of 2 paths up: check the cable and HBA of the missing path[0m                                            │
+║   zmag-06     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-07     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-08     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-09     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║ ▶ zmag-10     [38;5;2mONLINE[39m       ║┌ 3 SMART · selected drive dm-1 ───────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│[38;5;8m m reads SMART for the selected drive (sudo password).[39m                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m scrub of zmag-10 started; progress shows in its scrub line[39m
+##### 154556.590.ansi
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                                                [38;5;2mserve alive[39m
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-10 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-01     away         ║│ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 517.8 MB used                                                       │
+║[38;5;8m     not managed here[39m       ║│ errors  No known data errors                                                                                         │
+║   zmag-02     away         ║│ scrub   scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-03     away         ║│[38;5;8m drive       state       read/write/cksum[39m                                                                             │
+║[38;5;8m     not managed here[39m       ║│   dm-1      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdg sdh)[39m                                                                  │
+║   zmag-04     away         ║│   dm-3      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdr sds)[39m                                                                  │
+║[38;5;8m     not managed here[39m       ║│   sdk       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║   zmag-05     away         ║│   sdo       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-06     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-07     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-08     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-09     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║ ▶ zmag-10     [38;5;2mONLINE[39m       ║┌ 3 SMART · selected drive dm-1 ───────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│[38;5;8m m reads SMART for the selected drive (sudo password).[39m                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m scrub of zmag-10 started; progress shows in its scrub line[39m
+##### 154553.750.ansi
+[1m MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin[0m                                                                [38;5;2mserve alive[39m
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-10 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-01     away         ║│ state   [38;5;2mONLINE      [39mraidz1 · 4 drives · 5.7 TB · 517.8 MB used                                                       │
+║[38;5;8m     not managed here[39m       ║│ errors  No known data errors                                                                                         │
+║   zmag-02     away         ║│ scrub   scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 15:45:26 2026                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-03     away         ║│[38;5;8m drive       state       read/write/cksum[39m                                                                             │
+║[38;5;8m     not managed here[39m       ║│   dm-1      [38;5;2mONLINE      [39m0 0 0[1m[38;5;3m   multipath (sdg, sdh offline) · 1 of 2 paths up[0m                                       │
+║   zmag-04     away         ║│   dm-3      [38;5;2mONLINE      [39m0 0 0[38;5;8m   multipath (sdr sds)[39m                                                                  │
+║[38;5;8m     not managed here[39m       ║│   sdk       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║   zmag-05     away         ║│   sdo       [38;5;2mONLINE      [39m0 0 0                                                                                        │
+║[38;5;8m     not managed here[39m       ║│[1m[38;5;3m [!] dm-1 has 1 of 2 paths up: check the cable and HBA of the missing path[0m                                            │
+║   zmag-06     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-07     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-08     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║│                                                                                                                      │
+║   zmag-09     away         ║│                                                                                                                      │
+║[38;5;8m     not managed here[39m       ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║ ▶ zmag-10     [38;5;2mONLINE[39m       ║┌ 3 SMART · selected drive dm-1 ───────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│[38;5;8m m reads SMART for the selected drive (sudo password).[39m                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│[38;5;8m zpool actions need the sudo password. Local pools only.[39m                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager[39m
+[38;5;2m scrub of zmag-10 started; progress shows in its scrub line[39m

@@ -1,0 +1,11 @@
+
+Fri Dec 11 15:38:28 UTC 2026
+dm-3 slave sdr serial Z1Z9V8K5
+dm-3 slave sds serial Z1Z9V8K5
+mklabel done 15:38:28
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: PTUUID="f44a4096-04a5-46ab-a2be-e03f1062d329" PTTYPE="gpt"
+rc=0
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)

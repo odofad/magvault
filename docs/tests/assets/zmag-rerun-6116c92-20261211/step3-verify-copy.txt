@@ -1,0 +1,10 @@
+
+Fri Dec 11 15:43:55 UTC 2026
+mags
+magvault-zmag.txt
+server /srv/magvault/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 zmag /mnt/zmags/zmag-10/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4
+diff rc=0
+./ascmhl/0001_20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4_2026-12-07_180010Z.mhl: OK
+./ascmhl/ascmhl_chain.xml: OK
+./magcard.txt: OK
+files=17 failed=0

@@ -1,0 +1,14 @@
+
+ create mode 100644 docs/tests/zmag-group-6ce2292-20261211.md
+ create mode 100644 docs/tests/zmag-replace-failover-6ce2292-20261211.md
+ create mode 100644 src/zmag/paths.rs
+6116c92 fix(zmag): a drive with a bare partition table is named, not listed
+6116c921b0c8827d4275da462766e9c8710acb7b
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 31.35s
+
+real	0m31.438s
+user	2m35.304s
+sys	0m2.956s
+fa06b6df021ac5ec6ffb46f2511bf99f3364523ed14b7f0237f03d0ee094d958  target/release/magvault
+beef306c7173a5defd0a726278b1228cb945d1e834f12fad4ba598c9d4fdb99f  target/release/magvault-helper

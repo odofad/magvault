@@ -1,0 +1,6 @@
+
+2026-12-11T15:41:34Z  INFO   zmag      copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:36Z  INFO   zmag      20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 copied to zmag-10 and verified (copy 1)
+History for 'zmag-10':
+2026-12-11.15:40:15 zpool create -f -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag -O magvault:role=primary -m /mnt/zmags/zmag-10 zmag-10 raidz1 /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc /dev/disk/by-id/wwn-0x5000c500a27ffad0 /dev/disk/by-id/wwn-0x5000c50090a46e0d /dev/disk/by-id/wwn-0x5000039aabb80159
+

@@ -1,0 +1,11 @@
+
+Fri Dec 11 15:49:01 UTC 2026
+dm-uuid-mpath-35000cca05859fccc -> dm-1 (sdg sdh) serial=P9HLH5VW wipefs-n=[] blkid-p rc=2 holders= parts=0
+wwn-0x5000c500a27ffad0 -> sdi (sdi) serial=ZC20L2LA wipefs-n=[] blkid-p rc=2 holders= parts=0
+wwn-0x5000c50090a46e0d -> sdk (sdk) serial=Z1X6PD0V wipefs-n=[] blkid-p rc=2 holders= parts=0
+wwn-0x5000039aabb80159 -> sdo (sdo) serial=314AKTRKFWCC wipefs-n=[] blkid-p rc=2 holders= parts=0
+dm-uuid-mpath-35000c5008463b353 -> dm-3 (sdr sds) serial=Z1Z9V8K5 wipefs-n=[] blkid-p rc=2 holders= parts=0
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)

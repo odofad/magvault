@@ -1,0 +1,21 @@
+
+Fri Dec 11 15:43:29 UTC 2026
+  pool: zmag-10
+ state: ONLINE
+  scan: resilvered 47.9M in 00:00:01 with 0 errors on Fri Dec 11 15:43:21 2026
+config:
+
+	NAME                                 STATE     READ WRITE CKSUM
+	zmag-10                              ONLINE       0     0     0
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+errors: No known data errors
+2026-12-11.15:43:20 zpool replace zmag-10 /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1 /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353
+
+2026-12-11T15:41:34Z  INFO   zmag      copy of 20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 to zmag-10 started (rsync, whole mag)
+2026-12-11T15:41:36Z  INFO   zmag      20261127_dc775fce-1c74-411c-b7d6-3c50eee76563 copied to zmag-10 and verified (copy 1)
+2026-12-11T15:43:20Z  INFO   zmag      Replace sdi in zmag-10 with dm-3 by magvault: sdi in zmag-10 is being replaced by dm-3; resilver runs by itself

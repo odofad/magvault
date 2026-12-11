@@ -1,0 +1,35 @@
+
+Fri Dec 11 15:38:02 UTC 2026
+sda 0:0:0:0 CVDA4065004N1802GN [INTEL SSDSC2BF18] state=running holders=
+sdb 2:0:0:0 Z9J0A0X7FKRE [TOSHIBA MG06ACA8] state=running holders=
+sdc 2:0:1:0 99C0A015FKRE [TOSHIBA MG06ACA8] state=running holders=
+sdd 2:0:2:0 99Q0A09JFKRE [TOSHIBA MG06ACA8] state=running holders=
+sde 2:0:3:0 5930A070FKRE [TOSHIBA MG06ACA8] state=running holders=
+bash: line 2: /sys/block/sdf/device/vpd_pg80: No such file or directory
+sdf 3:0:0:0 4C530009371118104405 [Cruzer Facet] state=running holders=
+sdg 4:0:0:0 P9HLH5VW [HUS724030ALS640] state=running holders=dm-1
+sdh 4:0:2:0 P9HLH5VW [HUS724030ALS640] state=running holders=dm-1
+sdi 4:0:3:0 ZC20L2LA [ST2000NM0055-1V4] state=running holders=
+sdj 4:0:4:0 P6G52P4N [MB2000GCWLT] state=running holders=
+sdk 4:0:5:0 Z1X6PD0V [ST2000NM0033-9ZM] state=running holders=
+sdl 4:0:6:0 P6G525DN [MB2000GCWLT] state=running holders=
+sdm 4:0:7:0 YFGBEVXA [MB2000EBUCF] state=running holders=
+sdn 4:0:8:0 YFGBEWPA [MB2000EBUCF] state=running holders=
+sdo 4:0:9:0 314AKTRKFWCC [TOSHIBA MG04ACA2] state=running holders=
+sdp 4:0:11:0 Z1Z91EMK [ST4000NM0063] state=running holders=dm-2
+sdq 4:0:12:0 Z1Z91EMK [ST4000NM0063] state=running holders=dm-2
+sdr 4:0:13:0 Z1Z9V8K5 [ST4000NM0023] state=running holders=dm-3
+sds 4:0:14:0 Z1Z9V8K5 [ST4000NM0023] state=running holders=dm-3
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)
+-- mpatha /dev/dm-1 uuid=mpath-35000cca05859fccc
+-- mpathb /dev/dm-2 uuid=mpath-35000c50083def087
+-- mpathc /dev/dm-3 uuid=mpath-35000c5008463b353
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running

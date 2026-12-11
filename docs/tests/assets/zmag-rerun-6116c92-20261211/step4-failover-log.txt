@@ -1,0 +1,5 @@
+
+15:44:48.890309890 active path 4:0:2:0 (sdh) wwid=naa.5000cca05859fccc
+15:44:48.898596972 echo offline > /sys/class/scsi_device/4:0:2:0/device/state -> state=offline
+15:45:54.286437854 restore requested (or 240 s cap)
+15:45:54.309891867 echo running > /sys/class/scsi_device/4:0:2:0/device/state -> state=running
