@@ -1832,22 +1832,28 @@ The dashboard shows a ZFS block for the Magvault datasets.
 - The block is server-only. The client dashboard does not show it.
 
 
-### P17. ZFS-only server storage (added 2026-12-12)
+### P17. ZFS-only server storage (added 2026-12-12, updated)
 
 All Magvault storage on the server lives on ZFS. No other filesystem is used for Magvault data.
 
+**Pools**
+- Datasets may live on different pools and may be spread across pools.
+- The operator names one or more pools. The first is the primary. Additional pools are spill-over pools.
+- Spill-over pools are used only when the primary pool is full or when a specific root is explicitly placed on them.
+- Magvault records the pool list in `path.conf` (or a small companion file).
+
 **Setup**
-- On first run (or from Settings / a dedicated ZFS screen) the operator names the working pool (example: `wildraid`).
+- On first run (or from Settings / a dedicated ZFS screen) the operator names the pools.
 - Magvault lists the required datasets (`mags`, `db`, `proxies`, `bins`, `telemetry_disk`, `logs`, etc.).
-- If a dataset already exists on that pool it is adopted (mountpoint and properties left as-is unless they conflict).
-- If a dataset does not exist it is created on the pool beside any other datasets that already live there.
-- Other datasets on the same pool that are not Magvault datasets are ignored.
+- Existing datasets on any of the named pools are adopted.
+- Missing datasets are created on the primary pool (or on a spill-over pool if the operator chooses).
+- Other datasets on the same pools that are not Magvault datasets are ignored.
 - The resulting mountpoints are written into `path.conf`.
 
 **ZFS maker screen (optional path)**
-- A screen that can create the pool itself from raw drives, then proceeds to the dataset step above.
+- A screen that can create a pool from raw drives, then proceeds to the dataset step above.
 - Creating a pool is a destructive action and requires explicit confirmation plus sudo.
 
 **Rules**
-- Magvault refuses to start if any configured Magvault root is not a ZFS dataset on the named pool.
+- Magvault refuses to start if any configured Magvault root is not a ZFS dataset on one of the named pools.
 - Client machines are not required to use ZFS. This rule is server-only.
