@@ -33,3 +33,61 @@ lwa_fm and general egui patterns
 - Renaming files into house patterns.
 - Free-text project names.
 - Treating the card as authoritative over the database.
+
+## Design session 2026-12-11: projects, mag names, Library (not yet in PLAN.md)
+
+Agreed with Wium on 11 December 2026 while trying the server TUI. Notes only: PLAN.md, the mockups and the code are unchanged until these are written up there and reviewed.
+
+**Goal:** hide the complexity from the operator. UUIDs may show somewhere on screen (a details line, logs) but never in project or mag names in the interface.
+
+### Mag display names
+- Format: `YYYY_MM_DD_Project_Camera_MagNN`, e.g. `2025_05_20_Lions_At_Home_FX6_Mag03`.
+- Date: the confirmed shoot day. Camera: the short name from the camera profile (`.cam`), e.g. `FX6`, `A7SIII`; free-text camera with spaces as underscores if there is no profile, `Unknown` if none, `Mixed` for a mixed-camera mag. People look for shots by camera, so it must be in the name.
+- `MagNN`: one running number per project across all cameras, in the order mags join the project, never reused.
+- Display only: mag folders on disk keep `<YYYYMMDD>_<mag-uuid>` and are never renamed (no conflict with "Renaming files into house patterns" above). The display name is stored in the database and written into `magcard.txt`.
+- The name depends on the project it is seen in: a mag in two projects has a name (and number) in each. In Unassigned it reads e.g. `2025_05_20_Unassigned_FX6_Mag07`.
+- The UUID appears only in the selected mag's details line and in logs.
+- Project names show as the label only, with ` (T)` while temp.
+
+### Projects are folders of mags (many-to-many)
+- A project is a database grouping of mags, not a folder on disk. A mag may belong to several projects at once ("copy assignment"); its data exists once.
+- Schema change: replace `mags.project_id` with a mag-to-project link table. A mag always has at least one project; removing its last one puts it back in Unassigned.
+- Logging, proxies and the 320p encode belong to the mag, so they are shared across its projects.
+- Closed projects never take new mags. Removing a mag from a real project asks first.
+
+### Unassigned at ingest
+- A fixed project **Unassigned** always exists: cannot be renamed or closed, offered first at ingest.
+- For low-volume shoots the operator just dumps and copies to the server without choosing a project; the data wrangler sorts the mags later in the Library.
+- Camera details and FPS stay required at ingest, Unassigned or not.
+- Open question: should Unassigned mags get their 320p proxies straight away so the wrangler can preview while sorting? (Suggested: yes, a proxy is made once per mag.)
+
+### Project manager (server only): setting up projects
+- Create, edit and close projects; approve or merge temp projects; set requirements.
+- Right pane: read-only list of the selected project's mags (display name, camera, FPS, shoot day, logged count). No assigning here.
+- `z` send the project to a zmag: popup lists only mounted zmags with free space and how many of the project's mags are already there (e.g. `zmag-03  1.8 TB free  3 of 12 here`). Enter queues the missing mags. If none are mounted, say so and point to the Zmag manager.
+
+### Library: sorting and finding
+- Two tabs:
+  - **By project:** projects as folders (Unassigned first, then open, then closed); open one to see its mags by display name. A mag in two projects shows under both.
+  - **By mag:** all mags once, newest shoot day first; columns shoot day, camera, FPS, project(s), logged count, status. A mag in several projects shows its first project's name with `+1`; the details line lists all.
+- Selection: Shift+↑/↓ extends a range; Space toggles one mag. Footer shows "N mags selected".
+- `a` assign / move: popup of open projects (Unassigned first, closed not listed) with a search box that filters as you type. Moves mags from Unassigned, or reassigns them out of the project being viewed (By mag tab: asks which project to move out of if several). Enter confirms with one line, e.g. "Move 4 mags from Unassigned to Lions_At_Home?".
+- `+` copy assignment: same popup; mags stay where they are and are also added to the chosen project.
+- `-` remove from this project (asks first).
+- `z` push to zmag: the selected mags, or the whole project if none are selected, with the mounted-zmags popup. A mag shared by two projects is copied once per zmag. Mags added to a project later are not pushed automatically; the project shows e.g. "2 mags not on zmag-03" to top up.
+- Assign, move, copy assignment and remove are server and admin only. Clients and operators browse but cannot regroup.
+- Exports unchanged.
+- Keys `+` and `-` were picked as add/remove and to avoid clashes; easy to change.
+
+### Search (Library, By mag tab)
+- `/` quick search: filters the mag list as you type over display name, project, camera, shoot day and notes (e.g. `fx6 2025_05`). Esc clears.
+- `?` or Ctrl+F advanced search: a form over logged data: words in descriptions, tags, camera, project, date range, minimum star rating, slow-mo only; words joined with OR / AND (e.g. `lions OR leopards`, camera FX6, 4 stars or more). Results are per clip with the mag's display name, timecode, rating and tags; Enter plays, results can go straight to an export list or jump to their mag.
+- Advanced search only finds what was logged. Later idea, not part of this change: run the 320p proxies through an animal detector (like the SpeciesNet setup on eagle) to tag clips automatically.
+
+### TUI issues noticed in the same session (6562fcb)
+- Dashboard: the ▶ suggests arrow navigation but ↑/↓ do nothing; only the letter keys open modules.
+- Logging clip pane shows `clip <uuid>` instead of the camera's file name.
+
+### Next
+- Logging screen review (next in the session).
+- Then write all of this into PLAN.md and the Project manager, Library, Ingest and Logging mockups for review before any code.
