@@ -26,6 +26,15 @@ pub struct ExportView {
     pub pulls: Vec<store::ColdPull>,
 }
 
+/// An export as the Library's name prompt knows it: a name typed again reopens it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExportName {
+    pub id: String,
+    pub name: String,
+    /// Empty when its project was removed.
+    pub project_id: String,
+}
+
 /// The longest export name, in characters.
 pub const NAME_MAX: usize = 64;
 

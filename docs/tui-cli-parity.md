@@ -73,7 +73,7 @@ No CLI commands were added: the gate verbs are what the screen uses.
 |---|---|---|---|
 | — | projects (open and closed), a project's mags with warm / cold, a mag's clips with their proxy (local / missing / pulling / not made) | — (gate verbs `library-projects`, `library-mags`, `library-clips`) | **gap G8** |
 | `p` | pull the browsed mag's missing 320p proxies into `proxy_cache` | — (rsync through the gate) | **gap G8** |
-| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add` through the gate) | — | **gap G8** |
+| `a` | add a clip to the export list; the first asks for the export's name: a new name creates it (`export-create`, `export-add` through the gate), the name of one of the project's exports reopens it (`export-add` only; the names from gate verb `library-exports`) | — | **gap G8** |
 | `e` | start the export (`export-start` through the gate) | — | **gap G8** |
 | — | the export list and its cold pulls | — (gate verb `library-export`) | **gap G8** |
 

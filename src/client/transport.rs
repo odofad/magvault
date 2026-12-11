@@ -350,6 +350,11 @@ impl Transport {
         Ok(lib::parse_export(&self.call(&format!("{} {export}", LibraryVerb::Export))?))
     }
 
+    /// Every export's name and project.
+    pub fn library_exports(&self) -> Result<Vec<crate::library::ExportName>> {
+        Ok(lib::parse_exports(&self.call(LibraryVerb::Exports.as_str())?))
+    }
+
     /// An export request (`export-create <export> <project> <name>`, …): the gate queues it
     /// for serve and returns serve's message.
     pub fn export_request(&self, action: crate::projects::RequestAction, args: &[&str]) -> Result<String> {

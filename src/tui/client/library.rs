@@ -66,10 +66,12 @@ pub struct Loaded {
     pub clips: Vec<LibClip>,
     pub csel: usize,
     pub export: Option<ExportView>,
+    pub exports: Vec<crate::library::ExportName>,
 }
 
-/// Read every project, the selected project's mags, the selected mag's clips and the export
-/// through the gate (four calls), keeping the selection.
+/// Read every project, the selected project's mags, the selected mag's clips, every
+/// export's name and the export being built through the gate (five calls), keeping the
+/// selection.
 pub fn load(t: &crate::client::Transport, ask: &LoadAsk) -> crate::error::Result<Loaded> {
     let mut l = Loaded { projects: t.library_projects()?, ..Loaded::default() };
     l.psel = at(l.projects.iter().map(|p| &p.id), &ask.keep.project, ask.psel);
@@ -81,6 +83,7 @@ pub fn load(t: &crate::client::Transport, ask: &LoadAsk) -> crate::error::Result
         l.clips = t.library_clips(&m.id)?;
     }
     l.csel = at(l.clips.iter().map(|c| &c.id), &ask.keep.clip, 0);
+    l.exports = t.library_exports()?;
     if !ask.export_id.is_empty() {
         l.export = t.library_export(&ask.export_id)?;
     }
@@ -141,7 +144,7 @@ impl ClientLib {
             Ok(n) => {
                 l.error = None;
                 (l.projects, l.psel, l.mags, l.msel, l.csel) = (n.projects, n.psel, n.mags, n.msel, n.csel);
-                l.export = n.export;
+                (l.export, l.exports) = (n.export, n.exports);
                 self.folder = l.mag().map(|m| m.folder.clone()).unwrap_or_default();
                 self.src = n.clips;
                 self.rows();

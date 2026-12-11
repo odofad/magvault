@@ -24,6 +24,7 @@ pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
 pub const MAGS_FORMAT: &str = "magvault-library-mags/1";
 pub const CLIPS_FORMAT: &str = "magvault-library-clips/1";
 pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
+pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
 const SEP: &str = " | ";
 /// How long the gate waits for serve to answer an export request.
 const ANSWER_WAIT: Duration = Duration::from_secs(30);
@@ -39,6 +40,8 @@ crate::text_enum! {
         Clips = "library-clips",
         /// `library-export <export uuid>`.
         Export = "library-export",
+        /// Every export's name and project (the name prompt reopens one by name).
+        Exports = "library-exports",
     }
 }
 
@@ -70,6 +73,7 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
         LibraryVerb::Mags => mags_text(&db, &id(args)?),
         LibraryVerb::Clips => clips_text(&db, &cfg.paths.proxies, &id(args)?),
         LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
+        LibraryVerb::Exports => exports_text(&db),
     }
 }
 
@@ -221,6 +225,28 @@ pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
     Ok(out)
 }
 
+/// `uuid | project uuid or - | name` (the name last), by name.
+pub fn exports_text(db: &Db) -> Result<String> {
+    let mut out = version_line(EXPORTS_FORMAT);
+    for e in exports::names(db)? {
+        let project = if e.project_id.is_empty() { "-" } else { e.project_id.as_str() };
+        out.push_str(&format!("{}{SEP}{project}{SEP}{}\n", e.id, e.name));
+    }
+    Ok(out)
+}
+
+pub fn parse_exports(text: &str) -> Vec<super::ExportName> {
+    let Ok(text) = versioned(text, EXPORTS_FORMAT) else { return Vec::new() };
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(3, SEP);
+            let (id, project, name) = (f.next()?, f.next()?, f.next()?);
+            let project_id = if project == "-" { String::new() } else { project.into() };
+            Some(super::ExportName { id: id.into(), name: name.into(), project_id })
+        })
+        .collect()
+}
+
 /// The export, or `None` when the server has no such export.
 pub fn parse_export(text: &str) -> Option<ExportView> {
     let text = versioned(text, EXPORT_FORMAT).ok()?;
@@ -317,6 +343,8 @@ mod tests {
             (1, MagStatus::Cold, "C2.MP4")
         );
         assert_eq!((e.pulls.len(), e.pulls[0].status), (1, exports::PullStatus::Pending));
+        let names = parse_exports(&exports_text(&s.db).unwrap());
+        assert_eq!(names, [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }]);
         // Another version is not read.
         assert!(parse_mags("format: magvault-library-mags/2\nx | online | y\n").is_empty());
         let _ = std::fs::remove_dir_all(&s.root);

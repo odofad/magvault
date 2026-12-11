@@ -33,6 +33,7 @@ fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
         .map(|c| ClipRow { id: c.id, rel: c.relative_path, proxy: None })
         .collect();
     lib.csel = at(lib.clips.iter().map(|c| &c.id), &keep.clip, 0);
+    lib.exports = exports::names(&db)?;
     // None until serve has created it (or when it refused the name: the next `a` asks again).
     lib.export = export(cfg, &db, &lib.export_id)?;
     Ok(())

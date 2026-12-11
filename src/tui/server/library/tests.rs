@@ -51,14 +51,22 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
 #[test]
 fn a_started_export_shows_its_cold_pull_and_the_name_prompt_its_rules() {
     let mut a = library();
-    assert!(screen(&a, 120, 36).contains("no export yet: a asks for its name"));
+    assert!(screen(&a, 120, 36).contains("no export open: a asks for its name"));
     with_export(&mut a);
     fixtures::started(&mut a.lib);
     let s = screen(&a, 120, 36);
     assert!(s.contains("started 2026-12-08T21:00:00Z"), "{s}");
     assert!(s.contains("pull requested: 20250412_55d0aa"), "{s}");
     let mut a = library();
+    let x =
+        crate::library::ExportName { id: "x".into(), name: "Bamba-Cutaways".into(), project_id: fixtures::P.into() };
+    a.lib.exports = vec![x];
+    assert!(screen(&a, 120, 36).contains("(1 earlier: its name reopens it)"));
     a.lib.add();
     let s = screen(&a, 120, 36);
-    assert!(s.contains("A new export of Bamba_Cutaways") && s.contains("Enter create and add the clip"), "{s}");
+    for want in
+        ["An export of Bamba_Cutaways", "Its exports (type one's name", "Bamba-Cutaways", "Enter create or reopen"]
+    {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
 }

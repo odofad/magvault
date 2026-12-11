@@ -90,6 +90,24 @@ pub fn by_name(db: &Db, name: &str) -> Result<Option<Export>> {
     db.query_one_as(&format!("{SELECT_EXPORT} WHERE name = ?1"), &[name.into()])
 }
 
+impl FromRow for super::ExportName {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(super::ExportName {
+            id: r.text("id")?,
+            name: r.text("name")?,
+            project_id: r.opt_text("project_id")?.unwrap_or_default(),
+        })
+    }
+}
+
+/// Every export's id, name and project, by name (the Library's name prompt).
+///
+/// # Errors
+/// A database error.
+pub fn names(db: &Db) -> Result<Vec<super::ExportName>> {
+    db.query_as("SELECT id, name, project_id FROM exports ORDER BY name", &[])
+}
+
 /// Put a clip on an export (copy pending).
 ///
 /// # Errors

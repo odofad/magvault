@@ -28,8 +28,8 @@
 //!                      (the heartbeat `magvault serve` writes while it accepts commits)
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
 //!                      the server log (PLAN.md "Client issues on the server log")
-//!   library-projects, library-mags <project>, library-clips <mag>, library-export <export>
-//!                      the client's Library browsing (versioned answers, `library::gate`)
+//!   library-projects, library-mags <project>, library-clips <mag>, library-export <export>,
+//!   library-exports    the client's Library browsing (versioned answers, `library::gate`)
 //!   export-create <export> <project> <name>, export-add <export> <clip>,
 //!   export-start <export>
 //!                      export requests, queued in `<spool>/<client>/library/` with a

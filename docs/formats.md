@@ -88,6 +88,7 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | `library-mags <project>` | `magvault-library-mags/1` | `uuid \| state \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …) | `parse_mags` | empty list | same |
 | `library-clips <mag>` | `magvault-library-clips/1` | `uuid \| proxy state \| extension or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file | `parse_clips` | empty list | same |
 | `library-export <export>` | `magvault-library-export/1` | `id:`, `name:`, `project:`, `started:`, then `clip: uuid \| mag uuid \| mag state \| mag folder \| file name` and `pull: mag uuid \| state` lines; nothing after the version line when there is no such export | `parse_export` | no export | same |
+| `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
 
 The export requests (`export-create <export> <project> <name>`, `export-add <export>
 <clip>`, `export-start <export>`) answer `ok <serve's message>`; a refusal is the gate's

@@ -83,6 +83,8 @@ pub struct Library {
     /// The export this screen builds (its id once `a` named it).
     pub export_id: String,
     pub export: Option<ExportView>,
+    /// Every export's name and project: a name typed again reopens that export.
+    pub exports: Vec<crate::library::ExportName>,
     /// The first `a`: the export's name being typed, and the clip it adds.
     pub naming: Option<TextInput>,
     pub naming_clip: String,
@@ -187,7 +189,15 @@ impl Library {
         Some(vec![r])
     }
 
-    /// Enter on the name: serve creates the export, then adds the clip.
+    /// This project's exports, by name (the name prompt offers them).
+    pub fn project_exports(&self) -> Vec<&str> {
+        let project = self.project().map(|p| p.id.as_str()).unwrap_or_default();
+        self.exports.iter().filter(|e| e.project_id == project).map(|e| e.name.as_str()).collect()
+    }
+
+    /// Enter on the name: an export of this project by that name is reopened and gets the
+    /// clip; a new name is created by serve, then gets the clip. A name another project's
+    /// export has is refused here, so nothing is sent.
     pub fn name_entered(&mut self) -> Option<Vec<Request>> {
         let name = self.naming.as_ref()?.text().trim().to_string();
         if let Err(e) = crate::library::check_name(&name) {
@@ -195,14 +205,27 @@ impl Library {
             return None;
         }
         let project = self.project()?.id.clone();
-        self.export_id = crate::util::uuid_v4().ok()?;
-        let mut create = self.request(RequestAction::ExportCreate)?;
-        (create.name, create.project) = (name, project);
+        let taken = self.exports.iter().find(|e| e.name == name).map(|e| (e.id.clone(), e.project_id == project));
+        let mut reqs = Vec::new();
+        match taken {
+            Some((_, false)) => {
+                self.note = Some(format!("{name} is an export of another project; pick another name"));
+                return None;
+            }
+            Some((id, true)) => self.export_id = id,
+            None => {
+                self.export_id = crate::util::uuid_v4().ok()?;
+                let mut create = self.request(RequestAction::ExportCreate)?;
+                (create.name, create.project) = (name, project);
+                reqs.push(create);
+            }
+        }
         let mut add = self.request(RequestAction::ExportAdd)?;
         add.clip = std::mem::take(&mut self.naming_clip);
+        reqs.push(add);
         self.naming = None;
         self.note = None;
-        Some(vec![create, add])
+        Some(reqs)
     }
 
     /// `e`: start the export.
@@ -397,6 +420,27 @@ mod tests {
         assert!(crate::util::uuid_ok(&reqs[0].export) && reqs[1].export == reqs[0].export);
         assert_eq!(reqs[1].clip, clip_id(2));
         assert!(l.naming.is_none() && l.export_id == reqs[0].export);
+    }
+
+    #[test]
+    fn a_name_typed_again_reopens_this_projects_export_and_another_projects_is_refused() {
+        let mut l = library();
+        let name = |id: &str, n: &str, p: &str| crate::library::ExportName {
+            id: id.into(),
+            name: n.into(),
+            project_id: p.into(),
+        };
+        l.exports =
+            vec![name(X, "Bamba-Cutaways", P), name("other", "Karoo-Sel", "cce28b9f-0000-4000-8000-0000000000a2")];
+        assert_eq!(l.project_exports(), ["Bamba-Cutaways"]);
+        l.add();
+        l.naming.as_mut().unwrap().set("Karoo-Sel");
+        assert_eq!(l.name_entered(), None, "nothing is sent");
+        assert!(l.note.as_deref().unwrap().contains("another project"), "{:?}", l.note);
+        l.naming.as_mut().unwrap().set("Bamba-Cutaways");
+        let reqs = l.name_entered().unwrap();
+        assert_eq!((reqs.len(), reqs[0].action, reqs[0].export.as_str()), (1, RequestAction::ExportAdd, X));
+        assert_eq!((reqs[0].clip.clone(), l.export_id.as_str()), (clip_id(1), X));
     }
 
     #[test]

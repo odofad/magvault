@@ -157,7 +157,13 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     lines.push(Line::styled(format!(" {}", "─".repeat(w.saturating_sub(2))), dim()));
     lines.push(Line::raw(" Export list (exportcard.txt)"));
     match &l.export {
-        None => lines.push(Line::styled(" no export yet: a asks for its name", dim())),
+        None => {
+            lines.push(Line::styled(" no export open: a asks for its name", dim()));
+            match l.project_exports().len() {
+                0 => {}
+                n => lines.push(Line::styled(format!(" ({n} earlier: its name reopens it)"), dim())),
+            }
+        }
         Some(e) => {
             if detail == Detail::Tech {
                 lines.push(Line::styled(cut(&format!(" export {}", e.id), w), dim()));
@@ -223,7 +229,7 @@ fn naming(f: &mut Frame, area: Rect, l: &Library, typed: &str) {
     let project = l.project().map(|p| p.label()).unwrap_or_default();
     let mut lines = vec![
         Line::raw(""),
-        Line::raw(format!("  A new export of {project}: its folder name in the bins")),
+        Line::raw(format!("  An export of {project}: its folder name in the bins")),
         Line::styled("  letters, digits, - _ . (the card goes in bins/<name>/)", dim()),
     ];
     lines.extend(text_box(typed, "name", 50, Focus::On).map(|line| {
@@ -231,11 +237,16 @@ fn naming(f: &mut Frame, area: Rect, l: &Library, typed: &str) {
         spans.extend(line.spans);
         Line::from(spans).style(line.style)
     }));
-    if let Some(n) = &l.note {
-        lines.push(Line::styled(format!("  {n}"), warn()));
+    let open = l.project_exports();
+    if !open.is_empty() {
+        lines.push(Line::raw("  Its exports (type one's name to add the clip to it):"));
+        lines.push(Line::raw(format!("  {}", cut(&open.join(", "), 54))));
     }
-    lines.push(Line::styled("  Enter create and add the clip · Esc cancel", dim()));
-    popup_frame(f, area, "New export", lines, 60);
+    if let Some(n) = &l.note {
+        lines.push(Line::styled(format!("  {}", cut(n, 54)), warn()));
+    }
+    lines.push(Line::styled("  Enter create or reopen, add the clip · Esc cancel", dim()));
+    popup_frame(f, area, "Export name", lines, 60);
 }
 
 #[cfg(test)]

@@ -231,9 +231,10 @@ Both:
 - The player is a placeholder ("Playback comes in a later pass"). There is no progress bar.
 - `e` records the export and asks the Zmag manager for its cold mags; the media copy comes later. After `e` the list shows `started <time>`, and `pull requested: <mag folder>` for each cold mag.
 - Keys line: `Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard` (the client adds `p pull proxies`).
+- With no export open, the first `a` asks for the export's name in a popup that lists the project's exports. A new name creates the export; the name of one of them reopens it and adds the clip (leaving the Library closes the open export; this is how it comes back, as well as Export bins → `e`). A name another project's export has is refused in the popup and nothing is sent.
 
 Client (the gate commands make these visible):
-- The title is `Library`. The client reads everything through the gate (`library-projects`, `library-mags`, `library-clips`, `library-export`); while a read is on its way the Clips pane says `reading from the server …`. A read that fails shows its reason under the export list.
+- The title is `Library`. The client reads everything through the gate (`library-projects`, `library-mags`, `library-clips`, `library-exports`, `library-export`); while a read is on its way the Clips pane says `reading from the server …`. A read that fails shows its reason under the export list.
 - Clips: no `clip / proxy` heading and no dot glyphs; the proxy state is a word at the right of the row: `local` (in `proxy_cache`), `missing` (on the server, not here), `pulling`, and a fourth state, `not made`: the server has no proxy for the clip yet, so there is nothing to pull. Only a proxy the server has made can be pulled.
 - The status strip adds `Proxies   local N   missing N   pulling N`, counted over the browsed mag's clips (not the export list). There is no `export request pending` word: a request waits for serve's answer (up to 30 s) and the keys line says `sending to the server …` meanwhile.
 - `p` pulls the browsed mag's missing proxies (not every mag being browsed, and not automatically on connect).
