@@ -1890,26 +1890,23 @@ ZFS native encryption is allowed if the operator enables it on a dataset. Magvau
 - If a dataset is encrypted, Magvault treats it like any other ZFS dataset once it is mounted and unlocked.
 
 
-### P21. Remote terminal setup tool (added 2026-12-12)
+### P21. Pairing (SSH push of the whole client) (added 2026-12-12, updated)
 
-A simple setup tool that turns a freshly installed Ubuntu Server into a Magvault client (or remote station).
+Pairing is an SSH push from the server that installs the whole Magvault client. Nothing is downloaded or executed on the client during pairing.
 
 **How it works**
 - Operator installs Ubuntu Server on the remote machine.
 - Operator SSHs into it as a normal user.
-- Operator runs one command (or a short script) that:
-  - Installs the Magvault binary and required packages (rsync, ffmpeg, sqlite, etc.).
-  - Creates the `magvaultclient` user.
-  - Generates an SSH key pair for that user.
-  - Installs the public key into the server's forced-command gate (or prints it for the operator to add).
-  - Applies the locked security rules (no password auth, forced command, limited sudo only for local USB format if needed).
-  - Writes the pointer file so the client can find its local config.
+- From the Client terminal the operator chooses Pair.
+- The server pushes the Magvault binary, required packages, the client key, and the config over the existing SSH session.
+- The server creates the `magvaultclient` user, installs the public key into the forced-command gate, applies the security rules, and writes the pointer file.
+- No installer is run on the client. The client only receives files and configuration.
 
 **Rules**
-- The tool does not install a desktop environment.
-- The tool does not open any ports beyond SSH.
-- The tool does not create root logins.
-- After the tool finishes, the remote machine can run `magvault` as a client and talk to the server over the existing SSH gate.
+- Pairing does not install a desktop environment.
+- Pairing does not open any ports beyond SSH.
+- Pairing does not create root logins.
+- After pairing finishes, the remote machine can run `magvault` as a client and talk to the server over the existing SSH gate.
 
 
 ### P22. WireGuard deploying tool (added 2026-12-12)
@@ -1929,7 +1926,7 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 - From the Magvault server (or a management machine) the operator can:
   - Generate a client key pair.
   - Add the client to the gateway (allowed IP, optional name).
-  - Write the client config (or push it over SSH if the client is reachable).
+  - Pair the client (SSH push of the whole client, not just the config).
   - List connected clients and their last handshake.
   - Revoke a client (remove peer, regenerate keys if needed).
 
@@ -1972,10 +1969,11 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - Add a new client (generates the key pair and the WireGuard slot).
 - Revoke a client (removes the peer and the key).
 - Re-pair a client over SSH (re-runs the key install). No USB export.
-- Install (shown next to each client name).
+- Pair (shown next to each client name).
   - Allowed only on a supported Ubuntu Server version or a supported LTS desktop.
-  - On a server: the install hijacks the machine and boots straight into the Magvault UI.
-  - On a desktop: the install opens a terminal running Magvault.
+  - Pairing is an SSH push of the whole client. Nothing is downloaded or executed on the client.
+  - On a server: the paired machine boots straight into the Magvault UI.
+  - On a desktop: the paired machine opens a terminal running Magvault.
 
 **Rules**
 - The module is server-only.
