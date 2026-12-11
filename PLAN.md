@@ -1439,3 +1439,318 @@ Prepare formats the selected USB drive.
 - Sudo password required.
 - After format, Magvault writes its manifest and the drive is ready for ingest staging.
 - Mac compatibility is not a goal for field USBs. A Mac that needs the data uses a network pull or a separate export.
+
+
+## Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)
+
+**Status: PROPOSAL.** Written from a design session with the owner (Wium Dörnbrack) on 11 December 2026, while trying the server TUI at `6562fcb`. Nothing here is locked and nothing is built. Every locked rule elsewhere in this file stays in force until the owner accepts a point below and the locked text is edited. Where this proposal disagrees with locked text, each subsection starts with an **Affects:** line that names the sections and lines it would change. Those lines are not rewritten here.
+
+- Line numbers in the **Affects:** lines are for this file at `c7c1fac`, before this section was added.
+- The session notes are in `NOTES.md`, "Design session 2026-12-11".
+- Mockups (`docs/mockups/`), `docs/glossary.md`, `docs/formats.md` and `docs/tui-cli-parity.md` are not changed by this proposal. They would be updated in the same change as any accepted part (coding rulebook §8).
+- Terms as in `docs/glossary.md`: mag, zmag, temp / real project, producer, operator, data wrangler, serve, helper.
+
+**Summary of the proposal**
+- Hide the complexity from the operator: readable names for mags and clips, UUIDs only in a details line and in logs.
+- A project becomes a folder of mags in the interface. A mag can be in several projects (many-to-many).
+- A fixed **Unassigned** project at ingest, for low-volume shoots where nobody wants to choose a project at the card.
+- The Project manager sets projects up and lists their mags. The Library does the sorting (assign, move, copy, remove) and the finding (two tabs, quick and advanced search).
+- Logging gets content, animals, people, behaviour and location, more shot types, readable clip names, and quick picks in a config file (`logging.conf`).
+
+### P1. Goal and the rule for names on screen
+
+**Affects:** the mockups in `docs/mockups/` (library, logging, ingest, export-bins, zmag-manager, encoder) all list mags by folder name (`20250520_a3f9c2`); "Dashboard" key `d` (line 822, show / hide UUIDs); "Naming and paths" (line 1250: "Short forms are display-only").
+
+- Goal: the operator should never have to read a UUID.
+- A UUID may appear on screen only in the **details line of the selected item** and in logs. Never in a project name, a mag name, a clip name, a list or a popup.
+- Wherever a mag is listed (Library, Logging, Project manager, Zmag manager, Encoder, Export bins) it shows its **display name** (P2). The display name is the one it has in the project that is in context (the project being viewed, filtered on, or the export's project). With no project in context it is the name in its first project (the one it joined earliest).
+- The raw camera file name is also treated as a detail: clips show a readable name (P7) and the original file name moves to the details line.
+- Folders on disk, `magcard.txt`, `exportcard.txt` and the log files keep UUIDs and original names. This is display only.
+- Names contain no spaces. Words are joined with underscores. Project labels typed with spaces are shown with underscores.
+- `(T)` stays on **project** names only, while the project is temp. It is not part of a mag's display name, so approving a temp does not add or remove characters in every mag name.
+
+### P2. Mag display names
+
+**Affects:** "Directory layout (locked)" (mags folder, lines 56-58, unchanged); "Mag rules (locked)" lines 99 and 106; "Mag card format" (lines 547-572); "Conflict handling" (574-582); "`.cam` file schema (locked)" (314-353); "Schema notes" line 1261; "Naming and paths" line 1250; `NOTES.md` "Explicitly not taking: Renaming files into house patterns".
+
+**Format:** `YYYY_MM_DD_Project_Camera_MagNN`
+
+| Part | Rule |
+|------|------|
+| `YYYY_MM_DD` | The confirmed shoot day (the same date as the folder's `YYYYMMDD`). |
+| `Project` | The project label, spaces as underscores. For Unassigned: `Unassigned`. |
+| `Camera` | The short name from the camera profile. With no profile: the free-text camera with spaces as underscores. `Unknown` if there is none. `Mixed` for a mag whose card names several cameras (`mixed_cameras`, line 98). |
+| `MagNN` | One running number **per project**, across all cameras, in the order mags join the project. Never reused, even if a mag leaves. At least two digits (`Mag03`), growing past 99 (`Mag100`). |
+
+Examples: `2025_05_20_Lions_At_Home_FX6_Mag03`, `2025_05_20_Unassigned_FX6_Mag07`.
+
+- **Display only.** The mag folder stays `<YYYYMMDD>_<mag-uuid>` and is never renamed (line 99 stays true).
+- **Stored.** The display name is stored in the database (per mag and project, see P3) and written into `magcard.txt`, so a folder still explains itself without the database.
+- **The name depends on the project.** A mag in two projects has a name and a number in each.
+- **Who gives the number.** serve, the only writer. A mag that serve has not committed yet (an offline client) shows `..._FX6_New` instead of `MagNN`. The number appears after sync.
+- **When the name is rewritten.** When the project is renamed, a temp is approved or merged, or the mag joins a project. The mag card is rewritten each time (previous card backed up, as for any card rewrite).
+- **Camera short name.** The `.cam` schema has `name:` and `id:` only (`name: Sony A7S III`). The proposal adds an optional `short_name:` key (`FX6`, `A7SIII`). Unknown keys are already ignored (line 351), so older readers are not hurt. A profile without `short_name:` falls back to its `id:` with the dashes and case as written (`sony-a7siii`). That is ugly, so every shipped profile should get a `short_name:`.
+- **Free-text camera.** Line 1261 says "Camera is always a profile id (or empty). No free-text camera model in the database", but line 130 says "or free text if no profile". The free-text fallback in the name needs somewhere to keep the text (see open question 7).
+
+### P3. Projects are folders of mags (many-to-many)
+
+**Affects:** line 93 ("No project folders on disk", unchanged: still true); "SQLite schema" `### projects` (116-123) and `### mags` line 127 (`project_id`, required); "Mag rules" line 106 (project link on the mag card); "Mag card format" lines 555-556 (`project_uuid`, `project_name`); "Conflict handling" (574-582, "project assignment"); "Soft lock" (216-242, `production_name`, line 225); `### exports` line 180 and `exportcard.txt` lines 986-987 (`project_uuid`, `project_name`); "Assignment pull-back" (1300-1312, line 1304); "Offline temp project" (1322-1336); "Temp project names" (1314-1320); "Project open / closed rule" (284-290); Zmag manager line 1056 and Encoder line 913 (filter by project); `docs/glossary.md` "Project" ("A named collection of mags").
+
+A project is a database grouping, not a folder on disk. It behaves like a folder of mags in the interface. A mag may be in **several** projects. Its data exists once.
+
+- **Copy assignment** puts a mag in one more project. No media is copied.
+- **Shared by the mag, not the project:** logging, proxies, the 320p encode, soft lock, zmag placements and magcard. Logging a clip once logs it in every project.
+- **A mag always has at least one project.** Removing its last one puts it in Unassigned (P4).
+- **Closed projects never take mags** (assign, move or copy). A mag already in a closed project stays there.
+- **Removing a mag from a real project asks first.** The prompt says how many of its clips are on export lists of that project. Proxies and exports already point at it.
+- **Merge** of a temp project into a real one (existing) now means: link every mag of the temp to the real project (each gets the next free number there, in ingest order) and unlink it from the temp, then close the temp. A temp project with no mags left after a Library move also closes on its own.
+
+**Schema change** (needs a database version bump and a migration, coding rulebook §15):
+- `mags.project_id` is **removed**. Migration: one link row per existing mag, numbered per project in `ingested_at` order.
+- New table `mag_projects`:
+  - `mag_id`, `project_id` (primary key together)
+  - `mag_number` (the `NN` in `MagNN`; unique per project)
+  - `display_name` (stored, see P2)
+  - `added_at`, `added_by` (who or which key; for the log)
+- `projects.next_mag_number` (integer, starts at 1). The counter is what makes numbers never reused: deleting a link row does not lower it.
+- `projects.kind` (temp / real, Phase 2 schema, line 1359) gains a third value for the fixed Unassigned project (P4).
+
+**Knock-on effects to settle when this is accepted:**
+- **Mag card** (`magvault-magcard/1`, `docs/formats.md`): the single `project_uuid:` and `project_name:` header lines become a `# projects` list, one line per project: `project_uuid | project_name | mag_number | display_name`. That is a format version bump (`/2`). Readers keep accepting `/1` (one project, no number).
+- **Conflict handling and reconcile:** "project assignment" is compared as a list. The database still wins and the old card is backed up first.
+- **Assignment pull-back:** the server sends mag UUID → list of (project, number). The client compares the list on the field set's cards with its cached mapping and rewrites only the cards that differ (old card backed up first, project keys only), exactly as today. Drives may still show the old list until the set is seen.
+- **Soft lock:** it records one `production_name`. With two projects, the lock needs to say which production used the mag. Proposal: record the project it was locked from.
+- **Exports:** `exports.project_id` and the export card's `project_*` lines name one project. The export is made while browsing one project, and that project's display name is used. Exports made from By mag (no project) take the mag's first project.
+- **320p jobs:** a mag is encoded once, when it first joins a real project (and, if open question 1 is yes, also in Unassigned). Leaving or joining a second project queues nothing new.
+- **Zmag:** a mag is one placement per zmag, whatever the number of projects. The Zmag manager's project filter (`f`) shows a mag under each of its projects.
+
+**Not changed:** mags are never merged (line 108). The folder name, the shoot day, the SHA-256 and the ASC MHL inventory.
+
+### P4. Unassigned at ingest
+
+**Affects:** "Ingest flow" step 4, line 597 ("Assigns to an existing open real project, or creates a temp project... Never creates a real project"); step 8, line 605 and "Proxies" line 931 ("Temp mags are not encoded"); "Phase 2 decisions" line 1367; "Offline temp project" (1322-1336); `docs/mockups/ingest.md` project pane (line 918, "Open projects only"); `docs/glossary.md` "Temp project" and "320p proxy".
+
+Some shoots are small. The operator wants to dump and copy to the server without thinking about projects. The data wrangler sorts it out afterwards.
+
+- A fixed project **Unassigned** always exists. It cannot be renamed, closed or deleted. It is offered **first** in the ingest project list, above the open real projects.
+- It has a well-known fixed id, the same on every machine, so an offline client can pick it with no server. (`projects.kind` gets a third value for it, see P3.)
+- **Camera, format, gamma, gamut, shoot day and FPS stay required at ingest**, Unassigned or not. Unassigned only skips the choice of project.
+- Mags in Unassigned are sorted later in the Library (P6): `a` moves them out, `+` copies them to another project.
+- Assigning a mag out of Unassigned (`a`, a move) takes it out of Unassigned. A copy assignment (`+`) leaves it in Unassigned as well. Removing a mag's last project puts it back in Unassigned.
+- Unassigned never shows a requirements warning (it has no requirements).
+- **Temp projects stay as they are** (ingest `n`, `(T)`, producer approves or merges). Unassigned is one built-in bucket beside them, not a replacement.
+- **320p proxies:** the open question is whether Unassigned mags get their 320p proxy straight away so the wrangler can preview while sorting. Suggested: yes, because a proxy is made once per mag and is needed whichever project it ends up in. If yes, lines 605, 931 and 1367 and the note in the encoder profile (line 382, "Queued only after assignment to a real project") change to "queued when the mag first joins a real project **or Unassigned**".
+
+### P5. Project manager (server only): setting up projects
+
+**Affects:** "Project manager — Phase 2" (1338-1362); `docs/phase2.md` Slice 2 key table (Project manager keys `n e a m c r d`); "Producer key" and `magvault-producer` (lines 514-531, line 524); `docs/mockups/` (no Project manager mockup exists yet).
+
+The Project manager stays the place where a **project is set up**. It no longer has to be the place where mags are sorted.
+
+- **Does:** create a real project, edit it, close or reopen it, approve or merge temps, set requirements. Unchanged.
+- **Right pane: the mags in the selected project.** Read only. One row per mag: display name, camera, FPS, shoot day, logged count (`4/11`). No assigning here (that is the Library, P6).
+- **`z` sends the project to a zmag.** A popup lists **only mounted** zmags, each with free space and how many of this project's mags are already there, e.g. `zmag-03  1.8 TB free  3 of 12 here`. Enter queues the copy of the missing mags. If no zmag is mounted, the popup says so and points to the Zmag manager.
+- A shared mag is copied once per zmag. A cold mag (not online) can't be copied from the server and is skipped, and the answer says how many.
+- Free space is checked for the whole set before anything is queued. The answer reads like `12 mags queued to zmag-03, 3 already there`.
+- `z` is free in the Project manager today (existing keys are `n e a m c r d`, `Esc`, `F1`).
+- **Who can press `z`:** `zmag-copy` is admin only (`docs/formats.md`), and the producer's `magvault ui` login has no write rights except through the producer spool. See open question 9.
+
+```text
+ MAGVAULT  ·  Project manager                                          server · admin
+┌─ 1 Projects ─────────────────┐╔═ 2 Mags in Lions_At_Home ════════════════════════════════════════════════╗
+│   Unassigned         fixed   │║ mag                                     camera   fps  shot day    logged ║
+│ ▶ Lions_At_Home      open    │║ 2025_05_18_Lions_At_Home_A7SIII_Mag01   A7SIII   25   2025-05-18  11/11  ║
+│   Bamba_Cutaways     open    │║ 2025_05_19_Lions_At_Home_FX6_Mag02      FX6      25   2025-05-19  22/22  ║
+│   Night_Drive (T)    temp    │║ 2025_05_20_Lions_At_Home_FX6_Mag03      FX6      25   2025-05-20   4/11  ║
+│   Karoo_Doc_2024     closed  │║                                                                          ║
+│                              │║ id 20250520_a3f9c2…  (details line, selected mag only)                   ║
+│                              │║                                                                          ║
+└──────────────────────────────┘╚══════════════════════════════════════════════════════════════════════════╝
+ n new · e edit · a approve · m merge · c close · z send to zmag · r refresh · d details · F1 · Esc
+
+ ┌─ Send Lions_At_Home to a zmag ───────────────────────────┐
+ │ ▶ zmag-03   1.8 TB free   3 of 12 here                   │
+ │   zmag-04   0.4 TB free   0 of 12 here   not enough room │
+ │ Enter queue the missing mags · Esc cancel                │
+ └──────────────────────────────────────────────────────────┘
+```
+
+### P6. Library: sorting and finding
+
+**Affects:** "Library module" (941-959, "Project → Mag → Clips → Player + Export list"); "Shared key convention" (798-855, line 814 "Module-specific actions use single letters"); "Export bins (locked)" (961-1001); "Phase 3 – Logging & Library" (1383-1387); `docs/mockups/library.md` keys table (`a` add to list, `e` export, `p` pull proxies) and layout (four panes); "Zmag manager" copy (whole mag only, line 1057); `docs/tui-cli-parity.md` (every TUI action needs a CLI command, coding rulebook §20).
+
+The Library is where footage is **sorted and found**. Exports are unchanged.
+
+**Two tabs**
+
+| Tab | Shows |
+|-----|-------|
+| **By project** | Projects as folders: Unassigned first, then open, then closed. Open one to see its mags by display name. A mag in two projects shows under both. Below the mag list the existing Clips, Player and export list panes work as today. |
+| **By mag** (all mags) | Every mag once, newest shoot day first. Columns: shoot day, camera, FPS, project(s), logged count, status (warm / cold / hot & cold). A mag in several projects shows its first project's name plus `+1`. The details line of the selected mag lists all of them (and the UUID). |
+
+Both tabs open the same mag and clip view, so logging, playback and exports behave the same whichever way you got there.
+
+**Selection**
+- `Shift+↑` / `Shift+↓` extends a range of mags. `Space` toggles one mag. The footer shows `4 mags selected`.
+
+**Keys (proposed)**
+
+| Key | Action |
+|-----|--------|
+| `a` | **Assign / move.** Opens a popup of open projects (Unassigned first, closed ones not listed) with a search box that filters as you type. It moves the selected mags out of Unassigned, or reassigns them out of the project being viewed. In By mag, a mag in several projects asks which project to move out of. Enter confirms with one line: `Move 4 mags from Unassigned to Lions_At_Home?` |
+| `+` | **Copy assignment.** Same popup. The mags stay where they are and are also added to the chosen project. |
+| `-` | **Remove from this project.** Asks first. A mag whose last project is removed goes back to Unassigned. |
+| `z` | **Push to zmag.** The selected mags, or the whole project if none are selected, through the same mounted-zmags popup as the Project manager. |
+| `/` | Quick search (By mag). |
+| `?` or `Ctrl+F` | Advanced search (By mag). |
+| `Esc` | Clears a search. Otherwise returns to the dashboard as everywhere. |
+| (tab key) | Switch tab. Placeholder: `t`. Not chosen. |
+
+- The popup does not list temp projects as targets. Temps are approved or merged in the Project manager. A mag in a temp project can still be moved out to a real project here, which queues its 320p job as any first join of a real project does.
+- **Server and admin only:** assign, move, copy and remove. Clients and operators browse but cannot regroup. On the server this means the admin login (`magvault`), which is how the data wrangler works. The `magvault-producer` login has only the Project manager (line 524).
+- **Everything is a request** that serve applies and logs (one write path, coding rulebook §13). Each needs a CLI equivalent (§20), e.g. an `assign` / `link` / `unlink` command. Names not chosen.
+- **Push to zmag:** it queues one existing copy per missing mag after one free-space check for the set. A shared mag is copied once per zmag. Mags added to the project later are **not** pushed on their own. The project shows `2 mags not on zmag-03` so it is easy to top up. Same cold-mag rule as P5.
+- Several actions in one go (`a`, `+`, `-` on 4 marked mags) are one request that serve applies all or nothing.
+
+**Search (By mag tab)**
+- **Quick search, `/`:** type and the list filters as you type. It matches display name, project, camera, shoot day and notes. `fx6 2025_05` narrows to FX6 mags from May 2025. Words are ANDed. `Esc` clears.
+- **Advanced search, `?` or `Ctrl+F`:** a form over **logged data**. Fields: words in description, tags, animals, people, behaviour, location, camera, project, date range, minimum stars, slow-mo only. Words can be joined with `OR` / `AND`. Example: `lions OR leopards`, camera `FX6`, 4 stars or more.
+- **Results are per clip.** Each row shows the mag display name, timecode, rating and tags. `Enter` plays the clip (320p proxy). Results can be added to an export list, or you can jump to their mag.
+- **It only finds what was logged.** A clip nobody tagged `leopard` will not show up for `leopards`.
+- **Later idea (not in this proposal):** run the 320p proxies through an animal detector, like the SpeciesNet setup on eagle, to tag clips automatically.
+
+```text
+ MAGVAULT  ·  Library  ·  By mag                                                  server · admin
+ Tab:  [ By project ]  [ By mag ]                              search: fx6 2025_05▏
+╔═ Mags (all) ═══════════════════════════════════════════════════════════════════╗
+║    shoot day   camera   fps  project(s)            logged   status             ║
+║ ▶  2025-05-20  FX6      25   Lions_At_Home         4/11     warm               ║
+║ ■  2025-05-19  FX6      25   Lions_At_Home +1      22/22    warm               ║
+║ ■  2025-05-19  A7SIII   25   Unassigned            0/14     warm               ║
+║    2025-05-18  A7SIII   25   Lions_At_Home         11/11    cold               ║
+║                                                                                ║
+║ 2025_05_20_Lions_At_Home_FX6_Mag03 · id 20250520_a3f9c2…                       ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+ 2 mags selected (■) · a assign · + copy to · - remove · z push to zmag · / search · ? advanced · Esc
+```
+
+### P7. Logging screen: names, new fields, `logging.conf`
+
+**Affects:** "Logging module" (742-776), "Logging fields (locked)" (751-762, line 760 shot type), "Logging screen behaviour" (766-776, lines 768 "Layout", 776 "logged/unlogged markers"), "Logging on the mag card" (734-740, line 740 field list), "SQLite schema" `### clips` (139-155) and `### clip_tags` (157-160), "Export bins (locked)" lines 976-978 ("Folder names and clip names are immutable and match the originals") and "exportcard.txt" (982-1001), "Directory layout (locked)" `config/` (46-52), "Camera profiles" (302-312, reload on startup or manual reload, line 306), `docs/mockups/logging.md`, `docs/formats.md` (`log-clip` request, `# logging` columns).
+
+**Mag list.** The left pane uses mag display names: `2025_05_20_Lions_At_Home_FX6_Mag03  4/11`. The UUID is in the details line only.
+
+**Clip names**
+- Each clip gets a **fixed number in its mag at ingest**, in the order of the manifest (file order). New column `clips.clip_number`. It never changes and is never reused. Existing mags get numbers from the manifest order at migration.
+- **Not logged yet:** the clip shows `Clip_014`. The raw camera file name moves to the details line.
+- **Logged:** once **Content** is set, plus an **Animal** where the content is Animal, or a **Person** where it is Presenter, Interview or Voice_over, the clip gets a readable display name:
+
+  `<Content>_<Subject>_<ShotType>_<NNN>`
+
+  | Part | Source |
+  |------|--------|
+  | `Content` | The **first** content picked (order is kept). |
+  | `Subject` | Animal: the first animal. Presenter, Interview, Voice_over: the first person. Landscape: the location. BTS: none. |
+  | `ShotType` | The shot type, if set. |
+  | `NNN` | The clip number, three digits (`014`), wider past 999. |
+
+  Examples: `Animal_Lion_Wide_014`, `Interview_John_Smith_Medium_003`, `Landscape_Mana_Pools_Drone_021`.
+- **Missing parts are dropped.** No shot type: `Animal_Lion_014`. A Landscape with no location: `Landscape_Drone_021`. Content, the Animal or Person that the content needs, and the number are never dropped. If the content needs a subject and there is none, the clip is not named yet and still shows `Clip_NNN`.
+- Spaces become underscores. Anything other than letters, digits, `_` and `-` becomes `_`, and runs of `_` collapse.
+- **The name is derived**, not a stored field: it follows the logged fields and the clip number, so editing the first animal changes the name. It is also written into the clip's line in the mag card's `# logging` section (a new `display_name` column) so a folder explains itself. The database wins on conflict.
+- **Where each name is used.** The short name goes in the clip list. Search results and export lists put the mag display name in front: `2025_05_20_Lions_At_Home_FX6_Mag03_Animal_Lion_Wide_014`.
+- **Camera originals are never renamed.** This is display only.
+- **Exports keep original names.** Line 978 says folder and clip names in a bin match the originals, and this proposal keeps that: the copied files keep their original names. The readable name goes into `exportcard.txt` (a new last column on each clip line). Whether people also want renamed copies is open question 3.
+- **"Logged"** in the existing logged / unlogged markers (line 776) is not defined in the locked text. This proposal does not change it. Whether the marker should follow "has a readable name" is open question 8.
+
+**New fields** (alongside the locked ones: description, tags, rating, slow motion, technical note, shot type, camera operator, director / producer)
+
+| Field | Type | Behaviour |
+|-------|------|-----------|
+| **Content** | Multi-select quick picks | Animal, Landscape, Presenter, Interview, Voice_over, BTS. More than one allowed (a presenter next to a lion). The first one picked drives the name. |
+| **Animals** | Type then pick, chips | Quick picks: Lion, Leopard, African_Wild_Dog, Cheetah, Elephant, Hyena. A new typed value is remembered. Species are spelled as in the SpeciesNet wildlife database (the owner's setup on eagle) so searches line up later. |
+| **People** | Type then pick, chips | Typed person names. Previously used names pop up, with the same chip behaviour as tags, so `Jon` and `John` do not both end up in there. |
+| **Behaviour** (optional, animals) | Quick picks | Hunting, Feeding, Resting, Playing, Mating, Moving. |
+| **Location** (optional) | Type then pick | Typed and remembered, e.g. `Mana_Pools`. |
+| **Shot type** (existing) | Quick picks | Gains Extreme_close, Drone, Timelapse, Macro, Tracking, POV, on top of Wide, Medium, Close, Aerial. |
+
+**Quick picks in `config/logging.conf`**
+- Plain text, in the config folder, listed next to `encoding.conf`. Edited by hand.
+- A `format: magvault-logging/1` first line like the other config files (`docs/formats.md`). `#` starts a comment. Values are separated by commas.
+
+```text
+format: magvault-logging/1
+content:   Animal, Landscape, Presenter, Interview, Voice_over, BTS
+animals:   Lion, Leopard, African_Wild_Dog, Cheetah, Elephant, Hyena
+behaviour: Hunting, Feeding, Resting, Playing, Mating, Moving
+shot_type: Wide, Medium, Close, Extreme_close, Aerial, Drone, Timelapse, Macro, Tracking, POV
+```
+
+- These are the **one-key picks**, in file order. Which keys they use is open question 10.
+- **The server owns the file.** Clients get a copy when they sync, so every logger sees the same list. serve reloads it **when it changes, with no restart**. (Camera profiles reload on startup or by hand, line 306. This is a difference.)
+- **Learned values:** anything typed into Animals, People or Location is saved and offered as a suggestion next time, most used first. A typed value **never** becomes a quick pick by itself.
+- **Settings screen:** shows "most used values not in the quick picks" so the admin can decide what to add to the file.
+- Removing a value from `logging.conf` does not touch clips that already use it. The value stays on those clips and still shows. It is just no longer offered as a quick pick.
+
+**Schema additions** (same migration as P3)
+- `clips.clip_number` (integer, required; unique within the mag) and `clips.location` (text, nullable).
+- `clip_content` (`clip_id`, `content`, `position`), `clip_animals` (`clip_id`, `animal`, `position`), `clip_people` (`clip_id`, `person`, `position`), `clip_behaviour` (`clip_id`, `behaviour`). `position` keeps the "first one" order. Same shape as `clip_tags`.
+- `clips.shot_type` accepts the new values.
+- `logging_values` (`kind` = animal / person / location, `value`, `use_count`, `last_used_at`; primary key `kind`, `value`, compared ignoring case). It is the learned-values table. It is updated on save.
+- **Mag card:** the new fields are written into the `# logging` section as today's log data is (new columns: `clip_number`, `content`, `animals`, `people`, `behaviour`, `location`, `display_name`). With P3 that makes `magvault-magcard/2`. A lost database can rebuild all of it from the cards, except `use_count` (it is recounted from the clips).
+- **Requests:** `log-clip` carries the new fields (every field, empty ones too, as today). Older serve versions refuse unknown values and actions (the request version line stays `magvault-request/1`, `docs/formats.md`).
+
+```text
+ MAGVAULT  ·  Logging  ·  Lions_At_Home                                          server · synced · saved ✓
+┌─ 1 Mags ─────────────────────────────────────────────┐╔═ 2 Clips ══════════════════════════╗
+│ mag                                      logged      │║ ▶ Animal_Lion_Wide_014             ║
+│ ▶ 2025_05_20_Lions_At_Home_FX6_Mag03        4/11     │║   Interview_John_Smith_Medium_003  ║
+│   2025_05_19_Lions_At_Home_FX6_Mag02       22/22     │║   Clip_015                         ║
+│   2025_05_18_Lions_At_Home_A7SIII_Mag01    11/11     │║   Clip_016                         ║
+│                                                      │╚════════════════════════════════════╝
+└──────────────────────────────────────────────────────┘
+ details  A001_C014.mov · id 20250520_a3f9c2…
+ Content [Animal ×] [Presenter ×]   Animals [Lion ×]   People [Jon_Smith ×]
+ Behaviour [Hunting ×]   Location Mana_Pools   Shot type Wide
+ Animals quick picks: 1 Lion  2 Leopard  3 African_Wild_Dog  4 Cheetah  5 Elephant  6 Hyena
+```
+
+### P8. TUI issues observed at `6562fcb` (not part of the design)
+
+Seen on 11 December 2026 while the owner tried the server TUI. Listed as observed.
+
+- **Dashboard arrows.** The `▶` on the Dashboard menu suggests arrow navigation, but `↑` / `↓` do nothing. Only the letter keys open modules (`m`, `g`, `l`, `e`, `z`, …). "Dashboard (landing screen)" (line 796) says "Keyboard first (arrows + Enter or single-letter shortcuts)", and the shared key convention (line 800) says `↑` / `↓` move within a list or menu, so this is a gap against the locked text, not a change to it.
+- **Logging clip pane.** It shows `clip <uuid>` instead of a readable name (the camera file name today, the readable clip name under P7).
+
+### P9. Key clashes and notes for the reviewer
+
+Checked against `docs/mockups/library.md`, `docs/mockups/logging.md`, "Shared key convention" (798-855) and `docs/phase2.md` (Project manager keys).
+
+- **Real clash: Library `a`.** The Library already uses `a` for **add to the export list**, and `e` export, `p` pull proxies (client), `r` refresh (`docs/mockups/library.md`, "Keys" and "Implementation notes"). The proposal also wants `a` for **assign / move**. Two ways out, neither chosen: (i) `a` depends on the focused pane (assign in Projects and Mags, add to list in Clips). (ii) give assign another letter (for example `m` for move) and keep `a`. The owner asked for `a` for assign.
+- **`+` and `-`:** the shared table has no `+` or `-`. Encoder uses them for job priority, but that is another module. In the Library, `+` is already a **glyph** in the Clips pane (a clip already on the export list), so a `+` key and a `+` marker mean different things on one screen. Easy to change, they were picked as "add" and "remove".
+- **`?`:** not used today. `F1` is the help key, and many terminal users expect `?` to be help. `Ctrl+F` is free (in some terminals it opens the terminal's own find).
+- **`/`:** free in the Library.
+- **`Space`:** free in the Library. Zmag manager and Encoder use it to mark, so marking is consistent. In Logging it is play / pause with the player focused, a different module.
+- **`Shift+↑` / `Shift+↓`:** not used anywhere today.
+- **`z`:** free in the Library and the Project manager. On the Dashboard it opens the Zmag manager, which is a different screen.
+- **Project manager:** existing keys are `n e a m c r d`. `a` there means approve a temp, `m` merge a temp. `z` is new and free.
+- **Logging:** existing keys `1`-`5` (rating), `m` slow motion, `t` tags, `c` complete, `v` revert, `]` `[` unlogged, `Ctrl+Z`, `Space`. Quick-pick keys must not collide with these (open question 10).
+- **The shared convention says** "Module-specific actions use single letters" (line 814). `+`, `-`, `/`, `?`, `Space` and `Shift+arrows` are not letters, so that sentence would need a small change if they are accepted.
+- **Rules from the rulebooks that this proposal obeys or relies on:** one write path through serve (§13), a CLI command for every TUI action (§20), a schema change needs a version bump, a migration and a docs update (§15), and every file format has a version line (§17). Closed phases are stable contracts for the database schema (§8), so P3 and P7 are a deliberate schema change, not a refactor.
+
+### P10. Open questions
+
+1. **Unassigned proxies.** Should Unassigned mags get their 320p proxy straight away so the wrangler can preview while sorting? Suggested: yes (a proxy is made once per mag). If not, the wrangler sorts blind, and lines 605, 931 and 1367 stay as they are.
+2. **Are temp projects still needed beside Unassigned?** Temp projects (ingest `n`, `(T)`, producer approval) and Unassigned both mean "not sorted yet". Keep both for now. If Unassigned replaces them, "Offline temp project" and "Temp project names" mostly go away. If both stay, do temp mags still go unencoded while Unassigned mags are encoded (question 1)? That looks inconsistent.
+3. **How exports name files.** This proposal keeps original names in bins (line 978) and puts the readable name only in `exportcard.txt`. Should the bin also get renamed copies or a sidecar with readable names for editors? A second project's name matters for a mag in two projects.
+4. **Keys `+`, `-` and `?`**, and the **Library `a` clash** (P9): which keys, and is the key pane-dependent. Also the key that switches the Library tab.
+5. **MagNN when a mag is copied into a second project.** Proposed: it gets that project's **next** number (the counter in `projects.next_mag_number`), so a mag has a different number in each project. Is a different number per project acceptable, or should the number be the same everywhere (then it is global and no longer "per project")?
+6. **Are Behaviour and Location worth keeping?** They are optional and only add typing for the logger. They are useful for search (`hunting`, `Mana_Pools`). Keep, or leave them out of the first version?
+7. **Free-text camera.** Line 1261 says there is no free-text camera in the database. The display name wants the typed camera when there is no profile. Either the mag stores a `camera_label` (changes line 1261), or the name uses `Unknown` for every mag without a profile. Which?
+8. **What counts as "logged".** Should the logged / unlogged marker and `logged` count (`4/11`) mean "has a readable name" (Content plus Animal or Person) or "any field filled" (as the code does today)?
+9. **Who may press `z` in the Project manager.** `zmag-copy` is admin only, and the producer's login has no write path to it. Options: `z` shows only for the admin login; or a producer request for "send project to zmag" that serve checks. The data wrangler's job is admin anyway.
+10. **Keys for the one-key quick picks in Logging.** Letters conflict with typing in Animals. The sketch shows digits `1`-`6` that only work while a picker field has focus and its text box is empty. Digits `1`-`5` already set the rating when no field has focus. Acceptable?
+11. **Camera short name.** Add an optional `short_name:` to `.cam` (P2). Shipped profiles need one. Is `id:` as the fallback acceptable?
+12. **Clients.** Does the client Library get the By mag tab and search? They need new gate answers, and the logged data is not cached on a client today. Proposed: server first, clients later.
+13. **Species spelling.** Which list is the source (the SpeciesNet wildlife database on eagle), and are underscores used in the stored value (`African_Wild_Dog`)?
+14. **Learned values for People and Location** have no quick picks in `logging.conf`. Should the file get optional `people:` and `locations:` lines, and should the Settings "most used values not in the quick picks" list cover them?

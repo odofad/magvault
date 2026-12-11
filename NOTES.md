@@ -34,9 +34,9 @@ lwa_fm and general egui patterns
 - Free-text project names.
 - Treating the card as authoritative over the database.
 
-## Design session 2026-12-11: projects, mag names, Library (not yet in PLAN.md)
+## Design session 2026-12-11: projects, mag and clip names, Library, Logging (written up in PLAN.md as a proposal)
 
-Agreed with Wium on 11 December 2026 while trying the server TUI. Notes only: PLAN.md, the mockups and the code are unchanged until these are written up there and reviewed.
+Agreed with Wium on 11 December 2026 while trying the server TUI. These notes are written up in PLAN.md as "Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)". The mockups and the code are unchanged until the proposal is reviewed and accepted.
 
 **Goal:** hide the complexity from the operator. UUIDs may show somewhere on screen (a details line, logs) but never in project or mag names in the interface.
 
@@ -84,10 +84,32 @@ Agreed with Wium on 11 December 2026 while trying the server TUI. Notes only: PL
 - `?` or Ctrl+F advanced search: a form over logged data: words in descriptions, tags, camera, project, date range, minimum star rating, slow-mo only; words joined with OR / AND (e.g. `lions OR leopards`, camera FX6, 4 stars or more). Results are per clip with the mag's display name, timecode, rating and tags; Enter plays, results can go straight to an export list or jump to their mag.
 - Advanced search only finds what was logged. Later idea, not part of this change: run the 320p proxies through an animal detector (like the SpeciesNet setup on eagle) to tag clips automatically.
 
+### Logging screen (added after the first notes)
+- Mag list uses the mag display names, e.g. `2025_05_20_Lions_At_Home_FX6_Mag03  4/11`.
+- **Clip names:** each clip gets a fixed number in its mag at ingest (file order). Unlogged clips show `Clip_014`; the raw camera file name moves to the details line. Once logged (Content set, plus an Animal or a Person where the content needs one), the clip is shown as `<Content>_<Subject>_<ShotType>_<NNN>`: `Animal_Lion_Wide_014`, `Interview_John_Smith_Medium_003`, `Landscape_Mana_Pools_Drone_021`. Subject: first animal for Animal, first person for Presenter / Interview / Voice_over, the location for Landscape. Missing optional parts are dropped.
+- The short name goes in the clip list. Exports and search results put the mag display name in front: `2025_05_20_Lions_At_Home_FX6_Mag03_Animal_Lion_Wide_014`.
+- Camera originals are never renamed. Exports keep original names (PLAN.md "Export bins"); the readable name goes into `exportcard.txt`. Open question.
+- **New fields** beside the locked ones:
+  - Content (multi-select quick picks): Animal, Landscape, Presenter, Interview, Voice_over, BTS. The first picked drives the name.
+  - Animals (type then pick): quick picks Lion, Leopard, African_Wild_Dog, Cheetah, Elephant, Hyena. New typed values are remembered. Spelling follows the SpeciesNet wildlife database.
+  - People: typed names; previously used names pop up (same chips as tags, so Jon / John do not both appear).
+  - Behaviour (optional, animals): Hunting, Feeding, Resting, Playing, Mating, Moving.
+  - Location (optional): typed and remembered, e.g. `Mana_Pools`.
+  - Shot type gains Extreme_close, Drone, Timelapse, Macro, Tracking, POV.
+- **Quick picks live in `logging.conf`** in the config folder (next to `encoding.conf`), plain text:
+  ```
+  content:   Animal, Landscape, Presenter, Interview, Voice_over, BTS
+  animals:   Lion, Leopard, African_Wild_Dog, Cheetah, Elephant, Hyena
+  behaviour: Hunting, Feeding, Resting, Playing, Mating, Moving
+  shot_type: Wide, Medium, Close, Extreme_close, Aerial, Drone, Timelapse, Macro, Tracking, POV
+  ```
+  These are the one-key picks, in file order. The server owns the file, clients get a copy on sync, and serve reloads it on change with no restart.
+- **Learned values:** anything typed into Animals, People or Location is saved and offered as a suggestion, most used first. Typed values never become quick picks automatically. The Settings screen shows "most used values not in the quick picks" so the admin can add them to the file.
+
 ### TUI issues noticed in the same session (6562fcb)
 - Dashboard: the ▶ suggests arrow navigation but ↑/↓ do nothing; only the letter keys open modules.
-- Logging clip pane shows `clip <uuid>` instead of the camera's file name.
+- Logging clip pane shows `clip <uuid>` instead of a readable name (the camera's file name today).
 
 ### Next
-- Logging screen review (next in the session).
-- Then write all of this into PLAN.md and the Project manager, Library, Ingest and Logging mockups for review before any code.
+- All of the above is now written up in PLAN.md as a proposal ("Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)"), with its open questions at the end. It is for review; nothing is locked or built.
+- After review: edit the locked text in PLAN.md, then update the Project manager, Library, Ingest and Logging mockups, `docs/glossary.md`, `docs/formats.md` and `docs/tui-cli-parity.md`, before any code.
