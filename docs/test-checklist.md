@@ -124,20 +124,26 @@ everything on them is erased.
 - [ ] `x` on a zmag not plugged in, its name typed: the tab says forgotten; mags whose only other copy
       was there show one copy fewer, and `e` refuses them
 - [ ] an export in the Library that includes that cleared mag: the request shows `dock_needed` naming a zmag;
-      import that zmag: the mag is copied back, checked, online; the request complete; its magcard rewritten
+      import that zmag: the mag is copied back, checked, online; the request complete; its magcard rewritten;
+      its folders are `2770` and files `0660`, group as the mags folder's (`magvault-spool`)
+- [ ] Library: leave it with an export open, come back, `a`: the name popup lists the project's exports;
+      typing one's name adds the clip to it (one request, no refusal); another project's export name is
+      refused in the popup; a hot & cold mag shows `hot & cold`
 - [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`
       shows `/dev/disk/by-id/dm-uuid-mpath-…`; pool health shows the paths beside `dm-N`; `m` reads its SMART
       (through the first path)
 - [ ] clean up: `sudo zpool destroy zmag-01` by hand (eject and destroy are not in this pass); `sudo wipefs -a`
       each drive's by-id `-part1`, `-part9` and whole-disk path; a multipath drive has no partitions (ZFS labels
-      the map itself), so wipe its `dm-uuid-mpath-…` path, never its sdX paths; restart serve
+      the map itself), so wipe its `dm-uuid-mpath-…` path, never its sdX paths; restart serve; a zmag
+      destroyed by hand still counts its copies until it is forgotten (`x` on its tab, its name typed)
 
 ## Later phases (not required for Phase 0)
 
 - [x] Prepare formats a USB as ext4 (Phase 1, closed)
 - [ ] Client can pull 320p proxies (built, not yet on hardware)
 - [x] Zmag create / copy / auto-backup (`docs/tests/zmag-retest-29634aa-20261210.md`)
-- [ ] Zmag eject / import, evict and recycle bin, cold pull (built, not yet on hardware)
+- [x] Zmag eject / import, evict and recycle bin, cold pull (`docs/tests/zmag-phase4-893e89c-20261211.md`;
+      the group access after a pull and the Library reopen are retested on the next build)
 - [x] Logging writes back to magcard (short check at `c65eaad`)
 - [ ] Export card and cold-pull request (built, not yet on hardware)
 - [x] Key module generate + USB export (Key module hardware check above)
