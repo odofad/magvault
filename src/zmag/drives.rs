@@ -47,7 +47,7 @@ pub enum Loops {
 }
 
 /// The `lsblk -P -b` columns the drive list reads (the WWN groups a disk's paths).
-pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,PKNAME,MODEL,SERIAL,WWN";
+pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,PTTYPE,MOUNTPOINT,PKNAME,MODEL,SERIAL,WWN";
 
 type Row = std::collections::BTreeMap<String, String>;
 
@@ -83,7 +83,9 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
             "loop" => loops == Loops::Listed,
             _ => false,
         };
-        let unused = get(r, "FSTYPE").is_empty() && get(r, "MOUNTPOINT").is_empty() && size > 0;
+        // A partition table, even with no partition in it, is a signature the helper refuses.
+        let unused =
+            get(r, "FSTYPE").is_empty() && get(r, "PTTYPE").is_empty() && get(r, "MOUNTPOINT").is_empty() && size > 0;
         if !fits || !unused || !valid_disk_name(&name) || parents.contains(&name) {
             continue;
         }
@@ -124,8 +126,8 @@ pub struct LeftOut {
     pub why: String,
 }
 
-/// Disks and multipath maps whose only children are empty partitions (an old partition
-/// table, a stale partition map): nothing on them, but not raw either. Disks holding a
+/// Disks and multipath maps with a partition table and nothing else: no partitions, or
+/// only empty ones (a stale partition map). Nothing on them, but not raw either. Disks holding a
 /// filesystem, a pool member, LVM or a multipath map are in use and not named here.
 pub fn left_out(text: &str) -> Vec<LeftOut> {
     let rows: Vec<Row> = text.lines().map(crate::fieldset::disks::lsblk_pairs).collect();
@@ -143,7 +145,8 @@ pub fn left_out(text: &str) -> Vec<LeftOut> {
         }
         let kids: Vec<&Row> = rows.iter().filter(|c| get(c, "PKNAME") == name).collect();
         let grandkids = |c: &Row| rows.iter().any(|g| get(g, "PKNAME") == kname(c));
-        if kids.is_empty() || !kids.iter().all(|c| get(c, "TYPE") == "part" && empty(c) && !grandkids(c)) {
+        let table = !get(r, "PTTYPE").is_empty();
+        if (kids.is_empty() && !table) || !kids.iter().all(|c| get(c, "TYPE") == "part" && empty(c) && !grandkids(c)) {
             continue;
         }
         let shown = get(r, "NAME");
@@ -262,5 +265,9 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
         assert!(left_out(LSBLK).is_empty());
         let blank = "NAME=\"sdq\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\"\nNAME=\"sdq1\" SIZE=\"4000000000000\" TYPE=\"part\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"sdq\"\n";
         assert_eq!(left_out(blank).iter().map(|o| o.drive.as_str()).collect::<Vec<_>>(), ["sdq"]);
+        // A partition table with no partition in it: not raw, named.
+        let gpt = "NAME=\"sdr\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" PTTYPE=\"gpt\" MOUNTPOINT=\"\" PKNAME=\"\"\n";
+        assert!(raw(gpt, Loops::Hidden).is_empty());
+        assert_eq!(left_out(gpt).iter().map(|o| o.drive.as_str()).collect::<Vec<_>>(), ["sdr"]);
     }
 }
