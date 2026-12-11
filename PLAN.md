@@ -1879,3 +1879,12 @@ The ZFS-only design exists so the entire library and database can move to a new 
 - Moving the pool to another machine and updating the pointer is enough to resume. No Magvault-specific export or import is required.
 - ZFS checksums and snapshots provide the integrity and recovery guarantees. Magvault does not re-implement them.
 - The operator is not offered choices that break this. The program decides the layout. This is intentional.
+
+
+### P20. Encryption (added 2026-12-12)
+
+ZFS native encryption is allowed if the operator enables it on a dataset. Magvault does not manage keys or require encryption.
+
+- Magvault does not encrypt or decrypt data itself.
+- Large-scale encryption is not a goal for the current phases.
+- If a dataset is encrypted, Magvault treats it like any other ZFS dataset once it is mounted and unlocked.
