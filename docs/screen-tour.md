@@ -1,0 +1,44 @@
+# Screen tour
+
+The screens and states a hardware test captures at a phase gate, and after any change to a screen (rules: `docs/testing-guidelines.md` section 11). Each state is captured at **150x42** and **120x36**, as text; add a PNG where the note says colour matters. A state that cannot be reached on the test machine is listed in the run's `index.md` as not captured, with why.
+
+The capture name is `cap-<screen>-<state>-<size>.txt`, using the short names below (`zmag-health-path-down-150x42.txt`).
+
+Colour matters (PNG too): **[c]**.
+
+## Server TUI (`magvault` as an admin; producer-only states as a producer)
+
+| Screen | Short name | States |
+|---|---|---|
+| Dashboard | `dash` | idle; with a request waiting for serve; with a refusal in the footer **[c]**; F1 help; as a producer (admin-only entries hidden or refused) |
+| Project manager | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
+| Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
+| Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |
+| Library | `library` | projects / mags / clips with nothing open; a hot & cold mag **[c]**; export name popup with existing exports listed; export name refused (another project's name) **[c]**; an export open with clips warm / cold / pulling **[c]**; export started |
+| Export bins | `bins` | list of exports; one export's clips; empty |
+| Settings | `settings` | as admin; as a producer (read-only); a value refused **[c]** |
+| Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |
+| Key module | `keys` | key list; generate (key shown); Esc on the shown private key (revoked); USB export; accept a public key |
+| Zmag manager, main | `zmag` | no zmag; one zmag selected with mags and copies; nine zmags (tab strip scrolled, ‹ ›); a forgotten zmag selected; a remote station's zmag; copy running with progress; a burst of `c` kept while waiting **[c]**; eject confirm; forget popup (name typed); import (`i`) password popup |
+| Zmag snapshots | `zmag-snaps` | list; hold / release; confirm destroy popup; a held snapshot refused for destroy **[c]** |
+| Zmag pool health | `zmag-health` | ONLINE pool **[c]**; DEGRADED pool with a drive FAULTED and the `[!] replace` line **[c]**; multipath drive with both paths up; a path down (amber row and `[!]` line) **[c]**; SMART panel after `m` (ATA, SAS); replace popup with nothing chosen; replace popup with a drive chosen; "not listed" line in the replace popup **[c]** |
+| Zmag new | `zmag-create` | raw drive list with serials; a dual-ported drive (one row, paths note); mixed sizes note; four marked with the confirm pane; "not listed" line **[c]**; password popup |
+| Zmag recycle bin | `zmag-bin` | empty; mags hot & cold with one marked; clear popup (`yes` typed); cleared mags waiting to be deleted with the size in the total **[c]**; after the delete (status names each mag) |
+| sudo popup | `sudo` | password being typed (dots only); wrong password refusal **[c]** |
+
+## Client TUI (`magvault-client` on rafiki)
+
+| Screen | Short name | States |
+|---|---|---|
+| Dashboard | `cdash` | connected; server unreachable **[c]**; F1 help |
+| Ingest | `ingest` | no card; a card found with its field set; copying with progress; verified; a refusal (staging, space) **[c]**; project picker; new temp project input |
+| Prepare (USB) | `prepare` | drive list; confirm; password popup; done |
+| Clean | `clean` | confirm with the mags count; done |
+| Job card | `jobcard` | an open project's requirements; editing as a producer key; refused for a non-producer key **[c]** |
+| Library | `clibrary` | as on the server, through the gate: nothing open; export name popup; export open; pull proxies (`p`) |
+| Settings | `csettings` | client values; a value refused **[c]** |
+| Stubs | `cstub` | Logging and Server dashboard stubs (say what they are) |
+
+## Keeping this list current
+
+A change that adds or changes a screen, a popup or a state that shows a warning updates this file in the same commit.

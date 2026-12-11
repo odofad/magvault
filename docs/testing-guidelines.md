@@ -81,22 +81,72 @@ A hardware retest on elever (and rafiki when client paths are involved) is requi
 - serve / the gate
 - the encoder
 - the root helper
+- the zmag manager or anything that runs `zpool`, `zfs` or `smartctl`
+- any TUI screen (the screen tour, section 11, for the screens changed)
 
 The retest covers the real paths named in `docs/test-checklist.md` and the phase docs. Machine-only tests are not a substitute.
 
-## 10. Test functions and files
+## 10. How a hardware test is run
+
+These rules apply to every hardware test, whoever runs it (a person or a bot). The test prompt names the steps; these rules hold whether or not the prompt repeats them.
+
+**Before**
+- Back up the binaries, the config, `/etc/magvault` and the database (`sqlite3 .backup`, never a file copy of a live database) into `/home/magvault/backup-<date>-pre<commit>/`, and take a ZFS snapshot of the database dataset (`db@pre-<commit>`).
+- Build from the named commit, install, restart serve, and record the sha256 of every installed binary (and of `/proc/<serve pid>/exe`).
+- Record the starting state the test depends on (pools, drives by serial, mags and their status).
+
+**During**
+- Drive the TUI in tmux, at 150x42 unless a step says otherwise.
+- Pick drives by serial and WWN, never by sdX name alone; check the serial again just before anything that writes to a drive.
+- Never type a command the app is meant to run (`zpool import`, `zfs destroy`, …) unless the step says so; never touch what the prompt lists as out of bounds.
+- Passwords go into the TUI's password popup only, never into a file, a command line, the report or a capture.
+- Stop at the first blocking FAIL. Make no code changes. A non-blocking FAIL (display only, no risk to data) is recorded and the run goes on.
+- A slip (a command run by mistake, a file created in the wrong place) is recorded in the report with what was done about it.
+
+**After**
+- Put the machine back as the prompt says, and record the end state the same way as the starting state.
+- Write the report to `docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/<same name>/`.
+- The report has: the status line; the rules kept (and any broken); a PASS / FAIL / SKIPPED table, one row per step; each step's evidence (log lines with timestamps, command output before / during / after); the screen review (section 11); numbered findings, each with a suggested fix; the sha256s; the backup location.
+- Before committing, search the report and every capture for the password (`grep -F -f` against a file holding it, outside the repository). Say in the report that it was done.
+
+## 11. Screen captures and the screen tour
+
+Screens are checked by reading them, not only by stepping through keys. A cut-off warning, a wrong colour or a key shown that does nothing passes a PASS / FAIL step but is still a defect.
+
+**What to capture**
+- Every screen state a step passes through, at the size the step names.
+- At each phase gate, and after any change to a screen, the screen tour in `docs/screen-tour.md` for the screens involved: each listed state at 150x42 and at 120x36.
+
+**How**
+- Text first: `tmux capture-pane -p` into `cap-<step>-<what>-<size>.txt`. Text is what is reviewed, searched and compared between builds.
+- Add a PNG (or `-e` ANSI capture) only where colour carries the meaning: amber or red warnings, green ONLINE, the selected row.
+- Each run's captures get an `index.md` beside them: one line per capture with the screen, the state, the size and the file name. A state in the tour with no capture is listed as not captured, with why.
+
+**The screen review**
+Every capture is read, not only those of failed steps. The report has a "Screen review" section listing, per capture where something is wrong:
+- text cut off where the whole text matters (warnings, `[!]` lines, refusals, prompts, key lines),
+- text overlapping a border or another pane,
+- a colour that does not match its meaning,
+- wording that differs from the docs or the mockup,
+- a key on the key line that does nothing, or a key that works but is not shown,
+- a selection or cursor where the user would not expect it (a preselected destructive choice).
+
+**In the test suite**
+Screen tests draw at both sizes (150x42 and 120x36). A screen test for a warning, `[!]` line or refusal asserts the whole text shows at both sizes, not only its start.
+
+## 12. Test functions and files
 
 - Test functions are exempt from the 60/100-line function length limit in the rulebook (accepted Q6).
 - Test files still split at about 800 lines.
 
-## 11. What not to do
+## 13. What not to do
 
 - Do not add `thiserror` or `anyhow` just to make tests easier. Use the `ErrorKind` from the rulebook.
 - Do not cache a failure in a test double that production code would re-check (the cached “ffmpeg not found” defect).
 - Do not write tests that only pass because they copy a value from the implementation under test.
 - Do not leave a hardware bug without a regression test.
 
-## 12. Checklist for a new or changed test
+## 14. Checklist for a new or changed test
 
 - [ ] Tests a contract or observable behaviour, not an implementation detail
 - [ ] Named so the failure explains the contract
@@ -106,3 +156,5 @@ The retest covers the real paths named in `docs/test-checklist.md` and the phase
 - [ ] Runs in the fast suite if it is a unit test
 - [ ] Regression test exists if this is a hardware-bug fix
 - [ ] Log / format / exit-code changes are reflected in the behaviour reference and docs
+- [ ] A screen test for a warning or refusal checks the whole text at 150x42 and 120x36
+- [ ] A changed screen has its states in `docs/screen-tour.md`
