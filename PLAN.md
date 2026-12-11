@@ -1937,6 +1937,8 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 - The tool does not open any ports beyond the WireGuard UDP port and SSH.
 - Client configs are written once and not stored in cleartext after the operator has copied them.
 - Magvault itself does not depend on WireGuard. The tool is optional and separate.
+- WireGuard is almost config-free. By default the gateway is reached by domain name, not by IP.
+- The operator can still set a server IP and port when WireGuard is not used.
 
 
 ### P23. Client config and WireGuard backup (added 2026-12-12)
@@ -1959,6 +1961,8 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - Each active client: label, connected or not, and its ping.
 - Connection status is polled slowly. There is no continuous flood of checks.
 - Optional detail: last handshake, allowed IP, fingerprint.
+- When WireGuard is not used, the operator can set the server IP and port for that client.
+- WireGuard clients default to a domain name for the access point.
 
 **Actions**
 - Add a new client (generates the key pair and the WireGuard slot).
