@@ -1,0 +1,47 @@
+queued: 10 verified: 10 failed/warn: 2
+2026-12-11T13:58:02Z  WARN   zmag      zmag-copy by magvault refused: a copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 is already queued
+2026-12-11T13:58:04Z  WARN   zmag      zmag-copy by magvault refused: a copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 is already queued
+=== 13:57:24
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 13:56:18 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 13:57:27
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=0 status=active
+| `- 4:0:0:0 sdg 8:96  active faulty offline
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready  running
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 13:56:18 2026
+	  raidz1-0                           ONLINE       0     0     0
+	    dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    wwn-0x5000c50090a46e0d           ONLINE       0     0     0
+	    wwn-0x5000039aabb80159           ONLINE       0     0     0
+
+=== 13:57:29
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=0 status=enabled
+| `- 4:0:0:0 sdg 8:96  failed faulty offline
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready  running
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 13:56:18 2026
+	  raidz1-0                           ONLINE       0     0     0
+27
+37
+37
+     37  state: ONLINE

@@ -1,0 +1,3 @@
+dm-3 mpath-35000c5008463b353 slaves: sdr=Z1Z9V8K5 sds=Z1Z9V8K5 
+dm-2 mpath-35000c50083def087
+sdi ZC20L2LA

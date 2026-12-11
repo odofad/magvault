@@ -1,0 +1,30 @@
+2026-12-11T13:57:29.911183+00:00 elever multipathd[1077]: sdg: mark as failed
+2026-12-11T13:57:29.911183+00:00 elever multipathd[1077]: mpatha: remaining active paths: 1
+2026-12-11T13:57:34.819519+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:57:38.820155+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:57:42.826085+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:57:46.826790+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:57:51.832942+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:57:56.839058+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:01.844750+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:06.845521+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:11.852097+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:16.858246+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:21.864216+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:26.865049+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:31.871160+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:36.877057+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:41.882919+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:46.883697+00:00 elever multipathd[1077]: mpatha: sdg - path offline
+2026-12-11T13:58:51.895215+00:00 elever multipathd[1077]: mpatha: sdg - tur checker reports path is up
+2026-12-11T13:58:51.895215+00:00 elever multipathd[1077]: 8:96: reinstated
+2026-12-11T13:58:51.895215+00:00 elever multipathd[1077]: mpatha: remaining active paths: 2
+== kernel
+2026-12-11T13:53:44.740698+00:00 elever kernel:  sdi: sdi1 sdi9
+2026-12-11T13:53:45.168786+00:00 elever kernel:  sdk: sdk1 sdk9
+2026-12-11T13:53:45.727705+00:00 elever kernel:  sdo: sdo1 sdo9
+2026-12-11T13:57:29.909415+00:00 elever kernel: sd 4:0:0:0: rejecting I/O to offline device
+2026-12-11T13:57:29.911869+00:00 elever kernel: device-mapper: multipath: 252:1: Failing path 8:96.
+2026-12-11T13:58:51.896010+00:00 elever kernel: device-mapper: multipath: 252:1: Reinstating path 8:96.
+== count timeouts/resets since 13:53 (any dev)
+0

@@ -1,0 +1,18 @@
+Fri Dec 11 13:56:25 UTC 2026
+  pool: zmag-09
+ state: ONLINE
+  scan: scrub repaired 0B in 00:00:01 with 0 errors on Fri Dec 11 13:56:18 2026
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-09                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+2026-12-11T13:56:18Z  INFO   zmag      Scrub zmag-09 by magvault: scrub of zmag-09 started; progress shows in its scrub line
+diff rc=0
+sha256 all 17 files OK

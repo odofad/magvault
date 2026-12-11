@@ -1,0 +1,8 @@
+2026-12-11T13:53:48Z  INFO   zmag      zmag-09 (primary) seen for the first time, mounted at /mnt/zmags/zmag-09
+2026-12-11T13:54:07Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:54:09Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-09 started (rsync, whole mag)
+2026-12-11T13:54:11Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-09 and verified (copy 1)
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+diff rc=0
+NAME      USED  AVAIL
+zmag-09  23.6M  5.15T

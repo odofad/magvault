@@ -1,0 +1,39 @@
+2026-12-11T13:53:48Z  INFO   zmag      Create zmag-09 (primary) from dm-1 sdi sdk sdo by magvault: zmag-09 created and mounted; serve lists it within a few seconds
+2026-12-11T13:53:48Z  INFO   zmag      zmag-09 (primary) seen for the first time, mounted at /mnt/zmags/zmag-09
+2026-12-11T13:54:07Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:54:09Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-09 started (rsync, whole mag)
+2026-12-11T13:54:11Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-09 and verified (copy 1)
+2026-12-11T13:55:52Z  INFO   zmag      Replace sdi in zmag-09 with dm-3 by magvault: sdi in zmag-09 is being replaced by dm-3; resilver runs by itself
+2026-12-11T13:56:18Z  INFO   zmag      Scrub zmag-09 by magvault: scrub of zmag-09 started; progress shows in its scrub line
+2026-12-11T13:57:21Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:25Z  INFO   zmag      copy of 20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 to zmag-09 started (rsync, whole mag)
+2026-12-11T13:57:26Z  INFO   zmag      20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4 copied to zmag-09 and verified (copy 1)
+2026-12-11T13:57:46Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_23212cf8-52cd-411c-a6ef-4767ed00535b to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:47Z  INFO   zmag      copy of 20261127_23212cf8-52cd-411c-a6ef-4767ed00535b to zmag-09 started (rsync, whole mag)
+2026-12-11T13:57:48Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_1b69ebfd-fba8-4a13-bdad-29f01c27211d to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:49Z  INFO   zmag      20261127_23212cf8-52cd-411c-a6ef-4767ed00535b copied to zmag-09 and verified (copy 1)
+2026-12-11T13:57:50Z  INFO   zmag      zmag-copy by magvault: copy of 20150101_81c727e3-a547-467f-95f7-7eb5a52007ea to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:52Z  INFO   zmag      zmag-copy by magvault: copy of 20150101_41909c85-bcdb-441b-b051-6aabc2794013 to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:54Z  INFO   zmag      zmag-copy by magvault: copy of 20150101_22b85bf3-0e37-490a-82b0-cdf39af85dbc to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:54Z  INFO   zmag      copy of 20261127_1b69ebfd-fba8-4a13-bdad-29f01c27211d to zmag-09 started (rsync, whole mag)
+2026-12-11T13:57:56Z  INFO   zmag      zmag-copy by magvault: copy of 20150101_05aaef20-2326-4ced-8def-15d426417619 to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:57:56Z  INFO   zmag      20261127_1b69ebfd-fba8-4a13-bdad-29f01c27211d copied to zmag-09 and verified (copy 1)
+2026-12-11T13:57:58Z  INFO   zmag      zmag-copy by magvault: copy of 20110501_a764b097-ce01-479f-b152-bb933e57167f to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:58:00Z  INFO   zmag      zmag-copy by magvault: copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-11T13:58:01Z  INFO   zmag      copy of 20150101_81c727e3-a547-467f-95f7-7eb5a52007ea to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:02Z  WARN   zmag      zmag-copy by magvault refused: a copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 is already queued
+2026-12-11T13:58:04Z  WARN   zmag      zmag-copy by magvault refused: a copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 is already queued
+2026-12-11T13:58:05Z  INFO   zmag      20150101_81c727e3-a547-467f-95f7-7eb5a52007ea copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:13Z  INFO   zmag      copy of 20150101_41909c85-bcdb-441b-b051-6aabc2794013 to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:17Z  INFO   zmag      20150101_41909c85-bcdb-441b-b051-6aabc2794013 copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:22Z  INFO   zmag      copy of 20150101_22b85bf3-0e37-490a-82b0-cdf39af85dbc to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:26Z  INFO   zmag      20150101_22b85bf3-0e37-490a-82b0-cdf39af85dbc copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:33Z  INFO   zmag      copy of 20150101_05aaef20-2326-4ced-8def-15d426417619 to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:37Z  INFO   zmag      Scrub zmag-09 by magvault: scrub of zmag-09 started; progress shows in its scrub line
+2026-12-11T13:58:37Z  INFO   zmag      20150101_05aaef20-2326-4ced-8def-15d426417619 copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:43Z  INFO   zmag      copy of 20110501_a764b097-ce01-479f-b152-bb933e57167f to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:45Z  INFO   zmag      20110501_a764b097-ce01-479f-b152-bb933e57167f copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:50Z  INFO   zmag      copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:52Z  INFO   zmag      20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 copied to zmag-09 and verified (copy 1)
+2026-12-11T14:00:36Z  INFO   zmag      Scrub zmag-09 by magvault: scrub of zmag-09 started; progress shows in its scrub line
+2026-12-11T14:02:04Z  INFO   zmag      zmag-forget by magvault: zmag-09 forgotten: its 10 copy(ies) no longer count (they come back only by copying again)

@@ -1,0 +1,67 @@
+Fri Dec 11 14:02:24 UTC 2026
+== zpool list
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+== multipath
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+mpathb (35000c50083def087) dm-2 SEAGATE,ST4000NM0063
+size=3.6T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:11:0 sdp 8:240 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:12:0 sdq 65:0  active ready running
+mpathc (35000c5008463b353) dm-3 SEAGATE,ST4000NM0023
+size=3.6T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:13:0 sdr 65:16 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:14:0 sds 65:32 active ready running
+== path states
+4:0:0:0 running
+4:0:2:0 running
+== autobackup
+zmag_auto_backup: off
+== 8TB + wildraid (udev view)
+NAME   SERIAL        SIZE FSTYPE     LABEL    PARTUUID
+sdb    Z9J0A0X7FKRE  7.3T                     
+├─sdb1               7.3T zfs_member zmag     2d6357e2-88c5-8a47-809e-dd0d2e4b931f
+└─sdb9                 8M                     423ea61e-f4fb-8d4b-8c62-4aee41b63632
+sdc    99C0A015FKRE  7.3T                     
+├─sdc1               7.3T zfs_member zmag     1b7fe6ba-6f2f-5544-b650-3984f645d7da
+└─sdc9                 8M                     9372f9b3-399b-c440-8d82-31400aeddcc9
+sdd    99Q0A09JFKRE  7.3T                     
+├─sdd1               7.3T zfs_member zmag     6f328b7c-c192-f44f-a415-0f815c4306af
+└─sdd9                 8M                     24142075-9780-6845-a942-1843578a10f4
+sde    5930A070FKRE  7.3T                     
+├─sde1               7.3T zfs_member zmag     52c4e612-759c-3a40-a04d-9f5dd587babd
+└─sde9                 8M                     ebcfc67c-1648-1347-a5fe-ba11fa9813c7
+sdj    P6G52P4N      1.8T                     
+├─sdj1               1.8T zfs_member wildraid f02ef01a-2276-b141-8429-eb0c5561a3aa
+└─sdj9                 8M                     f0f0b846-a3d7-8046-be7f-e77548c371b3
+sdl    P6G525DN      1.8T                     
+├─sdl1               1.8T zfs_member wildraid 371bd593-7126-9c49-a30e-6d4ec6f39589
+└─sdl9                 8M                     7516cf95-e06a-1444-9424-2347e22a1511
+sdm    YFGBEVXA      1.8T                     
+├─sdm1               1.8T zfs_member wildraid c74e60c0-1a53-9444-a454-f2c05ab0e27f
+└─sdm9                 8M                     5c6c68fc-6656-2e4a-9142-571981c21a7d
+sdn    YFGBEWPA      1.8T                     
+├─sdn1               1.8T zfs_member wildraid c3fb620f-57fc-9b47-8aa4-48582eef4608
+└─sdn9                 8M                     579d40f2-ca9f-fc47-a203-25385f4ec0ea
+  pool: wildraid
+ state: ONLINE
+  scan: scrub repaired 0B in 00:04:59 with 0 errors on Fri Nov 27 08:50:17 2026
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+== kernel errors since 13:50Z
+(end)
+111179
+111182
+ls: cannot access '/tmp/mvrf*': No such file or directory
+active
+active
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /usr/local/bin/magvault
+ls: cannot access '/home/magvault/magvault.sqlite': No such file or directory

@@ -1,0 +1,37 @@
+/dev/disk/by-id/wwn-0x5000c500a27ffad0 -> sdi wipefs-lines=0 blkid-rc=2 parts=0 holders=[]
+/dev/disk/by-id/wwn-0x5000c50090a46e0d -> sdk wipefs-lines=0 blkid-rc=2 parts=0 holders=[]
+/dev/disk/by-id/wwn-0x5000039aabb80159 -> sdo wipefs-lines=0 blkid-rc=2 parts=0 holders=[]
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc -> dm-1 wipefs-lines=0 blkid-rc=2 parts=0 holders=[]
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353 -> dm-3 wipefs-lines=0 blkid-rc=2 parts=0 holders=[]
+dm-uuid-mpath-35000c5008463b353
+dm-uuid-mpath-35000cca05859fccc
+scsi-35000039aabb80159
+scsi-35000c5008463b353
+scsi-35000c50090a46e0d
+scsi-35000c500a27ffad0
+scsi-35000cca05859fccc
+wwn-0x5000039aabb80159
+wwn-0x5000c50090a46e0d
+wwn-0x5000c500a27ffad0
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+mpathc (35000c5008463b353) dm-3 SEAGATE,ST4000NM0023
+size=3.6T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:13:0 sdr 65:16 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:14:0 sds 65:32 active ready running

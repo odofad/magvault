@@ -1,0 +1,21 @@
+Fri Dec 11 13:53:53 UTC 2026
+  pool: zmag-09
+ state: ONLINE
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-09                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+NAME      SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+zmag-09  7.27T  1.25M  7.27T        -         -     0%     0%  1.00x    ONLINE  -
+History for 'zmag-09':
+2026-12-11.13:53:48 zpool create -f -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag -O magvault:role=primary -m /mnt/zmags/zmag-09 zmag-09 raidz1 /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc /dev/disk/by-id/wwn-0x5000c500a27ffad0 /dev/disk/by-id/wwn-0x5000c50090a46e0d /dev/disk/by-id/wwn-0x5000039aabb80159
+
+2026-12-11T13:53:48Z  INFO   zmag      Create zmag-09 (primary) from dm-1 sdi sdk sdo by magvault: zmag-09 created and mounted; serve lists it within a few seconds
+2026-12-11T13:53:48Z  INFO   zmag      zmag-09 (primary) seen for the first time, mounted at /mnt/zmags/zmag-09

@@ -1,0 +1,43 @@
+
+Fri Dec 11 14:01:15 UTC 2026
+verified /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc -> dm-1 (sdg
+sdh) = P9HLH5VW
+verified /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353 -> dm-3 (sdr
+sds) = Z1Z9V8K5
+verified /dev/disk/by-id/wwn-0x5000c500a27ffad0 -> sdi (sdi) = ZC20L2LA
+verified /dev/disk/by-id/wwn-0x5000c50090a46e0d -> sdk (sdk) = Z1X6PD0V
+verified /dev/disk/by-id/wwn-0x5000039aabb80159 -> sdo (sdo) = 314AKTRKFWCC
+destroyed zmag-09 at 14:01:16
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000c500a27ffad0: calling ioctl to re-read partition table: Success
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x00004000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x00044000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x1d1c0784000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000c50090a46e0d-part1: 16 bytes were erased at offset 0x1d1c07c4000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000c50090a46e0d: calling ioctl to re-read partition table: Success
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x00004000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x00044000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x1d1c0784000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000039aabb80159-part1: 16 bytes were erased at offset 0x1d1c07c4000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/wwn-0x5000039aabb80159: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000039aabb80159: 8 bytes were erased at offset 0x1d1c1115e00 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/wwn-0x5000039aabb80159: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+/dev/disk/by-id/wwn-0x5000039aabb80159: calling ioctl to re-read partition table: Success
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x00004000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x00044000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x2baa13c4000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc: 16 bytes were erased at offset 0x2baa1404000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 16 bytes were erased at offset 0x00004000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 16 bytes were erased at offset 0x00044000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 16 bytes were erased at offset 0x3a381744000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 16 bytes were erased at offset 0x3a381784000 (zfs_member): 01 01 00 00 00 00 00 00 00 00 00 01 00 00 00 24
+removed /mnt/zmags/zmag-09
+removed empty /mnt/zmags
+Fri Dec 11 14:01:19 UTC 2026

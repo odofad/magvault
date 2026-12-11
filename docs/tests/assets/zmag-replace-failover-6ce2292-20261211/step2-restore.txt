@@ -1,0 +1,14 @@
+13:57:27.433574038 active path 4:0:0:0 (sdg) wwid=naa.5000cca05859fccc
+13:57:27.442082859 echo offline > /sys/class/scsi_device/4:0:0:0/device/state -> state=offline
+13:58:48.938828959 restore requested (or 240 s cap)
+13:58:48.962939908 echo running > /sys/class/scsi_device/4:0:0:0/device/state -> state=running
+13:58:52 | `- 4:0:0:0 sdg 8:96  active ready running
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=enabled
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=active
+  `- 4:0:2:0 sdh 8:112 active ready running
+2026-12-11T13:58:45Z  INFO   zmag      20110501_a764b097-ce01-479f-b152-bb933e57167f copied to zmag-09 and verified (copy 1)
+2026-12-11T13:58:50Z  INFO   zmag      copy of 20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 to zmag-09 started (rsync, whole mag)
+2026-12-11T13:58:52Z  INFO   zmag      20110501_30095dc6-45d6-4509-a5e7-6c22cb743e72 copied to zmag-09 and verified (copy 1)

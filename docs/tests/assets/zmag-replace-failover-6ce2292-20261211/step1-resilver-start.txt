@@ -1,0 +1,25 @@
+Fri Dec 11 13:55:59 UTC 2026
+  pool: zmag-09
+ state: ONLINE
+  scan: resilvered 8.44M in 00:00:01 with 0 errors on Fri Dec 11 13:55:52 2026
+config:
+
+	NAME                                                 STATE     READ WRITE CKSUM
+	zmag-09                                              ONLINE       0     0     0
+	  raidz1-0                                           ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc  ONLINE       0     0     0
+	    /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c50090a46e0d-part1     ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1     ONLINE       0     0     0
+
+errors: No known data errors
+[Fri Dec 11 13:51:07 2026] audit: type=1400 audit(1796997069.047:267): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=102499 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Fri Dec 11 13:51:07 2026] audit: type=1400 audit(1796997069.047:268): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=102499 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Fri Dec 11 13:53:42 2026]  sdi: sdi1 sdi9
+[Fri Dec 11 13:53:43 2026]  sdk: sdk1 sdk9
+[Fri Dec 11 13:53:43 2026]  sdo: sdo1 sdo9
+2026-12-11T13:54:09Z  INFO   zmag      copy of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e to zmag-09 started (rsync, whole mag)
+2026-12-11T13:54:11Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e copied to zmag-09 and verified (copy 1)
+2026-12-11T13:55:52Z  INFO   zmag      Replace sdi in zmag-09 with dm-3 by magvault: sdi in zmag-09 is being replaced by dm-3; resilver runs by itself
+2026-12-11.13:55:52 zpool replace zmag-09 /dev/disk/by-id/wwn-0x5000c500a27ffad0-part1 /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353
+

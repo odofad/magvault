@@ -1,0 +1,16 @@
+
+-- /dev/disk/by-id/wwn-0x5000c500a27ffad0 -> /dev/sdi
+blkid rc=2
+-- /dev/disk/by-id/wwn-0x5000c50090a46e0d -> /dev/sdk
+blkid rc=2
+-- /dev/disk/by-id/wwn-0x5000039aabb80159 -> /dev/sdo
+blkid rc=2
+-- /dev/disk/by-id/dm-uuid-mpath-35000cca05859fccc -> /dev/dm-1
+blkid rc=2
+-- /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353 -> /dev/dm-3
+DEVICE                          OFFSET        TYPE UUID LABEL
+dm-uuid-mpath-35000c5008463b353 0x200         gpt       
+dm-uuid-mpath-35000c5008463b353 0x3a3817d5e00 gpt       
+dm-uuid-mpath-35000c5008463b353 0x1fe         PMBR      
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: PTUUID="71051cf4-bd63-1d4c-a0ff-ec2c4ab60b3b" PTTYPE="gpt"
+blkid rc=0

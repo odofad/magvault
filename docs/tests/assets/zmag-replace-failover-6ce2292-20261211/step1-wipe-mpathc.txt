@@ -1,0 +1,28 @@
+
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353 -> dm-3 uuid=mpath-35000c5008463b353
+slave sdr Z1Z9V8K5 naa.5000c5008463b353
+slave sds Z1Z9V8K5 naa.5000c5008463b353
+Fri Dec 11 13:54:37 UTC 2026
+wipefs: error: /dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: probing initialization failed: Device or resource busy
+
+verified dm-3
+Fri Dec 11 13:54:57 UTC 2026
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 8 bytes were erased at offset 0x3a3817d5e00 (gpt): 45 46 49 20 50 41 52 54
+/dev/disk/by-id/dm-uuid-mpath-35000c5008463b353: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
+mpathc	(252:3)
+mpathc-part1	(252:4)
+dm-4
+
+part1-mpath-35000c5008463b353:0
+mpatha	(252:1)
+mpathb	(252:2)
+mpathc	(252:3)
+ubuntu--vg-ubuntu--lv	(252:0)
+blkid rc=2
+mpathc (35000c5008463b353) dm-3 SEAGATE,ST4000NM0023
+size=3.6T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:13:0 sdr 65:16 active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:14:0 sds 65:32 active ready running
