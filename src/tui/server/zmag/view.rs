@@ -155,17 +155,35 @@ fn pad_to(lines: &mut Vec<Line<'static>>, area: Rect, foot: usize) {
     }
 }
 
-/// The tab strip: each zmag, the selected one bracketed.
-fn tab_strip(z: &Zmags) -> Line<'static> {
-    let mut spans = vec![Span::raw("  ")];
-    for (i, t) in z.data.tabs.iter().enumerate() {
+/// The tab strip: each zmag that fits in `w`, the selected one bracketed and always shown
+/// (the strip scrolls to it); `‹` / `›` say there are more before or after.
+fn tab_strip(z: &Zmags, w: usize) -> Line<'static> {
+    let tabs = &z.data.tabs;
+    let width = |i: usize| tabs[i].id.chars().count() + if i == z.tab { 2 } else { 0 } + 3;
+    // From the selected tab, take tabs to the left while they fit, then to the right.
+    let room = w.saturating_sub(6);
+    let (mut first, mut last) = (z.tab.min(tabs.len().saturating_sub(1)), z.tab);
+    let mut used = if tabs.is_empty() { 0 } else { width(first) };
+    while last + 1 < tabs.len() && used + width(last + 1) <= room {
+        last += 1;
+        used += width(last);
+    }
+    while first > 0 && used + width(first - 1) <= room {
+        first -= 1;
+        used += width(first);
+    }
+    let mut spans = vec![Span::raw(if first > 0 { " ‹ " } else { "   " })];
+    for (i, t) in tabs.iter().enumerate().take(last + 1).skip(first) {
         let (text, style) = if i == z.tab {
             (format!("[{}]", t.id), Style::default().add_modifier(Modifier::REVERSED))
         } else {
             (t.id.clone(), Style::default())
         };
         spans.push(Span::styled(text, style));
-        spans.push(Span::raw("    "));
+        spans.push(Span::raw("   "));
+    }
+    if last + 1 < tabs.len() {
+        spans.push(Span::raw("›"));
     }
     Line::from(spans)
 }
@@ -202,7 +220,7 @@ pub fn health_style(h: &str) -> Style {
 
 fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let w = area.width.saturating_sub(2) as usize;
-    let mut lines = vec![Line::raw(""), tab_strip(z), Line::raw("")];
+    let mut lines = vec![Line::raw(""), tab_strip(z, w), Line::raw("")];
     match z.zmag() {
         None => {
             lines.push(Line::raw(" No zmag here yet."));
@@ -474,5 +492,18 @@ mod tests {
         a.zmag.tab = 0;
         a.zmag.data.tabs[1].place = super::super::data::Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
         assert!(screen(&a, 150, 42).contains("copies  01 03 "), "{}", screen(&a, 150, 42));
+        // Nine zmags: the tab strip scrolls to the selected one and marks what is cut off.
+        let mut a = zmag_app();
+        let base = a.zmag.data.tabs[0].clone();
+        a.zmag.data.tabs =
+            (1..=9).map(|n| super::super::data::Tab { id: format!("zmag-{n:02}"), ..base.clone() }).collect();
+        a.zmag.tab = 8;
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("[zmag-09]") && s.contains(" ‹ ") && !s.contains("zmag-01   "), "{w}x{h}\n{s}");
+        }
+        a.zmag.tab = 0;
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("[zmag-01]") && s.contains("›") && !s.contains(" ‹ "), "{s}");
     }
 }
