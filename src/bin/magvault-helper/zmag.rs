@@ -7,7 +7,8 @@
 //!       raidz1 of the four raw disks (by their /dev/disk/by-id paths; a multipath map by
 //!       its dm-uuid-mpath path; never two paths to one disk; drives of different sizes are
 //!       used at the smallest, as ZFS does with -f) with the fixed properties, mounted at
-//!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point.
+//!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point. A drive
+//!       SMART says is failing is refused (as for replace's new drive).
 //!   zmag-export <pool>                      eject: zpool export, the drives can then be removed
 //!   zmag-import                             import every zmag-NN pool on the attached drives
 //!                                           (by-id paths); one without magvault:type=zmag is
@@ -17,7 +18,8 @@
 //!                                           directly in it (serve renamed them after its
 //!                                           checks); nothing else, no symlink followed
 //!   zmag-scrub <pool>                       start a scrub
-//!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself)
+//!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself); a new
+//!                                           drive SMART says is failing is refused
 //!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest (a multipath
 //!                                           drive is read through its first path)
 //!   zmag-selftest <disk>                    start a short SMART self-test
@@ -192,6 +194,7 @@ fn create(args: &[String]) {
         die(&format!("a pool named {name} exists already"));
     }
     let devs: Vec<String> = disks.iter().map(|d| check_raw(d)).collect();
+    disks.iter().for_each(|d| check_healthy(d));
     let ids: Vec<(String, String)> = disks.iter().map(|d| (d.clone(), identity(d))).collect();
     if let Some((a, b)) = same_disk_twice(&ids) {
         die(&format!("{a} and {b} are two paths to the same disk; a zmag is four different disks"));
@@ -248,8 +251,41 @@ fn replace(args: &[String]) {
         die(&format!("{old} is not a drive of {pool}"));
     }
     let dev = check_raw(new);
+    check_healthy(new);
     let old = if valid_disk_name(old) { pool_path(pool, old) } else { old.clone() };
     run("zpool", &["replace", pool, &old, &dev]);
+}
+
+/// Refuse a drive SMART says is failing (`smartctl -H`): a zmag is never built or rebuilt
+/// onto it. A drive smartctl cannot read (a loop device, some USB bridges) is not refused.
+fn check_healthy(disk: &str) {
+    if disk.starts_with("loop") {
+        return;
+    }
+    let dev = if disk.starts_with("dm-") { multipath_path(disk) } else { format!("/dev/{disk}") };
+    let (code, out) = capture("smartctl", &["-i", "-H", &dev]);
+    if failing(code, &out) {
+        let serial = serial(&out);
+        die(&format!("{disk}{serial}: SMART says this drive is failing; it is not used"));
+    }
+}
+
+/// smartctl -H says the drive is failing: exit bit 3 ("disk failing"), or its words for it
+/// (ATA `FAILED!`, SAS `FAILURE PREDICTION THRESHOLD EXCEEDED`, an "impending failure").
+fn failing(code: Option<i32>, out: &str) -> bool {
+    let said = out.lines().any(|l| {
+        let l = l.to_ascii_lowercase();
+        (l.contains("overall-health") || l.contains("health status")) && (l.contains("fail") || l.contains("impending"))
+    });
+    code.is_some_and(|c| c & 0b1000 != 0) || said || out.contains("FAILURE PREDICTION")
+}
+
+/// ` (serial Z1Z91EMK)` from smartctl -i, or nothing.
+fn serial(out: &str) -> String {
+    out.lines()
+        .find_map(|l| l.split_once(':').filter(|(k, _)| k.trim().eq_ignore_ascii_case("serial number")))
+        .map(|(_, v)| format!(" (serial {})", v.trim()))
+        .unwrap_or_default()
 }
 
 /// smartctl's exit status is a bit mask: bits 0 and 1 mean it could not read the drive;
@@ -499,5 +535,19 @@ mod tests {
     fn smartctl_findings_are_not_failures_but_a_drive_it_cannot_read_is() {
         assert!(smart_read(Some(0)) && smart_read(Some(8)) && smart_read(Some(64 + 4)));
         assert!(!smart_read(Some(1)) && !smart_read(Some(2)) && !smart_read(None));
+    }
+
+    #[test]
+    fn a_drive_smart_calls_failing_is_never_used() {
+        let ata = "Serial Number:    Z1Z91EMK\nSMART overall-health self-assessment test result: FAILED!\n";
+        assert!(failing(Some(8), ata) && failing(Some(0), ata));
+        assert_eq!(serial(ata), " (serial Z1Z91EMK)");
+        let sas =
+            "Serial number:        Z1Z91EMK\nSMART Health Status: FAILURE PREDICTION THRESHOLD EXCEEDED [asc=5d]\n";
+        assert!(failing(Some(0), sas) && serial(sas) == " (serial Z1Z91EMK)");
+        assert!(failing(Some(8), "SMART Health Status: HARDWARE IMPENDING FAILURE GENERAL HARD DRIVE FAILURE\n"));
+        let ok = "Serial Number: ZC20L2LA\nSMART overall-health self-assessment test result: PASSED\nSMART Health Status: OK\n";
+        assert!(!failing(Some(0), ok) && !failing(Some(64), ok), "past errors in the log are not a failing drive");
+        assert!(!failing(Some(2), "") && serial("").is_empty(), "cannot be read: not refused here");
     }
 }
