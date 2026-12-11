@@ -1,0 +1,43 @@
+║   20261127_9dd657   97.6 MB      0 ║  Forget zmag-08: it is destroyed or retired, gone for good.              ║                                    │
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                   serve alive
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║                                                            ║│                                                                                      │
+║ project all projects ▾   (f)                               ║│  zmag-01    zmag-02    zmag-03    zmag-04    zmag-05    zmag-06    zmag-07    [zmag-0│
+║                                                            ║│                                                                                      │
+║   mag               size       copies  08                  ║│ zmag-08  backup · forgotten · its copies do not count                                │
+║ ▶ 20261127_fbbc7e   97.6 MB      0     ✗                   ║│ 2.8 GB · 0 mags                                                                      │
+║   20261127_f0ec99   97.6 MB      0     ✗                   ║│                                                                                      │
+║   20261127_ea2891   97.6 MB      0     ·                   ║│ mag                 size                                                             │
+║   20261127_e5c2fb   97.6 MB      0     ·                   ║│   20261127_fbbc7e   97.6 MB     suspect: the zmag was forgotten (destroyed or ret…   │
+║   20261127_dc775f   97.6 MB      0     ·                   ║│   20261127_f0ec99   97.6 MB     suspect: the zmag was forgotten (destroyed or ret…   │
+║   20261127_d6d7e0   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_c99a82   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_ba5b83   165.1 MB     0     ·                   ║│                                                                                      │
+║   20261127_ad4047   165.1 MB     0     ·                   ║│                                                                                      │
+║   20261127_ab6b06   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_a5a447   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_9dd657   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_995349   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_98af79   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_92a7fe   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_8a2799   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_89daa6   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_6e5761   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_69e7e6   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_615c20   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_4abf2d   97.6 MB      0     ·                   ║│                                                                                      │
+║   20261127_45d8e6   97.6 MB      0     ·                   ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                      │
+║ c copy to selected zmag (whole mag)                        ║│ ← → switch zmag                                                                      │
+║ s snapshots   p pool health   n new zmag                   ║│                                                                                      │
+╚════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                                                   │
+│ No copy running.                                                                                                                                   │
+│ last: 20261127_fbbc7e → zmag-08 done                                                                                                               │
+│ queued  nothing                                                                                                                                    │
+│ Cold pull requests  none                                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ zmag-08 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)

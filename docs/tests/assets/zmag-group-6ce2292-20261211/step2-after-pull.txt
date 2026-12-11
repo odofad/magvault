@@ -1,0 +1,56 @@
+
+== stat
+magvault:magvault-spool 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvault:magvault-spool 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+magvault:magvault-spool 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+magvault:magvault-spool 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+magvault:magvault-spool 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.20261211-111005.backup
+== all
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.20261211-111005.backup
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/.magvault/magcard.lock
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.BNP
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INP
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/AVIN0001.INT
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/AVF_INFO/PRV00001.BIN
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/INDEX.BDM
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/AVCHD/BDMV/MOVIEOBJ.BDM
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001M01.XML
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/MEDIAPRO.XML
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/STATUS.BIN
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/SONY/SONYCARD.IND
+magvault:magvault-spool 2770 d /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/0001_20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e_2026-12-08_071102Z.mhl
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/ascmhl/ascmhl_chain.xml
+magvault:magvault-spool 660 f /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt
+entries: 28
+== find ! -group magvault-spool:
+(end)
+== find -type d ! -perm 2770:
+(end)
+== find -type f ! -perm 660:
+(end)
+== readable
+readable
+== diff -rq
+Only in /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e: .magvault
+Files /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt and /home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt differ
+rc=1
+== magcard diff
+17c17
+< updated_at: 2026-12-11T11:10:05Z
+---
+> updated_at: 2026-12-08T07:11:02Z
+20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4|online
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e|online

@@ -1,0 +1,43 @@
+╔ 1 Projects ════════════╗┌ 2 Mags ────────────────────┐┌ 3 Clips ─────────────────────────────────┐┌ 4 Player and export list ──────────────────────┐
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                     serve alive
+┌ 1 Projects ────────────┐┌ 2 Mags ────────────────────┐╔ 3 Clips ═════════════════════════════════╗┌ 4 Player and export list ──────────────────────┐
+│                        ││                            │║                                          ║│                                                │
+│  RealTest              ││▶ 20261127_ab6b0673-… warm  │║▶  PRIVATE/M4ROOT/CLIP/C0001.MP4          ║│         Playback comes in a later pass         │
+│  open                  ││                            │║                                          ║│            (mpv on the 320p proxy)             │
+│  S2CliApproved2        ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│ ▶  PRIVATE/M4ROOT/CLIP/C0001.MP4               │
+│  S2CliRenamed          ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│ ────────────────────────────────────────────── │
+│  S2RetestApproved      ││                            │║                                          ║│ Export list (exportcard.txt)                   │
+│  open                  ││                            │║                                          ║│ no export open: a asks for its name            │
+│  S2RetestReal          ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  S2TuiApproved         ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│▶ S2TuiReal             ││                            │║                                          ║│                                                │
+│  open                  ││                  ╔ Export name ═════════════════════════════════════════════╗                                            │
+│  W3Test                ││                  ║                                                          ║                                            │
+│  open                  ││                  ║  An export of S2TuiReal: its folder name in the bins     ║                                            │
+│  RetestTemp (T)        ││                  ║  letters, digits, - _ . (the card goes in bins/<name>/)  ║                                            │
+│  open                  ││                  ║  ┌────────────────────────────────────────────────┐      ║                                            │
+│  W2Fps (T)             ││                  ║  │ ▏                                              │      ║                                            │
+│  open                  ││                  ║  └────────────────────────────────────────────────┘      ║                                            │
+│  W8Temp (T)            ││                  ║  Enter create or reopen, add the clip · Esc cancel       ║                                            │
+│  open                  ││                  ╚══════════════════════════════════════════════════════════╝                                            │
+│  W9Temp (T)            ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  ForgeReal (T)         ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  RetestClient (T)      ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5Temp (T)            ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5TempB (T)           ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W7Temp (T)            ││ warm = online on server    │║                                          ║│                                                │
+│  closed                ││ cold = on a zmag only      │║ + on the export list                     ║│                                                │
+│ open + closed shown    ││ hot & cold = both          │║ a add to list                            ║│                                                │
+└────────────────────────┘└────────────────────────────┘╚══════════════════════════════════════════╝└────────────────────────────────────────────────┘
+ Status   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+ export GroupTest-6ce2292 started: 0 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager

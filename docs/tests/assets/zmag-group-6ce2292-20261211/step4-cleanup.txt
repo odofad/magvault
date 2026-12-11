@@ -1,0 +1,42 @@
+
+loops verified
+Fri Dec 11 11:11:11 UTC 2026
+exported zmag-07
+exported zmag-08
+labelclear loop6
+labelclear loop7
+labelclear loop8
+labelclear loop9
+labelclear loop10
+labelclear loop11
+labelclear loop12
+labelclear loop13
+detached loop6
+detached loop7
+detached loop8
+detached loop9
+detached loop10
+detached loop11
+detached loop12
+detached loop13
+removed /srv/zmagtest
+removed allow-loop-devices
+removed empty /mnt/zmags dirs
+Fri Dec 11 11:11:12 UTC 2026
+== zpool list
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+== losetup
+NAME       SIZELIMIT OFFSET AUTOCLEAR RO BACK-FILE                             DIO LOG-SEC
+/dev/loop1         0      0         1  1 /var/lib/snapd/snaps/core24_2322.snap   0     512
+/dev/loop4         0      0         1  1 /var/lib/snapd/snaps/snapd_28254.snap   0     512
+/dev/loop2         0      0         1  1 /var/lib/snapd/snaps/hwctl_131.snap     0     512
+/dev/loop0         0      0         1  1 /var/lib/snapd/snaps/core24_2307.snap   0     512
+/dev/loop5         0      0         1  1 /var/lib/snapd/snaps/snapd_28332.snap   0     512
+/dev/loop3         0      0         1  1 /var/lib/snapd/snaps/hwctl_146.snap     0     512
+total 20
+drwxr-xr-x   2 root magvault-producer  4096 Dec 11 11:11 .
+drwxr-xr-x 125 root root              12288 Dec 10 06:31 ..
+-rw-r--r--   1 root magvault-producer    22 Dec  2 08:13 config-dir
+ls: cannot access '/srv/zmagtest': No such file or directory
+ls: cannot access '/mnt/zmags': No such file or directory

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                     serve alive
+┌ 1 Projects ────────────┐┌ 2 Mags ────────────────────┐╔ 3 Clips ═════════════════════════════════╗┌ 4 Player and export list ──────────────────────┐
+│                        ││                            │║                                          ║│                                                │
+│  RealTest              ││▶ 20261127_fbbc7ec4-… cold  │║▶ +PRIVATE/M4ROOT/CLIP/C0001.MP4          ║│         Playback comes in a later pass         │
+│  open                  ││  20261127_f0ec99a3-… warm  │║                                          ║│            (mpv on the 320p proxy)             │
+│  S2CliApproved2        ││  20261127_a5a447f3-… warm  │║                                          ║│                                                │
+│  open                  ││  20261127_9dd6573b-… warm  │║                                          ║│ ▶  PRIVATE/M4ROOT/CLIP/C0001.MP4               │
+│  S2CliRenamed          ││  20261127_9953490e-… warm  │║                                          ║│                                                │
+│  open                  ││  20261127_92a7fe65-… warm  │║                                          ║│ ────────────────────────────────────────────── │
+│  S2RetestApproved      ││  20261127_89daa6dc-… warm  │║                                          ║│ Export list (exportcard.txt)                   │
+│  open                  ││  20261127_6e57617d-… warm  │║                                          ║│ name  GroupTest-6ce2292                        │
+│  S2RetestReal          ││  20261127_69e7e6c1-… warm  │║                                          ║│ mag / clip                        in     out   │
+│  open                  ││  20261127_615c209b-… warm  │║                                          ║│ 20261127_fbbc7ec4-00c4-49bb-b512-b651bae… cold │
+│  S2TuiApproved         ││  20261127_4abf2dfc-… warm  │║                                          ║│   C0001.MP4                                    │
+│  open                  ││  20261127_40b2f4c5-… warm  │║                                          ║│                                                │
+│  S2TuiReal             ││  20261127_2526bcf1-… warm  │║                                          ║│ card updated on every add                      │
+│  open                  ││  20261127_1b69ebfd-… warm  │║                                          ║│ previous version kept as .backup               │
+│▶ W3Test                ││  20150101_81c727e3-… warm  │║                                          ║│                                                │
+│  open                  ││  20150101_575f77cb-… warm  │║                                          ║│ started 2026-12-11T11:10:01Z                   │
+│  RetestTemp (T)        ││  20150101_41909c85-… warm  │║                                          ║│ the media copy comes in a later pass           │
+│  open                  ││  20150101_22b85bf3-… warm  │║                                          ║│ pull requested: 20261127_fbbc7ec4-00c4-49bb-b5…│
+│  W2Fps (T)             ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  W8Temp (T)            ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  W9Temp (T)            ││                            │║                                          ║│                                                │
+│  open                  ││                            │║                                          ║│                                                │
+│  ForgeReal (T)         ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  RetestClient (T)      ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5Temp (T)            ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W5TempB (T)           ││                            │║                                          ║│                                                │
+│  closed                ││                            │║                                          ║│                                                │
+│  W7Temp (T)            ││ warm = online on server    │║                                          ║│                                                │
+│  closed                ││ cold = on a zmag only      │║ + on the export list                     ║│                                                │
+│ open + closed shown    ││ hot & cold = both          │║ a add to list                            ║│                                                │
+└────────────────────────┘└────────────────────────────┘╚══════════════════════════════════════════╝└────────────────────────────────────────────────┘
+ Status   warm 0   cold 1   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+ export GroupTest-6ce2292 started: 0 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager

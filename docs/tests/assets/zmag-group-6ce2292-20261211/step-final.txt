@@ -1,0 +1,27 @@
+
+== zpool list
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  7.27T  37.1G  7.23T        -         -     0%     0%  1.00x    ONLINE  -
+== mpatha
+mpatha (35000cca05859fccc) dm-1 HGST,HUS724030ALS640
+size=2.7T features='0' hwhandler='0' wp=rw
+|-+- policy='service-time 0' prio=1 status=active
+| `- 4:0:0:0 sdg 8:96  active ready running
+`-+- policy='service-time 0' prio=1 status=enabled
+  `- 4:0:2:0 sdh 8:112 active ready running
+== autobackup
+zmag_auto_backup: off
+== M N
+20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4|online
+20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e|online
+magvault:magvault-spool 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvaultclient:magvault-spool 2770 /srv/magvault/mags/20261127_f0ec99a3-c206-41e5-8f89-466fc73605e4
+ls: cannot access '/srv/magvault/mags/.clearing-*': No such file or directory
+2026-12-11T11:11:36Z  INFO   zmag      zmag-forget by magvault: zmag-07 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+2026-12-11T11:11:46Z  INFO   zmag      zmag-forget by magvault: zmag-08 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+GroupTest-6ce2292
+PullTest-893e89c
+cl-test-20261209
+/home/magvault/backup-20261210-pre664d23e/mag-20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+fa2defca86d7b96a73344f4cdcf42162c5761f12d661677f2fed33ece607e570  /etc/multipath.conf
+6ce2292 fix(library): a in another project asks for one of its exports

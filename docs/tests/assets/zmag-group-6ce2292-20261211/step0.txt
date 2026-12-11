@@ -1,0 +1,48 @@
+
+ok
+wildraid/magvault/db@pre-6ce2292	Fri Dec 11 11:07 2026
+/home/magvault/backup-20261211-pre6ce2292:
+total 6944
+drwxr-xr-x   4 magvault magvault             4096 Dec 11 11:07 .
+drwxr-x---+ 43 magvault magvault             4096 Dec 11 11:07 ..
+drwxr-xr-x   2 magvault magvault-producer    4096 Dec  9 22:27 config
+drwxr-xr-x   2 magvault magvault             4096 Dec 11 09:42 etc-magvault
+-rwxr-xr-x   1 magvault magvault           811584 Dec 11 11:07 magvault-helper.58156ff
+-rwxr-xr-x   1 magvault magvault          5813488 Dec 11 11:07 magvault.58156ff
+-rw-r--r--   1 magvault magvault           462848 Dec 11 11:07 magvault.sqlite
+
+/home/magvault/backup-20261211-pre6ce2292/etc-magvault:
+total 12
+drwxr-xr-x 2 magvault magvault 4096 Dec 11 09:42 .
+drwxr-xr-x 4 magvault magvault 4096 Dec 11 11:07 ..
+-rw-r--r-- 1 magvault magvault    0 Dec 11 09:42 allow-loop-devices
+-rw-r--r-- 1 magvault magvault   22 Dec  2 08:13 config-dir
+835edde1eaed9ec995d1195677fd22d05d7431c7bee5b7e6fec849859fb7ed5e  /home/magvault/backup-20261211-pre6ce2292/magvault.58156ff
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /home/magvault/backup-20261211-pre6ce2292/magvault-helper.58156ff
+6ce2292 fix(library): a in another project asks for one of its exports
+6ce2292ac5dda88a16114739d5a6de5a3eed316f
+ 86 files changed, 2017 insertions(+), 18 deletions(-)
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 32.23s
+
+real	0m32.322s
+user	2m34.544s
+sys	0m2.948s
+Fri Dec 11 11:08:33 UTC 2026
+active
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /usr/local/bin/magvault
+c564cbb532a7dfac7ff998d8be9e5bc9c6f0afafb5b5caa046e1e118c0d3260e  /usr/lib/magvault/magvault-helper
+a316373bb71234574ea67d3bcb1f3340acce2b8d3aaccb7682b6d53af14f1c01  /proc/73657/exe
+-rwxr-xr-x 1 root root  811584 Dec 11 11:08 /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 5818864 Dec 11 11:08 /usr/local/bin/magvault
+2026-12-11T11:08:31Z  INFO   system    serve stopped
+2026-12-11T11:08:31Z  INFO   encoder   encoder: CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory (os error 2) (is magvault in group render? check with vainfo))
+2026-12-11T11:08:31Z  INFO   system    serve started (client commits)
+== .clients
+magvault:magvault-spool 2770 /srv/magvault/mags/.incoming/.clients
+magvault:magvault 755 /srv/magvault/mags/.incoming
+magvault:magvault 755 /srv/magvault/mags
+== M before
+magvault:magvault 2770 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/PRIVATE/M4ROOT/CLIP/C0001.MP4
+magvault:magvault 660 /srv/magvault/mags/20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e/magcard.txt

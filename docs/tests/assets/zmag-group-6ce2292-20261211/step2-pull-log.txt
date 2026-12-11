@@ -1,0 +1,4 @@
+2026-12-11T11:09:51Z  INFO   library   export-add by magvault: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to GroupTest-6ce2292 (1 clip(s))
+2026-12-11T11:10:02Z  INFO   library   export-start by magvault: export GroupTest-6ce2292 started: 0 warm clip(s) (the media copy comes later); cold mag(s): 1 pull request(s) for the Zmag manager
+2026-12-11T11:10:03Z  INFO   zmag      cold pull of 20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e from zmag-07 started (rsync, whole mag)
+2026-12-11T11:10:05Z  INFO   zmag      20261127_fbbc7ec4-00c4-49bb-b512-b651bae6a91e pulled back from zmag-07 and verified; online
