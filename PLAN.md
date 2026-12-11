@@ -1890,23 +1890,23 @@ ZFS native encryption is allowed if the operator enables it on a dataset. Magvau
 - If a dataset is encrypted, Magvault treats it like any other ZFS dataset once it is mounted and unlocked.
 
 
-### P21. Pairing (SSH push of the whole client) (added 2026-12-12, updated)
+### P21. Deploy (SSH push of the whole client) (added 2026-12-12, updated)
 
-Pairing is started from the Client terminal on the server. The operator does not SSH into the client.
+Deploy is started from the Client terminal on the server. The operator does not SSH into the client.
 
 **How it works**
 - Operator installs Ubuntu Server on the remote machine.
-- In the Client terminal the operator selects Pair client.
+- In the Client terminal the operator selects Deploy client.
 - Operator enters the IP address, username and password.
-- The server connects and pushes the Magvault binary, required packages, the client key, and the config.
-- The server creates the `magvaultclient` user, installs the public key into the forced-command gate, applies the security rules, and writes the pointer file.
+- The server connects and pushes the Magvault binary, required packages, the client key, the config, and the WireGuard client config.
+- The server creates the `magvaultclient` user, installs the public key into the forced-command gate, applies the security rules, writes the pointer file, and starts the WireGuard tunnel.
 - Nothing is downloaded or executed on the client. The client only receives files and configuration.
 
 **Rules**
-- Pairing does not install a desktop environment.
-- Pairing does not open any ports beyond SSH.
-- Pairing does not create root logins.
-- After pairing finishes, the remote machine can run `magvault` as a client and talk to the server over the existing SSH gate.
+- Deploy does not install a desktop environment.
+- Deploy does not open any ports beyond SSH.
+- Deploy does not create root logins.
+- After deploy finishes, the remote machine can run `magvault` as a client and talk to the server over the WireGuard tunnel.
 
 
 ### P22. WireGuard deploying tool (added 2026-12-12)
@@ -1926,7 +1926,7 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 - From the Magvault server (or a management machine) the operator can:
   - Generate a client key pair.
   - Add the client to the gateway (allowed IP, optional name).
-  - Pair the client (SSH push of the whole client, not just the config).
+  - Deploy the client (SSH push of the whole client, including WireGuard config).
   - List connected clients and their last handshake.
   - Revoke a client (remove peer, regenerate keys if needed).
 
@@ -1969,12 +1969,12 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - Add a new client (generates the key pair and the WireGuard slot).
 - Revoke a client (removes the peer and the key).
 - Re-pair a client over SSH (re-runs the key install). No USB export.
-- Pair client (shown next to each client name).
+- Deploy client (shown next to each client name).
   - Operator enters IP address, username and password.
   - Allowed only on a supported Ubuntu Server version or a supported LTS desktop.
-  - Pairing is an SSH push of the whole client. Nothing is downloaded or executed on the client.
-  - On a server: the paired machine boots straight into the Magvault UI.
-  - On a desktop: the paired machine opens a terminal running Magvault.
+  - Deploy is an SSH push of the whole client, including the WireGuard client config. Nothing is downloaded or executed on the client.
+  - On a server: the deployed machine boots straight into the Magvault UI.
+  - On a desktop: the deployed machine opens a terminal running Magvault.
 
 **Rules**
 - The module is server-only.
