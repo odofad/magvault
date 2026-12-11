@@ -1778,3 +1778,13 @@ A workbee is a machine (or the server itself) that runs jobs one at a time. It d
 - It connects over SSH (restricted key). It pulls the source it needs and pushes the result (proxy, transcript, species tags). No shared filesystem is required.
 - A workbee can run on the server or on a separate machine. The schedule manager is the same in both cases: one job at a time, no pile-up.
 - Encoder jobs first. The same claim-and-run loop can later take SpeciesNet, transcript, or other AI jobs.
+
+
+### P13. Transcripts (added 2026-12-12)
+
+Transcripts live in the main database. They are not written to the magcard or the mag folder.
+
+- A `transcripts` table holds the result (clip_id, text, language, model, created_at, and any later fields).
+- Library queues a transcript job. A workbee claims it, runs the transcription, and writes the row.
+- Schema version bumps when the table is added. No change to mags or clips.
+- One database keeps joins, backups, and migrations simple. The data volume is not a concern at Magvault scale.
