@@ -486,9 +486,9 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
     let (out, lines) = crate::zmag::helper::call(op, pw.map(|p| crate::fieldset::Secret(p.0)));
     match out {
         Ok(out) => {
-            // Import says per pool what happened; that is the answer to show.
+            // Import says per pool what happened, clear per mag; that is the answer to show.
             let said: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-            let done = if *op == Op::Import && !said.is_empty() { said.join("; ") } else { op.done() };
+            let done = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
             // The screen says it; a log the account cannot write is said there too.
             let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {done}", op.what()), &[]);
             app.status = Some((true, if logged.is_ok() { done } else { format!("{done} (not logged)") }));

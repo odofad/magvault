@@ -76,6 +76,12 @@ impl Op {
         }
     }
 
+    /// The helper's own output says what happened, per pool or per mag (import: imported or
+    /// why not; clear: each mag deleted), so that is shown instead of [`Op::done`].
+    pub fn says_itself(&self) -> bool {
+        matches!(self, Op::Import | Op::Clear(_))
+    }
+
     /// What the screen and the log say when it worked.
     pub fn done(&self) -> String {
         match self {
@@ -163,6 +169,8 @@ mod tests {
         assert_eq!(c.what(), "Create zmag-04 (backup) from sdi sdj");
         let r = Op::Replace { pool: "zmag-02".into(), old: "sdg".into(), new: "sdm".into() };
         assert_eq!(r.args(), ["zmag-replace", "zmag-02", "sdg", "sdm"]);
+        // Import and clear answer per pool or per mag in their own words.
+        assert!(Op::Import.says_itself() && Op::Clear("/m".into()).says_itself() && !r.says_itself());
         let verbs: Vec<String> = [
             Op::Scrub("p".into()),
             Op::Export("p".into()),

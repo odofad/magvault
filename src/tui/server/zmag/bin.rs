@@ -124,18 +124,18 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     let w = area.width.saturating_sub(2) as usize;
     let total: u64 = d.bin.iter().map(|m| m.size).sum();
     let marked: u64 = d.bin.iter().filter(|m| b.marked.contains(&m.id)).map(|m| m.size).sum();
+    let waiting = d.waiting_sizes();
+    let mut head = format!(" {} mag(s) hot & cold, {} on the server", d.bin.len(), human(total));
+    if !waiting.is_empty() {
+        let left: u64 = waiting.iter().map(|w| w.1).sum();
+        head.push_str(&format!(" + {} waiting to be deleted", human(left)));
+    }
+    if !b.marked.is_empty() {
+        head.push_str(&format!(" · {} marked, {}", b.marked.len(), human(marked)));
+    }
     let mut l = vec![
         Line::raw(""),
-        Line::raw(format!(
-            " {} mag(s) hot & cold, {} on the server{}",
-            d.bin.len(),
-            human(total),
-            if b.marked.is_empty() {
-                String::new()
-            } else {
-                format!(" · {} marked, {}", b.marked.len(), human(marked))
-            }
-        )),
+        Line::raw(cut(&head, w)),
         Line::raw(""),
         Line::styled(format!(" {:<24}{:<12}copies on", "    mag", "size"), dim()),
     ];
@@ -161,8 +161,8 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
             cut(&format!(" {} cleared mag(s) wait to be deleted: x (sudo password)", d.waiting.len()), w),
             crate::tui::widgets::warn(),
         ));
-        for f in d.waiting.iter().take(4) {
-            l.push(Line::styled(format!("     {}", super::view::short_folder(f)), dim()));
+        for (f, size) in waiting.iter().take(4) {
+            l.push(Line::styled(format!("     {:<17}{}", super::view::short_folder(f), human(*size)), dim()));
         }
     }
     l.push(Line::raw(""));
@@ -293,6 +293,13 @@ mod tests {
         // Cancelled: the bin says what waits; x asks again.
         let s = screen(&a, 120, 36);
         assert!(s.contains("1 cleared mag(s) wait to be deleted: x (sudo password)"), "{s}");
+        // Its files are still on the server: the total says so, and its row has its size.
+        let size = crate::util::human(a.zmag.data.bin[0].size);
+        assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");
+        assert!(
+            s.contains(&format!("{:<17}{size}", super::super::view::short_folder(&a.zmag.data.bin[0].folder))),
+            "{s}"
+        );
         press(&mut a, &[ch('x')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(_), .. })));
         press(&mut a, &[key(KeyCode::Esc)]);

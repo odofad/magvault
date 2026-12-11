@@ -82,26 +82,43 @@ fn mag_row(z: &Zmags, m: &MagSize, on: Focus, cols: &[&Tab]) -> Line<'static> {
         Span::raw("  "),
     ];
     for t in cols {
-        spans.push(Span::raw(format!("{:<4}", dot(z, &m.id, &t.id))));
+        spans.push(Span::raw(format!("{:<COL$}", dot(z, &m.id, &t.id))));
     }
     Line::from(spans)
 }
 
+/// The width of one zmag's column in the mag list.
+const COL: usize = 3;
+
+/// The zmags the mag list has a column for, as many as `room` allows: forgotten ones only
+/// when selected (their copies do not count), scrolled so the selected zmag has one. Also
+/// how many have no column.
+fn columns(z: &Zmags, room: usize) -> (Vec<&Tab>, usize) {
+    let selected = z.data.tabs.get(z.tab).map(|t| t.id.as_str());
+    let all: Vec<&Tab> = z.data.tabs.iter().filter(|t| !t.forgotten() || Some(t.id.as_str()) == selected).collect();
+    let at = all.iter().position(|t| Some(t.id.as_str()) == selected).unwrap_or(0);
+    let start = (at + 1).saturating_sub(room).min(all.len().saturating_sub(room));
+    let shown: Vec<&Tab> = all.iter().skip(start).take(room).copied().collect();
+    let hidden = all.len() - shown.len();
+    (shown, hidden)
+}
+
 fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let w = area.width.saturating_sub(2) as usize;
-    let room = w.saturating_sub(40) / 4;
-    let cols: Vec<&Tab> = z.data.tabs.iter().take(room).collect();
+    let room = w.saturating_sub(42) / COL;
+    let (cols, hidden) = columns(z, room);
+    let more = if hidden > 0 { format!("+{hidden}") } else { String::new() };
     let mut lines = vec![
         Line::raw(""),
         Line::raw(cut(&format!(" project {} ▾   (f)", z.project_name()), w)),
         Line::raw(""),
         Line::styled(
             format!(
-                " {:<20}{:<11}{:<8}{}",
+                " {:<20}{:<11}{:<8}{}{more}",
                 "  mag",
                 "size",
                 "copies",
-                cols.iter().map(|t| format!("{:<4}", t.short())).collect::<String>()
+                cols.iter().map(|t| format!("{:<COL$}", t.short())).collect::<String>()
             ),
             dim(),
         ),
@@ -443,12 +460,19 @@ mod tests {
             }
             assert!(s.contains("▶ 20250520_a3f9c2   84.0 GB      0"), "{w}x{h}\n{s}");
         }
-        // A column per zmag where there is room: three at 150, two at 120.
-        assert!(screen(&a, 150, 42).contains("copies  01  02  03"));
+        // A column per zmag where there is room: three at 150, two at 120 (and how many more).
+        assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
         assert!(screen(&a, 150, 42).contains("copies = placements across zmags. 0 or 1 shown in amber."));
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);
-        assert!(narrow.contains("copies  01  02") && !narrow.contains("copies  01  02  03"), "{narrow}");
-        assert!(narrow.contains("20250518_7be410   96.0 GB      2     ●   ●"), "{narrow}");
+        assert!(narrow.contains("copies  01 02 +1"), "{narrow}");
+        assert!(narrow.contains("20250518_7be410   96.0 GB      2     ●  ●"), "{narrow}");
+        // The columns follow the selected zmag; a forgotten one has none unless selected.
+        let mut a = zmag_app();
+        a.zmag.tab = 2;
+        assert!(screen(&a, 120, 36).contains("copies  02 03 +1"), "{}", screen(&a, 120, 36));
+        a.zmag.tab = 0;
+        a.zmag.data.tabs[1].place = super::super::data::Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
+        assert!(screen(&a, 150, 42).contains("copies  01 03 "), "{}", screen(&a, 150, 42));
     }
 }

@@ -86,6 +86,13 @@ pub struct ZData {
 }
 
 impl ZData {
+    /// The cleared mags waiting to be deleted with their size (as stored at ingest; 0 when
+    /// the database no longer knows the folder): their files are still on the server.
+    pub fn waiting_sizes(&self) -> Vec<(&str, u64)> {
+        let size = |f: &str| self.all_mags.iter().find(|m| m.folder == f).map_or(0, |m| m.size);
+        self.waiting.iter().map(|f| (f.as_str(), size(f))).collect()
+    }
+
     /// Zmags holding a complete copy of `mag`.
     pub fn copies(&self, mag: &str) -> Vec<&str> {
         self.placements
