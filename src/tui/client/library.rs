@@ -62,6 +62,8 @@ pub struct Loaded {
     pub projects: Vec<Project>,
     pub psel: usize,
     pub mags: Vec<MagState>,
+    /// Cold mags still on the server ("hot & cold"), by id.
+    pub hot: BTreeSet<String>,
     pub msel: usize,
     pub clips: Vec<LibClip>,
     pub csel: usize,
@@ -76,7 +78,10 @@ pub fn load(t: &crate::client::Transport, ask: &LoadAsk) -> crate::error::Result
     let mut l = Loaded { projects: t.library_projects()?, ..Loaded::default() };
     l.psel = at(l.projects.iter().map(|p| &p.id), &ask.keep.project, ask.psel);
     if let Some(p) = l.projects.get(l.psel) {
-        l.mags = t.library_mags(&p.id)?;
+        let mags = t.library_mags(&p.id)?;
+        let hot = mags.iter().filter(|m| m.on_server && m.mag.status == crate::mag::store::MagStatus::Cold);
+        l.hot = hot.map(|m| m.mag.id.clone()).collect();
+        l.mags = mags.into_iter().map(|m| m.mag).collect();
     }
     l.msel = at(l.mags.iter().map(|m| &m.id), &ask.keep.mag, 0);
     if let Some(m) = l.mags.get(l.msel) {
@@ -144,7 +149,7 @@ impl ClientLib {
             Ok(n) => {
                 l.error = None;
                 (l.projects, l.psel, l.mags, l.msel, l.csel) = (n.projects, n.psel, n.mags, n.msel, n.csel);
-                (l.export, l.exports) = (n.export, n.exports);
+                (l.export, l.exports, l.hot) = (n.export, n.exports, n.hot);
                 self.folder = l.mag().map(|m| m.folder.clone()).unwrap_or_default();
                 self.src = n.clips;
                 self.rows();

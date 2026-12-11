@@ -85,7 +85,7 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | Gate verb | Version line | Lines | Reader | Another version | Round-trip test |
 |---|---|---|---|---|---|
 | `library-projects` | `magvault-library-projects/1` | `uuid \| open/closed \| real/temp \| name`, every project | `library::gate::parse_projects` | empty list | `library::gate::the_answers_read_back_on_the_client` |
-| `library-mags <project>` | `magvault-library-mags/1` | `uuid \| state \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …) | `parse_mags` | empty list | same |
+| `library-mags <project>` | `magvault-library-mags/2` | `uuid \| state \| on server \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …; on server: `yes` when the folder is in the mags folder, so a cold one is hot & cold; `/1` had no on-server field) | `parse_mags` | empty list | same |
 | `library-clips <mag>` | `magvault-library-clips/1` | `uuid \| proxy state \| extension or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file | `parse_clips` | empty list | same |
 | `library-export <export>` | `magvault-library-export/1` | `id:`, `name:`, `project:`, `started:`, then `clip: uuid \| mag uuid \| mag state \| mag folder \| file name` and `pull: mag uuid \| state` lines; nothing after the version line when there is no such export | `parse_export` | no export | same |
 | `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |

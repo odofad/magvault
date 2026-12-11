@@ -26,6 +26,9 @@ fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
     lib.psel = at(lib.projects.iter().map(|p| &p.id), &keep.project, lib.psel);
     let project = lib.project().map(|p| p.id.clone()).unwrap_or_default();
     lib.mags = mags::states_of_project(&db, &project)?;
+    let on_server = |m: &&crate::mag::store::MagState| cfg.paths.mags.join(&m.folder).is_dir();
+    lib.hot =
+        lib.mags.iter().filter(|m| m.status == mags::MagStatus::Cold).filter(on_server).map(|m| m.id.clone()).collect();
     lib.msel = at(lib.mags.iter().map(|m| &m.id), &keep.mag, 0);
     let mag = lib.mag().map(|m| m.id.clone()).unwrap_or_default();
     lib.clips = mags::clips_of(&db, &mag)?
@@ -69,7 +72,12 @@ mod tests {
         let mut lib = Library::default();
         load(&s.cfg, &mut lib);
         assert_eq!((lib.projects.len(), lib.mags.len(), lib.clips.len()), (1, 1, 2), "{:?}", lib.error);
-        assert!(lib.export.is_none());
+        assert!(lib.export.is_none() && lib.hot.is_empty());
+        // Cold with its folder still on the server: hot & cold.
+        s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
+        std::fs::create_dir_all(s.cfg.paths.mags.join(&lib.mags[0].folder)).unwrap();
+        load(&s.cfg, &mut lib);
+        assert!(lib.hot.contains(M), "{:?}", lib.error);
         // serve creates the export and adds the second clip; the next read shows it.
         let apply = |action, fill: &dyn Fn(&mut Request)| {
             let mut r = Request::new(action).unwrap();

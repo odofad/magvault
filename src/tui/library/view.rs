@@ -46,6 +46,14 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     }
 }
 
+/// A mag's word on this screen: `hot & cold` for a cold mag still on the server.
+fn mag_word(l: &Library, id: &str, s: MagStatus) -> (&'static str, Style) {
+    if s == MagStatus::Cold && l.hot.contains(id) {
+        return ("hot & cold", warn());
+    }
+    state_word(s)
+}
+
 /// `warm` / `cold` / `pulling` (other states as stored).
 pub fn state_word(s: MagStatus) -> (&'static str, Style) {
     match s {
@@ -91,7 +99,7 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library) {
     let mut lines = vec![Line::raw("")];
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
-        let (word, style) = state_word(m.status);
+        let (word, style) = mag_word(l, &m.id, m.status);
         let name = cut(&m.folder, w.saturating_sub(word.len() + 3));
         let pad = w.saturating_sub(word.len() + 3);
         lines.push(Line::from(vec![
@@ -102,7 +110,8 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library) {
     if l.mags.is_empty() {
         lines.push(Line::styled("  no mags", dim()));
     }
-    let lines = with_legend(lines, &["warm = online on server", "cold = on a zmag only"], area);
+    let legend = ["warm = online on server", "cold = on a zmag only", "hot & cold = both"];
+    let lines = with_legend(lines, &legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
 }
 
@@ -168,7 +177,7 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
             if detail == Detail::Tech {
                 lines.push(Line::styled(cut(&format!(" export {}", e.id), w), dim()));
             }
-            export_lines(&mut lines, e, w, l.side);
+            export_lines(&mut lines, l, e, w);
         }
     }
     if let Some(n) = &l.note {
@@ -181,14 +190,15 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     f.render_widget(Paragraph::new(lines).block(pane("4 Player and export list", l.pane() == Pane::Export)), area);
 }
 
-fn export_lines(lines: &mut Vec<Line<'static>>, e: &ExportView, w: usize, side: Side) {
+fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: usize) {
+    let side = l.side;
     lines.push(Line::raw(cut(&format!(" name  {}", e.name), w)));
     lines.push(Line::styled(format!(" {:<pad$}in     out", "mag / clip", pad = w.saturating_sub(14)), dim()));
     let mut last = "";
     for c in &e.clips {
         if c.mag_folder != last {
             last = &c.mag_folder;
-            let (word, style) = state_word(c.mag_status);
+            let (word, style) = mag_word(l, &c.mag_id, c.mag_status);
             let name = cut(&c.mag_folder, w.saturating_sub(word.len() + 3));
             lines.push(Line::from(vec![
                 ratatui::text::Span::raw(format!(" {name:<pad$} ", pad = w.saturating_sub(word.len() + 3))),
@@ -302,5 +312,11 @@ mod tests {
         let s = screen(&l, 120, 36);
         assert!(!s.contains("Proxies") && !s.contains("p pull") && s.contains("(mpv on the 320p proxy)"), "{s}");
         assert_eq!(state_word(MagStatus::Pulling).0, "pulling");
+        // A cold mag still on the server is hot & cold, in the Mags pane and the export list.
+        with_export(&mut l);
+        assert!(!screen(&l, 150, 42).contains("hot & cold  "), "only the legend");
+        l.hot.insert(COLD.into());
+        let s = screen(&l, 150, 42);
+        assert_eq!(s.matches("hot & cold").count(), 3, "mag, export list and legend\n{s}");
     }
 }

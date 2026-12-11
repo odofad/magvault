@@ -21,7 +21,7 @@ use std::path::Path;
 use std::time::Duration;
 
 pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
-pub const MAGS_FORMAT: &str = "magvault-library-mags/1";
+pub const MAGS_FORMAT: &str = "magvault-library-mags/2";
 pub const CLIPS_FORMAT: &str = "magvault-library-clips/1";
 pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
 pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
@@ -70,7 +70,7 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
     };
     match v {
         LibraryVerb::Projects => projects_text(&db),
-        LibraryVerb::Mags => mags_text(&db, &id(args)?),
+        LibraryVerb::Mags => mags_text(&db, &cfg.paths.mags, &id(args)?),
         LibraryVerb::Clips => clips_text(&db, &cfg.paths.proxies, &id(args)?),
         LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
         LibraryVerb::Exports => exports_text(&db),
@@ -134,22 +134,32 @@ pub fn parse_projects(text: &str) -> Vec<Project> {
         .collect()
 }
 
-/// `uuid | state | folder`, newest folder first.
-pub fn mags_text(db: &Db, project: &str) -> Result<String> {
+/// A mag as the client's Library sees it: its state, and whether its folder is on the
+/// server (a cold one that is is "hot & cold").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibMag {
+    pub mag: MagState,
+    pub on_server: bool,
+}
+
+/// `uuid | state | on server (yes/no) | folder`, newest folder first.
+pub fn mags_text(db: &Db, mags_dir: &Path, project: &str) -> Result<String> {
     let mut out = version_line(MAGS_FORMAT);
     for m in mags::states_of_project(db, project)? {
-        out.push_str(&format!("{}{SEP}{}{SEP}{}\n", m.id, m.status, m.folder));
+        let here = if mags_dir.join(&m.folder).is_dir() { "yes" } else { "no" };
+        out.push_str(&format!("{}{SEP}{}{SEP}{here}{SEP}{}\n", m.id, m.status, m.folder));
     }
     Ok(out)
 }
 
-pub fn parse_mags(text: &str) -> Vec<MagState> {
+pub fn parse_mags(text: &str) -> Vec<LibMag> {
     let Ok(text) = versioned(text, MAGS_FORMAT) else { return Vec::new() };
     text.lines()
         .filter_map(|l| {
-            let mut f = l.splitn(3, SEP);
-            let (id, status, folder) = (f.next()?, f.next()?, f.next()?);
-            Some(MagState { id: id.into(), status: status.parse().ok()?, folder: folder.into() })
+            let mut f = l.splitn(4, SEP);
+            let (id, status, here, folder) = (f.next()?, f.next()?, f.next()?, f.next()?);
+            let mag = MagState { id: id.into(), status: status.parse().ok()?, folder: folder.into() };
+            Some(LibMag { mag, on_server: here == "yes" })
         })
         .collect()
 }
@@ -312,9 +322,11 @@ mod tests {
             (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].open, ps[0].kind),
             (P, "Bamba Cuts", true, Kind::Real)
         );
-        let ms = parse_mags(&mags_text(&s.db, P).unwrap());
-        assert_eq!((ms[0].id.as_str(), ms[0].status), (M, MagStatus::Cold));
+        let ms = parse_mags(&mags_text(&s.db, &s.cfg.paths.mags, P).unwrap());
+        assert_eq!((ms[0].mag.id.as_str(), ms[0].mag.status, ms[0].on_server), (M, MagStatus::Cold, false));
         let folder = mags::get(&s.db, M).unwrap().unwrap().folder;
+        std::fs::create_dir_all(s.cfg.paths.mags.join(&folder)).unwrap();
+        assert!(parse_mags(&mags_text(&s.db, &s.cfg.paths.mags, P).unwrap())[0].on_server, "hot & cold");
         let px = s.cfg.paths.proxies.join("db").join(&folder).join("A");
         std::fs::create_dir_all(&px).unwrap();
         std::fs::write(px.join("C1.MP4.mp4"), b"p").unwrap();
@@ -346,7 +358,7 @@ mod tests {
         let names = parse_exports(&exports_text(&s.db).unwrap());
         assert_eq!(names, [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }]);
         // Another version is not read.
-        assert!(parse_mags("format: magvault-library-mags/2\nx | online | y\n").is_empty());
+        assert!(parse_mags("format: magvault-library-mags/1\nx | online | y\n").is_empty());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

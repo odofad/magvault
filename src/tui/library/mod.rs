@@ -76,6 +76,8 @@ pub struct Library {
     pub projects: Vec<Project>,
     pub psel: usize,
     pub mags: Vec<MagState>,
+    /// Cold mags whose folder is still on the server ("hot & cold"), by id.
+    pub hot: std::collections::BTreeSet<String>,
     pub msel: usize,
     pub clips: Vec<ClipRow>,
     pub csel: usize,

@@ -232,6 +232,7 @@ Both:
 - `e` records the export and asks the Zmag manager for its cold mags; the media copy comes later. After `e` the list shows `started <time>`, and `pull requested: <mag folder>` for each cold mag.
 - Keys line: `Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard` (the client adds `p pull proxies`).
 - With no export open, the first `a` asks for the export's name in a popup that lists the project's exports. A new name creates the export; the name of one of them reopens it and adds the clip (leaving the Library closes the open export; this is how it comes back, as well as Export bins → `e`). A name another project's export has is refused in the popup and nothing is sent.
+- A cold mag whose folder is still on the server (evicted, not cleared) shows `hot & cold`, in the Mags pane and on the export list; the Mags legend has a third line, `hot & cold = both`. Exporting a clip of it brings it online without a copy.
 
 Client (the gate commands make these visible):
 - The title is `Library`. The client reads everything through the gate (`library-projects`, `library-mags`, `library-clips`, `library-exports`, `library-export`); while a read is on its way the Clips pane says `reading from the server …`. A read that fails shows its reason under the export list.

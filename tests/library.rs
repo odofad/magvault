@@ -88,8 +88,11 @@ fn a_client_key_browses_the_library_and_its_export_requests_are_applied_by_serve
     let ps = lib::parse_projects(&answer(&gate(&s, "dit-a", "library-projects")));
     assert_eq!(ps.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Bamba"]);
     let ms = lib::parse_mags(&answer(&gate(&s, "dit-a", &format!("library-mags {}", uuid(1)))));
-    let states: Vec<_> = ms.iter().map(|m| (m.id.clone(), m.status.as_str())).collect();
-    assert!(states.contains(&(uuid(21), "cold")) && states.contains(&(uuid(20), "online")), "{states:?}");
+    let states: Vec<_> = ms.iter().map(|m| (m.mag.id.clone(), m.mag.status.as_str(), m.on_server)).collect();
+    // The cold mag's folder is still on the server: hot & cold.
+    assert!(states.contains(&(uuid(21), "cold", true)) && states.contains(&(uuid(20), "online", true)), "{states:?}");
+    let names = lib::parse_exports(&answer(&gate(&s, "dit-a", "library-exports")));
+    assert!(names.is_empty(), "no export yet: {names:?}");
     let cs = lib::parse_clips(&answer(&gate(&s, "dit-a", &format!("library-clips {}", uuid(20)))));
     assert_eq!(cs.iter().map(|c| c.proxy_rel()).collect::<Vec<_>>(), [Some("A/C1.MP4.mp4".into()), None]);
 

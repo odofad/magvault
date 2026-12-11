@@ -335,8 +335,9 @@ impl Transport {
         Ok(lib::parse_projects(&self.call(LibraryVerb::Projects.as_str())?))
     }
 
-    /// A project's mags with their state (online / cold / …), newest folder first.
-    pub fn library_mags(&self, project: &str) -> Result<Vec<crate::mag::store::MagState>> {
+    /// A project's mags with their state (online / cold / …) and whether each is on the
+    /// server, newest folder first.
+    pub fn library_mags(&self, project: &str) -> Result<Vec<lib::LibMag>> {
         Ok(lib::parse_mags(&self.call(&format!("{} {project}", LibraryVerb::Mags))?))
     }
 
