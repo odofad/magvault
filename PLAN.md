@@ -1868,3 +1868,14 @@ All Magvault config lives on ZFS datasets. The only file that does not live on a
 - The database lives on its own dedicated dataset (P14). It is not the same dataset as the config.
 - Both datasets are created or adopted during setup (P17).
 - Magvault refuses to start if the path in the pointer does not resolve to a ZFS dataset.
+
+
+### P19. Portability rationale (added 2026-12-12)
+
+The ZFS-only design exists so the entire library and database can move to a new server, or survive an OS rebuild, by moving the drives.
+
+- All Magvault data (mags, database, config, proxies, bins, logs) lives on ZFS datasets.
+- The only file outside those datasets is the pointer that names the config dataset.
+- Moving the pool to another machine and updating the pointer is enough to resume. No Magvault-specific export or import is required.
+- ZFS checksums and snapshots provide the integrity and recovery guarantees. Magvault does not re-implement them.
+- The operator is not offered choices that break this. The program decides the layout. This is intentional.
