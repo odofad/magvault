@@ -1801,3 +1801,21 @@ The database lives on its own ZFS dataset. Snapshots are the backup and recovery
 - Restore is a ZFS rollback or clone of a snapshot, then restart. No Magvault-specific restore tool.
 - The dataset uses `recordsize=16K` (or 8K) and `compression=lz4`. `sync=always` is optional if the pool is already safe.
 - The mag folders remain the source of truth. The database is only the index. A bad database can be rolled back without touching media.
+
+
+### P15. Dashboard database and mag counts (added 2026-12-12)
+
+The dashboard shows a database block and mag counts.
+
+**Database block**
+- Schema version
+- File size of `magvault.sqlite`
+- Last ZFS snapshot name and time on the database dataset (read from `zfs list -t snapshot`)
+- Simple health: ok / locked / missing
+
+**Mag counts**
+- Total mags
+- Hot mags (online, on disk)
+- Cold mags (on zmag only)
+
+Counts come from the database. Snapshot info comes from ZFS. Both are read-only. No write from the dashboard.
