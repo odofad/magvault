@@ -1819,3 +1819,14 @@ The dashboard shows a database block and mag counts.
 - Cold mags (on zmag only)
 
 Counts come from the database. Snapshot info comes from ZFS. Both are read-only. No write from the dashboard.
+
+
+### P16. Dashboard ZFS block (added 2026-12-12)
+
+The dashboard shows a ZFS block for the Magvault datasets.
+
+- Lists mounted Magvault datasets (mags, db, proxies, bins, telemetry, etc.)
+- Shows used / available space per dataset
+- Flags problems: degraded pool, faulted drive, scrub errors, snapshot failure, dataset not mounted
+- Data comes from `zfs list` and `zpool status`. Read-only. No write from the dashboard.
+- The block is server-only. The client dashboard does not show it.
