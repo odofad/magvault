@@ -1388,6 +1388,9 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - Explicit evict to cold (requires ≥ 2 placements).
 - Placement tracking + on-zmag manifest.
 - Local pool health.
+- Built beyond the list (decided while building): import (`i`, by-id paths), forget a zmag, the recycle bin
+  with clearing through the helper, cold pull on export, drive replace (`r`; a drive SMART calls failing is
+  refused), multipath path state in pool health and the log.
 
 ### Phase 5 – Remaining modules
 - Export bins browser (read-only, shortcut to Library).
@@ -1416,7 +1419,6 @@ See NOTES.md. Main ones in use:
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Encode queue implementation details (how the server notices a new mag and enqueues the job).
 - Card-layout detection completeness and fallback.
-- Exact on-zmag manifest format and location.
 - Telemetry JSON schema.
 - Failure and retry semantics for every copy path.
 - Details of the later split UI.

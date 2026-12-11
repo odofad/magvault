@@ -132,6 +132,14 @@ everything on them is erased.
 - [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`
       shows `/dev/disk/by-id/dm-uuid-mpath-…`; pool health shows the paths beside `dm-N`; `m` reads its SMART
       (through the first path)
+- [ ] a path of that drive offline (`echo offline` to its `device/state`, then `running`): pool health shows
+      "multipath (sdX offline, sdY) · 1 of 2 paths up" in amber and a `[!]` line; the log has a WARN
+      "… lost a path" within 5 s and an INFO "… all 2 paths up again" after; copies and scrub keep going
+- [ ] `n` and `r` show each drive's serial; `r` with two or more drives preselects nothing (Enter says to
+      choose first); a drive SMART calls failing is refused by the helper, naming its serial; a disk with an
+      empty partition table is named under the lists ("not listed: … has a partition table")
+- [ ] `r` replace: the new drive resilvers, a scrub is clean, the mags on the zmag still verify
+- [ ] a quick burst of `c` on several mags: each is kept while serve answers and all are queued
 - [ ] clean up: `sudo zpool destroy zmag-01` by hand (eject and destroy are not in this pass); `sudo wipefs -a`
       each drive's by-id `-part1`, `-part9` and whole-disk path; a multipath drive has no partitions (ZFS labels
       the map itself), so wipe its `dm-uuid-mpath-…` path, never its sdX paths; restart serve; a zmag
@@ -143,7 +151,9 @@ everything on them is erased.
 - [ ] Client can pull 320p proxies (built, not yet on hardware)
 - [x] Zmag create / copy / auto-backup (`docs/tests/zmag-retest-29634aa-20261210.md`)
 - [x] Zmag eject / import, evict and recycle bin, cold pull (`docs/tests/zmag-phase4-893e89c-20261211.md`;
-      the group access after a pull and the Library reopen are retested on the next build)
+      group access after a pull and the Library reopen: `docs/tests/zmag-group-6ce2292-20261211.md`)
+- [x] Zmag drive replace and multipath failover (`docs/tests/zmag-replace-failover-6ce2292-20261211.md`;
+      the path state in pool health and the safer drive lists are retested on the next build)
 - [x] Logging writes back to magcard (short check at `c65eaad`)
 - [ ] Export card and cold-pull request (built, not yet on hardware)
 - [x] Key module generate + USB export (Key module hardware check above)
