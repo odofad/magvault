@@ -12,6 +12,8 @@ pub struct RawDrive {
     pub name: String,
     pub size: u64,
     pub model: String,
+    /// Tells two drives of one model apart (empty when lsblk has none, as for a loop).
+    pub serial: String,
     /// Every path to this disk when there is more than one (`sdm`, `sdo`): a dual-ported
     /// disk is one drive, never two.
     pub paths: Vec<String>,
@@ -45,7 +47,7 @@ pub enum Loops {
 }
 
 /// The `lsblk -P -b` columns the drive list reads (the WWN groups a disk's paths).
-pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,PKNAME,MODEL,WWN";
+pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,PKNAME,MODEL,SERIAL,WWN";
 
 type Row = std::collections::BTreeMap<String, String>;
 
@@ -90,11 +92,13 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
             d.paths.push(get(r, "PKNAME"));
             continue;
         }
-        let model = match kind.as_str() {
-            "loop" => "loop device".to_string(),
-            "mpath" => rows.iter().find(|p| kname(p) == get(r, "PKNAME")).map(|p| get(p, "MODEL")).unwrap_or_default(),
-            _ => get(r, "MODEL"),
+        // A multipath map has its disk's model and serial on its paths.
+        let from = |k: &str| match kind.as_str() {
+            "mpath" => rows.iter().find(|p| kname(p) == get(r, "PKNAME")).map(|p| get(p, k)).unwrap_or_default(),
+            _ => get(r, k),
         };
+        let model = if kind == "loop" { "loop device".to_string() } else { from("MODEL") };
+        let serial = from("SERIAL");
         let wwn = get(r, "WWN");
         if let Some((_, at)) = wwns.iter().find(|(w, _)| !w.is_empty() && *w == wwn) {
             out[*at].paths.push(name);
@@ -106,7 +110,45 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
             (vec![name.clone()], Multipath::No)
         };
         wwns.push((wwn, out.len()));
-        out.push(RawDrive { name, size, model, paths, multipath });
+        out.push(RawDrive { name, size, model, serial, paths, multipath });
+    }
+    out
+}
+
+/// A disk that looks blank but is not listed, and why (shown under the drive lists, so a
+/// drive is never missing without a word).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOut {
+    /// `dm-3 (mpathc)` or `sdq`.
+    pub drive: String,
+    pub why: String,
+}
+
+/// Disks and multipath maps whose only children are empty partitions (an old partition
+/// table, a stale partition map): nothing on them, but not raw either. Disks holding a
+/// filesystem, a pool member, LVM or a multipath map are in use and not named here.
+pub fn left_out(text: &str) -> Vec<LeftOut> {
+    let rows: Vec<Row> = text.lines().map(crate::fieldset::disks::lsblk_pairs).collect();
+    let empty = |r: &Row| get(r, "FSTYPE").is_empty() && get(r, "MOUNTPOINT").is_empty();
+    let mut out: Vec<LeftOut> = Vec::new();
+    for r in &rows {
+        let (name, kind) = (kname(r), get(r, "TYPE"));
+        let fits = (kind == "disk" && !name.starts_with("dm-")) || (kind == "mpath" && name.starts_with("dm-"));
+        if !fits
+            || !empty(r)
+            || !valid_disk_name(&name)
+            || out.iter().any(|o| o.drive.split(' ').next() == Some(name.as_str()))
+        {
+            continue;
+        }
+        let kids: Vec<&Row> = rows.iter().filter(|c| get(c, "PKNAME") == name).collect();
+        let grandkids = |c: &Row| rows.iter().any(|g| get(g, "PKNAME") == kname(c));
+        if kids.is_empty() || !kids.iter().all(|c| get(c, "TYPE") == "part" && empty(c) && !grandkids(c)) {
+            continue;
+        }
+        let shown = get(r, "NAME");
+        let drive = if shown.is_empty() || shown == name { name } else { format!("{name} ({shown})") };
+        out.push(LeftOut { drive, why: "has a partition table with nothing on it; wipe it to use it".into() });
     }
     out
 }
@@ -124,16 +166,23 @@ pub fn paths_in(sys: &std::path::Path, name: &str) -> Vec<String> {
     v
 }
 
-/// The raw drives on this machine.
+/// The drives a zmag can use, and the blank-looking ones it cannot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Found {
+    pub raw: Vec<RawDrive>,
+    pub left_out: Vec<LeftOut>,
+}
+
+/// The raw drives on this machine, and those left out.
 ///
 /// # Errors
 /// `lsblk` missing or failing.
-pub fn list() -> crate::error::Result<Vec<RawDrive>> {
+pub fn list() -> crate::error::Result<Found> {
     let loops =
         if std::path::Path::new(crate::fieldset::disks::ALLOW_LOOP).exists() { Loops::Listed } else { Loops::Hidden };
     let text =
         crate::cmd::Cmd::new("lsblk").args(["-P", "-b", "-o", COLUMNS]).c_locale().timeout(crate::cmd::QUICK).run()?;
-    Ok(raw(&text, loops))
+    Ok(Found { raw: raw(&text, loops), left_out: left_out(&text) })
 }
 
 #[cfg(test)]
@@ -166,7 +215,8 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
     #[test]
     fn a_disk_with_two_paths_is_one_drive_and_a_multipath_device_replaces_its_paths() {
         let line = |n: &str, t: &str, pk: &str, m: &str, w: &str| {
-            format!("NAME=\"{n}\" KNAME=\"{n}\" SIZE=\"3000592982016\" TYPE=\"{t}\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"{pk}\" MODEL=\"{m}\" WWN=\"{w}\"\n")
+            let serial = if m.is_empty() { "" } else { "PCKBJ6UX" };
+            format!("NAME=\"{n}\" KNAME=\"{n}\" SIZE=\"3000592982016\" TYPE=\"{t}\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"{pk}\" MODEL=\"{m}\" SERIAL=\"{serial}\" WWN=\"{w}\"\n")
         };
         // Blacklisted from multipath: both paths are plain disks with the same WWN.
         let two = line("sdm", "disk", "", "HGST HUS724030ALS640", "0x5000cca05859fccc")
@@ -190,10 +240,15 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
             (d[0].name.as_str(), d[0].model.as_str(), d[0].multipath),
             ("dm-0", "HGST HUS724030ALS640", Multipath::Device)
         );
-        assert_eq!(d[0].note(), "multipath (sdm sdo)");
-        // A partitioned multipath device is in use.
-        let used = mp + &line("dm-1", "part", "dm-0", "", "");
+        assert_eq!((d[0].note(), d[0].serial.as_str()), ("multipath (sdm sdo)".into(), "PCKBJ6UX"), "from its path");
+        assert!(left_out(&mp).is_empty(), "the paths hold a map: in use, not left out");
+        // A multipath device with an empty partition (a stale map) is not raw; it is named.
+        let used = mp + &line("dm-1", "part", "dm-0", "", "").replacen("NAME=\"dm-1\"", "NAME=\"mpatha-part1\"", 1);
         assert!(raw(&used, Loops::Hidden).is_empty());
+        let out = left_out(&used);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert_eq!(out[0].drive, "dm-0 (mpatha)");
+        assert!(out[0].why.starts_with("has a partition table"));
     }
 
     #[test]
@@ -203,5 +258,9 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
         assert_eq!(names(Loops::Listed), ["sdi", "sdn", "loop3"], "an empty loop device is not");
         let d = &raw(LSBLK, Loops::Hidden)[0];
         assert_eq!((d.size, d.model.as_str()), (4000787030016, "ST4000VN006"));
+        // The OS disk (ext4) and the old pool member (zfs_member) are in use: not left out.
+        assert!(left_out(LSBLK).is_empty());
+        let blank = "NAME=\"sdq\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\"\nNAME=\"sdq1\" SIZE=\"4000000000000\" TYPE=\"part\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"sdq\"\n";
+        assert_eq!(left_out(blank).iter().map(|o| o.drive.as_str()).collect::<Vec<_>>(), ["sdq"]);
     }
 }

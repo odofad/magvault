@@ -25,6 +25,8 @@ pub enum Pane {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Create {
     pub drives: Vec<RawDrive>,
+    /// Blank-looking drives that are not listed, and why.
+    pub left_out: Vec<crate::zmag::drives::LeftOut>,
     /// The marked drives' names.
     pub marked: Vec<String>,
     pub sel: usize,
@@ -48,7 +50,9 @@ pub const HELP: &[&str] = &[
     "  chooses the role: primary or backup (fixed once created). The name is the next free",
     "  zmag-NN. Enter creates it (asks for the sudo password): the four drives are erased,",
     "  the pool is created with the fixed properties and mounted at /mnt/zmags/<name>.",
-    "  Pools that are not zmags are never touched.",
+    "  Pools that are not zmags are never touched. A drive SMART calls failing is refused",
+    "  by the helper. A drive with an empty partition table is not listed (named below the",
+    "  list): wipe it first. The serial tells two drives of one model apart.",
     "",
     "  Tab pane · Esc back to the zmag manager · any key closes",
 ];
@@ -61,8 +65,8 @@ impl Create {
     /// Read the raw drives again (marks kept on drives still there) and the next name.
     pub fn load(&mut self, tabs: &[Tab], others: &[String]) {
         match crate::zmag::drives::list() {
-            Ok(d) => (self.drives, self.error) = (d, None),
-            Err(e) => (self.drives, self.error) = (Vec::new(), Some(e.into_msg())),
+            Ok(d) => (self.drives, self.left_out, self.error) = (d.raw, d.left_out, None),
+            Err(e) => (self.drives, self.left_out, self.error) = (Vec::new(), Vec::new(), Some(e.into_msg())),
         }
         self.set_drives(tabs, others);
     }
@@ -96,6 +100,7 @@ impl App {
     pub(super) fn open_create(&mut self) -> Option<Action> {
         let c = Create {
             drives: Vec::new(),
+            left_out: Vec::new(),
             marked: Vec::new(),
             sel: 0,
             pane: Pane::Drives,
@@ -150,12 +155,14 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
     let rw = if area.width >= 150 { 71 } else { 58 };
     let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(rw)]).areas(area);
     let w = left.width.saturating_sub(2) as usize;
-    let mut l = vec![Line::raw(""), Line::styled(format!(" {:<11}{:<17}{:<9}state", "drive", "model", "size"), dim())];
+    let head = format!(" {:<11}{:<15}{:<13}{:<9}state", "drive", "model", "serial", "size");
+    let mut l = vec![Line::raw(""), Line::styled(head, dim())];
     for (i, d) in c.drives.iter().enumerate() {
         let mark = if c.marked.contains(&d.name) { "[x]" } else { "[ ]" };
         let on = i == c.sel && c.pane == Pane::Drives;
+        let (model, serial) = (cut(&d.model, 14), cut(&d.serial, 12));
         l.push(Line::raw(cut(
-            &format!(" {}{mark} {:<7}{:<17}{:<9}raw, unused", sel(on), d.name, cut(&d.model, 16), human(d.size)),
+            &format!(" {}{mark} {:<7}{model:<15}{serial:<13}{:<9}raw", sel(on), d.name, human(d.size)),
             w,
         )));
         if !d.note().is_empty() {
@@ -166,6 +173,9 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
         Some(e) => l.push(Line::styled(cut(&format!("   {e}"), w), warn())),
         None if c.drives.is_empty() => l.push(Line::styled("   no raw drives", dim())),
         None => {}
+    }
+    for o in &c.left_out {
+        l.push(Line::styled(cut(&format!("   not listed: {} {}", o.drive, o.why), w), warn()));
     }
     l.push(Line::raw(""));
     l.push(Line::raw(format!(" {} of 4 marked", c.marked.len())));
@@ -238,11 +248,13 @@ mod tests {
         assert_eq!(one(&mut a, ch('n')), Some(Action::Zmag(ZAct::Load)));
         let lsblk: String = [("sdi", "ST4000VN006"), ("sdj", "ST4000VN006"), ("sdk", "ST4000VN006"), ("sdl", "ST4000VN006"), ("sdm", "WD40EFAX")]
             .iter()
-            .map(|(n, m)| format!("NAME=\"{n}\" PATH=\"/dev/{n}\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\" MODEL=\"{m}\"\n"))
+            .map(|(n, m)| format!("NAME=\"{n}\" PATH=\"/dev/{n}\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\" MODEL=\"{m}\" SERIAL=\"ZC2{n}\"\n"))
             .collect();
         let (tabs, others) = (a.zmag.data.tabs.clone(), a.zmag.data.others.clone());
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         c.drives = crate::zmag::drives::raw(&lsblk, crate::zmag::drives::Loops::Hidden);
+        let stale = "NAME=\"mpathc\" KNAME=\"dm-3\" SIZE=\"4000787030016\" TYPE=\"mpath\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\"\nNAME=\"mpathc-part1\" KNAME=\"dm-4\" SIZE=\"4000000000000\" TYPE=\"part\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"dm-3\"\n";
+        c.left_out = crate::zmag::drives::left_out(stale);
         c.set_drives(&tabs, &others);
         assert_eq!(c.name, "zmag-04", "the next free name, the remote zmag-03 counted");
         // Three marked: Enter refuses.
@@ -256,8 +268,9 @@ mod tests {
             for want in [
                 "Zmag manager  ·  new zmag",
                 "1 Raw drives (mark exactly four)",
-                "[x] sdi",
+                "[x] sdi    ST4000VN006    ZC2sdi       4.0 TB   raw",
                 "[ ] sdm",
+                "not listed: dm-3 (mpathc) has a partition table",
                 "4 of 4 marked",
                 "tank      not a zmag, ignored",
                 "2 Confirm",
@@ -312,7 +325,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
-                "[x] sdm    HGST HUS724030AL 3.0 TB   raw, unused",
+                "[x] sdm    HGST HUS72403…              3.0 TB   raw",
                 "2 paths: sdm sdo (one disk)",
                 "4 of 4 marked",
                 "about 5.8 TB usable",

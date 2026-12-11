@@ -26,6 +26,14 @@ pub enum Pane {
     Drives,
 }
 
+/// The replacement drive in the `r` popup: nothing until ↑↓ picks one (Enter on nothing is
+/// refused), so a drive is never rebuilt onto by a stray Enter. With one drive, that one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    Nothing,
+    At(usize),
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Health {
     /// The selected pool (an index into the tabs).
@@ -39,8 +47,10 @@ pub struct Health {
     pub smart: Option<(String, Smart)>,
     /// Raw drives a replacement can use.
     pub raw: Vec<RawDrive>,
-    /// `r`: the replacement being chosen (index into `raw`).
-    pub pick: Option<usize>,
+    /// Blank-looking drives that are not listed, and why.
+    pub left_out: Vec<crate::zmag::drives::LeftOut>,
+    /// `r`: the replacement being chosen.
+    pub pick: Option<Pick>,
     /// A multipath drive's paths and their states (`dm-1` → `sdm`, `sdo`), shown beside it.
     pub paths: std::collections::BTreeMap<String, Vec<PathState>>,
 }
@@ -78,7 +88,8 @@ impl Health {
             },
             _ => (None, None),
         };
-        self.raw = crate::zmag::drives::list().unwrap_or_default();
+        let found = crate::zmag::drives::list().unwrap_or_default();
+        (self.raw, self.left_out) = (found.raw, found.left_out);
         self.paths = self
             .status
             .iter()
@@ -104,8 +115,8 @@ impl App {
     pub(super) fn health_key(&mut self, k: KeyEvent) -> Option<Action> {
         let tabs = self.zmag.data.tabs.clone();
         let Sub::Health(h) = &mut self.zmag.sub else { return None };
-        if let Some(i) = h.pick {
-            return self.pick_key(i, k);
+        if let Some(p) = h.pick {
+            return self.pick_key(p, k);
         }
         let here = h.tab(&tabs).filter(|t| matches!(t.place, Place::Local { .. })).map(|t| t.id.clone());
         match k.code {
@@ -151,21 +162,26 @@ impl App {
                 };
                 self.status = Some((false, why.into()));
             }
-            KeyCode::Char('r') => h.pick = Some(0),
+            KeyCode::Char('r') => h.pick = Some(if h.raw.len() == 1 { Pick::At(0) } else { Pick::Nothing }),
             _ => {}
         }
         None
     }
 
     /// Choosing the replacement drive: ↑↓, Enter (then the password), Esc.
-    fn pick_key(&mut self, i: usize, k: KeyEvent) -> Option<Action> {
+    fn pick_key(&mut self, pick: Pick, k: KeyEvent) -> Option<Action> {
         let tabs = self.zmag.data.tabs.clone();
         let Sub::Health(h) = &mut self.zmag.sub else { return None };
-        match k.code {
-            KeyCode::Esc => h.pick = None,
-            KeyCode::Up => h.pick = Some(i.saturating_sub(1)),
-            KeyCode::Down => h.pick = Some((i + 1).min(h.raw.len().saturating_sub(1))),
-            KeyCode::Enter => {
+        let last = h.raw.len().saturating_sub(1);
+        match (k.code, pick) {
+            (KeyCode::Esc, _) => h.pick = None,
+            (KeyCode::Up | KeyCode::Down, Pick::Nothing) => h.pick = Some(Pick::At(0)),
+            (KeyCode::Up, Pick::At(i)) => h.pick = Some(Pick::At(i.saturating_sub(1))),
+            (KeyCode::Down, Pick::At(i)) => h.pick = Some(Pick::At((i + 1).min(last))),
+            (KeyCode::Enter, Pick::Nothing) => {
+                self.status = Some((false, "choose the new drive with ↑↓ first (check its serial)".into()));
+            }
+            (KeyCode::Enter, Pick::At(i)) => {
                 h.pick = None;
                 let op = Op::Replace {
                     pool: h.tab(&tabs)?.id.clone(),
@@ -187,12 +203,22 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     let [status, smart] = Layout::vertical([Constraint::Fill(1), Constraint::Fill(1)]).areas(right);
     status_pane(f, status, h, d);
     smart_pane(f, smart, h);
-    if let Some(i) = h.pick {
+    if let Some(p) = h.pick {
         let mut l = vec![Line::raw(""), Line::raw(format!(" Replace {} with:", h.drive().unwrap_or("?")))];
+        l.push(Line::styled(format!("   {:<8}{:<17}{:<13}size", "drive", "model", "serial"), dim()));
         for (n, r) in h.raw.iter().enumerate() {
-            l.push(Line::raw(format!(" {}{:<8}{:<20}{}", sel(n == i), r.name, cut(&r.model, 18), human(r.size))));
+            let (model, serial) = (cut(&r.model, 16), cut(&r.serial, 12));
+            let on = p == Pick::At(n);
+            l.push(Line::raw(format!(" {}{:<8}{model:<17}{serial:<13}{}", sel(on), r.name, human(r.size))));
+        }
+        for o in &h.left_out {
+            l.push(Line::styled(cut(&format!(" not listed: {} {}", o.drive, o.why), 66), warn()));
         }
         l.push(Line::raw(""));
+        if p == Pick::Nothing {
+            l.push(Line::styled(" Nothing chosen yet: check the serial, then ↑↓.", warn()));
+        }
+        l.push(Line::styled(" A drive SMART calls failing is refused by the helper.", dim()));
         l.push(Line::styled(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel", dim()));
         popup_frame(f, area, "Replace drive", l, 70);
     }
@@ -336,7 +362,11 @@ mod tests {
         let path = |n: &str, st: &str| crate::zmag::paths::PathState { name: n.into(), state: st.into() };
         h.paths.insert("sdh".into(), vec![path("sdm", "running"), path("sdo", "running")]);
         h.raw = crate::zmag::drives::raw(
-            r#"NAME="sdm" PATH="/dev/sdm" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX""#,
+            concat!(
+                r#"NAME="sdm" PATH="/dev/sdm" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-A1""#,
+                "\n",
+                r#"NAME="sdq" PATH="/dev/sdq" SIZE="4000787030016" TYPE="disk" FSTYPE="" MOUNTPOINT="" PKNAME="" MODEL="WD40EFAX" SERIAL="WD-B2""#,
+            ),
             crate::zmag::drives::Loops::Hidden,
         );
         for (w, hh) in [(150, 42), (120, 36)] {
@@ -387,10 +417,16 @@ mod tests {
             s.contains("3 SMART · selected drive sdg") && s.contains("ST4000VN006") && s.contains("FAILED!"),
             "{s}"
         );
-        // r: choose the raw drive, then the password.
+        // r: nothing is chosen until ↑↓ (two drives of one model, told apart by serial).
         press(&mut a, &[ch('r')]);
-        assert!(screen(&a, 120, 36).contains("Replace sdg with:"));
-        press(&mut a, &[key(KeyCode::Enter), ch('k')]);
+        let s = screen(&a, 120, 36);
+        for want in ["Replace sdg with:", "sdm     WD40EFAX         WD-A1", "WD-B2", "Nothing chosen yet"] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
+        assert!(!s.contains("▶ sdm") && !s.contains("▶ sdq"), "not preselected\n{s}");
+        assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
+        assert!(a.status.as_ref().unwrap().1.starts_with("choose the new drive with ↑↓ first"));
+        press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter), ch('k')]);
         let want = Op::Replace { pool: "zmag-02".into(), old: "sdg".into(), new: "sdm".into() };
         assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("k".into()))))));
         press(&mut a, &[ch('t')]);
