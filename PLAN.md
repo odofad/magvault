@@ -1964,6 +1964,10 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - Add a new client (generates the key pair and the WireGuard slot).
 - Revoke a client (removes the peer and the key).
 - Re-pair a client over SSH (re-runs the key install). No USB export.
+- Install (shown next to each client name).
+  - Allowed only on a supported Ubuntu Server version or a supported LTS desktop.
+  - On a server: the install hijacks the machine and boots straight into the Magvault UI.
+  - On a desktop: the install opens a terminal running Magvault.
 
 **Rules**
 - The module is server-only.
