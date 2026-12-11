@@ -1910,3 +1910,30 @@ A simple setup tool that turns a freshly installed Ubuntu Server into a Magvault
 - The tool does not open any ports beyond SSH.
 - The tool does not create root logins.
 - After the tool finishes, the remote machine can run `magvault` as a client and talk to the server over the existing SSH gate.
+
+
+### P22. WireGuard deploying tool (added 2026-12-12)
+
+A two-part tool for standing up a WireGuard gateway and managing clients.
+
+**Part 1 — Gateway setup**
+- Operator installs Ubuntu Server on a VPS.
+- Operator gives the tool the login (SSH user and key or password).
+- The tool:
+  - Installs WireGuard.
+  - Generates the gateway key pair.
+  - Writes a minimal hardened config (no password auth, key-only, appropriate firewall rules).
+  - Starts the interface and prints the gateway public key and endpoint.
+
+**Part 2 — Client management**
+- From the Magvault server (or a management machine) the operator can:
+  - Generate a client key pair.
+  - Add the client to the gateway (allowed IP, optional name).
+  - Write the client config (or push it over SSH if the client is reachable).
+  - List connected clients and their last handshake.
+  - Revoke a client (remove peer, regenerate keys if needed).
+
+**Rules**
+- The tool does not open any ports beyond the WireGuard UDP port and SSH.
+- Client configs are written once and not stored in cleartext after the operator has copied them.
+- Magvault itself does not depend on WireGuard. The tool is optional and separate.
