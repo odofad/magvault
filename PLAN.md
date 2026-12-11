@@ -1948,3 +1948,24 @@ Clients are not required to use ZFS. Their local config and WireGuard files must
 - The export is a normal folder or tar. It is not a ZFS dataset.
 - Restoring a client is: install Ubuntu, run the setup tool, then drop the backed-up config and WireGuard files back in place.
 - The server does not store client WireGuard private keys. Only the client holds them.
+
+
+### P24. Client terminal (added 2026-12-12)
+
+A TUI module that lists and manages the connected clients. This replaces the earlier Key module as the place the operator sees and controls clients.
+
+**What it shows**
+- Each client: label, last seen, connection type (SSH gate or WireGuard), and status (online / offline).
+- For WireGuard clients: last handshake and allowed IP.
+- For Magvault clients: last successful sync or status check.
+
+**Actions**
+- Add a new client (generates keys, installs them, writes the client config).
+- Revoke a client (removes the peer or the forced-command key).
+- Export a client’s config and WireGuard files to USB (P23).
+- Open the client’s detail pane (fingerprint, created date, notes).
+
+**Rules**
+- The module is server-only. Clients do not run it.
+- It uses the same key conventions as the other modules (`Esc` back to dashboard, etc.).
+- Adding or revoking a client is logged.
