@@ -11,7 +11,9 @@
 //! The copy: a free-space check, rsync of the zmag's whole mag folder into
 //! `<incoming>/.pull-<folder>/`, every file checked against the SHA-256 stored at ingest,
 //! then a rename into `mags/` and the magcard rewritten from the database with a backup
-//! (PLAN.md "Conflict handling": a cold mag reappears). A failed check leaves the mag cold.
+//! (PLAN.md "Conflict handling": a cold mag reappears). Last, the mag gets the mags folder's
+//! group and group-writable modes, so the spool and producer groups reach it as before.
+//! A failed check leaves the mag cold.
 
 use super::store::{self, PlacementStatus};
 use super::zfs::Pool;
@@ -201,8 +203,38 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
         crate::reconcile::rewrite_from_db(&dest, &rec)?;
     }
+    share_with_group(&dest, &cfg.paths.mags)
+}
+
+/// Give a pulled-back mag the access a committed one has: the mags folder's group
+/// (`magvault-spool` on a server), setgid group-writable folders, group-writable files,
+/// nothing for others. rsync wrote it as serve's user, with the zmag copy's modes.
+fn share_with_group(dir: &std::path::Path, mags: &std::path::Path) -> Result<()> {
+    use crate::error::Context;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let gid = std::fs::metadata(mags).ctx("cannot read the mags folder")?.gid();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(path) = todo.pop() {
+        let meta = std::fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let mode = if meta.is_dir() { DIR_MODE } else { FILE_MODE };
+        std::os::unix::fs::chown(&path, None, Some(gid)).ctx(format!("cannot set the group of {}", path.display()))?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
+        if meta.is_dir() {
+            for entry in std::fs::read_dir(&path)? {
+                todo.push(entry?.path());
+            }
+        }
+    }
     Ok(())
 }
+
+/// A pulled-back mag's folders: setgid, the group may write, others nothing.
+const DIR_MODE: u32 = 0o2770;
+/// A pulled-back mag's files: the group may write, others nothing.
+const FILE_MODE: u32 = 0o660;
 
 /// The space left on the file system holding `path` (`df`), when it can be read.
 fn free_bytes(path: &std::path::Path) -> Option<u64> {
@@ -303,6 +335,17 @@ mod tests {
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
         assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
         assert!(dir.join(crate::magcard::FILE_NAME).is_file());
+        // The group may read and write it again, like a committed mag.
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let gid = std::fs::metadata(&s.cfg.paths.mags).unwrap().gid();
+            for (p, mode) in [(dir.clone(), DIR_MODE), (dir.join("A/C1.MP4"), FILE_MODE)] {
+                let meta = std::fs::metadata(&p).unwrap();
+                assert_eq!((meta.permissions().mode() & 0o7777, meta.gid()), (mode, gid), "{}", p.display());
+            }
+            let card = std::fs::metadata(dir.join(crate::magcard::FILE_NAME)).unwrap();
+            assert_eq!(card.permissions().mode() & 0o777, FILE_MODE);
+        }
         assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Online);
         assert!(crate::library::store::open_pulls(&s.db).unwrap().is_empty());
         assert!(!s.cfg.paths.incoming.join(".pull-".to_string() + &testkit::folder(M)).exists(), "staging moved");
