@@ -12,6 +12,7 @@ pub mod apply;
 pub mod copy;
 pub mod drives;
 pub mod helper;
+pub mod paths;
 pub mod pull;
 pub mod smart;
 pub mod store;

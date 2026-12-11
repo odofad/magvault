@@ -24,25 +24,28 @@ pub const AUTO_BY: &str = "auto-backup";
 
 pub struct Worker {
     stop: Arc<AtomicBool>,
-    handle: Option<std::thread::JoinHandle<()>>,
+    handles: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl Worker {
-    pub fn stop(mut self) {
+    pub fn stop(self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.handle.take() {
-            // The worker logs its own errors; a panic there has nothing to hand back.
+        for h in self.handles {
+            // The threads log their own errors; a panic there has nothing to hand back.
             let _ = h.join();
         }
     }
 }
 
-/// Start the worker thread.
+/// Start the worker thread and the path watch (`paths`), which runs beside it so a long
+/// copy does not hide a path that drops while it runs.
 pub fn start(cfg: &Config) -> Worker {
     let stop = Arc::new(AtomicBool::new(false));
-    let (cfg, s2) = (cfg.clone(), stop.clone());
-    let handle = std::thread::spawn(move || worker(&cfg, &s2));
-    Worker { stop, handle: Some(handle) }
+    let (c2, s2) = (cfg.clone(), stop.clone());
+    let work = std::thread::spawn(move || worker(&c2, &s2));
+    let (log, s3) = (Log::new(&cfg.paths.logs), stop.clone());
+    let watch = std::thread::spawn(move || super::paths::watch(&log, &s3));
+    Worker { stop, handles: vec![work, watch] }
 }
 
 fn worker(cfg: &Config, stop: &AtomicBool) {

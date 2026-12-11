@@ -111,12 +111,8 @@ pub fn raw(text: &str, loops: Loops) -> Vec<RawDrive> {
     out
 }
 
-/// The paths of a multipath drive (`dm-1` → `sdm`, `sdo`), by name; empty for any other.
-pub fn multipath_paths(name: &str) -> Vec<String> {
-    paths_in(std::path::Path::new("/sys/class/block"), name)
-}
-
-/// As `multipath_paths`, under `sys` (`/sys/class/block`; a scratch folder in tests).
+/// The paths of a multipath drive (`dm-1` → `sdm`, `sdo`), by name, under `sys`
+/// (`/sys/class/block`; a scratch folder in tests); empty for any other drive.
 pub fn paths_in(sys: &std::path::Path, name: &str) -> Vec<String> {
     if !name.starts_with("dm-") {
         return Vec::new();
