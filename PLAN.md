@@ -1857,3 +1857,14 @@ All Magvault storage on the server lives on ZFS. No other filesystem is used for
 **Rules**
 - Magvault refuses to start if any configured Magvault root is not a ZFS dataset on one of the named pools.
 - Client machines are not required to use ZFS. This rule is server-only.
+
+
+### P18. All config on ZFS datasets (added 2026-12-12)
+
+All Magvault config lives on ZFS datasets. The only file that does not live on a Magvault dataset is the pointer that tells the program where the config dataset is.
+
+- The pointer file is the existing one (`~/.config/magvault/config-dir` or `/etc/magvault/config-dir`). It contains one absolute path: the mountpoint of the config dataset.
+- Everything else (`path.conf`, `magvault.conf`, encoding profiles, camera profiles, keys, etc.) lives on the config dataset.
+- The database lives on its own dedicated dataset (P14). It is not the same dataset as the config.
+- Both datasets are created or adopted during setup (P17).
+- Magvault refuses to start if the path in the pointer does not resolve to a ZFS dataset.
