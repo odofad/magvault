@@ -21,6 +21,10 @@ pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
 
 pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
     let line = match (&app.pending, &app.status) {
+        // A key refused while waiting (status is cleared when requests are sent): say both.
+        (Some(p), Some((false, s))) => {
+            Line::styled(format!(" {s} ({} request(s) sent, waiting)", p.reqs.len()), warn())
+        }
         (Some(p), _) => {
             Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
         }

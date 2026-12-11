@@ -166,6 +166,9 @@ pub struct App {
     pub sel: usize,
     pub popup: Option<Popup>,
     pub pending: Option<Pending>,
+    /// Zmag requests made while others wait for serve (a quick burst of `c`): sent as soon
+    /// as serve has answered, in order.
+    pub later: Vec<Request>,
     /// The last answer from serve (or why nothing was sent).
     pub status: Option<(bool, String)>,
     pub show_tech: bool,
@@ -197,6 +200,7 @@ impl App {
             sel: 0,
             popup: None,
             pending: None,
+            later: Vec::new(),
             status: None,
             show_tech: false,
             jsel: 0,
@@ -277,6 +281,11 @@ mod tests {
         press(&mut a, &[ch('m')]);
         a.pending = Some(Pending { reqs: vec![Request::new(RequestAction::Close).unwrap()], since: Instant::now() });
         assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
+        // A key refused while waiting says so instead of being lost behind the waiting line.
+        a.status = Some((false, "still waiting for serve's answer to the last request".into()));
+        assert!(screen(&a, 120, 36)
+            .contains("still waiting for serve's answer to the last request (1 request(s) sent, waiting)"));
+        a.status = None;
         press(&mut a, &[ch('n')]);
         assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Waiting for serve")));
         press(&mut a, &[key(KeyCode::Esc)]);

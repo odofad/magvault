@@ -21,7 +21,13 @@ pub fn run(cfg: &Config) -> Result<()> {
                     if a == Action::Refresh {
                         reload(cfg, &mut app);
                     }
+                    // What was kept while waiting goes now, in order.
+                    if !app.later.is_empty() {
+                        let later = std::mem::take(&mut app.later);
+                        submit(cfg, &mut app, &later);
+                    }
                 } else if p.since.elapsed() > ANSWER_WAIT {
+                    app.later.clear();
                     app.not_sent(format!("no answer from serve within {} s; the request stays queued and is applied when serve gets to it", ANSWER_WAIT.as_secs()));
                 }
             }

@@ -286,10 +286,13 @@ impl App {
         None
     }
 
-    /// Send a request unless one is still waiting for serve.
+    /// Send a request, or, while others still wait for serve, keep it and send it as soon
+    /// as serve has answered (a quick burst of `c` is not lost).
     fn zmag_submit(&mut self, r: Request) -> Option<Action> {
         if self.pending.is_some() {
-            self.status = Some((false, "still waiting for serve's answer to the last request".into()));
+            self.later.push(r);
+            let n = self.later.len();
+            self.status = Some((false, format!("kept: sent when serve has answered ({n} kept)")));
             return None;
         }
         Some(Action::Submit(vec![r]))
@@ -572,9 +575,17 @@ mod tests {
         // a: auto-backup is on, so off is asked.
         let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
         assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
-        // A request still waiting: nothing more is sent.
+        // A request still waiting: nothing more is sent now; it is kept and goes after.
         a.pending = Some(crate::tui::server::Pending { reqs: r, since: std::time::Instant::now() });
         assert_eq!(one(&mut a, ch('a')), None);
+        assert_eq!(one(&mut a, ch('c')), None);
+        assert_eq!(
+            a.later.iter().map(|r| r.action).collect::<Vec<_>>(),
+            [RequestAction::ZmagAuto, RequestAction::ZmagCopy]
+        );
+        assert!(a.status.as_ref().unwrap().1.contains("kept: sent when serve has answered (2 kept)"));
+        (a.pending, a.status) = (None, None);
+        a.later.clear();
         // Tab: the contents pane; ↑↓ there.
         press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down)]);
         assert_eq!((a.zmag.pane, a.zmag.csel), (Pane::Contents, 1));
