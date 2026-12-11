@@ -1788,3 +1788,16 @@ Transcripts live in the main database. They are not written to the magcard or th
 - Library queues a transcript job. A workbee claims it, runs the transcription, and writes the row.
 - Schema version bumps when the table is added. No change to mags or clips.
 - One database keeps joins, backups, and migrations simple. The data volume is not a concern at Magvault scale.
+
+
+### P14. Database on dedicated ZFS dataset (added 2026-12-12)
+
+The database lives on its own ZFS dataset. Snapshots are the backup and recovery method.
+
+- `path.conf` `db` root points at a dedicated dataset (example: `tank/magvault-db` mounted at `/magvault/db`).
+- The only file required is `magvault.sqlite`. The dataset holds nothing else.
+- Magvault does not create the dataset. The operator creates it before `magvault init`.
+- Snapshots are taken by ZFS (manual or a simple cron/systemd timer). Magvault does not manage the snapshot schedule.
+- Restore is a ZFS rollback or clone of a snapshot, then restart. No Magvault-specific restore tool.
+- The dataset uses `recordsize=16K` (or 8K) and `compression=lz4`. `sync=always` is optional if the pool is already safe.
+- The mag folders remain the source of truth. The database is only the index. A bad database can be rolled back without touching media.
