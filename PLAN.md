@@ -1939,6 +1939,10 @@ A two-part tool for standing up a WireGuard gateway and managing clients.
 - Magvault itself does not depend on WireGuard. The tool is optional and separate.
 - WireGuard is almost config-free. By default the gateway is reached by domain name, not by IP.
 - The operator can still set a server IP and port when WireGuard is not used.
+- The gateway WireGuard config is backed up to the ZFS dataset after every change.
+- A last-known-good copy is kept.
+- An alive check runs after a new config is applied. If the tunnel dies, the gateway auto-reverts to the last-known-good config.
+- Moving the VPS is: change the IP on the domain, point the install tool at a fresh Ubuntu install, and give it the logins. The config is restored from the dataset.
 
 
 ### P23. Client config and WireGuard backup (added 2026-12-12)
