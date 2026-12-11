@@ -1830,3 +1830,24 @@ The dashboard shows a ZFS block for the Magvault datasets.
 - Flags problems: degraded pool, faulted drive, scrub errors, snapshot failure, dataset not mounted
 - Data comes from `zfs list` and `zpool status`. Read-only. No write from the dashboard.
 - The block is server-only. The client dashboard does not show it.
+
+
+### P17. ZFS-only server storage (added 2026-12-12)
+
+All Magvault storage on the server lives on ZFS. No other filesystem is used for Magvault data.
+
+**Setup**
+- On first run (or from Settings / a dedicated ZFS screen) the operator names the working pool (example: `wildraid`).
+- Magvault lists the required datasets (`mags`, `db`, `proxies`, `bins`, `telemetry_disk`, `logs`, etc.).
+- If a dataset already exists on that pool it is adopted (mountpoint and properties left as-is unless they conflict).
+- If a dataset does not exist it is created on the pool beside any other datasets that already live there.
+- Other datasets on the same pool that are not Magvault datasets are ignored.
+- The resulting mountpoints are written into `path.conf`.
+
+**ZFS maker screen (optional path)**
+- A screen that can create the pool itself from raw drives, then proceeds to the dataset step above.
+- Creating a pool is a destructive action and requires explicit confirmation plus sudo.
+
+**Rules**
+- Magvault refuses to start if any configured Magvault root is not a ZFS dataset on the named pool.
+- Client machines are not required to use ZFS. This rule is server-only.
