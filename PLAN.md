@@ -1767,3 +1767,14 @@ Editors do not get a separate module. They use the Library (and Export bins).
 - Export bin folders and the mag subfolders inside them use the human-readable mag name. Files inside the bin stay the original camera filenames.
 
 This keeps one set of screens and one data model. An editor is a user of Library + Export bins.
+
+
+### P12. Workbee (added 2026-12-12)
+
+A workbee is a machine (or the server itself) that runs jobs one at a time. It does not own the database or the mags.
+
+- The server keeps the job queue (`encoder_jobs`, later `ai_jobs`).
+- A workbee has a schedule manager. It claims the next job it is allowed to run, executes it, writes the result, and marks the job done. It does not take more than one job at a time.
+- It connects over SSH (restricted key). It pulls the source it needs and pushes the result (proxy, transcript, species tags). No shared filesystem is required.
+- A workbee can run on the server or on a separate machine. The schedule manager is the same in both cases: one job at a time, no pile-up.
+- Encoder jobs first. The same claim-and-run loop can later take SpeciesNet, transcript, or other AI jobs.
