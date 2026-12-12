@@ -1909,18 +1909,19 @@ Deploy is started from the Client terminal on the server. The operator does not 
 - After deploy finishes, the remote machine can run `magvault` as a client and talk to the server over the WireGuard tunnel.
 
 
-### P22. WireGuard deploying tool (added 2026-12-12)
+### P22. WireGuard deploy tool (added 2026-12-12, updated)
 
-A two-part tool for standing up a WireGuard gateway and managing clients.
+A two-part tool for deploying a WireGuard gateway and managing clients.
 
-**Part 1 — Gateway setup**
+**Part 1 — Deploy gateway**
 - Operator installs Ubuntu Server on a VPS.
-- Operator gives the tool the login (SSH user and key or password).
+- In the Client terminal the operator selects Deploy gateway.
+- Operator enters the IP address, username and password.
 - The tool:
   - Installs WireGuard.
   - Generates the gateway key pair.
   - Writes a minimal hardened config (no password auth, key-only, appropriate firewall rules).
-  - Starts the interface and prints the gateway public key and endpoint.
+  - Starts the interface, backs up the config to the ZFS dataset, and prints the gateway public key and endpoint.
 
 **Part 2 — Client management**
 - From the Magvault server (or a management machine) the operator can:
