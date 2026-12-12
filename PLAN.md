@@ -1635,6 +1635,23 @@ A panel in Settings, admin only:
 
 Every change is a request to serve, which rewrites `logging.conf` or `species.txt`. Nobody has to edit them by hand (but they stay plain files).
 
+### D10a. Command line names
+
+The CLI keeps the convention it already has, which is the one `git`, `docker` and `apt` use: a plural noun, then a verb (`magvault encoder pause`, `magvault usb prepare`, `magvault projects …`), long options with `--`, `--yes` for no questions, `--help` on every command. A mag is named by its display name or its UUID.
+
+| TUI action | Command |
+|---|---|
+| Move (`m`) | `magvault mags move <mag>… --to <project> [--from <project>]` |
+| Copy to (`c`) | `magvault mags copy <mag>… --to <project>` |
+| Remove (`u`) | `magvault mags remove <mag>… --from <project>` |
+| Push to zmag (`z`) | `magvault mags push <mag>… --zmag <zmag>`, or `magvault projects push <project> --zmag <zmag>` |
+| Quick and advanced search | `magvault search <words> [--camera <c>] [--project <p>] [--since <date>] [--until <date>] [--min-stars <n>] [--slow-motion] [--mags]` (`OR` / `AND` in the words; like `apt search`) |
+| Logging setup | `magvault logging picks list\|add\|remove <kind> <value>`, `magvault logging species list\|add\|remove <name>`, `magvault logging values list\|rename <kind> <old> <new>` |
+| Install | `magvault install [--adopt]` |
+| Clients and Connections | `magvault clients list\|add\|revoke\|deploy <label>`, `magvault gateway deploy\|rotate\|status` |
+
+Every command sends the same request the TUI sends, and prints the same answer.
+
 ### D11. Export bins: folder names
 
 ```text
@@ -1663,7 +1680,7 @@ bins/
 
 A workbee is a machine (or the server itself) that runs jobs one at a time. It owns neither the database nor the mags.
 - The server keeps the queues (`encoder_jobs`, later others). A workbee claims the next job it may run, does it, returns the result and marks it done. Never more than one at a time.
-- A claimed job has a **lease**: a workbee that stops reporting loses the job after a timeout and it is queued again.
+- A claimed job has a **lease**: the workbee reports every 30 s while it works. After **5 minutes** with no report the job is queued again (the lease does not limit how long a job may run). A job that fails or is lost **3 times** is marked failed and logged.
 - It connects over SSH with a restricted key. It fetches what it needs and returns the result through the gate / spool, never straight into the database.
 - Fetched sources and returned results are **hash-checked**, as every copy is. serve checks a result (hash, expected format) before accepting it.
 - Encoder jobs first; transcripts and species tagging (SpeciesNet) use the same loop later.
@@ -1682,7 +1699,7 @@ A workbee is a machine (or the server itself) that runs jobs one at a time. It o
 
 ### D16. Dashboard blocks (server)
 
-- **Database:** schema version, file size, newest snapshot of the database dataset and its age, health (ok / locked / missing). A warning when the newest snapshot is older than a set number of hours (Magvault does not take snapshots, so "snapshot failure" means "too old").
+- **Database:** schema version, file size, newest snapshot of the database dataset and its age, health (ok / locked / missing). Magvault does not take snapshots, so "snapshot failure" means "too old": amber when the newest is older than **2 hours**, red when older than **25 hours**. The install sets up a ZFS timer for the database dataset: hourly snapshots, 48 hourly and 30 daily kept (the database is small).
 - **Mags:** total, online, cold, hot & cold.
 - **ZFS:** each Magvault dataset with used / available, and problems (degraded pool, faulted drive, scrub errors, a dataset not mounted).
 - All read only, from the database, `zfs list` and `zpool status`. Server only.
@@ -1691,7 +1708,7 @@ A workbee is a machine (or the server itself) that runs jobs one at a time. It o
 
 - All Magvault data on the server lives on ZFS datasets. Clients do not need ZFS.
 - Roots may be on different pools. There is **no spill-over** in the program: growing a pool is ZFS's job (add drives), and zmags take the cold overflow.
-- **`magvault install`** is a terminal command (no TUI screen; it runs once and can erase drives):
+- **Install** is a TUI screen, like the rest of Magvault: `magvault` on a server with no config opens it, and Settings (admin) reaches it later. `magvault install` does the same from the command line (coding rulebook §20). It:
   - creates a pool from raw drives with the zmag safeguards (drives chosen by serial, `/dev/disk/by-id` paths, drives SMART calls failing refused, the drive list typed back to confirm, sudo through the helper), or adopts an existing pool;
   - creates the datasets Magvault needs, or adopts existing ones (others on the pool are left alone);
   - writes `path.conf` and the pointer file;
@@ -1794,7 +1811,7 @@ Phase 4 closes first (its display fixes and its security review). Then, each a w
 |---|---|
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
 | 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. |
-| 9 | ZFS on the server: `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). |
+| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). |
 | 10 | Clients and Connections (D22), after a security review of its design. The Key module's USB export is removed. |
 | 11 | Workbees and transcripts (D13, D14). |
 
@@ -1812,7 +1829,6 @@ Edited when the phase is built:
 
 ### D28. Still open
 
-- **`magvault install` in the terminal only:** read from the owner's note ("in the Ubuntu terminal only install"); confirm.
-- The snapshot age that warns on the Dashboard (D16), and the lease timeout for workbees (D13).
-- The exact SpeciesNet list file shipped as `species.txt` (which release).
-- The CLI command names for D7 and D10.
+- **The species list:** Courage, who worked on the SpeciesNet setup on eagle, confirms which SpeciesNet release and list file `species.txt` is made from, and how its names map to the stored `_` spelling.
+
+Settled on 12 December after the first lock: Install is a TUI screen with a CLI command (D17); the snapshot ages and the hourly timer (D16); the workbee lease (D13); the command names (D10a).
