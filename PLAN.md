@@ -1916,6 +1916,7 @@ A two-part tool for deploying a WireGuard gateway and managing clients.
 **Part 1 — Deploy gateway**
 - Operator installs Ubuntu Server on a VPS.
 - In the Client terminal the operator selects Deploy gateway.
+- If there is already an active gateway, the tool asks the operator to change the DNS address first.
 - Operator enters the IP address, username and password.
 - The tool:
   - Installs WireGuard.
