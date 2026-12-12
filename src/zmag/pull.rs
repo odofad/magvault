@@ -190,13 +190,25 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     }
     std::fs::create_dir_all(staging)?;
     let files = crate::probe::walk(&src)?;
+    let stored = crate::mag::store::files_of(db, &m.id)?;
+    // The files the database does not hash (magcard, ASC MHL history, .magvault) are small;
+    // a zmag that brings much more is refused before anything is copied (S8).
+    let extra: u64 = files.iter().filter(|f| !stored.iter().any(|s| s.rel == f.rel)).map(|f| f.size).sum();
+    if extra > SIDE_FILES_MAX {
+        crate::bail!(
+            "{} holds {} beside {}'s media (at most {}); nothing copied",
+            pool.name,
+            crate::util::human(extra),
+            m.folder,
+            crate::util::human(SIDE_FILES_MAX)
+        );
+    }
     let rels: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
     let list = cfg.paths.incoming.join(format!(".pull-{}.list", m.folder));
     let ui = super::copy::Progress::new(&cfg.paths.db_file(), None);
     let copied = crate::ingest::rsync_copy(&src, &rels, staging, &list, &ui);
     let _ = std::fs::remove_file(&list); // Only the file list; a leftover is rewritten next time.
     copied?;
-    let stored = crate::mag::store::files_of(db, &m.id)?;
     let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
     crate::ingest::verify_tree(staging, &expected, "verifying", &ui)?;
     std::fs::rename(staging, &dest)?;
@@ -229,12 +241,19 @@ fn share_with_group(dir: &std::path::Path, from: &std::path::Path) -> Result<()>
     let mut todo = vec![dir.to_path_buf()];
     while let Some(path) = todo.pop() {
         let meta = std::fs::symlink_metadata(&path)?;
-        if meta.file_type().is_symlink() {
+        if !meta.is_dir() && !meta.is_file() {
             continue;
         }
+        // Through the open file, which is checked to be the one just looked at: a link put
+        // in its place in between is never followed (security review 2026-12-12, S10).
+        let f = std::fs::File::open(&path)?;
+        let open = f.metadata()?;
+        if (open.dev(), open.ino()) != (meta.dev(), meta.ino()) {
+            crate::bail!("{} changed while its group was being set", path.display());
+        }
         let mode = if meta.is_dir() { DIR_MODE } else { FILE_MODE };
-        std::os::unix::fs::chown(&path, None, Some(gid)).ctx(format!("cannot set the group of {}", path.display()))?;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
+        std::os::unix::fs::fchown(&f, None, Some(gid)).ctx(format!("cannot set the group of {}", path.display()))?;
+        f.set_permissions(std::fs::Permissions::from_mode(mode))?;
         if meta.is_dir() {
             for entry in std::fs::read_dir(&path)? {
                 todo.push(entry?.path());
@@ -243,6 +262,10 @@ fn share_with_group(dir: &std::path::Path, from: &std::path::Path) -> Result<()>
     }
     Ok(())
 }
+
+/// The most a pulled mag may bring beside its hashed media: its magcard, ASC MHL history
+/// and `.magvault` backups are a few megabytes even for a large mag.
+const SIDE_FILES_MAX: u64 = 256 * 1024 * 1024;
 
 /// A pulled-back mag's folders: setgid, the group may write, others nothing.
 const DIR_MODE: u32 = 0o2770;
@@ -413,6 +436,46 @@ mod tests {
         assert!(!dir.exists(), "nothing half-copied in the mags folder");
         let r = crate::library::store::pulls_of(&s.db, E).unwrap();
         assert_eq!(r[0].status, PullStatus::Failed);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_zmag_that_brings_too_much_beside_the_media_is_refused_before_copying() {
+        let s = testkit::server("zmag-pull-big");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        let log = Log::new(&s.cfg.paths.logs);
+        let mount = s.root.join("zmags/zmag-01");
+        let held = mount.join("mags").join(testkit::folder(M));
+        std::fs::create_dir_all(held.join("A")).unwrap();
+        std::fs::create_dir_all(held.join(".magvault")).unwrap();
+        std::fs::write(held.join("A/C1.MP4"), b"one").unwrap();
+        // A side file far bigger than any magcard history (sparse: no disk used).
+        let big = std::fs::File::create(held.join(".magvault/filler")).unwrap();
+        big.set_len(SIDE_FILES_MAX + 1).unwrap();
+        store::seen(&s.db, "zmag-01", Role::Primary, "g1", 100, "t0").unwrap();
+        store::placement_copying(&s.db, "p1", M, "zmag-01").unwrap();
+        store::placement_complete(&s.db, M, "zmag-01", "t0").unwrap();
+        crate::mag::store::set_status(&s.db, M, MagStatus::Cold, "t2").unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        export(&s.db);
+        crate::library::store::request_pull(&s.db, "r1", M, E, "magvault", "t3").unwrap();
+        let pool = Pool {
+            name: "zmag-01".into(),
+            guid: "g1".into(),
+            size: 1 << 30,
+            alloc: 0,
+            health: "ONLINE".into(),
+            role: Some(Role::Primary),
+            mountpoint: Some(mount),
+        };
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Cold);
+        assert!(!dir.exists() && !s.cfg.paths.incoming.join(format!(".pull-{}", testkit::folder(M))).exists());
+        let logged =
+            std::fs::read_to_string(s.cfg.paths.logs.join(format!("{}.log", time::utc_date(time::now_secs()))));
+        assert!(logged.unwrap().contains("beside"), "the reason is logged");
+        // ignore: test scratch
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }
