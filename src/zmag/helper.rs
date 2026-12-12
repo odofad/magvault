@@ -118,7 +118,7 @@ impl Op {
 /// tools'), which come back as lines, never on the terminal.
 pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) {
     if password.is_none() && !crate::fieldset::is_root() {
-        return (Err(crate::error::Error::new("sudo needs the password; nothing was written".to_string())), Vec::new());
+        return (Err(crate::error::Error::new("sudo needs the password; nothing was run".to_string())), Vec::new());
     }
     let (tx, rx) = std::sync::mpsc::channel();
     crate::out::set_sink(Some(tx));
@@ -135,6 +135,9 @@ pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) 
         .collect::<Vec<String>>();
     match (out, explain(&lines)) {
         (Err(_), Some(why)) => (Err(crate::error::Error::new(why)), shown(&lines)),
+        // sudo refused the password: its own lines ("Authentication required but not
+        // attempted") only confuse; the one-line reason says it.
+        (Err(e), None) if e.kind() == crate::error::ErrorKind::Refused => (Err(e), Vec::new()),
         (out, _) => (out, lines),
     }
 }
@@ -248,7 +251,7 @@ mod tests {
             return; // as root the helper runs without sudo
         }
         let (out, lines) = call(&Op::Scrub("zmag-01".into()), None);
-        assert_eq!(out.unwrap_err().into_msg(), "sudo needs the password; nothing was written");
+        assert_eq!(out.unwrap_err().into_msg(), "sudo needs the password; nothing was run");
         assert!(lines.is_empty());
     }
 }

@@ -389,7 +389,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let log = Log::new(&dir);
         let refused =
-            Err::<(), _>(Error::with(ErrorKind::Refused, "sudo did not accept the password; nothing was written"));
+            Err::<(), _>(Error::with(ErrorKind::Refused, "sudo did not accept the password; nothing was run"));
         assert!(sudo_checked(&log, "Clean of RETEST1", refused).is_err());
         let other = Err::<(), _>(Error::new("magvault-helper usb-clean did not run (…)".into()));
         assert!(sudo_checked(&log, "Clean of RETEST1", other).is_err());
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(text.lines().count(), 1, "only the password refusal: {text}");
         assert!(
             text.contains(
-                "  WARN   fieldset  Clean of RETEST1 refused: sudo did not accept the password; nothing was written"
+                "  WARN   fieldset  Clean of RETEST1 refused: sudo did not accept the password; nothing was run"
             ),
             "{text}"
         );

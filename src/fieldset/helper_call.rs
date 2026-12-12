@@ -99,7 +99,7 @@ pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
         _ => None,
     };
     if tui && !is_root() && password.is_none() {
-        crate::bail!("sudo needs the password; nothing was written");
+        crate::bail!("sudo needs the password; nothing was run");
     }
     let launch = match (is_root(), password.as_deref()) {
         (true, _) => Launch::Direct,
@@ -124,7 +124,7 @@ pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
 /// the short message the TUI shows and the caller logs), or the helper's own failure.
 fn helper_failure(stderr: &str, helper: &Path, verb: &str) -> Error {
     if sudo_refused(stderr) {
-        return Error::with(crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written");
+        return Error::with(crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was run");
     }
     Error::new(format!(
         "{} {verb} did not run (sudo password not accepted, or the helper refused; see the message above)",
@@ -165,7 +165,7 @@ mod tests {
         let e = helper_failure(rs, h, "usb-clean");
         assert_eq!(
             (e.kind(), e.msg()),
-            (crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was written")
+            (crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was run")
         );
         let e = helper_failure("magvault-helper: drive holds mags pending server sync\n", h, "usb-clean");
         assert_eq!(e.kind(), crate::error::ErrorKind::Other);
@@ -180,6 +180,6 @@ mod tests {
             return; // as root the helper runs without sudo
         }
         let e = run_helper(Path::new("/magvault-no-such-helper"), &["usb-clean"], Sudo::Given(None)).unwrap_err();
-        assert_eq!(e.msg(), "sudo needs the password; nothing was written");
+        assert_eq!(e.msg(), "sudo needs the password; nothing was run");
     }
 }

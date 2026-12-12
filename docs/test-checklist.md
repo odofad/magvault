@@ -114,7 +114,7 @@ everything on them is erased.
       `yes`; `d`: refused (held); `h` again: released; `d`, `y`, password: gone
 - [ ] `p`: zmag-01 ONLINE, raidz1, four drives; Tab to the drives, `m` + password: the SMART panel;
       `t` + password: self-test started; `b` + password: the scrub line shows it running
-- [ ] a wrong password: "sudo did not accept the password; nothing was written", nothing runs
+- [ ] a wrong password: "sudo did not accept the password; nothing was run", nothing runs
 - [ ] the log has an INFO `zmag` line per action with `by magvault`, and no password
 - [ ] `x` + password: the zmag is exported (`zpool list` no longer shows it; the tab says not plugged in);
       `i` + password: it is imported again on by-id paths and its contents and copies are back
