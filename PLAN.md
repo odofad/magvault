@@ -784,7 +784,8 @@ The dashboard is the first screen after launch. It shows status and is the way t
 - ZFS section shows:
   - Working mounts (the datasets that hold mags, proxies, bins, db, etc. from path.conf): pool/dataset name, mountpoint, state (ONLINE / DEGRADED / FAULTED / UNAVAIL), used/available.
   - Mounted zmags: same health view as before (overall state + any non-ONLINE drives).
-- Module menu: Ingest, Logging, Library, Export bins, Zmag manager, Profile Editor (admin), Logs, Settings.
+- Module menu (left-hand list): Ingest, Logging, Library, Export bins, Zmag manager, Profile Editor (admin), Logs, Settings.
+- Clients and Gateway are grouped under one entry: Clients and Connections.
 - Reads local telemetry file + light local checks (`zfs list`, `zpool status`).
 
 **Client dashboard**
