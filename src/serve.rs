@@ -50,6 +50,21 @@ fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
     Ok(())
 }
 
+/// The Project manager's spools: the producer spool (3770: sticky, so no account renames or
+/// removes another's request), its results, and the admin's own spool (0700; security
+/// review 2026-12-12, S2). The modes are set on existing folders too.
+fn request_spools(cfg: &Config, log: &Log) -> Result<()> {
+    mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
+    for (dir, mode) in [(crate::projects::admin_spool_dir(cfg), 0o700), (crate::projects::spool_dir(cfg), 0o3770)] {
+        mkdir_mode(&dir, mode)?;
+        // A folder serve does not own keeps its mode; serve still works, and says so.
+        if let Err(e) = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)) {
+            log.warn("system", &format!("cannot set the mode of {}: {e}", dir.display()));
+        }
+    }
+    Ok(())
+}
+
 fn write_readable(path: &Path, text: &str) -> Result<()> {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, text).ctx(format!("cannot write {}", tmp.display()))?;
@@ -196,8 +211,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     mkdir_mode(&spool, 0o2770)?;
     mkdir_mode(&results, 0o2750)?;
     // Producer spool (Project manager requests) and its results (docs/phase2.md).
-    mkdir_mode(&crate::projects::spool_dir(cfg), 0o2770)?;
-    mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
+    request_spools(cfg, &log)?;
     interrupt::install();
     if !once {
         crate::encoder::record_live(cfg, &db, &log);

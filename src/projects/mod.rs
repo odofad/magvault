@@ -81,6 +81,22 @@ pub fn spool_dir(cfg: &Config) -> PathBuf {
     cfg.paths.incoming.join(".producer")
 }
 
+/// The admin's own spool (security review 2026-12-12, S2): mode 0700, serve's account only.
+/// Admin-only requests are taken from here and nowhere else, so who owns a file in the
+/// shared producer spool no longer decides anything.
+pub fn admin_spool_dir(cfg: &Config) -> PathBuf {
+    cfg.paths.incoming.join(".admin")
+}
+
+/// Where this account's requests go: the admin's spool for the account serve runs as, the
+/// producer spool for every other.
+pub fn my_spool(cfg: &Config) -> PathBuf {
+    match own_uid() {
+        Some(uid) if is_admin(uid, serve_uid(cfg)) => admin_spool_dir(cfg),
+        _ => spool_dir(cfg),
+    }
+}
+
 pub fn results_dir(cfg: &Config) -> PathBuf {
     cfg.paths.incoming.join(".producer-results")
 }

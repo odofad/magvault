@@ -48,7 +48,7 @@ CFG="$W/config"
 DATA="$W/data"
 mv_() { "$MV" --config "$CFG" "$@"; }
 # What an ingest leaves in incoming/ (serve's own spool folders do not count).
-inc_left() { ls -A "$1" | grep -vxE '\.(clients|results|producer|producer-results)' || true; }
+inc_left() { ls -A "$1" | grep -vxE '\.(clients|results|producer|producer-results|admin)' || true; }
 
 echo "== init"
 "$MV" --config "$CFG" init --root "$DATA" >/dev/null

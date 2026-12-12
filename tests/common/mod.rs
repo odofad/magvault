@@ -47,6 +47,7 @@ pub fn server(name: &str) -> Server {
     let db = Db::open(&cfg.paths.db_file()).unwrap();
     magvault::db::ensure_schema(&db).unwrap();
     std::fs::create_dir_all(projects::spool_dir(&cfg)).unwrap();
+    std::fs::create_dir_all(projects::admin_spool_dir(&cfg)).unwrap();
     std::fs::create_dir_all(projects::results_dir(&cfg)).unwrap();
     let log = Log::new(&cfg.paths.logs);
     Server { root, cfg, db, log }
@@ -175,10 +176,11 @@ pub fn request(action: RequestAction, fill: impl FnOnce(&mut Request)) -> Reques
     r
 }
 
-/// Put a request into the producer spool as it is: no `seq:` unless the request has one
+/// Put a request into this account's spool as it is (the admin's: the tests run as the
+/// account that owns the database): no `seq:` unless the request has one
 /// (`projects::submit` also gives it the spool's next number).
 pub fn queue(s: &Server, r: &Request) -> PathBuf {
-    let path = projects::spool_dir(&s.cfg).join(format!("{}.req", r.id));
+    let path = projects::my_spool(&s.cfg).join(format!("{}.req", r.id));
     std::fs::write(&path, r.render()).unwrap();
     path
 }

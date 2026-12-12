@@ -4,7 +4,7 @@
 
 use super::request::{render_outcome, Outcome, Request, RequestAction};
 use super::store::{self, Kind, Project, ProjectStatus};
-use super::{is_admin, own_uid, results_dir, set_mode, spool_dir, user_name};
+use super::{admin_spool_dir, is_admin, own_uid, results_dir, set_mode, spool_dir, user_name};
 use crate::cardinfo::{self, Requirements};
 use crate::catalog;
 use crate::config::Config;
@@ -16,40 +16,76 @@ use crate::time;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
-/// `serve`: apply every queued request, oldest first. Each gets a result file; the request
-/// file is removed. Returns how many were handled.
+/// Which spool a request came from: only the admin's own spool (0700) carries admin-only
+/// actions; the shared producer spool never does, whoever owns the file (S2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum From {
+    Admin,
+    Producer,
+}
+
+/// `serve`: apply every queued request, the admin's spool first, each oldest first. Each
+/// gets a result file; the request file is removed. Returns how many were handled.
 pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
-    let spool = spool_dir(cfg);
+    [(admin_spool_dir(cfg), From::Admin), (spool_dir(cfg), From::Producer)]
+        .into_iter()
+        .map(|(dir, from)| apply_dir(cfg, db, log, &dir, from))
+        .sum()
+}
+
+/// A request file read safely: a plain file with one link (not a symlink, not a hard link
+/// to someone else's file), its owner from the file that was opened.
+fn read_request(path: &std::path::Path) -> std::result::Result<(u32, String), String> {
+    use std::io::Read;
+    let named = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let open = f.metadata().map_err(|e| e.to_string())?;
+    let same = (named.dev(), named.ino()) == (open.dev(), open.ino());
+    if !named.file_type().is_file() || !same || open.nlink() != 1 {
+        return Err("not a plain request file (a link); refused".into());
+    }
+    let mut text = String::new();
+    f.read_to_string(&mut text).map_err(|e| e.to_string())?;
+    Ok((open.uid(), text))
+}
+
+/// One spool's requests, oldest first.
+fn apply_dir(cfg: &Config, db: &Db, log: &Log, spool: &std::path::Path, from: From) -> usize {
     let results = results_dir(cfg);
-    let Ok(rd) = std::fs::read_dir(&spool) else { return 0 };
+    let Ok(rd) = std::fs::read_dir(spool) else { return 0 };
     let reqs: Vec<(i64, PathBuf)> = rd
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "req"))
-        .filter_map(|p| std::fs::metadata(&p).ok().map(|m| (m.mtime(), p)))
+        .filter_map(|p| std::fs::symlink_metadata(&p).ok().map(|m| (m.mtime(), p)))
         .collect();
     // By seq: (D2), then oldest first.
     let mut n = 0;
     for path in super::request::in_seq_order(reqs) {
-        let owner = std::fs::metadata(&path).map(|m| m.uid()).unwrap_or(u32::MAX);
+        let read = read_request(&path);
+        let (owner, text) = read.clone().unwrap_or((u32::MAX, String::new()));
         let by = user_name(owner);
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let admin = from == From::Admin && is_admin(owner, own_uid());
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let outcome = match Request::parse(&text) {
-            Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
-            Ok(r) if r.id != stem => {
+        let outcome = match (read, Request::parse(&text)) {
+            (Err(why), _) => {
+                log.warn("project", &format!("request {stem} refused: {why}"));
+                Outcome { ok: false, message: why, project: String::new() }
+            }
+            (_, Err(e)) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
+            (_, Ok(r)) if r.id != stem => {
                 Outcome { ok: false, message: "request_id does not match the file name".into(), project: String::new() }
             }
             // Encoder actions are the admin's (the account serve runs as); the producer only
             // has the Project manager (PLAN.md "Producer key").
-            Ok(r) if r.action.is_admin_only() && !is_admin(owner, own_uid()) => {
+            (_, Ok(r)) if r.action.is_admin_only() && !admin => {
                 // The whole reason, as the caller sees it (hardware test 2026-12-03: the log
                 // kept only its first clause).
                 let why = not_admin(r.action);
                 log.warn(r.action.module(), &format!("{} by {by} refused: {why}", r.action));
                 Outcome { ok: false, message: why.into(), project: String::new() }
             }
-            Ok(r) => match apply(cfg, db, log, &r, &by) {
+            (_, Ok(r)) => match apply(cfg, db, log, &r, &by) {
                 Ok((message, project)) => {
                     let line = format!("{} by {by}: {message}", r.action);
                     // A clip's autosave comes at every field the operator leaves: debug only.
@@ -66,17 +102,23 @@ pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
                 }
             },
         };
-        if crate::util::uuid_ok(&stem) {
-            // The TUI waits for this answer: a failed write is logged, not ignored.
-            if let Err(e) = atomic_write(&results.join(format!("{stem}.result")), render_outcome(&outcome).as_bytes()) {
-                log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
-            }
-            set_mode(&results.join(format!("{stem}.result")), 0o640);
-        }
+        answer(&results, &stem, &outcome, log);
         let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
         n += 1;
     }
     n
+}
+
+/// serve's answer to request `stem`, which the TUI waits for (a failed write is logged).
+fn answer(results: &std::path::Path, stem: &str, outcome: &Outcome, log: &Log) {
+    if !crate::util::uuid_ok(stem) {
+        return;
+    }
+    let path = results.join(format!("{stem}.result"));
+    if let Err(e) = atomic_write(&path, render_outcome(outcome).as_bytes()) {
+        log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
+    }
+    set_mode(&path, 0o640);
 }
 
 /// Why another account may not ask for an admin-only action.

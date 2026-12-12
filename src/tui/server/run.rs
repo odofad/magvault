@@ -218,6 +218,7 @@ mod tests {
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
         let results = projects::results_dir(&s.cfg);
         std::fs::create_dir_all(projects::spool_dir(&s.cfg)).unwrap();
+        std::fs::create_dir_all(projects::admin_spool_dir(&s.cfg)).unwrap();
         std::fs::create_dir_all(&results).unwrap();
         let now = crate::time::now_secs();
         std::fs::write(results.join(crate::gate::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();

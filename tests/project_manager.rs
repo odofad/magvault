@@ -203,7 +203,7 @@ fn submitted_requests_carry_the_spools_next_seq_and_are_applied_in_that_order() 
     for r in [&first, &second, &third] {
         projects::submit(&s.cfg, r).unwrap();
     }
-    let spool = projects::spool_dir(&s.cfg);
+    let spool = projects::my_spool(&s.cfg);
     let req_file = |r: &projects::Request| spool.join(format!("{}.req", r.id));
     let seq =
         |r: &projects::Request| projects::Request::parse(&std::fs::read_to_string(req_file(r)).unwrap()).unwrap().seq;
@@ -265,4 +265,39 @@ fn encoder_requests_are_applied_only_for_the_account_serve_runs_as() {
         log_lines(&s, "INFO", "project").iter().any(|l| l.contains(&format!(" by {by}: "))),
         "logged with its account"
     );
+}
+
+#[test]
+fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files() {
+    // Security review 2026-12-12, S2: the producer spool is shared, so who owns a file there
+    // decides nothing. This test runs as the admin (the account that owns the database).
+    let s = server("pm-admin-spool");
+    let producer = projects::spool_dir(&s.cfg);
+    let forget = |n| request(A::ZmagForget, |r| r.name = format!("zmag-0{n}"));
+    // An admin-only action in the producer spool is refused, even in a file the admin owns.
+    let r = forget(1);
+    std::fs::write(producer.join(format!("{}.req", r.id)), r.render()).unwrap();
+    assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 1);
+    let o = projects::result(&s.cfg, &r.id).unwrap();
+    assert!(!o.ok && o.message.contains("admin"), "{}", o.message);
+    // In the admin's spool: a symlink or a second hard link to an admin file is refused.
+    let admin = projects::admin_spool_dir(&s.cfg);
+    let real = forget(2);
+    let kept = s.root.join("kept.req");
+    std::fs::write(&kept, real.render()).unwrap();
+    std::os::unix::fs::symlink(&kept, admin.join(format!("{}.req", real.id))).unwrap();
+    let linked = forget(3);
+    let elsewhere = s.root.join("elsewhere.req");
+    std::fs::write(&elsewhere, linked.render()).unwrap();
+    std::fs::hard_link(&elsewhere, admin.join(format!("{}.req", linked.id))).unwrap();
+    assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 2);
+    for id in [&real.id, &linked.id] {
+        let o = projects::result(&s.cfg, id).unwrap();
+        assert!(!o.ok && o.message.contains("not a plain request file"), "{}", o.message);
+    }
+    assert!(log_lines(&s, "INFO", "zmag").is_empty(), "nothing was forgotten");
+    // A plain file in the admin's spool is the admin's: past the admin check, it is applied
+    // (and answered on its own merits: there is no zmag-04 here).
+    let ok = forget(4);
+    assert_eq!(apply(&s, &ok).message, "no zmag zmag-04");
 }

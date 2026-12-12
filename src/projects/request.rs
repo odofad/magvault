@@ -2,7 +2,7 @@
 //! serve's answer (`<results>/<id>.result`), and the round trip from the TUI or the CLI
 //! (submit, then wait for the answer).
 
-use super::{results_dir, set_mode, spool_dir};
+use super::{results_dir, set_mode};
 use crate::cardinfo::Requirements;
 use crate::cliplog::{ClipLog, ShotType};
 use crate::config::Config;
@@ -465,9 +465,9 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     if let Err(st) = serve_alive(cfg) {
         crate::bail!("{st}; the Project manager needs serve running (nothing was sent)");
     }
-    let dir = spool_dir(cfg);
+    let dir = super::my_spool(cfg);
     if !dir.is_dir() {
-        crate::bail!("the producer spool {} does not exist; start serve once as the magvault user", dir.display());
+        crate::bail!("the request spool {} does not exist; start serve once as the magvault user", dir.display());
     }
     let mut req = req.clone();
     if req.seq.is_none() {

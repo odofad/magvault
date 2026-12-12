@@ -501,7 +501,8 @@ sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
 
 # 4. Producer spool and results (serve creates them on its first start)
 sudo chgrp magvault-producer <mags>/.incoming/.producer <mags>/.incoming/.producer-results
-sudo chmod 2770 <mags>/.incoming/.producer && sudo chmod 2750 <mags>/.incoming/.producer-results
+sudo chmod 3770 <mags>/.incoming/.producer && sudo chmod 2750 <mags>/.incoming/.producer-results
+# serve sets 3770 itself at start, and makes the admin's own spool .incoming/.admin (0700).
 #    <mags> and <mags>/.incoming must let the group pass through (x); 0755 already does
 
 # 5. Restart serve: it only gets the new group membership when it starts again

@@ -124,7 +124,7 @@ flowchart LR
   which the client reads back through the gate and marks the mag synced.
 - **Every server-side change is a request.** The server TUIs open the database read-only. An
   action becomes a request file (`format: magvault-request/1`, numbered with `seq:`) in a spool:
-  `.producer/` for local accounts, `.clients/<label>/jobcard|library/` for client keys (written
+  `.admin/` for the admin (the account serve runs as; 0700, the only source of admin-only actions), `.producer/` for other local accounts (3770: sticky, so no account moves another's file), `.clients/<label>/jobcard|library/` for client keys (written
   by the gate). `serve` applies each in order inside a transaction and answers
   `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are refused unless
   the requester is the account serve runs as. Every outcome is logged.
