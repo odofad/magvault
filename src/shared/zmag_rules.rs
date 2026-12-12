@@ -18,8 +18,45 @@ pub const MOUNT_BASE: &str = "/mnt/zmags";
 pub const HOLD_TAG: &str = "magvault";
 
 /// The dataset properties every zmag is created with (PLAN.md "Creation").
-pub const FIXED_PROPS: [(&str, &str); 4] =
-    [("recordsize", "1M"), ("compression", "lz4"), ("atime", "off"), (TYPE_PROP, TYPE_VALUE)];
+pub const FIXED_PROPS: [(&str, &str); 9] = [
+    ("recordsize", "1M"),
+    ("compression", "lz4"),
+    ("atime", "off"),
+    (TYPE_PROP, TYPE_VALUE),
+    SAFE_PROPS[0],
+    SAFE_PROPS[1],
+    SAFE_PROPS[2],
+    SAFE_PROPS[3],
+    SAFE_PROPS[4],
+];
+
+/// Nothing on a zmag runs, acts as a device, or is shared (security review 2026-12-12, S1):
+/// set on every dataset of a zmag before it is mounted, and on every new zmag. A zmag only
+/// holds footage.
+pub const SAFE_PROPS: [(&str, &str); 5] =
+    [("setuid", "off"), ("devices", "off"), ("exec", "off"), ("sharenfs", "off"), ("sharesmb", "off")];
+
+/// Why a pool's datasets may not be mounted as zmag `pool`, from `zfs list -H -o
+/// name,type,mountpoint -r <pool>`: every dataset must be a file system (no volumes) that
+/// mounts at `/mnt/zmags/<pool>` or below it, or not at all (`none`).
+pub fn dataset_refusal(pool: &str, listed: &str) -> Option<String> {
+    let home = format!("{MOUNT_BASE}/{pool}");
+    for line in listed.lines().filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = line.split('\t').collect();
+        let [name, kind, mount] = f[..] else { return Some(format!("cannot read the datasets of {pool}")) };
+        if name != pool && !name.starts_with(&format!("{pool}/")) {
+            return Some(format!("{name} is not a dataset of {pool}"));
+        }
+        if kind != "filesystem" {
+            return Some(format!("{name} is a {kind}; a zmag holds file systems only"));
+        }
+        let inside = mount == home || mount.starts_with(&format!("{home}/")) || mount == "none";
+        if !inside || mount.contains("/../") || mount.ends_with("/..") {
+            return Some(format!("{name} would mount at {mount}, outside {home}"));
+        }
+    }
+    None
+}
 
 /// A cleared mag's folder waits under `<mags>/.clearing-<folder>` until the root helper
 /// deletes it (`zmag-clear`), which deletes nothing else.
@@ -110,6 +147,24 @@ mod tests {
         assert_eq!(next_name([]), "zmag-01");
         assert_eq!(next_name(["zmag-01", "tank", "zmag-03"]), "zmag-04");
         assert_eq!(next_name(["zmag-99"]), "zmag-100");
+        // A pool's datasets: file systems at /mnt/zmags/<pool> or below, or not mounted.
+        let ok = "zmag-07\tfilesystem\t/mnt/zmags/zmag-07\nzmag-07/a\tfilesystem\t/mnt/zmags/zmag-07/a\nzmag-07/b\tfilesystem\tnone\n";
+        assert_eq!(dataset_refusal("zmag-07", ok), None);
+        for (bad, why) in [
+            (
+                "zmag-07\tfilesystem\t/mnt/zmags/zmag-07\nzmag-07/x\tfilesystem\t/etc/cron.d\n",
+                "would mount at /etc/cron.d",
+            ),
+            ("zmag-07\tfilesystem\t/mnt/zmags/zmag-077\n", "outside /mnt/zmags/zmag-07"),
+            ("zmag-07\tfilesystem\t/mnt/zmags/zmag-07/../../usr/lib\n", "outside"),
+            ("zmag-07\tfilesystem\tlegacy\n", "would mount at legacy"),
+            ("zmag-07/v\tvolume\t-\n", "is a volume"),
+            ("tank/x\tfilesystem\t/mnt/zmags/zmag-07\n", "not a dataset of zmag-07"),
+            ("zmag-07 filesystem /mnt/zmags/zmag-07\n", "cannot read"),
+        ] {
+            let got = dataset_refusal("zmag-07", bad).unwrap_or_default();
+            assert!(got.contains(why), "{bad:?}: {got}");
+        }
         assert!(valid_serial("Z1Z91EMK") && valid_serial("WD-WCC4E1234567") && valid_serial("314AKTRKFWCC"));
         for bad in ["", "a b", "x;rm", "Z1Z9/1", &"9".repeat(41)] {
             assert!(!valid_serial(bad), "{bad}");

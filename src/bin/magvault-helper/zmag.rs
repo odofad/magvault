@@ -27,8 +27,8 @@
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
 
 use super::zmag_rules::{
-    snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot, CLEARING, FAILING,
-    FIXED_PROPS, HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+    dataset_refusal, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot,
+    CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MOUNT_BASE, ROLE_PROP, SAFE_PROPS, TYPE_PROP, TYPE_VALUE,
 };
 use super::{cmd, die, mounts, read, run, tool, Cmd, ALLOW_LOOP, TOOL_PATH};
 use std::path::{Path, PathBuf};
@@ -38,6 +38,15 @@ fn capture(name: &str, args: &[&str]) -> (Option<i32>, String) {
     match Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).c_locale().timeout(cmd::QUICK).output() {
         Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
         Err(e) => die(&format!("cannot run {name}: {}", e.msg())),
+    }
+}
+
+/// A tool's exit code, with no time limit (an import of a large or slow pool must not be
+/// killed half way: security review 2026-12-12, S6).
+fn status_untimed(name: &str, args: &[&str]) -> Option<i32> {
+    match Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).c_locale().same_group().status() {
+        Ok(s) => s.code(),
+        Err(e) => die(&format!("cannot run {name}: {e}")),
     }
 }
 
@@ -373,22 +382,83 @@ fn import() {
             println!("{name}: a pool of that name is already imported; not imported");
             continue;
         }
-        let (code, _) = capture("zpool", &["import", "-d", "/dev/disk/by-id", &id]);
-        if code != Some(0) {
+        // Nothing mounted and not in the boot list until the pool checks out (S1): a pool
+        // carries its own mount points, and a hostile one could mount over the system.
+        let args = ["import", "-N", "-o", "cachefile=none", "-d", "/dev/disk/by-id", &id];
+        if status_untimed("zpool", &args) != Some(0) {
             println!("{name}: not imported ({state})");
             continue;
         }
-        let (_, kind) = capture("zfs", &["get", "-H", "-o", "value", TYPE_PROP, &name]);
-        if kind.trim() != TYPE_VALUE {
-            run("zpool", &["export", &name]);
-            println!("{name}: not a zmag (no {TYPE_PROP}={TYPE_VALUE}); exported again");
+        if let Some(why) = import_refusal(&name) {
+            export_again(&name, &why);
             continue;
+        }
+        if let Some(why) = make_safe_and_mount(&name) {
+            export_again(&name, &why);
+            continue;
+        }
+        // Checked: back on the boot list like a zmag made here (failure only means it is
+        // imported again with `i` after a restart).
+        if status_untimed("zpool", &["set", "cachefile=/etc/zfs/zpool.cache", &name]) != Some(0) {
+            println!("{name}: imported, but not added to the boot list");
         }
         println!("{name}: imported");
         imported += 1;
     }
     if imported == 0 {
         die("no zmag was imported");
+    }
+}
+
+/// Why an imported, unmounted pool may not be mounted as a zmag: not marked as one, or a
+/// dataset that is a volume or would mount outside `/mnt/zmags/<name>`.
+fn import_refusal(name: &str) -> Option<String> {
+    let (_, kind) = capture("zfs", &["get", "-H", "-o", "value", TYPE_PROP, name]);
+    if kind.trim() != TYPE_VALUE {
+        return Some(format!("not a zmag (no {TYPE_PROP}={TYPE_VALUE})"));
+    }
+    let (code, listed) =
+        capture("zfs", &["list", "-H", "-o", "name,type,mountpoint", "-t", "filesystem,volume", "-r", name]);
+    if code != Some(0) {
+        return Some("its datasets cannot be listed".into());
+    }
+    dataset_refusal(name, &listed)
+}
+
+/// Set the safe properties on every dataset, then mount each one, parents first, with the
+/// same options again on the mount itself.
+fn make_safe_and_mount(name: &str) -> Option<String> {
+    let (_, listed) = capture("zfs", &["list", "-H", "-o", "name", "-r", name]);
+    let mut datasets: Vec<&str> = listed.lines().filter(|l| !l.is_empty()).collect();
+    datasets.sort_by_key(|d| d.matches('/').count());
+    for ds in &datasets {
+        for (k, v) in SAFE_PROPS {
+            if status_untimed("zfs", &["set", &format!("{k}={v}"), ds]) != Some(0) {
+                return Some(format!("cannot set {k}={v} on {ds}"));
+            }
+        }
+    }
+    for ds in &datasets {
+        let (_, canmount) = capture("zfs", &["get", "-H", "-o", "value", "canmount", ds]);
+        let (_, mount) = capture("zfs", &["get", "-H", "-o", "value", "mountpoint", ds]);
+        if canmount.trim() != "on" || mount.trim() == "none" {
+            continue;
+        }
+        if status_untimed("zfs", &["mount", "-o", "nosuid,nodev,noexec", ds]) != Some(0) {
+            return Some(format!("{ds} could not be mounted"));
+        }
+    }
+    None
+}
+
+/// Unmount and export a pool that is not let in, and say why; an export that fails is
+/// said loudly, not fatal, so the rest of the import still runs (S6).
+fn export_again(name: &str, why: &str) {
+    // `zpool export` unmounts this pool's datasets itself (and only this pool's).
+    if status_untimed("zpool", &["export", "-f", name]) == Some(0) {
+        println!("{name}: {why}; exported again");
+    } else {
+        println!("{name}: {why}; COULD NOT BE EXPORTED: run `sudo zpool export {name}` now");
     }
 }
 
@@ -472,6 +542,7 @@ mod tests {
         assert_eq!(
             a,
             "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag \
+             -O setuid=off -O devices=off -O exec=off -O sharenfs=off -O sharesmb=off \
              -O magvault:role=backup -m /mnt/zmags/zmag-04 zmag-04 raidz1 /dev/sdi /dev/sdj /dev/sdk /dev/sdl"
         );
     }

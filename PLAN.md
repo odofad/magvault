@@ -1054,6 +1054,7 @@ A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
 
 **Local operation**
 - Plug in drives → `i` (with the sudo password) imports and mounts only recognised zmags: pools named `zmag-NN`, by their by-id paths; one without `magvault:type=zmag` is exported again at once (decided 2026-12-10: sudo asks every time, so import cannot run unattended; no command is typed).
+- A docked zmag is untrusted input (zmags travel; security review 2026-12-12, S1). The helper imports it **without mounting anything** and off the boot list (`zpool import -N -o cachefile=none`), checks the type and that every dataset is a file system mounting at `/mnt/zmags/<name>` or below (no volumes), sets `setuid`, `devices`, `exec`, `sharenfs` and `sharesmb` off on every dataset, mounts each with `nosuid,nodev,noexec`, and only then puts it on the boot list. A pool that fails any check is exported again with the reason. New zmags are created with the same five properties off. The import has no time limit, and a failed export is reported, not fatal.
 - Multiple zmags may be mounted simultaneously.
 - Two-pane (or multi-pane) view: left = online server mags (filterable by project), right = contents of the selected zmag.
 - Copy is whole-mag only.

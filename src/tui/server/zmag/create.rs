@@ -225,9 +225,12 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
         },
         Line::raw(" fixed properties"),
     ];
-    for (k, v) in crate::shared::zmag_rules::FIXED_PROPS {
+    let safe = crate::shared::zmag_rules::SAFE_PROPS;
+    for (k, v) in crate::shared::zmag_rules::FIXED_PROPS.iter().filter(|p| !safe.contains(p)) {
         l.push(Line::raw(format!("   {k}={v}")));
     }
+    // Nothing on a zmag runs or is shared: one line for the five.
+    l.push(Line::raw(format!("   {}=off", safe.map(|p| p.0).join(", "))));
     l.push(Line::raw(format!("   magvault:role={}", c.role)));
     l.push(Line::raw(""));
     if picked.len() == 4 {
