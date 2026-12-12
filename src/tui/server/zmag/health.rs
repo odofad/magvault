@@ -71,7 +71,7 @@ pub const HELP: &[&str] = &[
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · Esc back to zmag manager"
+    " ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · F1 · Esc back to zmag manager"
 }
 
 impl Health {
@@ -239,7 +239,7 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
         if p == Pick::Nothing {
             l.push(Line::styled(" Nothing chosen yet: check the serial, then ↑↓.", warn()));
         }
-        l.push(Line::styled(" A drive SMART calls failing is refused by the helper.", dim()));
+        l.push(Line::styled(" Red: SMART failing; skipped, never chosen.", dim()));
         l.push(Line::styled(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel", dim()));
         popup_frame(f, area, "Replace drive", l, 70);
     }

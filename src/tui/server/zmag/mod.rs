@@ -106,6 +106,8 @@ pub struct Zmags {
     /// A clear was sent: once serve has moved the folders aside, ask the password that
     /// lets the helper delete them.
     pub clear_after: bool,
+    /// A zmag to select as soon as it is listed (one just created).
+    pub select: Option<String>,
 }
 
 /// The loop's work for the Zmag manager.
@@ -149,7 +151,12 @@ impl Zmags {
             project.and_then(|p| self.data.projects.iter().position(|(id, _)| *id == p)).map_or(0, |i| i + 1);
         self.msel = mag.and_then(|m| self.shown().iter().position(|x| x.id == m)).unwrap_or(self.msel);
         self.msel = self.msel.min(self.shown().len().saturating_sub(1));
-        self.tab = zmag.and_then(|z| self.data.tabs.iter().position(|t| t.id == z)).unwrap_or(self.tab);
+        let at = |id: &str| self.data.tabs.iter().position(|t| t.id == id);
+        let new = self.select.as_deref().and_then(at);
+        if new.is_some() {
+            self.select = None;
+        }
+        self.tab = new.or_else(|| zmag.as_deref().and_then(at)).unwrap_or(self.tab);
         self.tab = self.tab.min(self.data.tabs.len().saturating_sub(1));
         self.csel = self.csel.min(self.zmag().map_or(0, |z| self.data.contents(&z.id).len()).saturating_sub(1));
     }
@@ -186,6 +193,11 @@ impl App {
     pub fn zmag_key(&mut self, k: KeyEvent) -> Option<Action> {
         if let Some(ask) = self.zmag.ask.take() {
             return self.ask_key(ask, k);
+        }
+        // A message lasts until the next key: a key that has something to say sets a new
+        // one, so nothing outlives its cause or its screen.
+        if self.pending.is_none() {
+            self.status = None;
         }
         match &self.zmag.sub {
             Sub::Main => self.zmag_main_key(k),
@@ -498,7 +510,9 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             if let (Op::Smart(d), Sub::Health(h)) = (op, &mut app.zmag.sub) {
                 h.smart = Some((d.clone(), crate::zmag::smart::parse(&out)));
             }
-            if let (Op::Create { .. }, Sub::Create(_)) = (op, &app.zmag.sub) {
+            if let (Op::Create { name, .. }, Sub::Create(_)) = (op, &app.zmag.sub) {
+                // Back to the main view with the new zmag selected, as the confirm pane says.
+                app.zmag.select = Some(name.clone());
                 app.zmag.sub = Sub::Main;
             }
         }
@@ -509,14 +523,21 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             // As above: the popup shows it whether or not the log line was written.
             let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
             app.status = Some((false, format!("{}: {msg}", op.what())));
-            let mut said = lines;
-            if !said.is_empty() {
-                said.push(String::new());
-            }
-            said.push(msg);
-            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), said));
+            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), notice_lines(lines, msg)));
         }
     }
+}
+
+/// What a "did not run" notice says: the tools' own lines, then the reason, once (the
+/// helper's refusal is the reason, so its own line is not repeated above it).
+fn notice_lines(lines: Vec<String>, msg: String) -> Vec<String> {
+    let bare = |l: &String| l.strip_prefix("magvault-helper: ").unwrap_or(l).trim().to_string();
+    let mut said: Vec<String> = lines.into_iter().filter(|l| !msg.contains(&bare(l))).collect();
+    if !said.is_empty() {
+        said.push(String::new());
+    }
+    said.push(msg);
+    said
 }
 
 /// The helper refused a drive SMART calls failing: have serve remember its serial, so the
@@ -599,6 +620,31 @@ mod tests {
         assert!(a.status.as_ref().unwrap().1.contains("kept: sent when serve has answered (2 kept)"));
         (a.pending, a.status) = (None, None);
         a.later.clear();
+        // A refusal is said once: the helper's line is the reason itself.
+        let why = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used";
+        let said = notice_lines(vec![format!("magvault-helper: {why}")], format!("the helper refused: {why}"));
+        assert_eq!(said, [format!("the helper refused: {why}")]);
+        let tool = notice_lines(vec!["cannot create 'zmag-04': no such pool".into()], "zpool refused: x".into());
+        assert_eq!(tool.len(), 3, "a tool's own words stay, then a gap, then the reason");
+        // The notice wraps its reason inside the popup, whole at both sizes.
+        let mut n = zmag_app();
+        let long = format!("the helper refused: {why}");
+        n.popup = Some(Popup::Notice("Create zmag-11 (primary) from dm-1 sdi sdk dm-2 did not run".into(), vec![long]));
+        for (w, h) in [(150, 42), (120, 36)] {
+            let sc = screen(&n, w, h);
+            assert!(
+                sc.contains("║  used") || sc.contains("it is not used  "),
+                "whole, inside the margin: {w}x{h}\n{sc}"
+            );
+        }
+        // A zmag just created is selected as soon as it is listed.
+        let mut z = Zmags { select: Some("zmag-03".into()), ..Zmags::default() };
+        z.set_data(fixtures::data());
+        assert_eq!((z.zmag().map(|t| t.id.as_str()), z.select.as_deref()), (Some("zmag-03"), None));
+        // A message lasts until the next key (it never outlives its cause or its screen).
+        a.status = Some((false, "four drives are marked already; unmark one first".into()));
+        press(&mut a, &[key(KeyCode::Down)]);
+        assert_eq!(a.status, None);
         // Tab: the contents pane; ↑↓ there.
         press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down)]);
         assert_eq!((a.zmag.pane, a.zmag.csel), (Pane::Contents, 1));

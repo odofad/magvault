@@ -146,7 +146,7 @@ fn check_folders(db: &Db, log: &Log, p: &Pool, mount: &Path) -> Result<()> {
     for id in store::complete_on(db, &p.name)? {
         let Some(m) = mags.iter().find(|m| m.id == id) else { continue };
         if !mount.join(super::MAGS_DIR).join(&m.folder).is_dir() {
-            store::suspect(db, &p.name, Some(&id), "its folder is not on the zmag")?;
+            store::suspect(db, &p.name, Some(&id), "folder missing")?;
             log.warn("zmag", &format!("{}: {} is not on it; that copy no longer counts", p.name, m.folder));
         }
     }
@@ -365,7 +365,7 @@ mod tests {
         std::fs::remove_dir_all(&copied).unwrap();
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
         let p = &store::placements(&s.db).unwrap()[0];
-        assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "its folder is not on the zmag"));
+        assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "folder missing"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

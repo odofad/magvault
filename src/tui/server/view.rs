@@ -357,8 +357,14 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             (if app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
         }
         Popup::Notice(title, m) => {
+            // Wrapped inside the popup's margin; an action that did not run has its reason
+            // (the last line) in amber, as the footer.
+            let failed = title.ends_with("did not run");
             let mut l = vec![Line::raw("")];
-            l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
+            for (i, s) in m.iter().enumerate() {
+                let style = if failed && i + 1 == m.len() { warn() } else { Style::default() };
+                l.extend(crate::tui::widgets::wrap(s, 88).into_iter().map(|t| Line::styled(format!("  {t}"), style)));
+            }
             l.push(Line::raw(""));
             l.push(Line::styled("  any key closes", dim()));
             (title.clone(), l, 96)

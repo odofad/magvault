@@ -112,7 +112,7 @@ pub fn seen(db: &Db, id: &str, role: Role, guid: &str, size: u64, now: &str) -> 
     )?;
     if n > 0 {
         if before.is_some_and(|z| z.pool_guid != guid) {
-            suspect(db, id, None, "the pool was created again under this name; this copy is not on it")?;
+            suspect(db, id, None, "pool made again")?;
             return Ok(Seen::Recreated);
         }
         return Ok(Seen::Known);
@@ -149,7 +149,7 @@ pub fn suspect(db: &Db, zmag: &str, mag: Option<&str>, why: &str) -> Result<usiz
 /// # Errors
 /// A database error.
 pub fn forget(db: &Db, zmag: &str) -> Result<usize> {
-    let n = suspect(db, zmag, None, "the zmag was forgotten (destroyed or retired)")?;
+    let n = suspect(db, zmag, None, "zmag forgotten")?;
     db.execute("UPDATE zmags SET station = ?2 WHERE id = ?1", &[zmag.into(), FORGOTTEN.into()])?;
     Ok(n)
 }
@@ -446,7 +446,7 @@ mod tests {
         assert_eq!(seen(db, "zmag-01", Role::Primary, "g1-new", 200, "t8").unwrap(), Seen::Recreated);
         let p = &placements(db).unwrap()[0];
         assert_eq!(p.status, PlacementStatus::Suspect);
-        assert!(p.error.starts_with("the pool was created again"), "{}", p.error);
+        assert_eq!(p.error, "pool made again");
         // Forgotten: its copies suspect, its tab forgotten; seen again: local, copies still suspect.
         placement_copying(db, "p3", M, "zmag-01").unwrap();
         placement_complete(db, M, "zmag-01", "t9").unwrap();

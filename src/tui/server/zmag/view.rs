@@ -49,7 +49,7 @@ fn main_keys(w: u16) -> &'static str {
     if w >= 150 {
         " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
     } else {
-        " Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · Esc"
+        " Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc"
     }
 }
 
@@ -239,7 +239,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
                     PlacementStatus::Complete => Span::styled(z.data.state_word(&p.mag_id), dim()),
                     PlacementStatus::Copying => Span::styled("copying", warn()),
                     PlacementStatus::Failed | PlacementStatus::Suspect => {
-                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(36)), warn())
+                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(34)), warn())
                     }
                 };
                 let on = i == z.csel && z.pane == Pane::Contents;
@@ -402,15 +402,18 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             popup_frame(f, area, "Clear from the recycle bin", l, 76);
         }
         Ask::Password { op, text } => {
-            let l = vec![
-                Line::raw(""),
-                Line::raw(format!("  {} needs your sudo password.", op.what())),
+            // The action can be long (a create names its four drives): wrapped inside the
+            // popup's margin, never into its border.
+            let mut l = vec![Line::raw("")];
+            let ask = format!("{} needs your sudo password.", op.what());
+            l.extend(crate::tui::widgets::wrap(&ask, 70).into_iter().map(|t| Line::raw(format!("  {t}"))));
+            l.extend([
                 Line::raw(""),
                 Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
                 Line::raw(""),
                 Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is run)", dim()),
                 Line::styled("  The password goes to sudo only; it is never logged.", dim()),
-            ];
+            ]);
             popup_frame(f, area, "sudo", l, 76);
         }
     }
@@ -432,6 +435,8 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "    it stays on the server (hot & cold) until b, the recycle bin, clears it.",
             "  i imports the zmags on attached drives; x ejects the selected zmag, or forgets",
             "    one not plugged in (destroyed or retired): its copies stop counting.",
+            "  A copy marked suspect does not count: folder missing (not on its mounted zmag),",
+            "    pool made again (the zmag was re-created under its name), zmag forgotten.",
             "  A cold mag an export asks for comes back by itself when its zmag is docked.",
             "  a turns auto-backup on or off: each mounted zmag receives the mags that",
             "    have no copy on a zmag of its role yet (primary, then backup).",
@@ -480,6 +485,8 @@ mod tests {
         }
         // A column per zmag where there is room: three at 150, two at 120 (and how many more).
         assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
+        // Help is on the key line at both sizes.
+        assert!(screen(&a, 120, 36).contains("p health · F1 · Esc"));
         assert!(screen(&a, 150, 42).contains("copies = placements across zmags. 0 or 1 shown in amber."));
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);

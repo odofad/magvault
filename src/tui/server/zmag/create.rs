@@ -58,10 +58,17 @@ pub const HELP: &[&str] = &[
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · Esc back to zmag manager"
+    " ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · F1 · Esc back to zmag manager"
 }
 
 impl Create {
+    /// Unmark a drive just found failing (the helper refused it), so the confirm pane no
+    /// longer offers to erase it and Enter cannot send the same create again.
+    fn unmark_failing(&mut self) {
+        let bad: Vec<String> = self.drives.iter().filter(|d| d.failing).map(|d| d.name.clone()).collect();
+        self.marked.retain(|m| !bad.contains(m));
+    }
+
     /// Read the raw drives again (marks kept on drives still there, those SMART called
     /// failing marked) and the next name.
     pub fn load(&mut self, tabs: &[Tab], others: &[String], failing: &std::collections::BTreeSet<String>) {
@@ -70,6 +77,7 @@ impl Create {
             Err(e) => (self.drives, self.left_out, self.error) = (Vec::new(), Vec::new(), Some(e.into_msg())),
         }
         crate::zmag::drives::mark_failing(&mut self.drives, failing);
+        self.unmark_failing();
         self.set_drives(tabs, others);
     }
 
@@ -161,15 +169,16 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
     let rw = if area.width >= 150 { 71 } else { 58 };
     let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(rw)]).areas(area);
     let w = left.width.saturating_sub(2) as usize;
-    let head = format!(" {:<11}{:<15}{:<13}{:<9}state", "drive", "model", "serial", "size");
+    // Room for the whole serial and "SMART failing" at 120x36: the model gives way.
+    let head = format!(" {:<11}{:<11}{:<13}{:<9}state", "drive", "model", "serial", "size");
     let mut l = vec![Line::raw(""), Line::styled(head, dim())];
     for (i, d) in c.drives.iter().enumerate() {
         let mark = if c.marked.contains(&d.name) { "[x]" } else { "[ ]" };
         let on = i == c.sel && c.pane == Pane::Drives;
-        let (model, serial) = (cut(&d.model, 14), cut(&d.serial, 12));
+        let (model, serial) = (cut(&d.model, 10), cut(&d.serial, 12));
         let state = if d.failing { "SMART failing" } else { "raw" };
         let row =
-            cut(&format!(" {}{mark} {:<7}{model:<15}{serial:<13}{:<9}{state}", sel(on), d.name, human(d.size)), w);
+            cut(&format!(" {}{mark} {:<7}{model:<11}{serial:<13}{:<9}{state}", sel(on), d.name, human(d.size)), w);
         l.push(if d.failing { Line::styled(row, bad()) } else { Line::raw(row) });
         if !d.note().is_empty() {
             l.push(Line::styled(cut(&format!("         {} (one disk)", d.note()), w), dim()));
@@ -272,10 +281,16 @@ mod tests {
         assert!(a.status.as_ref().unwrap().1.contains("four drives are marked already"));
         // A drive SMART called failing is red and cannot be marked.
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        // Refused by the helper while marked: unmarked when the drives are read again.
+        c.marked.push(c.drives[4].name.clone());
         c.drives[4].failing = true;
+        c.unmark_failing();
+        assert!(!c.marked.contains(&c.drives[4].name));
         press(&mut a, &[ch(' ')]);
         assert!(a.status.as_ref().unwrap().1.contains("sdm (ZC2sdm) is SMART failing; it is not used"));
-        assert!(screen(&a, 150, 42).contains("SMART failing"));
+        for (w, h) in [(150, 42), (120, 36)] {
+            assert!(screen(&a, w, h).contains("SMART failing"), "whole at {w}x{h}\n{}", screen(&a, w, h));
+        }
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         c.drives[4].failing = false;
         for (w, h) in [(150, 42), (120, 36)] {
@@ -283,7 +298,7 @@ mod tests {
             for want in [
                 "Zmag manager  ·  new zmag",
                 "1 Raw drives (mark exactly four)",
-                "[x] sdi    ST4000VN006    ZC2sdi       4.0 TB   raw",
+                "[x] sdi    ST4000VN0… ZC2sdi       4.0 TB   raw",
                 "[ ] sdm",
                 "not listed: dm-3 (mpathc) has a partition table",
                 "nothing on it;",
@@ -309,6 +324,20 @@ mod tests {
         assert!(screen(&a, 120, 36).contains(" primary  [backup]"));
         press(&mut a, &[key(KeyCode::Enter)]);
         assert!(screen(&a, 120, 36).contains("Create zmag-04 (backup) from sdi sdj sdk sdl needs your sudo password."));
+        // A longer action wraps inside the popup's margin, never into its border.
+        let long = Op::Create {
+            name: "zmag-11".into(),
+            role: crate::zmag::Role::Primary,
+            disks: ["dm-1", "sdi", "sdk", "dm-12", "sdo"].map(String::from).to_vec(),
+        };
+        let keep = a.zmag.ask.replace(super::super::Ask::Password { op: long, text: "ab".into() });
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            let row = s.lines().find(|l| l.contains("password.")).unwrap_or_default();
+            assert!(row.contains("  password.") || row.contains("  Create zmag-11"), "{w}x{h}\n{s}");
+            assert!(!s.contains("password.║"), "{w}x{h}\n{s}");
+        }
+        a.zmag.ask = keep;
         press(&mut a, &[ch('s')]);
         let disks = ["sdi", "sdj", "sdk", "sdl"].map(String::from).to_vec();
         let want = Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Backup, disks };
@@ -342,7 +371,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
-                "[x] sdm    HGST HUS72403…              3.0 TB   raw",
+                "[x] sdm    HGST HUS7…              3.0 TB   raw",
                 "2 paths: sdm sdo (one disk)",
                 "4 of 4 marked",
                 "about 5.8 TB usable",

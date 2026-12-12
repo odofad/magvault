@@ -36,7 +36,7 @@ pub const HELP: &[&str] = &[
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · Esc back"
+    " ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · F1 · Esc back"
 }
 
 impl Bin {

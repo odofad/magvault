@@ -58,7 +58,7 @@ pub const HELP: &[&str] = &[
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · r refresh · Esc back to zmag manager"
+    " ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · r refresh · F1 · Esc back to zmag manager"
 }
 
 impl Snaps {
@@ -192,10 +192,12 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Snaps, d: &ZData) {
     for (i, t) in d.tabs.iter().enumerate() {
         let note = if t.remote() {
             "remote"
+        } else if t.forgotten() {
+            "forgotten"
         } else if matches!(t.place, super::Place::Away { .. }) {
             "away"
         } else {
-            ""
+            "here"
         };
         let on = i == s.zsel && s.pane == Pane::Scope;
         let chosen = s.scope == Scope::Zmag(t.id.clone());
@@ -280,6 +282,7 @@ mod tests {
                 "2025-11-22 02:00",
                 "1.2 GB",
                 "remote",
+                "zmag-01   here",
                 "selected mag",
                 "20250520_a3f9c2",
                 "Held snapshots cannot be destroyed until released.",
