@@ -9,7 +9,7 @@ the gate verb `library-exports`, and the TUI's helper calls (`src/zmag/helper.rs
 
 Written by a separate review agent that had not seen the code being written; every finding
 was then checked against the code before this file was committed (section "Verification").
-Status: **open**, fixes to follow (section "Fix plan").
+Status: **fixed** at `cf65100` except S9 (deferred) and S12 (accepted); see "Status after fixes". The hardware recheck on elever is still to run.
 
 No repository file was changed by the review. `cargo test --offline --bin magvault-helper` passes (31 tests).
 Nothing was run against disks or pools; ZFS behaviour cited below is upstream OpenZFS
@@ -524,4 +524,24 @@ In this order, one commit each, the fast suite per commit and the full suite at 
 7. **S8, S9, S10, S11, S13.** Size cap and copy-as-data for the side files on a pull; a recreated-pool record only after the admin confirms; `share_with_group` through file descriptors (`fchown`/`fchmod` on an `O_NOFOLLOW` open); the password's `Debug` redacted, `sudo` by absolute path, the buffer wiped after use; the loop switch must be root-owned and not group- or world-writable.
 
 Then a short hardware recheck on elever (helper changes: S1, S5, S6, S7) with the screen tour of the changed zmag screens, as `docs/testing-guidelines.md` section 10 and 11 say.
+
+## Owner's answers (2026-12-12)
+
+- **S1:** a docked zmag is untrusted input; fix as suggested. Done.
+- **S12:** accepted for now (limited user control, one team); stricter per-key control comes in a later version. Written into PLAN.md "Threat model".
+
+## Status after fixes
+
+| Id | Status | Commit |
+|---|---|---|
+| S2 | fixed: admin-only actions only from `.incoming/.admin` (0700); a request that is a link is refused; producer spool sticky (3770) | `fafeebd` |
+| S1, S6 | fixed: `zpool import -N -o cachefile=none`, type and every mount point checked, safe properties set, mounted `nosuid,nodev,noexec`, then the boot list; no import time limit; a failed export is reported, not fatal; new zmags made with the safe properties | `c400cb1` |
+| S3 | fixed: `atomic_write` removes a leftover temp name without following it and creates it with `create_new` | `c186676` |
+| S4 | fixed: `zmag::onzmag`: zmag folders must be real folders on the zmag's own file system; a copy target with links inside is made again | `6e8bbd9` |
+| S5, S7 | fixed: `mags/` handed over before the mount point with `lchown`; `zmag-clear` only in the caller's own mags folder | `77ede58` |
+| S11 | fixed: the typed password and `Cmd`'s stdin bytes are redacted in Debug and wiped when dropped; sudo by absolute path | `8e7a5c8` |
+| S13 | fixed: the loop switch counts only as a root-owned file no one else can write | `5ae9add` |
+| S8, S10 | fixed: a pull refuses more than 256 MiB beside the media; the group is set through the open file (`fchown`) | `cf65100` |
+| S9 | deferred: a pool named like a known zmag marks that zmag's copies suspect; this is the safe direction (copies stop counting, nothing is deleted). Letting the genuine zmag's copies count again when it comes back needs the copies tied to the pool's GUID, planned with the Phase 7 schema change. | — |
+| S12 | accepted (owner decision above) | — |
 

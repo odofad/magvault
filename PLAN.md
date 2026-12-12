@@ -1225,6 +1225,9 @@ Magvault handles original camera media and production metadata. The main risks a
 | Key material leakage | Private keys shown once, written to file or USB, then discarded. Not stored on the server after handover. |
 | Log injection or secret leakage | Structured log lines. No keys, passwords, or full paths that leave the system in logs. |
 | Denial of service via large ingest | Free-space checks before copy. Incoming cleaned on failure. |
+| A docked zmag is hostile (zmags travel: offsite, other stations; security review 2026-12-12, S1, S3, S4, S8) | Imported without mounting and off the boot list, its type and every mount point checked, mounted with setuid, devices and exec off. serve never follows a link on a zmag (temp files, `mags/`, mag folders), and a pull refuses more than 256 MiB beside the hashed media. Media is always checked against the stored hashes. |
+| A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own spool (`.incoming/.admin`, 0700). The producer spool is sticky (3770). A request that is a link is refused. |
+| Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version. |
 
 ### Phase gate
 Each phase must pass:
