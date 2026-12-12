@@ -88,10 +88,18 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tmp = dir.join(format!(".{name}.tmp"));
     {
+        // A temp name left over (or planted: a zmag is untrusted, security review
+        // 2026-12-12, S3) is removed, never followed: `remove_file` unlinks a symlink itself,
+        // and `create_new` (O_CREAT|O_EXCL) refuses one that appears in between.
+        match std::fs::remove_file(&tmp) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(e).ctx(format!("cannot remove {}", tmp.display()));
+            }
+            _ => {}
+        }
         let mut f = OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .open(&tmp)
             .ctx(format!("cannot write {}", tmp.display()))?;
         f.write_all(data).ctx(format!("cannot write {}", tmp.display()))?;
@@ -133,6 +141,23 @@ pub fn set_keys(text: &str, changes: &[(String, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_planted_temp_symlink_is_removed_not_followed() {
+        let dir = std::env::temp_dir().join(format!("mv-atomic-{}", std::process::id()));
+        // ignore: absent the first time
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let precious = dir.join("precious.sqlite");
+        std::fs::write(&precious, "keep me").unwrap();
+        std::os::unix::fs::symlink(&precious, dir.join(".manifest.txt.tmp")).unwrap();
+        atomic_write(&dir.join("manifest.txt"), b"new text").unwrap();
+        assert_eq!(std::fs::read_to_string(&precious).unwrap(), "keep me");
+        assert_eq!(std::fs::read_to_string(dir.join("manifest.txt")).unwrap(), "new text");
+        assert!(!std::fs::symlink_metadata(dir.join("manifest.txt")).unwrap().file_type().is_symlink());
+        // ignore: test scratch
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn config_parsing() {
