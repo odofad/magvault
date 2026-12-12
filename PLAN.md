@@ -1968,6 +1968,10 @@ A TUI module that lists and manages clients. A client is a key pair plus a WireG
 - When WireGuard is not used, the operator can set the server IP and port for that client.
 - WireGuard clients default to a domain name for the access point.
 
+**Submenu**
+- Clients (list, add, revoke, re-pair, deploy client).
+- Gateway (deploy gateway, key rotation, status).
+
 **Actions**
 - Add a new client (generates the key pair and the WireGuard slot).
 - Revoke a client (removes the peer and the key).
