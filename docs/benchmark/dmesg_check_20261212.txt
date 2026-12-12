@@ -1,0 +1,6 @@
+dmesg check after the encode benchmark: NOT COMPLETED.
+courage stopped answering on the LAN (192.168.10.36: no route to host from rafiki,
+ARP FAILED) from about 22:24 SAST on 12 Dec 2026, before the post-benchmark dmesg
+diff could be read. A baseline dmesg snapshot was saved on courage as
+/home/courage/enc_test/dmesg_before_bench_20261212.log.
+All 23 benchmark runs exited rc=0.

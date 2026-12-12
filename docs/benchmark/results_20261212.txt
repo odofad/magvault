@@ -1,0 +1,84 @@
+courage video encode benchmark - 12 Dec 2026 (times SAST)
+
+NOTE: reconstructed on the box from the captured bench_results.tsv output.
+courage became unreachable on the LAN (no route to host from rafiki) before
+/home/courage/enc_test/results_20261212.txt could be written there, and before the
+small files could be copied off. The dmesg check after the benchmark was not completed.
+
+Hardware: HP DL385p Gen8, 1x Opteron 6320 (8 cores), AMD Radeon Pro WX 2100 (Polaris12)
+at PCI 05:00.0, link PCIe 5 GT/s. Ubuntu 26.04.1, kernel 7.0.0-48, Mesa 26.2.4 radeonsi,
+ffmpeg 8.0.1, libva 2.22.0. VA-API render node /dev/dri/renderD128 is the AMD card
+(the Matrox G200EH has no render node). The user courage is not in the render group,
+so VA-API only worked as root.
+
+VA-API profiles (vainfo):
+  Decode: MPEG2, VC1 (max 1920x1088); H.264 CB/Main/High; HEVC Main; HEVC Main10 (10-bit);
+          JPEG. H.264/HEVC decode max 4096x4096. No VP9 decode listed.
+  Encode: H.264 ConstrainedBaseline/Main/High and HEVC Main, 8-bit YUV420 only,
+          max 4096x4096 (4K supported), RC CBR/VBR/CQP, max ref frames l0=1 l1=0
+          (no B-frames; outputs contained only I and P frames).
+  10-bit HEVC encode (p010, main10) failed: nothing written.
+
+Sources: 60 s testsrc2 + noise, x264 crf 10.
+  src_1920x1080 ~189 Mb/s (1.4 GB), src_3840x2160 ~757 Mb/s (5.7 GB).
+Decode-path inputs: in_1080_h264 ~51 Mb/s; in_4k_hevc ~168 Mb/s; in_4k_hevc10 ~151 Mb/s;
+  in_4k_h264_200M came out at only ~21 Mb/s (GPU VBR undershot the 200M target), so the
+  PSNR/SSIM of runs fed from it (gpu_*_4k_hwdec, gpu_proxy_4k_to_1080_hwdec) is lower
+  because of that input, not because of the encoder.
+Targets: H.264 1080p 8M, HEVC 1080p 6M, H.264 4K 35M, HEVC 4K 25M, proxy 1080p 5M.
+Quality: PSNR/SSIM vs the crf10 source (proxy: vs bicubic-downscaled source). No libvmaf in this ffmpeg.
+cpu_pct is from /usr/bin/time -v style %P (100 = one core).
+
+Full table: bench_results.tsv
+
+name                                    fps    cpu%  MiB    PSNR    SSIM
+gpu_h264_1080_hwupload                  46     567   62.1   37.24   0.858061
+gpu_hevc_1080_hwupload                  59     688   42.9   36.97   0.855655
+gpu_h264_4k_hwupload                    12     554   276.5  37.26   0.855065
+gpu_hevc_4k_hwupload                    15     748   178.2  36.98   0.852225
+gpu_h264_1080_hwdec                     46     12    62.1   37.06   0.858229
+gpu_hevc_1080_hwdec                     59     15    42.9   36.84   0.855335
+gpu_h264_4k_hwdec                       12     3     239.8  34.31   0.837030
+gpu_hevc_4k_hwdec                       21     6     178.4  34.28   0.837020
+gpu_hevc_4k_hwdec_hevcin                16     9     178.6  36.70   0.850991
+gpu_hevc_4k_hwdec_hevc10in              21     12    178.5  36.70   0.851070
+gpu_proxy_4k_to_1080_hwdec              46     13    36.4   39.44   0.958090
+gpu_proxy_4k_to_1080_hwdec_hevc10in     44     23    39.8   41.98   0.965795
+gpu_proxy_4k_to_1080_hwupload           15     745   39.7   41.87   0.965146
+cpu_h264_1080_veryfast                  31     727   57.5   36.74   0.849836
+cpu_h264_1080_medium                    14     754   57.4   37.18   0.854653
+cpu_h265_1080_fast                      9.3    617   43.1   36.89   0.855053
+cpu_h264_4k_veryfast                    7.2    729   250.6  36.75   0.846615
+cpu_h264_4k_medium                      3.2    743   251.3  37.20   0.851462
+cpu_h265_4k_fast                        2.1    645   179.5  36.95   0.851450
+cpu_proxy_4k_to_1080_veryfast           55     731   35.0   39.89   0.959785
+cpu_proxy_4k_to_1080_medium             31     679   34.9   39.92   0.959674
+cpu_proxy_4k_to_1080_hevc10in_veryfast  15     769   35.7   42.61   0.965412
+cpu_proxy_4k_to_1080_veryfast_crf10src  13     776   35.9   42.51   0.966864
+
+GPU sensor samples (amdgpu hwmon, gpu_busy_percent, every 0.5 s):
+  Bogus readings from occasional failed/garbled sysfs reads:
+   - gpu_hevc_1080_hwupload: temp avg 189 / max 7996 C, busy in the millions.
+   - gpu_h264_4k_hwdec: temp avg 63.3 / max 7969 C, busy in the millions.
+   - gpu_hevc_4k_hwdec: power max 715.1 W.
+   - gpu_proxy_4k_to_1080_hwupload: power max 714.6 W.
+  Valid readings: GPU 28-40 C, about 6-17 W, during the runs. gpu_busy_percent measures
+  the graphics engine, not VCE/UVD, so low busy values do not mean the encoder was idle.
+
+Summary:
+  - 1080p: GPU H.264 46 fps (1.8x), GPU HEVC 59 fps (2.4x); CPU x264 veryfast 31 fps,
+    x264 medium 14 fps, x265 fast 9.3 fps. GPU quality similar to x264 medium.
+  - 4K: GPU H.264 12 fps, GPU HEVC 15-21 fps; CPU x264 veryfast 7.2 fps, medium 3.2 fps,
+    x265 fast 2.1 fps. All below real time (25 fps).
+  - Proxy 4K -> 1080p H.264: GPU full hardware path 46 fps (H.264 input) and 44 fps
+    (HEVC 10-bit input), CPU 13-23%. GPU with software decode of the crf10 master: 15 fps.
+    CPU x264 veryfast 55 fps from the (low-bitrate) H.264 input but 15 fps from HEVC 10-bit
+    and 13 fps from the crf10 master; x264 medium 31 fps. CPU runs used ~680-780% CPU.
+
+Recommendation for magvault proxies:
+  Use full VA-API on the WX 2100: hardware decode, scale_vaapi to 1080p, h264_vaapi ~5 Mb/s.
+  It runs about 1.8x real time at 1080p25 output with little CPU (so the CPU stays free for
+  checksums and copies), and handles HEVC 10-bit camera footage in hardware.
+  Fallback: libx264 -preset veryfast, which is fine for 1080p H.264 sources but slow for
+  HEVC 10-bit 4K.
+  Proxy output is 8-bit H.264 without B-frames; keep masters untouched.
