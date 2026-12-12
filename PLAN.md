@@ -1379,6 +1379,13 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - Telemetry file.
 - Project manager: create real projects, set requirements, merge or rename temps, Job card on the client.
 - Key manager TUI: generate, accept, revoke, producer flag.
+
+### Phase 2.5 – Client and gateway deploy
+- Client terminal with Clients and Connections submenu on the dashboard.
+- Deploy client: SSH push of the Magvault binary, packages, key, config, and WireGuard client config. Nothing is downloaded or executed on the client.
+- Deploy gateway: install WireGuard, generate keys, write hardened config, start the tunnel, back up the config to the ZFS dataset. Asks to change DNS if a gateway is already active (talking and pinging). Key rotation switch for leaks. Last-known-good config with alive check and auto-revert.
+- Client config and WireGuard backup rules. No USB key copy. Server does not store client private keys.
+- Supported only on Ubuntu Server or supported LTS desktop.
 - Producer key and Job card are Phase 2, not deferred.
 
 ### Phase 3 – Logging & Library
