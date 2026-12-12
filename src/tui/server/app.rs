@@ -238,13 +238,7 @@ impl App {
     /// serve answered every pending request: show the answers, then refresh.
     pub fn answered(&mut self, answers: Vec<Outcome>) -> Action {
         self.pending = None;
-        let ok = answers.iter().all(|o| o.ok);
-        let text = answers
-            .iter()
-            .map(|o| if o.ok { o.message.clone() } else { format!("refused: {}", o.message) })
-            .collect::<Vec<_>>()
-            .join(" · ");
-        self.status = Some((ok, text));
+        self.status = Some(summary(&answers));
         Action::Refresh
     }
 
@@ -267,6 +261,23 @@ impl App {
             nj.csel = 0;
             nj.step = 1;
         }
+    }
+}
+
+/// serve's answers on one line: each when there are one or two, else how many, with the
+/// first refusal or the last answer (each answer is in the log).
+fn summary(answers: &[Outcome]) -> (bool, String) {
+    let ok = answers.iter().all(|o| o.ok);
+    let said = |o: &Outcome| if o.ok { o.message.clone() } else { format!("refused: {}", o.message) };
+    if answers.len() <= 2 {
+        return (ok, answers.iter().map(said).collect::<Vec<_>>().join(" · "));
+    }
+    let n = answers.len();
+    let refused: Vec<&Outcome> = answers.iter().filter(|o| !o.ok).collect();
+    match (refused.first(), answers.last()) {
+        (Some(first), _) => (false, format!("{} of {n} refused: {} (each in the log)", refused.len(), first.message)),
+        (None, Some(last)) => (true, format!("{n} done (each in the log); the last: {}", last.message)),
+        (None, None) => (true, String::new()),
     }
 }
 
@@ -296,6 +307,14 @@ mod tests {
         }]);
         assert_eq!(act, Action::Refresh);
         assert!(screen(&a, 120, 36).contains("refused: an open real project is already named \"ACME\""));
+        // A burst of answers is summed up, not strung into one line that is cut off.
+        let o = |ok: bool, m: &str| Outcome { ok, message: m.into(), project: String::new() };
+        let six: Vec<Outcome> = (1..=6).map(|i| o(true, &format!("copy of mag {i} to zmag-11 queued"))).collect();
+        assert_eq!(summary(&six), (true, "6 done (each in the log); the last: copy of mag 6 to zmag-11 queued".into()));
+        let mut mixed = six.clone();
+        mixed[2] = o(false, "mag 3 is already on zmag-11");
+        assert_eq!(summary(&mixed), (false, "1 of 6 refused: mag 3 is already on zmag-11 (each in the log)".into()));
+        assert_eq!(summary(&six[..2]).1, "copy of mag 1 to zmag-11 queued · copy of mag 2 to zmag-11 queued");
         a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }
