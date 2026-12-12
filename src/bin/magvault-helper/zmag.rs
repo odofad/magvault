@@ -30,7 +30,7 @@ use super::zmag_rules::{
     dataset_refusal, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot,
     CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MOUNT_BASE, ROLE_PROP, SAFE_PROPS, TYPE_PROP, TYPE_VALUE,
 };
-use super::{cmd, die, mounts, read, run, tool, Cmd, ALLOW_LOOP, TOOL_PATH};
+use super::{cmd, die, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
 use std::path::{Path, PathBuf};
 
 /// A tool's exit code and stdout (stderr goes to the helper's own).
@@ -66,8 +66,8 @@ fn check_raw(disk: &str) -> String {
     if !valid_disk_name(disk) {
         die(&format!("{disk:?} is not a disk name (sdX, vdX, nvmeNnN)"));
     }
-    if disk.starts_with("loop") && !Path::new(ALLOW_LOOP).exists() {
-        die("loop devices are not allowed (no /etc/magvault/allow-loop-devices)");
+    if disk.starts_with("loop") && !loop_allowed() {
+        die("loop devices are not allowed (no root-owned /etc/magvault/allow-loop-devices)");
     }
     let sys = PathBuf::from("/sys/class/block").join(disk);
     if !sys.exists() || sys.join("partition").exists() {

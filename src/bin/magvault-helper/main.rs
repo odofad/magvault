@@ -84,6 +84,15 @@ fn run(name: &str, args: &[&str]) {
     }
 }
 
+/// The loop-device test switch is on: `/etc/magvault/allow-loop-devices` is a plain file
+/// owned by root that no group or other account may write (security review 2026-12-12,
+/// S13). A switch anyone else could make or edit counts as off.
+fn loop_allowed() -> bool {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    std::fs::symlink_metadata(ALLOW_LOOP)
+        .is_ok_and(|m| m.file_type().is_file() && m.uid() == 0 && m.permissions().mode() & 0o022 == 0)
+}
+
 fn read(p: &Path) -> String {
     std::fs::read_to_string(p).unwrap_or_default().trim().to_string()
 }
@@ -193,8 +202,8 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
     }
     let is_loop = name.starts_with("loop");
     if is_loop {
-        if !Path::new(ALLOW_LOOP).exists() {
-            die("loop devices are not allowed (no /etc/magvault/allow-loop-devices)");
+        if !loop_allowed() {
+            die("loop devices are not allowed (no root-owned /etc/magvault/allow-loop-devices)");
         }
     } else {
         let removable = read(&sys.join("removable")) == "1";
