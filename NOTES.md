@@ -111,5 +111,5 @@ Agreed with Wium on 11 December 2026 while trying the server TUI. These notes ar
 - Logging clip pane shows `clip <uuid>` instead of a readable name (the camera's file name today).
 
 ### Next
-- All of the above is now written up in PLAN.md as a proposal ("Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)"), with its open questions at the end. It is for review; nothing is locked or built.
-- After review: edit the locked text in PLAN.md, then update the Project manager, Library, Ingest and Logging mockups, `docs/glossary.md`, `docs/formats.md` and `docs/tui-cli-parity.md`, before any code.
+- Reviewed and locked on 12 December 2026: PLAN.md "Decisions 2026-12-12" (D1–D28), which replaces the proposal (P1–P24). Changes from the proposal include: display names worked out rather than stored, link rows kept so a returning mag gets its number back, 320p for every committed mag, Library keys `m` / `c` / `u` with `a` kept for the export list, one shared key set, type-to-filter pickers instead of digit keys, a fixed species list, a Logging setup panel, export mag folders named by display name and never renamed, editors as client keys, transcripts as files, a restore mode for the database, no spill-over pools, `magvault install`, a system-file copy in the pool, a PPA, and Clients and Connections as an optional module outside the core.
+- The mockups, `docs/glossary.md`, `docs/formats.md` and `docs/tui-cli-parity.md` are updated in the commit that builds each phase (D27).

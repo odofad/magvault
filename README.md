@@ -17,6 +17,7 @@ Built with Rust edition 2021; minimum Rust version **1.89** (`rust-version` in C
 - **Hash at ingest.** SHA-256 is computed when the card is first read. Every later copy (USB backup, server, zmag) is verified against those stored hashes.
 - **rsync for all copies.** Progress comes from rsync. Verification happens after the copy.
 - **Low resource.** 320p proxies for browsing. Originals stay cold until explicitly requested. Can boot straight into the tool.
+- **The pool is the server.** On the server everything lives on ZFS, so moving the drives moves the system (from Phase 9).
 
 ## User model
 

@@ -22,7 +22,7 @@ All core modules are ratatui screens. The system can boot straight into the tool
 There are no Magvault logins. The server runs as `magvault` (admin). Clients share `magvaultclient` and are identified by unique SSH keys. Privileged operations go through one root-owned helper with a password every time. No root login.
 
 ## 6. Opinionated where it matters, simple where it doesn’t
-Field backup sets follow the “Mac approach”: master + slave must match exactly, sized to the smaller drive, formatted ext4. The operator is not given a dozen options. Prepare and Clean are deliberate, sudo-gated actions. After Clean the set stays valid and ready — no re-prepare.
+Field backup sets follow the “Mac approach”: master + slave must match exactly, sized to the smaller drive, formatted ext4. The operator is not given a dozen options. Prepare and Clean are deliberate, sudo-gated actions. After Clean the set stays valid and ready — no re-prepare. A few rules are hard on purpose because they keep the data consistent: animals come only from the fixed species list, and a closed project takes no new mags.
 
 ## 7. Low resource by default
 320p proxies are the normal browsing format. Originals stay cold on zmags until explicitly requested. The system is designed to run on modest hardware and off-grid setups.
@@ -31,9 +31,12 @@ Field backup sets follow the “Mac approach”: master + slave must match exact
 Config is plain text. Logs are daily files. Profiles are `.cam` and `.enc` files. Export cards are plain text. You can `ls`, `rsync`, `cat`, or query with `sqlite3` when the interface is down.
 
 ## 9. Safety through process, not through locks
-Soft lock warns that a mag has already been used on a production and requires an explicit override. It does not make files immutable. The warning is the record. The operator can still proceed; the action is logged.
+Soft lock warns that a mag has already been used on a production and requires an explicit override. It does not make files immutable. The warning is the record. The operator can still proceed; the action is logged. (The hard rules in §6 are about consistent data, not about stopping people.)
 
 ## 10. Phase by phase, always usable
 Each phase leaves a working terminal system. Nothing is half-built and left broken. Hardware tests on real cards, USB drives and ZFS pools are part of the process, not an afterthought.
+
+## 11. The pool is the server
+Everything Magvault keeps on the server lives on ZFS: mags, the database, config, proxies, bins, transcripts, logs, and a copy of the few system files that must live outside it. Moving the drives to a new machine moves the system: install Ubuntu and Magvault, import the pool, adopt it. ZFS checksums and snapshots carry the integrity; Magvault does not re-implement them. Clients do not need ZFS.
 
 That is the philosophy: a durable, inspectable, keyboard-driven archive that treats the files as the source of truth, verifies every copy, and stays out of the way of the actual edit.
