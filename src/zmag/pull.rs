@@ -171,12 +171,12 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
 /// rsync the zmag's copy into staging, check every file, move it into `mags/`, rewrite its
 /// magcard from the database.
 fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::path::Path) -> Result<()> {
-    let Some(mags) = pool.mags_dir() else { crate::bail!("{} is not mounted", pool.name) };
-    let src = mags.join(&m.folder);
+    let Some(mount) = &pool.mountpoint else { crate::bail!("{} is not mounted", pool.name) };
     let dest = cfg.paths.mags.join(&m.folder);
-    if !src.is_dir() {
-        crate::bail!("{} has no folder for {} (its copy is missing)", pool.name, m.folder);
-    }
+    // A real folder on the zmag itself, never a link elsewhere (S4).
+    let Ok(src) = super::onzmag::folder(mount, Some(&m.folder)) else {
+        crate::bail!("{} has no folder for {} on the zmag itself (its copy is missing)", pool.name, m.folder);
+    };
     if dest.exists() {
         crate::bail!("{} is already in the mags folder; nothing copied", m.folder);
     }

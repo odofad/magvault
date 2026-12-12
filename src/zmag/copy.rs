@@ -145,7 +145,7 @@ fn check_folders(db: &Db, log: &Log, p: &Pool, mount: &Path) -> Result<()> {
     let mags = crate::mag::store::sizes(db)?;
     for id in store::complete_on(db, &p.name)? {
         let Some(m) = mags.iter().find(|m| m.id == id) else { continue };
-        if !mount.join(super::MAGS_DIR).join(&m.folder).is_dir() {
+        if super::onzmag::folder(mount, Some(&m.folder)).is_err() {
             store::suspect(db, &p.name, Some(&id), "folder missing")?;
             log.warn("zmag", &format!("{}: {} is not on it; that copy no longer counts", p.name, m.folder));
         }
@@ -156,7 +156,7 @@ fn check_folders(db: &Db, log: &Log, p: &Pool, mount: &Path) -> Result<()> {
 /// `<mount>/magvault-zmag.txt` from the database (id, role, created, the mags it holds).
 fn write_manifest(db: &Db, zmag: &str, mount: &Path) -> Result<()> {
     let Some(z) = store::zmags(db)?.into_iter().find(|z| z.id == zmag) else { return Ok(()) };
-    std::fs::create_dir_all(mount.join(super::MAGS_DIR))?;
+    super::onzmag::mags(mount)?;
     let text = manifest_text(&z.id, z.role, &z.created_at, &store::complete_on(db, zmag)?);
     crate::textfile::atomic_write(&mount.join(MANIFEST), text.as_bytes())
 }
@@ -239,12 +239,12 @@ fn run(cfg: &Config, db: &Db, log: &Log, job: &CopyJob, pool: &Pool) {
 /// rsync the mag folder to the zmag, then check every file against its stored SHA-256.
 fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<()> {
     let src = cfg.paths.mags.join(&job.folder);
-    let Some(mags) = pool.mags_dir() else { crate::bail!("{} is not mounted", job.zmag_id) };
+    let Some(mount) = &pool.mountpoint else { crate::bail!("{} is not mounted", job.zmag_id) };
     if job.folder.is_empty() || !src.is_dir() {
         crate::bail!("{} is not in the mags folder on the server", job.mag_id);
     }
-    let dest = mags.join(&job.folder);
-    std::fs::create_dir_all(&dest)?;
+    // A real folder on the zmag itself, never a link back to the server (S4).
+    let dest = super::onzmag::copy_target(mount, &job.folder)?;
     let files = crate::probe::walk(&src)?;
     let rels: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
     let list = cfg.paths.incoming.join(format!(".zmag-copy-{}.list", job.id));
