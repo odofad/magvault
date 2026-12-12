@@ -1916,13 +1916,14 @@ A two-part tool for deploying a WireGuard gateway and managing clients.
 **Part 1 — Deploy gateway**
 - Operator installs Ubuntu Server on a VPS.
 - In the Client terminal the operator selects Deploy gateway.
-- If there is already an active gateway, the tool asks the operator to change the DNS address first.
+- If there is already an active gateway (talking and pinging, not just assigned), the tool asks the operator to change the DNS address first.
 - Operator enters the IP address, username and password.
 - The tool:
   - Installs WireGuard.
   - Generates the gateway key pair.
   - Writes a minimal hardened config (no password auth, key-only, appropriate firewall rules).
   - Starts the interface, backs up the config to the ZFS dataset, and prints the gateway public key and endpoint.
+- A key rotation switch is available in case of a leak. It regenerates the gateway key pair, updates the config, backs it up, and restarts the tunnel.
 
 **Part 2 — Client management**
 - From the Magvault server (or a management machine) the operator can:
