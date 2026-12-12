@@ -224,8 +224,10 @@ fn create(args: &[String]) {
     let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let mags = mp.join("mags");
     std::fs::create_dir_all(&mags).unwrap_or_else(|e| die(&format!("cannot create {}: {e}", mags.display())));
-    for p in [&mp, &mags] {
-        std::os::unix::fs::chown(p, Some(uid), Some(gid))
+    // mags/ before the mount point (security review 2026-12-12, S5): while the mount point
+    // is still root's, the caller cannot swap mags/ for a link, and lchown never follows one.
+    for p in [&mags, &mp] {
+        std::os::unix::fs::lchown(p, Some(uid), Some(gid))
             .unwrap_or_else(|e| die(&format!("cannot hand {} to the caller: {e}", p.display())));
     }
     println!("{mps}");
@@ -472,6 +474,13 @@ fn clear(dir: &str) {
     let root = Path::new(dir);
     if !root.is_absolute() || !root.is_dir() || dir.contains("..") {
         die(&format!("{dir:?} is not a mags folder"));
+    }
+    // Only the caller's own mags folder, a real folder (security review 2026-12-12, S7):
+    // root never deletes cleared mags in a folder its caller does not own.
+    let caller: Option<u32> = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok());
+    match std::fs::symlink_metadata(root) {
+        Ok(m) if m.file_type().is_dir() && Some(std::os::unix::fs::MetadataExt::uid(&m)) == caller => {}
+        _ => die(&format!("{dir} is not the caller's own mags folder; nothing deleted")),
     }
     let names: Vec<String> = std::fs::read_dir(root)
         .unwrap_or_else(|e| die(&format!("cannot read {dir}: {e}")))
