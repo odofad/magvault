@@ -37,7 +37,25 @@ pub struct Cmd {
     clear_env: bool,
     keep_stdin: bool,
     timeout: Option<Duration>,
-    stdin: Option<Vec<u8>>,
+    stdin: Option<Stdin>,
+}
+
+/// Bytes for a tool's stdin. They can be a password (sudo -S), so a debug print shows only
+/// how many there are (security review 2026-12-12, S11), and they are wiped when dropped.
+#[derive(Clone)]
+struct Stdin(Vec<u8>);
+
+impl std::fmt::Debug for Stdin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<{} bytes>", self.0.len())
+    }
+}
+
+impl Drop for Stdin {
+    fn drop(&mut self) {
+        self.0.iter_mut().for_each(|b| *b = 0);
+        std::hint::black_box(&self.0);
+    }
 }
 
 /// Where the tool's stdin, stdout and stderr go.
@@ -151,7 +169,7 @@ impl Cmd {
 
     /// Bytes written to the tool's stdin (otherwise stdin is empty).
     pub fn stdin_bytes(mut self, data: impl Into<Vec<u8>>) -> Cmd {
-        self.stdin = Some(data.into());
+        self.stdin = Some(Stdin(data.into()));
         self
     }
 
@@ -168,7 +186,7 @@ impl Cmd {
     pub fn output(self) -> Result<Output> {
         let name = self.name();
         let mut child = self.command(Streams::Collect).spawn().map_err(|e| start_error(&name, &e))?;
-        let writer = feed(child.stdin.take(), self.stdin.clone().unwrap_or_default());
+        let writer = feed(child.stdin.take(), self.stdin.as_ref().map(|s| s.0.clone()).unwrap_or_default());
         let read_out = drain(child.stdout.take());
         let read_err = drain(child.stderr.take());
         let waited = self.wait(&mut child);

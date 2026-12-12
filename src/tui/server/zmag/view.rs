@@ -409,7 +409,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             l.extend(crate::tui::widgets::wrap(&ask, 70).into_iter().map(|t| Line::raw(format!("  {t}"))));
             l.extend([
                 Line::raw(""),
-                Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
+                Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
                 Line::raw(""),
                 Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is run)", dim()),
                 Line::styled("  The password goes to sudo only; it is never logged.", dim()),

@@ -57,28 +57,27 @@ impl std::fmt::Debug for Pw {
     }
 }
 
+/// The typed password is wiped when it is dropped, so it does not linger in memory
+/// (security review 2026-12-12, S11).
+impl Drop for Pw {
+    fn drop(&mut self) {
+        let mut bytes = std::mem::take(&mut self.0).into_bytes();
+        bytes.iter_mut().for_each(|b| *b = 0);
+        std::hint::black_box(&bytes);
+    }
+}
+
 /// A question in front of the screen.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
     /// `y` goes on to the password, `n` / Esc cancels.
-    Confirm {
-        op: Op,
-        lines: Vec<String>,
-    },
-    Password {
-        op: Op,
-        text: String,
-    },
+    Confirm { op: Op, lines: Vec<String> },
+    /// The password being typed: a [`Pw`], so a debug print shows `***` (S11).
+    Password { op: Op, text: Pw },
     /// Forgetting a zmag that is gone for good: its name typed, then Enter.
-    Forget {
-        zmag: String,
-        text: String,
-    },
+    Forget { zmag: String, text: String },
     /// Clearing mags from the recycle bin (id, folder, size): typed `yes`, then Enter.
-    Clear {
-        mags: Vec<(String, String, u64)>,
-        text: String,
-    },
+    Clear { mags: Vec<(String, String, u64)>, text: String },
 }
 
 /// Whether sudo needs the password (not when Magvault runs as root).
@@ -166,7 +165,7 @@ impl Zmags {
         match self.sudo {
             Sudo::Root => Some(Action::Zmag(ZAct::Helper(op, None))),
             Sudo::Asks => {
-                self.ask = Some(Ask::Password { op, text: String::new() });
+                self.ask = Some(Ask::Password { op, text: Pw(String::new()) });
                 None
             }
         }
@@ -232,15 +231,15 @@ impl App {
             }
             Ask::Password { op, text } if k.code == KeyCode::Enter => {
                 self.status = Some((true, format!("{}: running …", op.what())));
-                Some(Action::Zmag(ZAct::Helper(op, Some(Pw(text)))))
+                Some(Action::Zmag(ZAct::Helper(op, Some(text))))
             }
             Ask::Clear { .. } | Ask::Forget { .. } => None,
             Ask::Password { op, mut text } => {
                 match k.code {
                     KeyCode::Backspace => {
-                        text.pop();
+                        text.0.pop();
                     }
-                    KeyCode::Char(c) if !c.is_control() => text.push(c),
+                    KeyCode::Char(c) if !c.is_control() => text.0.push(c),
                     _ => {}
                 }
                 self.zmag.ask = Some(Ask::Password { op, text });
@@ -490,7 +489,7 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
 fn ask_to_delete(z: &mut Zmags) {
     if z.clear_after && !z.data.waiting.is_empty() && z.ask.is_none() && z.sudo == Sudo::Asks {
         z.clear_after = false;
-        z.ask = Some(Ask::Password { op: Op::Clear(z.data.mags_root.clone()), text: String::new() });
+        z.ask = Some(Ask::Password { op: Op::Clear(z.data.mags_root.clone()), text: Pw(String::new()) });
     }
 }
 
@@ -498,7 +497,7 @@ fn ask_to_delete(z: &mut Zmags) {
 fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
     let log = crate::log::Log::new(&cfg.paths.logs);
     let by = &app.user;
-    let (out, lines) = crate::zmag::helper::call(op, pw.map(|p| crate::fieldset::Secret(p.0)));
+    let (out, lines) = crate::zmag::helper::call(op, pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0))));
     match out {
         Ok(out) => {
             // Import says per pool what happened, clear per mag; that is the answer to show.
@@ -620,6 +619,9 @@ mod tests {
         assert!(a.status.as_ref().unwrap().1.contains("kept: sent when serve has answered (2 kept)"));
         (a.pending, a.status) = (None, None);
         a.later.clear();
+        // The password being typed never shows in a debug print (S11).
+        let typed = Ask::Password { op: Op::Scrub("zmag-01".into()), text: Pw("hunter2".into()) };
+        assert!(!format!("{typed:?}").contains("hunter2"), "{typed:?}");
         // A refusal is said once: the helper's line is the reason itself.
         let why = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used";
         let said = notice_lines(vec![format!("magvault-helper: {why}")], format!("the helper refused: {why}"));

@@ -333,7 +333,7 @@ mod tests {
             role: crate::zmag::Role::Primary,
             disks: ["dm-1", "sdi", "sdk", "dm-12", "sdo"].map(String::from).to_vec(),
         };
-        let keep = a.zmag.ask.replace(super::super::Ask::Password { op: long, text: "ab".into() });
+        let keep = a.zmag.ask.replace(super::super::Ask::Password { op: long, text: super::super::Pw("ab".into()) });
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             let row = s.lines().find(|l| l.contains("password.")).unwrap_or_default();

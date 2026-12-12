@@ -20,6 +20,15 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+/// Wiped when dropped, so the password does not linger in memory (S11).
+impl Drop for Secret {
+    fn drop(&mut self) {
+        let mut bytes = std::mem::take(&mut self.0).into_bytes();
+        bytes.iter_mut().for_each(|b| *b = 0);
+        std::hint::black_box(&bytes);
+    }
+}
+
 /// How a helper call gets root when Magvault is not root (as root it runs directly).
 #[derive(Debug)]
 pub enum Sudo {
@@ -53,9 +62,9 @@ enum Io {
 fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
     let cmd = match launch {
         Launch::Direct => Cmd::new(helper),
-        Launch::Sudo => Cmd::new("sudo").c_locale().arg("-k").arg(helper),
+        Launch::Sudo => Cmd::new(sudo()).c_locale().arg("-k").arg(helper),
         Launch::SudoWithPassword(pw) => {
-            Cmd::new("sudo").c_locale().args(["-k", "-S", "-p", ""]).arg(helper).stdin_bytes(format!("{pw}\n"))
+            Cmd::new(sudo()).c_locale().args(["-k", "-S", "-p", ""]).arg(helper).stdin_bytes(format!("{pw}\n"))
         }
     }
     .args(args);
@@ -63,6 +72,11 @@ fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
         Io::Terminal => cmd.terminal(),
         Io::Captured => cmd.same_group(),
     }
+}
+
+/// sudo by its absolute path, never found through PATH (security review 2026-12-12, S11).
+fn sudo() -> &'static str {
+    ["/usr/bin/sudo", "/bin/sudo"].into_iter().find(|p| Path::new(p).exists()).unwrap_or("/usr/bin/sudo")
 }
 
 /// sudo's own refusals of the password (with `LC_ALL=C`): classic sudo, then sudo-rs (Ubuntu
@@ -94,14 +108,15 @@ pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
     // TUI: no terminal to prompt on. sudo reads the password from stdin (-S, no prompt
     // text) and the helper's messages come back as lines.
     let tui = matches!(sudo, Sudo::Given(_));
-    let password = match sudo {
-        Sudo::Given(pw) if !is_root() => pw.map(|s| s.0),
+    // Kept as a Secret to the end, so it is wiped when this call is done (S11).
+    let password: Option<Secret> = match sudo {
+        Sudo::Given(pw) if !is_root() => pw,
         _ => None,
     };
     if tui && !is_root() && password.is_none() {
         crate::bail!("sudo needs the password; nothing was run");
     }
-    let launch = match (is_root(), password.as_deref()) {
+    let launch = match (is_root(), password.as_ref().map(|s| s.0.as_str())) {
         (true, _) => Launch::Direct,
         (false, Some(pw)) => Launch::SudoWithPassword(pw),
         (false, None) => Launch::Sudo,
@@ -145,9 +160,12 @@ mod tests {
             format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::SudoWithPassword("pw"), Io::Captured));
         let cli = format!("{:?}", helper_cmd(h, &["usb-clean", "/m", "/s"], Launch::Sudo, Io::Terminal));
         for c in [&tui, &cli] {
-            assert!(c.contains("program: \"sudo\"") && c.contains("c_locale: true"), "{c}");
+            assert!(c.contains("program: \"/usr/bin/sudo\"") || c.contains("program: \"/bin/sudo\""), "{c}");
+            assert!(c.contains("c_locale: true"), "{c}");
         }
         assert!(tui.contains("\"-S\"") && !cli.contains("\"-S\""), "{tui}\n{cli}");
+        // The password on sudo's stdin never shows in a debug print (S11).
+        assert!(tui.contains("stdin: Some(<3 bytes>)") && !tui.contains("112, 119"), "{tui}");
         assert!(cli.contains("terminal: true"), "the CLI prompts on the terminal: {cli}");
         let root = format!("{:?}", helper_cmd(h, &["usb-clean"], Launch::Direct, Io::Terminal));
         assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
