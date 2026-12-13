@@ -3,7 +3,9 @@
 #
 # Used only by tests/e2e.sh on machines without rsync. It implements exactly the
 # options Magvault's ingest passes (-t, --files-from, --from0, --no-links,
-# --no-devices, --no-specials, --info=progress2, --outbuf=L) by copying each listed
+# --no-devices, --no-specials, --info=progress2, --outbuf=L, and --chmod=CHMOD below:
+# without --perms, new folders get 0770 and new files 0660, masked by the umask, as rsync
+# does) by copying each listed
 # file with its modification time. Set FAKE_RSYNC_CORRUPT=1 to flip one byte in the
 # first copied file (to test integrity-error handling), FAKE_RSYNC_FAIL=<code> to exit
 # with an error after copying half the files, FAKE_RSYNC_DELAY=<seconds> to wait before
@@ -17,14 +19,18 @@ if args == ["--version"]:
     print("rsync  version 0.0 (magvault test double)")
     sys.exit(0)
 
+CHMOD = "--chmod=Dug=rwx,Fug=rw,o="
 files_from = None
 from0 = False
+chmod = False
 paths = []
 for a in args:
     if a.startswith("--files-from="):
         files_from = a.split("=", 1)[1]
     elif a == "--from0":
         from0 = True
+    elif a == CHMOD:
+        chmod = True
     elif a in ("-t", "--no-links", "--no-devices", "--no-specials", "--info=progress2", "--outbuf=L"):
         pass
     elif a.startswith("-"):
@@ -51,8 +57,12 @@ for i, rel in enumerate(names):
     d = os.path.join(dst, rel)
     if os.path.islink(s):
         continue
-    os.makedirs(os.path.dirname(d), exist_ok=True)
+    mask = os.umask(0)
+    os.umask(mask)
+    os.makedirs(os.path.dirname(d), mode=(0o770 if chmod else 0o777) & ~mask, exist_ok=True)
     shutil.copyfile(s, d)
+    if chmod:
+        os.chmod(d, 0o660 & ~mask)
     st = os.stat(s)
     os.utime(d, ns=(st.st_atime_ns, st.st_mtime_ns))
     if i == 0 and os.environ.get("FAKE_RSYNC_CORRUPT") == "1" and os.path.getsize(d) > 0:

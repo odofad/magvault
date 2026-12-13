@@ -32,23 +32,7 @@ pub fn rsync_to(
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
     crate::log::dbg("rsync", &format!("start {label} {} file(s) → {}", rels.len(), esc(&dst_arg)));
-    let mut child = Cmd::new(rsync_program())
-        .arg("-t")
-        .arg("--no-links")
-        .arg("--no-devices")
-        .arg("--no-specials")
-        .arg("--from0")
-        .arg(format!("--files-from={}", list_file.display()))
-        .arg("--info=progress2")
-        .arg("--outbuf=L")
-        .args(extra)
-        .arg(&src_arg)
-        .arg(&dst_arg)
-        .c_locale()
-        // Magvault's process group and stdin, as before: a Ctrl+C on the terminal reaches
-        // rsync too. A copy has no wall-clock timeout; interrupts stop it (below).
-        .same_group()
-        .keep_stdin()
+    let mut child = rsync_cmd(list_file, extra, &src_arg, &dst_arg)
         .spawn()
         .map_err(|e| Error::with(e.kind(), format!("cannot start rsync: {}", e.msg())))?;
     // rsync's progress (stdout) and messages (stderr) are passed on as they come: to the
@@ -113,6 +97,31 @@ pub fn rsync_to(
 
 /// The rsync a copy runs. Unit tests on a machine without rsync use the test double
 /// `tests/fake-bin/rsync` (as tests/e2e.sh does).
+/// The rsync command line for one copy or upload; the caller spawns it.
+fn rsync_cmd(list_file: &Path, extra: &[String], src_arg: &std::ffi::OsStr, dst_arg: &str) -> Cmd {
+    Cmd::new(rsync_program())
+        .arg("-t")
+        .arg("--no-links")
+        .arg("--no-devices")
+        .arg("--no-specials")
+        // New folders 0770 and files 0660 (then the umask: 007 under the gate, so a client's
+        // upload is group-writable all the way down; serval first run, finding 1). Without
+        // --perms rsync takes these as the source's modes, so a card's 0755 is not kept.
+        .arg("--chmod=Dug=rwx,Fug=rw,o=")
+        .arg("--from0")
+        .arg(format!("--files-from={}", list_file.display()))
+        .arg("--info=progress2")
+        .arg("--outbuf=L")
+        .args(extra)
+        .arg(src_arg)
+        .arg(dst_arg)
+        .c_locale()
+        // Magvault's process group and stdin, as before: a Ctrl+C on the terminal reaches
+        // rsync too. A copy has no wall-clock timeout; interrupts stop it (below).
+        .same_group()
+        .keep_stdin()
+}
+
 fn rsync_program() -> std::path::PathBuf {
     #[cfg(test)]
     {
@@ -229,6 +238,25 @@ mod tests {
         relay(Piece::Progress(b"   1,000  50%\r".to_vec()), &mut pending, "copying", &raw);
         assert_eq!(*raw.1.lock().unwrap(), b"   1,000  50%\r", "passed through as it came");
         assert!(raw.0.progress.lock().unwrap().is_empty() && pending.is_empty(), "and not parsed");
+    }
+
+    #[test]
+    fn a_card_file_s_modes_are_not_kept_files_lose_exec_and_others_get_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = crate::testkit::scratch("rsync-modes");
+        let (src, dst) = (root.join("card"), root.join("mag"));
+        std::fs::create_dir_all(src.join("A")).unwrap();
+        std::fs::write(src.join("A/C1.MP4"), b"x").unwrap();
+        // exFAT shows every file as 0755.
+        std::fs::set_permissions(src.join("A/C1.MP4"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+        rsync_copy(&src, &["A/C1.MP4"], &dst, &root.join("list"), &Recorder::default()).unwrap();
+        let mode = |p: &str| std::fs::metadata(dst.join(p)).unwrap().permissions().mode() & 0o777;
+        let file = mode("A/C1.MP4");
+        assert_eq!((file & 0o111, file & 0o007, file & 0o600), (0, 0, 0o600), "{file:o}");
+        assert_eq!(mode("A") & 0o007, 0, "{:o}", mode("A"));
+        // ignore: test scratch
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
