@@ -1855,6 +1855,39 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-events`.
 - D23 gains the row "Events".
 
+### D30. Pictures (owner's plan 2026-12-13, fitted to D5, D9, D24 and D29)
+
+**Photos are mags.**
+- A photo card is ingested like a video card: one card is one mag folder (`YYYYMMDD_<uuid>`), the originals stay exactly as they were on the card, and the card is copied, hashed and written to ASC MHL as today.
+- Photos and video from the same card live in the same mag. There is no separate photo store; the mag is the unit.
+- Ingest counts photo files (JPEG, HEIF; RAW such as `.ARW`, `.CR3`, `.NEF`, `.DNG`) as **media**, read with exiftool (OS package) where video is read with ffprobe. Today they are kept and verified as "other" files, with no number, preview or logging.
+- Every item, video clip or photo, gets its fixed number in the mag (D9), in manifest order, in one sequence. `clips` gains `kind` (`video` / `photo`); the magcard records it (`magvault-magcard/2`, D3).
+
+**Previews.**
+- A small JPEG preview for every photo, made by the same encoder job as the mag's 320p video proxies. Like the 320p (D5), it is made for **every committed mag**, not only for mags in a real project.
+- From a RAW file, the preview the camera embedded is used where there is one (no decoding); a JPEG or HEIF is scaled down.
+- It lives under the proxies tree at the original's relative path (`<name>.jpg`, as video proxies are `<name>.mp4`). The original is never touched.
+
+**Logging.**
+- The same screen for photos and video; the fields shown depend on the item's kind. Photos take the same tags, rating, notes and D9 fields; the slow-motion tick is video-only.
+- Animals, from SpeciesNet or by hand, go in the **Animals field from the fixed species list** (D9, D24), not in free tags.
+
+**Library.**
+- One clips list per mag, with a filter on the clips pane: All / Video / Photos (default All). The filter is only a view.
+- Selecting a photo shows its preview; selecting a video plays its 320p. Export lists can mix photos and video.
+
+**Scripts (replaces the post-encode hook in the owner's draft).** D29 covers it: `proxies-done` comes after the mag's video proxies **and** photo previews are made, with the mag and proxies paths. A script outside Magvault (SpeciesNet on the CUDA machine) reacts to it; it decides from the event's `project_kind` / project whether it wants the mag. Magvault runs no script and has no script path setting. Results come back only through the doors D29 names: `suggestions.tsv` (Phase 11), or Logging requests through the normal path, still bound by the species list.
+
+**Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the workbee lease and gate rules (D13), the database as the index with the files the source of truth.
+
+**Open:**
+- The preview's size (proposed: 1024 px on the long side).
+- How SpeciesNet's answers become Animals: suggestions the operator accepts (recommended), or Logging requests written by the script.
+- Whether the Library filter remembers its last choice per project, and its key.
+- A RAW and JPEG pair of the same shot: one photo or two.
+- A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
+- Which phase: after Phase 8 (it needs D3's card version, D9's numbers and fields); its own phase or part of 8.
+
 ### D28. Still open
 
 - **The species list:** Courage, who worked on the SpeciesNet setup on eagle, confirms which SpeciesNet release and list file `species.txt` is made from, and how its names map to the stored `_` spelling.
