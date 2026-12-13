@@ -1807,6 +1807,7 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Learned People and Location values, use counts | database | counted again from the clips |
 | Job queues (encoder, copies, workbees) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
+| Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
 | Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
 
 ### D24. Hard rules, on purpose
@@ -1846,13 +1847,13 @@ Edited when the phase is built:
 
 At key points in its pipelines Magvault writes a small **event file**. Scripts of other parties (SpeciesNet on the CUDA machine, a message when a drive fails) watch the folder and run on their own. Magvault never runs a script, never waits for one, and never reads anything back from the events folder: the core stays within its own job (`docs/design-philosophy.md` §6), and a powerful outside script never touches Magvault.
 
-- **Where:** the `events:` root in `path.conf` (optional; `magvault init` writes `<root>/events`). No `events:` key: no events. serve creates it 2750; the admin gives it a group (`magvault-events`) and puts a script's account in that group.
+- **Where:** the `events:` root in `path.conf` (optional; `magvault init` writes `<root>/events`). No `events:` key: no events. serve creates it 2750; the admin gives it the group `magvault-scripts` and puts a script's account in that group (the same group writes the imports folder, D31).
 - **How:** the step records its event in the database **in the same transaction** where it can (table `event_outbox`, schema 5), so an event exists only for a step that is fully done. serve writes the pending events as files every 2 s and removes the rows. Recorded in the step's transaction, an event commits or fails with its step; recorded after a step (an encode or copy that has ended), a failure to record is a WARN and the step stands.
 - **File:** `<UTC time>-<seq>-<event>.txt`, one per event, written atomically, mode 0640, format `magvault-event/1` (`docs/formats.md`). `seq` only grows. Files older than 30 days are deleted by serve.
 - **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
 - **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). Phase 11's workbees may turn events into jobs (lease, sandbox, results returned through the gate, D13).
-- **What comes back** comes only through doors Magvault already has: a `results/` folder and `suggestions.tsv` for Logging (both Phase 11), or requests.
-- **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-events`.
+- **What comes back** comes only through the imports folder (D31), applied by a person in Logging, or Phase 11's workbee results.
+- **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-scripts`.
 - D23 gains the row "Events".
 
 ### D30. Pictures (owner's plan 2026-12-13, fitted to D5, D9, D24 and D29)
@@ -1876,17 +1877,40 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - One clips list per mag, with a filter on the clips pane: All / Video / Photos (default All). The filter is only a view.
 - Selecting a photo shows its preview; selecting a video plays its 320p. Export lists can mix photos and video.
 
-**Scripts (replaces the post-encode hook in the owner's draft).** D29 covers it: `proxies-done` comes after the mag's video proxies **and** photo previews are made, with the mag and proxies paths. A script outside Magvault (SpeciesNet on the CUDA machine) reacts to it; it decides from the event's `project_kind` / project whether it wants the mag. Magvault runs no script and has no script path setting. Results come back only through the doors D29 names: `suggestions.tsv` (Phase 11), or Logging requests through the normal path, still bound by the species list.
+**Scripts (replaces the post-encode hook in the owner's draft).** D29 covers it: `proxies-done` comes after the mag's video proxies **and** photo previews are made, with the mag and proxies paths. A script outside Magvault (SpeciesNet on the CUDA machine) reacts to it; it decides from the event's `project_kind` / project whether it wants the mag. Magvault runs no script and has no script path setting. Its answers come back only as an import file (D31), which a person applies in Logging, within the species list.
 
 **Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the workbee lease and gate rules (D13), the database as the index with the files the source of truth.
 
 **Open:**
 - The preview's size (proposed: 1024 px on the long side).
-- How SpeciesNet's answers become Animals: suggestions the operator accepts (recommended), or Logging requests written by the script.
 - Whether the Library filter remembers its last choice per project, and its key.
 - A RAW and JPEG pair of the same shot: one photo or two.
 - A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
 - Which phase: after Phase 8 (it needs D3's card version, D9's numbers and fields); its own phase or part of 8.
+
+### D31. Imports: outside data into Logging (decided 2026-12-13)
+
+The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror of D29's events. An outside tool keeps its own database; Magvault never opens it. To offer its results, the tool writes an **import file** in a strict format. A person applies it in Logging, into the fields Magvault already has, and the file is then deleted. Magvault keeps no index of outside data, so searches never wade through machine tags.
+
+**The folder.** The `imports:` root in `path.conf` (optional; no key, no imports). serve creates it 3770 (sticky, group `magvault-scripts`): a script writes its own files and cannot touch another's. Writers write a dot-named temp file and rename it; dot files are ignored.
+
+**The file** (`magvault-import/1`). Name `<source>--<mag folder>.txt`; a newer file of the same source and mag replaces the older. Anything that breaks the syntax refuses the **whole file**: nothing of it is applied.
+- Header, in this order, each once: `format: magvault-import/1`, `source: <name>` (`[a-z0-9-]`, 1–32, and the same as in the file name), `mag: <mag folder>` (the same as in the file name; the mag must exist), `created: <UTC ISO time>`.
+- Then one item per line, exactly four tab-separated columns: `<path in the mag>` `<field>` `<value>` `<confidence>`.
+  - Path: a media file in that mag's manifest, as written there.
+  - Field, only what the database holds: `animal` (a name from `species.txt`, D24), `behaviour` (D9's fixed list), `tag` (the tag rules).
+  - Value: one value, no control characters, within the field's length limit.
+  - Confidence: `0.00`–`1.00`, or `-`.
+- Limits: 1 MiB per file; no line over 1 KiB; at most 20 values per item. Only plain files (no links, one hard link), read the way serve reads requests.
+- serve checks each new file once. A refused file is renamed `.refused` with the first reason in the daily log (WARN); a good one is listed, with its counts, where the Logging screen can read it (the screen never reads the imports folder itself).
+
+**Applying it** (Logging, server).
+- A mag with an import says so: `Import: speciesnet · 143 values for 37 items`. A key (to be chosen with D8) opens a preview: per item, what would be **added**, a minimum confidence (default 0.80), and items to leave out.
+- Apply is one Logging request, all or nothing. It carries the file's SHA-256: if the file changed after the preview, serve refuses and the preview is shown again. serve checks every value again.
+- Values are only **added**, never replacing or removing what a person logged; a value already there is skipped. Animals keep the species-list rule. The log and the clip's history say `by <operator> (import speciesnet)`. What is applied is ordinary logging: it counts towards "logged" (D9) and goes on the mag card.
+- Then the file is deleted. Files not applied are deleted after 30 days, refused ones too.
+
+**When:** with or after Phase 8, which brings the Animals and Behaviour fields (D9). Client Logging does not apply imports (server only).
 
 ### D28. Still open
 
