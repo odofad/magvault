@@ -1530,7 +1530,7 @@ The Library is where footage is sorted and found, on the server and (browse, sea
 | `f` | Advanced search (find): a form over logged data (D9 fields, description words, tags, camera, project, date range, minimum stars, slow motion; `OR` / `AND`). Results are per clip; `Enter` plays the 320p, `a` adds to the export list, `g` goes to the clip's mag. |
 
 - The project popup (`m`, `c`) lists open real projects and Unassigned, with a filter box. Temp projects are not targets (they are approved or merged in the Project manager). Enter confirms with one line: `Move 4 mags from Unassigned to Lions_At_Home?`
-- `m`, `c`, `u` and `z` are **server, admin only**. Clients browse, search and build export lists.
+- `m`, `c`, `u` and `z` are **server, admin only**. Clients browse, search and build export lists. From Phase 10 (D32): `m`, `c`, `u` need the producer flag, `z` the administrator flag.
 - Several mags in one action are **one request**, applied all or nothing.
 - **Push to zmag** copies each missing mag once per zmag. Mags added to the project later are not pushed on their own; the project shows `2 mags not on zmag-03`.
 - **Clients search on the server:** the client sends the search through the gate and shows the answer. It never holds a copy of the logging data.
@@ -1882,21 +1882,22 @@ The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror 
 Replaces the shared `magvaultclient` account on the server and the separate `magvault-producer` account. Every person who connects is an ordinary system user that Magvault creates, so each has their own home, their own exports and remembered preferences, and a compromised session reaches one account, not every client's. Magvault still has no user database: the system user is the account (`docs/design-philosophy.md` §5).
 
 **Accounts**
-- Adding a key (Key module, or Clients and Connections, D22) creates the user `maguser_NN`: numbered in order, a number **never used again**, because a revoked user's home and file ownership stay. The label (`rafiki`, `john`) is the person's name in Magvault: it is in the account's description, the client file and every log line.
+- Adding a key (Key module, or Clients and Connections, D22) creates the user `mg_<label>`: `mg_john`, `mg_rafiki`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
+- The name is fixed when the account is made and **never used for another person**: a revoked user's home, files and exports stay theirs, so a second John is `mg_john2`. The label is the person's name in Magvault: in the account's description, the client file and every log line.
 - The user ID comes from a fixed range kept for Magvault. Every account is listed in `<config>/users.txt` (`magvault-users/1`: name, user ID, label, groups, active or locked, key fingerprint), which is part of the system-file copy (D18). Moving the pool (D19): adopt recreates each account with the **same user ID** before the pool is used, so file ownership in mags, homes and bins stays right.
 - Accounts are created, locked and given their groups only through the root helper (new verbs, sudo password, every argument checked by the helper: the name pattern, the ID range, a fixed shell and home).
-- **Homes:** a `homes` dataset with one child dataset per person (`homes/maguser_NN`), mode 2750: the person writes, serve (group `magvault`) reads. Preferences and draft export lists live there.
+- **Homes:** a `homes` dataset with one child dataset per person (`homes/mg_john`), mode 2750: the person writes, serve (group `magvault`) reads. Preferences and draft export lists live there.
 - **Revoke:** the account is locked, its key removed and its sessions ended; the home is kept.
 
-**Flags are Unix groups** (set in the Key module)
-- **Producer:** group `magvault-producers`. The Project manager, creating real projects and editing requirements; the database is readable by this group.
-- **Administrator:** group `magvault-admins`. Settings, the Key module, the Profile Editor, the Zmag manager, clearing a soft lock and every other admin-only module. An administrator has the producer rights too.
+**Flags are Unix groups** (set in the Key module), **independent**: a person has neither, one or both.
+- **Producer:** group `magvault-producers`. Projects: the Project manager, creating real projects, requirements, approving and merging temps, closing and reopening; in the Library, moving, copying and removing mags between projects (`m`, `c`, `u`, D7). The database is readable by this group.
+- **Administrator:** group `magvault-admins`. The system and everything destructive: the Zmag manager (create, import, eject, forget, evict to cold, clearing the recycle bin, drive replace, destroying snapshots), purging a mag, pushing to a zmag (`z`, D7), Settings, the Key module, the Profile Editor and clearing a soft lock. An administrator is **not** a producer unless given both flags.
 - Neither flag: a client key (ingest, sync, Library, Logging through the gate).
 - The admin-only request spool (S2) becomes `.admin/`, writable by `magvault-admins` and sticky (so no admin moves another's request); admin-only actions are still taken only from there. serve keeps running as `magvault`, the first administrator.
 
 **Logging in**
 - sshd maps the key to the user: the key is served only for that user. SSH login is **key only** (no password login).
-- The forced command follows the groups: a client key runs `magvault gate`. A producer or administrator key runs `magvault` and nothing else: with no command the TUI opens (`ssh -t`), with one it runs that Magvault CLI command (`ssh server magvault encoder status`). Magvault parses the command itself; no shell is started.
+- The forced command follows the groups: a client key runs `magvault gate`. A producer or administrator key runs `magvault` and nothing else: with no command the TUI opens (`ssh -t`), with one it runs that Magvault CLI command (`ssh server magvault encoder status`). Magvault parses the command itself; no shell is started. Each screen and command checks the person's groups; one they lack is not shown, and serve refuses its request.
 - **sudo:** an administrator account also has a password, used **only** by sudo for the root helper (`%magvault-admins ALL=(root) /usr/lib/magvault/magvault-helper`, password every time). It never logs in over SSH.
 
 **Exports**
@@ -1908,3 +1909,5 @@ Replaces the shared `magvaultclient` account on the server and the separate `mag
 **Before building:** a security review of this design (D26). The sshd changes are made only on the owner's go. On a client machine, D22's deploy still creates a local account for Magvault; it gets its own name so the two are never confused.
 
 **Open:** the user ID range; how a person's preferences are chosen and shown (which settings follow the person).
+
+Revised the same day (owner): names `mg_<label>` instead of `maguser_NN`; producer and administrator independent, the administrator holding the zmags and the destructive work.
