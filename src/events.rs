@@ -156,11 +156,14 @@ impl Publisher {
         };
         let mut written = 0;
         for Pending { seq, at, event, body } in rows {
-            let done = write(&dir.join(file_name(&at, seq, &event)), &file_text(seq, &event, &at, &body))
+            let name = file_name(&at, seq, &event);
+            let done = write(&dir.join(&name), &file_text(seq, &event, &at, &body))
                 .and_then(|()| db.execute("DELETE FROM event_outbox WHERE seq = ?1", &[seq.into()]).map(drop));
             if let Err(e) = done {
                 return self.said(log, format!("event {seq} not written to {}: {}", dir.display(), e.msg()));
             }
+            // A trace of every event in the daily log (serval retest 5a74744, finding 8).
+            log.info("events", &format!("event {seq} {event} written: {name}"));
             written += 1;
         }
         if written > 0 && self.failing.take().is_some() {

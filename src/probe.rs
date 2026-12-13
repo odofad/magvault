@@ -292,7 +292,7 @@ pub fn ffprobe_available() -> bool {
 }
 
 /// Shown on screen and logged when ffprobe cannot be found.
-pub const FFPROBE_MISSING: &str = "ffprobe not found (not on PATH, no `ffprobe:` in magvault.conf, not in /usr/bin, /usr/local/bin, /snap/bin): frame rate, resolution, GOP and clip times are not read; project requirements cannot be checked";
+pub const FFPROBE_MISSING: &str = "ffprobe not found (not on PATH, no `ffprobe:` in magvault.conf, not in /usr/bin, /usr/local/bin, /snap/bin): frame rate, resolution, GOP and clip times are not read; project requirements cannot be checked. Install the ffmpeg package (sudo apt install ffmpeg) or set `ffprobe: <path>` in magvault.conf";
 
 /// Run ffprobe on one file. Failures are recorded, not fatal (RAW formats may be unknown).
 pub fn ffprobe(path: &Path) -> MediaInfo {

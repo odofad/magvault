@@ -882,6 +882,7 @@ for want in "event: proxies-done" "job: $J320" "job_kind: 320p" "clips: 2" "prox
 s1=$(sed -n 's/^seq: //p' "$mc"); s2=$(sed -n 's/^seq: //p' "$pd"); [ "$s1" -lt "$s2" ] || fail "seq order ($s1, $s2)"
 [ "$(stat -c %a "$EV")" = 2750 ] && [ "$(stat -c %a "$mc")" = 640 ] || fail "events folder 2750, files 0640"
 grep -q "INFO   events    event files for outside scripts are written to $EV" "$SRV"/logs/*.log || fail "serve names the events folder"
+grep -qF "INFO   events    event $s2 proxies-done written: $(basename "$pd")" "$SRV"/logs/*.log || fail "a published event is logged"
 pass "event files: mag-committed and proxies-done in the events folder (magvault-event/1, seq in order, 2750 / 0640)"
 [ "$GPU" = 0 ] && [ "$(grep -c "GPU not used, 320p jobs run on the CPU" "$SRV"/logs/*.log)" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
 

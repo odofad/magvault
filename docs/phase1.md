@@ -318,8 +318,11 @@ check this.
 **ffprobe.** Found on PATH, else at `ffprobe:` in magvault.conf (client and server), else
 in /usr/bin, /usr/local/bin, /snap/bin (non-interactive sessions often have a short PATH).
 When it is missing, ingest prints a WARNING, the client log and the server log get a WARN
-line, `serve` warns at start, and the TUI shows it in 2 Card: frame rate, resolution, GOP
-and clip times are not read and requirements cannot be checked.
+line, `serve` warns at start, a client's `magvault status` says so, and the TUI shows it in
+2 Card: frame rate, resolution, GOP and clip times are not read and requirements cannot be
+checked. The warning says how to fix it: `sudo apt install ffmpeg` (Ubuntu's ffmpeg
+package carries ffprobe), or `ffprobe: <path>` in magvault.conf. A client host needs it
+as much as the server.
 
 **Unmounted field sets.** A drive whose ext4 filesystem carries a set label (`<SET>_M` /
 `<SET>_S`, given by Prepare) is never offered for Prepare unless it is mounted with its
