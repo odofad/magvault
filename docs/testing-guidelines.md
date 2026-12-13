@@ -100,6 +100,8 @@ These rules apply to every hardware test, whoever runs it (a person or a bot). T
 - Pick drives by serial and WWN, never by sdX name alone; check the serial again just before anything that writes to a drive.
 - Never type a command the app is meant to run (`zpool import`, `zfs destroy`, …) unless the step says so; never touch what the prompt lists as out of bounds.
 - Passwords go into the TUI's password popup only, never into a file, a command line, the report or a capture.
+- When a script must give sudo a password (setup steps outside the TUI): keep it in one variable whose name nothing else in the script uses (`MV_SUDO_PW`, never `P` or `PW`), check it once with `sudo -k -S true` before the first real call, and stop after two failures. sudo then reads stdin, so never pipe data into that same command (`printf … | sudo -S tee -a file` writes nothing): write files with `sudo -S sh -c 'printf … >> file'` or `sudo -S install`. (Serval runs 7e19732 and 5a74744: two empty or unchanged files and four failed sudo logins came from these.)
+- Encoder speed: the decode route is shown by the ffmpeg arguments of each clip (`ps -o args`: `-hwaccel vaapi` is GPU decoding, `-vaapi_device` with `hwupload` is CPU decoding). Sample the card's video engines, not `gpu_busy_percent` (it counts the graphics engine only and stays near 0 during VAAPI work): `amdgpu_top --json`, or radeontop's UVD/VCE columns.
 - Stop at the first blocking FAIL. Make no code changes. A non-blocking FAIL (display only, no risk to data) is recorded and the run goes on.
 - A slip (a command run by mistake, a file created in the wrong place) is recorded in the report with what was done about it.
 
