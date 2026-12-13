@@ -1,0 +1,6 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                   serve alive
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║ project all projects ▾   (f)                               ║│   [zmag-01]                                                                          │
+║   mag               size       copies  01                  ║│ zmag-01  backup · forgotten · its copies do not count                                │
+║ ▶ 20261127_f69590   726.3 MB     0     ·                   ║│ 2.8 GB · 0 mags                                                                      │
+║   20261127_ace0c6   97.6 MB      0     ·                   ║│                                                                                      │
