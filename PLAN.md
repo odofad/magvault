@@ -174,6 +174,11 @@ Single file `db/magvault.sqlite`. Files on disk remain the source of truth for m
 - seen_at, seen_by
 - A drive the helper refused because SMART calls it failing (create or replace) is remembered here, through a `drive-failing` request the Zmag manager sends. The drive lists show it red as "SMART failing" and it can be neither marked nor chosen.
 
+### event_outbox (schema 5, D29)
+- seq (integer, only grows; never given out twice)
+- at, event, body (the event file's fields, one `key: value` per line)
+- Recorded in the step's own transaction; serve writes each row out as a file in `events/` and deletes it.
+
 ### exports
 - id (UUID, primary key)
 - name (operator-assigned folder name)
@@ -1802,6 +1807,7 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Learned People and Location values, use counts | database | counted again from the clips |
 | Job queues (encoder, copies, workbees) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
+| Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
 
 ### D24. Hard rules, on purpose
 
@@ -1835,6 +1841,19 @@ Edited when the phase is built:
 - Phase 8: "Library module", "Logging module", "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
 - Phase 9: "Directory layout (locked)" (`transcripts` root, config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
 - Phase 10: "User model", "Key module" (no USB export), "Threat model" (deploy, gateway).
+
+### D29. Event files: connectors for outside scripts (decided 2026-12-13)
+
+At key points in its pipelines Magvault writes a small **event file**. Scripts of other parties (SpeciesNet on the CUDA machine, a message when a drive fails) watch the folder and run on their own. Magvault never runs a script, never waits for one, and never reads anything back from the events folder: the core stays within its own job (`docs/design-philosophy.md` §6), and a powerful outside script never touches Magvault.
+
+- **Where:** the `events:` root in `path.conf` (optional; `magvault init` writes `<root>/events`). No `events:` key: no events. serve creates it 2750; the admin gives it a group (`magvault-events`) and puts a script's account in that group.
+- **How:** the step records its event in the database **in the same transaction** where it can (table `event_outbox`, schema 5), so an event exists only for a step that is fully done. serve writes the pending events as files every 2 s and removes the rows. Recorded in the step's transaction, an event commits or fails with its step; recorded after a step (an encode or copy that has ended), a failure to record is a WARN and the step stands.
+- **File:** `<UTC time>-<seq>-<event>.txt`, one per event, written atomically, mode 0640, format `magvault-event/1` (`docs/formats.md`). `seq` only grows. Files older than 30 days are deleted by serve.
+- **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
+- **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). Phase 11's workbees may turn events into jobs (lease, sandbox, results returned through the gate, D13).
+- **What comes back** comes only through doors Magvault already has: a `results/` folder and `suggestions.tsv` for Logging (both Phase 11), or requests.
+- **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-events`.
+- D23 gains the row "Events".
 
 ### D28. Still open
 
