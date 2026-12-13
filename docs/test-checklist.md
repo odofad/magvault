@@ -68,7 +68,8 @@ Hardware:
 Do not change `sshd_config` or `~magvaultclient/.ssh/authorized_keys` for this check.
 
 - [ ] `which ssh-keygen` prints a path (real OpenSSH)
-- [ ] `CFG=$(cat /etc/magvault/config-dir)`; back up `$CFG/client-keys.txt` if it exists
+- [ ] `CFG=$(sudo -u magvault cat ~magvault/.config/magvault/config-dir 2>/dev/null || cat /etc/magvault/config-dir)`
+      (the magvault account's pointer first, as Magvault reads it); back up `$CFG/client-keys.txt` if it exists
 - [ ] USB stick mounted for the magvault user with owner-only modes:
       `sudo mkdir -p /mnt/keystick && sudo mount -o uid=magvault,gid=magvault,fmask=0177,dmask=0077 /dev/sdX1 /mnt/keystick`
 - [ ] `sudo -iu magvault tmux new -s keys "magvault --config $CFG ui"`, `k` opens the Key module
