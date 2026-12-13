@@ -989,7 +989,7 @@ cat > "$W/ffwrap/ffmpeg" <<EOF
 case " \$* " in *" h264_vaapi "*)
   [ -e "$W/ffnoenc" ] && { echo "Error while opening encoder (stand-in ffmpeg: GPU run failed)" >&2; exit 1; }
   if [ -e "$W/ffgpuok" ]; then
-    case " \$* " in *" -hwaccel vaapi "*) [ -e "$W/ffnodecode" ] && { echo "Impossible to convert between the formats (stand-in ffmpeg: no GPU decode)" >&2; exit 1; };; esac
+    case " \$* " in *" -hwaccel vaapi "*) echo x >> "$W/ffhw.count"; [ -e "$W/ffnodecode" ] && { echo "Impossible to convert between the formats (stand-in ffmpeg: no GPU decode)" >&2; exit 1; };; esac
     for a; do last="\$a"; done; : > "\$last"; exit 0
   fi
   echo "Device creation failed: -22 (stand-in ffmpeg: no VAAPI)" >&2; exit 1;; esac
@@ -1026,14 +1026,20 @@ wait_job "$J320" done
 rm -f "$W/ffgpuok"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu)" "$SRV"/logs/*.log || fail "stand-in GPU run"
 grep -q "^${J320:0:8}  320p   $EF  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
-# A format the card cannot decode: decoded on the CPU, still encoded on the GPU; the WARN
-# comes once per format, not per clip.
-touch "$W/ffgpuok" "$W/ffnodecode"
+# A format the card cannot decode: decoded on the CPU, still encoded on the GPU. The card
+# is tried once per format while serve runs (one INFO line, a fixed limit, not a fault);
+# a later job goes straight to CPU decoding (serval retest 5a74744, finding 1).
+touch "$W/ffgpuok" "$W/ffnodecode"; rm -f "$W/ffhw.count"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 decoded on the CPU$" "$SRV"/logs/*.log || fail "CPU decoding, GPU encoding"
-nw=$(grep -c "WARN   encoder   320p job ${J320:0:8} for $EF: .* failed with GPU decoding (ffmpeg exit 1: Impossible to convert between the formats (stand-in ffmpeg: no GPU decode)); .* clips are decoded on the CPU from now on, still scaled and encoded on the GPU" "$SRV"/logs/*.log | awk -F: '{s+=$NF} END {print s}')
-[ "$nw" -ge 1 ] && [ "$nw" -le 2 ] || fail "GPU decode WARN once per format (got $nw)"
+said() { grep -h "INFO   encoder   the GPU cannot decode .* (PRIVATE/M4ROOT/CLIP/C000[12].MP4 in $EF: ffmpeg exit 1: Impossible to convert between the formats (stand-in ffmpeg: no GPU decode)); .* clips are decoded on the CPU, still scaled and encoded on the GPU, until serve restarts$" "$SRV"/logs/*.log | wc -l; }
+tries=$(wc -l < "$W/ffhw.count"); n1=$(said)
+[ "$n1" -ge 1 ] && [ "$n1" -le 2 ] && [ "$tries" = "$n1" ] || fail "GPU decode tried and said once per format (said $n1, tried $tries)"
+ms encoder requeue "${J320:0:8}" >/dev/null
+wait_job "$J320" done
+[ "$(wc -l < "$W/ffhw.count")" = "$tries" ] && [ "$(said)" = "$n1" ] || fail "a later job tried the GPU again on a format it cannot decode"
+[ "$(grep -c "INFO   encoder   320p job ${J320:0:8} for $EF done: .* fell back: 2 decoded on the CPU$" "$SRV"/logs/*.log | awk -F: '{s+=$NF} END {print s}')" -ge 2 ] || fail "second job: CPU decoding"
 rm -f "$W/ffnodecode"
 # A clip the card cannot take at all: that clip on the CPU profile; the job keeps the GPU profile.
 touch "$W/ffnoenc"

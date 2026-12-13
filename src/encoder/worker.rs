@@ -66,6 +66,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let mut live_at = Some(Instant::now());
     let mut said_missing = false;
     let mut said_cpu = false;
+    let mut no_gpu_decode = std::collections::BTreeSet::new();
     while !stop.load(Ordering::SeqCst) {
         let ffmpeg_found = ffmpeg_path();
         logged(&log, "whether ffmpeg is found", db.record_encoder_ffmpeg(ffmpeg_found.as_deref()));
@@ -112,7 +113,8 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             log.warn("encoder", &format!("GPU not used, 320p jobs run on the CPU profile {}: {why}", be.cpu.id));
             said_cpu = true;
         }
-        run_job(&cfg, &db, &log, &be, &ffmpeg, &job, &stop);
+        let tools = Tools { ffmpeg: &ffmpeg, stop: &stop, no_gpu_decode: &mut no_gpu_decode };
+        run_job(&cfg, &db, &log, &be, &job, tools);
     }
 }
 
@@ -135,7 +137,17 @@ fn prune_empty(dir: &Path, keep: &Path) {
     }
 }
 
-fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &str, stop: &AtomicBool) {
+/// What a job runs with beyond the database and the backend: ffmpeg, the stop flag, and the
+/// video formats the card failed to decode while serve runs (their clips go straight to CPU
+/// decoding, still scaled and encoded on the GPU; not kept across a restart, so a new
+/// driver or card is tried again).
+struct Tools<'a> {
+    ffmpeg: &'a Path,
+    stop: &'a AtomicBool,
+    no_gpu_decode: &'a mut std::collections::BTreeSet<String>,
+}
+
+fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Tools<'_>) {
     let Ok(Some(j)) = queue::job_to_run(db, job) else {
         return;
     };
@@ -174,9 +186,8 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         db,
         log,
         be,
-        ffmpeg,
         job,
-        stop,
+        tools,
         kind,
         folder,
         out_dir,
@@ -184,7 +195,6 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         total,
         profile,
         on_gpu: gpu_first,
-        cpu_decode: Default::default(),
         cpu_decoded: 0,
         cpu_profiled: 0,
         done: done_before,
@@ -265,9 +275,8 @@ struct JobRun<'a> {
     db: &'a Db,
     log: &'a Log,
     be: &'a Backend,
-    ffmpeg: &'a Path,
     job: &'a str,
-    stop: &'a AtomicBool,
+    tools: Tools<'a>,
     kind: JobType,
     folder: String,
     out_dir: PathBuf,
@@ -276,9 +285,6 @@ struct JobRun<'a> {
     /// The profile in use: the CPU one after a GPU failure.
     profile: EncoderProfile,
     on_gpu: bool,
-    /// Video formats (codec and profile) the card failed to decode in this job: their later
-    /// clips go straight to CPU decoding, still encoded on the GPU.
-    cpu_decode: std::collections::HashSet<String>,
     /// Clips done on the card but decoded on the CPU, and clips done on the CPU profile.
     cpu_decoded: i64,
     cpu_profiled: i64,
@@ -354,27 +360,26 @@ impl JobRun<'_> {
         }
     }
 
-    /// The clip on the card: decoded there unless the card already failed on this format in
-    /// this job, else decoded on the CPU. `Err`: neither worked (the last error).
+    /// The clip on the card: decoded there unless the card already failed on this format
+    /// while serve runs, else decoded on the CPU. `Err`: neither worked (the last error).
     fn on_card(&mut self, clip: &ClipRun) -> std::result::Result<ClipEnd, String> {
         let p = self.profile.clone();
-        if !self.cpu_decode.contains(&clip.format) {
+        if !self.tools.no_gpu_decode.contains(&clip.format) {
             match self.attempt(&p, Decode::Gpu, clip) {
                 ClipEnd::Failed(e) if device_failed(&e) => return Err(e),
                 ClipEnd::Failed(e) => {
-                    self.log.warn(
+                    self.tools.no_gpu_decode.insert(clip.format.clone());
+                    // A fixed limit of the card, said once while serve runs (serval retest
+                    // 5a74744, finding 1): not a fault.
+                    self.log.info(
                         "encoder",
                         &format!(
-                            "{} job {} for {}: {} ({}) failed with GPU decoding ({e}); {} clips are decoded on the CPU from now on, still scaled and encoded on the GPU",
-                            self.kind,
-                            short(self.job),
-                            self.folder,
+                            "the GPU cannot decode {fmt} ({} in {}: {e}); {fmt} clips are decoded on the CPU, still scaled and encoded on the GPU, until serve restarts",
                             clip.rel,
-                            clip.format,
-                            clip.format
+                            self.folder,
+                            fmt = clip.format
                         ),
                     );
-                    self.cpu_decode.insert(clip.format.clone());
                 }
                 other => return Ok(other),
             }
@@ -452,7 +457,7 @@ impl JobRun<'_> {
             // false = cancel requested
             !queue::cancel_requested(db, job).unwrap_or(false)
         };
-        match encode_clip(self.ffmpeg, &args, &tmp, clip.dur, progress, self.stop) {
+        match encode_clip(self.tools.ffmpeg, &args, &tmp, clip.dur, progress, self.tools.stop) {
             ClipEnd::Done => match std::fs::rename(&tmp, out) {
                 Ok(()) => ClipEnd::Done,
                 Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),

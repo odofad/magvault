@@ -845,11 +845,13 @@ vaapi_device: /dev/dri/renderD128
   CPU profile, with **one** WARN: "GPU not used, 320p jobs run on the CPU profile
   default-320p: /dev/dri/renderD128: … (is magvault in group render? check with vainfo)".
 - **Each clip, GPU first:** decoded, scaled and encoded on the card. If that fails, the clip
-  is decoded on the CPU and still scaled and encoded on the GPU, with one WARN per video
-  format in the job: "<clip> (<codec> <profile>) failed with GPU decoding (<ffmpeg's
-  error>); <format> clips are decoded on the CPU from now on, still scaled and encoded on the
-  GPU". If that fails too, that clip alone runs on the CPU profile: WARN "<clip> failed on
-  the GPU (<error>); it runs on the CPU profile default-320p". The job keeps the GPU profile.
+  is decoded on the CPU and still scaled and encoded on the GPU. The card is tried once per
+  video format while serve runs: INFO "the GPU cannot decode <codec> <profile> (<clip> in
+  <mag>: <ffmpeg's error>); <format> clips are decoded on the CPU, still scaled and encoded
+  on the GPU, until serve restarts", and later clips of that format, in any job, go straight
+  to CPU decoding. If that fails too, that clip alone runs on the CPU profile: WARN "<clip>
+  failed on the GPU (<error>); it runs on the CPU profile default-320p". The job keeps the
+  GPU profile.
 - **Device cannot be opened during a job:** WARN "GPU not usable (<error>); the rest of the
   job runs on the CPU profile default-320p", and the job is recorded with the CPU profile.
   Clips already done on the GPU are kept. The next job tries the GPU again.

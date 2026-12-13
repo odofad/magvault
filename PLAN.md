@@ -1309,7 +1309,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - `gpu`: AMD VAAPI (`h264_vaapi`) with the GPU profile. If the render device is not usable at start, use the CPU profile and log WARN once.
 - Offload all the card takes; the CPU is the last resort (decided 2026-12-13 after the serval run: 4K50 at about 5 fps with CPU decoding). Per clip, in this order:
   1. Decode, scale and encode on the GPU (`-hwaccel vaapi -hwaccel_output_format vaapi`, `scale_vaapi=…:format=nv12`). Frames never leave the card.
-  2. If that fails, decode on the CPU and still scale and encode on the GPU (`format=nv12,hwupload,scale_vaapi`). Log WARN once per video format (codec and profile, such as `h264 High 4:2:2 Intra`) in the job; later clips of that format start here.
+  2. If that fails, decode on the CPU and still scale and encode on the GPU (`format=nv12,hwupload,scale_vaapi`). The card is tried once per video format (codec and profile, such as `h264 High 4:2:2 Intra`) while serve runs, logged once as INFO (a fixed limit of the card, not a fault); later clips of that format, in any job, start here. A restart tries the card again (a new driver or card).
   3. If that fails too, that clip alone runs on the CPU profile, with a WARN. The job keeps the GPU profile.
 - A render device that cannot be opened during a job sends the rest of that job to the CPU profile, with a WARN. If the CPU run also fails, the clip fails with the CPU error.
 - The job's end line names the clips that fell back ("fell back: 2 decoded on the CPU, 1 on the CPU profile default-320p").
