@@ -107,6 +107,9 @@ pub struct MediaInfo {
     /// Video codec and profile (ffprobe `codec_name`, `profile`), for the GOP check.
     pub codec: Option<String>,
     pub profile: Option<String>,
+    /// Interlaced video (ffprobe `field_order` tt, bb, tb or bt): `fps` is then the frame
+    /// rate with an `i` (`25/1i`), never the field rate (serval retest 5a74744, finding 2).
+    pub interlaced: bool,
     pub probe_error: Option<String>,
 }
 
@@ -304,7 +307,7 @@ pub fn ffprobe(path: &Path) -> MediaInfo {
             "-v",
             "error",
             "-show_entries",
-            "format=duration:format_tags=creation_time:stream=codec_type,codec_name,profile,width,height,r_frame_rate,channels",
+            "format=duration:format_tags=creation_time:stream=codec_type,codec_name,profile,width,height,r_frame_rate,avg_frame_rate,field_order,channels",
             "-of",
             "flat",
         ])
@@ -347,7 +350,16 @@ pub fn parse_flat(text: &str) -> MediaInfo {
             "video" if info.width.is_none() => {
                 info.width = kv.get(&format!("{p}width")).and_then(|v| v.parse().ok());
                 info.height = kv.get(&format!("{p}height")).and_then(|v| v.parse().ok());
-                info.fps = kv.get(&format!("{p}r_frame_rate")).filter(|v| v.as_str() != "0/0").cloned();
+                let field = kv.get(&format!("{p}field_order")).map(String::as_str).unwrap_or("");
+                info.interlaced = matches!(field, "tt" | "bb" | "tb" | "bt");
+                let rate = |k: &str| kv.get(&format!("{p}{k}")).filter(|v| v.as_str() != "0/0").cloned();
+                // r_frame_rate of interlaced video can be the field rate (50/1 for 1080i25);
+                // avg_frame_rate is the frame rate.
+                info.fps = if info.interlaced {
+                    rate("avg_frame_rate").or_else(|| rate("r_frame_rate")).map(|r| format!("{r}i"))
+                } else {
+                    rate("r_frame_rate")
+                };
                 info.codec = kv.get(&format!("{p}codec_name")).filter(|v| !v.is_empty()).cloned();
                 info.profile =
                     kv.get(&format!("{p}profile")).filter(|v| !v.is_empty() && v.as_str() != "unknown").cloned();
@@ -524,6 +536,17 @@ mod tests {
         std::fs::rename(dir.join("ffmpeg.off"), &tool).unwrap();
         assert_eq!(look(), Some(tool), "restored: found again without a restart");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn interlaced_video_is_its_frame_rate_with_an_i() {
+        // 1080i25 AVCHD as ffprobe prints it (serval retest 5a74744): 50/1 is the field rate.
+        let t = "streams.stream.0.codec_type=\"video\"\nstreams.stream.0.r_frame_rate=\"50/1\"\n\
+streams.stream.0.avg_frame_rate=\"25/1\"\nstreams.stream.0.field_order=\"tt\"\n";
+        let i = parse_flat(t);
+        assert_eq!((i.fps.as_deref(), i.interlaced), (Some("25/1i"), true));
+        let p = parse_flat(&t.replace("\"tt\"", "\"progressive\""));
+        assert_eq!((p.fps.as_deref(), p.interlaced), (Some("50/1"), false));
     }
 
     #[test]

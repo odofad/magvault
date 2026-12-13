@@ -32,7 +32,7 @@ mod settings;
 mod worker;
 use queue::{JobStatus, JobType};
 
-pub use ffmpeg::{configure_ffmpeg, even_width, ffmpeg_args, ffmpeg_path, output_rel, Decode, FFMPEG_MISSING};
+pub use ffmpeg::{configure_ffmpeg, even_width, ffmpeg_args, ffmpeg_path, output_rel, Decode, Scan, FFMPEG_MISSING};
 pub use settings::{
     backend, backend_line, device_usable, live, record_live, settings, Backend, Live, Settings, DEFAULT_DEVICE,
 };

@@ -77,8 +77,9 @@ impl Gop {
     }
 }
 
-/// `24000/1001` → 23.976…; `25` → 25.
+/// `24000/1001` → 23.976…; `25` → 25; interlaced `25/1i` → 25 (frames, not fields).
 pub fn fps_value(rate: &str) -> Option<f64> {
+    let rate = rate.trim().trim_end_matches('i');
     let v = match rate.split_once('/') {
         Some((n, d)) => {
             let (n, d): (f64, f64) = (n.trim().parse().ok()?, d.trim().parse().ok()?);
@@ -95,6 +96,14 @@ pub fn fps_value(rate: &str) -> Option<f64> {
 /// The listed frame rate a clip runs at: 23.976 counts as 24, 29.97 as 30, 59.94 as 60.
 pub fn fps_class(v: f64) -> Option<u32> {
     FPS_LIST.into_iter().find(|f| (v - *f as f64).abs() < 0.1 || (v - *f as f64 * 1000.0 / 1001.0).abs() < 0.01)
+}
+
+/// A stored rate as the card summary names it: `25 fps`, or `25i` for interlaced; its
+/// class (25i counts as 25 against a project's requirement).
+fn fps_of(raw: &str) -> Option<Fps> {
+    let v = fps_value(raw)?;
+    let label = if raw.trim().ends_with('i') { fps_label(v).replace(" fps", "i") } else { fps_label(v) };
+    Some(Fps { label, class: fps_class(v) })
 }
 
 fn fps_label(v: f64) -> String {
@@ -182,12 +191,7 @@ pub fn summarize(p: &Probe) -> Summary {
     } else {
         p.clips.iter().map(|c| c.info.creation_time.unwrap_or(p.files[c.file].mtime)).collect()
     };
-    let fps = p
-        .clips
-        .iter()
-        .filter_map(|c| c.info.fps.as_deref().and_then(fps_value))
-        .map(|v| Fps { label: fps_label(v), class: fps_class(v) })
-        .collect();
+    let fps = p.clips.iter().filter_map(|c| c.info.fps.as_deref().and_then(fps_of)).collect();
     let res = p.clips.iter().filter_map(|c| Some(Res::of(c.info.width?, c.info.height?))).collect();
     let gop = p.clips.iter().filter_map(|c| Gop::of(c.info.codec.as_deref()?, c.info.profile.as_deref())).collect();
     Summary {
@@ -205,11 +209,7 @@ pub fn summarize(p: &Probe) -> Summary {
 /// a producer moves mags into another project. The codec is not stored, so GOP is unknown
 /// and not re-checked.
 pub fn summarize_stored(clips: &[(Option<String>, Option<i64>, Option<i64>)]) -> Summary {
-    let fps = clips
-        .iter()
-        .filter_map(|(f, _, _)| f.as_deref().and_then(fps_value))
-        .map(|v| Fps { label: fps_label(v), class: fps_class(v) })
-        .collect();
+    let fps = clips.iter().filter_map(|(f, _, _)| f.as_deref().and_then(fps_of)).collect();
     let res = clips.iter().filter_map(|(_, w, h)| Some(Res::of((*w)?, (*h)?))).collect();
     Summary {
         clips: clips.len(),
@@ -456,6 +456,10 @@ mod tests {
         assert_eq!(fps_value("60000/1001").and_then(fps_class), Some(60));
         assert_eq!(fps_value("120/1").and_then(fps_class), None);
         assert_eq!(fps_label(24000.0 / 1001.0), "23.976 fps");
+        // 1080i25: 25 frames a second (50 fields), so it meets a 25 fps requirement.
+        let i = fps_of("25/1i").unwrap();
+        assert_eq!((i.label.as_str(), i.class), ("25i", Some(25)));
+        assert_eq!(fps_of("50/1").unwrap().label, "50 fps");
     }
 
     #[test]

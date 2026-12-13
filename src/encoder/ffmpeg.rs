@@ -52,6 +52,13 @@ pub enum Decode {
     Cpu,
 }
 
+/// Whether the source is interlaced (ffprobe `field_order`): such a proxy is deinterlaced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scan {
+    Progressive,
+    Interlaced,
+}
+
 /// The ffmpeg command line for one clip (without the program name). `src_wh`: the source
 /// size (needed for VAAPI scaling). `device`: the render device for a VAAPI profile, and
 /// `decode` where its clips are decoded (a CPU profile always decodes on the CPU).
@@ -62,6 +69,7 @@ pub fn ffmpeg_args(
     src_wh: Option<(i64, i64)>,
     device: &Path,
     decode: Decode,
+    scan: Scan,
 ) -> Result<Vec<String>> {
     let mut a: Vec<String> =
         ["-hide_banner", "-nostdin", "-y", "-loglevel", "error"].iter().map(|s| s.to_string()).collect();
@@ -83,7 +91,7 @@ pub fn ffmpeg_args(
             .iter()
             .map(|s| s.to_string()),
     );
-    let vf = video_filter(p, src_wh, decode)?;
+    let vf = video_filter(p, src_wh, decode, scan)?;
     a.extend(["-vf".to_string(), vf, "-c:v".to_string(), p.codec.clone()]);
     match &p.rate {
         RateControl::Crf(n) => a.extend(["-crf".to_string(), n.to_string()]),
@@ -116,12 +124,19 @@ pub fn ffmpeg_args(
 }
 
 /// The `-vf` chain: 8-bit 4:2:0 at the profile's height. Decoded on the GPU, the frames are
-/// already on the card (no upload).
-fn video_filter(p: &EncoderProfile, src_wh: Option<(i64, i64)>, decode: Decode) -> Result<String> {
+/// already on the card (no upload). Interlaced video is deinterlaced first, one frame per
+/// frame, so the proxy keeps the source's frame rate (25i → 25p; serval retest 5a74744).
+fn video_filter(p: &EncoderProfile, src_wh: Option<(i64, i64)>, decode: Decode, scan: Scan) -> Result<String> {
+    let interlaced = scan == Scan::Interlaced;
     Ok(if p.vaapi() {
         // PLAN.md: 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source.
         // Decoded on the GPU, scale_vaapi also converts (10-bit P010 to nv12) on the card.
-        let upload = if decode == Decode::Gpu { "" } else { "format=nv12,hwupload," };
+        let upload = match (decode, interlaced) {
+            (Decode::Gpu, false) => "",
+            (Decode::Gpu, true) => "deinterlace_vaapi=rate=frame,",
+            (Decode::Cpu, false) => "format=nv12,hwupload,",
+            (Decode::Cpu, true) => "bwdif=mode=send_frame,format=nv12,hwupload,",
+        };
         match (p.height, src_wh) {
             (Some(h), Some((w0, h0))) if w0 > 0 && h0 > 0 => {
                 format!("{upload}scale_vaapi=w={}:h={h}:format=nv12", even_width(w0, h0, h))
@@ -132,9 +147,10 @@ fn video_filter(p: &EncoderProfile, src_wh: Option<(i64, i64)>, decode: Decode) 
             (None, _) => format!("{upload}scale_vaapi=format=nv12"),
         }
     } else {
+        let deint = if interlaced { "bwdif=mode=send_frame," } else { "" };
         match p.height {
-            Some(h) => format!("scale=-2:{h},format=yuv420p"),
-            None => "format=yuv420p".to_string(),
+            Some(h) => format!("{deint}scale=-2:{h},format=yuv420p"),
+            None => format!("{deint}format=yuv420p"),
         }
     })
 }
@@ -316,6 +332,7 @@ mod tests {
             Some((3840, 2160)),
             Path::new("/dev/dri/renderD128"),
             Decode::Gpu,
+            Scan::Progressive,
         )
         .unwrap();
         let s = a.join(" ");
@@ -325,11 +342,24 @@ mod tests {
         assert!(s.contains("-c:a aac -b:a 128k"), "{s}");
         assert!(!s.contains(" -ac ") && !s.contains(" -r ") && !s.contains("vaapi"), "no downmix, no rate change: {s}");
         assert!(s.ends_with("-f mp4 -progress pipe:1 -nostats /p/.A001.MOV.mp4.partial"), "{s}");
+        // Interlaced: deinterlaced one frame per frame first (25i stays 25).
+        let i = ffmpeg_args(
+            &prof("default-320p"),
+            Path::new("/m/x"),
+            Path::new("/p/o"),
+            None,
+            Path::new("/d"),
+            Decode::Cpu,
+            Scan::Interlaced,
+        )
+        .unwrap()
+        .join(" ");
+        assert!(i.contains("-vf bwdif=mode=send_frame,scale=-2:320,format=yuv420p"), "{i}");
     }
 
     #[test]
     fn vaapi_args_decode_scale_and_encode_on_the_gpu_with_a_computed_width() {
-        let gpu = |decode| {
+        let scanned = |decode, scan| {
             ffmpeg_args(
                 &prof("default-320p-gpu"),
                 Path::new("/m/C0001.MP4"),
@@ -337,10 +367,18 @@ mod tests {
                 Some((1920, 1080)),
                 Path::new("/dev/dri/renderD128"),
                 decode,
+                scan,
             )
             .unwrap()
             .join(" ")
         };
+        let gpu = |decode| scanned(decode, Scan::Progressive);
+        // Interlaced: deinterlaced on the card when it decodes, with bwdif before the upload
+        // when the CPU decodes; one frame per frame either way.
+        let s = scanned(Decode::Gpu, Scan::Interlaced);
+        assert!(s.contains("-vf deinterlace_vaapi=rate=frame,scale_vaapi=w=568:h=320:format=nv12 "), "{s}");
+        let s = scanned(Decode::Cpu, Scan::Interlaced);
+        assert!(s.contains("-vf bwdif=mode=send_frame,format=nv12,hwupload,scale_vaapi=w=568"), "{s}");
         let s = gpu(Decode::Gpu);
         assert!(
             s.contains(
@@ -371,12 +409,20 @@ mod tests {
             None,
             Path::new("/d"),
             Decode::Gpu,
+            Scan::Progressive,
         );
         assert!(no_size.unwrap_err().msg().contains("source size unknown"));
-        let hq =
-            ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"), Decode::Gpu)
-                .unwrap()
-                .join(" ");
+        let hq = ffmpeg_args(
+            &prof("hevc-hq"),
+            Path::new("/m/x"),
+            Path::new("/p/o"),
+            None,
+            Path::new("/d"),
+            Decode::Gpu,
+            Scan::Progressive,
+        )
+        .unwrap()
+        .join(" ");
         assert!(hq.contains("-vf format=yuv420p -c:v libx265 -b:v 40M -preset medium"), "source size, no scale: {hq}");
     }
 

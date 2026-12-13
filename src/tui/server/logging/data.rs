@@ -42,7 +42,8 @@ pub fn media_line(c: &Clip) -> String {
         parts.push(format!("{w}x{h}"));
     }
     if let Some(f) = c.fps.as_deref().and_then(fps_label) {
-        parts.push(format!("{f} fps"));
+        // Interlaced: `25i` (frames a second), never the field rate.
+        parts.push(if f.ends_with('i') { f } else { format!("{f} fps") });
     }
     if let Some(ms) = c.duration_ms {
         let s = ms / 1000;
@@ -51,15 +52,20 @@ pub fn media_line(c: &Clip) -> String {
     parts.join(" · ")
 }
 
-/// A frame rate as stored (`25`, `25/1`, `30000/1001`), as people say it (`25`, `29.97`).
+/// A frame rate as stored (`25`, `25/1`, `30000/1001`, interlaced `25/1i`), as people say
+/// it (`25`, `29.97`, `25i`).
 fn fps_label(raw: &str) -> Option<String> {
+    let (raw, i) = match raw.trim().strip_suffix('i') {
+        Some(r) => (r, "i"),
+        None => (raw.trim(), ""),
+    };
     let (n, d) = raw.split_once('/').unwrap_or((raw, "1"));
     let (n, d): (f64, f64) = (n.trim().parse().ok()?, d.trim().parse().ok()?);
     if d == 0.0 {
         return None;
     }
     let s = format!("{:.3}", n / d);
-    Some(s.trim_end_matches('0').trim_end_matches('.').to_string())
+    Some(format!("{}{i}", s.trim_end_matches('0').trim_end_matches('.')))
 }
 
 #[cfg(test)]
@@ -69,6 +75,7 @@ mod tests {
     #[test]
     fn the_media_line_says_size_rate_and_length() {
         assert_eq!(fps_label("25/1").as_deref(), Some("25"));
+        assert_eq!(fps_label("25/1i").as_deref(), Some("25i"));
         assert_eq!(fps_label("30000/1001").as_deref(), Some("29.97"));
         assert_eq!(fps_label("50").as_deref(), Some("50"));
         assert_eq!(fps_label("1/0"), None);

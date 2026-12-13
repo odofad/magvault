@@ -2,7 +2,7 @@
 //! clip decoded, scaled and encoded on the GPU where the card can (CPU decoding next, the CPU
 //! profile last), every state change recorded (and a failed record logged).
 
-use super::ffmpeg::{device_failed, encode_clip, with_vaapi_hint, ClipEnd, Decode};
+use super::ffmpeg::{device_failed, encode_clip, with_vaapi_hint, ClipEnd, Decode, Scan};
 use super::queue::{self, JobClipStatus, JobType};
 use super::{
     backend, backend_line, ffmpeg_args, ffmpeg_path, logged, output_rel, paused, short, Backend, FFMPEG_MISSING,
@@ -300,15 +300,21 @@ struct ClipRun {
     wh: Option<(i64, i64)>,
     dur: Option<i64>,
     format: String,
+    scan: Scan,
 }
 
-/// A clip's video format as the card's decoder sees it: codec and profile
-/// (`h264 High 4:2:2 Intra`).
+/// A clip's video format as the card sees it: codec and profile (`h264 High 4:2:2 Intra`),
+/// and `interlaced` (deinterlaced on the card as well).
 fn video_format(info: &crate::probe::MediaInfo) -> String {
-    match (info.codec.as_deref(), info.profile.as_deref()) {
+    let f = match (info.codec.as_deref(), info.profile.as_deref()) {
         (Some(c), Some(p)) => format!("{c} {p}"),
         (Some(c), None) => c.to_string(),
         (None, _) => "unknown format".to_string(),
+    };
+    if info.interlaced {
+        format!("{f} interlaced")
+    } else {
+        f
     }
 }
 
@@ -347,6 +353,7 @@ impl JobRun<'_> {
             wh: info.width.zip(info.height).or(c.wh),
             dur: info.duration_ms.or(c.duration_ms),
             format: video_format(&info),
+            scan: if info.interlaced { Scan::Interlaced } else { Scan::Progressive },
             src,
         };
         if !self.profile.vaapi() {
@@ -436,7 +443,7 @@ impl JobRun<'_> {
         }
         let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let tmp = out.with_file_name(format!(".{name}.partial"));
-        let args = match ffmpeg_args(p, &clip.src, &tmp, clip.wh, &self.be.device, decode) {
+        let args = match ffmpeg_args(p, &clip.src, &tmp, clip.wh, &self.be.device, decode, clip.scan) {
             Ok(a) => a,
             Err(e) => return ClipEnd::Failed(e.into_msg()),
         };

@@ -825,6 +825,7 @@ decisions". HQ proxies, the full dashboard and telemetry (slice 5) and the Profi
 | Exact frame rate | `-fps_mode passthrough`: no frame is dropped or duplicated. The e2e checks the frame rate and the frame count. |
 | No audio downmix | `-map 0:v:0 -map 0:a?` with no `-ac`: every audio stream is kept with its own channels (the e2e encodes a mono + 4-channel clip). |
 | 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: decoded on the card, `scale_vaapi=…:format=nv12`; a format the card cannot decode: `format=nv12,hwupload,scale_vaapi=…:format=nv12` (PLAN.md "Encoder backend"). |
+| Interlaced | Deinterlaced one frame per frame before scaling: `deinterlace_vaapi=rate=frame` when the card decodes, `bwdif=mode=send_frame` on the CPU paths. 1080i25 gives a 25p proxy with the same frame count; the clip's rate is stored as `25/1i` and shown as `25i`. |
 | Output | `proxies/db/<mag folder>/<relative path>.mp4`: the original file name with `.mp4` added (`C0001.MP4` → `C0001.MP4.mp4`), so `A.MOV` and `A.MXF` never collide. Written as `.<name>.partial`, then renamed. |
 | Database | `clips.proxy_status` becomes `ready` or `failed`; `encoder_job_clips` keeps each clip's status and error. |
 
