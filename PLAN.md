@@ -975,7 +975,7 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 
 ## Zmag manager
 
-A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
+A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage. When D33 is built: 2 to 12 drives in one parity group (mirror, raidz1, raidz2 or raidz3), chosen by drive count.
 
 **Creation**
 - Operator selects four raw drives.
@@ -992,7 +992,7 @@ A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
 
 **Create flow** (opened with `n` from the Zmag manager)
 1. List available raw drives.
-2. Operator marks exactly four.
+2. Operator marks exactly four. (When D33 is built: 2 to 12, then picks one of the layouts allowed for that count; the safest is the default.)
 3. Confirm auto-generated name (`zmag-NN`) and the fixed properties above.
 4. Sudo password required.
 5. Create the pool and mount it.
@@ -1428,7 +1428,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D32 were added on 13 December 2026. Of all these decisions only D29 (event files) is built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026. Of all these decisions only D29 (event files) is built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1911,3 +1911,25 @@ Replaces the shared `magvaultclient` account on the server and the separate `mag
 **Open:** the user ID range; how a person's preferences are chosen and shown (which settings follow the person).
 
 Revised the same day (owner): names `mg_<label>` instead of `maguser_NN`; producer and administrator independent, the administrator holding the zmags and the destructive work.
+
+### D33. Zmags: any drive count with true parity (decided 2026-12-13)
+
+Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as long as it survives the loss of **any one** drive.
+
+- **One parity group (vdev) only.** No stripes, no single drive, no pool of several groups, no cache, log or special devices: a zmag travels as one set and is imported elsewhere, so it stays simple.
+- **Layouts by drive count:**
+
+| Drives | Layouts offered | Survives the loss of | Usable |
+|---|---|---|---|
+| 2 | mirror | 1 drive | 1 drive |
+| 3 | raidz1, 3-way mirror | 1 (mirror: 2) | 2 drives (mirror: 1) |
+| 4–6 | raidz1, raidz2 | 1 or 2 | N−1 or N−2 drives |
+| 7–12 | raidz2, raidz3 | 2 or 3 | N−2 or N−3 drives |
+
+- Above 6 drives raidz1 is not offered: rebuilding a wide raidz1 of large drives takes long enough for a second failure to be a real risk (`docs/design-philosophy.md` §6, opinionated on purpose).
+- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default is the safest one (raidz2 from 4 drives; mirror for 2; raidz1 for 3). Usable size is worked out from the smallest drive, as today.
+- **The helper** takes the layout and the drives and checks the count against this table itself (`src/shared/zmag_rules.rs`, compiled into both binaries), as it checks every other argument.
+- **Unchanged:** the fixed and safe properties, the safe import ("Local operation"), the multipath and SMART-failing checks, drive replace, and the evict rule: a mag goes cold only with complete copies on two different zmags. A zmag's own parity is against a dead drive; the two-zmag rule is against a lost zmag.
+- Existing 4-drive raidz1 zmags stay valid as they are.
+- **When:** built before Phase 4 closes, so its last hardware check covers it: serval's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
+- **Text to edit when built:** "Zmag manager" (creation, create flow), `docs/glossary.md` (Zmag), `docs/architecture.md` (zmags), the zmag mockup and the create screen's help.
