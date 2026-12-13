@@ -32,7 +32,7 @@ A field machine (DIT cart, laptop). Ingests cards, keeps a staging cache and fie
 Temporary area used during ingest. Must be on the same filesystem as `mags/` so the final move is an atomic rename. Default: `<mags>/.incoming`.
 
 **Zmag**  
-A 4-drive RAIDZ1 ZFS pool used for cold storage, named `zmag-NN` and marked with the pool property `magvault:type=zmag` (no other pool is ever touched). Role (primary or backup) is chosen at creation. Mounted under `/mnt/zmags/`; holds mags under `mags/` and its own manifest `magvault-zmag.txt`.
+A ZFS pool of 2 to 12 drives in one parity group (a mirror, raidz1, raidz2 or raidz3, allowed by drive count; it survives the loss of any one drive; PLAN.md D33) used for cold storage, named `zmag-NN` and marked with the pool property `magvault:type=zmag` (no other pool is ever touched). Role (primary or backup) is chosen at creation. Mounted under `/mnt/zmags/`; holds mags under `mags/` and its own manifest `magvault-zmag.txt`.
 
 **Auto-backup**  
 The Zmag manager's switch (`zmag_auto_backup` in magvault.conf): each mounted zmag receives the online mags that have no copy on a zmag of its role yet.

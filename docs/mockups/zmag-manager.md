@@ -273,17 +273,17 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 
 ```text
  MAGVAULT  ·  Zmag manager  ·  new zmag                                                                                          server only · odofad
-╔═ 1 Raw drives (mark exactly four) ══════════════════════════════════════════╗┌─ 2 Confirm ─────────────────────────────────────────────────────────┐
+╔═ 1 Raw drives (mark 2 to 12) ═══════════════════════════════════════════════╗┌─ 2 Confirm ─────────────────────────────────────────────────────────┐
 ║                                                                             ║│                                                                     │
 ║ drive      model            size     state                                  ║│ name          zmag-04  (auto-generated, next free)                  │
-║ [x] sdi     ST4000VN006      4.0 TB   raw, unused                           ║│ layout        raidz1 · 4 drives · about 11.6 TB usable              │
-║ [x] sdj     ST4000VN006      4.0 TB   raw, unused                           ║│                                                                     │
+║ [x] sdi     ST4000VN006      4.0 TB   raw, unused                           ║│ layout        [raidz2]  raidz1    l chooses                         │
+║ [x] sdj     ST4000VN006      4.0 TB   raw, unused                           ║│   4 drives · 2 may fail · about 7.8 TB usable                       │
 ║ [x] sdk     ST4000VN006      4.0 TB   raw, unused                           ║│ fixed properties                                                    │
 ║ [x] sdl     ST4000VN006      4.0 TB   raw, unused                           ║│   recordsize=1M                                                     │
 ║ [ ] sdm     WD40EFAX         4.0 TB   raw, unused                           ║│   compression=lz4                                                   │
 ║ [ ] sdn     USB flash        64 GB    raw, unused                           ║│   atime=off                                                         │
 ║                                                                             ║│   magvault:type=zmag                                                │
-║ 4 of 4 marked                                                               ║│                                                                     │
+║ 4 marked (2 to 12)                                                          ║│                                                                     │
 ║                                                                             ║│ [!] Drives sdi sdj sdk sdl will be erased.                          │
 ║ Space mark / unmark                                                         ║│ This cannot be undone.                                              │
 ║ Only drives with no pool and no partitions are listed.                      ║│                                                                     │
@@ -320,17 +320,17 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 
 ```text
  MAGVAULT  ·  Zmag manager  ·  new zmag                                                            server only · odofad
-╔═ 1 Raw drives (mark exactly four) ═════════════════════════╗┌─ 2 Confirm ────────────────────────────────────────────┐
+╔═ 1 Raw drives (mark 2 to 12) ══════════════════════════════╗┌─ 2 Confirm ────────────────────────────────────────────┐
 ║                                                            ║│                                                        │
 ║ drive      model            size     state                 ║│ name          zmag-04  (auto-generated, next free)     │
-║ [x] sdi     ST4000VN006      4.0 TB   raw, unused          ║│ layout        raidz1 · 4 drives · about 11.6 TB usable │
-║ [x] sdj     ST4000VN006      4.0 TB   raw, unused          ║│                                                        │
+║ [x] sdi     ST4000VN006      4.0 TB   raw, unused          ║│ layout        [raidz2]  raidz1    l chooses            │
+║ [x] sdj     ST4000VN006      4.0 TB   raw, unused          ║│   4 drives · 2 may fail · about 7.8 TB usable          │
 ║ [x] sdk     ST4000VN006      4.0 TB   raw, unused          ║│ fixed properties                                       │
 ║ [x] sdl     ST4000VN006      4.0 TB   raw, unused          ║│   recordsize=1M                                        │
 ║ [ ] sdm     WD40EFAX         4.0 TB   raw, unused          ║│   compression=lz4                                      │
 ║ [ ] sdn     USB flash        64 GB    raw, unused          ║│   atime=off                                            │
 ║                                                            ║│   magvault:type=zmag                                   │
-║ 4 of 4 marked                                              ║│                                                        │
+║ 4 marked (2 to 12)                                         ║│                                                        │
 ║                                                            ║│ [!] Drives sdi sdj sdk sdl will be erased.             │
 ║ Space mark / unmark                                        ║│ This cannot be undone.                                 │
 ║ Only drives with no pool and no partitions are listed.     ║│                                                        │
@@ -371,7 +371,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 
 ## Create flow (`n`)
 
-Per `PLAN.md`: list the available raw drives, mark exactly four, confirm the auto-generated name (`zmag-NN`) and the fixed properties (`recordsize=1M`, `compression=lz4`, `atime=off`, `magvault:type=zmag`), enter the sudo password, create and mount the pool. The new zmag then appears in the zmag contents pane. Only drives with no pool and no partitions are listed, and pools that are not zmags are never touched.
+Per `PLAN.md` (D33): list the available raw drives, mark 2 to 12, choose one of the layouts allowed for that count (`l`; the default first: a mirror of 2, raidz1 of 3, raidz2 from 4), confirm the auto-generated name (`zmag-NN`) and the fixed properties (`recordsize=1M`, `compression=lz4`, `atime=off`, `magvault:type=zmag`), enter the sudo password, create and mount the pool. The new zmag then appears in the zmag contents pane. Only drives with no pool and no partitions are listed, and pools that are not zmags are never touched.
 
 ## Secondary screens
 

@@ -39,7 +39,7 @@ flowchart LR
     BINS[("bins/ (exportcard.txt)")]
     ENC["encoder worker"]
     ZW["zmag worker"]
-    ZM[("zmags (ZFS raidz1)")]
+    ZM[("zmags (ZFS, 2–12 drives, parity)")]
     STUI["server TUI / CLI"]
     HELP["magvault-helper (root, sudo)"]
     EVF[("events/ (D29)")]
@@ -119,7 +119,7 @@ flowchart LR
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
 | `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies: on VAAPI each clip is decoded, scaled and encoded on the card, decoded on the CPU only for a format the card cannot decode, and run on the CPU profile only when both fail. |
 | `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, cold-pull requests, the Export bins scan, and what the gate answers a client's Library. |
-| `zmag/` | Zmags (ZFS raidz1 cold storage): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls. |
+| `zmag/` | Zmags (ZFS cold storage, 2 to 12 drives in one parity group, D33): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls. |
 | `keys/` | Client SSH keys (`client-keys.txt`, public keys only), what sshd reads through `authorized-keys`, the generate-and-hand-over flow. |
 | `init.rs` | `magvault init`: config directory, data roots, starter profiles, database. |
 

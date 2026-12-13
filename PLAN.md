@@ -975,10 +975,10 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 
 ## Zmag manager
 
-A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage. When D33 is built: 2 to 12 drives in one parity group (mirror, raidz1, raidz2 or raidz3), chosen by drive count.
+A **zmag** is a set of 2 to 12 drives in one ZFS parity group (mirror, raidz1, raidz2 or raidz3, allowed by drive count, D33) used for server-side cold storage. Zmags made before D33 are 4 drives in raidz1, and stay valid.
 
 **Creation**
-- Operator selects four raw drives.
+- Operator selects 2 to 12 raw drives and one of the layouts allowed for that count (D33).
 - Command creates the pool with:
   - `recordsize=1M`
   - `compression=lz4`
@@ -992,7 +992,7 @@ A **zmag** is a set of 4 drives in ZFS RAIDZ1 used for server-side cold storage.
 
 **Create flow** (opened with `n` from the Zmag manager)
 1. List available raw drives.
-2. Operator marks exactly four. (When D33 is built: 2 to 12, then picks one of the layouts allowed for that count; the safest is the default.)
+2. Operator marks 2 to 12 and picks one of the layouts allowed for that count (`l`); marking a drive goes back to that count's default (D33).
 3. Confirm auto-generated name (`zmag-NN`) and the fixed properties above.
 4. Sudo password required.
 5. Create the pool and mount it.
@@ -1927,9 +1927,9 @@ Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as l
 | 7–12 | raidz2, raidz3 | 2 or 3 | N−2 or N−3 drives |
 
 - Above 6 drives raidz1 is not offered: rebuilding a wide raidz1 of large drives takes long enough for a second failure to be a real risk (`docs/design-philosophy.md` §6, opinionated on purpose).
-- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default is the safest one (raidz2 from 4 drives; mirror for 2; raidz1 for 3). Usable size is worked out from the smallest drive, as today.
+- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default: a mirror of 2, raidz1 of 3, raidz2 from 4 (`l` chooses another; marking a drive goes back to the default). Usable size is worked out from the smallest drive, as today.
 - **The helper** takes the layout and the drives and checks the count against this table itself (`src/shared/zmag_rules.rs`, compiled into both binaries), as it checks every other argument.
 - **Unchanged:** the fixed and safe properties, the safe import ("Local operation"), the multipath and SMART-failing checks, drive replace, and the evict rule: a mag goes cold only with complete copies on two different zmags. A zmag's own parity is against a dead drive; the two-zmag rule is against a lost zmag.
 - Existing 4-drive raidz1 zmags stay valid as they are.
 - **When:** built before Phase 4 closes, so its last hardware check covers it: serval's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
-- **Text to edit when built:** "Zmag manager" (creation, create flow), `docs/glossary.md` (Zmag), `docs/architecture.md` (zmags), the zmag mockup and the create screen's help.
+- Built 13 December 2026: the shared rules (`ZLayout`, `layouts_for`), the helper's `zmag-create <name> <role> <layout> <disk>…`, the create screen, and the texts above, the glossary, the architecture, the README and the mockup.

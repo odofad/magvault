@@ -34,7 +34,7 @@ No Magvault accounts. Access is the Unix user:
 - **Library** — Browse project → mag → clips. Build an export list (the export card). Works on server and client (client uses a local 320p proxy cache).
 - **Export bins** — Named folders of original clips only. Read-only browser; edit jumps to Library.
 - **Encoder** — Mostly automatic 320p queue. Manual jobs go to a fixed `custom_encode/` path.
-- **Zmag manager** — 4-drive RAIDZ1 cold storage. Role (primary/backup) chosen at creation. Whole-mag rsync copies. Eject, snapshots, local pool health.
+- **Zmag manager** — ZFS cold storage of 2 to 12 drives in one parity group (mirror, raidz1, raidz2 or raidz3). Role (primary/backup) chosen at creation. Whole-mag rsync copies. Eject, snapshots, local pool health.
 - **Profile Editor** — Admin-only. Camera (`.cam`) and encoder profiles.
 - **Key module** — Admin-only. Generate or accept client SSH keys. Private key can be written to a file or USB and is not kept on the server.
 - **Logs** — File-based, daily files, 30-day retention by default.
