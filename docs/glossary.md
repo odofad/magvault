@@ -79,6 +79,9 @@ The on-disk folder for an export (`bins/<name>/`).
 **320p proxy**  
 The default low-resolution library proxy. Aspect ratio, frame rate and audio channels are always taken from the source. Queued after a mag is assigned to a real project.
 
+**GPU decoding**  
+On a VAAPI server each clip is decoded, scaled and encoded on the graphics card. A format the card cannot decode is decoded on the CPU and still encoded on the card; only a clip the card cannot take at all runs on the CPU profile (PLAN.md "Encoder backend").
+
 **Encoder profile** (`.enc`)  
 Plain-text file that defines an encoding preset. Lives in the configured `encoders/` folder.
 
@@ -87,6 +90,14 @@ Plain-text file that defines a camera's detection rules and allowed formats/gamm
 
 **custom_encode/**  
 Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow.
+
+## Outside tools
+
+**Event file**  
+A small `magvault-event/1` file serve writes into the `events:` folder when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back (PLAN.md D29).
+
+**Import file**  
+A strict `magvault-import/1` file an outside tool writes into the `imports:` folder to offer values for a mag's Logging (animals, behaviour, tags). A person applies it; it is then deleted. Decided, comes with Phase 8 (PLAN.md D31).
 
 ## Access and security
 

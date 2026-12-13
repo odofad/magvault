@@ -15,6 +15,10 @@ Two kinds of machine run the same `magvault` binary, told apart by their config 
 - **Client** (a DIT cart, a field laptop): ingests cards, keeps a staging cache and field
   USB backup sets, and talks to the server only over SSH through a forced command (`gate`).
 
+Outside tools (SpeciesNet on a CUDA machine, a script that sends a message when a drive fails)
+never run inside Magvault. They read the **event files** serve writes (PLAN.md D29) and, from
+Phase 8, offer **import files** that a person applies in Logging (D31).
+
 ```mermaid
 flowchart LR
   subgraph Client
@@ -38,7 +42,10 @@ flowchart LR
     ZM[("zmags (ZFS raidz1)")]
     STUI["server TUI / CLI"]
     HELP["magvault-helper (root, sudo)"]
+    EVF[("events/ (D29)")]
   end
+
+  EXT["outside scripts<br/>(group magvault-scripts)"]
 
   CI -- "rsync over ssh (rrsync -wo)" --> GATE --> SPOOL
   CUI -- "requests, gate verbs" --> GATE
@@ -55,6 +62,7 @@ flowchart LR
   STUI -. "read-only" .-> DB
   STUI -- "pool and drive actions" --> HELP --> ZM
   CUI -- "USB format / clean" --> HELP
+  SERVE -- "event files" --> EVF -. "read" .-> EXT
 ```
 
 ## Repository layout
@@ -107,11 +115,11 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `gate.rs` | Forced command of every client SSH key: upload spool (`rrsync -wo`), proxy download (`rrsync -ro`), results, and the small verbs (projects, job card, library). Never writes the database. |
-| `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, runs log retention, hosts the encoder and zmag workers. |
+| `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, writes the event files, runs log retention, hosts the encoder and zmag workers. |
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
-| `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies. |
+| `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies: on VAAPI each clip is decoded, scaled and encoded on the card, decoded on the CPU only for a format the card cannot decode, and run on the CPU profile only when both fail. |
 | `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, cold-pull requests, the Export bins scan, and what the gate answers a client's Library. |
-| `zmag/` | Zmags (ZFS raidz1 cold storage): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`; the serve worker (whole-mag rsync, hash check, auto-backup); requests; the helper calls. |
+| `zmag/` | Zmags (ZFS raidz1 cold storage): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls. |
 | `keys/` | Client SSH keys (`client-keys.txt`, public keys only), what sshd reads through `authorized-keys`, the generate-and-hand-over flow. |
 | `init.rs` | `magvault init`: config directory, data roots, starter profiles, database. |
 
@@ -127,16 +135,23 @@ flowchart LR
   action becomes a request file (`format: magvault-request/1`, numbered with `seq:`) in a spool:
   `.admin/` for the admin (the account serve runs as; 0700, the only source of admin-only actions), `.producer/` for other local accounts (3770: sticky, so no account moves another's file), `.clients/<label>/jobcard|library/` for client keys (written
   by the gate). `serve` applies each in order inside a transaction and answers
-  `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are refused unless
-  the requester is the account serve runs as. Every outcome is logged.
+  `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are taken only from
+  `.admin/`; a request that is a link or has more than one link is refused. Every outcome is
+  logged.
 - **Magcard and database.** `magcard.txt` travels with the mag; its manifest is fixed at ingest.
   The database is the authority for metadata: Logging and reconcile rewrite the magcard from
   the database (keeping one `.backup`), never the other way round.
 - **Field sets.** On a client, a master and a slave USB drive hold copies of mags until they reach
   the server; `magvault-backup.txt` on each drive lists them. Formatting and cleaning go through
   the root helper.
-- **Proxies.** The encoder worker writes 320p proxies under `proxies/db/<mag folder>/`. Clients
-  pull them read-only through the gate into their proxy cache for the Library.
+- **Proxies.** The encoder worker writes 320p proxies under `proxies/db/<mag folder>/`, the
+  camera's relative paths kept. Clients pull them read-only through the gate into their proxy
+  cache for the Library.
+- **Events (D29).** A step records its event in `event_outbox`, inside its own transaction where
+  it has one (a commit, a Logging sign-off, an export start, a drive-failing request) and just
+  after it otherwise (a finished encode or zmag copy, a reconcile finding, a lost path). Every
+  2 s serve writes the pending ones as `magvault-event/1` files into the `events:` folder (0640
+  in a 2750 folder) and deletes the rows; files go after 30 days. Nothing reads the folder back.
 - **Exports and cold pulls.** The Library writes export requests; serve keeps the export in the
   database and rewrites `bins/<name>/exportcard.txt`. Clips of mags not online become cold-pull
   requests for the Zmag manager.
@@ -165,16 +180,17 @@ flowchart LR
 | Kind | Where |
 |---|---|
 | Which config | `--config <dir>`, else `MAGVAULT_CONFIG`, else `~/.config/magvault/config-dir`, else `/etc/magvault/config-dir`. |
-| Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …); on a client also staging, the proxy cache and the server host / user. |
+| Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …) and the optional `events:` folder (D29; `imports:` comes with D31); on a client also staging, the proxy cache and the server host / user. |
 | Settings | `<config>/magvault.conf` (debug, encoder, log retention, producer keys, zmag auto-backup, …); camera and encoder profiles in `<config>/cameras/`, `<config>/encoders/`. |
-| State (server) | The SQLite database in the db root (written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`; zmags under `/mnt/zmags/<name>/`. |
+| State (server) | The SQLite database in the db root (schema 5; written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`, `events/`; zmags under `/mnt/zmags/<name>/`. |
+| Accounts and groups (server) | `magvault` (the admin; serve; group `render` for VAAPI), `magvault-producer` (Project manager, reads the database), `magvaultclient` (every client key, through the gate), the spool group `magvault-spool` (may write mag files), and `magvault-scripts` for outside scripts (reads `events/`, never in `magvault-spool`). |
 | State (client) | Staging, the caches of server data (`*.cache`), the proxy cache, `issues.pending`, field sets on their drives. |
 | Secrets | A client's SSH private key lives only on that client; the server keeps public keys only (`<config>/client-keys.txt`). A key generated on the server is shown once and written to a file or USB drive, never stored. sudo passwords are typed each time and never stored or logged. There are no other secrets. |
 
 ## Rules that tell you where to look
 
 - A table is read and written only by its store module (`mag/store`, `projects/store`,
-  `library/store`, `encoder/queue`, `zmag/store`).
+  `library/store`, `encoder/queue`, `zmag/store`, `events` for `event_outbox`).
 - External tools only through `cmd.rs`; libc only through `sys.rs`; root only through the helper.
 - A TUI screen has its state and keys in `mod.rs`, drawing in `view.rs`, data loading in `data.rs`;
   the loop's work is an `Action` handled in `run.rs`.
