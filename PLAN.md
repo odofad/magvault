@@ -453,6 +453,8 @@ Files on disk remain the source of truth. The module reloads the relevant folder
 
 ## User model (no Magvault accounts)
 
+**From Phase 10 this section is replaced by D32** (one system user per key, flags as Unix groups, no shared `magvaultclient` account on the server). Until then it describes what is built.
+
 Magvault has no internal user database. Access is the system user plus SSH keys.
 
 - **Server user** (`magvault`): admin. Can open the Profile Editor and any other admin-only module. Runs the server process.
@@ -904,6 +906,8 @@ The export list the operator sees is the export card. The program uses the card 
 
 ## Export bins (locked)
 
+From Phase 10 (D32) each export lives in its owner's folder, `bins/<owner label>/<export>/`, and others see it read-only.
+
 Path configured in path.conf. Default suggestion outside the magvault tree (e.g. separate ZFS dataset).
 
 Each export is a folder whose name is assigned by the operator at creation time.
@@ -1175,7 +1179,7 @@ Magvault handles original camera media and production metadata. The main risks a
 | A docked zmag is hostile (zmags travel: offsite, other stations; security review 2026-12-12, S1, S3, S4, S8) | Imported without mounting and off the boot list, its type and every mount point checked, mounted with setuid, devices and exec off. serve never follows a link on a zmag (temp files, `mags/`, mag folders), and a pull refuses more than 256 MiB beside the hashed media. Media is always checked against the stored hashes. |
 | A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own spool (`.incoming/.admin`, 0700). The producer spool is sticky (3770). A request that is a link is refused. |
 | An outside script is broken or hostile (D29, D31) | It never runs inside Magvault and never writes the database or mags. It reads event files (0640 in a 2750 folder) and writes only the imports folder (sticky 3770). Magvault never reads the events folder back. An import file is strict (one error refuses it all), size-capped, read like a request (plain file, one link), checked by serve on arrival and again when applied, carries only fields the database has (animals from `species.txt` only), and is applied by a person, adding values and never replacing them. Read access to mags for scripts is open (D29). |
-| Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version. |
+| Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
 
 ### Phase gate
 Each phase must pass:
@@ -1424,7 +1428,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D31 were added on 13 December 2026. Of all these decisions only D29 (event files) is built so far. The phases are D26.
+- D29–D32 were added on 13 December 2026. Of all these decisions only D29 (event files) is built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1753,6 +1757,7 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Zmag copies | the manifest on each zmag | rebuilt when each zmag is seen again |
 | Config, profiles, `logging.conf`, `species.txt` | config dataset | not affected |
 | Clients, gateway config, system-file copy | config dataset | not affected |
+| System users of Magvault's keys (D32, from Phase 10) | `users.txt` on the config dataset, and the system-file copy (D18) | not affected; adopt recreates the accounts with the same user IDs |
 | Drives SMART calls failing | `failing-drives.txt` on the config dataset, and the database | not affected |
 | Learned People and Location values, use counts | database | counted again from the clips |
 | Job queues (encoder, copies, workbees) | database | queued again from what is missing |
@@ -1778,7 +1783,7 @@ Phase 4 closes first (its display fixes and its security review). Then, each a w
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
 | 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). |
-| 10 | Clients and Connections (D22), after a security review of its design. The Key module's USB export is removed. |
+| 10 | Clients and Connections (D22) and one system user per key (D32), after a security review of their design. The Key module's USB export is removed. |
 | 11 | Workbees and transcripts (D13, D14). |
 
 Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) come after Phase 8, as their own phase or part of 8 (open).
@@ -1793,7 +1798,7 @@ Edited when the phase is built:
 - Phase 7: the encoder profile note (the CPU example's `notes:` line under "Encoder profiles" and `share/encoders/default-320p.enc`: "Queued only after assignment to a real project"), "SQLite schema" (`projects`, `mags`), "Mag rules" (project link), "Mag card format", "Conflict handling", "Soft lock", "Assignment pull-back", "Temp project names", "Offline temp project", "Project manager — Phase 2", `.cam` schema (`short_name:`), `docs/formats.md`, `docs/glossary.md` (Project, Unassigned, display name), the mockups.
 - Phase 8: "Library module", "Logging module", "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
 - Phase 9: "Directory layout (locked)" (`transcripts` root, config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
-- Phase 10: "User model", "Key module" (no USB export), "Threat model" (deploy, gateway).
+- Phase 10: "User model", "Key module" (no USB export), "Threat model" (deploy, gateway; S12 fixed by D32), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
 - With D31: "Logging module", "Logging screen behaviour", `docs/formats.md` (`magvault-import/1`), Settings (the `imports:` root).
 - With D30: "Directory layout (locked)" (photo previews), "SQLite schema" (`clips.kind`), "Mag rules" (photos are media), "Proxies", "Library module", "Logging fields (locked)", "Media playback" (showing a picture), the `.cam` files (photo layouts), `docs/formats.md`.
 
@@ -1871,3 +1876,35 @@ The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror 
 - Then the file is deleted. Files not applied are deleted after 30 days, refused ones too.
 
 **When:** with or after Phase 8, which brings the Animals and Behaviour fields (D9). Client Logging does not apply imports (server only).
+
+### D32. One system user per key (decided 2026-12-13; built in Phase 10)
+
+Replaces the shared `magvaultclient` account on the server and the separate `magvault-producer` account. Every person who connects is an ordinary system user that Magvault creates, so each has their own home, their own exports and remembered preferences, and a compromised session reaches one account, not every client's. Magvault still has no user database: the system user is the account (`docs/design-philosophy.md` §5).
+
+**Accounts**
+- Adding a key (Key module, or Clients and Connections, D22) creates the user `maguser_NN`: numbered in order, a number **never used again**, because a revoked user's home and file ownership stay. The label (`rafiki`, `john`) is the person's name in Magvault: it is in the account's description, the client file and every log line.
+- The user ID comes from a fixed range kept for Magvault. Every account is listed in `<config>/users.txt` (`magvault-users/1`: name, user ID, label, groups, active or locked, key fingerprint), which is part of the system-file copy (D18). Moving the pool (D19): adopt recreates each account with the **same user ID** before the pool is used, so file ownership in mags, homes and bins stays right.
+- Accounts are created, locked and given their groups only through the root helper (new verbs, sudo password, every argument checked by the helper: the name pattern, the ID range, a fixed shell and home).
+- **Homes:** a `homes` dataset with one child dataset per person (`homes/maguser_NN`), mode 2750: the person writes, serve (group `magvault`) reads. Preferences and draft export lists live there.
+- **Revoke:** the account is locked, its key removed and its sessions ended; the home is kept.
+
+**Flags are Unix groups** (set in the Key module)
+- **Producer:** group `magvault-producers`. The Project manager, creating real projects and editing requirements; the database is readable by this group.
+- **Administrator:** group `magvault-admins`. Settings, the Key module, the Profile Editor, the Zmag manager, clearing a soft lock and every other admin-only module. An administrator has the producer rights too.
+- Neither flag: a client key (ingest, sync, Library, Logging through the gate).
+- The admin-only request spool (S2) becomes `.admin/`, writable by `magvault-admins` and sticky (so no admin moves another's request); admin-only actions are still taken only from there. serve keeps running as `magvault`, the first administrator.
+
+**Logging in**
+- sshd maps the key to the user: the key is served only for that user. SSH login is **key only** (no password login).
+- The forced command follows the groups: a client key runs `magvault gate`. A producer or administrator key runs `magvault` and nothing else: with no command the TUI opens (`ssh -t`), with one it runs that Magvault CLI command (`ssh server magvault encoder status`). Magvault parses the command itself; no shell is started.
+- **sudo:** an administrator account also has a password, used **only** by sudo for the root helper (`%magvault-admins ALL=(root) /usr/lib/magvault/magvault-helper`, password every time). It never logs in over SSH.
+
+**Exports**
+- Exports stay in `bins/`, in the owner's folder: `bins/<owner label>/<export>/`. Others see an export read-only (they browse it and pull it; they do not add to it or start it). This fixes S12.
+- Exports made before Phase 10 move to the folder of the label that made them (`created_by`), or the admin's when that is not a key.
+
+**Not changing:** the gate still limits a client key to its verbs; clients never write directly into `mags/`; keys are still served by `AuthorizedKeysCommand` from the Magvault-managed file; field sets, hashing and the request model.
+
+**Before building:** a security review of this design (D26). The sshd changes are made only on the owner's go. On a client machine, D22's deploy still creates a local account for Magvault; it gets its own name so the two are never confused.
+
+**Open:** the user ID range; how a person's preferences are chosen and shown (which settings follow the person).
