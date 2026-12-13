@@ -4,7 +4,18 @@
 use super::*;
 
 impl App {
+    /// A key. The status line belongs to the screen it was said on: it goes when the key
+    /// leaves that screen (serval retest 5a74744, finding 7).
     pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let before = self.screen;
+        let action = self.screen_key(k);
+        if self.screen != before {
+            self.status = None;
+        }
+        action
+    }
+
+    fn screen_key(&mut self, k: KeyEvent) -> Option<Action> {
         if let Some(p) = self.popup.take() {
             return self.popup_key(p, k);
         }

@@ -136,12 +136,26 @@ impl App {
     }
 
     /// `c`: mark the mag "logging complete" (or open it again). The clip is saved first.
+    /// `c`: mark the mag's logging complete; on a complete mag, open it again after a
+    /// question (a second press no longer undoes the sign-off by itself; serval retest
+    /// 5a74744, finding 4).
     fn log_complete(&mut self) -> Option<Action> {
-        let complete = self.log.mag()?.mag.complete;
+        let m = &self.log.mag()?.mag;
+        let (complete, folder) = (m.complete, m.folder.clone());
         let mut reqs = self.log.leave_clip();
-        let action = if complete { RequestAction::LogReopen } else { RequestAction::LogComplete };
-        reqs.extend(self.log.mag_request(action));
-        Some(Action::Submit(reqs))
+        if !complete {
+            reqs.extend(self.log.mag_request(RequestAction::LogComplete));
+            return Some(Action::Submit(reqs));
+        }
+        reqs.extend(self.log.mag_request(RequestAction::LogReopen));
+        self.popup = Some(Popup::Confirm {
+            text: vec![
+                format!("Open the logging of {folder} again?"),
+                "It is no longer marked complete until it is signed off again (c).".into(),
+            ],
+            reqs,
+        });
+        None
     }
 
     /// `v`: revert the mag's logging to the last backup of its card, after a question. The
@@ -392,11 +406,18 @@ mod tests {
             reqs.iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::LogCard, RequestAction::LogRevert]
         );
-        // A complete mag offers to open it again.
+        // A complete mag offers to open it again, after a question.
         a.popup = None;
         a.log.data.mags[0].mag.complete = true;
         assert!(screen(&a, 120, 36).contains("open logging again"));
-        let acts = press(&mut a, &[ch('c')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r.last().unwrap().action == RequestAction::LogReopen));
+        assert!(press(&mut a, &[ch('c')]).is_empty());
+        let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
+        assert!(text[0].contains("Open the logging of 20261201_a3f9c2"), "{text:?}");
+        assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
+        // Leaving the screen takes its status line with it.
+        a.popup = None;
+        a.status = Some((true, "marked open again".into()));
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert_eq!((a.screen, a.status.clone()), (crate::tui::server::Screen::Dashboard, None));
     }
 }
