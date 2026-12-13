@@ -1,0 +1,22 @@
+20261127_ace0c607-94df-4398-af41-b57cb3505087|PRIVATE/M4ROOT/CLIP/C0001.MP4|ready
+  SRC: h264,High,1920,1080,yuvj420p,50/1,192 | audio ch: [2 ]
+  PX : h264,High,568,320,yuvj420p,50/1,192 | audio ch: [2 ]
+20261127_f695903c-12dc-4b78-bdad-6d8043aa8891|XDROOT/Clip/PDTV-FX6_3985.MXF|ready
+  SRC: h264,High 4:2:2 Intra,3840,2160,yuv422p10le,50/1,268 | audio ch: [1 1 1 1 1 1 1 1 ]
+  PX : h264,High,568,320,yuvj420p,50/1,268 | audio ch: [1 1 1 1 1 1 1 1 ]
+20261127_f695903c-12dc-4b78-bdad-6d8043aa8891|XDROOT/Clip/PDTV-FX6_3986.MXF|ready
+  SRC: h264,High,3840,2160,yuvj420p,50/1,280 | audio ch: [1 1 1 1 ]
+  PX : h264,High,568,320,yuvj420p,50/1,280 | audio ch: [1 1 1 1 ]
+20150101_3687d233-62b8-49d2-8180-e01d11ba6647|PRIVATE/AVCHD/BDMV/STREAM/00000.MTS|ready
+  SRC: h264,High,1920,1080,yuv420p,50/1,260
+h264,High,1920,1080,yuv420p,50/1,260 | audio ch: [2  2 ]
+  PX : h264,High,568,320,yuv420p,25/1,130 | audio ch: [2 ]
+20150101_3687d233-62b8-49d2-8180-e01d11ba6647|PRIVATE/XDROOT/Clip/Clip0001.MXF|ready
+  SRC: h264,High,3840,2160,yuv420p,25/1,144 | audio ch: [1 1 1 1 ]
+  PX : h264,High,568,320,yuv420p,25/1,144 | audio ch: [1 1 1 1 ]
+20150101_3687d233-62b8-49d2-8180-e01d11ba6647|PRIVATE/XDROOT/Clip/Clip0002.MXF|ready
+  SRC: h264,High 4:2:2,1920,1080,yuv422p10le,50/1,240 | audio ch: [1 1 1 1 ]
+  PX : h264,High,568,320,yuv420p,50/1,240 | audio ch: [1 1 1 1 ]
+20150101_3687d233-62b8-49d2-8180-e01d11ba6647|PRIVATE/XDROOT/Clip/Clip0003.MXF|ready
+  SRC: h264,High 4:2:2,1920,1080,yuv422p10le,50/1,336 | audio ch: [1 1 1 1 ]
+  PX : h264,High,568,320,yuv420p,50/1,336 | audio ch: [1 1 1 1 ]

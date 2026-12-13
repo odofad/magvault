@@ -1,0 +1,40 @@
+ingest start 16:35:09
+ingest end 16:36:05 rc=0 elapsed=55.832095507
+probing /home/serihopper/mvtest-serval-20261213/cards/FS5-retest …
+
+  source      /home/serihopper/mvtest-serval-20261213/cards/FS5-retest
+  files       24 (4 clips, 3 sidecars, 17 other) · 232.0 MB
+  camera      Sony PXW-FS5 [sony-pxw-fs5]  (guessed)
+  model hint  PXW-FS5 (clip sidecar XML)  — confirm, or pass --model <name>
+  format      XAVC HD  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2015-01-01  (guessed: earliest file modification time)
+  project     ServalTest [c3699b90-d699-46ea-80d3-a64f47f102be]
+  route       card → local staging /home/serihopper/mvclient-serval/staging → server
+  server      magvaultclient@192.168.103.251 (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        50 fps  mixed · HD  mixed · long-GOP
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 25 fps, 50 fps (project requires 25 fps)). Not a hard stop; logged to the project.
+
+copying with rsync → /home/serihopper/mvclient-serval/staging/.incoming/20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a/
+[rsync progress trimmed]     231,990,507B 100%    124MB/s    0:00:01 (xfr#24, to-chk=0/37)
+copying with rsync → magvaultclient@192.168.103.251:20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a/
+[rsync progress trimmed]     232,002,231B 100%   11.5MB/s    0:00:20 (xfr#27, to-chk=0/41)
+local staging copy kept: on the server; kept in staging until a second backup exists (field set)
+ingested 20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+  route   card → local staging /home/serihopper/mvclient-serval/staging → server
+  server  committed
+  staging kept
+== status
+server   ready (magvaultclient@192.168.103.251): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
+rc=0
+== cards
+ 1  /home/serihopper/mvtest-serval-20261213/cards/FS5  ·  Sony XDCAM (PRIVATE/XDROOT) + AVCHD (PRIVATE/AVCHD)  ·  Sony PXW-FS5 [sony-pxw-fs5] (model hint: PXW-FS5 (clip sidecar XML))  ·  24 files · 232.0 MB  ·  - directory
+    dump: files match an ingested mag [yellow] (mag 20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a, from another volume)
+ 2  /home/serihopper/mvtest-serval-20261213/cards/FS5-retest  ·  Sony XDCAM (PRIVATE/XDROOT) + AVCHD (PRIVATE/AVCHD)  ·  Sony PXW-FS5 [sony-pxw-fs5] (model hint: PXW-FS5 (clip sidecar XML))  ·  24 files · 232.0 MB  ·  - directory
+    dump: 2 copies · on server [green]

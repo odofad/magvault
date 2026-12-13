@@ -1,0 +1,2 @@
+/usr/bin/ffmpeg -hide_banner -nostdin -y -loglevel error -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -i /srv/magvault/mags/20261127_ace0c607-94df-4398-af41-b57cb3505087/PRIVATE/M4ROOT/CLIP/C0001.MP4 -map 0:v:0 -map 0:a? -map_metadata 0 -fps_mode passthrough -vf scale_vaapi=w=568:h=320:format=nv12 -c:v h264_vaapi -rc_mode CQP -qp 26 -c:a aac -b:a 128k -movflags +faststart -f mp4 -progress pipe:1 -nostats /srv/magvault/proxies/db/20261127_ace0c607-94df-4398-af41-b57cb3505087/PRIVATE/M4ROOT/CLIP/.C0001.MP4.mp4.partial
+--- 16:30:12

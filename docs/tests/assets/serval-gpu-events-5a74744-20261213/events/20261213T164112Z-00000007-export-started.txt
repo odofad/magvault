@@ -1,0 +1,10 @@
+format: magvault-event/1
+seq: 7
+event: export-started
+at: 2026-12-13T16:41:12Z
+export: ServalRetest
+export_id: 7d4a09db-4762-4c8b-8b00-2402a4c8d894
+export_path: /srv/magvault/bins/ServalRetest
+clips: 1
+cold_pulls: 0
+by: magvault

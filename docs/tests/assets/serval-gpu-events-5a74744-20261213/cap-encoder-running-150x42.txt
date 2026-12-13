@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                                                     serve alive
+╔ Queue · running · depth 0 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Active                                                                                                   ║│                                        │
+║   320p   20261127_f695903c-12dc-4b78-bdad-6d8043aa8891  ServalTest  default-320p-gpu                     ║│  320p job dcc437a0                     │
+║     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  0/2 clip(s)                                           ║│  Mag                                   │
+║                                                                                                          ║│20150101_3687d233-62b8-49d2-8180-e01d11b│
+║ Finished (latest)                                                                                        ║│a6647                                   │
+║   320p   20261127_ace0c607-94df-4398-af41-b57cb3505087  ServalTest  default-320p-gpu  · done 2026-12-13T1║│  Project  ServalTest                   │
+║ ▶ 320p   20150101_3687d233-62b8-49d2-8180-e01d11ba6647  ServalTest  default-320p-gpu  · done 2026-12-13T0║│  Profile  default-320p-gpu             │
+║                                                                                                          ║│  Clips    4 of 4                       │
+║                                                                                                          ║│  Status   done                         │
+║                                                                                                          ║│  Priority +0                           │
+║                                                                                                          ║│  Output                                │
+║                                                                                                          ║│proxies/db/20150101_3687d233-62b8-49d2-8│
+║                                                                                                          ║│180-e01d11ba6647/                       │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│  Encoder                               │
+║                                                                                                          ║│  GPU · default-320p-gpu ·              │
+║                                                                                                          ║│/dev/dri/renderD128                     │
+║                                                                                                          ║│  320p CPU  default-320p                │
+║                                                                                                          ║│  320p GPU  default-320p-gpu            │
+║                                                                                                          ║│  Rules: aspect kept, exact fps,        │
+║                                                                                                          ║│  no audio downmix.                     │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+

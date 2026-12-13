@@ -1,0 +1,8 @@
+format: magvault-event/1
+seq: 6
+event: mag-logged
+at: 2026-12-13T16:40:05Z
+mag: 20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+mag_id: 3e6c5b1f-7e90-4c44-8084-08675c3c827a
+mag_path: /srv/magvault/mags/20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+by: magvault

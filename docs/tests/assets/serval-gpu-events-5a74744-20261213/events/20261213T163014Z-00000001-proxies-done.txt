@@ -1,0 +1,15 @@
+format: magvault-event/1
+seq: 1
+event: proxies-done
+at: 2026-12-13T16:30:14Z
+mag: 20261127_ace0c607-94df-4398-af41-b57cb3505087
+mag_id: ace0c607-94df-4398-af41-b57cb3505087
+mag_path: /srv/magvault/mags/20261127_ace0c607-94df-4398-af41-b57cb3505087
+job: 000f3106-cda1-4922-ad83-5b5e7b202397
+job_kind: 320p
+profile: default-320p-gpu
+proxies_path: /srv/magvault/proxies/db/20261127_ace0c607-94df-4398-af41-b57cb3505087
+clips: 1
+seconds: 3
+decoded_on_cpu: 0
+on_cpu_profile: 0
