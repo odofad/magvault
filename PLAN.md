@@ -1355,10 +1355,15 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 **Encoder backend**
 - `magvault.conf`: `encoder: gpu|cpu` (default gpu), `default_profile_320p: default-320p`, `default_profile_320p_gpu: default-320p-gpu`, `vaapi_device: /dev/dri/renderD128`.
 - `gpu`: AMD VAAPI (`h264_vaapi`) with the GPU profile. If the render device is not usable at start, use the CPU profile and log WARN once.
-- If a job fails on the GPU, rerun it once on the CPU profile and log WARN. If the CPU run also fails, the job is failed with the CPU error.
+- Offload all the card takes; the CPU is the last resort (decided 2026-12-13 after the serval run: 4K50 at about 5 fps with CPU decoding). Per clip, in this order:
+  1. Decode, scale and encode on the GPU (`-hwaccel vaapi -hwaccel_output_format vaapi`, `scale_vaapi=…:format=nv12`). Frames never leave the card.
+  2. If that fails, decode on the CPU and still scale and encode on the GPU (`format=nv12,hwupload,scale_vaapi`). Log WARN once per video format (codec and profile, such as `h264 High 4:2:2 Intra`) in the job; later clips of that format start here.
+  3. If that fails too, that clip alone runs on the CPU profile, with a WARN. The job keeps the GPU profile.
+- A render device that cannot be opened during a job sends the rest of that job to the CPU profile, with a WARN. If the CPU run also fails, the clip fails with the CPU error.
+- The job's end line names the clips that fell back ("fell back: 2 decoded on the CPU, 1 on the CPU profile default-320p").
 - `cpu`: libx264 with the CPU profile.
 - Server setup: `magvault` in group `render`. Check with `vainfo`.
-- Decode on CPU, encode on GPU. Convert to 8-bit 4:2:0 (`format=nv12,hwupload,scale_vaapi`) so every camera works the same way. Width is computed from the probed source and passed to `scale_vaapi`.
+- Every camera ends up 8-bit 4:2:0 (nv12). Width is computed from the probed source and passed to `scale_vaapi`.
 
 
 **Phase 2 schema (before coding)**
@@ -1369,7 +1374,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 ### Phase 2 decisions
 
-- Encode runs on the server. Clients do not encode. `magvault.conf`: `encoder: gpu|cpu`, `default_profile_320p` (CPU), `default_profile_320p_gpu` (GPU). CPU profile is `default-320p` (libx264, CRF, preset). GPU profile is `default-320p-gpu` (h264_vaapi on AMD, its own rate control). With `gpu`, use the GPU profile if it works. If there is no GPU, or a job fails because the GPU encoder failed, rerun that job once on the CPU profile and log WARN.
+- Encode runs on the server. Clients do not encode. `magvault.conf`: `encoder: gpu|cpu`, `default_profile_320p` (CPU), `default_profile_320p_gpu` (GPU). CPU profile is `default-320p` (libx264, CRF, preset). GPU profile is `default-320p-gpu` (h264_vaapi on AMD, its own rate control). With `gpu`, use the GPU profile if it works. If there is no GPU, use the CPU profile and log WARN. (Fallback within a job: "Encoder backend" above.)
 - A 320p job is created only when a mag is assigned to a real project. Temp mags are not encoded. (Replaced from Phase 7 by D5: every committed mag is encoded.)
 - Telemetry on day one: queue depth, disk free, serve heartbeat.
 - Temp projects: ingest `n` always creates a temp project. FPS is required. No auto-merge by name. Client refuses a name already in use locally. Producer merges or renames in the Project manager.

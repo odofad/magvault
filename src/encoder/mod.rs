@@ -8,10 +8,11 @@
 //!
 //! Backend (`magvault.conf`): `encoder: gpu|cpu` (default gpu), `default_profile_320p` (CPU),
 //! `default_profile_320p_gpu`, `vaapi_device`. With `gpu`, 320p jobs use the GPU profile
-//! (AMD VAAPI: decode on the CPU, `format=nv12,hwupload,scale_vaapi`). A render device that
-//! is not usable at start means the CPU profile, with one WARN. A job that fails on the GPU
-//! is rerun once on the CPU profile with a WARN; if that fails too, the job fails with the
-//! CPU error.
+//! (AMD VAAPI: decode, `scale_vaapi` and encode on the card). A render device that is not
+//! usable at start means the CPU profile, with one WARN. Per clip, a format the card cannot
+//! decode is decoded on the CPU and still encoded on the GPU; a clip the card cannot take at
+//! all runs on the CPU profile; a device that cannot be opened sends the rest of the job
+//! there (worker.rs).
 //!
 //! Every change to the queue (pause, retry, cancel, re-queue, priority, new ad-hoc job) is an
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
@@ -31,7 +32,7 @@ mod settings;
 mod worker;
 use queue::{JobStatus, JobType};
 
-pub use ffmpeg::{configure_ffmpeg, even_width, ffmpeg_args, ffmpeg_path, output_rel, FFMPEG_MISSING};
+pub use ffmpeg::{configure_ffmpeg, even_width, ffmpeg_args, ffmpeg_path, output_rel, Decode, FFMPEG_MISSING};
 pub use settings::{
     backend, backend_line, device_usable, live, record_live, settings, Backend, Live, Settings, DEFAULT_DEVICE,
 };

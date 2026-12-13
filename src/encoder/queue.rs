@@ -472,7 +472,8 @@ pub fn mark_running(db: &Db, job: &str, now: &str, clips_done: i64, progress: i6
     .map(drop)
 }
 
-/// The profile the job runs with now (a GPU failure reruns it on the CPU profile).
+/// The profile the job runs with now (a render device that cannot be opened sends the rest
+/// of the job to the CPU profile).
 ///
 /// # Errors
 /// A database error.

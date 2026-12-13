@@ -824,7 +824,8 @@ name: default-320p-gpu
 id: default-320p-gpu
 type: 320p          # 320p | hq | custom
 
-# Video: decoded on the CPU, converted to 8-bit 4:2:0 (nv12), scaled and encoded on the GPU
+# Video: decoded, converted to 8-bit 4:2:0 (nv12), scaled and encoded on the GPU; a format
+# the card cannot decode is decoded on the CPU, the rest still on the GPU
 codec: h264_vaapi
 height: 320         # width calculated from the probed source to preserve aspect
 rate_control: qp    # VAAPI constant quality: ffmpeg -rc_mode CQP -qp N (crf / preset are not used)
@@ -838,7 +839,7 @@ audio_bitrate: 128k
 # Container
 container: mp4
 
-notes: Library proxy on the GPU. Same proxy rules as default-320p. Used with `encoder: gpu`; a job that fails on the GPU is rerun once with default-320p.
+notes: Library proxy on the GPU. Same proxy rules as default-320p. Used with `encoder: gpu`; a clip the GPU cannot take runs on default-320p.
 
 === <W>/server/encoders/default-320p.enc  (1 file(s))
 format: magvault-encoder/1

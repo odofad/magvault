@@ -134,7 +134,7 @@ Watches the client spool (mags/.incoming/.clients), verifies each upload against
 SHA-256 in its magcard, then commits it like a server ingest. Publishes the open-project
 list for clients. Applies Project manager and Encoder requests. Runs the encoder queue in
 its own thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when
-the VAAPI device works, else CPU; a GPU failure is rerun on the CPU), ad-hoc jobs into
+the VAAPI device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
 custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
 
 SETTINGS (magvault.conf)

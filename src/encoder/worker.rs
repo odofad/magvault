@@ -1,8 +1,8 @@
 //! The worker thread inside `magvault serve`: one job at a time (priority, then age), each
-//! clip one ffmpeg run, a GPU failure rerun once on the CPU profile, every state change
-//! recorded (and a failed record logged).
+//! clip decoded, scaled and encoded on the GPU where the card can (CPU decoding next, the CPU
+//! profile last), every state change recorded (and a failed record logged).
 
-use super::ffmpeg::{encode_clip, with_vaapi_hint, ClipEnd};
+use super::ffmpeg::{device_failed, encode_clip, with_vaapi_hint, ClipEnd, Decode};
 use super::queue::{self, JobClipStatus, JobType};
 use super::{
     backend, backend_line, ffmpeg_args, ffmpeg_path, logged, output_rel, paused, short, Backend, FFMPEG_MISSING,
@@ -184,6 +184,9 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, ffmpeg: &Path, job: &
         total,
         profile,
         on_gpu: gpu_first,
+        cpu_decode: Default::default(),
+        cpu_decoded: 0,
+        cpu_profiled: 0,
         done: done_before,
         failed: Vec::new(),
     };
@@ -273,8 +276,34 @@ struct JobRun<'a> {
     /// The profile in use: the CPU one after a GPU failure.
     profile: EncoderProfile,
     on_gpu: bool,
+    /// Video formats (codec and profile) the card failed to decode in this job: their later
+    /// clips go straight to CPU decoding, still encoded on the GPU.
+    cpu_decode: std::collections::HashSet<String>,
+    /// Clips done on the card but decoded on the CPU, and clips done on the CPU profile.
+    cpu_decoded: i64,
+    cpu_profiled: i64,
     done: i64,
     failed: Vec<String>,
+}
+
+/// One clip's paths and probed facts, the same for every attempt.
+struct ClipRun {
+    rel: String,
+    src: PathBuf,
+    out: PathBuf,
+    wh: Option<(i64, i64)>,
+    dur: Option<i64>,
+    format: String,
+}
+
+/// A clip's video format as the card's decoder sees it: codec and profile
+/// (`h264 High 4:2:2 Intra`).
+fn video_format(info: &crate::probe::MediaInfo) -> String {
+    match (info.codec.as_deref(), info.profile.as_deref()) {
+        (Some(c), Some(p)) => format!("{c} {p}"),
+        (Some(c), None) => c.to_string(),
+        (None, _) => "unknown format".to_string(),
+    }
 }
 
 impl JobRun<'_> {
@@ -297,45 +326,104 @@ impl JobRun<'_> {
         self.record(c, result)
     }
 
-    /// The clip's encode; a failure on the GPU is rerun once on the CPU profile (PLAN.md),
-    /// which the rest of the job then keeps.
+    /// The clip's encode, offloading all the card takes (PLAN.md "Encoder backends"): a VAAPI
+    /// profile decodes on the GPU first, then on the CPU (still scaled and encoded on the GPU);
+    /// only when both fail does the clip run on the CPU profile.
     fn encode(&mut self, c: &queue::ClipTodo) -> ClipEnd {
         let src = self.cfg.paths.mags.join(&self.folder).join(&c.rel);
         if !src.is_file() {
             return ClipEnd::Failed(format!("source file missing: {}", c.rel));
         }
         let info = crate::probe::ffprobe(&src);
-        let wh = info.width.zip(info.height).or(c.wh);
-        let dur = info.duration_ms.or(c.duration_ms);
-        let out = self.out_dir.join(output_rel(&c.rel, &self.profile.container));
-        match self.attempt(&self.profile, &src, &out, wh, dur) {
-            ClipEnd::Failed(e) if self.on_gpu => {
-                let (kind, job, folder) = (self.kind, self.job, &self.folder);
-                self.log.warn(
-                    "encoder",
-                    &format!(
-                        "{kind} job {} for {folder}: GPU encode failed ({e}); rerunning the job on the CPU profile {}",
-                        short(job),
-                        self.be.cpu.id
-                    ),
-                );
-                self.on_gpu = false;
-                self.profile = self.be.cpu.clone();
-                logged(
-                    self.log,
-                    &format!("job {} on the CPU profile", short(job)),
-                    queue::set_profile(self.db, job, &self.profile.id),
-                );
-                self.attempt(&self.profile, &src, &out, wh, dur)
-            }
-            other => other,
+        let clip = ClipRun {
+            rel: c.rel.clone(),
+            out: self.out_dir.join(output_rel(&c.rel, &self.profile.container)),
+            wh: info.width.zip(info.height).or(c.wh),
+            dur: info.duration_ms.or(c.duration_ms),
+            format: video_format(&info),
+            src,
+        };
+        if !self.profile.vaapi() {
+            return self.attempt(&self.profile, Decode::Cpu, &clip);
         }
+        match self.on_card(&clip) {
+            Ok(end) => end,
+            // A VAAPI profile of its own (not a 320p job): there is no CPU profile to go to.
+            Err(e) if !self.on_gpu => ClipEnd::Failed(e),
+            Err(e) => self.on_cpu_profile(&clip, e),
+        }
+    }
+
+    /// The clip on the card: decoded there unless the card already failed on this format in
+    /// this job, else decoded on the CPU. `Err`: neither worked (the last error).
+    fn on_card(&mut self, clip: &ClipRun) -> std::result::Result<ClipEnd, String> {
+        let p = self.profile.clone();
+        if !self.cpu_decode.contains(&clip.format) {
+            match self.attempt(&p, Decode::Gpu, clip) {
+                ClipEnd::Failed(e) if device_failed(&e) => return Err(e),
+                ClipEnd::Failed(e) => {
+                    self.log.warn(
+                        "encoder",
+                        &format!(
+                            "{} job {} for {}: {} ({}) failed with GPU decoding ({e}); {} clips are decoded on the CPU from now on, still scaled and encoded on the GPU",
+                            self.kind,
+                            short(self.job),
+                            self.folder,
+                            clip.rel,
+                            clip.format,
+                            clip.format
+                        ),
+                    );
+                    self.cpu_decode.insert(clip.format.clone());
+                }
+                other => return Ok(other),
+            }
+        }
+        match self.attempt(&p, Decode::Cpu, clip) {
+            ClipEnd::Failed(e) => Err(e),
+            ClipEnd::Done => {
+                self.cpu_decoded += 1;
+                Ok(ClipEnd::Done)
+            }
+            other => Ok(other),
+        }
+    }
+
+    /// The last resort, the CPU profile: for this clip, or for the rest of the job when the
+    /// render device itself cannot be opened (no clip would run on the card).
+    fn on_cpu_profile(&mut self, clip: &ClipRun, e: String) -> ClipEnd {
+        let (kind, job, folder, cpu) = (self.kind, short(self.job), &self.folder, &self.be.cpu.id);
+        if !device_failed(&e) {
+            self.log.warn(
+                "encoder",
+                &format!(
+                    "{kind} job {job} for {folder}: {} failed on the GPU ({e}); it runs on the CPU profile {cpu}",
+                    clip.rel
+                ),
+            );
+            let end = self.attempt(&self.be.cpu, Decode::Cpu, clip);
+            self.cpu_profiled += i64::from(matches!(end, ClipEnd::Done));
+            return end;
+        }
+        self.log.warn(
+            "encoder",
+            &format!("{kind} job {job} for {folder}: GPU not usable ({e}); the rest of the job runs on the CPU profile {cpu}"),
+        );
+        self.on_gpu = false;
+        self.profile = self.be.cpu.clone();
+        logged(
+            self.log,
+            &format!("job {job} on the CPU profile"),
+            queue::set_profile(self.db, self.job, &self.profile.id),
+        );
+        self.attempt(&self.profile, Decode::Cpu, clip)
     }
 
     /// One ffmpeg run of the clip with profile `p`, into a partial file that is moved into
     /// place when it succeeds. Progress is recorded as it goes; a cancel request stops it.
-    fn attempt(&self, p: &EncoderProfile, src: &Path, out: &Path, wh: Option<(i64, i64)>, dur: Option<i64>) -> ClipEnd {
+    fn attempt(&self, p: &EncoderProfile, decode: Decode, clip: &ClipRun) -> ClipEnd {
         let (db, job, log) = (self.db, self.job, self.log);
+        let out = &clip.out;
         if let Some(parent) = out.parent() {
             if let Err(e) = std::fs::create_dir_all(parent) {
                 return ClipEnd::Failed(format!("cannot create {}: {e}", parent.display()));
@@ -343,7 +431,7 @@ impl JobRun<'_> {
         }
         let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let tmp = out.with_file_name(format!(".{name}.partial"));
-        let args = match ffmpeg_args(p, src, &tmp, wh, &self.be.device) {
+        let args = match ffmpeg_args(p, &clip.src, &tmp, clip.wh, &self.be.device, decode) {
             Ok(a) => a,
             Err(e) => return ClipEnd::Failed(e.into_msg()),
         };
@@ -364,7 +452,7 @@ impl JobRun<'_> {
             // false = cancel requested
             !queue::cancel_requested(db, job).unwrap_or(false)
         };
-        match encode_clip(self.ffmpeg, &args, &tmp, dur, progress, self.stop) {
+        match encode_clip(self.ffmpeg, &args, &tmp, clip.dur, progress, self.stop) {
             ClipEnd::Done => match std::fs::rename(&tmp, out) {
                 Ok(()) => ClipEnd::Done,
                 Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),
@@ -453,15 +541,32 @@ impl JobRun<'_> {
             log.info(
                 "encoder",
                 &format!(
-                    "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s",
+                    "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s{}",
                     short(job),
-                    self.profile.id
+                    self.profile.id,
+                    self.fallbacks()
                 ),
             );
         } else {
             let err = format!("{} of {total} clip(s) failed; first: {}", self.failed.len(), self.failed[0]);
             logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
             log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
+        }
+    }
+
+    /// The clips that did not run wholly on the card, for the job's end line ("" when none).
+    fn fallbacks(&self) -> String {
+        let mut parts = Vec::new();
+        if self.cpu_decoded > 0 {
+            parts.push(format!("{} decoded on the CPU", self.cpu_decoded));
+        }
+        if self.cpu_profiled > 0 {
+            parts.push(format!("{} on the CPU profile {}", self.cpu_profiled, self.be.cpu.id));
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("; fell back: {}", parts.join(", "))
         }
     }
 }

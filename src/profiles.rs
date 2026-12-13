@@ -54,7 +54,8 @@ pub enum RateControl {
 }
 
 impl EncoderProfile {
-    /// Encodes on the GPU (VAAPI): decode on the CPU, `hwupload`, `scale_vaapi`.
+    /// Encodes on the GPU (VAAPI): decoded there too where the card can, else on the CPU and
+    /// uploaded (`hwupload`); scaled with `scale_vaapi`.
     pub fn vaapi(&self) -> bool {
         self.codec.ends_with("_vaapi")
     }

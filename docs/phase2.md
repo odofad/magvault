@@ -824,7 +824,7 @@ decisions". HQ proxies, the full dashboard and telemetry (slice 5) and the Profi
 | Height 320, aspect kept | CPU: `scale=-2:320`. GPU: `scale_vaapi=w=<W>:h=320`, with W computed from the probed source and rounded to an even number (720×576 → 400×320, 320×180 → 568×320). |
 | Exact frame rate | `-fps_mode passthrough`: no frame is dropped or duplicated. The e2e checks the frame rate and the frame count. |
 | No audio downmix | `-map 0:v:0 -map 0:a?` with no `-ac`: every audio stream is kept with its own channels (the e2e encodes a mono + 4-channel clip). |
-| 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: `format=nv12,hwupload` (decode on the CPU, encode on the GPU, PLAN.md). |
+| 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: decoded on the card, `scale_vaapi=…:format=nv12`; a format the card cannot decode: `format=nv12,hwupload,scale_vaapi=…:format=nv12` (PLAN.md "Encoder backend"). |
 | Output | `proxies/db/<mag folder>/<relative path>.mp4`: the original file name with `.mp4` added (`C0001.MP4` → `C0001.MP4.mp4`), so `A.MOV` and `A.MXF` never collide. Written as `.<name>.partial`, then renamed. |
 | Database | `clips.proxy_status` becomes `ready` or `failed`; `encoder_job_clips` keeps each clip's status and error. |
 
@@ -844,9 +844,17 @@ vaapi_device: /dev/dri/renderD128
 - **Device not usable at start** (missing, or no read/write permission): 320p jobs use the
   CPU profile, with **one** WARN: "GPU not used, 320p jobs run on the CPU profile
   default-320p: /dev/dri/renderD128: … (is magvault in group render? check with vainfo)".
-- **GPU failure during a job:** WARN "GPU encode failed (<ffmpeg's error>); rerunning the job
-  on the CPU profile", then the failing clip and **the rest of that job** run on the CPU.
+- **Each clip, GPU first:** decoded, scaled and encoded on the card. If that fails, the clip
+  is decoded on the CPU and still scaled and encoded on the GPU, with one WARN per video
+  format in the job: "<clip> (<codec> <profile>) failed with GPU decoding (<ffmpeg's
+  error>); <format> clips are decoded on the CPU from now on, still scaled and encoded on the
+  GPU". If that fails too, that clip alone runs on the CPU profile: WARN "<clip> failed on
+  the GPU (<error>); it runs on the CPU profile default-320p". The job keeps the GPU profile.
+- **Device cannot be opened during a job:** WARN "GPU not usable (<error>); the rest of the
+  job runs on the CPU profile default-320p", and the job is recorded with the CPU profile.
   Clips already done on the GPU are kept. The next job tries the GPU again.
+- The job's end line names the fallbacks: "done: 12 clip(s) on the GPU (default-320p-gpu) in
+  310 s; fell back: 4 decoded on the CPU, 1 on the CPU profile default-320p".
 - **CPU failure:** the clip fails with the CPU error. The job finishes its other clips, then
   is `failed` with "N of T clip(s) failed; first: <clip>: ffmpeg exit <n>: <first error
   line>".

@@ -43,18 +43,37 @@ pub fn even_width(src_w: i64, src_h: i64, h: u32) -> u32 {
     w.max(2)
 }
 
+/// Where a VAAPI profile's clip is decoded. The GPU first: decode, scale and encode all stay
+/// on the card, and the CPU only moves packets. The CPU decodes only a clip the card cannot
+/// (a 4:2:2 or other profile its decoder lacks); the CPU profile is the last resort.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decode {
+    Gpu,
+    Cpu,
+}
+
 /// The ffmpeg command line for one clip (without the program name). `src_wh`: the source
-/// size (needed for VAAPI scaling). `device`: the render device for a VAAPI profile.
+/// size (needed for VAAPI scaling). `device`: the render device for a VAAPI profile, and
+/// `decode` where its clips are decoded (a CPU profile always decodes on the CPU).
 pub fn ffmpeg_args(
     p: &EncoderProfile,
     src: &Path,
     out: &Path,
     src_wh: Option<(i64, i64)>,
     device: &Path,
+    decode: Decode,
 ) -> Result<Vec<String>> {
     let mut a: Vec<String> =
         ["-hide_banner", "-nostdin", "-y", "-loglevel", "error"].iter().map(|s| s.to_string()).collect();
-    if p.vaapi() {
+    let gpu_decode = p.vaapi() && decode == Decode::Gpu;
+    if gpu_decode {
+        // Decoded frames stay in GPU memory; scale_vaapi and the encoder take them there.
+        a.extend(
+            ["-hwaccel", "vaapi", "-hwaccel_device", &device.display().to_string(), "-hwaccel_output_format", "vaapi"]
+                .iter()
+                .map(|s| s.to_string()),
+        );
+    } else if p.vaapi() {
         a.extend(["-vaapi_device".to_string(), device.display().to_string()]);
     }
     a.extend(["-i".to_string(), src.display().to_string()]);
@@ -64,23 +83,7 @@ pub fn ffmpeg_args(
             .iter()
             .map(|s| s.to_string()),
     );
-    let vf = if p.vaapi() {
-        // PLAN.md: 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source.
-        match (p.height, src_wh) {
-            (Some(h), Some((w0, h0))) if w0 > 0 && h0 > 0 => {
-                format!("format=nv12,hwupload,scale_vaapi=w={}:h={h}", even_width(w0, h0, h))
-            }
-            (Some(_), _) => {
-                crate::bail!("source size unknown (ffprobe found no video size); the GPU needs it to scale")
-            }
-            (None, _) => "format=nv12,hwupload".to_string(),
-        }
-    } else {
-        match p.height {
-            Some(h) => format!("scale=-2:{h},format=yuv420p"),
-            None => "format=yuv420p".to_string(),
-        }
-    };
+    let vf = video_filter(p, src_wh, decode)?;
     a.extend(["-vf".to_string(), vf, "-c:v".to_string(), p.codec.clone()]);
     match &p.rate {
         RateControl::Crf(n) => a.extend(["-crf".to_string(), n.to_string()]),
@@ -110,6 +113,30 @@ pub fn ffmpeg_args(
         out.display().to_string(),
     ]);
     Ok(a)
+}
+
+/// The `-vf` chain: 8-bit 4:2:0 at the profile's height. Decoded on the GPU, the frames are
+/// already on the card (no upload).
+fn video_filter(p: &EncoderProfile, src_wh: Option<(i64, i64)>, decode: Decode) -> Result<String> {
+    Ok(if p.vaapi() {
+        // PLAN.md: 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source.
+        // Decoded on the GPU, scale_vaapi also converts (10-bit P010 to nv12) on the card.
+        let upload = if decode == Decode::Gpu { "" } else { "format=nv12,hwupload," };
+        match (p.height, src_wh) {
+            (Some(h), Some((w0, h0))) if w0 > 0 && h0 > 0 => {
+                format!("{upload}scale_vaapi=w={}:h={h}:format=nv12", even_width(w0, h0, h))
+            }
+            (Some(_), _) => {
+                crate::bail!("source size unknown (ffprobe found no video size); the GPU needs it to scale")
+            }
+            (None, _) => format!("{upload}scale_vaapi=format=nv12"),
+        }
+    } else {
+        match p.height {
+            Some(h) => format!("scale=-2:{h},format=yuv420p"),
+            None => "format=yuv420p".to_string(),
+        }
+    })
 }
 
 /// The proxy / output file for a clip: the relative path with the container's extension
@@ -225,10 +252,16 @@ pub(super) fn encode_clip(
 const VAAPI_DEVICE_ERRORS: &[&str] =
     &["Device creation failed", "Failed to initialise VAAPI", "No VA display found", "vaInitialize failed"];
 
+/// The render device itself could not be opened: no clip will run on the GPU, so the rest of
+/// the job goes to the CPU profile at once.
+pub(super) fn device_failed(err: &str) -> bool {
+    VAAPI_DEVICE_ERRORS.iter().any(|m| err.contains(m))
+}
+
 /// A VAAPI encode's failure, with a hint when the device could not be opened (Slice 4
 /// report: "ffmpeg exit 187: Device creation failed: -542398533." is accurate but hard to read).
 pub(super) fn with_vaapi_hint(err: String, device: &Path) -> String {
-    if VAAPI_DEVICE_ERRORS.iter().any(|m| err.contains(m)) {
+    if device_failed(&err) {
         format!(
             "{err} (the VAAPI device {} could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)",
             device.display()
@@ -282,10 +315,11 @@ mod tests {
             Path::new("/p/.A001.MOV.mp4.partial"),
             Some((3840, 2160)),
             Path::new("/dev/dri/renderD128"),
+            Decode::Gpu,
         )
         .unwrap();
         let s = a.join(" ");
-        assert!(s.contains("-i /m/A001.MOV -map 0:v:0 -map 0:a? "), "{s}");
+        assert!(s.starts_with("-hide_banner -nostdin -y -loglevel error -i /m/A001.MOV -map 0:v:0 -map 0:a? "), "{s}");
         assert!(s.contains("-fps_mode passthrough"), "frame rate exact: {s}");
         assert!(s.contains("-vf scale=-2:320,format=yuv420p -c:v libx264 -crf 23 -preset veryfast"), "{s}");
         assert!(s.contains("-c:a aac -b:a 128k"), "{s}");
@@ -294,29 +328,55 @@ mod tests {
     }
 
     #[test]
-    fn vaapi_args_scale_on_the_gpu_with_a_computed_width() {
-        let a = ffmpeg_args(
-            &prof("default-320p-gpu"),
-            Path::new("/m/C0001.MP4"),
-            Path::new("/p/o"),
-            Some((1920, 1080)),
-            Path::new("/dev/dri/renderD128"),
-        )
-        .unwrap();
-        let s = a.join(" ");
-        assert!(s.contains("-vaapi_device /dev/dri/renderD128 -i /m/C0001.MP4"), "{s}");
+    fn vaapi_args_decode_scale_and_encode_on_the_gpu_with_a_computed_width() {
+        let gpu = |decode| {
+            ffmpeg_args(
+                &prof("default-320p-gpu"),
+                Path::new("/m/C0001.MP4"),
+                Path::new("/p/o"),
+                Some((1920, 1080)),
+                Path::new("/dev/dri/renderD128"),
+                decode,
+            )
+            .unwrap()
+            .join(" ")
+        };
+        let s = gpu(Decode::Gpu);
         assert!(
-            s.contains("-vf format=nv12,hwupload,scale_vaapi=w=568:h=320 -c:v h264_vaapi -rc_mode CQP -qp 26"),
+            s.contains(
+                "-hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -i /m/C0001.MP4"
+            ),
+            "{s}"
+        );
+        assert!(
+            s.contains("-vf scale_vaapi=w=568:h=320:format=nv12 -c:v h264_vaapi -rc_mode CQP -qp 26"),
+            "frames never leave the card: {s}"
+        );
+        assert!(!s.contains("hwupload") && !s.contains("-vaapi_device"), "{s}");
+        // A clip the card cannot decode: decoded on the CPU, uploaded, still scaled and encoded on the GPU.
+        let s = gpu(Decode::Cpu);
+        assert!(s.contains("-vaapi_device /dev/dri/renderD128 -i /m/C0001.MP4"), "{s}");
+        assert!(!s.contains("-hwaccel"), "{s}");
+        assert!(
+            s.contains(
+                "-vf format=nv12,hwupload,scale_vaapi=w=568:h=320:format=nv12 -c:v h264_vaapi -rc_mode CQP -qp 26"
+            ),
             "{s}"
         );
         assert!(!s.contains("-crf") && !s.contains("-preset"), "{s}");
-        assert!(ffmpeg_args(&prof("default-320p-gpu"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
-            .unwrap_err()
-            .msg()
-            .contains("source size unknown"));
-        let hq = ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"))
-            .unwrap()
-            .join(" ");
+        let no_size = ffmpeg_args(
+            &prof("default-320p-gpu"),
+            Path::new("/m/x"),
+            Path::new("/p/o"),
+            None,
+            Path::new("/d"),
+            Decode::Gpu,
+        );
+        assert!(no_size.unwrap_err().msg().contains("source size unknown"));
+        let hq =
+            ffmpeg_args(&prof("hevc-hq"), Path::new("/m/x"), Path::new("/p/o"), None, Path::new("/d"), Decode::Gpu)
+                .unwrap()
+                .join(" ");
         assert!(hq.contains("-vf format=yuv420p -c:v libx265 -b:v 40M -preset medium"), "source size, no scale: {hq}");
     }
 
