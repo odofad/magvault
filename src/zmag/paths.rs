@@ -103,14 +103,21 @@ pub enum Level {
     Info,
 }
 
-/// Look at every imported zmag's multipath drives once and log what changed.
-fn look(watch: &mut Watch, log: &Log) {
+/// Look at every imported zmag's multipath drives once and log what changed; a lost path
+/// is also a `problem` event for outside scripts (PLAN.md D29).
+fn look(watch: &mut Watch, log: &Log, db: Option<&crate::db::Db>) {
     let Ok(pools) = super::zfs::pools() else { return };
     for p in &pools.zmags {
         let Ok(status) = super::zfs::status(&p.name) else { continue };
         for d in status.drives.iter().filter(|d| d.name.starts_with("dm-")) {
             match watch.check(&p.name, &d.name, &states(Path::new(SYS_BLOCK), &d.name)) {
-                Some((Level::Warn, line)) => log.warn("zmag", &line),
+                Some((Level::Warn, line)) => {
+                    log.warn("zmag", &line);
+                    if let Some(db) = db {
+                        let place = [("zmag", p.name.clone()), ("drive", d.name.clone())];
+                        crate::events::problem(db, log, crate::events::Problem::PathDown, &line, &place);
+                    }
+                }
                 Some((Level::Info, line)) => log.info("zmag", &line),
                 None => {}
             }
@@ -120,10 +127,11 @@ fn look(watch: &mut Watch, log: &Log) {
 
 /// serve's path watch: every 5 s, on its own thread, so a long copy does not hide a path
 /// that drops and comes back while it runs.
-pub fn watch(log: &Log, stop: &AtomicBool) {
+/// `db` (its own connection) records the events; without it the watch only logs.
+pub fn watch(log: &Log, db: Option<crate::db::Db>, stop: &AtomicBool) {
     let mut w = Watch::default();
     while !stop.load(Ordering::SeqCst) {
-        look(&mut w, log);
+        look(&mut w, log, db.as_ref());
         let end = Instant::now() + Duration::from_secs(5);
         while Instant::now() < end && !stop.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(100));

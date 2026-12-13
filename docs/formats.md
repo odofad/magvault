@@ -55,6 +55,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<mags>/.clearing-<folder>/` | serve (`mag-purge`: the cleared mag's folder, renamed whole) | the root helper (`zmag-clear` deletes it) | no | exempt (a mag folder awaiting deletion) | `zmag::apply::evict_needs_two_copies_…` | no |
 | `<incoming>/.pull-<folder>/`, `.pull-<folder>.list` | serve (cold pull: the copy before its check and rename into `mags/`) | serve | no | exempt (transient: a mag folder, rsync's list) | — | no |
+| `<events>/<time>-<seq>-<event>.txt` | `serve` (from `event_outbox`, every 2 s; deleted after 30 days) | outside scripts (PLAN.md D29), never Magvault | no | `format: magvault-event/1`, then `seq:`, `event:`, `at:` and the event's fields (below); mode 0640 | `events::an_event_file_reads_back_…` | no |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
 
 ### Client
@@ -162,6 +163,22 @@ checks every value again, creates what is missing, rewrites only those lines of
 the new roots`. The client's Settings write the client's own `path.conf` directly
 (`proxy_cache`, `server_host`, `server_user`), the same way: only the changed lines.
 
+**Event files (PLAN.md D29).** One file per event, for scripts outside Magvault. The name is
+`<UTC time YYYYMMDDTHHMMSSZ>-<seq, 8 digits>-<event>.txt`, so names sort in order; `seq`
+only grows (a script keeps the last one it handled). Every line is `key: value`, the value
+on one line with control characters escaped. The first four lines are always `format:
+magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not know
+(fields may be added within version 1). Fields by event:
+
+| Event | Fields |
+|---|---|
+| `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips`, `files`, `bytes`, `by` |
+| `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
+| `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
+| `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
+| `export-started` | `export`, `export_id`, `export_path`, `clips`, `cold_pulls`, `by` |
+| `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |
+
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
@@ -172,13 +189,13 @@ for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 33:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 34:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
   `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card;
   the four Library gate answers; and since then `client-keys.txt` (Key module) and the
-  on-zmag manifest `magvault-zmag.txt`. ASC MHL carries the standard's own version.
+  on-zmag manifest `magvault-zmag.txt`, and the event files (`magvault-event/1`). ASC MHL carries the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.

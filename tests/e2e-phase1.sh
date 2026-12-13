@@ -868,6 +868,21 @@ grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the " 
 grep -q "job ${J320:0:8} for $EF started" <<<"$(grep -m1 -E "320p job [0-9a-f]{8} for .* started" "$SRV"/logs/*.log)" || fail "priority 9 job did not run first"
 pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
 [ "$GPU" = 0 ] && grep -q "WARN   encoder   GPU not used, 320p jobs run on the CPU profile default-320p: /dev/dri/renderD128" "$SRV"/logs/*.log && pass "GPU not usable at start: CPU profile, one WARN"
+# Event files for outside scripts (PLAN.md D29): the ingest and the finished job, as files
+# serve writes within 2 s; init's path.conf names <root>/events.
+EV="$SRV/events"; pd=""
+for _ in $(seq 50); do pd=$(grep -lx "mag: $EF" "$EV"/*-proxies-done.txt 2>/dev/null | head -1); [ -n "$pd" ] && break; sleep 0.1; done
+[ -n "$pd" ] || { ls -la "$EV"; fail "proxies-done event of $EF"; }
+mc=$(grep -lx "mag: $EF" "$EV"/*-mag-committed.txt | head -1); [ -n "$mc" ] || fail "mag-committed event of $EF"
+[ "$(head -3 "$mc" | cut -d' ' -f1 | tr '\n' ' ')" = "format: seq: event: " ] && grep -qx "format: magvault-event/1" "$mc" || { cat "$mc"; fail "event file header"; }
+for want in "event: mag-committed" "project: EncTest" "project_kind: real" "camera: sony-a7siii" "clips: 2" "mag_path: $SRV/mags/$EF"; do
+  grep -qxF "$want" "$mc" || { cat "$mc"; fail "mag-committed: $want"; }; done
+for want in "event: proxies-done" "job: $J320" "job_kind: 320p" "clips: 2" "proxies_path: $SRV/proxies/db/$EF" "mag_path: $SRV/mags/$EF"; do
+  grep -qxF "$want" "$pd" || { cat "$pd"; fail "proxies-done: $want"; }; done
+s1=$(sed -n 's/^seq: //p' "$mc"); s2=$(sed -n 's/^seq: //p' "$pd"); [ "$s1" -lt "$s2" ] || fail "seq order ($s1, $s2)"
+[ "$(stat -c %a "$EV")" = 2750 ] && [ "$(stat -c %a "$mc")" = 640 ] || fail "events folder 2750, files 0640"
+grep -q "INFO   events    event files for outside scripts are written to $EV" "$SRV"/logs/*.log || fail "serve names the events folder"
+pass "event files: mag-committed and proxies-done in the events folder (magvault-event/1, seq in order, 2750 / 0640)"
 [ "$GPU" = 0 ] && [ "$(grep -c "GPU not used, 320p jobs run on the CPU" "$SRV"/logs/*.log)" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
 
 # Ad-hoc job with a bad profile: fails with ffmpeg's reason; fixed profile + retry → done.

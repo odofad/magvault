@@ -27,6 +27,7 @@ pub const SERVER_PATH_KEYS: &[&str] = &[
     "mode",
     "mags",
     "incoming",
+    "events",
     "proxies",
     "bins",
     "db",
@@ -54,6 +55,8 @@ pub struct Paths {
     pub custom_encode: PathBuf,
     pub telemetry_live: PathBuf,
     pub telemetry_disk: PathBuf,
+    /// Event files for outside scripts (PLAN.md D29). `None` (no `events:` key): no events.
+    pub events: Option<PathBuf>,
 }
 
 impl Paths {
@@ -108,6 +111,7 @@ pub fn load(dir: &Path) -> Result<Config> {
         custom_encode: get("custom_encode"),
         telemetry_live: get("telemetry_live"),
         telemetry_disk: get("telemetry_disk"),
+        events: kv.get("events").filter(|v| !v.is_empty()).map(|v| resolve(&dir, v)),
     };
 
     let mut settings = Settings::default();
@@ -256,6 +260,7 @@ mod tests {
             custom_encode: dir.join("ce"),
             telemetry_live: dir.join("t/live.json"),
             telemetry_disk: dir.join("t/disk.json"),
+            events: None,
         };
         ensure_roots(&p).unwrap();
         for d in [&p.mags, &p.incoming, &p.proxies.join("db"), &p.proxies.join("hq"), &p.custom_encode, &dir.join("t")]

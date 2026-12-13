@@ -472,6 +472,17 @@ pub fn mark_running(db: &Db, job: &str, now: &str, clips_done: i64, progress: i6
     .map(drop)
 }
 
+/// The mag a job is for (its id), for the job's event (PLAN.md D29). Errors: the database's.
+pub fn mag_id(db: &Db, job: &str) -> Result<Option<String>> {
+    struct MagId(String);
+    impl FromRow for MagId {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(MagId(r.text("mag_id")?))
+        }
+    }
+    Ok(db.query_one_as::<MagId>("SELECT mag_id FROM encoder_jobs WHERE id = ?1", &[job.into()])?.map(|m| m.0))
+}
+
 /// The profile the job runs with now (a render device that cannot be opened sends the rest
 /// of the job to the CPU profile).
 ///

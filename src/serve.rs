@@ -212,6 +212,11 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     mkdir_mode(&results, 0o2750)?;
     // Producer spool (Project manager requests) and its results (docs/phase2.md).
     request_spools(cfg, &log)?;
+    // Event files for outside scripts (PLAN.md D29): 2750, the admin gives it a group.
+    if let Some(dir) = &cfg.paths.events {
+        mkdir_mode(dir, 0o2750)?;
+    }
+    let mut events = crate::events::Publisher::default();
     interrupt::install();
     if !once {
         crate::encoder::record_live(cfg, &db, &log);
@@ -225,6 +230,9 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     if !once {
         eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
         log.info("system", "serve started (client commits)");
+        if let Some(dir) = &cfg.paths.events {
+            log.info("events", &format!("event files for outside scripts are written to {}", dir.display()));
+        }
         if !crate::probe::ffprobe_available() {
             log.warn("system", crate::probe::FFPROBE_MISSING);
             crate::say!("WARNING: {}", crate::probe::FFPROBE_MISSING);
@@ -258,6 +266,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
                 break;
             }
         }
+        events.publish(cfg, &db, &log);
         if once || interrupt::requested() {
             break;
         }

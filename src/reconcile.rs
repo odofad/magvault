@@ -59,6 +59,7 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
         let rep = check_one(cfg, &rec, model.as_deref(), verify_hashes)?;
         if !rep.integrity.is_empty() {
             log.error("system", &format!("Integrity problem in mag {}", rep.folder), &rep.integrity);
+            integrity_event(&db, &log, cfg, &rep, &format!("integrity problem in mag {}", rep.folder));
         }
         if !rep.rewritten.is_empty() {
             log.info(
@@ -74,10 +75,18 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
     if all {
         for rep in orphan_folders(cfg, &db)? {
             log.error("system", &format!("Folder in mags/ with no database record: {}", rep.folder), &rep.integrity);
+            integrity_event(&db, &log, cfg, &rep, &format!("folder in mags/ with no database record: {}", rep.folder));
             reports.push(rep);
         }
     }
     Ok(reports)
+}
+
+/// A `problem` event for outside scripts (PLAN.md D29): what, and the first finding.
+fn integrity_event(db: &Db, log: &Log, cfg: &Config, rep: &Report, what: &str) {
+    let first = rep.integrity.first().map(String::as_str).unwrap_or("");
+    let place = [("mag", rep.folder.clone()), ("mag_path", cfg.paths.mags.join(&rep.folder).display().to_string())];
+    crate::events::problem(db, log, crate::events::Problem::Integrity, &format!("{what}: {first}"), &place);
 }
 
 /// Folders in `mags/` that the database does not know (for example after a crash between

@@ -68,7 +68,9 @@ fn path_conf(root: &Path) -> String {
          cameras: cameras\n\
          encoders: encoders\n\
          telemetry_live: /dev/shm/magvault-telemetry.json\n\
-         telemetry_disk: {}\n",
+         telemetry_disk: {}\n\
+         # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.\n\
+         events: {}\n",
         r("mags"),
         r("mags/.incoming"),
         r("proxies"),
@@ -77,6 +79,7 @@ fn path_conf(root: &Path) -> String {
         r("db"),
         r("logs"),
         r("state/telemetry-latest.json"),
+        r("events"),
     )
 }
 

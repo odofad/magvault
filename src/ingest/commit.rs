@@ -42,6 +42,12 @@ pub fn commit_db(
                 &clip_ids,
             )?;
         }
+        // The event for outside scripts commits with the mag, or not at all (PLAN.md D29).
+        crate::events::record(
+            db,
+            crate::events::Event::MagCommitted,
+            &committed_fields(rec, entries, clips, final_dir),
+        )?;
         // Publish the folder, then commit. If the commit fails, take the folder back out.
         crate::log::dbg(
             "ingest",
@@ -71,6 +77,28 @@ pub fn commit_db(
             Err(e)
         }
     }
+}
+
+/// The `mag-committed` event's fields (docs/formats.md "Event files").
+fn committed_fields(
+    rec: &MagRecord,
+    entries: &[FileEntry],
+    clips: &[Clip],
+    final_dir: &Path,
+) -> Vec<(&'static str, String)> {
+    vec![
+        ("mag", rec.folder.clone()),
+        ("mag_id", rec.mag_uuid.clone()),
+        ("mag_path", final_dir.display().to_string()),
+        ("project", rec.project_name.clone()),
+        ("project_id", rec.project_uuid.clone()),
+        ("project_kind", rec.project_kind.clone()),
+        ("camera", rec.camera_profile_id.clone().unwrap_or_default()),
+        ("clips", clips.len().to_string()),
+        ("files", entries.len().to_string()),
+        ("bytes", entries.iter().map(|e| e.size).sum::<u64>().to_string()),
+        ("by", rec.ingested_by.clone()),
+    ]
 }
 
 /// A new temp project, created with its first mag (and the line in its log).

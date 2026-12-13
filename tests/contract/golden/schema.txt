@@ -101,6 +101,12 @@ CREATE TABLE encoder_jobs (
   finished_at      TEXT,
   error            TEXT
 );
+CREATE TABLE event_outbox (
+  seq    INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     TEXT NOT NULL,
+  event  TEXT NOT NULL,
+  body   TEXT NOT NULL
+);
 CREATE TABLE export_clips (
   export_id   TEXT NOT NULL REFERENCES exports(id),
   clip_id     TEXT NOT NULL REFERENCES clips(id),
@@ -199,6 +205,7 @@ CREATE TABLE projects (
   approved_at     TEXT,
   approved_by     TEXT
 );
+CREATE TABLE sqlite_sequence(name,seq);
 CREATE TABLE tags (
   name       TEXT PRIMARY KEY COLLATE NOCASE,
   created_at TEXT NOT NULL
@@ -223,4 +230,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-4
+5

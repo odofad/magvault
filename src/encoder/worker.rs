@@ -547,11 +547,40 @@ impl JobRun<'_> {
                     self.fallbacks()
                 ),
             );
+            self.record_event(secs, None);
         } else {
             let err = format!("{} of {total} clip(s) failed; first: {}", self.failed.len(), self.failed[0]);
             logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
             log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
+            self.record_event(secs, Some(&err));
         }
+    }
+
+    /// The job's event for outside scripts (PLAN.md D29): `proxies-done`, or a problem
+    /// `encode-failed` with `err`.
+    fn record_event(&self, secs: u64, err: Option<&str>) {
+        let mag_id = queue::mag_id(self.db, self.job).ok().flatten().unwrap_or_default();
+        let mut f = vec![
+            ("mag", self.folder.clone()),
+            ("mag_id", mag_id),
+            ("mag_path", self.cfg.paths.mags.join(&self.folder).display().to_string()),
+            ("job", self.job.to_string()),
+        ];
+        if let Some(e) = err {
+            let what = format!("{} job {} for {} failed: {e}", self.kind, short(self.job), self.folder);
+            crate::events::problem(self.db, self.log, crate::events::Problem::EncodeFailed, &what, &f);
+            return;
+        }
+        f.extend([
+            ("job_kind", self.kind.to_string()),
+            ("profile", self.profile.id.clone()),
+            ("proxies_path", self.out_dir.display().to_string()),
+            ("clips", self.done.to_string()),
+            ("seconds", secs.to_string()),
+            ("decoded_on_cpu", self.cpu_decoded.to_string()),
+            ("on_cpu_profile", self.cpu_profiled.to_string()),
+        ]);
+        crate::events::record_or_warn(self.db, self.log, crate::events::Event::ProxiesDone, &f);
     }
 
     /// The clips that did not run wholly on the card, for the job's end line ("" when none).

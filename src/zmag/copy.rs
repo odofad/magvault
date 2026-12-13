@@ -12,6 +12,7 @@ use super::{auto_backup, manifest_text, Auto, MANIFEST};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
+use crate::events;
 use crate::log::Log;
 use crate::time;
 use std::path::{Path, PathBuf};
@@ -44,7 +45,9 @@ pub fn start(cfg: &Config) -> Worker {
     let (c2, s2) = (cfg.clone(), stop.clone());
     let work = std::thread::spawn(move || worker(&c2, &s2));
     let (log, s3) = (Log::new(&cfg.paths.logs), stop.clone());
-    let watch = std::thread::spawn(move || super::paths::watch(&log, &s3));
+    let db_file = cfg.paths.db_file();
+    // The watch's own connection, opened on its thread (a connection stays on one thread).
+    let watch = std::thread::spawn(move || super::paths::watch(&log, Db::open(&db_file).ok(), &s3));
     Worker { stop, handles: vec![work, watch] }
 }
 
@@ -212,6 +215,12 @@ fn run(cfg: &Config, db: &Db, log: &Log, job: &CopyJob, pool: &Pool) {
     match ended {
         Ok(n) => {
             log.info("zmag", &format!("{} copied to {} and verified (copy {n})", job.folder, job.zmag_id));
+            let mut f = place(job);
+            f.extend([
+                ("zmag_path", pool.mountpoint.as_ref().map(|m| m.display().to_string()).unwrap_or_default()),
+                ("copies", n.to_string()),
+            ]);
+            events::record_or_warn(db, log, events::Event::ZmagCopyDone, &f);
             if let Some(m) = &pool.mountpoint {
                 if let Err(e) = write_manifest(db, &job.zmag_id, m) {
                     log.warn("zmag", &format!("{}: manifest not updated: {}", job.zmag_id, e.msg()));
@@ -229,11 +238,18 @@ fn run(cfg: &Config, db: &Db, log: &Log, job: &CopyJob, pool: &Pool) {
             let marked = store::placement_failed(db, &job.mag_id, &job.zmag_id, &msg)
                 .and_then(|()| store::set_status(db, &job.id, CopyJobStatus::Failed, Some(&msg), &now()));
             log.error("zmag", &format!("copy of {} to {} failed: {msg}", job.folder, job.zmag_id), &[]);
+            let what = format!("copy of {} to {} failed: {msg}", job.folder, job.zmag_id);
+            events::problem(db, log, events::Problem::CopyFailed, &what, &place(job));
             if let Err(e) = marked {
                 log.error("zmag", &format!("cannot record the failed copy: {}", e.msg()), &[]);
             }
         }
     }
+}
+
+/// Which mag and zmag a copy's event is about (PLAN.md D29).
+fn place(job: &CopyJob) -> Vec<(&'static str, String)> {
+    vec![("mag", job.folder.clone()), ("mag_id", job.mag_id.clone()), ("zmag", job.zmag_id.clone())]
 }
 
 /// rsync the mag folder to the zmag, then check every file against its stored SHA-256.

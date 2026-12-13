@@ -16,6 +16,7 @@ pub mod fieldset;
 pub mod error;
 pub mod cli;
 pub mod encoder;
+pub mod events;
 pub mod gate;
 pub mod hash;
 pub mod hash_consts;

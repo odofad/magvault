@@ -78,6 +78,8 @@ def normalise(text: str, work: str, user: str, host: str) -> str:
     for d in dates:
         text = text.replace(d, "<TODAY>").replace(d.replace("-", ""), "<TODAYC>")
     text = re.sub(r"<TODAYC>-\d{6}\b", "<TODAYC>-<HHMMSS>", text)
+    # Event file names (PLAN.md D29): <YYYYMMDD>T<HHMMSS>Z-<seq>-<event>.txt
+    text = re.sub(r"<TODAYC>T\d{6}Z-", "<TODAYC>T<HHMMSS>Z-", text)
     # Lists keyed by a generated UUID come out in UUID order, which is random: sort each run
     # of consecutive lines that start with one (their wording is still compared).
     text = sort_uuid_runs(text)

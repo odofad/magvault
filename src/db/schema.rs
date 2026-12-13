@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -49,6 +49,12 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
         // (failing_drives comes from SCHEMA above).
         migrate(db, || db.set_schema_version(4))?;
         v = 4;
+    }
+    if v == 4 {
+        // 4 → 5 (PLAN.md D29): events for outside scripts, recorded with their step and
+        // written out as files by serve (event_outbox comes from SCHEMA above).
+        migrate(db, || db.set_schema_version(5))?;
+        v = 5;
     }
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
@@ -174,6 +180,16 @@ CREATE TABLE IF NOT EXISTS clip_field_times (
   edited_at  TEXT NOT NULL,
   edited_by  TEXT NOT NULL,
   PRIMARY KEY (clip_id, field)
+);
+
+-- Events for outside scripts (schema 5, PLAN.md D29): recorded in the step's own
+-- transaction, written out as files in the events folder by serve, then deleted here.
+-- AUTOINCREMENT: a seq is never given out twice, even after its row is gone.
+CREATE TABLE IF NOT EXISTS event_outbox (
+  seq    INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     TEXT NOT NULL,
+  event  TEXT NOT NULL,
+  body   TEXT NOT NULL
 );
 
 -- Drives the root helper refused because SMART calls them failing (schema 4): shown red and
@@ -378,9 +394,10 @@ mod tests {
             .unwrap();
         assert_eq!(
             db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(),
-            "4"
+            "5"
         );
         db.execute("INSERT INTO failing_drives VALUES ('Z1Z91EMK','x','t','magvault')", &[]).unwrap();
+        db.execute("INSERT INTO event_outbox (at, event, body) VALUES ('t','problem','')", &[]).unwrap();
         assert_eq!(db.query_one("SELECT kind FROM projects WHERE id='p1'", &[]).unwrap().unwrap()[0].s(), "real");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);

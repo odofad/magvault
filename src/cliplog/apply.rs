@@ -35,6 +35,16 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
                 (MagLogging::Open, "open again")
             };
             store::mark_logging(db, &m.id, state, now)?;
+            if state == MagLogging::Complete {
+                // For outside scripts, committed with the sign-off (PLAN.md D29).
+                let f = [
+                    ("mag", m.folder.clone()),
+                    ("mag_id", m.id.clone()),
+                    ("mag_path", cfg.paths.mags.join(&m.folder).display().to_string()),
+                    ("by", by.to_string()),
+                ];
+                crate::events::record(db, crate::events::Event::MagLogged, &f)?;
+            }
             Ok((format!("logging of {} marked {word}", m.folder), m.project_id))
         }
         RequestAction::LogRevert => revert(cfg, db, &r.mag, by, now),
@@ -193,6 +203,38 @@ mod tests {
         apply_tx(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap();
         assert_eq!(store::clip_log(&s.db, &clips[0]).unwrap(), Some(stars(5)));
         assert_eq!(store::clip_log(&s.db, &clips[1]).unwrap(), Some(stars(1)));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_complete_sign_off_is_an_event_file_for_outside_scripts() {
+        let (s, dir, _) = install("log-apply-event");
+        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
+        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
+        let mut cfg = s.cfg.clone();
+        let log = crate::log::Log::new(&cfg.paths.logs);
+        let mut publisher = crate::events::Publisher::default();
+        // No events folder: the recorded event is dropped, nothing is written.
+        cfg.paths.events = None;
+        assert_eq!(publisher.publish(&cfg, &s.db, &log), 0);
+        assert!(s.db.query("SELECT seq FROM event_outbox", &[]).unwrap().is_empty());
+        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
+        let events = s.root.join("events");
+        std::fs::create_dir_all(&events).unwrap();
+        cfg.paths.events = Some(events.clone());
+        assert_eq!(publisher.publish(&cfg, &s.db, &log), 1, "reopening is no event");
+        assert!(s.db.query("SELECT seq FROM event_outbox", &[]).unwrap().is_empty());
+        let file = std::fs::read_dir(&events).unwrap().flatten().next().unwrap().path();
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.ends_with("-mag-logged.txt"), "{name}");
+        let f: std::collections::BTreeMap<String, String> =
+            crate::events::parse(&std::fs::read_to_string(&file).unwrap()).unwrap().into_iter().collect();
+        assert_eq!(f["event"], "mag-logged");
+        assert_eq!(f["mag_path"], dir.display().to_string());
+        assert_eq!(f["by"], "op");
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o640);
+        // ignore: test scratch
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

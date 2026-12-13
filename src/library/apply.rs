@@ -148,6 +148,16 @@ fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
     }
     store::touch(db, &e.id, now)?;
     write_card(cfg, db, &e, Some(now))?;
+    // For outside scripts, committed with the start (PLAN.md D29).
+    let f = [
+        ("export", e.name.clone()),
+        ("export_id", e.id.clone()),
+        ("export_path", folder(cfg, &e).display().to_string()),
+        ("clips", clips.len().to_string()),
+        ("cold_pulls", (asked + open.len()).to_string()),
+        ("by", by.to_string()),
+    ];
+    crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
     let warm = clips.iter().filter(|c| c.mag_status == MagStatus::Online).count();
     let mut msg = format!("export {} started: {warm} warm clip(s) (the media copy comes later)", e.name);
     if asked > 0 || !open.is_empty() {

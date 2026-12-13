@@ -29,6 +29,13 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
         RequestAction::ZmagForget => return forget(db, &r.name),
         RequestAction::DriveFailing => {
             store::mark_failing(db, &r.name, &r.notes, by, now)?;
+            // For outside scripts (a message to whoever replaces drives), PLAN.md D29.
+            let f = [
+                ("kind", crate::events::Problem::DriveFailing.as_str().to_string()),
+                ("what", format!("drive {} is failing (SMART): {}", r.name, r.notes)),
+                ("serial", r.name.clone()),
+            ];
+            crate::events::record(db, crate::events::Event::Problem, &f)?;
             return Ok(format!("drive {} is remembered as SMART failing: red and skipped in the drive lists", r.name));
         }
         _ => {}

@@ -917,6 +917,86 @@ cameras: cameras
 encoders: encoders
 telemetry_live: /dev/shm/magvault-telemetry.json
 telemetry_disk: <W>/srv/state/telemetry-latest.json
+# Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.
+events: <W>/srv/events
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 1
+event: mag-committed
+at: <TIME>
+mag: 20250520_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250520_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000002-problem.txt  (1 file(s))
+format: magvault-event/1
+seq: 2
+event: problem
+at: <TIME>
+kind: integrity
+what: integrity problem in mag 20250520_<UUID>: size differs from manifest: INFO.TXT (8 vs 10 bytes)
+mag: 20250520_<UUID>
+mag_path: <W>/srv/mags/20250520_<UUID>
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 3
+event: mag-committed
+at: <TIME>
+mag: 20250521_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250521_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 4
+event: mag-committed
+at: <TIME>
+mag: 20250522_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250522_<UUID>
+project: Dusk
+project_id: <UUID>
+project_kind: temp
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 5
+event: mag-committed
+at: <TIME>
+mag: 20250523_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250523_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1

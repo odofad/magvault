@@ -82,6 +82,7 @@ flowchart LR
 | `sys.rs` | The one place for libc calls. |
 | `error.rs`, `out.rs`, `ui.rs` | One error type; operator output (`say!`) that the TUI can capture; the `Ui` trait pipelines talk through (CLI and TUI implement it). |
 | `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
+| `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into the `events:` folder. |
 | `textfile.rs`, `time.rs`, `util.rs`, `hash.rs`, `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4; ASC MHL. |
 
 **Mags and ingest**

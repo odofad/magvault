@@ -29,6 +29,7 @@ srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_<UUID>
 srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
 srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_<UUID>: priority 3
 srv: INFO   encoder   job-requeue by <USER>: custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+srv: INFO   events    event files for outside scripts are written to <W>/srv/events
 srv: INFO   ingest    Mag 20250520_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250521_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250522_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
