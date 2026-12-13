@@ -1,4 +1,4 @@
-//! Zmags (PLAN.md "Zmag manager"): sets of four drives in ZFS RAIDZ1 for server-side cold
+//! Zmags (PLAN.md "Zmag manager", D33): sets of 2 to 12 drives in one ZFS parity group for server-side cold
 //! storage, each with a role chosen at creation (primary or backup). Only pools with the
 //! property `magvault:type=zmag` are ever read or touched.
 //!
@@ -20,7 +20,8 @@ pub mod store;
 pub mod zfs;
 
 pub use crate::shared::zmag_rules::{
-    next_name, valid_name, valid_serial, FAILING, HOLD_TAG, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
+    layout_allowed, layouts_for, next_name, valid_name, valid_serial, ZLayout, FAILING, HOLD_TAG, MAX_DRIVES,
+    MIN_DRIVES, MOUNT_BASE, ROLE_PROP, TYPE_PROP, TYPE_VALUE,
 };
 
 crate::text_enum! {

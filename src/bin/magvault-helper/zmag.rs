@@ -3,8 +3,9 @@
 //! replace) or a member of a zmag (for SMART), a snapshot must belong to a zmag. Every
 //! argument is checked here; the caller is not trusted.
 //!
-//!   zmag-create <name> <role> <disk> <disk> <disk> <disk>
-//!       raidz1 of the four raw disks (by their /dev/disk/by-id paths; a multipath map by
+//!   zmag-create <name> <role> <layout> <disk>…
+//!       one parity group (mirror, raidz1, raidz2, raidz3) of 2 to 12 raw disks, the layout
+//!       one allowed for that count (PLAN.md D33) (by their /dev/disk/by-id paths; a multipath map by
 //!       its dm-uuid-mpath path; never two paths to one disk; drives of different sizes are
 //!       used at the smallest, as ZFS does with -f) with the fixed properties, mounted at
 //!       /mnt/zmags/<name> and owned by the calling user. Prints the mount point. A drive
@@ -27,8 +28,9 @@
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
 
 use super::zmag_rules::{
-    dataset_refusal, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name, valid_role, valid_snapshot,
-    CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MOUNT_BASE, ROLE_PROP, SAFE_PROPS, TYPE_PROP, TYPE_VALUE,
+    dataset_refusal, layout_allowed, layouts_for, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name,
+    valid_role, valid_snapshot, ZLayout, CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MAX_DRIVES, MIN_DRIVES, MOUNT_BASE,
+    ROLE_PROP, SAFE_PROPS, TYPE_PROP, TYPE_VALUE,
 };
 use super::{cmd, die, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
 use std::path::{Path, PathBuf};
@@ -191,12 +193,19 @@ fn check_member(disk: &str) -> String {
 }
 
 fn create(args: &[String]) {
-    let [name, role, disks @ ..] = args else { die("usage: zmag-create <name> <role> <disk> <disk> <disk> <disk>") };
+    const USAGE: &str = "usage: zmag-create zmag-NN primary|backup mirror|raidz1|raidz2|raidz3 <2 to 12 disks>";
+    let [name, role, layout, disks @ ..] = args else { die(USAGE) };
+    let Some(layout) = ZLayout::parse(layout) else { die(USAGE) };
     if !valid_name(name) || !valid_role(role) {
-        die("usage: zmag-create zmag-NN primary|backup <four disks>");
+        die(USAGE);
     }
-    if disks.len() != 4 || (1..4).any(|i| disks[..i].contains(&disks[i])) {
-        die("a zmag is exactly four different drives");
+    if !(MIN_DRIVES..=MAX_DRIVES).contains(&disks.len()) || (1..disks.len()).any(|i| disks[..i].contains(&disks[i])) {
+        die(&format!("a zmag is {MIN_DRIVES} to {MAX_DRIVES} different drives"));
+    }
+    // PLAN.md D33: one parity group that survives the loss of any one drive.
+    if !layout_allowed(layout, disks.len()) {
+        let ok: Vec<&str> = layouts_for(disks.len()).iter().map(|l| l.word()).collect();
+        die(&format!("{} drives make a {}, not a {}", disks.len(), ok.join(" or a "), layout.word()));
     }
     let (_, pools) = capture("zpool", &["list", "-H", "-o", "name"]);
     if pools.lines().any(|p| p == name) {
@@ -206,14 +215,14 @@ fn create(args: &[String]) {
     disks.iter().for_each(|d| check_healthy(d));
     let ids: Vec<(String, String)> = disks.iter().map(|d| (d.clone(), identity(d))).collect();
     if let Some((a, b)) = same_disk_twice(&ids) {
-        die(&format!("{a} and {b} are two paths to the same disk; a zmag is four different disks"));
+        die(&format!("{a} and {b} are two paths to the same disk; a zmag's drives are different disks"));
     }
     let mp = Path::new(MOUNT_BASE).join(name);
     if std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(false) {
         die(&format!("{} is not empty", mp.display()));
     }
     let mps = mp.to_string_lossy().into_owned();
-    let mut a = create_args(name, role, &mps, &devs);
+    let mut a = create_args(name, role, &mps, layout, &devs);
     // Every check `-f` would skip (in use, mounted, a signature) is made above; the size
     // mix is the one it is for (PLAN.md "Zmag manager": used at the smallest size, as ZFS).
     if sizes_differ(disks) {
@@ -234,13 +243,14 @@ fn create(args: &[String]) {
 }
 
 /// `zpool create` for a zmag: 4K sectors, the fixed properties, the role, the mount point,
-/// one raidz1 of the four drives.
-fn create_args(name: &str, role: &str, mount: &str, devs: &[String]) -> Vec<String> {
+/// one parity group of the drives (PLAN.md D33).
+fn create_args(name: &str, role: &str, mount: &str, layout: ZLayout, devs: &[String]) -> Vec<String> {
     let mut a: Vec<String> = "create -o ashift=12".split(' ').map(String::from).collect();
     for (k, v) in FIXED_PROPS {
         a.extend(["-O".into(), format!("{k}={v}")]);
     }
-    a.extend(["-O".into(), format!("{ROLE_PROP}={role}"), "-m".into(), mount.into(), name.into(), "raidz1".into()]);
+    a.extend(["-O".into(), format!("{ROLE_PROP}={role}"), "-m".into(), mount.into(), name.into()]);
+    a.push(layout.word().into());
     a.extend(devs.iter().cloned());
     a
 }
@@ -555,9 +565,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_zmag_is_created_as_one_raidz1_with_the_fixed_properties() {
+    fn a_zmag_is_created_as_one_parity_group_with_the_fixed_properties() {
         let devs: Vec<String> = ["sdi", "sdj", "sdk", "sdl"].iter().map(|d| format!("/dev/{d}")).collect();
-        let a = create_args("zmag-04", "backup", "/mnt/zmags/zmag-04", &devs).join(" ");
+        let two = create_args("zmag-05", "primary", "/mnt/zmags/zmag-05", ZLayout::Mirror, &devs[..2]).join(" ");
+        assert!(two.ends_with("-m /mnt/zmags/zmag-05 zmag-05 mirror /dev/sdi /dev/sdj"), "{two}");
+        let a = create_args("zmag-04", "backup", "/mnt/zmags/zmag-04", ZLayout::Raidz1, &devs).join(" ");
         assert_eq!(
             a,
             "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag \

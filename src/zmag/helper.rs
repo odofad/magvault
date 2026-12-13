@@ -15,6 +15,8 @@ pub enum Op {
     Create {
         name: String,
         role: super::Role,
+        /// One of the layouts allowed for the number of disks (PLAN.md D33).
+        layout: super::ZLayout,
         disks: Vec<String>,
     },
     Scrub(String),
@@ -41,8 +43,9 @@ impl Op {
     pub fn args(&self) -> Vec<String> {
         let one = |v: &str, a: &str| vec![v.to_string(), a.to_string()];
         match self {
-            Op::Create { name, role, disks } => {
-                let mut a = vec!["zmag-create".to_string(), name.clone(), role.as_str().to_string()];
+            Op::Create { name, role, layout, disks } => {
+                let mut a =
+                    vec!["zmag-create".to_string(), name.clone(), role.as_str().to_string(), layout.word().to_string()];
                 a.extend(disks.iter().cloned());
                 a
             }
@@ -62,7 +65,9 @@ impl Op {
     /// What the password prompt and the log say it is.
     pub fn what(&self) -> String {
         match self {
-            Op::Create { name, role, disks } => format!("Create {name} ({role}) from {}", disks.join(" ")),
+            Op::Create { name, role, layout, disks } => {
+                format!("Create {name} ({role}, {}) from {}", layout.word(), disks.join(" "))
+            }
             Op::Scrub(p) => format!("Scrub {p}"),
             Op::Export(p) => format!("Eject {p}"),
             Op::Import => "Import the zmags on the attached drives".into(),
@@ -178,9 +183,10 @@ mod tests {
 
     #[test]
     fn each_action_is_one_helper_verb_with_its_arguments() {
-        let c = Op::Create { name: "zmag-04".into(), role: Role::Backup, disks: vec!["sdi".into(), "sdj".into()] };
-        assert_eq!(c.args(), ["zmag-create", "zmag-04", "backup", "sdi", "sdj"]);
-        assert_eq!(c.what(), "Create zmag-04 (backup) from sdi sdj");
+        let disks = vec!["sdi".into(), "sdj".into()];
+        let c = Op::Create { name: "zmag-04".into(), role: Role::Backup, layout: super::super::ZLayout::Mirror, disks };
+        assert_eq!(c.args(), ["zmag-create", "zmag-04", "backup", "mirror", "sdi", "sdj"]);
+        assert_eq!(c.what(), "Create zmag-04 (backup, mirror) from sdi sdj");
         let r = Op::Replace { pool: "zmag-02".into(), old: "sdg".into(), new: "sdm".into() };
         assert_eq!(r.args(), ["zmag-replace", "zmag-02", "sdg", "sdm"]);
         // Import and clear answer per pool or per mag in their own words.

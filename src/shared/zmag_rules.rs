@@ -80,6 +80,70 @@ pub fn valid_name(name: &str) -> bool {
     (2..=3).contains(&n.len()) && n.bytes().all(|c| c.is_ascii_digit())
 }
 
+/// A zmag's layout (PLAN.md D33): one parity group that survives the loss of any one drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZLayout {
+    Mirror,
+    Raidz1,
+    Raidz2,
+    Raidz3,
+}
+
+/// The fewest and the most drives in a zmag.
+pub const MIN_DRIVES: usize = 2;
+pub const MAX_DRIVES: usize = 12;
+
+impl ZLayout {
+    /// The word `zpool create` takes.
+    pub fn word(self) -> &'static str {
+        match self {
+            ZLayout::Mirror => "mirror",
+            ZLayout::Raidz1 => "raidz1",
+            ZLayout::Raidz2 => "raidz2",
+            ZLayout::Raidz3 => "raidz3",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<ZLayout> {
+        [ZLayout::Mirror, ZLayout::Raidz1, ZLayout::Raidz2, ZLayout::Raidz3].into_iter().find(|l| l.word() == word)
+    }
+
+    /// How many of its `drives` may fail with nothing lost.
+    pub fn survives(self, drives: usize) -> usize {
+        match self {
+            ZLayout::Mirror => drives.saturating_sub(1),
+            ZLayout::Raidz1 => 1,
+            ZLayout::Raidz2 => 2,
+            ZLayout::Raidz3 => 3,
+        }
+    }
+
+    /// How many drives' worth of space holds data.
+    pub fn data_drives(self, drives: usize) -> usize {
+        match self {
+            ZLayout::Mirror => 1,
+            other => drives.saturating_sub(other.survives(drives)),
+        }
+    }
+}
+
+/// The layouts offered for `drives` (PLAN.md D33), the default first: a mirror of 2; raidz1
+/// or a 3-way mirror of 3; raidz2 or raidz1 of 4–6; raidz2 or raidz3 of 7–12 (no wide
+/// raidz1: its rebuild takes long enough for a second failure). None outside 2–12.
+pub fn layouts_for(drives: usize) -> &'static [ZLayout] {
+    match drives {
+        2 => &[ZLayout::Mirror],
+        3 => &[ZLayout::Raidz1, ZLayout::Mirror],
+        4..=6 => &[ZLayout::Raidz2, ZLayout::Raidz1],
+        7..=MAX_DRIVES => &[ZLayout::Raidz2, ZLayout::Raidz3],
+        _ => &[],
+    }
+}
+
+pub fn layout_allowed(layout: ZLayout, drives: usize) -> bool {
+    layouts_for(drives).contains(&layout)
+}
+
 pub fn valid_role(role: &str) -> bool {
     ROLES.contains(&role)
 }
@@ -136,6 +200,27 @@ pub fn valid_serial(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layouts_by_drive_count_always_survive_one_lost_drive() {
+        use ZLayout::*;
+        assert!(layouts_for(1).is_empty() && layouts_for(13).is_empty() && layouts_for(0).is_empty());
+        assert_eq!(layouts_for(2), [Mirror]);
+        assert_eq!(layouts_for(3), [Raidz1, Mirror]);
+        assert_eq!(layouts_for(6), [Raidz2, Raidz1]);
+        assert_eq!(layouts_for(7), [Raidz2, Raidz3], "no wide raidz1");
+        for n in MIN_DRIVES..=MAX_DRIVES {
+            for &l in layouts_for(n) {
+                assert!(l.survives(n) >= 1 && l.data_drives(n) >= 1, "{n} {l:?}");
+                assert_eq!(ZLayout::parse(l.word()), Some(l));
+            }
+        }
+        assert_eq!((Mirror.survives(3), Mirror.data_drives(3)), (2, 1));
+        assert_eq!((Raidz2.survives(6), Raidz2.data_drives(6)), (2, 4));
+        assert_eq!(Raidz1.data_drives(4), 3, "today's zmags");
+        assert!(layout_allowed(Raidz1, 4) && !layout_allowed(Raidz1, 7) && !layout_allowed(Mirror, 4));
+        assert_eq!(ZLayout::parse("stripe"), None);
+    }
 
     #[test]
     fn names_roles_and_the_next_free_name() {

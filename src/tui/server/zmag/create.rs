@@ -1,5 +1,6 @@
-//! A new zmag from four raw drives (`n`; PLAN.md "Create flow", docs/mockups/zmag-manager.md
-//! "New zmag"): list the raw drives, mark exactly four, confirm the next free name, the role
+//! A new zmag from 2 to 12 raw drives (`n`; PLAN.md "Create flow", D33,
+//! docs/mockups/zmag-manager.md "New zmag"): list the raw drives, mark them, choose one of the
+//! layouts allowed for that count (the default first), confirm the next free name, the role
 //! (chosen at creation, PLAN.md) and the fixed properties, then the sudo password; the
 //! helper creates the pool and mounts it, and the new zmag shows in the contents pane.
 
@@ -8,7 +9,7 @@ use crate::tui::widgets::{bad, cut, dim, pane, sel, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
-use crate::zmag::Role;
+use crate::zmag::{layouts_for, Role, ZLayout, MAX_DRIVES, MIN_DRIVES};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -34,6 +35,9 @@ pub struct Create {
     /// The next free `zmag-NN`.
     pub name: String,
     pub role: Role,
+    /// One of the layouts allowed for the marked count; back to that count's default
+    /// whenever a drive is marked or unmarked.
+    pub layout: ZLayout,
     /// Pools on the system that are not zmags (listed, never touched).
     pub others: Vec<String>,
     pub error: Option<String>,
@@ -41,15 +45,18 @@ pub struct Create {
 
 pub const HELP: &[&str] = &[
     "",
-    "  A zmag is four drives in ZFS RAIDZ1. Only raw drives are listed: whole disks with no",
+    "  A zmag is 2 to 12 drives in one ZFS parity group that survives the loss of any one",
+    "  drive: a mirror of 2; raidz1 or a 3-way mirror of 3; raidz2 or raidz1 of 4 to 6;",
+    "  raidz2 or raidz3 of 7 to 12. Only raw drives are listed: whole disks with no",
     "  partitions, no filesystem or pool signature, nothing mounted.",
     "",
     "  A disk reached by two paths (dual-ported) is one row; a multipath device is listed",
     "  instead of its paths. Drives of different sizes are each used at the smallest size.",
-    "  Space marks or unmarks a drive; mark exactly four. In the confirm pane ←→ (or Space)",
-    "  chooses the role: primary or backup (fixed once created). The name is the next free",
-    "  zmag-NN. Enter creates it (asks for the sudo password): the four drives are erased,",
-    "  the pool is created with the fixed properties and mounted at /mnt/zmags/<name>.",
+    "  Space marks or unmarks a drive. l chooses the layout (marking a drive goes back to",
+    "  the default for the count); ←→ (or Space in the confirm pane) chooses the role:",
+    "  primary or backup (fixed once created). The name is the next free zmag-NN. Enter",
+    "  creates it (asks for the sudo password): the marked drives are erased, the pool is",
+    "  created with the fixed properties and mounted at /mnt/zmags/<name>.",
     "  Pools that are not zmags are never touched. A drive SMART calls failing is refused",
     "  by the helper. A drive with an empty partition table is not listed (named below the",
     "  list): wipe it first. The serial tells two drives of one model apart.",
@@ -58,7 +65,7 @@ pub const HELP: &[&str] = &[
 ];
 
 pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · F1 · Esc back to zmag manager"
+    " ↑↓ move · Space mark · l layout · ←→ role · Tab pane · Enter create (sudo password) · F1 · Esc back"
 }
 
 impl Create {
@@ -97,11 +104,26 @@ impl Create {
         sizes.iter().any(|s| *s != min).then_some(min)
     }
 
-    /// Usable space: three of the four drives (RAIDZ1), the smallest setting the size, less
-    /// about 3% for ZFS.
+    /// Usable space: the layout's data drives, the smallest setting the size, less about 3%
+    /// for ZFS.
     pub fn usable(&self) -> u64 {
         let sizes: Vec<u64> = self.drives.iter().filter(|d| self.marked.contains(&d.name)).map(|d| d.size).collect();
-        sizes.iter().min().map_or(0, |m| m * 3 / 100 * 97)
+        let data = self.layout.data_drives(sizes.len()) as u64;
+        sizes.iter().min().map_or(0, |m| m * data / 100 * 97)
+    }
+
+    /// The marked count changed: its default layout.
+    fn default_layout(&mut self) {
+        self.layout = layouts_for(self.marked.len()).first().copied().unwrap_or(ZLayout::Raidz2);
+    }
+
+    /// `l`: the next layout allowed for the marked count.
+    fn next_layout(&mut self) {
+        let offered = layouts_for(self.marked.len());
+        let at = offered.iter().position(|l| *l == self.layout).map_or(0, |i| i + 1);
+        if let Some(l) = offered.get(at % offered.len().max(1)) {
+            self.layout = *l;
+        }
     }
 }
 
@@ -116,6 +138,7 @@ impl App {
             pane: Pane::Drives,
             name: String::new(),
             role: Role::Primary,
+            layout: ZLayout::Raidz2,
             others: Vec::new(),
             error: None,
         };
@@ -142,21 +165,24 @@ impl App {
                 let name = c.drives.get(c.sel)?.name.clone();
                 if let Some(i) = c.marked.iter().position(|m| *m == name) {
                     c.marked.remove(i);
-                } else if c.marked.len() < 4 {
+                } else if c.marked.len() < MAX_DRIVES {
                     c.marked.push(name);
                 } else {
-                    self.status = Some((false, "four drives are marked already; unmark one first".into()));
+                    self.status = Some((false, format!("{MAX_DRIVES} drives are marked already; unmark one first")));
                 }
+                c.default_layout();
             }
+            KeyCode::Char('l') => c.next_layout(),
             KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') => c.role = c.role.other(),
-            KeyCode::Enter if c.marked.len() != 4 => {
-                self.status = Some((false, format!("mark exactly four drives ({} marked)", c.marked.len())));
+            KeyCode::Enter if !crate::zmag::layout_allowed(c.layout, c.marked.len()) => {
+                let n = c.marked.len();
+                self.status = Some((false, format!("mark {MIN_DRIVES} to {MAX_DRIVES} drives ({n} marked)")));
             }
             KeyCode::Enter => {
                 // In the list's order, as the screen shows them.
                 let disks: Vec<String> =
                     c.drives.iter().filter(|d| c.marked.contains(&d.name)).map(|d| d.name.clone()).collect();
-                let op = Op::Create { name: c.name.clone(), role: c.role, disks };
+                let op = Op::Create { name: c.name.clone(), role: c.role, layout: c.layout, disks };
                 return self.zmag.sudo_step(op);
             }
             _ => {}
@@ -194,7 +220,7 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
         l.extend(wrap(&text, w.saturating_sub(3)).into_iter().map(|t| Line::styled(format!("   {t}"), warn())));
     }
     l.push(Line::raw(""));
-    l.push(Line::raw(format!(" {} of 4 marked", c.marked.len())));
+    l.push(Line::raw(format!(" {} marked ({MIN_DRIVES} to {MAX_DRIVES})", c.marked.len())));
     l.push(Line::raw(""));
     l.push(Line::raw(" Space mark / unmark"));
     l.push(Line::styled(" Only drives with no pool and no partitions are listed.", dim()));
@@ -207,7 +233,7 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
     for o in &c.others {
         l.push(Line::styled(format!("   {o:<10}not a zmag, ignored"), dim()));
     }
-    f.render_widget(Paragraph::new(l).block(pane("1 Raw drives (mark exactly four)", c.pane == Pane::Drives)), left);
+    f.render_widget(Paragraph::new(l).block(pane("1 Raw drives (mark 2 to 12)", c.pane == Pane::Drives)), left);
     confirm(f, right, c);
 }
 
@@ -218,17 +244,17 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
         Line::raw(""),
         Line::raw(format!(" name          {}  (auto-generated, next free)", c.name)),
         Line::raw(format!(" role          {} {}   ←→ chooses", role(Role::Primary), role(Role::Backup))),
-        // The usable size only once four are marked; until then, how many are (6562fcb/78837b2).
-        Line::raw(match c.marked.len() {
-            4 => format!(" layout        raidz1 · 4 drives · about {} usable", human(c.usable())),
-            n => format!(" layout        raidz1 · 4 drives needed · {n} marked"),
-        }),
+    ];
+    // The layouts and the usable size only once enough are marked; until then, how many are
+    // (6562fcb/78837b2).
+    l.extend(layout_lines(c));
+    l.extend([
         match c.smallest() {
             Some(min) => Line::styled(format!(" mixed sizes: each drive used at {}", human(min)), warn()),
             None => Line::raw(""),
         },
         Line::raw(" fixed properties"),
-    ];
+    ]);
     let safe = crate::shared::zmag_rules::SAFE_PROPS;
     for (k, v) in crate::shared::zmag_rules::FIXED_PROPS.iter().filter(|p| !safe.contains(p)) {
         l.push(Line::raw(format!("   {k}={v}")));
@@ -237,11 +263,13 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(format!("   {}=off", safe.map(|p| p.0).join(", "))));
     l.push(Line::raw(format!("   magvault:role={}", c.role)));
     l.push(Line::raw(""));
-    if picked.len() == 4 {
-        l.push(Line::from(vec![Span::styled(format!(" [!] Drives {} will be erased.", picked.join(" ")), warn())]));
+    if crate::zmag::layout_allowed(c.layout, picked.len()) {
+        let text = format!("[!] Drives {} will be erased.", picked.join(" "));
+        let w = area.width.saturating_sub(4) as usize;
+        l.extend(wrap(&text, w).into_iter().map(|t| Line::from(vec![Span::styled(format!(" {t}"), warn())])));
         l.push(Line::raw(" This cannot be undone."));
     } else {
-        l.push(Line::styled(format!(" Mark four drives ({} marked).", picked.len()), dim()));
+        l.push(Line::styled(format!(" Mark {MIN_DRIVES} to {MAX_DRIVES} drives ({} marked).", picked.len()), dim()));
         l.push(Line::raw(""));
     }
     l.push(Line::raw(""));
@@ -255,18 +283,40 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     f.render_widget(Paragraph::new(l).block(pane("2 Confirm", c.pane == Pane::Confirm)), area);
 }
 
+/// The layout rows of the confirm pane: the layouts offered (the chosen one in brackets) and
+/// what it gives, or how many drives are marked.
+fn layout_lines(c: &Create) -> [Line<'static>; 2] {
+    let n = c.marked.len();
+    let offered = layouts_for(n);
+    if offered.is_empty() {
+        return [Line::raw(format!(" layout        {MIN_DRIVES} to {MAX_DRIVES} drives · {n} marked")), Line::raw("")];
+    }
+    let words: Vec<String> = offered
+        .iter()
+        .map(|l| if *l == c.layout { format!("[{}]", l.word()) } else { format!(" {} ", l.word()) })
+        .collect();
+    let hint = if offered.len() > 1 { "   l chooses" } else { "" };
+    let (lost, size) = (c.layout.survives(n), human(c.usable()));
+    [
+        Line::raw(format!(" layout        {}{hint}", words.join(" "))),
+        // Room at 120x36 for 12 drives and a two-digit TB size.
+        Line::raw(format!("   {n} drives · {lost} may fail · about {size} usable")),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::fixtures::*;
     use super::super::*;
     use crate::tui::server::tests::{ch, key, press, screen};
+    use crate::zmag::ZLayout;
 
     fn one(a: &mut App, k: KeyEvent) -> Option<Action> {
         press(a, &[k]).into_iter().next()
     }
 
-    #[test]
-    fn a_new_zmag_from_exactly_four_raw_drives() {
+    /// The create screen with five raw 4 TB drives and one stale multipath map.
+    fn five_drives() -> App {
         let mut a = zmag_app();
         assert_eq!(one(&mut a, ch('n')), Some(Action::Zmag(ZAct::Load)));
         let lsblk: String = [("sdi", "ST4000VN006"), ("sdj", "ST4000VN006"), ("sdk", "ST4000VN006"), ("sdl", "ST4000VN006"), ("sdm", "WD40EFAX")]
@@ -280,12 +330,44 @@ mod tests {
         c.left_out = crate::zmag::drives::left_out(stale);
         c.set_drives(&tabs, &others);
         assert_eq!(c.name, "zmag-04", "the next free name, the remote zmag-03 counted");
-        // Three marked: Enter refuses.
-        press(&mut a, &[ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')]);
+        a
+    }
+
+    #[test]
+    fn the_layouts_offered_follow_the_marked_count() {
+        let mut a = five_drives();
+        // One marked: Enter refuses; no layout or usable size yet.
+        press(&mut a, &[ch(' ')]);
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
-        assert!(a.status.as_ref().unwrap().1.contains("mark exactly four drives (3 marked)"));
-        press(&mut a, &[key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')]);
-        assert!(a.status.as_ref().unwrap().1.contains("four drives are marked already"));
+        assert!(a.status.as_ref().unwrap().1.contains("mark 2 to 12 drives (1 marked)"));
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("layout        2 to 12 drives · 1 marked") && !s.contains("usable"), "{s}");
+        // Two: a mirror, the only layout offered.
+        press(&mut a, &[key(KeyCode::Down), ch(' ')]);
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("layout        [mirror]") && !s.contains("l chooses"), "{s}");
+        assert!(s.contains("2 drives · 1 may fail · about 3.9 TB usable"), "{s}");
+        // Three: raidz1 first, a 3-way mirror with `l`.
+        press(&mut a, &[key(KeyCode::Down), ch(' ')]);
+        assert!(screen(&a, 150, 42).contains("[raidz1]  mirror    l chooses"));
+        press(&mut a, &[ch('l')]);
+        assert!(screen(&a, 150, 42).contains("3 drives · 2 may fail · about 3.9 TB usable"));
+        // Twelve at most.
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        let keep = std::mem::replace(&mut c.marked, (0..12).map(|i| format!("x{i}")).collect());
+        press(&mut a, &[key(KeyCode::Down), ch(' ')]);
+        assert!(a.status.as_ref().unwrap().1.contains("12 drives are marked already"));
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.marked = keep;
+        press(&mut a, &[ch(' ')]);
+        assert!(screen(&a, 150, 42).contains("4 drives · 2 may fail · about 7.8 TB usable"), "raidz2 by default");
+    }
+
+    #[test]
+    fn a_new_zmag_from_four_raw_drives_in_raidz1() {
+        let mut a = five_drives();
+        let four = [ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' '), key(KeyCode::Down), ch(' ')];
+        press(&mut a, &four);
         // A drive SMART called failing is red and cannot be marked.
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         // Refused by the helper while marked: unmarked when the drives are read again.
@@ -293,36 +375,32 @@ mod tests {
         c.drives[4].failing = true;
         c.unmark_failing();
         assert!(!c.marked.contains(&c.drives[4].name));
-        press(&mut a, &[ch(' ')]);
+        press(&mut a, &[key(KeyCode::Down), ch(' ')]);
         assert!(a.status.as_ref().unwrap().1.contains("sdm (ZC2sdm) is SMART failing; it is not used"));
         for (w, h) in [(150, 42), (120, 36)] {
             assert!(screen(&a, w, h).contains("SMART failing"), "whole at {w}x{h}\n{}", screen(&a, w, h));
         }
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         c.drives[4].failing = false;
-        // With fewer than four marked: how many, and no usable size yet.
-        let keep = std::mem::take(&mut c.marked);
-        c.marked = keep[..2].to_vec();
-        let s = screen(&a, 150, 42);
-        assert!(s.contains("raidz1 · 4 drives needed · 2 marked") && !s.contains("usable"), "{s}");
-        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
-        c.marked = keep;
+        assert_eq!(c.marked.len(), 4);
+        press(&mut a, &[ch('l')]);
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
                 "Zmag manager  ·  new zmag",
-                "1 Raw drives (mark exactly four)",
+                "1 Raw drives (mark 2 to 12)",
                 "[x] sdi    ST4000VN0… ZC2sdi       4.0 TB   raw",
                 "[ ] sdm",
                 "not listed: dm-3 (mpathc) has a partition table",
                 "nothing on it;",
                 "to use it",
-                "4 of 4 marked",
+                "4 marked (2 to 12)",
                 "tank      not a zmag, ignored",
                 "2 Confirm",
                 "zmag-04  (auto-generated, next free)",
                 "[primary]  backup",
-                "raidz1 · 4 drives · about 11.6 TB usable",
+                "[raidz1]",
+                "4 drives · 1 may fail · about 11.6 TB usable",
                 "recordsize=1M",
                 "compression=lz4",
                 "atime=off",
@@ -337,24 +415,28 @@ mod tests {
         press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Right)]);
         assert!(screen(&a, 120, 36).contains(" primary  [backup]"));
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(screen(&a, 120, 36).contains("Create zmag-04 (backup) from sdi sdj sdk sdl needs your sudo password."));
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("Create zmag-04 (backup, raidz1) from sdi sdj sdk sdl needs your sudo"), "{s}");
         // A longer action wraps inside the popup's margin, never into its border.
         let long = Op::Create {
             name: "zmag-11".into(),
             role: crate::zmag::Role::Primary,
+            layout: ZLayout::Raidz2,
             disks: ["dm-1", "sdi", "sdk", "dm-12", "sdo"].map(String::from).to_vec(),
         };
         let keep = a.zmag.ask.replace(super::super::Ask::Password { op: long, text: super::super::Pw("ab".into()) });
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             let row = s.lines().find(|l| l.contains("password.")).unwrap_or_default();
-            assert!(row.contains("  password.") || row.contains("  Create zmag-11"), "{w}x{h}\n{s}");
+            let wrapped = ["  password.", "  your sudo password.", "  Create zmag-11"];
+            assert!(wrapped.iter().any(|t| row.contains(t)), "{w}x{h}\n{s}");
             assert!(!s.contains("password.║"), "{w}x{h}\n{s}");
         }
         a.zmag.ask = keep;
         press(&mut a, &[ch('s')]);
         let disks = ["sdi", "sdj", "sdk", "sdl"].map(String::from).to_vec();
-        let want = Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Backup, disks };
+        let want =
+            Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Backup, layout: ZLayout::Raidz1, disks };
         assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("s".into()))))));
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!(a.zmag.sub, Sub::Main);
@@ -387,8 +469,8 @@ mod tests {
             for want in [
                 "[x] sdm    HGST HUS7…              3.0 TB   raw",
                 "2 paths: sdm sdo (one disk)",
-                "4 of 4 marked",
-                "about 5.8 TB usable",
+                "4 marked (2 to 12)",
+                "about 3.9 TB usable",
                 "mixed sizes: each drive used at 2.0 TB",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
@@ -397,7 +479,8 @@ mod tests {
         }
         press(&mut a, &[key(KeyCode::Enter), ch('s')]);
         let disks = ["sdk", "sdl", "sdm", "sdn"].map(String::from).to_vec();
-        let want = Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Primary, disks };
+        let want =
+            Op::Create { name: "zmag-04".into(), role: crate::zmag::Role::Primary, layout: ZLayout::Raidz2, disks };
         assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("s".into()))))));
     }
 }

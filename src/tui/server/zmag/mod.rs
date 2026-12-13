@@ -646,7 +646,7 @@ mod tests {
         z.set_data(fixtures::data());
         assert_eq!((z.zmag().map(|t| t.id.as_str()), z.select.as_deref()), (Some("zmag-03"), None));
         // A message lasts until the next key (it never outlives its cause or its screen).
-        a.status = Some((false, "four drives are marked already; unmark one first".into()));
+        a.status = Some((false, "12 drives are marked already; unmark one first".into()));
         press(&mut a, &[key(KeyCode::Down)]);
         assert_eq!(a.status, None);
         // Tab: the contents pane; ↑↓ there.

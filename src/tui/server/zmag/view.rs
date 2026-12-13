@@ -402,7 +402,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             popup_frame(f, area, "Clear from the recycle bin", l, 76);
         }
         Ask::Password { op, text } => {
-            // The action can be long (a create names its four drives): wrapped inside the
+            // The action can be long (a create names up to twelve drives): wrapped inside the
             // popup's margin, never into its border.
             let mut l = vec![Line::raw("")];
             let ask = format!("{} needs your sudo password.", op.what());
