@@ -1,0 +1,37 @@
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                     serve alive
+╔ 1 Server mags ═════════════════════════════════╗┌ 2 Zmag contents ───────────────────────────────────────────────────┐
+║                                                ║│                                                                    │
+║ project all projects ▾   (f)                   ║│   [zmag-01]                                                        │
+║                                                ║│                                                                    │
+║   mag               size       copies  01      ║│ zmag-01  backup · local · ONLINE                                   │
+║   no online mags                               ║│ 714.2 KB used of 2.8 GB · 0 mags                                   │
+║                                                ║│                                                                    │
+║ copies = zmags holding it; 0 or 1 in amber.    ║│ mag                 size                                           │
+║                                                ║│   no mags on it yet                                                │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║           ╔ Import the zmags on the attached drives did not run ═════════════════════════════════════════╗           │
+║           ║                                                                                              ║           │
+║           ║  the helper refused: no zmag was imported                                                    ║           │
+║           ║                                                                                              ║           │
+║           ║  any key closes                                                                              ║           │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║                                                ║│                                                                    │
+║ c copy to selected zmag (whole mag)            ║│ ← → switch zmag                                                    │
+║ s snapshots   p pool health   n new zmag       ║│                                                                    │
+╚════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                     │
+│ No copy running.                                                                                                     │
+│                                                                                                                      │
+│ queued  nothing                                                                                                      │
+│ Cold pull requests  none                                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc
+ Import the zmags on the attached drives: the helper refused: no zmag was imported

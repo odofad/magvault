@@ -1,0 +1,37 @@
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  new zmag  ·  magvault · admin                                     serve alive
+╔ 1 Raw drives (mark exactly four) ══════════════════════════╗┌ 2 Confirm ─────────────────────────────────────────────┐
+║                                                            ║│                                                        │
+║ drive      model      serial       size     state          ║│ name          zmag-02  (auto-generated, next free)     │
+║   [x] loop7  loop devi…              1.1 GB   raw          ║│ role           primary  [backup]   ←→ chooses          │
+║   [x] loop8  loop devi…              1.1 GB   raw          ║│ layout        raidz1 · 4 drives · about 3.1 GB usable  │
+║   [x] loop9  loop devi…              1.1 GB   raw          ║│                                                        │
+║ ▶ [x] loop10 loop devi…              1.1 GB   raw          ║│ fixed properties                                       │
+║   [ ] sda    ST2000NM0… ZC20L911     2.0 TB   raw          ║│   recordsize=1M                                        │
+║   [ ] sdc    TOSHIBA M… 314AKTRKFWCC 2.0 TB   raw          ║│   compression=lz4                                      │
+║                                                            ║│   atime=off                                            │
+║ 4 of 4 marked                                              ║│   magvault:type=zmag                                   │
+║                                                            ║│   setuid, devices, exec, sharenfs, sharesmb=off        │
+║ Space mark / unmark                                        ║│   magvault:role=backup                                 │
+║ Only drive╔ Create zmag-02 (backup) from loop7 loop8 loop9 loop10 did not run ═══════════════════════════╗           │
+║ A disk wit║                                                                                              ║erased.    │
+║           ║  the helper refused: loop devices are not allowed (no root-owned                             ║           │
+║ Pools alre║  /etc/magvault/allow-loop-devices)                                                           ║           │
+║   wildraid║                                                                                              ║           │
+║           ║  any key closes                                                                              ║           │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│ 3  Create the pool and mount it at /mnt/zmags/zmag-02. │
+║                                                            ║│     New zmag then appears in the contents pane.        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+║                                                            ║│                                                        │
+╚════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────┘
+ ↑↓ move · Space mark · Tab pane · ←→ role · Enter create (asks sudo password) · F1 · Esc back to zmag manager
+ Create zmag-02 (backup) from loop7 loop8 loop9 loop10: the helper refused: loop devices are not allowed (no root-owned
