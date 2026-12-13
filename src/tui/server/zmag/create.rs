@@ -218,7 +218,11 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
         Line::raw(""),
         Line::raw(format!(" name          {}  (auto-generated, next free)", c.name)),
         Line::raw(format!(" role          {} {}   ←→ chooses", role(Role::Primary), role(Role::Backup))),
-        Line::raw(format!(" layout        raidz1 · 4 drives · about {} usable", human(c.usable()))),
+        // The usable size only once four are marked; until then, how many are (6562fcb/78837b2).
+        Line::raw(match c.marked.len() {
+            4 => format!(" layout        raidz1 · 4 drives · about {} usable", human(c.usable())),
+            n => format!(" layout        raidz1 · 4 drives needed · {n} marked"),
+        }),
         match c.smallest() {
             Some(min) => Line::styled(format!(" mixed sizes: each drive used at {}", human(min)), warn()),
             None => Line::raw(""),
@@ -296,6 +300,13 @@ mod tests {
         }
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         c.drives[4].failing = false;
+        // With fewer than four marked: how many, and no usable size yet.
+        let keep = std::mem::take(&mut c.marked);
+        c.marked = keep[..2].to_vec();
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("raidz1 · 4 drives needed · 2 marked") && !s.contains("usable"), "{s}");
+        let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
+        c.marked = keep;
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [

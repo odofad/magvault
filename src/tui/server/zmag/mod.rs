@@ -521,7 +521,9 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             let line = format!("{} by {by} failed: {msg}", op.what());
             // As above: the popup shows it whether or not the log line was written.
             let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
-            app.status = Some((false, format!("{}: {msg}", op.what())));
+            // The notice holds the whole reason; the status line only says where to look, so
+            // it is never cut off at 120 columns (78837b2 screen review, finding 4).
+            app.status = Some((false, format!("{} did not run: the reason is in the notice and the log", op.what())));
             app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), notice_lines(lines, msg)));
         }
     }
