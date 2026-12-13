@@ -378,37 +378,47 @@ fn import() {
         println!("no zmag to import on the attached drives");
         return;
     }
+    // What happened to each pool, printed as it goes and repeated in the refusal when none
+    // was imported, so the screen and the log name each pool and why.
+    let mut said: Vec<String> = Vec::new();
+    let mut say = |line: String| {
+        println!("{line}");
+        said.push(line);
+    };
+    // Loop devices have no /dev/disk/by-id link: with the test switch on, /dev is searched too.
+    let mut dirs = vec!["-d", "/dev/disk/by-id"];
+    if loop_allowed() {
+        dirs.extend(["-d", "/dev"]);
+    }
     let mut imported = 0;
     for (name, id, state) in candidates {
         if here.lines().any(|p| p == name) {
-            println!("{name}: a pool of that name is already imported; not imported");
+            say(format!("{name}: a pool of that name is already imported; not imported"));
             continue;
         }
         // Nothing mounted and not in the boot list until the pool checks out (S1): a pool
         // carries its own mount points, and a hostile one could mount over the system.
-        let args = ["import", "-N", "-o", "cachefile=none", "-d", "/dev/disk/by-id", &id];
+        let mut args = vec!["import", "-N", "-o", "cachefile=none"];
+        args.extend(&dirs);
+        args.push(&id);
         if status_untimed("zpool", &args) != Some(0) {
-            println!("{name}: not imported ({state})");
+            say(format!("{name}: not imported ({state})"));
             continue;
         }
-        if let Some(why) = import_refusal(&name) {
-            export_again(&name, &why);
-            continue;
-        }
-        if let Some(why) = make_safe_and_mount(&name) {
-            export_again(&name, &why);
+        if let Some(why) = import_refusal(&name).or_else(|| make_safe_and_mount(&name)) {
+            say(export_again(&name, &why));
             continue;
         }
         // Checked: back on the boot list like a zmag made here (failure only means it is
         // imported again with `i` after a restart).
         if status_untimed("zpool", &["set", "cachefile=/etc/zfs/zpool.cache", &name]) != Some(0) {
-            println!("{name}: imported, but not added to the boot list");
+            say(format!("{name}: imported, but not added to the boot list"));
         }
-        println!("{name}: imported");
+        say(format!("{name}: imported"));
         imported += 1;
     }
     if imported == 0 {
-        die("no zmag was imported");
+        die(&format!("no zmag was imported: {}", said.join("; ")));
     }
 }
 
@@ -453,14 +463,14 @@ fn make_safe_and_mount(name: &str) -> Option<String> {
     None
 }
 
-/// Unmount and export a pool that is not let in, and say why; an export that fails is
-/// said loudly, not fatal, so the rest of the import still runs (S6).
-fn export_again(name: &str, why: &str) {
+/// Unmount and export a pool that is not let in; what to say about it. An export that fails
+/// is said loudly, not fatal, so the rest of the import still runs (S6).
+fn export_again(name: &str, why: &str) -> String {
     // `zpool export` unmounts this pool's datasets itself (and only this pool's).
     if status_untimed("zpool", &["export", "-f", name]) == Some(0) {
-        println!("{name}: {why}; exported again");
+        format!("{name} refused: {why}; exported again")
     } else {
-        println!("{name}: {why}; COULD NOT BE EXPORTED: run `sudo zpool export {name}` now");
+        format!("{name} refused: {why}; COULD NOT BE EXPORTED: run `sudo zpool export {name}` now")
     }
 }
 
