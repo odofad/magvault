@@ -76,6 +76,7 @@ impl App {
             }
             KeyCode::Char('t') => {
                 self.screen = Screen::Encoder;
+                self.jfollow = true;
                 Some(Action::Refresh)
             }
             KeyCode::Char('l') => Some(self.open_library()),
@@ -112,10 +113,12 @@ impl App {
             }
             KeyCode::Up => {
                 self.jsel = self.jsel.saturating_sub(1);
+                self.jfollow = false;
                 None
             }
             KeyCode::Down => {
                 self.jsel = (self.jsel + 1).min(self.data.jobs.len().saturating_sub(1));
+                self.jfollow = false;
                 None
             }
             _ if self.busy() => None,

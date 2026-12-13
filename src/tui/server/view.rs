@@ -1,5 +1,5 @@
-//! Drawing the server TUI: header and footer, the dashboard, the Project manager, the
-//! Encoder, and the popups.
+//! Drawing the server TUI: header and footer, the dashboard, the Project manager (the
+//! Encoder is in `encoder_view.rs`), and the popups.
 
 use super::*;
 
@@ -59,7 +59,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
         Screen::Encoder => {
             header(f, head, "Encoder", app);
-            encoder_screen(f, body, app);
+            super::encoder_view::encoder_screen(f, body, app);
             f.render_widget(
                 Paragraph::new(Line::styled(" ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc", dim())),
                 keys,
@@ -152,106 +152,6 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::styled(format!("  Database: {e}"), warn()));
     }
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
-}
-
-fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
-    let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(42)]).areas(area);
-    let mut l = Vec::new();
-    let mut last = "";
-    let mut sel_line = 0;
-    for (i, j) in app.data.jobs.iter().enumerate() {
-        let g = match j.status {
-            JobStatus::Running => "Active",
-            JobStatus::Queued => "Waiting",
-            JobStatus::Failed => "Failed",
-            _ => "Finished (latest)",
-        };
-        if g != last {
-            if !l.is_empty() {
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
-            last = g;
-        }
-        if i == app.jsel {
-            sel_line = l.len();
-        }
-        let mark = if i == app.jsel { "▶ " } else { "  " };
-        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.folder, j.project, j.profile);
-        match j.status {
-            JobStatus::Running => {
-                l.push(Line::raw(head));
-                l.push(Line::raw(format!(
-                    "     {} {:>3}%  {}/{} clip(s){}",
-                    bar(j.progress, 40),
-                    j.progress,
-                    j.clips_done,
-                    j.clips_total,
-                    if j.cancel_requested { " · cancelling" } else { "" }
-                )));
-            }
-            JobStatus::Queued => {
-                l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total)))
-            }
-            JobStatus::Failed => {
-                l.push(Line::styled(format!("{head}  ✖"), warn()));
-                l.push(Line::styled(format!("     {}", j.error.chars().take(100).collect::<String>()), warn()));
-            }
-            st => l.push(Line::styled(
-                format!("{head}  · {st} {}", j.finished_at.get(..16).unwrap_or(&j.finished_at)),
-                dim(),
-            )),
-        }
-    }
-    if app.data.jobs.is_empty() {
-        l.push(Line::styled(
-            "  No encoder jobs. A mag assigned to a real project queues its 320p job; n starts an ad-hoc job.",
-            dim(),
-        ));
-    }
-    let h = left.height.saturating_sub(2) as usize;
-    let skip = sel_line.saturating_sub(h.saturating_sub(3));
-    let title = format!(
-        "Queue · {} · depth {}",
-        // §14 allowed: the queue's on-screen word (not paused), not a job state.
-        if app.data.paused { "PAUSED" } else { "running" },
-        app.data.jobs.iter().filter(|j| j.status == JobStatus::Queued).count()
-    );
-    f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
-
-    let mut d = vec![Line::raw("")];
-    if let Some(j) = app.selected_job() {
-        d.push(Line::styled(
-            format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
-            Style::default().add_modifier(Modifier::BOLD),
-        ));
-        d.push(Line::raw(format!("  Mag      {}", j.folder)));
-        d.push(Line::raw(format!("  Project  {}", j.project)));
-        d.push(Line::raw(format!("  Profile  {}", j.profile)));
-        d.push(Line::raw(format!("  Clips    {} of {}", j.clips_done, j.clips_total)));
-        d.push(Line::raw(format!("  Status   {}", j.status)));
-        d.push(Line::raw(format!("  Priority {:+}", j.priority)));
-        d.push(Line::raw(format!("  Output   {}/", j.output_root)));
-        if j.attempts > 1 {
-            d.push(Line::raw(format!("  Runs     {}", j.attempts)));
-        }
-        if j.kind == JobType::Custom {
-            d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
-            d.push(Line::styled("  as an asset.", dim()));
-        }
-        if app.show_tech {
-            d.push(Line::styled(format!("  {}", j.id), dim()));
-        }
-    }
-    d.push(Line::raw(""));
-    d.push(Line::styled("  Encoder", Style::default().add_modifier(Modifier::BOLD)));
-    d.push(Line::raw(format!("  {}", app.data.backend)));
-    for def in &app.data.defaults {
-        d.push(Line::raw(format!("  {def}")));
-    }
-    d.push(Line::styled("  Rules: aspect kept, exact fps,", dim()));
-    d.push(Line::styled("  no audio downmix.", dim()));
-    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Selected job", false)), right);
 }
 
 fn group(p: &Project) -> &'static str {

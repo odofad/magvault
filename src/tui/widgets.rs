@@ -91,6 +91,17 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 /// A string cut to `w` characters.
+/// The end of a text that does not fit, `…` in front: a path keeps its file name
+/// (`…STREAM/00000.MTS`).
+pub fn cut_left(s: &str, w: usize) -> String {
+    let n = s.chars().count();
+    if n <= w {
+        return s.to_string();
+    }
+    let keep: String = s.chars().skip(n + 1 - w.max(1)).collect();
+    format!("…{keep}")
+}
+
 pub fn cut(s: &str, w: usize) -> String {
     if s.chars().count() <= w {
         s.to_string()

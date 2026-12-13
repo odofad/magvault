@@ -7,7 +7,7 @@ use crate::library::store::PullStatus;
 use crate::library::ExportView;
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{cut, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::Line;
@@ -124,7 +124,7 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         let c = &l.clips[i];
         let mark = if l.listed(&c.id) { "+" } else { " " };
         let Some(p) = c.proxy else {
-            lines.push(Line::raw(format!("{}{mark}{}", sel(i == l.csel), cut(&c.rel, w))));
+            lines.push(Line::raw(format!("{}{mark}{}", sel(i == l.csel), cut_left(&c.rel, w))));
             continue;
         };
         let style = match p {
@@ -134,7 +134,8 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         };
         let pad = w.saturating_sub(p.word().len() + 1);
         lines.push(Line::from(vec![
-            ratatui::text::Span::raw(format!("{}{mark}{:<pad$} ", sel(i == l.csel), cut(&c.rel, pad))),
+            // A deep path keeps its file name: `…STREAM/00000.MTS` (serval retest 5a74744).
+            ratatui::text::Span::raw(format!("{}{mark}{:<pad$} ", sel(i == l.csel), cut_left(&c.rel, pad))),
             ratatui::text::Span::styled(p.word(), style),
         ]));
     }
@@ -161,7 +162,7 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     }
     lines.push(Line::raw(""));
     if let Some(c) = l.clip() {
-        lines.push(Line::raw(cut(&format!(" ▶  {}", c.rel), w)));
+        lines.push(Line::raw(format!(" ▶  {}", cut_left(&c.rel, w.saturating_sub(4)))));
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(format!(" {}", "─".repeat(w.saturating_sub(2))), dim()));
@@ -223,7 +224,9 @@ fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: 
         }
     } else {
         lines.push(Line::raw(cut(&format!(" started {}", e.started), w)));
-        lines.push(Line::styled(" the media copy comes in a later pass", dim()));
+        for t in wrap("the media copy comes in a later pass", w.saturating_sub(2)) {
+            lines.push(Line::styled(format!(" {t}"), dim()));
+        }
         if side == Side::Client && e.pulls.iter().any(|p| p.status.open()) {
             lines.push(Line::styled(" waiting for its cold mags", dim()));
         }

@@ -46,6 +46,7 @@ mod app;
 pub mod bins;
 pub mod clientkeys;
 mod data;
+mod encoder_view;
 mod keys;
 pub mod library;
 pub mod logging;

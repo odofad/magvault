@@ -174,6 +174,9 @@ pub struct App {
     pub show_tech: bool,
     /// Encoder: the selected job.
     pub jsel: usize,
+    /// Encoder: the selection follows the running job until ↑↓ moves it (serval retest
+    /// 5a74744, finding 5).
+    pub jfollow: bool,
     /// The Logging screen.
     pub log: super::logging::Logbook,
     /// The Library screen.
@@ -204,6 +207,7 @@ impl App {
             status: None,
             show_tech: false,
             jsel: 0,
+            jfollow: true,
             log: super::logging::Logbook::default(),
             lib: super::library::Library::default(),
             bins: super::bins::Bins::default(),
@@ -229,6 +233,10 @@ impl App {
             .and_then(|id| self.data.jobs.iter().position(|j| j.id == id))
             .unwrap_or(self.jsel)
             .min(self.data.jobs.len().saturating_sub(1));
+        let running = self.data.jobs.iter().position(|j| j.status == crate::encoder::queue::JobStatus::Running);
+        if let (true, Some(i)) = (self.jfollow, running) {
+            self.jsel = i;
+        }
     }
 
     pub fn selected(&self) -> Option<&Project> {
@@ -285,6 +293,26 @@ fn summary(answers: &[Outcome]) -> (bool, String) {
 mod tests {
     use super::super::tests::{admin, app, ch, job, key, press, screen};
     use super::*;
+
+    #[test]
+    fn the_encoder_selection_follows_the_running_job_until_moved() {
+        let mut a = admin();
+        let mut d = a.data.clone();
+        d.jobs = vec![job(1, "320p", "running", "B"), job(2, "320p", "queued", "C"), job(3, "320p", "done", "A")];
+        press(&mut a, &[ch('t')]);
+        a.set_data(d.clone());
+        assert_eq!(a.selected_job().unwrap().folder, "B");
+        // B is done, C runs: the cursor goes with the running job.
+        let mut d2 = d.clone();
+        d2.jobs = vec![job(2, "320p", "running", "C"), job(1, "320p", "done", "B"), job(3, "320p", "done", "A")];
+        a.set_data(d2.clone());
+        assert_eq!(a.selected_job().unwrap().folder, "C");
+        // Once moved by hand, it stays where it was put.
+        press(&mut a, &[key(KeyCode::Down)]);
+        assert_eq!(a.selected_job().unwrap().folder, "B");
+        a.set_data(d2);
+        assert_eq!(a.selected_job().unwrap().folder, "B");
+    }
 
     #[test]
     fn answers_and_busy() {
