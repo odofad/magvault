@@ -36,7 +36,8 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     clips_pane(f, clips, l);
     export_pane(f, right, l, detail);
     let (warm, cold, pulling) = l.strip();
-    let mut text = format!(" Status   warm {warm}   cold {cold}   pulling {pulling}");
+    // Counted over the export list's clips, so it says so (serval first run, finding 2).
+    let mut text = format!(" Export list   warm {warm}   cold {cold}   pulling {pulling}");
     if let Some((here, missing, pulling)) = l.proxy_strip() {
         text.push_str(&format!("      Proxies   local {here}   missing {missing}   pulling {pulling}"));
     }
@@ -292,7 +293,7 @@ mod tests {
                 "not made",
                 "p pull missing proxies",
                 "(mpv on the local 320p proxy)",
-                "Status   warm 1   cold 1   pulling 0      Proxies   local 1   missing 0   pulling 1",
+                "Export list   warm 1   cold 1   pulling 0      Proxies   local 1   missing 0   pulling 1",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }

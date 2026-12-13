@@ -116,12 +116,6 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         m.push(Line::raw("    k  Key module"));
         m.push(Line::raw("    z  Zmag manager"));
     }
-    m.extend([
-        Line::raw(""),
-        Line::styled("    Key manager and the full", dim()),
-        Line::styled("    dashboard come later in", dim()),
-        Line::styled("    Phase 2.", dim()),
-    ]);
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
     let mut l = vec![

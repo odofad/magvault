@@ -40,7 +40,7 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "name  Bamba-Cutaways",
             "B002_C010.mov",
             "e starts the export.",
-            "Status   warm 1   cold 1   pulling 0",
+            "Export list   warm 1   cold 1   pulling 0",
             "a add to list · e export",
         ] {
             assert!(s.contains(want), "{w}x{h}: {want}\n{s}");

@@ -48,7 +48,7 @@ Behaviour source of truth is `PLAN.md` ("Library module", "Export bins", "export
 │                        ││ warm = online on server    │║ + already on the export list             ║│                                                │
 │ open + closed shown    ││ cold = on a zmag only      │║ a add to list                            ║│                                                │
 └────────────────────────┘└────────────────────────────┘╚══════════════════════════════════════════╝└────────────────────────────────────────────────┘
- Status   warm 2   cold 1   pulling 0
+ Export list   warm 2   cold 1   pulling 0
  Tab pane · ↑↓ move · Enter select · a add to list · e export · Esc dashboard
 ```
 
@@ -89,7 +89,7 @@ Behaviour source of truth is `PLAN.md` ("Library module", "Export bins", "export
 │                      ││ warm = online on server  │║ + already on the export list│                                    │
 │ open + closed shown  ││ cold = on a zmag only    │║ a add to list              ║│                                    │
 └──────────────────────┘└──────────────────────────┘╚════════════════════════════╝└────────────────────────────────────┘
- Status   warm 2   cold 1   pulling 0
+ Export list   warm 2   cold 1   pulling 0
  Tab pane · ↑↓ move · Enter select · a add to list · e export · Esc dashboard
 ```
 
@@ -136,7 +136,7 @@ Behaviour source of truth is `PLAN.md` ("Library module", "Export bins", "export
 │                        ││ warm = online on server    │║ + already on the export list             ║│                                                │
 │ open + closed shown    ││ cold = on a zmag only      │║ a add to list                            ║│                                                │
 └────────────────────────┘└────────────────────────────┘╚══════════════════════════════════════════╝└────────────────────────────────────────────────┘
- Status   warm 2   cold 0   pulling 1      proxies: pulling 1 · missing 2      export request pending
+ Export list   warm 2   cold 0   pulling 1      proxies: pulling 1 · missing 2      export request pending
  Tab pane · ↑↓ move · Enter select · a add to list · e export · p pull proxies · Esc dashboard
 ```
 
@@ -177,7 +177,7 @@ Behaviour source of truth is `PLAN.md` ("Library module", "Export bins", "export
 │                      ││ warm = online on server  │║ + already on the export list│                                    │
 │ open + closed shown  ││ cold = on a zmag only    │║ a add to list              ║│                                    │
 └──────────────────────┘└──────────────────────────┘╚════════════════════════════╝└────────────────────────────────────┘
- Status   warm 2   cold 0   pulling 1      proxies: pulling 1 · missing 2      export request pending
+ Export list   warm 2   cold 0   pulling 1      proxies: pulling 1 · missing 2      export request pending
  Tab pane · ↑↓ move · Enter select · a add to list · e export · p pull proxies · Esc dashboard
 ```
 

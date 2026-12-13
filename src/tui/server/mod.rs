@@ -1,7 +1,7 @@
 //! Server `magvault ui` (PLAN.md "Producer key", "Project manager — Phase 2"): a read-only
 //! dashboard and the Project manager. The producer reaches it by SSH login as
-//! `magvault-producer`; the admin (`magvault`) sees the same screens in this slice (the
-//! Encoder, Key manager and full server dashboard come in later Phase 2 slices).
+//! `magvault-producer`; the admin (`magvault`) also gets the Encoder, Settings, Key module
+//! and Zmag manager.
 //!
 //! Read-only by construction: the database is opened read-only, and every change is a
 //! Project manager request (`projects::Request`) that `serve` checks and applies. The
