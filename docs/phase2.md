@@ -490,6 +490,9 @@ sudo useradd -m -g magvault-producer -s /bin/bash magvault-producer
 sudo usermod -aG magvault-producer magvault
 
 # 2. Config: the producer must reach and read it
+#    The producer finds the config through /etc/magvault/config-dir; write it when it is
+#    missing (magvault itself may only have ~magvault/.config/magvault/config-dir):
+sudo mkdir -p /etc/magvault && [ -s /etc/magvault/config-dir ] || echo <config> | sudo tee /etc/magvault/config-dir
 sudo chgrp -R magvault-producer /etc/magvault && sudo chmod -R g+rX /etc/magvault   # the pointer file
 sudo chgrp -R magvault-producer <config> && sudo chmod -R g+rX <config>             # the real config
 sudo setfacl -m g:magvault-producer:x <home>    # pass through a closed home (0750); x only, no listing
@@ -498,6 +501,9 @@ sudo setfacl -m g:magvault-producer:x <home>    # pass through a closed home (07
 # 3. Database: read-only for the group (rollback journal; the group needs the folder too)
 sudo chgrp magvault-producer <db> <db>/magvault.sqlite
 sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
+#    This closes the database to every other account. Another read-only observer (a test
+#    runner, a monitoring account) needs its own read-only ACL, never the producer group:
+#    sudo setfacl -m u:<observer>:rx <db> && sudo setfacl -m u:<observer>:r <db>/magvault.sqlite
 
 # 4. Producer spool and results (serve creates them on its first start)
 sudo chgrp magvault-producer <mags>/.incoming/.producer <mags>/.incoming/.producer-results
