@@ -94,7 +94,8 @@ echo "== help"
 top=$("$MV" --help)
 for c in init ingest reconcile serve gate cards sync usb projects project-log staging ui; do grep -qE "^  $c +" <<<"$top" || fail "--help misses $c"; done
 grep -qE -- "--(project|camera|via|device|spool|verify-hashes|once|scan-root)" <<<"$top" && { echo "$top"; fail "--help dumps command flags"; }
-[ "$(wc -l <<<"$top")" -lt 40 ] || fail "--help is long ($(wc -l <<<"$top") lines)"
+# One line per command, so it grows with the modules (PLAN.md "Help"): short is under 45.
+[ "$(wc -l <<<"$top")" -lt 45 ] || fail "--help is long ($(wc -l <<<"$top") lines)"
 pass "magvault --help: commands only, grouped, no flag lists"
 ih=$("$MV" ingest --help)
 grep -q "^magvault ingest — " <<<"$ih" && grep -q -- "--camera" <<<"$ih" && grep -q -- "--via" <<<"$ih" && grep -q "^EXAMPLE" <<<"$ih" || { echo "$ih"; fail "ingest --help"; }
@@ -986,6 +987,22 @@ grep -q "WARN   client    dit-a  Encoder by client producer key dit-a refused: t
 grep -q "WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder cancel 1234abcd)" "$SRV"/logs/*.log || fail "gate refusal (normal key) not in the server log"
 [ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "a client changed the queue"
 pass "client keys: encoder refused on the client and by the gate, each refusal logged (client log / server log)"
+
+echo "== magvault keys: generate (written to a new file, or printed), add, revoke, through serve"
+expect_fail "generate refuses an --out that exists before making a key" "exists already" ms keys generate cart-g --out "$SCFG/magvault.conf"
+ms keys generate cart-g --out "$W/cart-g.key" > "$W/keys-gen.out" || fail "keys generate --out"
+[ "$(stat -c %a "$W/cart-g.key")" = 600 ] && grep -q "BEGIN OPENSSH PRIVATE KEY" "$W/cart-g.key" || fail "the private key file (0600)"
+grep -q "INFO   keys      private key for cart-g written to $W/cart-g.key; not kept on the server" "$SRV"/logs/*.log || fail "key write not logged"
+ms keys generate cart-p > "$W/keys-print.out" || fail "keys generate (printed, piped)"
+grep -q "BEGIN OPENSSH PRIVATE KEY" "$W/keys-print.out" || fail "the private key printed once"
+ms keys list | grep -q "^cart-g " && ms keys list | grep -q "^cart-p " || fail "generated keys listed"
+grep -rlq "PRIVATE KEY" "$SCFG" "$SRV" 2>/dev/null && fail "a private key kept on the server" || true
+ls -d /dev/shm/magvault-key-* 2>/dev/null && fail "a key folder left in /dev/shm" || true
+expect_fail "revoke without --yes on no terminal" "add --yes to go ahead" ms keys revoke cart-p </dev/null
+ms keys revoke cart-p --yes | grep -q "client key cart-p revoked" || fail "keys revoke"
+ms keys list | grep -q "^cart-p " && fail "revoked key still listed"
+expect_fail "a client config refuses keys" "is a server command" mc keys
+pass "keys: generate written (0600, logged) or printed, list, revoke with --yes; client refused"
 TM=$(sql "select m.folder from mags m join projects p on p.id=m.project_id where p.kind='temp' and m.status='online' and exists (select 1 from clips c where c.mag_id=m.id) limit 1")
 if [ -n "$TM" ]; then
   expect_fail "no ad-hoc job on a temp-project mag" "ad-hoc jobs are for mags of real projects" ms encoder new "$TM" --profile default-320p

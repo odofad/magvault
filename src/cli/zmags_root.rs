@@ -4,8 +4,7 @@
 //! time, checked first and logged as the Zmag manager does (`zmag::helper::run_logged`).
 //! The reads that need no root: pool status, raw drives, snapshots. Admin only, as the screen.
 
-use super::args::Cli;
-use super::zmags::{confirmed, Yes};
+use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::fieldset::Secret;
 use crate::tui::server::zmag::data::{self, Place, Tab, ZData};
@@ -39,7 +38,7 @@ pub(super) fn is_root_action(sub: &str) -> bool {
 pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result<()> {
     let role = cli.take("--role");
     let layout = cli.take("--layout");
-    let yes = if cli.flag(&["--yes", "-y"]) { Yes::Given } else { Yes::Missing };
+    let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
     let uid = projects::own_uid().unwrap_or(u32::MAX);
     if !projects::is_admin(uid, projects::serve_uid(cfg)) {

@@ -6,7 +6,6 @@ pub const TOP: &str = "\
 magvault — archive and retrieval for camera media mags
 
 USAGE
-  magvault                       the terminal UI (client config, on a terminal)
   magvault [--config <dir>] <command> [options]
   magvault <command> --help      purpose, flags and an example (or: magvault help <command>)
 
@@ -20,6 +19,7 @@ SERVER COMMANDS (config without `mode: client`)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
+  keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
@@ -30,7 +30,7 @@ CLIENT COMMANDS (config with `mode: client`)
   jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
-  ui          the terminal UI: the client's dashboard, or the server's modules
+  ui          the terminal UI (on a client also `magvault` alone, on a terminal)
   status      the dashboard as text (client: server, role, pending; server: serve, queue)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
@@ -40,8 +40,8 @@ BOTH
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, ~/.config/magvault/config-dir,
                    /etc/magvault/config-dir)
-  --verbose, --debug   DEBUG lines in the daily log for this run (else `debug: yes` in magvault.conf)
-  --version        print the version
+  --verbose, --debug   DEBUG lines in the log for this run (else `debug: yes` in magvault.conf)
+  --version        print the version · --help, -h  this text
 ";
 
 const INIT: &str = "\
@@ -498,6 +498,30 @@ EXAMPLE
   magvault zmags copy 20261203_4bfb9afb zmag-02
 ";
 
+const KEYS: &str = "\
+magvault keys — the client keys (server, admin)
+
+The keys sshd serves through `magvault authorized-keys`. Each change is a request that serve
+applies and logs; nothing edits authorized_keys. A label is lower-case letters, digits and
+-, at most 32.
+
+USAGE
+  magvault keys [list]                    label, type and fingerprint of each key
+  magvault keys add <label> <public key>  a key the client made (the whole .pub line, or -
+                                          to read it from stdin)
+  magvault keys generate <label> [--out <file>]
+                                          a new pair; the private key is printed once (on a
+                                          terminal you say it is saved) or written to a new
+                                          file only its owner can read. Never kept on the
+                                          server: not handed over, it is discarded and its
+                                          public key revoked
+  magvault keys revoke <label> [--yes]    that client can no longer log in (asks first)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
+";
+
 const LOGS: &str = "\
 magvault logs — the daily log (server or client)
 
@@ -541,6 +565,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "init" => INIT,
         "bins" => BINS,
         "logs" => LOGS,
+        "keys" => KEYS,
         "zmags" => ZMAGS,
         "settings" => SETTINGS,
         "ingest" => INGEST,
@@ -588,6 +613,7 @@ mod tests {
             "logs",
             "settings",
             "zmags",
+            "keys",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -619,6 +645,7 @@ mod tests {
             "logs",
             "settings",
             "zmags",
+            "keys",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

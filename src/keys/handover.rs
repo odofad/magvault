@@ -134,6 +134,22 @@ pub fn kept_private(mode: u32) -> bool {
 pub const NOT_PRIVATE: &str =
     "this drive cannot keep the key private (FAT): move it to the client and delete it from the stick";
 
+/// What is said and logged once the key is written, and whether the file is readable by
+/// its owner only (a FAT stick does not keep 0600: then the note says so).
+pub fn written_note(label: &str, path: &Path, mode: u32) -> (bool, String) {
+    let line = format!("private key for {label} written to {}; not kept on the server", path.display());
+    if kept_private(mode) {
+        (true, line)
+    } else {
+        (false, format!("{line}; {NOT_PRIVATE}"))
+    }
+}
+
+/// Said when a generated key is dropped unwritten: its public key is revoked too.
+pub fn discarded_note(label: &str) -> String {
+    format!("private key for {label} discarded, not written; its public key is revoked")
+}
+
 /// A mounted USB or removable drive the key can be written to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drive {

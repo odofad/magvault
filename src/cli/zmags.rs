@@ -4,7 +4,7 @@
 //! clear, forget, auto-backup), each checked first as the screen checks it. The root actions
 //! (import, eject, scrub, …) are in `zmags_root`. Admin only: serve refuses another account.
 
-use super::args::Cli;
+use super::args::{confirmed, Cli, Yes};
 use crate::error::{Error, Result};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
@@ -25,7 +25,7 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         bail!("--project is for `zmags mags`");
     }
     let wait = cli.wait()?;
-    let yes = if cli.flag(&["--yes", "-y"]) { Yes::Given } else { Yes::Missing };
+    let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
     let d = data::load(cfg);
     if let Some(e) = &d.error {
@@ -87,29 +87,6 @@ fn send(cfg: &config::Config, reqs: &[Request], wait: std::time::Duration) -> Re
 fn print(lines: Vec<String>) -> Result<()> {
     for l in lines {
         println!("{l}");
-    }
-    Ok(())
-}
-
-/// Whether `--yes` was given.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Yes {
-    Missing,
-    Given,
-}
-
-/// A destructive action needs `--yes`, or a yes on the terminal (the screen asks for a typed
-/// `yes` or name).
-pub(super) fn confirmed(yes: Yes, what: &str) -> Result<()> {
-    use std::io::IsTerminal;
-    if yes == Yes::Given {
-        return Ok(());
-    }
-    if !std::io::stdin().is_terminal() {
-        bail!("{what}: add --yes to go ahead; nothing was done");
-    }
-    if !crate::out::confirm(&format!("{what}. Go ahead?"))? {
-        bail!("not confirmed; nothing was done");
     }
     Ok(())
 }

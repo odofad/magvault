@@ -68,15 +68,10 @@ pub enum Privacy {
     Open,
 }
 
-/// What is said and logged once the key is written: (fine, text). A file others can read
-/// gets the FAT note.
+/// What is said and logged once the key is written (`handover::written_note`).
 pub fn written_note(label: &str, path: &std::path::Path, mode: u32) -> (Privacy, String) {
-    let line = format!("private key for {label} written to {}; not kept on the server", path.display());
-    if handover::kept_private(mode) {
-        (Privacy::Kept, line)
-    } else {
-        (Privacy::Open, format!("{line}; {}", handover::NOT_PRIVATE))
-    }
+    let (kept, line) = handover::written_note(label, path, mode);
+    (if kept { Privacy::Kept } else { Privacy::Open }, line)
 }
 
 /// A generated key on its way to its client.
@@ -116,20 +111,13 @@ impl KeyScreen {
 
     /// The label is a client label no key has yet.
     fn check_label(&self, label: &str) -> Result<(), String> {
-        if !crate::gate::valid_client(label) {
-            return Err("a label is lower-case letters, digits and -, at most 32".into());
-        }
-        if self.list.iter().any(|k| k.label == label) {
-            return Err(format!("there is a key labelled {label} already"));
-        }
-        Ok(())
+        keys::check_new_label(&self.list, label).map_err(|e| e.into_msg())
     }
 
     /// Drop the generated private key (wiped) and say why.
     fn discard(&mut self) -> Option<Request> {
         let h = self.hand.take()?;
-        self.note =
-            Some((false, format!("private key for {} discarded, not written; its public key is revoked", h.label)));
+        self.note = Some((false, handover::discarded_note(&h.label)));
         let mut r = Request::new(RequestAction::KeyRevoke).ok()?;
         r.name = h.label;
         Some(r)

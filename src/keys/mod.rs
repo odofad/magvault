@@ -125,6 +125,21 @@ fn write(config: &Path, keys: &[ClientKey]) -> Result<()> {
     Ok(())
 }
 
+/// A label for a new key: a gate label no key has yet (the Key module and `magvault keys`
+/// check it before anything is made; serve checks it again).
+///
+/// # Errors
+/// Not a client label, or taken.
+pub fn check_new_label(keys: &[ClientKey], label: &str) -> Result<()> {
+    if !crate::gate::valid_client(label) {
+        crate::bail!("a label is lower-case letters, digits and -, at most 32");
+    }
+    if keys.iter().any(|k| k.label == label) {
+        crate::bail!("there is a key labelled {label} already");
+    }
+    Ok(())
+}
+
 /// serve: add a client key. The label is a gate label, new, and the key is not already
 /// another client's. Returns the fingerprint.
 ///

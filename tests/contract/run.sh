@@ -253,6 +253,14 @@ run "zmags clear: nothing waits" ms zmags clear
 run "zmags new: needs a role" ms zmags new sdx sdy
 run "zmags smart: not a disk" ms zmags smart sda1
 run "zmags status: --role refused" ms zmags status zmag-01 --role primary
+run "keys (none yet)" ms keys
+run "keys add" ms keys add cart-a "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn someone@host"
+run "keys add: the same key again" ms keys add cart-b "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn someone@host"
+run "keys add: not a label" ms keys add "Cart B" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn someone@host"
+run "keys (one)" ms keys list
+run "keys revoke: unknown" ms keys revoke nope --yes
+run "keys revoke" ms keys revoke cart-a --yes
+run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

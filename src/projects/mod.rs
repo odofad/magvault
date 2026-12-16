@@ -43,7 +43,7 @@ pub mod pullback;
 mod request;
 pub mod store;
 
-pub use apply::{apply, apply_spool};
+pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub(crate) use jobcard::queued;
 pub use jobcard::{
     answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,

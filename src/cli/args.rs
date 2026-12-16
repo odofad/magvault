@@ -52,6 +52,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
     "--module",
     "--name",
     "--notes",
+    "--out",
     "--profile",
     "--file",
     "--project",
@@ -122,7 +123,38 @@ pub(super) fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> 
     Ok(cli)
 }
 
+/// Whether `--yes` was given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Yes {
+    Missing,
+    Given,
+}
+
+/// A destructive action needs `--yes`, or a yes on the terminal (the screen asks for a typed
+/// `yes` or name).
+pub(super) fn confirmed(yes: Yes, what: &str) -> Result<()> {
+    use std::io::IsTerminal;
+    if yes == Yes::Given {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        bail!("{what}: add --yes to go ahead; nothing was done");
+    }
+    if !out::confirm(&format!("{what}. Go ahead?"))? {
+        bail!("not confirmed; nothing was done");
+    }
+    Ok(())
+}
+
 impl Cli {
+    /// `--yes` / `-y`.
+    pub(super) fn yes(&self) -> Yes {
+        if self.flag(&["--yes", "-y"]) {
+            Yes::Given
+        } else {
+            Yes::Missing
+        }
+    }
     pub(super) fn flag(&self, names: &[&str]) -> bool {
         self.opts.iter().any(|(n, _)| names.contains(&n.as_str()))
     }

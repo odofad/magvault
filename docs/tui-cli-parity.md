@@ -167,16 +167,16 @@ Read-only (PLAN.md "Logs module"). `magvault logs` was added in Phase 5 (G11); i
 
 ### Key module screen (admin)
 
-The client keys (PLAN.md "Key module"). One CLI command was added, `magvault
-authorized-keys <user>`: it is what sshd runs (AuthorizedKeysCommand), not a TUI
+The client keys (PLAN.md "Key module"). `magvault keys` was added in Phase 5 (G12).
+`magvault authorized-keys <user>` is what sshd runs (AuthorizedKeysCommand), not a TUI
 equivalent; it prints the keys as sshd needs them.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the client keys by label and fingerprint | `magvault authorized-keys magvaultclient` (the sshd lines, no fingerprints) | **gap G12** |
-| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `ssh-keygen` by hand, then no add command | **gap G12** |
-| `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | none | **gap G12** |
-| `x` | revoke the selected key, after a confirm (`key-revoke`) | none | **gap G12** |
+| — | the client keys by label and fingerprint | `magvault keys` | done |
+| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `magvault keys generate <label> [--out <file>]`: printed once or written to a new file; no USB option (the screen's `u` goes in Phase 10, D22) | done |
+| `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | `magvault keys add <label> <public key>` | done |
+| `x` | revoke the selected key, after a confirm (`key-revoke`) | `magvault keys revoke <label> [--yes]` | done |
 | `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
 
 ### Zmag manager screen (admin)
@@ -242,6 +242,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 |---|---|---|
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
+| G12 | the Key module (server admin) | `magvault keys`: list, add, generate (`--out`), revoke, through the same requests |
 | G13 | the Zmag manager (server admin) | `magvault zmags`: list, mags, show, bin; copy, evict, unevict, purge, forget, auto (requests to serve); import, eject, clear, drives, new, status, scrub, replace, smart, selftest, snapshots, hold, release, destroy (the helper through sudo) |
 | G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
 
@@ -253,6 +254,5 @@ These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phas
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
-| G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
 
 Every other TUI action has a CLI path.

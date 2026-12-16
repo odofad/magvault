@@ -40,6 +40,8 @@ srv: INFO   ingest    Mag 20250520_<UUID> ingested (380.0 KB) · 6 files, 2 clip
 srv: INFO   ingest    Mag 20250521_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250522_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
 srv: INFO   ingest    Mag 20250523_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
+srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
+srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 srv: INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD · long-GOP
 srv: INFO   project   close by <USER>: Spare2 closed (hidden from ingest)
 srv: INFO   project   create by <USER>: real project Field created (requires 25 fps · HD)

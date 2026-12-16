@@ -468,7 +468,7 @@ Magvault has no internal user database. Access is the system user plus SSH keys.
 
 **Producer key** (optional) — Phase 2.
 - Most clients use a normal key. They cannot create projects.
-- A key can be marked `producer: yes` in the Key module. That flag only affects the client Job card.
+- A key is a producer key when its label is listed in `producer_keys:` in magvault.conf (the Key module has no toggle for it; from Phase 10 it is the `magvault-producers` group, set in the Key module, D32). That flag only affects the client Job card.
 - Server Project manager access is a separate login: user `magvault-producer`. The database is group-readable for it, not writable. The database stays in rollback-journal mode; `magvault-producer` opens it read-only. Every producer write goes through a producer spool that `serve` checks and applies: create, merge, rename, approve, edit requirements, close and reopen. Admin writes go through `serve` too, so there is one write path. The admin's requests go to their own spool (`.incoming/.admin`, 0700); admin-only actions are taken from there only, never from the shared producer spool, whoever owns a file in it, and a request that is not a plain file with one link is refused (security review 2026-12-12, S2). `magvault ui` as that account shows only the Project manager and a read-only dashboard. It is not the admin `magvault` user and not a gate key.
 - This is not sudo. It does not grant ZFS, Prepare, or any root helper rights.
 - On the client it only edits the Job card on an open project. It cannot create a real project. Real project work is done by SSH to the server, not through the gate.
@@ -1056,6 +1056,8 @@ Two ways to add a client:
 Both keep the admin as the only person who can grant access. No self-service enrollment.
 
 The module lists existing keys, shows which client they belong to, and can revoke a key (remove from authorized_keys).
+
+`magvault keys` (Phase 5) does the same from the command line: `list`, `add <label> <public key>`, `generate <label> [--out <file>]` (the private key printed once or written to a new file, never kept; not handed over, it is revoked), `revoke <label>`. It has no USB option: `--out` writes to a mounted stick as to any path, and the screen's `u` goes in Phase 10.
 
 Private keys generated on the server are not stored long-term after they have been handed over. Only the public keys and a label (client name) are kept.
 
@@ -1811,9 +1813,9 @@ Edited in this commit (each marked "from Phase N" where the code does not do it 
 
 Edited when the phase is built:
 - Phase 7: the encoder profile note (the CPU example's `notes:` line under "Encoder profiles" and `share/encoders/default-320p.enc`: "Queued only after assignment to a real project"), "SQLite schema" (`projects`, `mags`), "Mag rules" (project link), "Mag card format", "Conflict handling", "Soft lock", "Assignment pull-back", "Temp project names", "Offline temp project", "Project manager — Phase 2", `.cam` schema (`short_name:`), `docs/formats.md`, `docs/glossary.md` (Project, Unassigned, display name), the mockups.
-- Phase 8: "Library module", "Logging module", "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
+- Phase 8: "Library module", "Logging module", the Phase 5 commands `magvault logging`, `exports` and `mags` (Phase 8 adds subcommands: D10a), "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
 - Phase 9: "Directory layout (locked)" (`transcripts` root, config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
-- Phase 10: "User model", "Key module" (no USB export), "Threat model" (deploy, gateway; S12 fixed by D32), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
+- Phase 10: "User model", "Key module" (no USB export), `magvault keys` (the sudo step, `--producer` / `--admin` as groups, revoke locks the account, the label rules of D32), "Threat model" (deploy, gateway; S12 fixed by D32), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
 - With D31: "Logging module", "Logging screen behaviour", `docs/formats.md` (`magvault-import/1`), Settings (the `imports:` root).
 - With D30: "Directory layout (locked)" (photo previews), "SQLite schema" (`clips.kind`), "Mag rules" (photos are media), "Proxies", "Library module", "Logging fields (locked)", "Media playback" (showing a picture), the `.cam` files (photo layouts), `docs/formats.md`.
 
