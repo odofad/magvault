@@ -154,6 +154,8 @@ Projects, mags and clips are identified by UUID. Names are labels. The database 
 
 ## Soft lock (used on a production)
 
+Not built; it comes in Phase 8 (placed 16 December 2026).
+
 A mag can be soft-locked once it has been used on a production. Soft lock does not delete or hide the mag. It warns and requires an explicit override before the mag can be reused.
 
 ### When a mag is soft-locked
@@ -229,6 +231,8 @@ Phase 1 implementation:
 
 
 ## Profile updates
+
+Not built; it comes in Phase 9 with the PPA (placed 16 December 2026).
 
 Camera and encoder profiles are updated without a full Magvault upgrade.
 
@@ -830,6 +834,8 @@ The dashboard is the landing screen. Every other module returns to it with `Esc`
 
 ## Media playback
 
+Not built; it comes in Phase 8 (placed 16 December 2026).
+
 - **Player**: mpv (orchestrated by Magvault via IPC). Handles 320p and HQ proxies, exact frame rate, original audio channels.
 - **Audio**: system audio server. PipeWire on a normal Ubuntu 26.04 desktop; ALSA fallback for barebone/minimal systems. Magvault does not implement its own audio path.
 - **Video**: kitty graphics protocol or sixel when the terminal supports it. Over pure SSH without graphics support, audio + status line only.
@@ -886,7 +892,7 @@ Available on both server and client.
 **Server**
 - Project → Mag → Clips → Player + Export list.
 - “Add to list” updates `exportcard.txt` immediately.
-- Export action starts the media copy. If any clip is cold, a cold-pull request is created for the Zmag manager.
+- Export action starts the media copy (not built; Phase 8). If any clip is cold, a cold-pull request is created for the Zmag manager.
 - Status strip shows warm / cold / pulling.
 
 **Client**
@@ -1066,7 +1072,7 @@ telemetry_live: /dev/shm/magvault-telemetry.json
 telemetry_disk: <root>/state/telemetry-latest.json
 ```
 
-Not built yet (13 December 2026): the paths are configured and checked, but nothing writes the files. Today the server dashboard reads the database (read-only) and serve's heartbeat; a client gets its status summary from the gate.
+Not built yet (13 December 2026): the paths are configured and checked, but nothing writes the files. It comes in Phase 9 (placed 16 December 2026). Today the server dashboard reads the database (read-only) and serve's heartbeat; a client gets its status summary from the gate.
 
 Readable without root. The **server** dashboard reads the local file. A client may request a short status summary over SSH (connection state, queue depth) but does not pull the full telemetry file by default.
 
@@ -1326,7 +1332,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - GPU decoding (13 December 2026, after the serval run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
 - Encoder module (queue + ad-hoc to custom_encode/).
 - Server dashboard (landing) and client dashboard. Library is a stub only. Full Library is Phase 3.
-- Telemetry file. **Not built** (16 December 2026): the dashboards read the database and serve's heartbeat instead; see "Not built and in no phase" under Phase 5.
+- Telemetry file. **Not built** (16 December 2026): the dashboards read the database and serve's heartbeat instead; it comes in Phase 9 (see "Features placed on 16 December 2026" under Phase 5).
 - Project manager: create real projects, set requirements, merge or rename temps, Job card on the client.
 - Key manager TUI: generate, accept, revoke, producer flag.
 
@@ -1337,7 +1343,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - Library on server and client (local proxy cache, pull proxies).
 - Export card updated on add.
 - Cold-pull request generation.
-- **Not built** (16 December 2026): the media copy into the export's bin folder, and playback in the Library and Logging. The screens say "comes in a later pass". See "Not built and in no phase" under Phase 5.
+- **Not built** (16 December 2026): the media copy into the export's bin folder, and playback in the Library and Logging. The screens say "comes in a later pass". Both come in Phase 8 (see "Features placed on 16 December 2026" under Phase 5).
 
 ### Phase 4 – Zmag manager
 - Create zmag (role primary/backup chosen at creation).
@@ -1371,26 +1377,27 @@ Status on 16 December 2026 (checked against the code):
 | Sudo helper (single root-owned binary, password every time) | Built |
 | Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
 | **Profile Editor (admin)** | **Not built.** The one module left; the Encoder screen's `e` still says it comes in Phase 5. |
+| **CLI for the screens since Phase 3** (G7–G13) | **Not built.** Placed here on 16 December 2026 (below). |
 
-**Not built and in no phase** (found 16 December 2026). Each is designed in this plan but was never put in a phase. Proposed homes, for the owner to confirm:
+**Features placed on 16 December 2026.** Each was designed in this plan but was in no phase until a check against the code on 16 December 2026. The owner locked their phases the same day:
 
-| What | Designed in | Proposed |
+| What | Designed in | Phase |
 |---|---|---|
-| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | Phase 8, with the export folder names (D11), so the copy is written once for the final layout |
-| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | Phase 8, with the Library and Logging work |
-| Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | Phase 8, with the Library tabs (D7) |
-| CLI for the screens built since Phase 3 (gaps G7–G13 in `docs/tui-cli-parity.md`: Logging, Library and exports, bins, Settings, logs, keys, zmags), named as D10a says | "CLI and scripting" (every TUI action has a CLI) | Phase 5, before Phase 7 adds more screens |
-| Telemetry file (`telemetry_live`, `telemetry_disk`) | "Telemetry" | Phase 9 with the dashboard blocks (D16), or dropped: the dashboards read the database and serve's heartbeat |
-| Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept) | "Profile updates" | Phase 9, with the PPA (D21) |
+| CLI for the screens built since Phase 3 (gaps G7–G13 in `docs/tui-cli-parity.md`: Logging, Library and exports, bins, Settings, logs, keys, zmags), named as D10a says, each sending the same request as its screen | "CLI and scripting" (every TUI action has a CLI) | **Phase 5**, before Phase 7 adds more screens |
+| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | **Phase 8**, with the export folder names (D11), so the copy is written once for the final layout |
+| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | **Phase 8**, with the Library and Logging work |
+| Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | **Phase 8**, with the Library tabs (D7) |
+| Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Phase 9**, with the dashboard blocks (D16) that show ZFS and drive health |
+| Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
 
 ### Phases 7–11 – Projects, Library and Logging, pictures, ZFS, clients, workbees
 
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
 - Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
-- Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31).
+- Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31); the export media copy into bins, playback and soft lock.
 - Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
-- Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging.
+- Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks with the telemetry file, PPA packaging with profile updates.
 - Phase 10 – Clients and Connections (optional module): deploy, hardening, WireGuard gateway.
 - Phase 11 – Workbees and transcripts.
 
@@ -1411,7 +1418,6 @@ See NOTES.md. Main ones in use:
 ## Open points
 
 - The points still open from 12 December are in "Decisions 2026-12-12", D28. D29–D32 list their own.
-- Where the features in "Not built and in no phase" (under Phase 5) go.
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Card-layout detection completeness and fallback.
 - Telemetry JSON schema.
@@ -1788,9 +1794,9 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | Phase | Content |
 |---|---|
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
-| 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. |
+| 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. The export media copy into bins, playback and soft lock (placed 16 December 2026). |
 | 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
-| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). |
+| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). The telemetry file and profile updates (placed 16 December 2026). |
 | 10 | Clients and Connections (D22) and one system user per key (D32), after a security review of their design. The Key module's USB export is removed. |
 | 11 | Workbees and transcripts (D13, D14). |
 

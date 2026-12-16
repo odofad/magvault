@@ -237,6 +237,8 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 
 ## Gaps (open)
 
+These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phase 7 adds more screens.
+
 | Gap | TUI | Command |
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
