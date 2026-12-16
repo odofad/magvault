@@ -137,7 +137,10 @@ fn generate(
     let mut r = Request::new(RequestAction::KeyAdd)?;
     (r.name, r.public_key) = (label.to_string(), g.public.clone());
     // serve did not add it: the private key is no use to anyone and is dropped (wiped).
-    send(cfg, &r, wait)?;
+    // Its answer goes to stderr: stdout carries the private key alone when it is printed
+    // (`keys generate x | ssh client 'cat > key'`).
+    let o = projects::run(cfg, &r, wait)?;
+    eprintln!("{}", util::esc(&o.message));
     let handed = match out {
         Some(p) => write(cfg, label, &g.private, p),
         None => print_once(&g.private),

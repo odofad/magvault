@@ -994,7 +994,7 @@ ms keys generate cart-g --out "$W/cart-g.key" > "$W/keys-gen.out" || fail "keys 
 [ "$(stat -c %a "$W/cart-g.key")" = 600 ] && grep -q "BEGIN OPENSSH PRIVATE KEY" "$W/cart-g.key" || fail "the private key file (0600)"
 grep -q "INFO   keys      private key for cart-g written to $W/cart-g.key; not kept on the server" "$SRV"/logs/*.log || fail "key write not logged"
 ms keys generate cart-p > "$W/keys-print.out" || fail "keys generate (printed, piped)"
-grep -q "BEGIN OPENSSH PRIVATE KEY" "$W/keys-print.out" || fail "the private key printed once"
+[ "$(head -1 "$W/keys-print.out")" = "-----BEGIN OPENSSH PRIVATE KEY-----" ] || fail "the private key printed once, alone on stdout (serve's answer on stderr)"
 ms keys list | grep -q "^cart-g " && ms keys list | grep -q "^cart-p " || fail "generated keys listed"
 grep -rlq "PRIVATE KEY" "$SCFG" "$SRV" 2>/dev/null && fail "a private key kept on the server" || true
 ls -d /dev/shm/magvault-key-* 2>/dev/null && fail "a key folder left in /dev/shm" || true
