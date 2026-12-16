@@ -1,6 +1,6 @@
 # Profile Editor mockup (ratatui)
 
-> **Mockup only.** Design reference for the admin-only Profile Editor. There is no code yet.
+> **Design reference.** Built in Phase 5 (16 December 2026): `src/tui/server/profiles` (the screen) and `src/profile_edit.rs` (the work, shared with `magvault profiles`).
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values are placeholders until the shared theme is defined.
 
 Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "Profile Editor module", "User model"). The module is visible only when running as the `magvault` user. Normal operators and clients never see it. Files on disk stay the source of truth.

@@ -155,6 +155,10 @@ fn encoder_queue_and_actions() {
     let acts = press(&mut a, &[ch('p')]);
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderPause));
     a.pending = None;
-    press(&mut a, &[ch('e')]);
-    assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Profile Editor comes in Phase 5")));
+    let acts = press(&mut a, &[ch('e')]);
+    assert!(
+        matches!(acts.as_slice(), [Action::Profiles(super::profiles::ProfAct::Load)]),
+        "e opens the encoder profiles"
+    );
+    assert_eq!(a.screen, Screen::Profiles);
 }

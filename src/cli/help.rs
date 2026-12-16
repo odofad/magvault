@@ -20,6 +20,7 @@ SERVER COMMANDS (config without `mode: client`)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
   logging     log clips: a mag's clips and their fields, set, complete, revert
+  profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
@@ -588,6 +589,31 @@ EXAMPLE
   magvault exports add Bamba-cuts 20261203_4bfb9afb A001/C001.MP4 A001/C002.MP4
 ";
 
+const PROFILES: &str = "\
+magvault profiles — camera and encoder profiles (server, admin)
+
+What the Profile Editor does: the .cam and .enc files in the cameras and encoders folders
+(path.conf), the source of truth. A save is checked as every reader checks it (refused with
+each problem while one fails) and changes only the changed lines; it is logged (profiles).
+The id is the file name. Encoders: frame rate, aspect and audio channels are always the
+source's (not stored). A warning names queued jobs or magvault.conf using an encoder.
+
+USAGE
+  magvault profiles [list] [--type camera|encoder]
+                                          each file, and whether it loads
+  magvault profiles show <id>             every field, the locked rules, the checks
+  magvault profiles set <id> <field>=<value>...
+  magvault profiles new <id> --type camera|encoder [<field>=<value>...]
+                                          from the starter layout; a camera needs its
+                                          format, gamma and gamut lists and defaults
+  magvault profiles copy <from id> <new id> [<field>=<value>...]
+  magvault profiles delete <id> [--yes]   (asks)
+  --type camera|encoder   when both types have the id
+
+EXAMPLE
+  magvault profiles set sony-a7siii \"gamma=S-Log3, HLG, Rec.709\" default_gamma=HLG
+";
+
 const LOGS: &str = "\
 magvault logs — the daily log (server or client)
 
@@ -632,6 +658,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "bins" => BINS,
         "logs" => LOGS,
         "keys" => KEYS,
+        "profiles" => PROFILES,
         "logging" => LOGGING,
         "mags" => MAGS,
         "exports" => EXPORTS,
@@ -686,6 +713,7 @@ mod tests {
             "logging",
             "mags",
             "exports",
+            "profiles",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -721,6 +749,7 @@ mod tests {
             "logging",
             "mags",
             "exports",
+            "profiles",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

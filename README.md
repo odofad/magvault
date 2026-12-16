@@ -58,8 +58,8 @@ Logging module (server TUI, mag-card write-back). Library (server + client TUI, 
 **Phase 4 – Zmag manager** *(closed)*  
 Create (2–12 drives, D33), two-pane copy, auto-backup, eject, placements, local pool health, import, forget, recycle, cold pull, drive replace. Closed 16 December 2026. See `docs/tests/zmag-*`.
 
-**Phase 5 – Remaining modules** *(alongside)*  
-Export bins browser, Key module, Logs viewer, Settings, Sudo helper, Event files. Still to build: Profile Editor and CLI parity for screens since Phase 3.
+**Phase 5 – Remaining modules** *(built; hardware test next)*  
+Export bins browser, Key module, Logs viewer, Settings, Sudo helper, Event files, Profile Editor (camera and encoder profiles). Every screen has its command: `bins`, `logs`, `settings`, `zmags`, `keys`, `logging`, `mags`, `exports`, `profiles`. The Key module's USB export stays on the screen until Phase 10 removes it.
 
 **Phase 6 – Polish**  
 Split function, HQ proxy toggle. Packaging moves to Phase 9.
@@ -90,7 +90,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phases 0–4 closed.** Phase 4 closed on 16 December 2026 after hardware tests, security review, and serval close-out. Findings fixed and pushed.
 
-**Phase 5 alongside.** Export bins, Key module, Logs, Settings, Sudo helper and event files are built. Profile Editor and CLI parity for screens since Phase 3 are still open.
+**Phase 5 built** (16 December 2026). Export bins, Key module, Logs, Settings, Sudo helper, event files and the Profile Editor are in, and every screen action has a command (no CLI gap left; `docs/tui-cli-parity.md`). It closes after its hardware test on serval (the phase gate).
 
 **Phases 7–12 decided.** Phase 8b (pictures) split off 16 December. Remote zmag stations and the desktop client moved to Phase 12. Phase 7 waits for the owner’s go.
 

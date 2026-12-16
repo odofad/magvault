@@ -18,6 +18,7 @@ SERVER COMMANDS (config without `mode: client`)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
   logging     log clips: a mag's clips and their fields, set, complete, revert
+  profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
@@ -389,6 +390,34 @@ USAGE
 
 EXAMPLE
   magvault mags show 20261203_4bfb9afb
+--- stderr
+--- exit 0
+
+### help profiles
+$ magvault help profiles
+--- stdout
+magvault profiles — camera and encoder profiles (server, admin)
+
+What the Profile Editor does: the .cam and .enc files in the cameras and encoders folders
+(path.conf), the source of truth. A save is checked as every reader checks it (refused with
+each problem while one fails) and changes only the changed lines; it is logged (profiles).
+The id is the file name. Encoders: frame rate, aspect and audio channels are always the
+source's (not stored). A warning names queued jobs or magvault.conf using an encoder.
+
+USAGE
+  magvault profiles [list] [--type camera|encoder]
+                                          each file, and whether it loads
+  magvault profiles show <id>             every field, the locked rules, the checks
+  magvault profiles set <id> <field>=<value>...
+  magvault profiles new <id> --type camera|encoder [<field>=<value>...]
+                                          from the starter layout; a camera needs its
+                                          format, gamma and gamut lists and defaults
+  magvault profiles copy <from id> <new id> [<field>=<value>...]
+  magvault profiles delete <id> [--yes]   (asks)
+  --type camera|encoder   when both types have the id
+
+EXAMPLE
+  magvault profiles set sony-a7siii "gamma=S-Log3, HLG, Rec.709" default_gamma=HLG
 --- stderr
 --- exit 0
 
@@ -1920,6 +1949,84 @@ clips (1)
   20250523_<UUID> C0001.MP4                     online
 --- stderr
 --- exit 0
+
+### profiles (encoders)
+$ ms profiles --type encoder
+--- stdout
+type      id                              check
+encoder   default-320p-gpu                ok
+encoder   default-320p                    ok
+encoder   hevc-hq                         ok
+--- stderr
+--- exit 0
+
+### profiles show
+$ ms profiles show default-320p
+--- stdout
+encoder profile default-320p  (<W>/server/encoders/default-320p.enc)
+
+  name                default-320p
+  id                  default-320p
+  type                320p
+  codec               libx264
+  height              320
+  rate_control        crf
+  crf                 23
+  bitrate             
+  qp                  
+  preset              veryfast
+  audio_codec         aac
+  audio_bitrate       128k
+  container           mp4
+  frame rate          source (locked)
+  aspect              source (locked)
+  audio channels      source (locked)
+  notes               Library proxy. Queued only after assignment to a real project.
+
+checks
+  ✓ required fields present
+  ✓ id matches filename
+  ⚠ used by 5 queued or running job(s): they use the file as saved
+  ⚠ the 320p profile (magvault.conf, or its default): every new mag's proxies use it
+--- stderr
+--- exit 0
+
+### profiles set: default_gamma off its list
+$ ms profiles set sony-a7siii default_gamma=HLG
+--- stdout
+--- stderr
+error: not saved:
+  ✖ default_gamma must be one of gamma: S-Log3, S-Log2, S-Cinetone, Rec.709
+--- exit 1
+
+### profiles copy
+$ ms profiles copy default-320p review-540 height=540
+--- stdout
+encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
+--- stderr
+--- exit 0
+
+### profiles new: a camera without its lists
+$ ms profiles new test-cam --type camera
+--- stdout
+--- stderr
+error: not saved:
+  ✖ missing: file_formats, default_format, gamma, default_gamma, gamut, default_gamut
+--- exit 1
+
+### profiles delete --yes
+$ ms profiles delete review-540 --yes
+--- stdout
+encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
+--- stderr
+--- exit 0
+
+### client profiles refused
+$ mc profiles
+--- stdout
+--- stderr
+error: `profiles` is a server command; this config directory is a client (`mode: client`)
+--- exit 1
 
 ### settings set (serve applies it)
 $ ms settings set bins <W>/bins-moved

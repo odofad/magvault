@@ -69,6 +69,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
     "--set",
     "--shoot-date",
     "--spool",
+    "--type",
     "--via",
     "--wait",
 ];

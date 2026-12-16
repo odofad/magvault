@@ -99,6 +99,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Logs => logs_screen(f, [head, body, keys, foot], app),
         Screen::Keys => keys_screen(f, [head, body, keys, foot], app),
         Screen::Zmag => super::zmag::view::screen(f, [head, body, keys, foot], app),
+        Screen::Profiles => super::profiles::view::screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -287,6 +288,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Help if app.screen == Screen::Logs => logs_help(),
         Popup::Help if app.screen == Screen::Keys => super::clientkeys::view::help(),
         Popup::Help if app.screen == Screen::Zmag => super::zmag::view::help(&app.zmag),
+        Popup::Help if app.screen == Screen::Profiles => super::profiles::view::help(),
         Popup::Help => help_panel(app.screen),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];

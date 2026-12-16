@@ -28,6 +28,7 @@ impl App {
             Screen::Logs => return self.logs_key(k),
             Screen::Keys => return self.keys_key(k),
             Screen::Zmag => return self.zmag_key(k),
+            Screen::Profiles => return self.profiles_key(k),
             Screen::Dashboard | Screen::Projects | Screen::Encoder => {}
         }
         if k.code == KeyCode::F(1) {
@@ -48,13 +49,14 @@ impl App {
             | Screen::Settings
             | Screen::Logs
             | Screen::Keys
-            | Screen::Zmag => None,
+            | Screen::Zmag
+            | Screen::Profiles => None,
         }
     }
 
     /// A dashboard letter: open a module (PLAN.md "Keys": `m` Project manager, `g` Logging,
     /// `l` Library, `e` Export bins, `v` Logs, `t` Encoder, `s` Settings, `k` Key module, `z`
-    /// Zmag manager).
+    /// Zmag manager, `p` Profile Editor).
     fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
@@ -85,6 +87,7 @@ impl App {
             KeyCode::Char('v') => Some(self.open_logs()),
             KeyCode::Char('k') => self.open_keys(),
             KeyCode::Char('z') => self.open_zmag(),
+            KeyCode::Char('p') => self.open_profiles(crate::profile_edit::ProfileKind::Camera),
             KeyCode::Char('g') => {
                 self.screen = Screen::Logging;
                 self.log = super::logging::Logbook::default();
@@ -127,13 +130,7 @@ impl App {
                 let r = Request::new(if self.data.paused { EncoderResume } else { EncoderPause }).ok()?;
                 Some(Action::Submit(vec![r]))
             }
-            KeyCode::Char('e') => {
-                self.popup = Some(Popup::Message(vec![
-                    "The Profile Editor comes in Phase 5.".into(),
-                    "Until then, edit the .enc files in the encoders folder (path.conf); serve reads them for every job.".into(),
-                ]));
-                None
-            }
+            KeyCode::Char('e') => self.open_profiles(crate::profile_edit::ProfileKind::Encoder),
             KeyCode::Char('n') => {
                 if self.data.mags.is_empty() {
                     self.popup = Some(Popup::Message(vec!["No online mag with clips.".into()]));

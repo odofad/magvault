@@ -23,6 +23,8 @@ pub enum Screen {
     Keys,
     /// PLAN.md "Zmag manager" (admin only).
     Zmag,
+    /// PLAN.md "Profile Editor module" (admin only).
+    Profiles,
 }
 
 /// What the dashboard counts (read from the database).
@@ -140,6 +142,8 @@ pub enum Action {
     Keys(super::clientkeys::KeyAct),
     /// The Zmag manager's work (read the pools and the database, run the root helper).
     Zmag(super::zmag::ZAct),
+    /// The Profile Editor's work (read, create, save, delete).
+    Profiles(super::profiles::ProfAct),
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
     /// Logging: read this mag's clips.
@@ -191,6 +195,7 @@ pub struct App {
     pub clientkeys: super::clientkeys::KeyScreen,
     /// The Zmag manager.
     pub zmag: super::zmag::Zmags,
+    pub profiles: super::profiles::Profiles,
 }
 
 impl App {
@@ -215,6 +220,7 @@ impl App {
             logs: super::logs::Logs::default(),
             clientkeys: super::clientkeys::KeyScreen::default(),
             zmag: super::zmag::Zmags::default(),
+            profiles: super::profiles::Profiles::default(),
         }
     }
 

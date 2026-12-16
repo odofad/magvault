@@ -282,6 +282,13 @@ run "exports start" ms exports start Cuts
 run "client logging refused" mc logging
 run "client mags show (through the gate)" mc mags show "$LM"
 run "client exports show" mc exports show Cuts
+run "profiles (encoders)" ms profiles --type encoder
+run "profiles show" ms profiles show default-320p
+run "profiles set: default_gamma off its list" ms profiles set sony-a7siii default_gamma=HLG
+run "profiles copy" ms profiles copy default-320p review-540 height=540
+run "profiles new: a camera without its lists" ms profiles new test-cam --type camera
+run "profiles delete --yes" ms profiles delete review-540 --yes
+run "client profiles refused" mc profiles
 # Last: the bins root moves (no data is moved), so later reads would not find the cards.
 run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 

@@ -103,6 +103,7 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 | `v` | open the Logs viewer | — | see Logs screen |
 | `k` | open the Key module (admin; another account is told it is the admin's) | — | see Key module screen |
 | `z` | open the Zmag manager (admin; another account is told it is the admin's) | — | see Zmag manager screen |
+| `p` | open the Profile Editor (admin; another account is told it is the admin's) | — | see Profile Editor screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
@@ -204,6 +205,19 @@ through sudo (the password asked every time) and are logged as the screen logs t
 | `n` | a new zmag from 2 to 12 raw drives, a role and a layout (D33) | `magvault zmags drives`, `zmags new <disk>… --role <r> [--layout <l>]` | done |
 | Tab, ←→, ↑↓, `f`, `r`, F1, Esc | panes, zmag, move, project filter, read again, help, back / dashboard | — | n/a |
 
+### Profile Editor screen (admin)
+
+Camera and encoder profiles (PLAN.md "Profile Editor module"; Phase 5). `magvault profiles`
+does every action through the same `profile_edit` checks, save and log lines.
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the types, a type's files (and whether each loads), a profile's fields, the file as saved and its checks | `magvault profiles [--type <t>]`, `profiles show <id>` | same |
+| Enter, Ctrl+S | edit a field; save (blocked while a check fails; only the changed lines change; logged) | `magvault profiles set <id> <field>=<value>…` | same |
+| `n`, `c` | a new profile from the starter layout; a duplicate under a new id | `magvault profiles new <id> --type <t>`, `profiles copy <from> <id>` | same |
+| `x` | delete the profile, after a question (warns when an encoder profile is in use) | `magvault profiles delete <id> [--yes]` | same |
+| `r`, Tab, ↑↓, F1, Esc | read the files again, panes, move, help, dashboard (asks when unsaved) | — | n/a |
+
 ### Settings screen (admin)
 
 The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault settings` was added in Phase 5 (G10).
@@ -226,7 +240,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | `u` | re-queue (confirm) | `encoder requeue <job>` | same |
 | `+` / `-` | priority | `encoder priority <job> <n>` | same |
 | `n` | new ad-hoc job: mag → whole or files → profile | `encoder clips <mag>`, then `encoder new <mag> --profile <id> [--file <rel>]…` | same (G6 closed in wave 5) |
-| `e` | Profile Editor | — | n/a (Phase 5) |
+| `e` | open the Profile Editor on the encoder profiles | `magvault profiles --type encoder` | see Profile Editor screen |
 
 ## Gaps (closed in wave 5)
 

@@ -1,6 +1,6 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 16 December 2026: Phases 0–4 built and closed on hardware; Phase 5 alongside; Phases 7–12 decided (D26), not started (Phase 7 waits for the owner's go).
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 16 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–12 decided (D26), not started (Phase 7 waits for the owner's go).
 
 ### Hashing
 
@@ -454,6 +454,13 @@ Single admin-only module that owns creation, editing, duplication and deletion o
 - Any future profile type
 
 Files on disk remain the source of truth. The module reloads the relevant folders and the server serves the updated lists. Normal operators never see the Profile Editor.
+
+Built in Phase 5 (16 December 2026), with `magvault profiles`:
+- A save is checked by the same parse every reader uses (so a saved file is a file serve and ingest load), and is blocked while a check fails. Camera: every `default_*` must be in its list.
+- A save changes only the lines of the changed keys; comments, unknown keys and their order stay.
+- The id is the file name, fixed once made: duplicate (`c`) to give a profile another id.
+- Encoder: frame rate, aspect and audio channels show as "source (locked)" and are never written. A warning names the queued or running jobs, and the 320p profile of magvault.conf, that use the profile.
+- Saves and deletes are logged under `profiles`.
 
 ## User model (no Magvault accounts)
 
@@ -1378,8 +1385,10 @@ Status on 16 December 2026 (checked against the code):
 | Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). The optional `events:` root is not shown yet. |
 | Sudo helper (single root-owned binary, password every time) | Built |
 | Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
-| **Profile Editor (admin)** | **Not built.** The one module left; the Encoder screen's `e` still says it comes in Phase 5. |
-| **CLI for the screens since Phase 3** (G7–G13) | **Partly built** (16 December 2026): `magvault bins` (G9), `settings` (G10), `logs` (G11) and `zmags` (G13). Still to build: `keys` (G12), `log` for Logging (G7) and `export` / `library` (G8). |
+| Profile Editor (admin) | Built 16 December 2026: the screen (dashboard `p`, the Encoder's `e`) and `magvault profiles` |
+| CLI for the screens since Phase 3 (G7–G13) | Built 16 December 2026: `magvault bins` (G9), `settings` (G10), `logs` (G11), `zmags` (G13), `keys` (G12), `logging` (G7), `mags` and `exports` (G8) |
+
+Phase 5 is built; its hardware test on serval and its security review close it (phase gate).
 
 **Features placed on 16 December 2026.** Each was designed in this plan but was in no phase until a check against the code on 16 December 2026. The owner locked their phases the same day:
 

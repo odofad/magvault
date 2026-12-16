@@ -173,6 +173,8 @@ flowchart LR
 | `magvault ui` (or no command on a client terminal) | `tui/client/run.rs` or `tui/server/run.rs`. |
 | `magvault ingest`, `sync`, `usb`, `projects`, `encoder`, `status`, … | `cli/*.rs`, each a thin front end over the library module of the same name. |
 | `magvault bins`, `logs`, `settings`, `zmags` | `cli/bins.rs`, `logs.rs`, `settings.rs`, `zmags.rs` (views and requests) and `zmags_root.rs` (the helper through sudo): the screens' commands, sending the same requests and reading the same data (`library::bins`, `logview`, `config::roots`, `tui::server::zmag::data`, `zmag::helper::run_logged`). |
+| `magvault keys`, `logging`, `mags`, `exports`, `profiles` | `cli/keys.rs` (`keys`, `keys::handover`), `cli/logging.rs` (`cliplog::set_field`, the Logging screen's reads), `cli/library.rs` (one `Lib` over the server's database and serve, or a client's gate: the same `library::gate` texts), `cli/profiles.rs` (`profile_edit`). |
+| The Profile Editor | `tui/server/profiles/` (the screen) over `profile_edit.rs` (types, drafts, checks, in-place save and delete, logged under `profiles`), which reuses `profiles::parse_camera` / `parse_encoder` so a saved file is one every reader loads. |
 | `magvault-helper <verb>` | `src/bin/magvault-helper/`: only through `sudo -k` (or as root). |
 | Tests | `tests/run.sh fast` per commit, `tests/run.sh full` before a push. |
 

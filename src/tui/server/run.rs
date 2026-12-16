@@ -68,6 +68,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::BinsLoad => bins::load(cfg, &mut app.bins),
                 Action::BinsRefresh => bins::refresh(cfg, &mut app),
                 Action::SetLoad => settings::load(cfg, &mut app.settings),
+                Action::Profiles(act) => profiles::perform(cfg, &mut app, act),
                 Action::LogsLoad => logs::load(cfg, &mut app.logs),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),

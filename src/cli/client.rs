@@ -102,7 +102,7 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
             super::logs::logs(&cc.logs, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
-        "reconcile" | "serve" | "project-log" | "bins" | "zmags" | "keys" | "logging" => {
+        "reconcile" | "serve" | "project-log" | "bins" | "zmags" | "keys" | "logging" | "profiles" => {
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
@@ -153,7 +153,9 @@ mod tests {
     #[test]
     fn server_commands_are_refused_on_a_client() {
         let cc = config::ClientConfig::for_tests(&crate::testkit::scratch("cli-client-server"));
-        for cmd in ["reconcile", "serve", "project-log", "bins", "zmags", "keys", "logging", "no-such-command"] {
+        for cmd in
+            ["reconcile", "serve", "project-log", "bins", "zmags", "keys", "logging", "profiles", "no-such-command"]
+        {
             let cli = super::super::args::parse_args([cmd].iter().map(|s| s.to_string())).unwrap();
             assert!(client_command_inner(cmd, cli, &cc).is_err(), "{cmd}");
         }

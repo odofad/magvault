@@ -51,6 +51,7 @@ mod keys;
 pub mod library;
 pub mod logging;
 pub mod logs;
+pub mod profiles;
 mod run;
 pub mod settings;
 mod view;

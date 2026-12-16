@@ -33,6 +33,7 @@ pub mod magcard;
 pub mod mhl;
 pub mod out;
 pub mod probe;
+pub mod profile_edit;
 pub mod profiles;
 pub mod projects;
 pub mod reconcile;
