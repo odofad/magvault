@@ -51,6 +51,8 @@ srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long
 srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
+srv: INFO   zmag      zmag-auto by <USER>: auto-backup off: copies only when asked (c)
+srv: INFO   zmag      zmag-auto by <USER>: auto-backup on: each mounted zmag receives the mags its role still needs
 srv: WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)
 srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)

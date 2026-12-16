@@ -900,6 +900,7 @@ debug: no
 # ffmpeg: /usr/bin/ffmpeg
 encoder: cpu
 producer_keys: dit-a
+zmag_auto_backup: off
 
 === <W>/server/path.conf  (1 file(s))
 format: magvault-path/1
@@ -1000,13 +1001,23 @@ by: <USER>@<HOST>
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
-19
+21
 
 === <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
 format: magvault-seq/1
 1
 
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (19 file(s))
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (21 file(s))
+format: magvault-outcome/1
+status: ok
+project: 
+message: auto-backup off: copies only when asked (c)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: auto-backup on: each mounted zmag receives the mags its role still needs
+--- next copy
 format: magvault-outcome/1
 status: ok
 project: 

@@ -21,6 +21,7 @@ SERVER COMMANDS (config without `mode: client`)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
+  zmags       the Zmag manager: zmags and copies, copy, evict, recycle bin, auto-backup (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
@@ -455,6 +456,32 @@ EXAMPLE
   magvault bins show Bamba-cuts
 ";
 
+const ZMAGS: &str = "\
+magvault zmags — the Zmag manager (server, admin)
+
+Each change is a request that serve checks again, applies and logs; it is for the admin
+(the account serve runs as). A mag is named by its folder or UUID, a zmag by its name.
+
+USAGE
+  magvault zmags [list]               each zmag: role, where, health, used / size, copies;
+                                      auto-backup, copies under way, open pulls, the bin
+  magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
+  magvault zmags show <zmag>          the mags on a zmag, each copy's state
+  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here (rsync, then the
+                                      SHA-256 check)
+  magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
+                                      stays (hot & cold) in the recycle bin until cleared
+  magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
+  magvault zmags unevict <mag>...     back online from the recycle bin
+  magvault zmags purge <mag>... --yes clear from the recycle bin (the zmag copies stay)
+  magvault zmags forget <zmag> --yes  a zmag that is gone for good: its copies stop counting
+  magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault zmags copy 20261203_4bfb9afb zmag-02
+";
+
 const LOGS: &str = "\
 magvault logs — the daily log (server or client)
 
@@ -498,6 +525,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "init" => INIT,
         "bins" => BINS,
         "logs" => LOGS,
+        "zmags" => ZMAGS,
         "settings" => SETTINGS,
         "ingest" => INGEST,
         "reconcile" => RECONCILE,
@@ -543,6 +571,7 @@ mod tests {
             "bins",
             "logs",
             "settings",
+            "zmags",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -573,6 +602,7 @@ mod tests {
             "bins",
             "logs",
             "settings",
+            "zmags",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

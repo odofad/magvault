@@ -181,20 +181,21 @@ equivalent; it prints the keys as sshd needs them.
 
 ### Zmag manager screen (admin)
 
-PLAN.md "Zmag manager" (first pass). No CLI commands were added. The root actions run
-`magvault-helper zmag-…` through sudo, which can also be run by hand.
+PLAN.md "Zmag manager" (first pass). `magvault zmags` was added in Phase 5 (G13): its
+requests now; the root actions next. Until then they run `magvault-helper zmag-…` through
+sudo, which can also be run by hand.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | online mags with their copies, a tab per zmag with its mags, the copy running and queued, open cold pulls | `zpool list`, `ls <zmag>/mags` (no copies count, no queue) | **gap G13** |
-| `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | none | **gap G13** |
-| `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | none | **gap G13** |
-| `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | none | **gap G13** |
+| — | online mags with their copies, a tab per zmag with its mags, the copy running and queued, open cold pulls | `magvault zmags`, `zmags mags [--project <p>]`, `zmags show <zmag>` | done |
+| `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | `magvault zmags copy <mag> <zmag>` | done |
+| `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | `magvault zmags evict <mag>` | done |
+| `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | `magvault zmags bin`, `zmags unevict <mag>…`, `zmags purge <mag>… --yes` | done |
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `sudo magvault-helper zmag-import`, `sudo magvault-helper zmag-export <zmag>` | **gap G13** (the helper) |
-| `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | none | **gap G13** |
+| `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | `magvault zmags forget <zmag> --yes` | done |
 | `b`: `x` | delete the cleared mags' files waiting in the mags folder | `sudo magvault-helper zmag-clear <mags folder>` | **gap G13** (the helper) |
 | — | cold pulls: done by serve when the zmag is docked (no key) | — | n/a |
-| `a` | auto-backup on / off (`zmag-auto`) | edit `zmag_auto_backup:` in magvault.conf (serve reads it on every pass; not logged) | **gap G13** |
+| `a` | auto-backup on / off (`zmag-auto`) | `magvault zmags auto on\|off` | done |
 | `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `sudo magvault-helper zmag-hold\|zmag-release\|zmag-destroy <snapshot>` | **gap G13** (the helper, no list) |
 | `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `sudo magvault-helper zmag-scrub\|zmag-replace\|zmag-selftest\|zmag-smart …`, `zpool status` | **gap G13** (the helper) |
 | `n` | a new zmag from four raw drives with a role | `sudo magvault-helper zmag-create zmag-NN primary\|backup <4 disks>` | **gap G13** (the helper, no drive list) |

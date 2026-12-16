@@ -241,6 +241,13 @@ run "settings set: not a root" ms settings set events /tmp/x
 run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 run "settings (client)" mc settings
 run "client settings set: bad user" mc settings set server_user Bad
+run "zmags (list)" ms zmags
+run "zmags mags" ms zmags mags
+run "zmags copy: unknown zmag" ms zmags copy nope zmag-09
+run "zmags forget: unknown zmag" ms zmags forget zmag-09
+run "zmags auto on (serve applies it)" ms zmags auto on
+run "zmags auto off" ms zmags auto off
+run "zmags: unknown action" ms zmags frobnicate
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

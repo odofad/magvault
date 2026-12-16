@@ -19,6 +19,7 @@ SERVER COMMANDS (config without `mode: client`)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
+  zmags       the Zmag manager: zmags and copies, copy, evict, recycle bin, auto-backup (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
@@ -550,6 +551,35 @@ Clean only when every mag is synced and both drives are mounted.
 
 EXAMPLE
   magvault usb prepare-master --device /dev/sdb --label FIELD-A
+--- stderr
+--- exit 0
+
+### help zmags
+$ magvault help zmags
+--- stdout
+magvault zmags — the Zmag manager (server, admin)
+
+Each change is a request that serve checks again, applies and logs; it is for the admin
+(the account serve runs as). A mag is named by its folder or UUID, a zmag by its name.
+
+USAGE
+  magvault zmags [list]               each zmag: role, where, health, used / size, copies;
+                                      auto-backup, copies under way, open pulls, the bin
+  magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
+  magvault zmags show <zmag>          the mags on a zmag, each copy's state
+  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here (rsync, then the
+                                      SHA-256 check)
+  magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
+                                      stays (hot & cold) in the recycle bin until cleared
+  magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
+  magvault zmags unevict <mag>...     back online from the recycle bin
+  magvault zmags purge <mag>... --yes clear from the recycle bin (the zmag copies stay)
+  magvault zmags forget <zmag> --yes  a zmag that is gone for good: its copies stop counting
+  magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault zmags copy 20261203_4bfb9afb zmag-02
 --- stderr
 --- exit 0
 
@@ -1458,6 +1488,72 @@ $ mc settings set server_user Bad
 --- stdout
 --- stderr
 error: server_user: a user name (lower-case letters, digits, _ -); nothing was saved
+--- exit 1
+
+### zmags (list)
+$ ms zmags
+--- stdout
+zmag      role     where                             health    used / size           copies
+no zmags yet (`magvault zmags drives`, then `zmags create`)
+
+auto-backup  off
+copies       none under way
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+--- exit 0
+
+### zmags mags
+$ ms zmags mags
+--- stdout
+mag                                           project             size      copies
+20250523_<UUID> Field               380.0 KB  none
+20250522_<UUID> Field               380.0 KB  none
+20250521_<UUID> Field               380.0 KB  none
+20250520_<UUID> Field               380.0 KB  none
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+--- exit 0
+
+### zmags copy: unknown zmag
+$ ms zmags copy nope zmag-09
+--- stdout
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+error: no mag "nope" (a mag folder or UUID)
+--- exit 1
+
+### zmags forget: unknown zmag
+$ ms zmags forget zmag-09
+--- stdout
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+error: no zmag "zmag-09" (see `magvault zmags`)
+--- exit 1
+
+### zmags auto on (serve applies it)
+$ ms zmags auto on
+--- stdout
+auto-backup on: each mounted zmag receives the mags its role still needs
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+--- exit 0
+
+### zmags auto off
+$ ms zmags auto off
+--- stdout
+auto-backup off: copies only when asked (c)
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+--- exit 0
+
+### zmags: unknown action
+$ ms zmags frobnicate
+--- stdout
+--- stderr
+WARNING: pools not read: zpool not found (zfsutils-linux)
+error: unknown zmags action "frobnicate" (see `magvault zmags --help`)
 --- exit 1
 
 ### serve (stdout and stderr)
