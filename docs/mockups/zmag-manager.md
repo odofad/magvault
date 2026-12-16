@@ -406,7 +406,7 @@ Opened by key from the main view. `Esc` returns to the main two-pane view (not t
 
 ## Implementation notes (first pass)
 
-- **Header and footer** are the server TUI's own (`MAGVAULT · server · Zmag manager · two-pane · <user> · admin … serve alive`); the zmags are the tab strip in pane 2, not the header.
+- **Header and footer** are the server TUI's own (`MAGVAULT · server · Zmag manager · two-pane · <user> · admin … server running`); the zmags are the tab strip in pane 2, not the header.
 - **Copies column**: complete placements; a column per zmag as room allows (three at 150x42, two at 120x36): `●` copy, `…` copying, `✗` failed, `·` none. 0 or 1 copies in amber, 2+ in green. At 120 the note reads "copies = zmags holding it; 0 or 1 in amber."
 - **Tabs**: every local zmag pool, then every zmag the database knows that is not here: a remote station's (`remote station <name> · status only`) or a local one not plugged in (`not plugged in · last seen <date>`). `c` refuses both. Remote stations themselves are Phase 6; today a zmag is remote only by its database row.
 - **Operations strip**: five lines: auto-backup, the copy running (or "No copy running." and the last finished copy, with its error when it failed), its bar with percent and bytes, the queue per zmag ("waits until it is mounted" for one that is not), and the open cold-pull requests (the first, "and N more"). serve does the copies: `c` and `a` are requests (`zmag-copy`, `zmag-auto`).

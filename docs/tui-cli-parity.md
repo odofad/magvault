@@ -104,7 +104,7 @@ No CLI commands were added.
 | `k` | open the Key module (admin; another account is told it is the admin's) | — | see Key module screen |
 | `z` | open the Zmag manager (admin; another account is told it is the admin's) | — | see Zmag manager screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
-| — | dashboard view: serve alive or not, counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
+| — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
 
 ### Project manager screen

@@ -3,12 +3,26 @@
 
 use super::*;
 
+/// serve's state as the screens say it: "server running", "server not running: …". The
+/// gate keeps sending "serve alive" / "serve down: …" (clients read those words); "serve"
+/// read like a typo of "server" (serval close-out a6e31e8, finding 10).
+pub(super) fn server_state(st: &str) -> String {
+    match st {
+        "" => "server ?".into(),
+        "serve alive" => "server running".into(),
+        other => match other.strip_prefix("serve down: ") {
+            Some(why) => format!("server not running: {why}"),
+            None => other.to_string(),
+        },
+    }
+}
+
 pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
     let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
-    let st = if app.data.serve.is_empty() { "serve ?".to_string() } else { app.data.serve.clone() };
+    let st = server_state(&app.data.serve);
     let pad = (area.width as usize).saturating_sub(left.chars().count() + st.chars().count() + 1);
-    let style = if st == "serve alive" { good() } else { warn() };
+    let style = if app.data.serve == "serve alive" { good() } else { warn() };
     f.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(left, Style::default().add_modifier(Modifier::BOLD)),
@@ -121,8 +135,11 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let mut l = vec![
         Line::raw(""),
         Line::from(vec![
-            Span::raw("  serve        "),
-            Span::styled(app.data.serve.clone(), if app.data.serve == "serve alive" { good() } else { warn() }),
+            Span::raw("  Server       "),
+            Span::styled(
+                server_state(&app.data.serve).trim_start_matches("server ").to_string(),
+                if app.data.serve == "serve alive" { good() } else { warn() },
+            ),
         ]),
         Line::raw(""),
         Line::raw(format!("  Projects     {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed)),
@@ -648,7 +665,8 @@ mod tests {
         let s = screen(&a, 120, 36);
         for want in [
             "server  ·  Dashboard  ·  magvault-producer · producer",
-            "serve alive",
+            "server running",
+            "Server       running",
             "m  Project manager",
             "1 open real · 1 temp (T) · 1 closed",
             "2 mag(s) in temp projects",

@@ -716,7 +716,7 @@ pass "rename: name and server cards follow"
 echo "== Project manager TUI (server magvault ui, a bot at the keyboard)"
 cat > "$W/pm.script" <<'TUI'
 wait Project manager
-wait serve alive
+wait server running
 send m
 wait Open real projects
 send n

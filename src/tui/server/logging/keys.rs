@@ -142,10 +142,24 @@ impl App {
     fn log_complete(&mut self) -> Option<Action> {
         let m = &self.log.mag()?.mag;
         let (complete, folder) = (m.complete, m.folder.clone());
+        let (total, logged) = (self.log.clips.len(), self.log.clips.iter().filter(|c| c.saved.is_logged()).count());
         let mut reqs = self.log.leave_clip();
-        if !complete {
+        if !complete && logged == total {
             reqs.extend(self.log.mag_request(RequestAction::LogComplete));
             return Some(Action::Submit(reqs));
+        }
+        if !complete {
+            // Not every clip logged: say so before signing it off (serval close-out a6e31e8,
+            // finding 12).
+            reqs.extend(self.log.mag_request(RequestAction::LogComplete));
+            self.popup = Some(Popup::Confirm {
+                text: vec![
+                    format!("Mark the logging of {folder} complete with {logged} of {total} clips logged?"),
+                    "The unlogged clips stay as they are; c opens it again.".into(),
+                ],
+                reqs,
+            });
+            return None;
         }
         reqs.extend(self.log.mag_request(RequestAction::LogReopen));
         self.popup = Some(Popup::Confirm {
@@ -391,12 +405,22 @@ mod tests {
     fn complete_and_revert_save_the_clip_and_write_the_card_first() {
         let mut a = logging();
         press(&mut a, &[ch('3')]);
-        let acts = press(&mut a, &[ch('c')]);
-        let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
+        // Not every clip logged: c asks first, with the count.
+        assert!(press(&mut a, &[ch('c')]).is_empty());
+        let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
+        assert!(text[0].contains("complete with ") && text[0].contains(" clips logged?"), "{text:?}");
         assert_eq!(
             reqs.iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::LogCard, RequestAction::LogComplete]
         );
+        // Every clip logged: one key, no question.
+        let mut a = logging();
+        for c in &mut a.log.clips {
+            c.saved.description = "logged".into();
+        }
+        let acts = press(&mut a, &[ch('c')]);
+        let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!(reqs.last().unwrap().action, RequestAction::LogComplete);
         let mut a = logging();
         press(&mut a, &[ch('3')]);
         assert!(press(&mut a, &[ch('v')]).is_empty());
