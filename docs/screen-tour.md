@@ -18,12 +18,13 @@ Colour matters (PNG too): **[c]**.
 | Export bins | `bins` | list of exports; one export's clips; empty |
 | Settings | `settings` | as admin; as a producer (read-only); a value refused **[c]** |
 | Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |
-| Key module | `keys` | key list; generate (key shown); Esc on the shown private key (revoked); USB export; accept a public key |
+| Key module | `keys` | key list; generate (key shown: redact the key body in the capture); Esc on the shown private key (revoked); USB export (until Phase 10 removes it); accept a public key |
 | Zmag manager, main | `zmag` | no zmag; one zmag selected with mags and copies; nine zmags (tab strip scrolled, ‹ ›); a forgotten zmag selected; a remote station's zmag; copy running with progress; a burst of `c` kept while waiting **[c]**; eject confirm; forget popup (name typed); import (`i`) password popup |
 | Zmag snapshots | `zmag-snaps` | list; hold / release; confirm destroy popup; a held snapshot refused for destroy **[c]** |
 | Zmag pool health | `zmag-health` | ONLINE pool **[c]**; DEGRADED pool with a drive FAULTED and the `[!] replace` line **[c]**; multipath drive with both paths up; a path down (amber row and `[!]` line) **[c]**; SMART panel after `m` (ATA, SAS); replace popup with nothing chosen; replace popup with a drive chosen; a drive SMART failing in the replace popup (red, skipped) **[c]**; "not listed" line in the replace popup, whole **[c]**; helper refusal of a failing drive (notice popup) |
 | Zmag new | `zmag-create` | raw drive list with serials; a dual-ported drive (one row, paths note); mixed sizes note; four marked with the confirm pane; a drive SMART failing (red, Space refused) **[c]**; "not listed" line, whole **[c]**; password popup |
 | Zmag recycle bin | `zmag-bin` | empty; mags hot & cold with one marked; clear popup (`yes` typed); cleared mags waiting to be deleted with the size in the total **[c]**; after the delete (status names each mag) |
+| Profile Editor | `profiles` | camera profile open; encoder profile with the locked rows; a value being typed; a blocked save (✖ check wrapped, "Save blocked until valid.") **[c]**; an encoder profile in use (⚠ lines) **[c]**; new id popup; duplicate popup; delete popup with the in-use warning; "Discard changes?" popup; as a producer (refused notice) |
 | sudo popup | `sudo` | password being typed (dots only); wrong password refusal **[c]** |
 
 ## Client TUI (`magvault-client` on rafiki)
