@@ -111,7 +111,7 @@ fn dashboard_keys(app: &App) -> &'static str {
     if app.producer {
         " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
     } else {
-        " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · r refresh · d details · F1 · q quit"
+        " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · p Profiles · r refresh · d details · F1 · q quit"
     }
 }
 
@@ -130,6 +130,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         m.push(Line::raw("    s  Settings"));
         m.push(Line::raw("    k  Key module"));
         m.push(Line::raw("    z  Zmag manager"));
+        m.push(Line::raw("    p  Profile Editor"));
     }
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
@@ -339,7 +340,7 @@ fn help_panel(screen: Screen) -> Panel {
                 "  +/- priority of a waiting or running job (-9 … 9)",
                 "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
                 "      to custom_encode/<mag>/<profile>/ and is not a proxy",
-                "  e   Profile Editor (Phase 5) · d details · Esc dashboard",
+                "  e   Profile Editor (the encoder profiles) · d details · Esc dashboard",
                 "      (the queue refreshes every 2 s)",
                 "",
                 "  any key closes",

@@ -611,7 +611,9 @@ n new real project, e edit name / requirements, a approve a temp (T) as real, m 
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
 failed jobs and the default profiles; p pause / resume, r retry, c cancel, u re-queue,
-+/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor (Phase 5).
++/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor.
+The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
+(s), Key module (k), Zmag manager (z) and Profile Editor (p). Each has its command.
 
 Client:
 
