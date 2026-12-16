@@ -1383,13 +1383,13 @@ Status on 16 December 2026 (checked against the code):
 | Telemetry file (`telemetry_live`, `telemetry_disk`) | "Telemetry" | Phase 9 with the dashboard blocks (D16), or dropped: the dashboards read the database and serve's heartbeat |
 | Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept) | "Profile updates" | Phase 9, with the PPA (D21) |
 
-### Phases 7–11 – Projects, Library and Logging, ZFS, clients, workbees
+### Phases 7–11 – Projects, Library and Logging, pictures, ZFS, clients, workbees
 
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
 - Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
 - Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31).
-- Pictures (D30) – after Phase 8: its own phase or part of 8 (open).
+- Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
 - Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging.
 - Phase 10 – Clients and Connections (optional module): deploy, hardening, WireGuard gateway.
 - Phase 11 – Workbees and transcripts.
@@ -1789,11 +1789,12 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 |---|---|
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
 | 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. |
+| 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). |
 | 10 | Clients and Connections (D22) and one system user per key (D32), after a security review of their design. The Key module's USB export is removed. |
 | 11 | Workbees and transcripts (D13, D14). |
 
-Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) come after Phase 8, as their own phase or part of 8 (open).
+Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) are Phase 8b, their own phase after Phase 8 (decided 16 December 2026).
 
 Phase 5 (remaining modules) carries on alongside. Phase 6 (polish and the optional desktop) comes last.
 
@@ -1858,7 +1859,7 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - Whether the Library filter remembers its last choice per project, and its key.
 - A RAW and JPEG pair of the same shot: one photo or two.
 - A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
-- Which phase: after Phase 8 (it needs D3's card version, D9's numbers and fields); its own phase or part of 8.
+- Phase: decided 16 December 2026, Phase 8b, its own phase after Phase 8 (it needs D3's card version, D9's numbers and fields).
 
 ### D31. Imports: outside data into Logging (decided 2026-12-13)
 
