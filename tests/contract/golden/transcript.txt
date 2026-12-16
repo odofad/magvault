@@ -36,6 +36,8 @@ BOTH
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
   logs        the daily log, newest first, by module and level; --follow
+  settings    path.conf as the Settings screen edits it: the roots (server, admin), or the
+              proxy cache and server host and user (client)
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
@@ -387,6 +389,27 @@ FLAGS
 
 EXAMPLE
   magvault --config /srv/magvault/config serve
+--- stderr
+--- exit 0
+
+### help settings
+$ magvault help settings
+--- stdout
+magvault settings — path.conf as the Settings screen edits it
+
+Server (admin): the ten roots, each checked (ok, created by the save, or the problem). `set`
+sends one request to serve, which checks again, writes path.conf, creates a missing root and
+logs it. A save moves no data; restart serve to use the new roots.
+Client: its proxy cache, and the server host and user (a name only). `set` writes the
+client's own path.conf and logs it; nothing goes to the server.
+
+USAGE
+  magvault settings [show]                    each setting, its value and its check
+  magvault settings set <key> <value> [<key> <value>]...
+  --wait <seconds>      server: how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault settings set bins /srv/magvault/bins
 --- stderr
 --- exit 0
 
@@ -1389,6 +1412,52 @@ $ mc bins
 --- stdout
 --- stderr
 error: `bins` is a server command; this config directory is a client (`mode: client`)
+--- exit 1
+
+### settings (server)
+$ ms settings
+--- stdout
+mags            <W>/srv/mags  ok
+proxies         <W>/srv/proxies  ok
+bins            <W>/srv/bins  ok
+db              <W>/srv/db  ok
+logs            <W>/srv/logs  ok
+cameras         cameras                                           ok
+encoders        encoders                                          ok
+custom_encode   <W>/srv/custom_encode  ok
+telemetry_live  /dev/shm/magvault-telemetry.json                  created by the save
+telemetry_disk  <W>/srv/state/telemetry-latest.json  created by the save
+Each running Magvault keeps the roots it started with: restart serve after a change.
+--- stderr
+--- exit 0
+
+### settings set: not a root
+$ ms settings set events /tmp/x
+--- stdout
+--- stderr
+error: "events" is not a path.conf root (mags, proxies, bins, db, logs, cameras, encoders, custom_encode, telemetry_live, telemetry_disk)
+--- exit 1
+
+### settings set (serve applies it)
+$ ms settings set bins <W>/bins-moved
+--- stdout
+path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
+--- stderr
+--- exit 0
+
+### settings (client)
+$ mc settings
+--- stdout
+proxy_cache     <W>/cli/client-proxies  created by the save
+server is on this machine (no host or user to set)
+--- stderr
+--- exit 0
+
+### client settings set: bad user
+$ mc settings set server_user Bad
+--- stdout
+--- stderr
+error: server_user: a user name (lower-case letters, digits, _ -); nothing was saved
 --- exit 1
 
 ### serve (stdout and stderr)

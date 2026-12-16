@@ -20,6 +20,7 @@ cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250522_
 cli: WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it
 cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
 cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)
+cli: WARN   settings  path.conf not saved: server_user: a user name (lower-case letters, digits, _ -); nothing was saved
 srv:   size differs from manifest: INFO.TXT (8 vs 10 bytes)
 srv: ERROR  system    Integrity problem in mag 20250520_<UUID>
 srv: INFO   encoder   320p proxy job queued for 20250520_<UUID> (2 clips, profile default-320p)
@@ -47,6 +48,7 @@ srv: INFO   project   merge by <USER>: Dusk (T) merged into Field: 1 mag(s), 1 3
 srv: INFO   project   rename by <USER>: Spare renamed to Spare2
 srv: INFO   project   reopen by <USER>: Spare2 reopened
 srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long-GOP
+srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
 srv: WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)

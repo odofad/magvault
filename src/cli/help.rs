@@ -38,6 +38,8 @@ BOTH
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
   logs        the daily log, newest first, by module and level; --follow
+  settings    path.conf as the Settings screen edits it: the roots (server, admin), or the
+              proxy cache and server host and user (client)
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
@@ -472,12 +474,31 @@ EXAMPLE
   magvault logs --module zmag --level ERROR --context
 ";
 
+const SETTINGS: &str = "\
+magvault settings — path.conf as the Settings screen edits it
+
+Server (admin): the ten roots, each checked (ok, created by the save, or the problem). `set`
+sends one request to serve, which checks again, writes path.conf, creates a missing root and
+logs it. A save moves no data; restart serve to use the new roots.
+Client: its proxy cache, and the server host and user (a name only). `set` writes the
+client's own path.conf and logs it; nothing goes to the server.
+
+USAGE
+  magvault settings [show]                    each setting, its value and its check
+  magvault settings set <key> <value> [<key> <value>]...
+  --wait <seconds>      server: how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault settings set bins /srv/magvault/bins
+";
+
 /// Help for one command, `None` for an unknown command.
 pub fn command(name: &str) -> Option<&'static str> {
     Some(match name {
         "init" => INIT,
         "bins" => BINS,
         "logs" => LOGS,
+        "settings" => SETTINGS,
         "ingest" => INGEST,
         "reconcile" => RECONCILE,
         "serve" => SERVE,
@@ -521,6 +542,7 @@ mod tests {
             "encoder",
             "bins",
             "logs",
+            "settings",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -550,6 +572,7 @@ mod tests {
             "encoder",
             "bins",
             "logs",
+            "settings",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

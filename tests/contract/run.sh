@@ -236,6 +236,11 @@ run "bins show: unknown export" ms bins show Nope
 run "logs: bad level" ms logs --level LOUD
 run "client logs: the encoder refusal" mc logs --level WARN --module encoder
 run "client bins refused" mc bins
+run "settings (server)" ms settings
+run "settings set: not a root" ms settings set events /tmp/x
+run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
+run "settings (client)" mc settings
+run "client settings set: bad user" mc settings set server_user Bad
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

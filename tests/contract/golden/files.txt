@@ -910,7 +910,7 @@ mags: <W>/srv/mags
 incoming: <W>/srv/mags/.incoming
 proxies: <W>/srv/proxies
 custom_encode: <W>/srv/custom_encode
-bins: <W>/srv/bins
+bins: <W>/bins-moved
 db: <W>/srv/db
 logs: <W>/srv/logs
 cameras: cameras
@@ -1000,13 +1000,13 @@ by: <USER>@<HOST>
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
-18
+19
 
 === <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
 format: magvault-seq/1
 1
 
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (18 file(s))
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (19 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1031,6 +1031,11 @@ format: magvault-outcome/1
 status: ok
 project: 
 message: encoder queue paused (a running job finishes; no new job starts)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
 --- next copy
 format: magvault-outcome/1
 status: ok

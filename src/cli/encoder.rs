@@ -26,10 +26,7 @@ fn job_line(j: &encoder::queue::Job) -> String {
 /// an admin request that serve applies (pause / resume, retry, cancel, re-queue, priority,
 /// a new ad-hoc job to custom_encode/).
 pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
-    let wait = match cli.take("--wait") {
-        Some(w) => w.parse::<u64>().map_err(|_| Error::new(format!("--wait {w:?}: whole seconds")))?,
-        None => 30,
-    };
+    let wait = cli.wait()?;
     let db = || db::Db::open_readonly(&cfg.paths.db_file());
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("status");
@@ -97,7 +94,7 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         bail!("encoder {sub}: too many arguments");
     }
     cli.reject_unknown(&[])?;
-    let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
+    let o = projects::run(cfg, &req, wait)?;
     println!("{}", util::esc(&o.message));
     Ok(())
 }

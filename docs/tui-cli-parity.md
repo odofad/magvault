@@ -80,12 +80,12 @@ No CLI commands were added: the gate verbs are what the screen uses.
 ### Settings screen (client)
 
 What the client may change in its own `path.conf` (PLAN.md "Settings module", client).
-No CLI commands were added.
+`magvault settings` was added in Phase 5 (G10).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the proxy cache, server host and user, each checked | read `<config>/path.conf` | **gap G10** |
-| Enter, Ctrl+S | edit a value; save into the client's `path.conf` (logged) | edit the file by hand (not checked) | **gap G10** |
+| — | the proxy cache, server host and user, each checked | `magvault settings` | done |
+| Enter, Ctrl+S | edit a value; save into the client's `path.conf` (logged) | `magvault settings set <key> <value>…` | done |
 | `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
 
 ## Server TUI (`magvault ui`, server config)
@@ -202,12 +202,12 @@ PLAN.md "Zmag manager" (first pass). No CLI commands were added. The root action
 
 ### Settings screen (admin)
 
-The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands were added.
+The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault settings` was added in Phase 5 (G10).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | each root with its check (exists, will be created, what is wrong) | read `<config>/path.conf` | **gap G10** |
-| Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | edit the file by hand (not checked, not logged) | **gap G10** |
+| — | each root with its check (exists, will be created, what is wrong) | `magvault settings` | done |
+| Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | `magvault settings set <key> <value>…` (the same request) | done |
 | `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
 
 ### Encoder screen (admin)
@@ -240,6 +240,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 | Gap | TUI | Command |
 |---|---|---|
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
+| G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
 | G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
 
 ## Gaps (open)
@@ -250,7 +251,6 @@ These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phas
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
-| G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
 | G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
 | G13 | the Zmag manager (server admin) | none yet: a `magvault zmag` command (list with copies, copy, auto-backup, snapshots, pool status) through the same requests and helper verbs |
 

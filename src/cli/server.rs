@@ -35,22 +35,11 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
             serve::run(&cfg, cli.flag(&["--once"]))?;
             Ok(ExitCode::SUCCESS)
         }
-        "projects" => {
-            super::projects::server_projects(&cfg, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "encoder" => {
-            super::encoder::server_encoder(&cfg, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "bins" => {
-            super::bins::server_bins(&cfg, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "logs" => {
-            super::logs::logs(&cfg.paths.logs, &mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
+        "projects" => super::projects::server_projects(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "encoder" => super::encoder::server_encoder(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "bins" => super::bins::server_bins(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "settings" => super::settings::server_settings(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "logs" => super::logs::logs(&cfg.paths.logs, &mut cli).map(|()| ExitCode::SUCCESS),
         "project-log" => project_log(&cfg, &mut cli),
         "ui" => {
             cli.reject_unknown(&[])?;

@@ -1,7 +1,7 @@
 //! The command line (see `magvault --help`). `src/main.rs` calls [`run`]; `dispatch` sends
 //! each command to its group: `args` (the parser), `init`, `cards`, `server` (a server config
 //! directory, and the gate), `client` (a client config directory), and one file per command
-//! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`); `help` holds the help texts.
+//! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`, `settings`); `help` holds the help texts.
 
 mod args;
 mod bins;
@@ -13,6 +13,7 @@ mod init;
 mod logs;
 mod projects;
 mod server;
+mod settings;
 mod staging;
 mod status;
 mod ui;

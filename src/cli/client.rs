@@ -90,6 +90,10 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                 encoder::NOT_CLIENT
             )
         }
+        "settings" => {
+            super::settings::client_settings(&cc, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
         "logs" => {
             super::logs::logs(&cc.logs, &mut cli)?;
             Ok(ExitCode::SUCCESS)

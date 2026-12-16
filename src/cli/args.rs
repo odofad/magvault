@@ -131,6 +131,16 @@ impl Cli {
         }
         out
     }
+    /// `--wait <seconds>`: how long to wait for serve's answer to a request (default 30).
+    pub(super) fn wait(&mut self) -> Result<std::time::Duration> {
+        let secs = match self.take("--wait") {
+            Some(w) => {
+                w.parse::<u64>().map_err(|_| Error::new(format!("--wait {:?}: whole seconds", util::esc(&w))))?
+            }
+            None => 30,
+        };
+        Ok(std::time::Duration::from_secs(secs))
+    }
     pub(super) fn take(&mut self, name: &str) -> Option<String> {
         let i = self.opts.iter().position(|(n, v)| n == name && v.is_some())?;
         self.opts.remove(i).1
