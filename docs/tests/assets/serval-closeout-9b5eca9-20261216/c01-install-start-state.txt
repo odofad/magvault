@@ -1,0 +1,46 @@
+
+4f2ff7b0a99e9425d84846ef2a981c6a6e8a536f73c77bb1f0f0f5ac70e12518  /tmp/mvbin.gNYSVN/magvault
+aaba7f2ab22fe3ca466cc12e3f69518287ed044f280cfb53c595140a302be63c  /tmp/mvbin.gNYSVN/magvault-helper
+restart 00:00:09
+Warning: The unit file, source configuration file or drop-ins of magvault-serve.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+active
+ActiveEnterTimestamp=Wed 2026-12-16 00:00:10 UTC
+MainPID=710160
+4f2ff7b0a99e9425d84846ef2a981c6a6e8a536f73c77bb1f0f0f5ac70e12518  /usr/local/bin/magvault
+aaba7f2ab22fe3ca466cc12e3f69518287ed044f280cfb53c595140a302be63c  /usr/lib/magvault/magvault-helper
+4f2ff7b0a99e9425d84846ef2a981c6a6e8a536f73c77bb1f0f0f5ac70e12518  /tmp/magvault-9b5eca9
+4f2ff7b0a99e9425d84846ef2a981c6a6e8a536f73c77bb1f0f0f5ac70e12518  /proc/710160/exe
+magvault 0.1.0
+2026-12-16T00:00:10Z  INFO   system    serve stopped
+2026-12-16T00:00:10Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-16T00:00:10Z  INFO   system    serve started (client commits)
+2026-12-16T00:00:10Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+NAME SERIAL       WWN                 SIZE TYPE
+sda  ZC20L911     0x5000c500a280b904  1.8T disk
+sdc  314AKTRKFWCC 0x5000039aabb80159  1.8T disk
+lrwxrwxrwx 1 root root  9 Dec 13 13:24 ata-ST2000NM0055-1V4104_ZC20L911 -> ../../sda
+lrwxrwxrwx 1 root root  9 Dec 13 13:24 ata-TOSHIBA_MG04ACA200N_314AKTRKFWCC -> ../../sdc
+id|folder|status
+ace0c607|20261127_ace0c607-94df-4398-af41-b57cb3505087|online
+f695903c|20261127_f695903c-12dc-4b78-bdad-6d8043aa8891|online
+3687d233|20150101_3687d233-62b8-49d2-8180-e01d11ba6647|online
+3e6c5b1f|20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a|online
+id|mag_id|status|profile_id
+000f3106|ace0c607-94df-4398-af41-b57cb3505087|done|default-320p-gpu
+eb1f8667|f695903c-12dc-4b78-bdad-6d8043aa8891|done|default-320p-gpu
+dcc437a0|3687d233-62b8-49d2-8180-e01d11ba6647|done|default-320p-gpu
+42233a5b|3e6c5b1f-7e90-4c44-8084-08675c3c827a|done|default-320p-gpu
+clips|ready
+11|11
+id|role|pool_guid|station|capacity_bytes|created_at|last_seen_at|notes
+zmag-01|backup|18077073898927909041|forgotten|2791309312|2026-12-13T00:34:54Z|2026-12-13T00:48:01Z|
+NAME       SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+wildraid  1.81T   796M  1.81T        -         -     0%     0%  1.00x    ONLINE  -
+all pools are healthy
+
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+42233a5b  320p   20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a  ServalTest  default-320p-gpu  done     4/4 clip(s)  2026-12-13T16:36:57Z
+dcc437a0  320p   20150101_3687d233-62b8-49d2-8180-e01d11ba6647  ServalTest  default-320p-gpu  done     4/4 clip(s)  2026-12-13T16:32:27Z
+eb1f8667  320p   20261127_f695903c-12dc-4b78-bdad-6d8043aa8891  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-13T16:31:31Z
+000f3106  320p   20261127_ace0c607-94df-4398-af41-b57cb3505087  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-13T16:30:14Z

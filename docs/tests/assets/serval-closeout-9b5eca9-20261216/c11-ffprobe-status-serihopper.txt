@@ -1,0 +1,18 @@
+5611e2c1cd88ac1e880a0f9e01f7eeaab450be3f6ba3bfdd2077ad6294b48c73  /home/serihopper/mvclient-serval/config/magvault.conf
+12:# ffprobe when it is not on PATH (non-interactive sessions, services):
+13:# ffprobe: /usr/bin/ffprobe
+14:#ffprobe: /home/serihopper/mvclient-serval-bin/ffprobe
+== status without ffprobe line
+server   ready (magvaultclient@192.168.103.251): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
+ffprobe  missing: ffprobe not found (not on PATH, no `ffprobe:` in magvault.conf, not in /usr/bin, /usr/local/bin, /snap/bin): frame rate, resolution, GOP and clip times are not read; project requirements cannot be checked. Install the ffmpeg package (sudo apt install ffmpeg) or set `ffprobe: <path>` in magvault.conf
+12:# ffprobe when it is not on PATH (non-interactive sessions, services):
+13:# ffprobe: /usr/bin/ffprobe
+14:ffprobe: /home/serihopper/mvclient-serval-bin/ffprobe
+RESTORED_IDENTICAL
+5611e2c1cd88ac1e880a0f9e01f7eeaab450be3f6ba3bfdd2077ad6294b48c73  /home/serihopper/mvclient-serval/config/magvault.conf
+== status after restore
+server   ready (magvaultclient@192.168.103.251): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server

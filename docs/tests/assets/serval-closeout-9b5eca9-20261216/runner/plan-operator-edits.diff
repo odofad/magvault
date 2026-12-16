@@ -1,0 +1,86 @@
+--- db_0c20425/llm_runner/goofy/plans/magvault_closeout_9b5eca9.yaml	2026-12-15 00:51:19.000000000 +0000
++++ plan_edit.yaml	2026-12-16 00:36:45.366037575 +0000
+@@ -44,9 +44,9 @@
+ stop_at_first_fail: true
+ approval_timeout_minutes: 120
+ vars:
+-  log: "{{latest_log}}"                          # the newest daily log on serval when the run starts
++  log: /srv/magvault/logs/2026-12-16.log          # run-day log fixed by the operator (16 Dec 2026): serve had written nothing since 13 Dec, so {{latest_log}} would pick 2026-12-13.log
+   old_sha: ffb71dbb                              # the 5a74744 build
+-  mts_proxy: /srv/magvault/proxies/db/20150101_3687d233-62b8-49d2-8180-e01d11ba6647/default-320p-gpu/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4   # CONFIRM the profile folder (default-320p-gpu?) with ls once; mag of FS5 job dcc437a0
++  mts_proxy: /srv/magvault/proxies/db/20150101_3687d233-62b8-49d2-8180-e01d11ba6647/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4   # CONFIRM the profile folder (default-320p-gpu?) with ls once; mag of FS5 job dcc437a0
+   mags_after_ingest: "5"                         # 4 before (C02 passed with 4 on 15 Dec) + the FS5 ingest in C06
+   clips_after_ingest: "15"                       # 11 before + the 4 FS5 clips
+   new_events_before_zmag: "6"                    # CONFIRM: proxies-done x3 (C03, C04, C05) + mag-committed + proxies-done (C06) + mag-logged (C08)
+@@ -146,6 +146,7 @@
+   - id: C05
+     title: F2 requeue the FS5 job; the proxy
+     manual: true                      # HUMAN STOP
++    blocking: false                   # operator, 16 Dec: proxy-only (127 of 130 frames; black footage), no risk to data (guidelines 10: non-blocking FAIL)
+     verdict: person
+     instructions: |
+       Requeue the FS5 job dcc437a0, then answer done straight away: the runner watches the ffmpeg args of
+@@ -153,7 +154,7 @@
+       mid-proxy  (ffmpeg -ss 2 -i <proxy> -frames:v 1 x.png),  look for combing on moving edges, add it to the assets.
+     checks:
+       - {id: args, run: "ps -C ffmpeg -ww -o args", retry: {seconds: 300, every: 1, until: "00000.MTS"}, contains: "deinterlace_vaapi=rate=frame", needs_build: true, describe: "F2: the MTS is deinterlaced on the card"}
+-      - {id: done, run: "grep -c 'dcc437a0.*done: ' {{log}}", number: {op: ">=", value: 2}, retry: {seconds: 600, every: 5}, describe: "waits for the job (5a74744 run + this one; CONFIRM the wording)"}
++      - {id: done, run: "grep -c 'dcc437a0.*done: ' {{log}}", number: {op: ">=", value: 1}, retry: {seconds: 600, every: 5}, describe: "waits for the job (this run; the 5a74744 run is in the 13 Dec log)"}
+       - {id: proxy, run: "ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=avg_frame_rate,nb_read_frames,field_order -of default=noprint_wrappers=1 {{mts_proxy}}",
+          regex: ['^avg_frame_rate=25/1$', '^nb_read_frames=130$', '^field_order=progressive$'], needs_build: true, describe: "F2: the MTS proxy is 25/1, 130 frames, progressive"}
+ 
+@@ -167,7 +168,8 @@
+       - {id: mags, db_query: "SELECT COUNT(*) AS n FROM mags m JOIN projects p ON p.id=m.project_id WHERE p.name='ServalTest' AND m.status='online'", expect_rows: [["{{mags_after_ingest}}"]]}
+       - {id: clips, db_query: "SELECT COUNT(*) AS n FROM clips c JOIN mags m ON m.id=c.mag_id JOIN projects p ON p.id=m.project_id WHERE p.name='ServalTest' AND c.proxy_status='ready'", expect_rows: [["{{clips_after_ingest}}"]]}
+       - {id: mts_fps, db_query: "SELECT c.fps FROM clips c JOIN mags m ON m.id=c.mag_id WHERE c.original_filename='00000.MTS' ORDER BY m.ingested_at DESC LIMIT 1", expect_rows: [["25/1i"]], needs_build: true, describe: "F2: the new mag's 00000.MTS is 25/1i (probe.rs)"}
+-      - {id: no_50, run: "grep -c 'frame rate mixed: 25 fps, 50 fps' {{log}}", number: {op: "==", value: 0}, needs_build: true, describe: "F2: the requirement warning no longer counts the MTS as 50 fps"}
++      - {id: no_50, run: "grep -c 'frame rate mixed: 25 fps, 50 fps (project requires' {{log}}", number: {op: "==", value: 0}, needs_build: true, describe: "F2: the old wording (MTS counted as 50 fps, no 25i) is gone; operator fix 16 Dec: Clip0002/0003 are really 50p, so '50 fps' stays"}
++      - {id: mts_25i, run: "grep -c 'frame rate mixed: 25 fps, 50 fps, 25i (project requires 25 fps)' {{log}}", number: {op: ">=", value: 1}, needs_build: true, describe: "F2: the MTS is counted as 25i in the warning"}
+       - {id: warning_line, run: "grep -n 'project requirements' {{log}}", not_regex: '50 fps \(project requires 25', needs_build: true, describe: "the requirement lines of the day, verbatim in the evidence"}
+       - {id: committed, run: "ls /srv/magvault/events", count: {regex: 'mag-committed', op: ">=", value: 2}}
+ 
+@@ -182,7 +184,7 @@
+       - capture: {label: dash, sizes: [150x42, 120x36]}
+       - keys: ["g"]
+       - wait_for: {text: "server  ·  Logging", timeout: 10}
+-      - keys: ["Down*4", "Enter"]                               # CONFIRM: the C06 mag, then its clips
++      - keys: ["Down*2", "Enter"]                               # confirmed 16 Dec: the C06 mag (80148198) is 3rd in the list
+       - wait_for: {text: "00000.MTS", timeout: 10}
+       - capture: {label: logging_mts, sizes: [150x42, 120x36]}
+       - keys: ["Esc", "Esc"]
+@@ -190,7 +192,7 @@
+       - resize: 120x36
+       - keys: ["l"]
+       - wait_for: {text: "server  ·  Library", timeout: 10}
+-      - keys: ["Enter", "Down*4", "Enter"]                      # CONFIRM: ServalTest, the C06 mag
++      - keys: ["Enter", "Down*2", "Enter"]                      # confirmed 16 Dec: ServalTest, the C06 mag (3rd)
+       - wait_for: {text: "00000.MTS", timeout: 10}
+       - capture: {label: library_deep_clip}
+       - keys: ["Esc", "Esc", "Esc"]
+@@ -202,7 +204,7 @@
+       - {id: serve, run: "systemctl is-active magvault-serve", regex: "^active$", describe: "serve state from systemd"}
+       - {id: f2_25i, capture: "logging_mts@150x42", contains: "1920x1080 · 25i", needs_build: true, describe: "F2: Logging shows 25i"}
+       - {id: f2_25i_small, capture: "logging_mts@120x36", contains: "25i", needs_build: true}
+-      - {id: f6_path, capture: "library_deep_clip", contains: "…STREAM/00000.MTS", not_contains: "STREA…", needs_build: true, describe: "F6: a deep clip shows as …STREAM/00000.MTS at 120x36"}
++      - {id: f6_path, capture: "library_deep_clip", regex: '…\S*STREAM/00000\.MTS', not_contains: "STREA…", needs_build: true, describe: "F6: a deep clip keeps its end, cut with … in front (cut_left; at this pane width …HD/BDMV/STREAM/00000.MTS) at 120x36; operator fix 16 Dec"}
+       - {id: f6_note, capture: "library_deep_clip", not_regex: 'later pas([^s]|$)', needs_build: true, describe: "F6: the export note wraps, not cut (CONFIRM the note is on this screen)"}
+ 
+   # ================================================================== 1. F4, F7, F5 need the admin TUI
+@@ -235,7 +237,7 @@
+     title: F8 one log line per new event file
+     checks:
+       - {id: lines, run: "grep -c -E 'INFO +events +event [0-9]+ [a-z-]+ written: ' {{log}}", number: {op: ">=", value: "{{new_events_before_zmag}}"}, needs_build: true, describe: "F8: INFO lines for the event files written on the log's day (events.rs)"}
+-      - {id: files_today, run: "ls /srv/magvault/events", count: {regex: '^{{latest_log_day}}T', op: ">=", value: 0}, describe: "event files written on the log's day"}
++      - {id: files_today, run: "ls /srv/magvault/events", count: {regex: '^20261216T', op: ">=", value: 0}, describe: "event files written on the log's day"}
+       - {id: one_each, compare: {a: lines, op: "==", b: files_today}, needs_build: true, describe: "F8: every new event file has one line"}
+       - {id: outbox, db_query: "SELECT COUNT(*) AS n FROM event_outbox", expect_rows: [[0]]}
+       - {id: files, run: "ls /srv/magvault/events", count: {regex: '^\d{8}T\d{6}Z-\d{8}-[a-z-]+\.txt$', op: ">=", value: 13}, describe: "7 before + at least 6 new (CONFIRM)"}
+@@ -301,7 +303,7 @@
+       - {id: copy_event, run: "ls /srv/magvault/events", count: {regex: 'zmag-copy-done', op: ">=", value: 1}, needs_build: true}
+       - {id: copy_event_line, run: "grep -c -E 'events +event [0-9]+ zmag-copy-done written: ' {{log}}", number: {op: ">=", value: 1}, needs_build: true}
+       - {id: imported_again, run: "zpool list -H", regex: '^zmag-[0-9]+\s', describe: "a zmag pool is imported at the end"}
+-      - {id: mirror, run: "zpool status -P", regex: ['mirror-0', 'ZC20L911', '314AKTRKFWCC'], not_regex: '/dev/sd[a-z]+\s', describe: "mirror-0 with both by-id paths"}
++      - {id: mirror, run: "zpool status -P", regex: ['mirror-0', 'wwn-0x5000c500a280b904', 'wwn-0x5000039aabb80159'], not_regex: '/dev/sd[a-z]+\s', describe: "mirror-0 with both by-id paths (magvault uses wwn- ids: ZC20L911 = 0x5000c500a280b904, 314AKTRKFWCC = 0x5000039aabb80159; operator fix 16 Dec)"}
+       - {id: props, run: "zfs get -H recordsize,compression,atime,magvault:type,setuid,devices,exec,sharenfs,sharesmb",
+          regex: ['^zmag-\d+\s+recordsize\s+1M\s', '^zmag-\d+\s+compression\s+lz4\s', '^zmag-\d+\s+atime\s+off\s', '^zmag-\d+\s+magvault:type\s+zmag\s',
+                  '^zmag-\d+\s+setuid\s+off\s', '^zmag-\d+\s+devices\s+off\s', '^zmag-\d+\s+exec\s+off\s', '^zmag-\d+\s+sharenfs\s+off\s', '^zmag-\d+\s+sharesmb\s+off\s'],

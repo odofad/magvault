@@ -1,0 +1,190 @@
+
+  pool: zmag-02
+ state: ONLINE
+config:
+
+	NAME                                              STATE     READ WRITE CKSUM
+	zmag-02                                           ONLINE       0     0     0
+	  mirror-0                                        ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a280b904-part1  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1  ONLINE       0     0     0
+
+errors: No known data errors
+zmag-02	recordsize	1M	local
+zmag-02	compression	lz4	local
+zmag-02	atime	off	local
+zmag-02	magvault:type	zmag	local
+zmag-02	magvault:role	primary	local
+zmag-02	setuid	off	local
+zmag-02	devices	off	local
+zmag-02	exec	off	local
+zmag-02	sharenfs	off	local
+zmag-02	sharesmb	off	local
+zmag-02	mountpoint	/mnt/zmags/zmag-02	local
+drwxr-xr-x 3 root     root     4096 Dec 16 00:33 /mnt/zmags
+drwxr-xr-x 3 magvault magvault    4 Dec 16 00:33 /mnt/zmags/zmag-02
+total 0
+drwxr-xr-x 3 magvault magvault 4 Dec 16 00:33 zmag-02
+TARGET             SOURCE  FSTYPE OPTIONS
+/mnt/zmags/zmag-02 zmag-02 zfs    rw,nosuid,nodev,noexec,noatime,xattr,noacl,casesensitive
+lrwxrwxrwx 1 root root  9 Dec 13 13:24 ata-ST2000NM0055-1V4104_ZC20L911 -> ../../sda
+lrwxrwxrwx 1 root root 10 Dec 16 00:33 ata-ST2000NM0055-1V4104_ZC20L911-part1 -> ../../sda1
+lrwxrwxrwx 1 root root 10 Dec 16 00:33 ata-ST2000NM0055-1V4104_ZC20L911-part9 -> ../../sda9
+lrwxrwxrwx 1 root root  9 Dec 13 13:24 ata-TOSHIBA_MG04ACA200N_314AKTRKFWCC -> ../../sdc
+lrwxrwxrwx 1 root root 10 Dec 16 00:33 ata-TOSHIBA_MG04ACA200N_314AKTRKFWCC-part1 -> ../../sdc1
+lrwxrwxrwx 1 root root 10 Dec 16 00:33 ata-TOSHIBA_MG04ACA200N_314AKTRKFWCC-part9 -> ../../sdc9
+
+name id project_id folder shoot_date camera_profile_id file_format gamma gamut status logging_complete size_bytes file_count source_label ingested_by ingested_at notes updated_at seq 
+id|role|pool_guid|station|capacity_bytes|created_at|last_seen_at|notes
+zmag-01|backup|18077073898927909041|forgotten|2791309312|2026-12-13T00:34:54Z|2026-12-13T00:48:01Z|
+zmag-02|primary|5868459763795631013|local|1931124670464|2026-12-16T00:33:07Z|2026-12-16T00:33:27Z|
+/srv/magvault/mags/20261127_ace0c607-94df-4398-af41-b57cb3505087/magcard.txt
+/srv/magvault/mags/20261127_f695903c-12dc-4b78-bdad-6d8043aa8891/magcard.txt
+
+/srv/magvault/mags/20261127_ace0c607-94df-4398-af41-b57cb3505087/magcard.txt: camera_profile_id: sony-ilce-7m3 camera_model: Sony A7 III 
+
+/srv/magvault/mags/20261127_f695903c-12dc-4b78-bdad-6d8043aa8891/magcard.txt: camera_profile_id: sony-ilme-fx6 camera_model: Sony ILME-FX6 
+
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                   serve alive
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║                                                            ║│                                                                                      │
+║ project all projects ▾   (f)                               ║│   zmag-01   [zmag-02]                                                                │
+║                                                            ║│                                                                                      │
+║   mag               size       copies  02                  ║│ zmag-02  primary · local · ONLINE                                                    │
+║ ▶ 20261127_f69590   726.3 MB     0     ·                   ║│ 430.1 KB used of 1.9 TB · 0 mags                                                     │
+║   20261127_ace0c6   97.6 MB      0     ·                   ║│                                                                                      │
+║   20150101_801481   232.0 MB     0     ·                   ║│ mag                 size                                                             │
+║   20150101_3e6c5b   232.0 MB     0     ·                   ║│   no mags on it yet                                                                  │
+║   20150101_3687d2   232.0 MB     0     ·                   ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+
+### c14-copy-done
+8:║ ▶ 20261127_ace0c6   97.6 MB      1     ●                   ║│                                                                                     
+10:║   20150101_3e6c5b   232.0 MB     0     ·                   ║│   20261127_ace0c6   97.6 MB                                                        
+13:║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                    
+31:║ c copy to selected zmag (whole mag)                        ║│ ← → switch zmag                                                                    
+36:│ No copy running.                                                                                                                                 
+37:│ last: 20261127_ace0c6 → zmag-02 done                                                                                                             
+41: Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+42: copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+
+51:2026-12-16T00:33:05Z  INFO   zmag      Create zmag-02 (primary, mirror) from sda sdc by magvault: zmag-02 created and mounted; serve lists it within a few seconds
+52:2026-12-16T00:33:07Z  INFO   zmag      zmag-02 (primary) seen for the first time, mounted at /mnt/zmags/zmag-02
+53:2026-12-16T00:33:48Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+54:2026-12-16T00:33:53Z  INFO   zmag      copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 started (rsync, whole mag)
+55:2026-12-16T00:33:56Z  INFO   zmag      20261127_ace0c607-94df-4398-af41-b57cb3505087 copied to zmag-02 and verified (copy 1)
+56:2026-12-16T00:33:58Z  INFO   events    event 18 zmag-copy-done written: 20261216T003356Z-00000018-zmag-copy-done.txt
+
+20261216T002338Z-00000016-proxies-done.txt
+20261216T002445Z-00000017-proxies-done.txt
+20261216T003356Z-00000018-zmag-copy-done.txt
+
+format: magvault-event/1
+seq: 18
+event: zmag-copy-done
+at: 2026-12-16T00:33:56Z
+mag: 20261127_ace0c607-94df-4398-af41-b57cb3505087
+mag_id: ace0c607-94df-4398-af41-b57cb3505087
+zmag: zmag-02
+zmag_path: /mnt/zmags/zmag-02
+copies: 1
+
+id|mag_id|zmag_id|copy_number|status|copied_at|verified_at|error|notes
+32beb736-3346-4e00-9cc2-d5b8b7105986|ace0c607-94df-4398-af41-b57cb3505087|zmag-02|1|complete|2026-12-16T00:33:56Z|2026-12-16T00:33:56Z||
+id|kind|mag_id|zmag_id|export_id|status|cancel_requested|bytes_total|bytes_done|attempts|requested_by|created_at|started_at|finished_at|error
+514f6776-4236-469b-9763-00cbc6accf85|zmag_copy|ace0c607-94df-4398-af41-b57cb3505087|zmag-02||done|0|97553017|97553017|1|magvault|2026-12-16T00:33:48Z|2026-12-16T00:33:53Z|2026-12-16T00:33:56Z|
+total 8
+drwxr-xr-x 3 magvault magvault    4 Dec 16 00:33 .
+drwxr-xr-x 3 root     root     4096 Dec 16 00:33 ..
+drwxr-xr-x 3 magvault magvault    3 Dec 16 00:33 mags
+-rw-r--r-- 1 magvault magvault  129 Dec 16 00:33 magvault-zmag.txt
+
+
+
+
+pw-buffers-left=0 shm-left=0
+### c14-ejected
+4:║ project all projects ▾   (f)                               ║│   zmag-01   [zmag-02]                                                               
+6:║   mag               size       copies  02                  ║│ zmag-02  primary · not plugged in · last seen 2026-12-16                            
+37:│ last: 20261127_ace0c6 → zmag-02 done                                                                                                             
+41: Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+42: zmag-02 ejected; its drives can be removed
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ zmag-02 ejected; its drives can be removed
+wildraid	1.81T	948M	1.81T	-	-	0%	0%	1.00x	ONLINE	-
+NAME   SERIAL       FSTYPE     LABEL
+sda    ZC20L911                
+├─sda1              zfs_member zmag-02
+└─sda9                         
+sdc    314AKTRKFWCC            
+├─sdc1              zfs_member zmag-02
+└─sdc9                         
+
+2026-12-16T00:33:48Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-16T00:33:53Z  INFO   zmag      copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 started (rsync, whole mag)
+2026-12-16T00:33:56Z  INFO   zmag      20261127_ace0c607-94df-4398-af41-b57cb3505087 copied to zmag-02 and verified (copy 1)
+2026-12-16T00:33:58Z  INFO   events    event 18 zmag-copy-done written: 20261216T003356Z-00000018-zmag-copy-done.txt
+2026-12-16T00:34:55Z  INFO   zmag      Eject zmag-02 by magvault: zmag-02 ejected; its drives can be removed
+zmag-01|forgotten|2026-12-13T00:48:01Z
+zmag-02|local|2026-12-16T00:34:53Z
+
+
+
+
+pw-buffers-left=0 shm-left=0
+### c14-imported
+4:║ project all projects ▾   (f)                               ║│   zmag-01   [zmag-02]                                                               
+6:║   mag               size       copies  02                  ║│ zmag-02  primary · local · ONLINE                                                   
+8:║ ▶ 20261127_ace0c6   97.6 MB      1     ●                   ║│                                                                                     
+10:║   20150101_3e6c5b   232.0 MB     0     ·                   ║│   20261127_ace0c6   97.6 MB                                                        
+13:║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                    
+37:│ last: 20261127_ace0c6 → zmag-02 done                                                                                                             
+41: Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+42: zmag-02: imported
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ zmag-02: imported
+wildraid	1.81T	948M	1.81T	-	-	0%	0%	1.00x	ONLINE	-
+zmag-02	1.81T	24.1M	1.81T	-	-	0%	0%	1.00x	ONLINE	-
+
+  pool: zmag-02
+ state: ONLINE
+config:
+
+	NAME                                              STATE     READ WRITE CKSUM
+	zmag-02                                           ONLINE       0     0     0
+	  mirror-0                                        ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000c500a280b904-part1  ONLINE       0     0     0
+	    /dev/disk/by-id/wwn-0x5000039aabb80159-part1  ONLINE       0     0     0
+
+errors: No known data errors
+zmag-02	mountpoint	/mnt/zmags/zmag-02	local
+zmag-02	mounted	yes	-
+/mnt/zmags:
+total 0
+drwxr-xr-x 3 magvault magvault 4 Dec 16 00:33 zmag-02
+
+/mnt/zmags/zmag-02/mags:
+total 8
+drwxr-xr-x 6 magvault magvault 7 Dec 16 00:33 20261127_ace0c607-94df-4398-af41-b57cb3505087
+
+53:2026-12-16T00:33:48Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+54:2026-12-16T00:33:53Z  INFO   zmag      copy of 20261127_ace0c607-94df-4398-af41-b57cb3505087 to zmag-02 started (rsync, whole mag)
+55:2026-12-16T00:33:56Z  INFO   zmag      20261127_ace0c607-94df-4398-af41-b57cb3505087 copied to zmag-02 and verified (copy 1)
+56:2026-12-16T00:33:58Z  INFO   events    event 18 zmag-copy-done written: 20261216T003356Z-00000018-zmag-copy-done.txt
+57:2026-12-16T00:34:55Z  INFO   zmag      Eject zmag-02 by magvault: zmag-02 ejected; its drives can be removed
+58:2026-12-16T00:36:23Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-02: imported
+id|station|last_seen_at
+zmag-01|forgotten|2026-12-13T00:48:01Z
+zmag-02|local|2026-12-16T00:36:29Z
+mag_id|zmag_id|copy_number|status
+ace0c607-94df-4398-af41-b57cb3505087|zmag-02|1|complete

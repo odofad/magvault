@@ -1,0 +1,53 @@
+
+
+== projects as producer
+c3699b90-d699-46ea-80d3-a64f47f102be  ServalTest  requires 25 fps  · 5 warning(s) in the project log
+rc=0
+== encoder pause as producer
+error: refused by serve: Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only
+rc=1
+== encoder status (admin)
+
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+== status as producer
+
+serve     serve alive
+projects  1 open real · 0 temp (T) · 0 closed
+encoder   0 job(s) queued
+== spool before symlink
+
+-rw-r----- 1 magvault magvault          165 Dec 16 00:04 a8a0e09d-17e9-4ada-9465-2abd0da38151.result
+-rw-r----- 1 magvault magvault          122 Dec 13 00:31 b453bbcf-486f-47e0-a4e5-f6eaae0d9e25.result
+-rw-r----- 1 magvault magvault          165 Dec 13 16:30 d29c2911-c706-4c8e-a744-ec4ee518fddf.result
+-rw-r----- 1 magvault magvault          165 Dec 16 00:02 dacd3c8a-d5ea-49c0-8c18-dd5f58b25b3e.result
+-rw-r----- 1 magvault magvault          165 Dec 13 16:30 eaf91298-bde3-48a6-9949-1d01854da33e.result
+-rw-r----- 1 magvault magvault          166 Dec 16 00:22 f59f7662-e00a-4e79-b8da-484b49debfdf.result
+-rw-r----- 1 magvault magvault          163 Dec 13 16:41 f8088696-e331-4db4-a844-7164461a2de2.result
+-rw-r----- 1 magvault magvault-producer  29 Dec 16 00:29 serve.alive
+
+id=560b99db-6f31-4817-acc3-c1fa110978cf
+format: magvault-request/1
+request_id: 560b99db-6f31-4817-acc3-c1fa110978cf
+action: create
+name: Closeout_Symlink_Test
+total 28
+drwxrws--T 2 magvault          magvault-producer  4 Dec 16 00:30 .
+drwxr-xr-x 7 magvault          magvault           7 Dec 13 00:56 ..
+lrwxrwxrwx 1 magvault-producer magvault-producer 79 Dec 16 00:30 560b99db-6f31-4817-acc3-c1fa110978cf.req -> /home/magvault-producer/symlink_target_560b99db-6f31-4817-acc3-c1fa110978cf.txt
+-rw-rw---- 1 magvault-producer magvault-producer 25 Dec 16 00:29 seq
+total 27
+drwxrws--T 2 magvault          magvault-producer  3 Dec 16 00:30 .
+drwxr-xr-x 7 magvault          magvault           7 Dec 13 00:56 ..
+-rw-rw---- 1 magvault-producer magvault-producer 25 Dec 16 00:29 seq
+format: magvault-outcome/1
+status: refused
+project: 
+message: not a plain request file (a link); refused
+== log
+
+48:2026-12-16T00:29:41Z  WARN   encoder   encoder-pause by magvault-producer refused: Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only
+49:2026-12-16T00:30:17Z  WARN   project   request 560b99db-6f31-4817-acc3-c1fa110978cf refused: not a plain request file (a link); refused
+== projects
+c3699b90-d699-46ea-80d3-a64f47f102be  ServalTest  requires 25 fps  · 5 warning(s) in the project log
+ServalTest
