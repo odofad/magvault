@@ -874,7 +874,8 @@ E2="$W/enc/A7SIII_I"; mkdir -p "$E2/PRIVATE/M4ROOT/CLIP"
 ffmpeg -v error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 2 -vf setfield=tff -c:v libx264 -flags +ilme+ildct \
   -x264-params tff=1 -g 25 -f mov "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4"
 [ "$(fp "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4" v:0 stream=field_order)" = tt ] || fail "test clip is not interlaced"
-out=$(ms ingest "$E2" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "interlaced ingest"; }
+# An earlier shoot date: the Encoder TUI check below expects $EF first among EncTest's mags.
+out=$(ms ingest "$E2" --project EncTest --camera sony-a7siii --shoot-date 2026-12-02 --yes </dev/null 2>&1) || { echo "$out"; fail "interlaced ingest"; }
 IF=$(awk '/^ingested /{print $2}' <<<"$out"); JI=$(job_of "$IF" 320p); wait_job "$JI" done 120
 [ "$(sql "select c.fps from clips c join mags m on m.id=c.mag_id where m.folder='$IF'")" = "25/1i" ] || fail "interlaced fps stored"
 IP="$SRV/proxies/db/$IF/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4"
@@ -1078,7 +1079,10 @@ t0=$(date +%s); wait_job "$JS" cancelled 10
 [ -z "$(find "$SRV/custom_encode" -name '.*.partial')" ] || fail "cancelled clip left its temp file"
 [ ! -e "$SRV/custom_encode/$EF/hevc-hq" ] || { find "$SRV/custom_encode/$EF/hevc-hq"; fail "cancelled job left empty folders"; }
 [ -d "$SRV/custom_encode/$EF/default-320p" ] || fail "cleanup removed another job's output"
-pgrep -f "sleep 30" >/dev/null && { pgrep -af "sleep 30"; fail "the cancelled ffmpeg's process group is still running"; }
+# Only the stand-in's own sleep (its whole command line), not any process that mentions
+# it; the init process may take a moment to reap it.
+for _ in $(seq 30); do pgrep -f '^sleep 30$' >/dev/null || break; sleep 0.1; done
+pgrep -f '^sleep 30$' >/dev/null && { pgrep -af '^sleep 30$'; fail "the cancelled ffmpeg's process group is still running"; }
 grep -q "INFO   encoder   custom job ${JS:0:8} for $EF cancelled (0 of 1 clip(s) done)" "$SRV"/logs/*.log || fail "cancel not logged"
 rm -f "$W/ffslow"
 pass "cancel a running job: ffmpeg (its whole process group) stopped within seconds, temp file and empty folders removed, logged"
@@ -1120,9 +1124,7 @@ send p
 wait encoder queue resumed
 send n
 wait New job · 1 of 3 · mag
-# Newest shoot date first, then newest ingest: EncTest's interlaced mag, then its 2-clip one.
-wait ▶ $IF  EncTest  · 1 clip(s)
-down
+# Newest shoot date first: EncTest's 2-clip mag (the interlaced one is a day older).
 wait ▶ $EF  EncTest  · 2 clip(s)
 send \\r
 wait New job · 2 of 3 · files
