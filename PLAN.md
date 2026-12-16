@@ -799,7 +799,6 @@ Module-specific actions use single letters. They must not collide with the share
 | `Ctrl+S` | Save |
 | `Esc` | Return to dashboard. If there are unsaved changes, prompt “Discard changes?” |
 
-#
 ### Becoming cold
 
 A mag becomes cold only by an explicit operator action (evict / mark cold).
@@ -811,7 +810,7 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 - Clearing (fixed 2026-12-10 after the 664d23e test): the camera folders inside a mag belong to the client account, so serve cannot delete them. serve renames the folder in one step to `<mags>/.clearing-<folder>` (nothing is ever half-deleted; Magvault sees the mag cleared), and the root helper (`zmag-clear`, sudo password) deletes only such folders, and only in the caller's own mags folder (a real folder the calling account owns; security review 2026-12-12, S7).
 - Copies that are not there do not count: a pool created again under a known name, a copy whose folder is missing from its mounted zmag, and every copy on a zmag the admin forgets (gone for good: `x` on a zmag not plugged in, its name typed) are marked suspect. Only complete copies count toward the two. Magvault cannot tell a destroyed zmag from one on a shelf, so a zmag destroyed outside Magvault (or whose drives are wiped or lost) must be forgotten; until then its copies still count. A mag pulled back from a zmag gets the client spool's group (`.incoming/.clients`, `magvault-spool`) and group-writable modes, like a committed mag.
 
-## Zmag manager
+### Zmag manager (keys; the module is "Zmag manager" below)
 | Key | Action |
 |-----|--------|
 | `c` | Copy whole mag to selected zmag |
@@ -819,17 +818,12 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 | `b` | Recycle bin: hot & cold mags (`u` back online, `d` clear after a typed `yes`) |
 | `i` | Import the zmags on attached drives (sudo) |
 | `x` | Eject the selected zmag (`zpool export`, sudo); on a zmag not plugged in: forget it (its name typed) |
+| `n` | New zmag from 2 to 12 raw drives (D33; `l` chooses the layout) |
 | `f` | Cycle project filter |
 | `←` / `→` | Switch zmag |
 | `a` | Toggle / trigger auto-backup |
-| `s` | Snapshots screen |
-| `p` | Pool / drive health screen (local only) |
-| `h` | Hold / release snapshot (on snapshots screen) |
-| `d` | Destroy snapshot (asks, needs sudo) |
-| `b` | Scrub pool |
-| `r` | Replace drive |
-| `t` | SMART self-test |
-| `m` | Refresh SMART |
+| `s` | Snapshots screen: `h` hold / release, `d` destroy (asks, sudo) |
+| `p` | Pool / drive health screen (local only): `b` scrub, `r` replace drive, `t` SMART self-test, `m` refresh SMART |
 | `Esc` | From secondary screens → main two-pane; from main → dashboard |
 
 The dashboard is the landing screen. Every other module returns to it with `Esc`.
@@ -966,14 +960,6 @@ Read-only viewer for existing exports.
 - On-disk listing includes original clips and their matching sidecars (names come from the source mag).
 
 
-### Becoming cold
-
-A mag becomes cold only by an explicit operator action (evict / mark cold).
-
-- Allowed only if the mag has at least two complete placements on different zmags.
-- Once cold, the working copy may be removed from the server.
-- The placements remain in the database so the mag can be pulled back later.
-
 ## Zmag manager
 
 A **zmag** is a set of 2 to 12 drives in one ZFS parity group (mirror, raidz1, raidz2 or raidz3, allowed by drive count, D33) used for server-side cold storage. Zmags made before D33 are 4 drives in raidz1, and stay valid.
@@ -1084,7 +1070,7 @@ Not built yet (13 December 2026): the paths are configured and checked, but noth
 
 Readable without root. The **server** dashboard reads the local file. A client may request a short status summary over SSH (connection state, queue depth) but does not pull the full telemetry file by default.
 
-The server dashboard must show:
+The server dashboard must show (the ZFS rows come with D16's dashboard blocks, Phase 9):
 - Encoder queue depth and per-job progress.
 - ZFS health for the working datasets (mags, proxies, bins, db and any other configured roots) — pool/dataset, mount state, used/available.
 - Zpool health for every mounted zmag (overall state + any non-ONLINE drives) so failing disks are visible.
@@ -1340,7 +1326,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - GPU decoding (13 December 2026, after the serval run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
 - Encoder module (queue + ad-hoc to custom_encode/).
 - Server dashboard (landing) and client dashboard. Library is a stub only. Full Library is Phase 3.
-- Telemetry file.
+- Telemetry file. **Not built** (16 December 2026): the dashboards read the database and serve's heartbeat instead; see "Not built and in no phase" under Phase 5.
 - Project manager: create real projects, set requirements, merge or rename temps, Job card on the client.
 - Key manager TUI: generate, accept, revoke, producer flag.
 
@@ -1351,6 +1337,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - Library on server and client (local proxy cache, pull proxies).
 - Export card updated on add.
 - Cold-pull request generation.
+- **Not built** (16 December 2026): the media copy into the export's bin folder, and playback in the Library and Logging. The screens say "comes in a later pass". See "Not built and in no phase" under Phase 5.
 
 ### Phase 4 – Zmag manager
 - Create zmag (role primary/backup chosen at creation).
@@ -1372,13 +1359,29 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
   non-blocking findings are fixed after it.
 
 ### Phase 5 – Remaining modules
-- Export bins browser (read-only, shortcut to Library).
-- Profile Editor (admin).
-- Key module (admin, generate or accept, USB export, discard on leave). USB export is removed in Phase 10 (D22).
-- Logs viewer (file-based, 30-day default).
-- Settings (admin on server, client-relevant on client).
-- Sudo helper (single root-owned binary, password every time).
-- Event files for outside scripts (D29): built 13 December 2026 (`482fd4c`).
+
+Status on 16 December 2026 (checked against the code):
+
+| Module | Status |
+|---|---|
+| Export bins browser (read-only, shortcut to Library) | Built |
+| Key module (admin, generate or accept, USB export, discard on leave) | Built. USB export is removed in Phase 10 (D22). |
+| Logs viewer (file-based, 30-day default) | Built |
+| Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). The optional `events:` root is not shown yet. |
+| Sudo helper (single root-owned binary, password every time) | Built |
+| Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
+| **Profile Editor (admin)** | **Not built.** The one module left; the Encoder screen's `e` still says it comes in Phase 5. |
+
+**Not built and in no phase** (found 16 December 2026). Each is designed in this plan but was never put in a phase. Proposed homes, for the owner to confirm:
+
+| What | Designed in | Proposed |
+|---|---|---|
+| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | Phase 8, with the export folder names (D11), so the copy is written once for the final layout |
+| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | Phase 8, with the Library and Logging work |
+| Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | Phase 8, with the Library tabs (D7) |
+| CLI for the screens built since Phase 3 (gaps G7–G13 in `docs/tui-cli-parity.md`: Logging, Library and exports, bins, Settings, logs, keys, zmags), named as D10a says | "CLI and scripting" (every TUI action has a CLI) | Phase 5, before Phase 7 adds more screens |
+| Telemetry file (`telemetry_live`, `telemetry_disk`) | "Telemetry" | Phase 9 with the dashboard blocks (D16), or dropped: the dashboards read the database and serve's heartbeat |
+| Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept) | "Profile updates" | Phase 9, with the PPA (D21) |
 
 ### Phases 7–11 – Projects, Library and Logging, ZFS, clients, workbees
 
@@ -1396,7 +1399,7 @@ Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this 
 - Split function.
 - HQ proxy toggle.
 - Separate mouse-first desktop client.
-- Packaging and docs.
+- Docs. (Packaging moved to Phase 9, D21.)
 
 ## Borrowed ideas
 
@@ -1407,7 +1410,8 @@ See NOTES.md. Main ones in use:
 
 ## Open points
 
-- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29, D30 and D31 list their own.
+- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29–D32 list their own.
+- Where the features in "Not built and in no phase" (under Phase 5) go.
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Card-layout detection completeness and fallback.
 - Telemetry JSON schema.
@@ -1431,7 +1435,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026. Of all these decisions only D29 (event files) is built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
