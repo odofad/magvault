@@ -1,6 +1,6 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 13 December 2026: Phases 0–3 built; Phase 4 built and closing (two checks left, see the Roadmap); Phase 5 alongside; Phases 7–11 decided (D26), not started.
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 16 December 2026: Phases 0–4 built and closed on hardware; Phase 5 alongside; Phases 7–11 decided (D26), not started (Phase 7 waits for the owner's go).
 
 ### Hashing
 
@@ -1365,9 +1365,11 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
   refused), multipath path state in pool health and the log.
 - Status (13 December 2026): hardware tests passed (`docs/tests/zmag-*`: create, copy, evict, recycle bin,
   cold pull, multipath, replace and failover; last `zmag-rerun-6116c92`, `zmag-recheck-6562fcb`); security review fixed (`docs/audits/phase4-security-review.md`, all but S9,
-  deferred to Phase 7, and S12, accepted); serval first run passed (`f0afe7e`) and its findings fixed. Still to do
-  before Phase 4 closes: the producer refusal check on serval (producer account set up as in
-  `docs/phase2.md` step 4) and create / eject / import with a one-mag copy on four real spare drives.
+  deferred to Phase 7, and S12, accepted); serval first run passed (`f0afe7e`) and its findings fixed.
+- **Closed 16 December 2026** (`docs/tests/serval-closeout-9b5eca9-20261216.md`, `a6e31e8`): the producer
+  refusal (an admin-only request and a linked request refused, nothing applied) and a 2-drive mirror zmag on
+  real drives (D33): create with a wrong then the right password, a one-mag copy verified, eject, import. Its
+  non-blocking findings are fixed after it.
 
 ### Phase 5 – Remaining modules
 - Export bins browser (read-only, shortcut to Library).
@@ -1380,7 +1382,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 ### Phases 7–11 – Projects, Library and Logging, ZFS, clients, workbees
 
-Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closes first; Phase 5 carries on alongside; Phase 6 comes last.
+Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
 - Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
 - Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31).
@@ -1777,7 +1779,7 @@ The fixed species list and "closed projects take no mags" are hard rules, not wa
 
 ### D26. Phases
 
-Phase 4 closes first (its display fixes and its security review). Then, each a working system with its own hardware test (`docs/design-philosophy.md` §10):
+Phase 4 closed on 16 December 2026 (its display fixes, its security review and the serval close-out). Then, each a working system with its own hardware test (`docs/design-philosophy.md` §10):
 
 | Phase | Content |
 |---|---|
