@@ -172,6 +172,7 @@ flowchart LR
 | `magvault authorized-keys <user>` | `keys/`: sshd's `AuthorizedKeysCommand`. |
 | `magvault ui` (or no command on a client terminal) | `tui/client/run.rs` or `tui/server/run.rs`. |
 | `magvault ingest`, `sync`, `usb`, `projects`, `encoder`, `status`, … | `cli/*.rs`, each a thin front end over the library module of the same name. |
+| `magvault bins`, `logs`, `settings`, `zmags` | `cli/bins.rs`, `logs.rs`, `settings.rs`, `zmags.rs` (views and requests) and `zmags_root.rs` (the helper through sudo): the screens' commands, sending the same requests and reading the same data (`library::bins`, `logview`, `config::roots`, `tui::server::zmag::data`, `zmag::helper::run_logged`). |
 | `magvault-helper <verb>` | `src/bin/magvault-helper/`: only through `sudo -k` (or as root). |
 | Tests | `tests/run.sh fast` per commit, `tests/run.sh full` before a push. |
 

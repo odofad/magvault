@@ -8,11 +8,10 @@ magvault — archive and retrieval for camera media mags
 USAGE
   magvault                       the terminal UI (client config, on a terminal)
   magvault [--config <dir>] <command> [options]
-  magvault <command> --help      purpose, flags and an example for one command
-  magvault help <command>        the same
+  magvault <command> --help      purpose, flags and an example (or: magvault help <command>)
 
 SERVER COMMANDS (config without `mode: client`)
-  init        create a config directory, data roots, starter profiles and the database
+  init        create a config directory, roots, profiles and the database (client: --mode client)
   ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
   reconcile   compare magcards with the database (database wins for metadata)
   serve       commit mags uploaded by clients; runs the encoder queue
@@ -24,9 +23,6 @@ SERVER COMMANDS (config without `mode: client`)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
-  ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
-              and Encoder
-  init        create a client config (init --mode client)
   ingest      card to local staging, field set or server; sent to the server
   sync        send pending mags to the server and mark them synced
   usb         field backup sets: status, prepare, clean
@@ -34,17 +30,16 @@ CLIENT COMMANDS (config with `mode: client`)
   jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
-  status      the dashboard as text: the server, this key's role and pending mags (client);
-              serve, project counts and the encoder queue (server)
+  ui          the terminal UI: the client's dashboard, or the server's modules
+  status      the dashboard as text (client: server, role, pending; server: serve, queue)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
   logs        the daily log, newest first, by module and level; --follow
-  settings    path.conf as the Settings screen edits it: the roots (server, admin), or the
-              proxy cache and server host and user (client)
+  settings    path.conf as the Settings screen edits it (server roots: admin)
 
 GLOBAL
-  --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
-                   else /etc/magvault/config-dir)
+  --config <dir>   config directory (else MAGVAULT_CONFIG, ~/.config/magvault/config-dir,
+                   /etc/magvault/config-dir)
   --verbose, --debug   DEBUG lines in the daily log for this run (else `debug: yes` in magvault.conf)
   --version        print the version
 ";

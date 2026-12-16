@@ -1377,7 +1377,7 @@ Status on 16 December 2026 (checked against the code):
 | Sudo helper (single root-owned binary, password every time) | Built |
 | Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
 | **Profile Editor (admin)** | **Not built.** The one module left; the Encoder screen's `e` still says it comes in Phase 5. |
-| **CLI for the screens since Phase 3** (G7–G13) | **Not built.** Placed here on 16 December 2026 (below). |
+| **CLI for the screens since Phase 3** (G7–G13) | **Partly built** (16 December 2026): `magvault bins` (G9), `settings` (G10), `logs` (G11) and `zmags` (G13). Still to build: `keys` (G12), `log` for Logging (G7) and `export` / `library` (G8). |
 
 **Features placed on 16 December 2026.** Each was designed in this plan but was in no phase until a check against the code on 16 December 2026. The owner locked their phases the same day:
 
