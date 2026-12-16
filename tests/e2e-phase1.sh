@@ -1158,9 +1158,11 @@ send y
 wait custom job
 wait queued: 2 clip(s), profile default-320p
 send e
-wait Profile Editor comes in Phase 5
+wait Profile Editor  ·  encoder profiles
+wait default-320p.enc
+wait ✓ required fields present
 send \\e
-send \\e
+wait p  Profile Editor
 wait m  Project manager
 send q
 exit 0
@@ -1171,7 +1173,7 @@ python3 "$REPO/tests/tui_pty.py" "$W/enc.script" -- "$MV" --config "$SCFG" ui > 
 JT=$(job_of "$EF" custom); wait_job "$JT" done; wait_job "$JX" done; wait_job "$JY" done
 [ "$(sql "select clips_total, requested_by from encoder_jobs where id='$JT'")" = "2|$ME" ] || fail "TUI job"
 grep -q "INFO   encoder   encoder-pause by $ME: encoder queue paused" "$SRV"/logs/*.log || fail "TUI pause not logged"
-pass "Encoder TUI: t opens the queue; + + raises the same job across the re-sort; p pause / resume; n mag → files → profile → custom job through serve"
+pass "Encoder TUI: t opens the queue; + + raises the same job across the re-sort; p pause / resume; n mag → files → profile → custom job through serve; e opens the encoder profiles"
 else
   echo "   (ffmpeg / ffprobe not installed: Encoder section not run)"
   ms encoder resume >/dev/null
