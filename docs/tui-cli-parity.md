@@ -181,9 +181,9 @@ equivalent; it prints the keys as sshd needs them.
 
 ### Zmag manager screen (admin)
 
-PLAN.md "Zmag manager" (first pass). `magvault zmags` was added in Phase 5 (G13): its
-requests now; the root actions next. Until then they run `magvault-helper zmag-…` through
-sudo, which can also be run by hand.
+PLAN.md "Zmag manager" (first pass). `magvault zmags` was added in Phase 5 (G13): the
+views, the requests to serve, and the root actions, which call `magvault-helper zmag-…`
+through sudo (the password asked every time) and are logged as the screen logs them.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
@@ -191,14 +191,14 @@ sudo, which can also be run by hand.
 | `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | `magvault zmags copy <mag> <zmag>` | done |
 | `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | `magvault zmags evict <mag>` | done |
 | `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | `magvault zmags bin`, `zmags unevict <mag>…`, `zmags purge <mag>… --yes` | done |
-| `i`, `x` | import the zmags on attached drives; eject the selected zmag | `sudo magvault-helper zmag-import`, `sudo magvault-helper zmag-export <zmag>` | **gap G13** (the helper) |
+| `i`, `x` | import the zmags on attached drives; eject the selected zmag | `magvault zmags import`, `zmags eject <zmag>` | done |
 | `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | `magvault zmags forget <zmag> --yes` | done |
-| `b`: `x` | delete the cleared mags' files waiting in the mags folder | `sudo magvault-helper zmag-clear <mags folder>` | **gap G13** (the helper) |
+| `b`: `x` | delete the cleared mags' files waiting in the mags folder | `magvault zmags clear` | done |
 | — | cold pulls: done by serve when the zmag is docked (no key) | — | n/a |
 | `a` | auto-backup on / off (`zmag-auto`) | `magvault zmags auto on\|off` | done |
-| `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `sudo magvault-helper zmag-hold\|zmag-release\|zmag-destroy <snapshot>` | **gap G13** (the helper, no list) |
-| `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `sudo magvault-helper zmag-scrub\|zmag-replace\|zmag-selftest\|zmag-smart …`, `zpool status` | **gap G13** (the helper) |
-| `n` | a new zmag from four raw drives with a role | `sudo magvault-helper zmag-create zmag-NN primary\|backup <4 disks>` | **gap G13** (the helper, no drive list) |
+| `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `magvault zmags snapshots <zmag>`, `zmags hold\|release\|destroy <snapshot>` | done |
+| `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `magvault zmags status <zmag>`, `zmags scrub\|replace\|selftest\|smart …` | done |
+| `n` | a new zmag from 2 to 12 raw drives, a role and a layout (D33) | `magvault zmags drives`, `zmags new <disk>… --role <r> [--layout <l>]` | done |
 | Tab, ←→, ↑↓, `f`, `r`, F1, Esc | panes, zmag, move, project filter, read again, help, back / dashboard | — | n/a |
 
 ### Settings screen (admin)
@@ -242,6 +242,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 |---|---|---|
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
+| G13 | the Zmag manager (server admin) | `magvault zmags`: list, mags, show, bin; copy, evict, unevict, purge, forget, auto (requests to serve); import, eject, clear, drives, new, status, scrub, replace, smart, selftest, snapshots, hold, release, destroy (the helper through sudo) |
 | G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
 
 ## Gaps (open)
@@ -253,6 +254,5 @@ These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phas
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
 | G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
-| G13 | the Zmag manager (server admin) | none yet: a `magvault zmag` command (list with copies, copy, auto-backup, snapshots, pool status) through the same requests and helper verbs |
 
 Every other TUI action has a CLI path.

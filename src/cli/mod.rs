@@ -19,6 +19,7 @@ mod status;
 mod ui;
 mod usb;
 mod zmags;
+mod zmags_root;
 
 use crate::error::Result;
 use crate::*;

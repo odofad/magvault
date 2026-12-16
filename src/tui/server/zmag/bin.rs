@@ -199,7 +199,7 @@ mod tests {
     fn the_helper_s_marked_steps_go_to_the_log_and_its_answer_to_the_screen() {
         let out =
             "· zmag-02: found on the attached drives (pool id 123, ONLINE)\n· zmag-02: checked\nzmag-02: imported\n\n";
-        let (steps, said) = super::super::split_steps(out);
+        let (steps, said) = crate::zmag::helper::split_steps(out);
         assert_eq!(steps, ["zmag-02: found on the attached drives (pool id 123, ONLINE)", "zmag-02: checked"]);
         assert_eq!(said, ["zmag-02: imported"]);
     }

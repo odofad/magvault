@@ -512,36 +512,15 @@ fn ask_to_delete(z: &mut Zmags) {
     }
 }
 
-/// Run a root action, show how it ended and log it (`zmag`).
-/// The helper's output split in two: the steps it marks for the log, and the answer lines
-/// for the screen (both without blank lines).
-fn split_steps(out: &str) -> (Vec<&str>, Vec<&str>) {
-    let step = crate::shared::zmag_rules::STEP;
-    let steps = out.lines().filter_map(|l| l.strip_prefix(step)).collect();
-    let said = out.lines().filter(|l| !l.starts_with(step)).map(str::trim).filter(|l| !l.is_empty()).collect();
-    (steps, said)
-}
-
+/// Run a root action and show how it ended (logged by `helper::run_logged`).
 fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
-    let log = crate::log::Log::new(&cfg.paths.logs);
-    let by = &app.user;
-    let (out, lines) = crate::zmag::helper::call(op, pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0))));
-    match out {
-        Ok(out) => {
-            // Steps the helper marks go to the log, one INFO line each (the safe import's
-            // checks; serval close-out a6e31e8, finding 8).
-            let (steps, said) = split_steps(&out);
-            for step in steps {
-                // ignore: as below, a log the account cannot write is said by the answer
-                let _ = log.try_write(crate::log::Level::Info, "zmag", &format!("{}: {step}", op.what()), &[]);
-            }
-            // Import says per pool what happened, clear per mag; that is the answer to show.
-            let done = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
-            // The screen says it; a log the account cannot write is said there too.
-            let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {done}", op.what()), &[]);
-            app.status = Some((true, if logged.is_ok() { done } else { format!("{done} (not logged)") }));
+    let pw = pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0)));
+    match crate::zmag::helper::run_logged(cfg, op, &app.user, pw) {
+        Ok(ran) => {
+            let said = if ran.unlogged.is_none() { ran.said } else { format!("{} (not logged)", ran.said) };
+            app.status = Some((true, said));
             if let (Op::Smart(d), Sub::Health(h)) = (op, &mut app.zmag.sub) {
-                h.smart = Some((d.clone(), crate::zmag::smart::parse(&out)));
+                h.smart = Some((d.clone(), crate::zmag::smart::parse(&ran.out)));
             }
             if let (Op::Create { name, .. }, Sub::Create(_)) = (op, &app.zmag.sub) {
                 // Back to the main view with the new zmag selected, as the confirm pane says.
@@ -549,16 +528,11 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
                 app.zmag.sub = Sub::Main;
             }
         }
-        Err(e) => {
-            let msg = e.into_msg();
-            remember_failing(cfg, &log, op, &msg);
-            let line = format!("{} by {by} failed: {msg}", op.what());
-            // As above: the popup shows it whether or not the log line was written.
-            let _ = log.try_write(crate::log::Level::Warn, "zmag", &line, &[]);
+        Err(f) => {
             // The notice holds the whole reason; the status line only says where to look, so
             // it is never cut off at 120 columns (78837b2 screen review, finding 4).
             app.status = Some((false, format!("{} did not run: the reason is in the notice and the log", op.what())));
-            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), notice_lines(lines, msg)));
+            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), notice_lines(f.lines, f.msg)));
         }
     }
 }
@@ -573,18 +547,6 @@ fn notice_lines(lines: Vec<String>, msg: String) -> Vec<String> {
     }
     said.push(msg);
     said
-}
-
-/// The helper refused a drive SMART calls failing: have serve remember its serial, so the
-/// drive lists show it red and skip it from now on. Sent without waiting for the answer.
-fn remember_failing(cfg: &Config, log: &crate::log::Log, op: &Op, msg: &str) {
-    let Some(serial) = op.failing_serial(msg) else { return };
-    let Ok(mut r) = Request::new(RequestAction::DriveFailing) else { return };
-    r.name = serial;
-    r.notes = crate::tui::widgets::cut(msg, 300);
-    if let Err(e) = crate::projects::submit(cfg, &r) {
-        log.warn("zmag", &format!("drive {} not remembered as failing: {}", r.name, e.msg()));
-    }
 }
 
 #[cfg(test)]

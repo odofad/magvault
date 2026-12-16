@@ -147,6 +147,79 @@ pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) 
     }
 }
 
+/// A root action that ran: the helper's output, and the answer said and logged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ran {
+    pub out: String,
+    /// What it did (import and clear: per pool or mag, in the helper's words).
+    pub said: String,
+    /// The answer's log line could not be written (the account cannot write the log).
+    pub unlogged: Option<String>,
+}
+
+/// A root action that did not run: why, and the tools' own lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failed {
+    pub msg: String,
+    pub lines: Vec<String>,
+}
+
+/// Run `op` and log it under `zmag`, as the Zmag manager and `magvault zmags` both do: the
+/// steps the helper marks (one INFO line each), then `<what> by <by>: <answer>` (INFO), or
+/// `<what> by <by> failed: <why>` (WARN). A drive the helper refused as failing is sent to
+/// serve to remember (no wait for the answer).
+pub fn run_logged(
+    cfg: &crate::config::Config,
+    op: &Op,
+    by: &str,
+    password: Option<Secret>,
+) -> std::result::Result<Ran, Failed> {
+    let log = crate::log::Log::new(&cfg.paths.logs);
+    let (out, lines) = call(op, password);
+    match out {
+        Ok(out) => {
+            let (steps, said) = split_steps(&out);
+            for step in steps {
+                // ignore: as below, a log the account cannot write is said by the answer
+                let _ = log.try_write(crate::log::Level::Info, "zmag", &format!("{}: {step}", op.what()), &[]);
+            }
+            let said = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
+            let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {said}", op.what()), &[]);
+            Ok(Ran { unlogged: logged.err().map(|e| e.to_string()), said, out })
+        }
+        Err(e) => {
+            let msg = e.into_msg();
+            remember_failing(cfg, &log, op, &msg);
+            // ignore: the caller shows the reason whether or not the log line was written
+            let _ =
+                log.try_write(crate::log::Level::Warn, "zmag", &format!("{} by {by} failed: {msg}", op.what()), &[]);
+            Err(Failed { msg, lines })
+        }
+    }
+}
+
+/// The helper's output split in two: the steps it marks for the log, and the answer lines
+/// to show (both without blank lines).
+pub fn split_steps(out: &str) -> (Vec<&str>, Vec<&str>) {
+    let step = crate::shared::zmag_rules::STEP;
+    let steps = out.lines().filter_map(|l| l.strip_prefix(step)).collect();
+    let said = out.lines().filter(|l| !l.starts_with(step)).map(str::trim).filter(|l| !l.is_empty()).collect();
+    (steps, said)
+}
+
+/// The helper refused a drive SMART calls failing: have serve remember its serial, so the
+/// drive lists show it red and skip it from now on. Sent without waiting for the answer.
+fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op, msg: &str) {
+    use crate::projects::{Request, RequestAction};
+    let Some(serial) = op.failing_serial(msg) else { return };
+    let Ok(mut r) = Request::new(RequestAction::DriveFailing) else { return };
+    r.name = serial;
+    r.notes = msg.chars().take(300).collect();
+    if let Err(e) = crate::projects::submit(cfg, &r) {
+        log.warn("zmag", &format!("drive {} not remembered as failing: {}", r.name, e.msg()));
+    }
+}
+
 /// The helper speaks as `magvault-helper: …`; the tools it runs speak as themselves.
 const HELPER_SAYS: &str = "magvault-helper: ";
 const TOOLS: [&str; 3] = ["zpool", "zfs", "smartctl"];

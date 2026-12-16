@@ -21,7 +21,7 @@ SERVER COMMANDS (config without `mode: client`)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
-  zmags       the Zmag manager: zmags and copies, copy, evict, recycle bin, auto-backup (admin)
+  zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
@@ -473,10 +473,31 @@ USAGE
                                       stays (hot & cold) in the recycle bin until cleared
   magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
   magvault zmags unevict <mag>...     back online from the recycle bin
-  magvault zmags purge <mag>... --yes clear from the recycle bin (the zmag copies stay)
-  magvault zmags forget <zmag> --yes  a zmag that is gone for good: its copies stop counting
+  magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
+  magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
   magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
   --wait <seconds>      how long to wait for serve's answer (default 30)
+
+ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
+terminal, or read as one line on stdin; logged under zmag)
+  magvault zmags import               import the zmags on the attached drives
+  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
+  magvault zmags clear                delete the cleared mags' files waiting in mags/
+  magvault zmags drives               raw, unused drives (no root), and those left out
+  magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
+                                      a new zmag-NN of 2 to 12 drives, erasing them; the
+                                      layout must fit the count (default first): 2 mirror;
+                                      3 raidz1|mirror; 4-6 raidz2|raidz1; 7-12 raidz2|raidz3
+  magvault zmags status <zmag>        pool state, layout, errors, scan, drives (no root)
+  magvault zmags scrub <zmag>         start a scrub
+  magvault zmags replace <zmag> <old disk> <new disk> [--yes]
+                                      resilver onto a raw drive, erasing it
+  magvault zmags smart <disk>         read SMART
+  magvault zmags selftest <disk>      start a short SMART self-test
+  magvault zmags snapshots <zmag>     its snapshots (no root; made outside Magvault)
+  magvault zmags hold|release <snapshot>
+  magvault zmags destroy <snapshot> [--yes]
+Without --yes, purge, forget, new, replace and destroy ask on the terminal.
 
 EXAMPLE
   magvault zmags copy 20261203_4bfb9afb zmag-02

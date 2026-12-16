@@ -248,6 +248,11 @@ run "zmags forget: unknown zmag" ms zmags forget zmag-09
 run "zmags auto on (serve applies it)" ms zmags auto on
 run "zmags auto off" ms zmags auto off
 run "zmags: unknown action" ms zmags frobnicate
+run "zmags eject: unknown zmag" ms zmags eject zmag-09
+run "zmags clear: nothing waits" ms zmags clear
+run "zmags new: needs a role" ms zmags new sdx sdy
+run "zmags smart: not a disk" ms zmags smart sda1
+run "zmags status: --role refused" ms zmags status zmag-01 --role primary
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

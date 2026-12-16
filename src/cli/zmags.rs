@@ -1,8 +1,8 @@
 //! `magvault zmags …` on the server (PLAN.md "Zmag manager"; parity gap G13): what the Zmag
 //! manager shows (each zmag with its copies, the online mags with theirs, the copies and
 //! pulls under way, the recycle bin) and its requests to serve (copy, evict, back online,
-//! clear, forget, auto-backup), each checked first as the screen checks it. Admin only:
-//! serve refuses another account.
+//! clear, forget, auto-backup), each checked first as the screen checks it. The root actions
+//! (import, eject, scrub, …) are in `zmags_root`. Admin only: serve refuses another account.
 
 use super::args::Cli;
 use crate::error::{Error, Result};
@@ -16,6 +16,9 @@ use crate::*;
 pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
+    if super::zmags_root::is_root_action(sub) {
+        return super::zmags_root::run(cfg, cli, &pos);
+    }
     let args = &pos[pos.len().min(1)..];
     let project = cli.take("--project");
     if project.is_some() && sub != "mags" {
@@ -95,10 +98,18 @@ pub(super) enum Yes {
     Given,
 }
 
-/// A destructive request needs `--yes` (the screen asks for a typed `yes` or name).
+/// A destructive action needs `--yes`, or a yes on the terminal (the screen asks for a typed
+/// `yes` or name).
 pub(super) fn confirmed(yes: Yes, what: &str) -> Result<()> {
-    if yes == Yes::Missing {
-        bail!("{what}: add --yes to go ahead; nothing was sent");
+    use std::io::IsTerminal;
+    if yes == Yes::Given {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        bail!("{what}: add --yes to go ahead; nothing was done");
+    }
+    if !crate::out::confirm(&format!("{what}. Go ahead?"))? {
+        bail!("not confirmed; nothing was done");
     }
     Ok(())
 }
@@ -207,7 +218,7 @@ fn list_lines(d: &ZData) -> Vec<String> {
         out.push(format!("{:<10}{role:<9}{:<34}{:<10}{size:<22}{}", t.id, place(t), t.health, copies_on(d, &t.id)));
     }
     if d.tabs.is_empty() {
-        out.push("no zmags yet (`magvault zmags drives`, then `zmags create`)".into());
+        out.push("no zmags yet (`magvault zmags drives`, then `zmags new`)".into());
     }
     out.push(String::new());
     out.push(format!("auto-backup  {}", d.auto.word()));
