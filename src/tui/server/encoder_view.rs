@@ -93,9 +93,11 @@ pub(super) fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     }
     d.push(Line::raw(""));
     d.push(Line::styled("  Encoder", Style::default().add_modifier(Modifier::BOLD)));
-    d.push(Line::raw(format!("  {}", app.data.backend)));
+    // Cut like the job lines above (serval close-out a6e31e8, finding 6).
+    let w = right.width.saturating_sub(4) as usize;
+    d.push(Line::raw(format!("  {}", crate::tui::widgets::cut(&app.data.backend, w))));
     for def in &app.data.defaults {
-        d.push(Line::raw(format!("  {def}")));
+        d.push(Line::raw(format!("  {}", crate::tui::widgets::cut(def, w))));
     }
     d.push(Line::styled("  Rules: aspect kept, exact fps,", dim()));
     d.push(Line::styled("  no audio downmix.", dim()));

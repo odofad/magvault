@@ -868,6 +868,19 @@ grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the " 
 grep -q "job ${J320:0:8} for $EF started" <<<"$(grep -m1 -E "320p job [0-9a-f]{8} for .* started" "$SRV"/logs/*.log)" || fail "priority 9 job did not run first"
 pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
 [ "$GPU" = 0 ] && grep -q "WARN   encoder   GPU not used, 320p jobs run on the CPU profile default-320p: /dev/dri/renderD128" "$SRV"/logs/*.log && pass "GPU not usable at start: CPU profile, one WARN"
+# An interlaced clip with motion (720x576, top field first): stored as 25/1i, its proxy
+# deinterlaced one frame per frame, progressive, with every frame (serval close-out a6e31e8).
+E2="$W/enc/A7SIII_I"; mkdir -p "$E2/PRIVATE/M4ROOT/CLIP"
+ffmpeg -v error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 2 -vf setfield=tff -c:v libx264 -flags +ilme+ildct \
+  -x264-params tff=1 -g 25 -f mov "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4"
+[ "$(fp "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4" v:0 stream=field_order)" = tt ] || fail "test clip is not interlaced"
+out=$(ms ingest "$E2" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "interlaced ingest"; }
+IF=$(awk '/^ingested /{print $2}' <<<"$out"); JI=$(job_of "$IF" 320p); wait_job "$JI" done 120
+[ "$(sql "select c.fps from clips c join mags m on m.id=c.mag_id where m.folder='$IF'")" = "25/1i" ] || fail "interlaced fps stored"
+IP="$SRV/proxies/db/$IF/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4"
+[ "$(fp "$IP" v:0 stream=r_frame_rate)" = 25/1 ] && [ "$(fp "$IP" v:0 stream=nb_frames)" = 50 ] || fail "deinterlaced proxy: 25/1 and all 50 frames"
+case "$(fp "$IP" v:0 stream=field_order)" in tt|bb|tb|bt) fail "proxy still interlaced";; esac
+pass "interlaced source: stored 25/1i, proxy deinterlaced at 25 fps with every frame"
 # Event files for outside scripts (PLAN.md D29): the ingest and the finished job, as files
 # serve writes within 2 s; init's path.conf names <root>/events.
 EV="$SRV/events"; pd=""
@@ -1107,7 +1120,9 @@ send p
 wait encoder queue resumed
 send n
 wait New job · 1 of 3 · mag
-# Newest shoot date first: EncTest's mag.
+# Newest shoot date first, then newest ingest: EncTest's interlaced mag, then its 2-clip one.
+wait ▶ $IF  EncTest  · 1 clip(s)
+down
 wait ▶ $EF  EncTest  · 2 clip(s)
 send \\r
 wait New job · 2 of 3 · files

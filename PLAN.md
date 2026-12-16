@@ -882,7 +882,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 
 - Resolution may change, but aspect ratio must be preserved.
 - Frame rate must match the source exactly. No conversion, no pulldown, no approximation.
-- Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi` on the card, `bwdif` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
+- Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
 - Audio channels must never be downmixed. Channel count and layout stay identical to source. Codec or container may change; channels may not be collapsed.
 
 ## Library module

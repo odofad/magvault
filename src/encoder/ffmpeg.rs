@@ -133,7 +133,9 @@ fn video_filter(p: &EncoderProfile, src_wh: Option<(i64, i64)>, decode: Decode, 
         // Decoded on the GPU, scale_vaapi also converts (10-bit P010 to nv12) on the card.
         let upload = match (decode, interlaced) {
             (Decode::Gpu, false) => "",
-            (Decode::Gpu, true) => "deinterlace_vaapi=rate=frame,",
+            // Bob: no reference frames held back, so no frame is lost at the clip's ends
+            // (the default motion-adaptive mode gave 127 of 130; serval close-out a6e31e8).
+            (Decode::Gpu, true) => "deinterlace_vaapi=mode=bob:rate=frame,",
             (Decode::Cpu, false) => "format=nv12,hwupload,",
             (Decode::Cpu, true) => "bwdif=mode=send_frame,format=nv12,hwupload,",
         };
@@ -376,7 +378,7 @@ mod tests {
         // Interlaced: deinterlaced on the card when it decodes, with bwdif before the upload
         // when the CPU decodes; one frame per frame either way.
         let s = scanned(Decode::Gpu, Scan::Interlaced);
-        assert!(s.contains("-vf deinterlace_vaapi=rate=frame,scale_vaapi=w=568:h=320:format=nv12 "), "{s}");
+        assert!(s.contains("-vf deinterlace_vaapi=mode=bob:rate=frame,scale_vaapi=w=568:h=320:format=nv12 "), "{s}");
         let s = scanned(Decode::Cpu, Scan::Interlaced);
         assert!(s.contains("-vf bwdif=mode=send_frame,format=nv12,hwupload,scale_vaapi=w=568"), "{s}");
         let s = gpu(Decode::Gpu);
