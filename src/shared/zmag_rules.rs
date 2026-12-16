@@ -192,6 +192,9 @@ pub fn snapshot_pool(snap: &str) -> &str {
 /// drive's serial after them and has serve remember it.
 pub const FAILING: &str = "SMART says this drive is failing";
 
+/// The helper marks a line that is a step for the log, not an answer for the screen.
+pub const STEP: &str = "· ";
+
 /// A drive serial as lsblk and smartctl print it: 1–40 letters, digits, `-`, `_`, `.`.
 pub fn valid_serial(s: &str) -> bool {
     (1..=40).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))

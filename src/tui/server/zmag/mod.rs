@@ -462,12 +462,31 @@ impl App {
 /// The loop's side: read, or run the helper (then read again).
 pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
     match act {
-        ZAct::Load => load(cfg, &mut app.zmag),
+        ZAct::Load => {
+            load(cfg, &mut app.zmag);
+            settle_copy_status(app);
+        }
         ZAct::Helper(op, pw) => {
             run_helper(cfg, app, &op, pw);
             load(cfg, &mut app.zmag);
         }
     }
+}
+
+/// A "copy … queued" status line gives way to the copy's result once no copy is queued or
+/// running (serval close-out a6e31e8, finding 11).
+fn settle_copy_status(app: &mut App) {
+    use crate::zmag::store::CopyJobStatus;
+    let queued = matches!(&app.status, Some((_, t)) if t.starts_with("copy of ") && t.contains(" queued: "));
+    let busy = app.zmag.data.jobs.iter().any(|j| matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running));
+    if !queued || busy {
+        return;
+    }
+    let last = app.zmag.data.jobs.first();
+    app.status = last.map(|j| match j.status {
+        CopyJobStatus::Failed => (false, format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error)),
+        st => (true, format!("copy of {} to {} {st}", j.folder, j.zmag_id)),
+    });
 }
 
 /// Read the main view's data, and the open screen's own.
@@ -494,14 +513,29 @@ fn ask_to_delete(z: &mut Zmags) {
 }
 
 /// Run a root action, show how it ended and log it (`zmag`).
+/// The helper's output split in two: the steps it marks for the log, and the answer lines
+/// for the screen (both without blank lines).
+fn split_steps(out: &str) -> (Vec<&str>, Vec<&str>) {
+    let step = crate::shared::zmag_rules::STEP;
+    let steps = out.lines().filter_map(|l| l.strip_prefix(step)).collect();
+    let said = out.lines().filter(|l| !l.starts_with(step)).map(str::trim).filter(|l| !l.is_empty()).collect();
+    (steps, said)
+}
+
 fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
     let log = crate::log::Log::new(&cfg.paths.logs);
     let by = &app.user;
     let (out, lines) = crate::zmag::helper::call(op, pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0))));
     match out {
         Ok(out) => {
+            // Steps the helper marks go to the log, one INFO line each (the safe import's
+            // checks; serval close-out a6e31e8, finding 8).
+            let (steps, said) = split_steps(&out);
+            for step in steps {
+                // ignore: as below, a log the account cannot write is said by the answer
+                let _ = log.try_write(crate::log::Level::Info, "zmag", &format!("{}: {step}", op.what()), &[]);
+            }
             // Import says per pool what happened, clear per mag; that is the answer to show.
-            let said: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
             let done = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
             // The screen says it; a log the account cannot write is said there too.
             let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {done}", op.what()), &[]);
@@ -641,6 +675,17 @@ mod tests {
                 "whole, inside the margin: {w}x{h}\n{sc}"
             );
         }
+        // A queued copy's status line gives way to its result once nothing is queued or running.
+        let queued = "copy of 20261127_x to zmag-02 (backup) queued: rsync of the whole mag, then a hash check";
+        a.status = Some((true, queued.into()));
+        settle_copy_status(&mut a);
+        assert_eq!(a.status.as_ref().map(|s| s.1.as_str()), Some(queued), "copies still running");
+        for j in &mut a.zmag.data.jobs {
+            j.status = crate::zmag::store::CopyJobStatus::Done;
+        }
+        settle_copy_status(&mut a);
+        let done = a.status.clone().unwrap();
+        assert!(done.0 && done.1.starts_with("copy of ") && done.1.ends_with(" to zmag-02 done"), "{done:?}");
         // A zmag just created is selected as soon as it is listed.
         let mut z = Zmags { select: Some("zmag-03".into()), ..Zmags::default() };
         z.set_data(fixtures::data());

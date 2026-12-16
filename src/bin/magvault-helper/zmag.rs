@@ -30,7 +30,7 @@
 use super::zmag_rules::{
     dataset_refusal, layout_allowed, layouts_for, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name,
     valid_role, valid_snapshot, ZLayout, CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MAX_DRIVES, MIN_DRIVES, MOUNT_BASE,
-    ROLE_PROP, SAFE_PROPS, TYPE_PROP, TYPE_VALUE,
+    ROLE_PROP, SAFE_PROPS, STEP, TYPE_PROP, TYPE_VALUE,
 };
 use super::{cmd, die, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
 use std::path::{Path, PathBuf};
@@ -395,6 +395,9 @@ fn import() {
         println!("{line}");
         said.push(line);
     };
+    // Each safe-import step on a line of its own, marked `· `, for the log (serval close-out
+    // a6e31e8, finding 8); the screen shows the unmarked answer lines.
+    let step = |line: String| println!("{STEP}{line}");
     // Loop devices have no /dev/disk/by-id link: with the test switch on, /dev is searched too.
     let mut dirs = vec!["-d", "/dev/disk/by-id"];
     if loop_allowed() {
@@ -406,6 +409,7 @@ fn import() {
             say(format!("{name}: a pool of that name is already imported; not imported"));
             continue;
         }
+        step(format!("{name}: found on the attached drives (pool id {id}, {state})"));
         // Nothing mounted and not in the boot list until the pool checks out (S1): a pool
         // carries its own mount points, and a hostile one could mount over the system.
         let mut args = vec!["import", "-N", "-o", "cachefile=none"];
@@ -415,7 +419,8 @@ fn import() {
             say(format!("{name}: not imported ({state})"));
             continue;
         }
-        if let Some(why) = import_refusal(&name).or_else(|| make_safe_and_mount(&name)) {
+        step(format!("{name}: imported unmounted and off the boot list (-N, cachefile=none, {})", dirs.join(" ")));
+        if let Err(why) = check_and_mount(&name) {
             say(export_again(&name, &why));
             continue;
         }
@@ -423,6 +428,8 @@ fn import() {
         // imported again with `i` after a restart).
         if status_untimed("zpool", &["set", "cachefile=/etc/zfs/zpool.cache", &name]) != Some(0) {
             say(format!("{name}: imported, but not added to the boot list"));
+        } else {
+            step(format!("{name}: on the boot list (/etc/zfs/zpool.cache)"));
         }
         say(format!("{name}: imported"));
         imported += 1;
@@ -430,6 +437,24 @@ fn import() {
     if imported == 0 {
         die(&format!("no zmag was imported: {}", said.join("; ")));
     }
+}
+
+/// An imported, unmounted pool: check it is a zmag, then make it safe and mount it, saying
+/// each step for the log. `Err`: why it may not be used.
+fn check_and_mount(name: &str) -> Result<(), String> {
+    if let Some(why) = import_refusal(name) {
+        return Err(why);
+    }
+    println!("{STEP}{name}: checked: {TYPE_PROP}={TYPE_VALUE}, every dataset a filesystem under {MOUNT_BASE}/{name}");
+    if let Some(why) = make_safe_and_mount(name) {
+        return Err(why);
+    }
+    let off: Vec<&str> = SAFE_PROPS.iter().map(|p| p.0).collect();
+    println!(
+        "{STEP}{name}: {} off on every dataset; mounted at {MOUNT_BASE}/{name} (nosuid, nodev, noexec)",
+        off.join(", ")
+    );
+    Ok(())
 }
 
 /// Why an imported, unmounted pool may not be mounted as a zmag: not marked as one, or a

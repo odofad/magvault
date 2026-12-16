@@ -264,7 +264,14 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(format!("   magvault:role={}", c.role)));
     l.push(Line::raw(""));
     if crate::zmag::layout_allowed(c.layout, picked.len()) {
-        let text = format!("[!] Drives {} will be erased.", picked.join(" "));
+        // By serial first, as the drives are picked (serval close-out a6e31e8, finding 7).
+        let named: Vec<String> = c
+            .drives
+            .iter()
+            .filter(|d| c.marked.contains(&d.name))
+            .map(|d| if d.serial.is_empty() { d.name.clone() } else { format!("{} ({})", d.serial, d.name) })
+            .collect();
+        let text = format!("[!] Drives {} will be erased.", and_list(&named));
         let w = area.width.saturating_sub(4) as usize;
         l.extend(wrap(&text, w).into_iter().map(|t| Line::from(vec![Span::styled(format!(" {t}"), warn())])));
         l.push(Line::raw(" This cannot be undone."));
@@ -281,6 +288,15 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(format!(" 3  Create the pool and mount it at {}/{}.", crate::zmag::MOUNT_BASE, c.name)));
     l.push(Line::raw("     New zmag then appears in the contents pane."));
     f.render_widget(Paragraph::new(l).block(pane("2 Confirm", c.pane == Pane::Confirm)), area);
+}
+
+/// `a`, `a and b`, `a, b and c`.
+fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
 }
 
 /// The layout rows of the confirm pane: the layouts offered (the chosen one in brackets) and
@@ -405,7 +421,7 @@ mod tests {
                 "compression=lz4",
                 "atime=off",
                 "magvault:type=zmag",
-                "[!] Drives sdi sdj sdk sdl will be erased.",
+                "[!] Drives ZC2sdi (sdi), ZC2sdj (sdj),",
                 "Enter  CREATE ZMAG      Esc  cancel",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");

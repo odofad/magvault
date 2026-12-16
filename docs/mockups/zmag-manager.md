@@ -284,9 +284,9 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 ║ [ ] sdn     USB flash        64 GB    raw, unused                           ║│   atime=off                                                         │
 ║                                                                             ║│   magvault:type=zmag                                                │
 ║ 4 marked (2 to 12)                                                          ║│                                                                     │
-║                                                                             ║│ [!] Drives sdi sdj sdk sdl will be erased.                          │
-║ Space mark / unmark                                                         ║│ This cannot be undone.                                              │
-║ Only drives with no pool and no partitions are listed.                      ║│                                                                     │
+║                                                                             ║│ [!] Drives ZA1 (sdi), ZA2 (sdj), ZA3 (sdk) and ZA4                  │
+║ Space mark / unmark                                                         ║│ (sdl) will be erased.                                               │
+║ Only drives with no pool and no partitions are listed.                      ║│ This cannot be undone.                                              │
 ║                                                                             ║│ Needs the sudo password (zpool create).                             │
 ║ Pools already on the system (not listed, never touched):                    ║│                                                                     │
 ║   tank      not a zmag, ignored                                             ║│  Enter  CREATE ZMAG      Esc  cancel                                │
@@ -331,9 +331,9 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 ║ [ ] sdn     USB flash        64 GB    raw, unused          ║│   atime=off                                            │
 ║                                                            ║│   magvault:type=zmag                                   │
 ║ 4 marked (2 to 12)                                         ║│                                                        │
-║                                                            ║│ [!] Drives sdi sdj sdk sdl will be erased.             │
-║ Space mark / unmark                                        ║│ This cannot be undone.                                 │
-║ Only drives with no pool and no partitions are listed.     ║│                                                        │
+║                                                            ║│ [!] Drives ZA1 (sdi), ZA2 (sdj), ZA3 (sdk) and ZA4     │
+║ Space mark / unmark                                        ║│ (sdl) will be erased.                                  │
+║ Only drives with no pool and no partitions are listed.     ║│ This cannot be undone.                                 │
 ║                                                            ║│ Needs the sudo password (zpool create).                │
 ║ Pools already on the system (not listed, never touched):   ║│                                                        │
 ║   tank      not a zmag, ignored                            ║│  Enter  CREATE ZMAG      Esc  cancel                   │
