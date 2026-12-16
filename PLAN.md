@@ -1,1 +1,1950 @@
-PLACEHOLDER
+# Magvault Planning Document
+
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 16 December 2026: Phases 0–4 built and closed on hardware; Phase 5 alongside; Phases 7–12 decided (D26), not started (Phase 7 waits for the owner's go).
+
+### Hashing
+
+SHA-256 is computed at ingest, while the card is first read.
+
+- SHA-256 is stored in the magcard manifest and in the database. It is the integrity hash for all later verification.
+- ASC MHL (specification 1.0; files declare hashlist version 2.0, `urn:ASC:MHL:v2.0`); C4 only. ASC MHL does not support SHA-256, so the MHL stores C4 hashes (computed in the same read). SHA-256 remains the hash used for verification.
+- Every later copy (USB backup, rsync to server, rsync to zmag) is verified against the stored SHA-256.
+- A mismatch is an integrity error and is reported. The copy is not committed.
+
+
+### Incoming staging
+
+`incoming` lives inside the mags dataset so the final move is an atomic rename.
+
+- Default: `incoming=/magvault/mags/.incoming` (or equivalent under the configured mags root).
+- Magvault refuses to start an ingest if `incoming` is on a different filesystem from `mags/`.
+- The mags root may contain the hidden `.incoming` directory. It is not a mag and is ignored by mag listing.
+- A separate staging dataset is not used for ingest. It would require a second full copy.
+
+## Copy method
+
+All file copies in Magvault use `rsync` (whole directory or file as appropriate). This includes:
+- Ingest (card → staging → server)
+- Zmag manager (mag ↔ zmag)
+- Cold pull (zmag → server)
+- Any future export or restore path
+
+Progress is reported from rsync. Verified copies still run the ASC MHL / hash check after rsync finishes.
+
+## Goal
+
+Archive and retrieval system for camera media mags. Not an editor. Keeps raw mags organised and findable, then hands out exactly the clips requested so they can be cut in a real NLE.
+
+Terminal-first, file-based, Ubuntu 26.04+ reference, open source. Optional thin desktop GUI later. Designed so the archive remains understandable and fixable by hand if the database disappears. Fully portable: point a new install at the config directory and it continues.
+
+## Directory layout (locked)
+
+All roots are configurable. The program is pointed at a config directory (via argument, environment variable, or setup). Every other path is read from the files inside it. Defaults below can be overridden so the entire set lives on durable ZFS datasets.
+
+```text
+config/                            # location supplied at startup
+  path.conf                        # all roots only: mags, incoming, proxies, bins, db, logs, cameras, encoders,
+                                   # custom_encode, telemetry_live, telemetry_disk; optional events (D29), imports (D31)
+  magvault.conf                    # non-path settings
+  encoding.conf                    # ffmpeg presets and proxy rules (or replaced by encoder profile files)
+  ...                              # additional files as needed
+
+db/
+  magvault.sqlite                  # single database file
+
+mags/                              # flat, no subfolders
+  <YYYYMMDD>_<mag-uuid>/           # shoot day (operator-confirmed) + UUID
+    <exact contents of the card>   # original filenames + sidecars only
+    magcard.txt                    # complete manifest + confirmed metadata
+    ascmhl/                        # ASC MHL inventory (standard checksum manifest)
+      manifest.mhl
+    .magvault/                     # hidden, Magvault-internal only
+      magcard.*.backup
+
+proxies/
+  db/                              # 320p library proxies
+    <YYYYMMDD>_<mag-uuid>/
+      <proxy files, relative path under mags/ preserved>
+  hq/                              # optional full-res lower-bitrate HEVC
+    <YYYYMMDD>_<mag-uuid>/
+      <proxy files>
+
+custom_encode/                     # ad-hoc / manual encoder output only
+  <YYYYMMDD>_<mag-uuid>/
+    <profile-name>/
+      <output files>
+
+bins/                             # configured path, outside magvault tree by default
+  <operator-assigned-name>/        # export folder
+    exportcard.txt
+    exportcard.txt.backup          # single previous version
+    <YYYYMMDD>_<mag-uuid>/         # original mag folder name
+      <copied original clips + sidecars>
+
+cameras/                           # one .cam file per camera profile
+  sony-a7siii.cam
+  red-komodo.cam
+  ...
+
+logs/
+
+events/                            # optional (D29): event files for outside scripts, 2750, kept 30 days
+  <YYYYMMDDTHHMMSSZ>-<seq>-<event>.txt
+
+imports/                           # optional (D31, with Phase 8): import files from outside tools, 3770
+  <source>--<mag folder>.txt       # deleted when applied in Logging, or after 30 days
+```
+
+No project folders on disk. All project relationships live in the database.
+
+## Mag rules (locked)
+
+- One physical card = one mag, unless explicitly split later.
+- One camera only. No mixing sources, cameras, or formats inside a mag. A card whose live media names more than one camera is never ingested silently: ingest warns and asks; `--yes` refuses unless `--mixed-ok` is given, and the mag card then records every model (`mixed_cameras`).
+- Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation.
+- Contents: exact verified copy of the card (original filenames + matching sidecars). If it was not on the SD card, it is not in the mag folder — except `magcard.txt`, the ASC MHL inventory, and the hidden `.magvault/` backups of the card.
+- No junk filter. Files that were on the card are copied, including `SALVAGE.TMP`, sidecars, and other non-media. Magvault does not drop them.
+
+**Card path**
+- Cards go from the camera to ingest. Do not mount them on a Mac before ingest.
+- Magvault does not filter Mac junk (`.DS_Store` and similar). If a Mac build is made later, that build handles Mac junk there.
+- Mag card is plain text (`magcard.txt`), complete manifest + confirmed metadata + project link. Stays with the folder forever.
+- ASC MHL inventory is written by default alongside the mag card. It contains only the standard file list, sizes, mtimes and checksums (no Magvault-specific fields).
+- Merge of mags is forbidden (including cards from the same camera, because clip names are reused).
+- Split (later feature): creates new UUID folders. New shoot-day date is taken from the first file after the split point and confirmed by the operator. Original folder is updated or retired accordingly.
+- Whole folder remains self-describing if the database disappears.
+
+## SQLite schema
+
+Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 5**, 13 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
+
+Projects, mags and clips are identified by UUID. Names are labels. The database can be rebuilt from the files on disk if it is lost (D23 says what is lost with it).
+
+**Projects**
+- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, created_at, updated_at, seq. Closed projects are hidden from ingest and only shown in the Library.
+- `project_log`: the project's log (requirement warnings, merges): project_id, mag_id, at, level (INFO / WARN / ERROR), message.
+
+**Mags and clips**
+- `mags`: id, project_id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at, seq.
+- `clips`: one media file each: id, mag_id, relative_path (unique in the mag), original_filename, size, checksum (SHA-256), duration_ms, fps, width, height (`fps` as ffprobe gives it, `25/1i` for interlaced video), audio_streams, audio_channels, proxy_status and hq_status (none / pending / ready / failed), the logging fields (description, rating 1–5, slow_motion, technical_note, shot_type), created_at, updated_at, seq.
+- `files`: every file of the mag as on the card (the manifest): mag_id, relative_path, size, mtime, sha256, role (media / sidecar / other), clip_id.
+- `tags`, `clip_tags`; `people`, `clip_people` (role camera_operator / director_producer): names offered again, case-insensitive.
+- `clip_field_times`: when and by whom each logging field was last changed.
+
+**Zmags and copies**
+- `zmags`: id (`zmag-NN`), role (primary / backup), pool_guid, station (`local`, or a remote station's name), capacity_bytes, created_at, last_seen_at, notes.
+- `placements`: one per mag and zmag: copy_number, status (copying / complete / failed / suspect), copied_at, verified_at, error, notes.
+- `copy_jobs`: the zmag worker's queue (kind, mag, zmag, status, bytes, attempts, requested_by, times, error).
+- `failing_drives` (schema 4): serial, said, seen_at, seen_by. A drive the helper refused because SMART calls it failing, remembered through a `drive-failing` request; shown red and never marked or chosen.
+
+**Exports**
+- `exports`: id, name (the bins folder, unique), project_id, created_by, created_at, updated_at, notes. The folder and its `exportcard.txt` are the record.
+- `export_clips`: export_id, clip_id, in_point, out_point, copy_status (pending / copying / done / failed).
+- `cold_pull_requests`: mag_id, zmag_id, export_id, requested_by, status (pending / dock_needed / pulling / complete / failed / cancelled), error, times, notes.
+
+**Encoder**
+- `encoder_jobs`: id, type (320p / hq / custom), mag_id, profile_id (the profile it last ran with), priority, status (queued / running / done / failed / cancelled), cancel_requested, clips_total, clips_done, progress, output_root, attempts, requested_by, created_at, started_at, finished_at, error.
+- `encoder_job_clips`: job_id, clip_id, status, error.
+
+**Events** (schema 5, D29)
+- `event_outbox`: seq (only grows; never given out twice), at, event, body (the event file's fields). Recorded in the step's own transaction; serve writes each row out as a file in `events/` and deletes it.
+
+**Other**
+- `meta`: schema_version and the catalog sequence.
+
+## Soft lock (used on a production)
+
+Not built; it comes in Phase 8 (placed 16 December 2026).
+
+A mag can be soft-locked once it has been used on a production. Soft lock does not delete or hide the mag. It warns and requires an explicit override before the mag can be reused.
+
+### When a mag is soft-locked
+- Operator marks it used (or it is marked when added to an export that is marked final / delivered).
+- The lock records:
+  - locked (boolean)
+  - locked_at
+  - production_name (or project name)
+  - locked_by
+  - note (optional)
+
+### Behaviour
+- In Library, Logging, and Export the mag shows a lock indicator and the production it was assigned to.
+- Attempting to add clips from a soft-locked mag to a new export, or to start a new ingest that would reuse it, shows a warning:
+  “This mag was used on <production>. Continue anyway?”
+- Override is allowed (operator confirms). The override is logged.
+- Soft lock can be cleared by an admin (or the same operator) with a reason. Clearing is logged.
+- Cold / evicted mags can still be soft-locked. The lock travels with the mag record.
+
+### Not a hard lock
+- Files are never made immutable by the soft lock.
+- ZFS or filesystem permissions are unchanged.
+- It is a workflow warning, not a security boundary.
+
+
+
+### Job card (client) — Phase 2
+
+The client dashboard has a Job card page. The field operator loads it to see what the producer required before setting up gear.
+
+- Operator selects an open project.
+- The page shows the fixed values: frame rate, resolution, GOP.
+- Read-only for normal keys. Real projects are created only in the Project manager on the server. A producer key is a client SSH key; it cannot open a server screen. The producer uses the `magvault-producer` login for the Project manager. The client Job card only sets values on an existing open project.
+- If a project has no requirements, the page says so.
+
+### Accountability
+
+The ingest warning is the record. If the operator loads footage that does not meet the job card, Magvault logs the mismatch to the project. The producer can open that log and confront the operator. The warning does not block the ingest. It makes the miss visible.
+
+## Project requirements warning
+
+Requirements are set at project creation. Fixed values only, chosen from lists. No free text, so no typos.
+
+Lists (locked for now), in priority order:
+1. Frame rate: 24, 25, 30, 50, 60
+2. Resolution: 4K, HD, SD
+3. GOP: intra, long-GOP
+
+A project can set any combination. FPS is required. Other requirements are optional. Empty of those means no check for them.
+Frame rate is checked first. Then resolution. Then GOP.
+
+At ingest, after the card is probed and the project is selected:
+
+- Magvault compares the detected resolution, frame rate and format against the project's fixed values.
+- If any set value does not match, it shows: "Camera footage does not meet project requirements."
+- The warning is not a hard stop. The operator can still confirm and ingest.
+- The mismatch is logged to the project log (and the mag) so the producer sees it later.
+- If the project has no requirements set, no check is done.
+
+Project creation must offer these lists. Editing later is allowed, but the values stay from the same lists.
+
+Phase 1 implementation:
+- Stored as `projects.requirements` (`fps=25 res=HD gop=intra`). Set when the project is created in the Project manager. Ingest `n` creates a temp project only (FPS required). An existing real project keeps its values; ingest cannot change them.
+- The card is compared with one value per card (the clips' frame rate, resolution class 4K / HD / SD, intra or long-GOP from the codec). 23.976 counts as 24, 29.97 as 30, 59.94 as 60. A mixed card fails when any clip differs. A value the card does not report is not a mismatch ("not checked").
+- The project log is the `project_log` table; `magvault project-log <project>` shows it. The mag card gets `requirements_warning: …`. The server re-checks every client upload against its own requirements and logs the mismatch.
+
+## Project open / closed rule
+
+- **Open** projects can receive new mags and are shown in the ingest project list.
+- **Closed** projects are finished (typically moved toward cold storage). They are hidden from ingest and only appear in the library.
+- Closing or re-opening a project is a deliberate action. It only changes the flag; files on disk never move.
+- Default view everywhere except the library shows only open projects.
+
+
+## Profile updates
+
+Not built; it comes in Phase 9 with the PPA (placed 16 December 2026).
+
+Camera and encoder profiles are updated without a full Magvault upgrade.
+
+- Shipped inside the `.deb` (the `share/cameras` and `share/encoders` set).
+- Or pulled from a git repository (or another profile repo) by a profile update command.
+- Update copies new or changed `.cam` / `.enc` files into the configured cameras and encoders folders.
+- Existing local edits are not overwritten unless the operator confirms.
+- `init` still installs the starter set into an empty folder.
+
+## Camera profiles
+
+One plain-text `.cam` file per camera, all living in the `cameras/` folder (path in path.conf).
+
+- Server (or standalone) scans the folder on startup and on a manual reload.
+- Valid files are loaded into the database / served to clients.
+- Clients never read the files directly. They request the current profile list from the server over SSH (or use a local folder when running standalone).
+- Phase 1: clients still pick from a local copy (temporary), but before copying a card they check the chosen camera, format, gamma and gamut against the list the server publishes (gate verb `cameras`). A mismatch is refused before anything is copied; offline, the cached list gives a warning and `sync` never uploads a mag the server would refuse.
+- `model:` is the string the camera writes in its clip metadata (Sony body codes such as `ILCE-7SM3`, `ILME-FX6V`), not the marketing name. A comma list allows several spellings (`AG-CX350, CX350`).
+- Ordinary operators on the ingest screen can only select from existing profiles. They cannot invent new camera, format, gamma or gamut names.
+- A starter set of common cameras will be shipped.
+
+### `.cam` file schema (locked)
+
+Plain text. One file per profile. Filename is `<id>.cam`.
+
+```text
+# Magvault camera profile
+name: Sony A7S III
+id: sony-a7siii
+
+# Detection
+vendor: Sony
+model: ILCE-7SM3
+card_layout: DCIM, PRIVATE
+filename_pattern: A001_C*.mov
+
+# Media
+file_formats: ProRes RAW, XAVC S, XAVC HS
+default_format: ProRes RAW
+
+gamma: S-Log3, S-Log2, S-Cinetone, Rec.709
+default_gamma: S-Log3
+
+gamut: S-Gamut3.Cine, S-Gamut3, Rec.709
+default_gamut: S-Gamut3.Cine
+
+# Optional technical hints
+typical_resolutions: 3840x2160, 1920x1080
+typical_fps: 24, 25, 30, 50, 60, 120
+audio_channels: 2, 4
+
+notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair.
+```
+
+**Rules**
+- `name` and `id` required.
+- Lists are comma-separated.
+- `default_*` must be one of the listed values.
+- Unknown keys are ignored (forward compatible).
+- Required minimum: `name`, `id`, `file_formats` + `default_format`, `gamma` + `default_gamma`, `gamut` + `default_gamut`.
+- Ingest only offers the values listed in the matching profile.
+
+## Encoder profiles
+
+Plain-text files, one per profile. Live in a folder configured in path.conf (e.g. `encoders/`). Filename is `<id>.enc`.
+
+Distilled from common ffmpeg preset tools, restricted by Magvault’s locked proxy rules.
+
+```text
+# Magvault encoder profile (CPU)
+name: default-320p
+id: default-320p
+type: 320p          # 320p | hq | custom
+
+# Video
+codec: libx264
+height: 320         # width calculated to preserve aspect; "source" = no resize
+rate_control: crf
+crf: 23
+preset: veryfast
+
+# Audio
+audio_codec: aac
+audio_bitrate: 128k
+# audio_channels is always source — not stored, not editable
+
+# Container
+container: mp4
+
+notes: Library proxy. Queued only after assignment to a real project.
+```
+
+**GPU example (AMD VAAPI)**
+```text
+# Magvault encoder profile (GPU, AMD VAAPI)
+name: default-320p-gpu
+id: default-320p-gpu
+type: 320p
+codec: h264_vaapi
+height: 320
+rate_control: qp      # VAAPI constant quality: ffmpeg -rc_mode CQP -qp N
+qp: 26
+audio_codec: aac
+audio_bitrate: 128k
+container: mp4
+notes: Library proxy on the GPU. Same proxy rules as default-320p.
+```
+
+**HQ example**
+```text
+name: hevc-hq
+id: hevc-hq
+type: hq
+codec: libx265
+height: source
+rate_control: bitrate
+bitrate: 40M
+preset: medium
+audio_codec: aac
+audio_bitrate: 192k
+container: mp4
+```
+
+**Rules enforced at encode time (not editable)**
+- Aspect ratio preserved.
+- Frame rate = source exactly.
+- Audio channels = source exactly (no downmix).
+
+**Required minimum**
+- `name`, `id`, `type`
+- `codec`, `height`
+- `rate_control` (`crf`, `bitrate` or `qp`) + its matching value. `crf` and `preset` are for libx264 only; a VAAPI profile that sets them is refused when profiles load.
+- `audio_codec`
+
+
+## Logs module
+
+Logs live in files under the `logs/` path (from path.conf). They are never written to the database.
+
+### File layout
+- One file per day: `logs/YYYY-MM-DD.log`
+- Plain text, one entry per line.
+- Line format:
+  ```
+  2026-11-22T21:15:03Z  INFO   ingest    Mag 20250520_a3f9c2 ingested (84 GB)
+  2026-11-22T21:15:04Z  WARN   encoder   Proxy failed for A001_C005.mov: timeout
+  2026-11-22T21:15:05Z  ERROR  zmag      zmag-02 degraded: sdg faulted
+  ```
+- Fields: timestamp (UTC), level (INFO/WARN/ERROR), module, message.
+
+### Viewer
+- Newest first.
+- Filter by module (ingest, encoder, zmag, library, logging, …) or by level.
+- Detail pane shows the full selected line plus any multi-line context that follows it.
+- Optional follow / tail mode (`f`). The list stays newest-first. Follow keeps the selection on the newest entry (top of the list) and scrolls as new lines arrive.
+
+
+### Debug logging
+
+Extra operational detail for test benches and fault finding. Off by default.
+
+- Config: `debug: yes` in `magvault.conf` (or `debug: no`).
+- CLI override: `--verbose` / `--debug` for one run.
+- Writes to the same daily log files under `logs/` that the Logs viewer reads. Level `DEBUG`.
+- Filterable in the Logs viewer like INFO / WARN / ERROR.
+- Covers: gate verbs, serve accept/reject, rsync start/end, hash verify, incoming rename, helper calls (never the sudo password).
+- No secrets. No key material.
+- Client debug lines are also sent to the server log when the client-issues path is up (same rate limit).
+
+### Retention
+- Setting in `magvault.conf`: `log_retention_days`.
+- Default: 30.
+- On startup and daily, files older than the retention period are deleted.
+
+### Modules that write logs
+- Ingest
+- Encoder
+- Zmag manager
+- Library / Export
+- Logging
+- Settings (config changes)
+- Events (the events folder, a write problem; D29)
+- System (startup, shutdown, errors)
+
+
+
+### Sudo helper
+
+All privileged operations go through one small root-owned helper.
+
+- The helper only allows the exact commands Magvault needs (zpool create/export/import, format, etc.).
+- `timestamp_timeout=0` — every call asks for the sudo password.
+- The Magvault user has no general sudo rights.
+- No root login.
+
+## Settings module
+
+Admin-only on the server. Client shows only client-relevant settings.
+
+**Server (admin only, running as `magvault`)**
+- Edit `path.conf` roots (mags, proxies, bins, db, logs, cameras, encoders, custom_encode, telemetry paths, etc.). The optional `events:` root (D29) is set in the file for now; Settings does not show it yet.
+- Future non-path settings live in `magvault.conf` and appear here when they exist.
+- Save writes the files.
+- Validate that paths exist or can be created.
+
+**Client**
+- Local proxy cache path.
+- Server SSH host / user (limited edit).
+- No server paths. No admin settings.
+
+No other non-path settings are defined today. They are added when a module needs them.
+
+## Profile Editor module
+
+Single admin-only module that owns creation, editing, duplication and deletion of every profile type:
+
+- Camera profiles (`.cam` files)
+- Encoder / proxy profiles (ffmpeg presets)
+- Any future profile type
+
+Files on disk remain the source of truth. The module reloads the relevant folders and the server serves the updated lists. Normal operators never see the Profile Editor.
+
+## User model (no Magvault accounts)
+
+**From Phase 10 this section is replaced by D32** (one system user per key, flags as Unix groups, no shared `magvaultclient` account on the server). Until then it describes what is built.
+
+Magvault has no internal user database. Access is the system user plus SSH keys.
+
+- **Server user** (`magvault`): admin. Can open the Profile Editor and any other admin-only module. Runs the server process.
+- **Client user** (`magvaultclient`): shared username for all clients. Each client is identified by its own unique SSH key. Can use Ingest, Logging, Dashboard, Encoder, etc. Cannot open admin-only modules. A producer key may edit the Job card on an open project. It cannot create real projects from the client.
+
+- **Outside scripts** (D29, D31): an account of the admin's choosing, in group `magvault-scripts`. It reads the events folder and writes the imports folder, nothing else. It is never in the client spool group (`magvault-spool`, which may write mag files), and never runs inside Magvault.
+
+**Producer key** (optional) — Phase 2.
+- Most clients use a normal key. They cannot create projects.
+- A key can be marked `producer: yes` in the Key module. That flag only affects the client Job card.
+- Server Project manager access is a separate login: user `magvault-producer`. The database is group-readable for it, not writable. The database stays in rollback-journal mode; `magvault-producer` opens it read-only. Every producer write goes through a producer spool that `serve` checks and applies: create, merge, rename, approve, edit requirements, close and reopen. Admin writes go through `serve` too, so there is one write path. The admin's requests go to their own spool (`.incoming/.admin`, 0700); admin-only actions are taken from there only, never from the shared producer spool, whoever owns a file in it, and a request that is not a plain file with one link is refused (security review 2026-12-12, S2). `magvault ui` as that account shows only the Project manager and a read-only dashboard. It is not the admin `magvault` user and not a gate key.
+- This is not sudo. It does not grant ZFS, Prepare, or any root helper rights.
+- On the client it only edits the Job card on an open project. It cannot create a real project. Real project work is done by SSH to the server, not through the gate.
+- The Job card stays read-only for normal keys.
+- The gate checks the key label. Job card edits are logged with that label. Creating a real project is logged with the server account that ran the Project manager.
+- `ingest --project <name>` resolves in order: open real project, then a known temp project (client-created or listed by the server), then a new temp. A new temp needs `--require-fps`. It never creates a real project. `n` refuses a name that already exists (real or temp). Two offline clients can both create a temp with the same name; the producer merges them. The server project list to clients includes open temps, marked as temp.
+- Server admin sets or clears the flag. Normal keys stay the default.
+
+### Sudo (no root)
+
+The `magvault` user never runs as root. Its only sudo right is the one root-owned helper (see "Sudo helper"); the helper runs the exact commands needed (`zpool` / `zfs` for zmags from Phase 4; ext4 format and clean of field USB drives from Phase 1). The password is still required:
+
+```
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+```
+
+No direct sudo on `zpool` or `zfs`. The operator must enter the sudo password. Nothing is executed until the password is accepted.  
+Clients (`magvaultclient`) have no sudo rights on the server.
+
+On a client machine the operator's own account (not `magvaultclient`, which exists only on the server) may run the same helper with password-required sudo, for USB Prepare / Clean only.  
+This sudo is local to the client machine and does not grant any rights on the server.  
+All other Magvault operations run unprivileged.
+
+## Mag card format
+
+Plain text file `magcard.txt` inside the dump folder. Complete manifest so missing files can be identified even without the database.
+
+Example shape:
+
+```text
+mag_uuid: ...
+project_uuid: ...
+project_name: ...
+shoot_date: 2026-11-18
+camera_model: ...
+file_format: ...
+gamma: ...
+gamut: ...
+ingested_at: ...
+notes: ...
+
+# manifest
+filename | size | sha256
+clip001.MOV | 123456789 | abc...
+clip001.XML | 4567 | def...
+...
+```
+
+ASC MHL (`ascmhl/manifest.mhl`) is written at the same time. It holds the industry-standard inventory (filenames, sizes, mtimes, C4 hashes; see "Hashing") and nothing else.
+
+## Conflict handling
+
+Database is authoritative.
+
+When a mismatch is detected (cold mag reappears, card differs from database for that mag UUID):
+1. Copy existing magcard.txt to `.magvault/magcard.YYYYMMDD-HHMMSS.backup`.
+2. Write a fresh magcard.txt from the current database record.
+
+Applies to all fields: camera, format, gamma, gamut, project assignment, manifest, notes, shoot day.
+
+## Ingest flow
+
+1. Card discovery (both automatic and manual):
+   - Automatic: watch for newly mounted volumes (Ubuntu: /media, /run/media or udisks; macOS later: /Volumes). Recognise known camera layouts (Sony, Canon, ARRI, RED, Blackmagic, Panasonic, Fujifilm, GoPro, DJI, Insta360, generic DCIM). Offer each detected card with its label, size and guessed camera.
+   - Manual: operator can always type or browse to a path.
+   - Rescan action available if a card is plugged in after the screen is open.
+2. System probes the chosen card:
+   - Walk all files and sidecars.
+   - Auto-detect guesses for camera model, file format, gamma, gamut, and shoot day.
+   - Build full file list with sizes.
+3. Present guesses and file list to operator.
+4. Operator:
+   - Confirms or corrects camera model, file format, gamma, gamut, and shoot day (selected only from existing profiles).
+   - Assigns to an existing open real project, or creates a temp project (FPS required). Never creates a real project. From Phase 7: **Unassigned** is listed first, for mags sorted later in the Library (D4).
+   - Adds any mag-level notes.
+5. System performs verified copy into `mags/<shootday>_<new-mag-uuid>/`:
+   - Exact card contents, original filenames and sidecars preserved.
+   - SHA-256 hashed on the way in; destination verified.
+   - Only proceeds to commit if verification passes.
+6. Write complete-manifest magcard.txt and ASC MHL inventory into the dump folder.
+7. Insert records in SQLite, with the `mag-committed` event for outside scripts in the same transaction (D29).
+8. If the mag is assigned to a real project, queue a 320p job. Temp mags are not encoded. From Phase 7: every committed mag gets its 320p job, whatever its project (D5).
+9. Mag is now online and linked. Server encodes when it has capacity; a finished job writes `proxies-done` (D29).
+
+Per-file shot logging is not part of ingest.
+
+
+
+## Time display
+
+- Always 24-hour clock.
+- Date format DD/MM/YYYY.
+- Both can be set in config (`date_format: DD/MM/YYYY | YYYY-MM-DD | MM/DD/YYYY`, `time_format: 24h | 12h` in magvault.conf). Defaults are 24-hour and DD/MM/YYYY. Stored values (magcard, database, logs) stay ISO / UTC.
+- Ingest has a system-time block (wall clock).
+- Block 2 is a card summary, not a file list:
+  - Shoot date and clip time range (e.g. 11:30 – 15:43)
+  - Number of clips
+  - Total size
+  - Frame rate for the card (dominant value; “mixed” if clips differ)
+  - Resolution for the card (same rule)
+
+## Client staging cache
+
+Local staging on the client is a temporary holding area between the card and confirmed backups.
+
+- The ingest screen shows a space bar for the staging cache (used / free).
+- Auto-clean removes a staged mag as soon as at least two backups exist (for example the field set and the server, or two other confirmed copies).
+- Auto-clean can be disabled (`staging_autoclean: no` in the client's magvault.conf). When disabled, staged mags stay until the operator clears them (`magvault staging clean`).
+- If staging is the only copy, it is never auto-cleaned.
+- The server confirming a mag is one backup. Staging + server alone keeps the staged copy; staging + server + field set removes it. `magvault staging` lists every staged mag with its state; `magvault staging clean <mag>` removes one server-confirmed mag by hand (asks first when the server is its only backup). A pending mag is never removed.
+
+## Card dump status
+
+On the card detect screen, each card shows whether it has already been dumped:
+
+- Red: not dumped here. No Magvault copy from this card.
+- Yellow: dumped here (staging or field set), not yet on the server; or the files match a mag from another volume.
+- Green: on the server.
+
+Status comes from hashes / mag identity, not from the volume label. Phase 1: the client records each mag it ingests with a fingerprint of its card (relative path, size and mtime of every file) in `<config>/dumps.txt`; a detected card with the same fingerprint is dumped. Copies counted: server (confirmed), staging, field set. Green means the mag is on the server. Yellow means it is dumped here (staging or field set) but not yet on the server. Staging is a convenience buffer, not archive management. A card counts as dumped only when its volume identity matches too (this client ingested this card); files that match a mag ingested from another volume are yellow with a note, never green. Ingesting a dumped card again warns "already dumped"; `--yes` refuses unless `--force`, and the re-ingest is logged.
+
+## Help and log keys
+
+- F1: help for the current screen. In this batch.
+- F2: deferred. Not in this batch. Revisit when the Logs module is real.
+
+## Client ingest and field backups
+
+Ingest can run on a client terminal (or standalone machine). After a successful commit the server owns the rest of the pipeline (proxy encode, etc.).
+
+**Copy options (selectable on the main ingest screen)**
+- Default: card → local staging → rsync to server → server confirms. Staging is auto-cleaned only once two backups exist (see "Client staging cache").
+- Backup USB drive can act as the staging location itself.
+- Direct card → server (optional).
+- Extra mirror to one or more backup drives at any time.
+- Warning shown when no backup exists and server sync is not yet confirmed.
+
+**Field backup sets**
+
+Field backups are matched pairs. High-pace, opinionated. The operator does not choose layouts.
+
+- A set is exactly one **master** and one **slave**.
+- Both drives hold the exact same set of mags. Always.
+- Usable size is the size of the smaller drive.
+- Prepare order:
+  - Warning shown when creating a set: “Mount the smaller drive first and prepare it as master.”
+  - Master is prepared first. Its size becomes the set size.
+  - Slave must be the same size or larger. If smaller, refuse.
+  - If the slave is larger, create a partition (or limit) equal to the master’s usable size. The rest of the slave is unused.
+- A slave cannot be prepared before its master exists.
+- A mag cannot be added to one drive without the other.
+- If the larger drive was prepared first, a smaller slave is refused. The operator must start a new set with the smaller drive as master.
+
+**magvault-backup.txt** (at the root of each drive in the set)
+- `role: master` or `slave`
+- `set_id`
+- `set_size` (usable bytes)
+- label, created time, host
+- list of mag folders and whether each is pending server sync or already synced
+
+- Same mag-folder layout as the server + original files + `magcard.txt` (with SHA-256).
+- When mounted, client lists the set, projects/mags, and free space.
+- Operator can reconnect the set later and finish “sync pending to server.”
+- Checksums live in the mag cards, so verification works on any filesystem.
+- Encryption is handled at the OS level if desired (not by Magvault).
+
+This is field USB only. It is not related to zmag primary/backup roles.
+
+**USB drive diagnostics and prepare**
+
+- Only a Magvault-prepared drive (has valid `magvault-backup.txt` at root) can be selected as a backup target.
+- Any other drive is shown as “not valid”, except a drive of a prepared set that is simply not mounted (ext4 labelled `<SET>_M` / `<SET>_S`): it is shown as “set not mounted” and is never offered for Prepare.
+- Not-valid drives offer a **Prepare** action. Prepare opens a popup. It is not inline on the main ingest screen.
+- USB hard disks are valid Prepare targets even when the kernel reports them non-removable (`RM=0`). Detect them by USB transport (`TRAN=usb`).
+- Camera cards and card-reader devices (for example `mmcblk`) are not Prepare targets. `usb status` must not offer Prepare on them.
+- A disk that still has a ZFS, LVM, RAID, or LUKS signature is refused. The message must name the signature and say to wipe it first (`wipefs`). Magvault does not auto-wipe. It must not say only “not a removable drive.”
+
+**Prepare popup**
+1. Warning: “Mount the smaller drive first and prepare it as master.”
+2. List mounted drives with sizes.
+3. Operator picks the master. Confirm size. Sudo password. Format ext4. Write `magvault-backup.txt`.
+4. Prompt for the slave. Must be the same size or larger. If smaller, refuse with a clear reason.
+5. If the slave is larger: “Will use X GB to match master. Rest unused.” Confirm. Sudo. Partition or limit to the master size. Write `magvault-backup.txt`.
+6. Esc cancels. Nothing is written until each sudo password is accepted.
+
+- Once a set is prepared, Magvault will not offer Prepare again on those drives while any mag is marked “pending server sync”.
+- Prepare is only re-enabled after every mag on the set has been successfully transferred to the server.
+- A valid set with pending mags remains selectable as a target; it simply cannot be re-prepared until synced.
+
+
+**Clean and copies**
+- Field crew do not manage archive copies. Once a mag is synced, Clean may wipe it from the USB set. No warning about "only copy".
+- The server is the archive. ZFS on the server is the primary defence (pool redundancy). Zmags and further copies are a server-side concern, not a field concern.
+- The camera card is outside Magvault. Clean does not touch it.
+
+**Clean**
+- Available only when every mag on the set is synced (no pending).
+- Opens a popup: “All mags on <set> are on the server. Wipe master and slave?”
+- Sudo required. Nothing is deleted until the password is accepted.
+- Deletes the mag folders on both drives.
+- Keeps `magvault-backup.txt`, the set id, the size limit, and the master/slave roles.
+- After clean the set is empty, still valid, and ready for new mags. No re-prepare.
+- Logged.
+- Re-prepare is only for a new set (different drives, different size, or a drive that was never prepared).
+
+The main ingest screen shows the finished set (master + slave, valid, pending/synced) or “not valid · Prepare”.
+
+All targets and states are visible and choosable on the ingest screen.
+
+
+### Logging on the mag card
+
+Logging fields are written into `magcard.txt` under a `# logging` section so a lost database can be rebuilt.
+
+- Rewritten when the operator leaves the clip or the Logging module (same moment as autosave).
+- Previous version kept as the single `.magvault/magcard.*.backup`.
+- Fields: description, rating, slow_motion, technical_note, shot_type, camera_operator, director_producer, tags.
+
+## Logging module
+
+Separate from ingest. Per-clip (or per-asset) logging. Original filenames and sidecars stay untouched. Log data lives in the database (and can optionally be written into a sidecar or the mag card).
+
+- Available on both **client** and **server**.
+- Client logging works against local staging, USB backups, or recently synced mags. Changes sync to the server database when connected. Offline logging is supported on local media.
+- Server logging has full access to all online mags.
+- Playback uses proxies (see Media playback). Camera raws are not opened for casual viewing.
+
+### Logging fields (locked)
+
+| Field | Type | Behaviour |
+|-------|------|-----------|
+| Description | Short free text | What is happening. Drawn as a real text field (border, cursor, placeholder when empty). |
+| Keywords / Tags | Type then click | Type in the field; matching tags pop up. Click (or Enter) to add. If no match, offer “[create ‘…’]” once. No permanent picker pane. |
+| Rating | Stars (1–5) | |
+| Slow motion | Tick | Checkbox |
+| Technical note | Optional short text | Audio, focus, exposure, etc. Drawn as a real text field. |
+| Shot type | Optional clickable | Wide / medium / close / aerial… |
+| Camera operator | Type then click | Same popup behaviour as tags. |
+| Director / Producer | Type then click | Same popup behaviour as tags. |
+
+Free-text fields (Description, Technical note) must look like editable input boxes, not static display. Clickable / popup fields avoid typos while remaining growable.
+
+### Logging screen behaviour
+
+- **Layout**: Mag list on the left (same pattern as ingest Detected pane). Selecting a mag loads its clips.
+- **Save**: Autosave on field exit. Explicit save on leaving the clip or the module. Clear “saved” indicator.
+- **Proxy status**: Small icon in the player area shows proxy state (ready / pending / pulling / local fallback).
+- **Remove**: Each tag, camera operator, or director/producer chip has a small × to remove it.
+- **Mark complete**: Action to mark the whole mag “logging complete”.
+- **Undo / revert**:
+  - Light undo (`Ctrl+Z`) for the current field.
+  - Revert loads the last backup of the mag file (`.magvault/magcard.*.backup` or equivalent log sidecar backup). The database does not store its own backup; the mag file on disk is the recoverable copy.
+- **No clip-list filter in v1.** Mag list + logged/unlogged markers + next/previous unlogged is enough. Filter can be added later if needed.
+
+## Dashboard (landing screen)
+
+The dashboard is the first screen after launch. It shows status and is the way to enter other modules.
+
+**Server (or standalone) dashboard**
+- Full status from the local telemetry file: encoder queue depth + active job progress, ZFS health for both working datasets and zmags, simple counts (open projects, online mags, pending requests), recent events.
+- ZFS section shows:
+  - Working mounts (the datasets that hold mags, proxies, bins, db, etc. from path.conf): pool/dataset name, mountpoint, state (ONLINE / DEGRADED / FAULTED / UNAVAIL), used/available.
+  - Mounted zmags: same health view as before (overall state + any non-ONLINE drives).
+- Module menu (left-hand list): Ingest, Logging, Library, Export bins, Zmag manager, Profile Editor (admin), Logs, Settings.
+- Clients and Gateway are grouped under one entry: Clients and Connections (from Phase 10; an optional module outside the core, D22).
+- From Phase 8 the menu moves with `↑↓` and opens with `Enter` (D8, D25). From Phase 9 it shows the database, mag count and ZFS blocks (D16).
+- Reads local telemetry file + light local checks (`zfs list`, `zpool status`).
+
+**Client dashboard**
+- Thin status: server connection state (online/offline/syncing), simple queue depth number when connected, local USB/staging status.
+- Module menu: Ingest, Logging (local-capable), Library (local proxies + export requests), and a status summary from the gate (queue depth, free space, serve heartbeat). The client key cannot open a server screen.
+- Does **not** show full encoder progress or zmag drive health by default. Those stay on the server.
+- Local USB/staging and recent local activity are first-class.
+
+Both versions are ratatui. Esc returns to the dashboard from any module (blocked while a write/copy runs); `q` quits, only on the dashboard (see "Shared key convention"). Keyboard first (arrows + Enter or single-letter shortcuts). Mouse optional.
+
+## Shared key convention (terminal)
+
+Left / Right move between panes (same as Tab). Up / Down select the item in the current pane.
+
+One set of navigation keys for every screen. Defined once so modules stay consistent.
+
+| Key | Meaning |
+|-----|---------|
+| `Esc` | Return to the dashboard (from any module). Blocked while a write/copy is in progress. |
+| `q` | Quit the whole program. Only on the dashboard itself. |
+| `←` / `→`, `Tab` / `Shift+Tab` | Previous / next pane |
+| `↑` / `↓` | Move within a list or menu |
+| `F1` | Help for the current screen |
+| `Enter` | Confirm, open, or select the current item |
+| Mouse | Optional. Click a pane to focus it. |
+
+Module-specific actions use single letters. They must not collide with the shared keys above.
+
+### Dashboard
+| Key | Action |
+|-----|--------|
+| letter | Open module (`i` Ingest, `g` Logging, `l` Library, `e` Export bins, `z` Zmag, `p` Profile Editor, `v` Logs, `s` Settings, `h` Server dashboard over SSH (client)) |
+| `r` | Refresh status |
+| `y` | Sync pending mags (client) |
+| `d` | Show / hide details (paths, UUIDs, device names) |
+
+### Ingest
+| Key | Action |
+|-----|--------|
+| `n` | New temp project (name + FPS required) |
+| `r` | Rescan for cards |
+| `p` | Pull (start verified copy) |
+| `o` | Prepare selected not-valid USB (sudo) |
+| `c` | Clean a fully synced field set (sudo) |
+| `x` | Abort (pulling state only) |
+| `l` | Show log |
+
+### Encoder
+| Key | Action |
+|-----|--------|
+| `n` | New job (ad-hoc to custom_encode/) |
+| `p` | Pause / resume queue |
+| `r` | Retry failed job |
+| `c` | Cancel job |
+| `u` | Re-queue job |
+| `+` / `-` | Raise / lower priority |
+| `e` | Edit profiles (jump to Profile Editor) |
+
+### Profile Editor (admin only)
+| Key | Action |
+|-----|--------|
+| `n` | New profile |
+| `c` | Duplicate selected profile |
+| `x` | Delete selected profile (asks first) |
+| `r` | Reload from disk |
+| `Ctrl+S` | Save |
+| `Esc` | Return to dashboard. If there are unsaved changes, prompt “Discard changes?” |
+
+### Becoming cold
+
+A mag becomes cold only by an explicit operator action (evict / mark cold).
+
+- Allowed only if the mag has at least two complete placements on different zmags.
+- Once cold, the working copy may be removed from the server.
+- The placements remain in the database so the mag can be pulled back later.
+- Decided 2026-12-10: any two different zmags count, whatever their roles; the copies are not checked again (each was verified when it was made, and one may be offsite). Evicting keeps the folder: the mag is **hot & cold** and sits in the Zmag manager's recycle bin until it is cleared there (typed `yes`; serve checks the database again: cold, two complete copies, no copy or pull under way). A hot & cold mag goes back online at once (`u`), and a cold-pull request for it completes without a copy.
+- Clearing (fixed 2026-12-10 after the 664d23e test): the camera folders inside a mag belong to the client account, so serve cannot delete them. serve renames the folder in one step to `<mags>/.clearing-<folder>` (nothing is ever half-deleted; Magvault sees the mag cleared), and the root helper (`zmag-clear`, sudo password) deletes only such folders, and only in the caller's own mags folder (a real folder the calling account owns; security review 2026-12-12, S7).
+- Copies that are not there do not count: a pool created again under a known name, a copy whose folder is missing from its mounted zmag, and every copy on a zmag the admin forgets (gone for good: `x` on a zmag not plugged in, its name typed) are marked suspect. Only complete copies count toward the two. Magvault cannot tell a destroyed zmag from one on a shelf, so a zmag destroyed outside Magvault (or whose drives are wiped or lost) must be forgotten; until then its copies still count. A mag pulled back from a zmag gets the client spool's group (`.incoming/.clients`, `magvault-spool`) and group-writable modes, like a committed mag.
+
+### Zmag manager (keys; the module is "Zmag manager" below)
+| Key | Action |
+|-----|--------|
+| `c` | Copy whole mag to selected zmag |
+| `e` | Evict the selected mag to cold (needs copies on two different zmags) |
+| `b` | Recycle bin: hot & cold mags (`u` back online, `d` clear after a typed `yes`) |
+| `i` | Import the zmags on attached drives (sudo) |
+| `x` | Eject the selected zmag (`zpool export`, sudo); on a zmag not plugged in: forget it (its name typed) |
+| `n` | New zmag from 2 to 12 raw drives (D33; `l` chooses the layout) |
+| `f` | Cycle project filter |
+| `←` / `→` | Switch zmag |
+| `a` | Toggle / trigger auto-backup |
+| `s` | Snapshots screen: `h` hold / release, `d` destroy (asks, sudo) |
+| `p` | Pool / drive health screen (local only): `b` scrub, `r` replace drive, `t` SMART self-test, `m` refresh SMART |
+| `Esc` | From secondary screens → main two-pane; from main → dashboard |
+
+The dashboard is the landing screen. Every other module returns to it with `Esc`.
+
+## Media playback
+
+Not built; it comes in Phase 8 (placed 16 December 2026).
+
+- **Player**: mpv (orchestrated by Magvault via IPC). Handles 320p and HQ proxies, exact frame rate, original audio channels.
+- **Audio**: system audio server. PipeWire on a normal Ubuntu 26.04 desktop; ALSA fallback for barebone/minimal systems. Magvault does not implement its own audio path.
+- **Video**: kitty graphics protocol or sixel when the terminal supports it. Over pure SSH without graphics support, audio + status line only.
+- **Proxy preference**: logging prefers server-generated 320p proxies. Client can pull them when ready. Explicit fallback to quick temporary local proxies for a single mag when offline or server proxies are not yet available.
+- Camera raws are never used for casual playback.
+
+**Desktop client** (Phase 12, separate; moved from Phase 6 on 16 December 2026)
+- Standalone mouse-first application (egui/Vulkan or similar).
+- Not part of the current terminal work. Terminal version remains primary.
+
+## Encoder module
+
+Mostly automatic: assignment to a real project queues a 320p job on the server. The module is the place to watch, manage, and override.
+
+**Queue view**
+- Depth, active jobs (progress, mag, type 320p/HQ/custom, profile, elapsed), waiting jobs, failed jobs.
+- Per failed job: clear error reason (ffmpeg exit, disk full, missing source, bad profile, etc.).
+- Actions: pause/resume queue, retry failed, cancel, re-queue, bump priority.
+
+**New job screen (ad-hoc)**
+1. Select mag (online mags, filterable by project).
+2. Select files or whole mag.
+3. Select output profile (from existing encoder profiles).
+4. Destination is fixed: the `custom_encode/` folder (path in path.conf).
+   Output lands under `custom_encode/<YYYYMMDD>_<mag-uuid>/<profile-name>/`.
+   These files are **not** written into `proxies/db/` or `proxies/hq/`, are not linked as official proxies, and are not logged as Magvault assets. Pure encoder output.
+
+**Rules / profiles**
+- Show currently active default profile(s).
+- One-key jump to the Profile Editor for encoder profiles.
+- Strict proxy rules still apply (aspect preserved, exact frame rate, no audio downmix).
+
+Dashboard stays light (queue depth + active progress). Full management lives in this module.
+
+## Proxies
+
+- `proxies/db/` — always-on 320p library proxies. Same folder naming as mags.
+- `proxies/hq/` — optional full-resolution lower-bitrate HEVC (30-60 Mbps). Same naming. Generated only when requested.
+- A 320p job is created only when a mag is assigned to a real project (ingest into a real project, or Project manager assignment). Temp mags are not encoded. Jobs already queued in Phase 0/1 for real projects stay queued. From Phase 7 this changes: every committed mag gets its 320p job when serve commits it, real, temp or Unassigned (D5).
+- Per-asset (or whole-mag) toggle in the encoding stage decides what also goes to `hq/`. Noted for later.
+- NLE-specific proxies (Resolve etc.) are created with bin exports and live with the bins, not here.
+
+### Proxy encoding rules (locked, all proxy types)
+
+- Resolution may change, but aspect ratio must be preserved.
+- Frame rate must match the source exactly. No conversion, no pulldown, no approximation.
+- Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
+- Audio channels must never be downmixed. Channel count and layout stay identical to source. Codec or container may change; channels may not be collapsed.
+
+## Library module
+
+Available on both server and client.
+
+**Server**
+- Project → Mag → Clips → Player + Export list.
+- “Add to list” updates `exportcard.txt` immediately.
+- Export action starts the media copy (not built; Phase 8). If any clip is cold, a cold-pull request is created for the Zmag manager.
+- Status strip shows warm / cold / pulling.
+
+**Client**
+- Same four-pane layout.
+- Keeps a local cache of 320p proxies (path in client path.conf, e.g. `client-proxies/`).
+- Pull proxies action (or automatic on connect) fetches missing 320p proxies from the server for the mags being browsed.
+- Clip list shows proxy status: local / missing / pulling.
+- Export creates a request on the server. When the server finishes (including any cold pull), the client can pull the finished files.
+- Offline: can browse recently synced mags and build a list; Export is queued until connected.
+
+The export list the operator sees is the export card. The program uses the card to know which mags and clips to pull.
+
+## Export bins (locked)
+
+From Phase 10 (D32) each export lives in its owner's folder, `bins/<owner label>/<export>/`, and others see it read-only.
+
+Path configured in path.conf. Default suggestion outside the magvault tree (e.g. separate ZFS dataset).
+
+Each export is a folder whose name is assigned by the operator at creation time.
+
+```text
+bins/
+  <operator-assigned-name>/
+    exportcard.txt
+    exportcard.txt.backup          # single previous version only
+    <YYYYMMDD>_<mag-uuid>/         # original mag folder name, recreated (until Phase 8)
+      <original clip names + sidecars>   # copied, never linked
+```
+
+- Only original media and matching sidecars. No proxies of any kind.
+- Copies, not symlinks or hardlinks. Space saving left to ZFS dedup or the operator.
+- Folder names and clip names are immutable and match the originals. From Phase 8 (D11): clip file names still match the originals; each mag folder is named with the mag's display name in the export's project when it is made, is never renamed after that, and holds an unchanged copy of the mag card. `exportcard.txt` `/2` records each clip's folder.
+- Multiple source mags produce multiple original-named subfolders.
+- Magvault discovers exports by walking the bins path and reading the cards. Folders are the record; a full export table in the database is optional.
+
+### exportcard.txt
+
+```text
+name: Bamba-Cutaways
+project_uuid: ...
+project_name: ...
+created: 2026-11-22T14:30:00
+created_by: odofad
+updated: 2026-11-22T16:15:00
+notes: ...
+
+# clips
+# mag_folder | original_filename | source_path | optional_in | optional_out
+20261118_abc123… | clip001.MOV | /mags/.../clip001.MOV | 00:01:12 | 00:01:45
+...
+```
+
+When clips are added:
+1. Copy current exportcard.txt to exportcard.txt.backup (overwrite any previous backup).
+2. Write updated card with new clip list and refreshed updated timestamp.
+
+### Export bins browser
+
+Read-only viewer for existing exports.
+
+- List of export folders under `bins/` (name, project, date, status).
+- Open one → show the export card (clips, optional in/out) and the on-disk files.
+- Status per clip or per export: warm / cold / copying / done.
+- No editing and no delete in this screen.
+- Shortcut (`e` or `l`) jumps to the Library module with this export open for editing.
+
+**Status rules**
+- Export status is `cold` if any clip is cold.
+- Export status is `done` when all clips have been copied (and verified if verification is on).
+- Date column shows the export card’s `created` date.
+- On-disk listing includes original clips and their matching sidecars (names come from the source mag).
+
+
+## Zmag manager
+
+A **zmag** is a set of 2 to 12 drives in one ZFS parity group (mirror, raidz1, raidz2 or raidz3, allowed by drive count, D33) used for server-side cold storage. Zmags made before D33 are 4 drives in raidz1, and stay valid.
+
+**Creation**
+- Operator selects 2 to 12 raw drives and one of the layouts allowed for that count (D33).
+- Command creates the pool with:
+  - `recordsize=1M`
+  - `compression=lz4`
+  - `atime=off`
+  - `magvault:type=zmag`
+  - human name `zmag-01`, `zmag-02`, …
+- Only pools with that property (or matching name pattern) are ever imported or mounted. All other zpools are ignored.
+- Drives are named by `/dev/disk/by-id` (a multipath map by `dm-uuid-mpath-…`), never `sdX`.
+- Multipath safe (decided 2026-12-09): paths are grouped by WWN and each disk is listed once; a multipath device is preferred over its paths when one exists; two paths to the same disk can never be marked (the helper refuses it too).
+- Mixed drive sizes (decided 2026-12-09): as ZFS does, each drive is used at the smallest drive's size (the helper passes `-f` only for that, after its own raw-drive checks); the usable figure is worked out from the smallest drive.
+
+**Create flow** (opened with `n` from the Zmag manager)
+1. List available raw drives.
+2. Operator marks 2 to 12 and picks one of the layouts allowed for that count (`l`); marking a drive goes back to that count's default (D33).
+3. Confirm auto-generated name (`zmag-NN`) and the fixed properties above.
+4. Sudo password required.
+5. Create the pool and mount it.
+6. New zmag appears in the right pane.
+
+**Local operation**
+- Plug in drives → `i` (with the sudo password) imports and mounts only recognised zmags: pools named `zmag-NN`, by their by-id paths; one without `magvault:type=zmag` is exported again at once (decided 2026-12-10: sudo asks every time, so import cannot run unattended; no command is typed).
+- A docked zmag is untrusted input (zmags travel; security review 2026-12-12, S1). The helper imports it **without mounting anything** and off the boot list (`zpool import -N -o cachefile=none`), checks the type and that every dataset is a file system mounting at `/mnt/zmags/<name>` or below (no volumes), sets `setuid`, `devices`, `exec`, `sharenfs` and `sharesmb` off on every dataset, mounts each with `nosuid,nodev,noexec`, and only then puts it on the boot list. A pool that fails any check is exported again with the reason. New zmags are created with the same five properties off. The import has no time limit, and a failed export is reported, not fatal.
+- Multiple zmags may be mounted simultaneously.
+- Two-pane (or multi-pane) view: left = online server mags (filterable by project), right = contents of the selected zmag.
+- Copy is whole-mag only.
+- Copies use `rsync` behind the scenes (whole mag directory). Progress is shown in the operations strip.
+- Role is chosen at creation (primary or backup).
+- Auto-backup fills the chosen role:
+  - A primary zmag receives mags that do not yet have a primary copy.
+  - A backup zmag receives mags that do not yet have a backup copy.
+- A mag has its first copy when it is on at least one primary zmag, and its second copy when it is on at least one backup zmag.
+
+**Eject**
+- `x` or an eject action runs `sudo zpool export` on the selected zmag (password required).
+- After export the drives can be safely removed.
+- The zmag disappears from the mounted list.
+
+**Secondary screens** (opened by key, Esc returns to the main two-pane view)
+- `s` — Snapshots: ZFS snapshot list for the selected mag or zmag. List, hold, destroy (with confirm). Inspired by ZFS Commander’s snapshot pane.
+- `p` — Pool / drive health: status, scrub, replace drive, SMART. Inspired by zfleet’s pool inspector. Local pools only. Remote zmag stations are not managed this way.
+
+**On-zmag manifest**
+```text
+id: zmag-01
+role: primary   # or backup
+created: ...
+# list of mag UUIDs
+```
+Identity lives in the manifest and database, not in a UUID name.
+
+**Remote zmag station** (Phase 12, moved from Phase 6 on 16 December 2026)
+- A second server can run the same zmag manager.
+- Connects over SSH (keys only).
+- Reports its zmags, receives copy/restore jobs, performs transfers locally, updates the central database.
+- Appears to the operator as additional zmags.
+
+**Cold pull**
+- Driven by requests from the library/export side.
+- Wrangler docks the correct zmag (local or remote); manager copies requested mags back to the server.
+- Built in serve's zmag worker: no key. When a mounted zmag holds a complete copy, the whole mag is copied back (free-space check, rsync into incoming, SHA-256 check, rename into `mags/`, magcard rewritten from the database), the mag goes online and its requests complete. Otherwise the request waits as `dock_needed`, naming a zmag that holds it.
+
+**Key module** (admin only)
+
+Two ways to add a client:
+
+1. **Generate on server**
+   - Admin generates a key pair in the Key module.
+   - Public key is written to the Magvault-managed keys file. `AuthorizedKeysCommand` serves it. The module does not edit `authorized_keys`.
+   - Private key is shown once.
+   - Admin can:
+     - `w` write it to a chosen file, or
+     - `u` write it directly to a mounted USB drive (lists removable drives, admin picks one, writes e.g. `magvault-client.key`).
+   - After either action the private key is no longer stored on the server.
+   - Leaving the generate screen without writing (Esc or otherwise) discards the private key. It is never stored.
+   - Client never connects until it already has the private key.
+
+2. **Accept a client public key**
+   - Client generates its own key pair.
+   - Admin copies the public key (USB, paste) and adds it via the Key module.
+   - Public key is written to the Magvault-managed keys file. `AuthorizedKeysCommand` serves it. The module does not edit `authorized_keys`.
+
+Both keep the admin as the only person who can grant access. No self-service enrollment.
+
+The module lists existing keys, shows which client they belong to, and can revoke a key (remove from authorized_keys).
+
+Private keys generated on the server are not stored long-term after they have been handed over. Only the public keys and a label (client name) are kept.
+
+Database tracks every placement (mag UUID, zmag id, copy number, date, status). Backup view shows which mags have zero, one, or two-plus copies.
+
+## Telemetry
+
+Live dashboard numbers live in a RAM-backed file (tmpfs or /dev/shm) so frequent updates cause no disk wear. A periodic copy (default every 30 minutes) is written to disk for reboot survival or light history.
+
+Both paths are in path.conf (`magvault init` writes these):
+
+```text
+telemetry_live: /dev/shm/magvault-telemetry.json
+telemetry_disk: <root>/state/telemetry-latest.json
+```
+
+Not built yet (13 December 2026): the paths are configured and checked, but nothing writes the files. It comes in Phase 9 (placed 16 December 2026). Today the server dashboard reads the database (read-only) and serve's heartbeat; a client gets its status summary from the gate.
+
+Readable without root. The **server** dashboard reads the local file. A client may request a short status summary over SSH (connection state, queue depth) but does not pull the full telemetry file by default.
+
+The server dashboard must show (the ZFS rows come with D16's dashboard blocks, Phase 9):
+- Encoder queue depth and per-job progress.
+- ZFS health for the working datasets (mags, proxies, bins, db and any other configured roots) — pool/dataset, mount state, used/available.
+- Zpool health for every mounted zmag (overall state + any non-ONLINE drives) so failing disks are visible.
+
+
+
+
+
+## Client ↔ server status
+
+SSH reachable is not the same as the server committing.
+
+- The client treats the server as ready only if `serve` answers a status/ping that means it is alive and accepting commits.
+- If SSH works but `serve` does not answer, status is **server up, committer down**. Do not show “reachable” alone.
+- Ingest and sync wait with that warning. They time out with a clear message. They do not spin forever.
+- The dashboard uses the same check.
+
+### Client issues on the server log
+
+Operational client problems are also written to the server daily log, for debug when nobody is on the field machine.
+
+- Sent over the existing SSH gate (a `log` verb, or with status). No new API.
+- Server line includes the client label, for example: `WARN client rafiki  server committer down; ingest waiting`
+- Only operational events: connect failure, serve down, timeout, ingest/sync error, sudo cancelled.
+- Not keypresses. Not secrets (passwords, key material).
+- Rate-limited so a stuck client cannot flood the log.
+- The client still writes its own local log.
+
+
+## Internal modules
+
+Magvault is extended by modules we build. There are no third-party plugins.
+
+- Each module is Rust in this repo (`src/<module>/` or a crate) with a fixed shape: name, keys, draw, on_key, cli command.
+- Modules are compiled into the same binary. No dynamic `.so` loading. No WASM. No external plugin directory.
+- A module may use only the shared services: config, database, log, gate, rsync, sudo helper.
+- It must not write outside its configured roots.
+- The dashboard menu lists enabled modules. Core (dashboard, ingest) is always present.
+- Later phases (encoder, library, logging, zmag, settings, keys) are modules in this sense. They are not plugins.
+- Outside tools are not modules either, and never run inside Magvault. They read event files (D29) and offer import files that a person applies (D31). Clients and Connections (D22) is an optional module of ours, kept outside the core.
+
+## CLI and scripting
+
+Magvault is terminal-first. It is not an API. There is no HTTP service and no client library.
+
+### Help
+
+- `magvault --help` lists commands only, grouped (server / client / both). One line each. No flag dumps.
+- `magvault <command> --help` documents that command: purpose, flags, one example.
+- `magvault help <command>` is an alias.
+- Top-level help stays short as modules are added. Flags live on the command that uses them.
+
+Every action the TUI can perform must also be performable from the CLI with flags, so a human, a shell script, or a bot can run it without a TUI.
+
+- Non-interactive mode must work when the inputs are unambiguous (`--yes`, one discovered card, explicit paths, explicit set).
+- If the input is ambiguous (several cards, missing project, smaller slave, pending sync), refuse with a clear message. Do not guess.
+- `--yes` accepts guessed values that are already determined (camera profile, single card). It does not skip integrity or sudo checks.
+- Bots and tests use the same binary and the same flags. No separate automation interface.
+- Privileged actions (Prepare, Clean) still require sudo. Scripts must be able to supply that through the normal sudo mechanism.
+- Scripts that react to Magvault (SpeciesNet, a message when a drive fails) do not drive the CLI: they watch the events folder (D29). Their results come back as import files (D31).
+
+## Threat model
+
+Magvault handles original camera media and production metadata. The main risks are data loss, silent corruption, unauthorized access, and privilege misuse.
+
+### Assets
+- Original camera files and sidecars (irreplaceable)
+- Mag cards, export cards, ASC MHL
+- Database (index and metadata)
+- SSH client keys and the sudo helper
+- ZFS pools and zmags
+
+### Actors
+- Operator on the server (magvault user)
+- Field client (magvaultclient via SSH key)
+- Admin (same as server user for now)
+- Remote zmag station (Phase 12)
+- Outside scripts (an account in `magvault-scripts`; D29, D31)
+
+### Threats and mitigations
+
+| Threat | Mitigation |
+|--------|------------|
+| Accidental or malicious overwrite of originals | Originals are never renamed or edited. Copies are verified. Soft lock warns before reuse. |
+| Silent corruption | SHA-256 at ingest. Every later copy verified against stored hash. Mismatch is an integrity error; nothing is committed. |
+| Path traversal or write outside roots | All paths resolved against configured roots. Incoming refused if cross-filesystem or under /tmp. Clients never write directly to mags/. |
+| Unauthorized client access | SSH keys only. Forced command + restrict. AuthorizedKeysCommand. No passwords. Admin verbs refused on the client gate. |
+| Privilege escalation | Single root-owned helper. timestamp_timeout=0. Magvault user has no general sudo. No root login. |
+| Database / file divergence | Database authoritative for metadata. Manifest fixed at ingest. Mismatches reported, never auto-resolved. Magcard backed up before rewrite. |
+| Key material leakage | Private keys shown once, written to file or USB, then discarded. Not stored on the server after handover. |
+| Log injection or secret leakage | Structured log lines. No keys, passwords, or full paths that leave the system in logs. |
+| Denial of service via large ingest | Free-space checks before copy. Incoming cleaned on failure. |
+| A docked zmag is hostile (zmags travel: offsite, other stations; security review 2026-12-12, S1, S3, S4, S8) | Imported without mounting and off the boot list, its type and every mount point checked, mounted with setuid, devices and exec off. serve never follows a link on a zmag (temp files, `mags/`, mag folders), and a pull refuses more than 256 MiB beside the hashed media. Media is always checked against the stored hashes. |
+| A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own spool (`.incoming/.admin`, 0700). The producer spool is sticky (3770). A request that is a link is refused. |
+| An outside script is broken or hostile (D29, D31) | It never runs inside Magvault and never writes the database or mags. It reads event files (0640 in a 2750 folder) and writes only the imports folder (sticky 3770). Magvault never reads the events folder back. An import file is strict (one error refuses it all), size-capped, read like a request (plain file, one link), checked by serve on arrival and again when applied, carries only fields the database has (animals from `species.txt` only), and is applied by a person, adding values and never replacing them. Read access to mags for scripts is open (D29). |
+| Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
+
+### Phase gate
+Each phase must pass:
+1. Functional tests on real hardware
+2. Security review against this threat model (new code paths, new privileges, new trust boundaries)
+3. Fixes for any findings
+
+Only then does the next phase start.
+
+### Out of scope for v1
+- Multi-tenant isolation beyond Unix users and SSH keys
+- Encryption at rest beyond what ZFS provides
+- Formal penetration testing
+- Protection against a compromised root or physical access to drives
+
+## Implementation defaults
+
+These are the remaining recommendations from `docs/technical-review-and-spec.md` that are adopted as defaults. They were not owner decisions; they are the smallest consistent choices an implementer should follow unless a later decision overrides them.
+
+### Process and transport
+- `magvaultd` daemon + TUI client. Client talks to the server over SSH with a forced-command gate.
+- Per-client `incoming/` spool (via `rrsync -wo`). Server commits into `mags/` after verification. Clients never write directly to `mags/`.
+- Staging is never `/tmp`. Use a path on the mags dataset or a dedicated staging dataset.
+
+### Naming and paths
+- Mag folder names use the full UUID. Short forms are display-only.
+- Relative paths everywhere in cards and manifests. No absolute paths stored in magcard or exportcard.
+- Export layout recreates the original relative path under the mag folder inside the bin.
+
+### Cards and manifests
+- `magcard.txt` and `exportcard.txt` use a simple `key: value` header plus a `# manifest` or `# clips` section.
+- Pipe `|` is the field separator in list sections. Reject lines that contain extra pipes or control characters.
+- ASC MHL is written at ingest. Later copies (zmag, cold pull) can write additional MHL generations.
+- Logging fields live in a `# logging` section (already locked).
+
+### Schema notes
+- Camera is always a profile id (or empty). No free-text camera model in the database.
+- One media file = one clip in v1. Spanned/chaptered clips are a later feature.
+- `archived` status is not used. Cold is the terminal state for a mag that has been evicted.
+- Cold-pull requests link to the export that triggered them.
+
+### Security
+- SSH keys for clients are served via `AuthorizedKeysCommand` reading a Magvault-managed file. Not a hand-edited `authorized_keys`.
+- Forced command + `restrict` on client keys. Admin verbs are refused over the client gate.
+- Sudo helper is the only privileged path (already locked). `timestamp_timeout=0`.
+- Input validation on every path and filename that crosses the SSH boundary.
+
+### Other
+- Snapshot creation is external (cron or ZFS auto). Magvault only lists, holds, and destroys.
+- Offline logging conflicts: per-field last-writer-wins, with a WARN log line.
+- RAW formats without an ffmpeg decoder: proxy job fails with `unsupported codec` and is logged. No vendor SDK in v1.
+- Log day boundary is UTC.
+- USB master/slave: master = staging + sync source; slave = mirror only. Or drop the distinction if it adds no value.
+
+Full rationale and the complete specification are in `docs/technical-review-and-spec.md`.
+
+## Roadmap
+
+### Phase 0 – Foundation
+- Config directory + path.conf + system pointer file.
+- SQLite schema.
+- Manual-path ingest: probe, confirm, hash at ingest, verified copy, magcard.txt + ASC MHL, DB records. 320p job only if the project is real.
+- Conflict handling (database wins for metadata, magcard backed up).
+- Basic shell only.
+
+### Phase 1 – Client ingest & field backups
+- Card discovery.
+- Full client ingest (staging, USB, direct, mirror).
+- Prepare formats USB as ext4.
+- Reconnect-and-sync, pending-sync safety.
+- Server confirmation + autoclean (after two backups).
+
+
+
+
+### Assignment pull-back
+
+When a producer assigns a temp mag to a real project:
+
+- Server updates `project_id` and rewrites `magcard.txt` (previous card backed up).
+- Encode is allowed only after assignment.
+- On the next sync or status, the server sends mag UUID → real project.
+- Client updates its local record and any staged `magcard.txt`.
+- When the field set is next mounted, the client compares each magcard's project_uuid with the cached server mapping and rewrites only the cards that differ (master and slave). It backs up the old card first and changes project keys only.
+- Folder name does not change. Media is not copied again.
+- Until the set is seen, drives may still say `(T)`. Server is the authority.
+- Client shows “assigned, drives not updated” if the set is absent.
+
+
+### Temp project names
+
+- No auto-merge. A temp project is never attached to an existing project because the name matches.
+- Dump and sync are not blocked. The mag is pulled to the server and stays temp.
+- If the name already exists on the client, the client refuses to reuse it for a new temp project.
+- In the Project manager, a producer either merges the temp into the existing project or assigns a new name.
+- Real projects may still attach a mag when the operator selects that open project. Closed projects never receive new mags.
+
+### Offline temp project
+
+Never refuse a dump because the server is down.
+
+- Ingest `n` (new project) always creates a temp project. There is no real-project create on that screen.
+- The new project screen has editable fields (name, FPS, optional requirements, notes). Edit and delete actions are available on temp projects while they remain temp and have no assigned mags.
+- Temp projects show a `(T)` suffix.
+- Operator sets a project name and FPS (other requirements optional). Once mags are assigned to a temp project, edit and delete are locked until those mags have synced to the server. Delete always asks first.
+- Dumping and uploading are unhindered. Approval only gates the encode pipeline, not the copy.
+- Dump proceeds as normal and gets a UUID. Copy can go to staging and/or the field set.
+- When the server is reachable, the mag is pulled up.
+- It does not enter the encode pipeline.
+- It sits in waiting until the Project manager assigns it to a real project.
+- Anyone can create a temp project. It is not in the final archive until a producer approves it in the Project manager and assigns it to a real project.
+
+
+### Project manager — Phase 2
+
+Server-only. The producer reaches it by a normal SSH login to the server (separate from the client gate key), then runs `magvault ui`. The client does not show the Project manager.
+
+- Create a real project (name, requirements from the fixed lists, FPS required).
+- List open, closed, and temp projects.
+- Merge a temp into an existing real project, or assign a new name.
+- Edit requirements. A change only affects the incompatibility warning on later ingests. Old mags are not rewritten.
+- Job card is the client view of an open project's requirements.
+
+
+**Encoder backend**
+- `magvault.conf`: `encoder: gpu|cpu` (default gpu), `default_profile_320p: default-320p`, `default_profile_320p_gpu: default-320p-gpu`, `vaapi_device: /dev/dri/renderD128`.
+- `gpu`: AMD VAAPI (`h264_vaapi`) with the GPU profile. If the render device is not usable at start, use the CPU profile and log WARN once.
+- Offload all the card takes; the CPU is the last resort (decided 2026-12-13 after the serval run: 4K50 at about 5 fps with CPU decoding). Per clip, in this order:
+  1. Decode, scale and encode on the GPU (`-hwaccel vaapi -hwaccel_output_format vaapi`, `scale_vaapi=…:format=nv12`). Frames never leave the card.
+  2. If that fails, decode on the CPU and still scale and encode on the GPU (`format=nv12,hwupload,scale_vaapi`). The card is tried once per video format (codec and profile, such as `h264 High 4:2:2 Intra`) while serve runs, logged once as INFO (a fixed limit of the card, not a fault); later clips of that format, in any job, start here. A restart tries the card again (a new driver or card).
+  3. If that fails too, that clip alone runs on the CPU profile, with a WARN. The job keeps the GPU profile.
+- A render device that cannot be opened during a job sends the rest of that job to the CPU profile, with a WARN. If the CPU run also fails, the clip fails with the CPU error.
+- The job's end line names the clips that fell back ("fell back: 2 decoded on the CPU, 1 on the CPU profile default-320p").
+- `cpu`: libx264 with the CPU profile.
+- Server setup: `magvault` in group `render`. Check with `vainfo`.
+- Every camera ends up 8-bit 4:2:0 (nv12). Width is computed from the probed source and passed to `scale_vaapi`.
+
+
+**Phase 2 schema (before coding)**
+- `projects.kind`: `temp` or `real`. Default `temp` for ingest `n`.
+- `projects.approved_at`, `projects.approved_by` for the producer merge.
+- Merges are recorded in `project_log`. Existing projects migrate as `real`.
+- `projects.requirements`: FPS required; other fields optional. GOP not format.
+
+### Phase 2 decisions
+
+- Encode runs on the server. Clients do not encode. `magvault.conf`: `encoder: gpu|cpu`, `default_profile_320p` (CPU), `default_profile_320p_gpu` (GPU). CPU profile is `default-320p` (libx264, CRF, preset). GPU profile is `default-320p-gpu` (h264_vaapi on AMD, its own rate control). With `gpu`, use the GPU profile if it works. If there is no GPU, use the CPU profile and log WARN. (Fallback within a job: "Encoder backend" above.)
+- A 320p job is created only when a mag is assigned to a real project. Temp mags are not encoded. (Replaced from Phase 7 by D5: every committed mag is encoded.)
+- Telemetry on day one: queue depth, disk free, serve heartbeat.
+- Temp projects: ingest `n` always creates a temp project. FPS is required. No auto-merge by name. Client refuses a name already in use locally. Producer merges or renames in the Project manager.
+- Real projects are created only in the Project manager on the server. A producer reaches it by a normal SSH login to the server (not the gate), then runs `magvault ui`. The client stays thin: `n` creates a temp project. The producer key on the client only edits the Job card.
+- Key manager in Phase 2 is a TUI.
+- Clean: field does not manage archive copies. Server ZFS is the primary defence. USB may be wiped once synced.
+
+### Phase 2 – Proxies, encoder, dashboards, projects, keys
+- 320p encode worker. Jobs start only on assignment to a real project.
+- GPU decoding (13 December 2026, after the serval run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
+- Encoder module (queue + ad-hoc to custom_encode/).
+- Server dashboard (landing) and client dashboard. Library is a stub only. Full Library is Phase 3.
+- Telemetry file. **Not built** (16 December 2026): the dashboards read the database and serve's heartbeat instead; it comes in Phase 9 (see "Features placed on 16 December 2026" under Phase 5).
+- Project manager: create real projects, set requirements, merge or rename temps, Job card on the client.
+- Key manager TUI: generate, accept, revoke, producer flag.
+
+- Producer key and Job card are Phase 2, not deferred.
+
+### Phase 3 – Logging & Library
+- Logging module (fields written to magcard # logging section).
+- Library on server and client (local proxy cache, pull proxies).
+- Export card updated on add.
+- Cold-pull request generation.
+- **Not built** (16 December 2026): the media copy into the export's bin folder, and playback in the Library and Logging. The screens say "comes in a later pass". Both come in Phase 8 (see "Features placed on 16 December 2026" under Phase 5).
+
+### Phase 4 – Zmag manager
+- Create zmag (role primary/backup chosen at creation).
+- Two-pane whole-mag rsync copy.
+- Auto-backup fills the chosen role.
+- Eject (zpool export).
+- Explicit evict to cold (requires ≥ 2 placements).
+- Placement tracking + on-zmag manifest.
+- Local pool health.
+- Built beyond the list (decided while building): import (`i`, by-id paths), forget a zmag, the recycle bin
+  with clearing through the helper, cold pull on export, drive replace (`r`; a drive SMART calls failing is
+  refused), multipath path state in pool health and the log.
+- Status (13 December 2026): hardware tests passed (`docs/tests/zmag-*`: create, copy, evict, recycle bin,
+  cold pull, multipath, replace and failover; last `zmag-rerun-6116c92`, `zmag-recheck-6562fcb`); security review fixed (`docs/audits/phase4-security-review.md`, all but S9,
+  deferred to Phase 7, and S12, accepted); serval first run passed (`f0afe7e`) and its findings fixed.
+- **Closed 16 December 2026** (`docs/tests/serval-closeout-9b5eca9-20261216.md`, `a6e31e8`): the producer
+  refusal (an admin-only request and a linked request refused, nothing applied) and a 2-drive mirror zmag on
+  real drives (D33): create with a wrong then the right password, a one-mag copy verified, eject, import. Its
+  non-blocking findings are fixed after it.
+
+### Phase 5 – Remaining modules
+
+Status on 16 December 2026 (checked against the code):
+
+| Module | Status |
+|---|---|
+| Export bins browser (read-only, shortcut to Library) | Built |
+| Key module (admin, generate or accept, USB export, discard on leave) | Built. USB export is removed in Phase 10 (D22). |
+| Logs viewer (file-based, 30-day default) | Built |
+| Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). The optional `events:` root is not shown yet. |
+| Sudo helper (single root-owned binary, password every time) | Built |
+| Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
+| **Profile Editor (admin)** | **Not built.** The one module left; the Encoder screen's `e` still says it comes in Phase 5. |
+| **CLI for the screens since Phase 3** (G7–G13) | **Not built.** Placed here on 16 December 2026 (below). |
+
+**Features placed on 16 December 2026.** Each was designed in this plan but was in no phase until a check against the code on 16 December 2026. The owner locked their phases the same day:
+
+| What | Designed in | Phase |
+|---|---|---|
+| CLI for the screens built since Phase 3 (gaps G7–G13 in `docs/tui-cli-parity.md`: Logging, Library and exports, bins, Settings, logs, keys, zmags), named as D10a says, each sending the same request as its screen | "CLI and scripting" (every TUI action has a CLI) | **Phase 5**, before Phase 7 adds more screens |
+| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | **Phase 8**, with the export folder names (D11), so the copy is written once for the final layout |
+| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | **Phase 8**, with the Library and Logging work |
+| Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | **Phase 8**, with the Library tabs (D7) |
+| Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Phase 9**, with the dashboard blocks (D16) that show ZFS and drive health |
+| Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
+
+### Phases 7–12 – Projects, Library and Logging, pictures, ZFS, clients, workbees, remote stations
+
+Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
+
+- Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
+- Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31); the export media copy into bins, playback and soft lock.
+- Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
+- Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks with the telemetry file, PPA packaging with profile updates.
+- Phase 10 – Clients and Connections (optional module): deploy, hardening, WireGuard gateway.
+- Phase 11 – Workbees and transcripts.
+- Phase 12 – Remote zmag stations and the separate mouse-first desktop client (moved from Phase 6 on 16 December 2026).
+
+### Phase 6 – Polish
+- Split function.
+- HQ proxy toggle.
+- Docs.
+- Remote zmag stations and the desktop client moved to Phase 12 on 16 December 2026. (Packaging moved to Phase 9, D21.)
+
+## Borrowed ideas
+
+See NOTES.md. Main ones in use:
+- Verified SHA-256 full-card copy from BitMatch.
+- Camera detection seed list from BitMatch.
+- Keep original names + sidecars.
+
+## Open points
+
+- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29–D32 list their own.
+- Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
+- Card-layout detection completeness and fallback.
+- Telemetry JSON schema.
+- Failure and retry semantics for every copy path.
+- Details of the later split UI.
+- Offline logging conflict rule (needed when client logging ships).
+
+### Prepare
+
+Prepare formats the selected USB drive.
+
+- Filesystem: ext4 (default).
+- Clear warning that all data on the drive will be destroyed.
+- Sudo password required.
+- After format, Magvault writes its manifest and the drive is ready for ingest staging.
+- Mac compatibility is not a goal for field USBs. A Mac that needs the data uses a network pull or a separate export.
+
+
+## Decisions 2026-12-12: projects, names, Library, Logging, ZFS, clients (locked)
+
+**Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
+
+- Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
+- D29–D33 were added on 13 December 2026. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- Terms as in `docs/glossary.md`.
+
+### D1. Names on screen
+
+- The operator should never have to read a UUID. A UUID shows only in the **details line of the selected item** and in logs. Never in a list, a popup, a project name, a mag name or a clip name.
+- Every screen that lists mags (Library, Logging, Project manager, Zmag manager, Encoder, Export bins) shows the mag's **display name** (D2), as it reads in the project that is in context (the project being viewed, filtered on, or the export's project). With no project in context: its first project (the one it joined earliest).
+- Clips show their readable name (D9); the camera file name moves to the details line.
+- Folders on disk, `magcard.txt`, `exportcard.txt` and logs keep UUIDs and original names. **Display only.** Camera files are never renamed (`docs/design-philosophy.md` §1).
+- Names contain no spaces: words are joined with `_`. Anything other than letters, digits, `_` and `-` becomes `_`; runs of `_` collapse.
+- `(T)` marks a temp **project** name only. It is not part of a mag's display name.
+
+### D2. Mag display names
+
+`YYYY_MM_DD_Project_Camera_MagNN`, e.g. `2025_05_20_Lions_At_Home_FX6_Mag03`.
+
+| Part | Rule |
+|---|---|
+| `YYYY_MM_DD` | The confirmed shoot day (the date in the folder name). |
+| `Project` | The project label, spaces as `_`. `Unassigned` for the Unassigned project (D4). |
+| `Camera` | The camera profile's `short_name:` (D3). `Mixed` for a mixed-camera mag (`mixed_cameras`). `Unknown` for an old mag with no profile. |
+| `MagNN` | The mag's number in that project (D3): at least two digits, wider past 99 (`Mag100`). `New` until serve has committed the mag (an offline client). |
+
+- **Worked out, not stored.** Only the number is stored (D3). The name is built from its parts each time it is shown, so renaming a project or changing a profile's `short_name:` never leaves a stale name.
+- **The mag card holds a snapshot** of each project's name as it was when the card was written (D3), so a folder still explains itself. The database is the truth.
+- The mag folder stays `<YYYYMMDD>_<mag-uuid>` and is never renamed.
+
+### D3. Projects are folders of mags (many-to-many)
+
+A project is a database grouping, shown as a folder of mags. A mag may be in **several** projects; its data exists once. Line 93 ("No project folders on disk") stays true.
+
+- **Shared by the mag, not the project:** logging, proxies, the 320p encode, zmag placements, the mag card.
+- **A mag always has at least one project.** Removing its last one puts it in Unassigned (D4).
+- **Closed projects never take mags.** A mag already in a closed project stays there. (A hard rule on purpose: `docs/design-philosophy.md` §6.)
+- **Removing a mag from a real project asks first.** The prompt says how many of its clips are on that project's export lists.
+- **Numbers.** Each project counts its mags: the next mag to join gets the next number (`projects.next_mag_number`, never lowered). A mag that leaves and later rejoins the same project **gets its old number back**: link rows are never deleted, only marked removed. A mag in two projects has a number in each.
+- **Merge** of a temp project into a real one links each of the temp's mags to the real project (next numbers, in shoot-day order, then ingest order), unlinks them from the temp and closes the temp. A temp project left with no mags closes on its own.
+- **Soft lock** records the project the mag was used from, beside the production name.
+- **Exports** name one project: the one being browsed when the export was made (from the By mag tab: the mag's first project).
+- **Zmags:** one placement per mag per zmag, whatever the number of projects. The project filter shows a mag under each of its projects.
+- **Search** matches a mag by any of its names.
+- **Log lines** name a mag by UUID and by its name in the project in context.
+
+**Schema** (version bump and migration, coding rulebook §15):
+- `mags.project_id` is removed.
+- New `mag_projects`: `mag_id`, `project_id` (key together), `mag_number` (unique per project), `added_at`, `added_by`, `removed_at` (null while linked), `removed_by`.
+- `projects.next_mag_number` (starts at 1).
+- `projects.kind` gains `unassigned` (D4).
+- Migration: one link row per mag, numbered per project in `ingested_at` order. It is run on a copy of elever's database first, twice, and the numbers must come out the same both times.
+
+**Mag card** `magvault-magcard/2`: the single `project_uuid:` / `project_name:` lines become a `# projects` section, one line per linked project: `project_uuid | project_name | mag_number | display_name`. Readers accept `/1` (one project, no number). Reconcile compares the list; the database wins, the old card is backed up first.
+
+**Version guard (before any `/2` card exists):** every program that rewrites a card (mag card, export card, `logging.conf`) refuses one whose format version is newer than it knows, and says so. Today the mag card reader skips sections it does not know, so an older client doing assignment pull-back would drop `# projects` and write the card back as `/1`. The guard ships to the server and every client first (D26, Phase 7).
+
+**Assignment pull-back** sends mag UUID → list of (project, number). The client rewrites only cards whose list differs (old card backed up first, project lines only), as today.
+
+**Camera profiles:** `.cam` gains an optional `short_name:` (letters, digits, `-`; e.g. `FX6`, `A7SIII`). Without it the profile's `id:` is used. Every shipped profile gets one. Generic profiles are shipped for cameras without their own (`generic-avchd`, `generic-handycam`, …). There is still no free-text camera (line 311 and "Schema notes" stay as they are).
+
+### D4. Unassigned and temp projects
+
+- A fixed project **Unassigned** always exists. It cannot be renamed, closed or deleted. It has a fixed id, the same on every machine, so an offline client can use it.
+- It is listed **first** at ingest, above the open real projects. Camera, format, gamma, gamut, shoot day and FPS stay required.
+- It has no requirements, so it never shows a requirements warning.
+- Mags are sorted out of it in the Library (D7).
+- **Temp projects stay** (ingest `n`, `(T)`, approve or merge in the Project manager). Temp means "named, not approved yet"; Unassigned means "not sorted yet". Both are kept.
+
+### D5. 320p for every committed mag
+
+- Every mag gets its 320p proxy job when serve commits it: real, temp or Unassigned. A proxy belongs to the mag, so it is made once, whatever project the mag ends up in.
+- Joining or leaving a project queues nothing.
+- This replaces "a 320p job is created only when a mag is assigned to a real project; temp mags are not encoded" (edited below in "Ingest flow", "Proxies", "Phase 2 decisions" and the shipped encoder profile note).
+
+### D6. Project manager (server)
+
+- Sets projects up: create, edit, close and reopen real projects; approve or merge temps; requirements. Unchanged.
+- The right pane lists the selected project's mags, read only: display name, camera, FPS, shoot day, logged count (`4/11`). No assigning here; that is the Library.
+- `z` sends the project to a zmag: a popup of **mounted** zmags only, each with free space and how many of the project's mags are already there (`zmag-03  1.8 TB free  3 of 12 here`). Free space is checked for the whole set first. Enter queues the missing mags; cold mags are skipped and counted. With no zmag mounted, it says so and points to the Zmag manager.
+- `z` is **admin only** (the `magvault` login). The producer's login does not show it.
+
+### D7. Library: sorting and finding
+
+The Library is where footage is sorted and found, on the server and (browse, search, export lists) on the client. Editors use it (D12).
+
+**Two tabs**, switched with `[` and `]`:
+- **By project:** projects as folders, Unassigned first, then open, then closed. Open one to see its mags, then clips, player and export list as today.
+- **By mag:** every mag once, newest shoot day first: shoot day, camera, FPS, project(s) (`Lions_At_Home +1`), logged count, status (warm / cold / hot & cold).
+
+**Selection:** `Space` marks one mag, `Shift+↑` / `Shift+↓` extend a range. The footer says `4 mags selected`.
+
+**Keys** (with the shared set, D8):
+
+| Key | Action |
+|---|---|
+| `a` | Add the clip to the export list (unchanged). |
+| `m` | **Move** the marked mags to a project: out of Unassigned, or out of the project being viewed (By mag: asks which project to move out of when there are several). |
+| `c` | **Copy to** a project: the mags stay where they are and also join the chosen project. |
+| `u` | **Remove** from this project (asks first). A mag whose last project goes returns to Unassigned. |
+| `z` | **Push to zmag:** the marked mags, or the whole project if none are marked, through the D6 popup. |
+| `/` | Quick search: filters the list as you type (display name, project, camera, shoot day, notes; words ANDed). `Esc` clears. |
+| `f` | Advanced search (find): a form over logged data (D9 fields, description words, tags, camera, project, date range, minimum stars, slow motion; `OR` / `AND`). Results are per clip; `Enter` plays the 320p, `a` adds to the export list, `g` goes to the clip's mag. |
+
+- The project popup (`m`, `c`) lists open real projects and Unassigned, with a filter box. Temp projects are not targets (they are approved or merged in the Project manager). Enter confirms with one line: `Move 4 mags from Unassigned to Lions_At_Home?`
+- `m`, `c`, `u` and `z` are **server, admin only**. Clients browse, search and build export lists. From Phase 10 (D32): `m`, `c`, `u` need the producer flag, `z` the administrator flag.
+- Several mags in one action are **one request**, applied all or nothing.
+- **Push to zmag** copies each missing mag once per zmag. Mags added to the project later are not pushed on their own; the project shows `2 mags not on zmag-03`.
+- **Clients search on the server:** the client sends the search through the gate and shows the answer. It never holds a copy of the logging data.
+- Advanced search only finds what was logged.
+
+### D8. Shared keys
+
+The same keys mean the same thing on every screen. These are the conventions most terminal tools use (file managers, htop, lazygit, k9s, less):
+
+| Key | Meaning |
+|---|---|
+| `Tab` / `Shift+Tab` | Next / previous pane. |
+| `↑↓`, `PgUp` / `PgDn`, `Home` / `End` | Move in a list or menu (the Dashboard menu too). |
+| `Enter` | Open / confirm. |
+| `Esc` | Back / cancel; clears a search first. |
+| `Space` | Mark. |
+| `Shift+↑↓` | Extend a marked range. |
+| `/` | Filter or search as you type. |
+| `F1`, `?` | Help. |
+| `1`–`9` | Jump to that numbered pane. |
+| `[` `]` | Previous / next tab. |
+| `q` | Quit (Dashboard only). |
+
+- A screen's own actions are letters that are easy to remember and always shown on its key line.
+- A test fails when a screen gives one of the shared keys another meaning.
+- In "Shared key convention", "Module-specific actions use single letters" stays; the shared set above is added to it.
+
+### D9. Logging
+
+**Clip numbers and names**
+- Each clip gets a fixed number in its mag at ingest, in manifest order (`clips.clip_number`, never changed or reused). Existing mags get numbers at migration.
+- A clip that is not logged shows `Clip_014`. The camera file name is in the details line.
+- A **logged** clip shows `<Content>_<Subject>_<ShotType>_<NNN>`: `Animal_Lion_Wide_014`, `Interview_John_Smith_Medium_003`, `Landscape_Mana_Pools_Drone_021`.
+  - Content: the first content picked.
+  - Subject: the first animal (Animal); the first person (Presenter, Interview, Voice_over); the location (Landscape, optional); none (BTS).
+  - ShotType if set. Missing optional parts are dropped.
+- The name is **worked out** from the fields and the number, and written into the mag card's `# logging` line as a snapshot.
+- Search results and export lists put the mag display name in front: `2025_05_20_Lions_At_Home_FX6_Mag03_Animal_Lion_Wide_014`.
+
+**What "logged" means**
+- **A clip is logged** when it has a readable name: Content set, plus the subject that content needs (an Animal for Animal; a Person for Presenter, Interview or Voice_over). BTS and Landscape need no subject.
+- The **logged count** (`4/11`) is logged clips over all clips.
+- **Complete** (`c`, undo `v`) stays a manual sign-off on the mag, and is allowed only when every clip is logged.
+- The markers, the counts, search filters and the CLI all use this one rule.
+
+**Fields** (beside the locked ones: description, tags, rating, slow motion, technical note, shot type, camera operator, director / producer):
+
+| Field | Kind |
+|---|---|
+| Content | Several allowed, order kept: Animal, Landscape, Presenter, Interview, Voice_over, BTS. |
+| Animals | From the fixed species list only (`species.txt`). Several, order kept. A name not on the list is refused. |
+| People | Typed; new names allowed; earlier names are offered (case-insensitive). Several, order kept. |
+| Behaviour (optional) | Hunting, Feeding, Resting, Playing, Mating, Moving. |
+| Location (optional) | Typed; new names allowed; earlier ones offered. |
+| Shot type | Gains Extreme_close, Drone, Timelapse, Macro, Tracking, POV beside Wide, Medium, Close, Aerial. |
+
+**Pickers:** every picker field works the same way. When it gets focus a short list opens with the quick picks first; typing filters it, `↑↓` chooses, `Enter` picks. No digit keys (they stay the rating keys).
+
+**`config/logging.conf`** (`format: magvault-logging/1`) holds the quick picks for content, animals, behaviour and shot type, in order. **`config/species.txt`** (`format: magvault-species/1`) is the fixed species list: shipped, spelled as in the SpeciesNet list, stored with `_` for spaces (`African_Wild_Dog`). Both are owned by the server, synced to clients, and reloaded by serve when they change. Removing a value never touches clips that use it.
+
+**Schema** (same migration as D3): `clips.clip_number`, `clips.location`; `clip_content`, `clip_animals`, `clip_people` (with `position`), `clip_behaviour`; `logging_values` (learned People and Location values with use counts). The mag card's `# logging` section gains the new columns (`magvault-magcard/2`).
+
+### D10. Logging setup (admin)
+
+A panel in Settings, admin only:
+- edit the quick-pick lists (content, animal quick picks, behaviour, shot type);
+- search, add and remove species;
+- learned People and Location values: rename or merge one on every clip (`Jon` → `John`), or promote one to a quick pick;
+- "most used values not in the quick picks".
+
+Every change is a request to serve, which rewrites `logging.conf` or `species.txt`. Nobody has to edit them by hand (but they stay plain files).
+
+### D10a. Command line names
+
+The CLI keeps the convention it already has, which is the one `git`, `docker` and `apt` use: a plural noun, then a verb (`magvault encoder pause`, `magvault usb prepare`, `magvault projects …`), long options with `--`, `--yes` for no questions, `--help` on every command. A mag is named by its display name or its UUID.
+
+| TUI action | Command |
+|---|---|
+| Move (`m`) | `magvault mags move <mag>… --to <project> [--from <project>]` |
+| Copy to (`c`) | `magvault mags copy <mag>… --to <project>` |
+| Remove (`u`) | `magvault mags remove <mag>… --from <project>` |
+| Push to zmag (`z`) | `magvault mags push <mag>… --zmag <zmag>`, or `magvault projects push <project> --zmag <zmag>` |
+| Quick and advanced search | `magvault search <words> [--camera <c>] [--project <p>] [--since <date>] [--until <date>] [--min-stars <n>] [--slow-motion] [--mags]` (`OR` / `AND` in the words; like `apt search`) |
+| Logging setup | `magvault logging picks list\|add\|remove <kind> <value>`, `magvault logging species list\|add\|remove <name>`, `magvault logging values list\|rename <kind> <old> <new>` |
+| Install | `magvault install [--adopt]` |
+| Clients and Connections | `magvault clients list\|add\|revoke\|deploy <label>`, `magvault gateway deploy\|rotate\|status` |
+
+Every command sends the same request the TUI sends, and prints the same answer.
+
+### D11. Export bins: folder names
+
+```text
+bins/
+  <export name>/                       # typed by the operator, as today
+    exportcard.txt                     # magvault-exportcard/2
+    exportcard.txt.backup
+    <mag display name in the export's project>/
+      magcard.txt                      # copied unchanged, a snapshot
+      <original clip names + sidecars>
+```
+
+- Each mag folder in a bin is named with the mag's display name **in the export's project**, as it reads when the folder is made. **It is never renamed** after that (NLE projects link to these paths), even if the project is renamed later.
+- The same mag exported under another project gets another folder, named in that project.
+- Clip files and sidecars keep their original names. They are never renamed.
+- The mag card is copied in unchanged, so the bin says where the footage came from.
+- `exportcard.txt` `/2` gains a `bin_folder` column on each clip line. Magvault reads the export card; it never works out a mag from a folder name.
+- If the folder name is already taken by another mag, the first six characters of its UUID are added. It never overwrites.
+
+### D12. Editors
+
+- An editor is **another client key**, using the client's Library and Export bins. No login and no role system. Admin screens are server only, as today.
+- On a client an editor browses, searches, plays 320p proxies, builds export lists, sees export status, and pulls finished bins (or requests a cold pull).
+
+### D13. Workbees
+
+A workbee is a machine (or the server itself) that runs jobs one at a time. It owns neither the database nor the mags.
+- The server keeps the queues (`encoder_jobs`, later others). A workbee claims the next job it may run, does it, returns the result and marks it done. Never more than one at a time.
+- A claimed job has a **lease**: the workbee reports every 30 s while it works. After **5 minutes** with no report the job is queued again (the lease does not limit how long a job may run). A job that fails or is lost **3 times** is marked failed and logged.
+- It connects over SSH with a restricted key. It fetches what it needs and returns the result through the gate / spool, never straight into the database.
+- Fetched sources and returned results are **hash-checked**, as every copy is. serve checks a result (hash, expected format) before accepting it.
+- Encoder jobs first; transcripts and species tagging (SpeciesNet) use the same loop later.
+
+### D14. Transcripts
+
+- A transcript is a **plain-text file** on its own dataset: `transcripts/<mag folder>/<clip number>.txt` (a path root in `path.conf`). The database indexes it (clip, language, model, created). The mag folder is never touched.
+- If the database is lost, transcripts are rebuilt from the files.
+- A transcript job is queued from the Library and run by a workbee.
+
+### D15. The database dataset
+
+- `magvault.sqlite` lives alone on its own dataset (with its `-wal` and `-shm` files). `recordsize=16K`, `compression=lz4`.
+- Backups are ZFS snapshots, taken by ZFS (a timer), not by Magvault.
+- **Restore** is a rollback or clone of a snapshot, then `magvault reconcile --after-restore`. After a restore the database is older than the mag cards, so this mode lets a card that is newer than the database win (the normal rule is that the database wins). Without it, reconcile would overwrite newer logging with the older snapshot.
+
+### D16. Dashboard blocks (server)
+
+- **Database:** schema version, file size, newest snapshot of the database dataset and its age, health (ok / locked / missing). Magvault does not take snapshots, so "snapshot failure" means "too old": amber when the newest is older than **2 hours**, red when older than **25 hours**. The install sets up a ZFS timer for the database dataset: hourly snapshots, 48 hourly and 30 daily kept (the database is small).
+- **Mags:** total, online, cold, hot & cold.
+- **ZFS:** each Magvault dataset with used / available, and problems (degraded pool, faulted drive, scrub errors, a dataset not mounted).
+- All read only, from the database, `zfs list` and `zpool status`. Server only.
+
+### D17. ZFS on the server
+
+- All Magvault data on the server lives on ZFS datasets. Clients do not need ZFS.
+- Roots may be on different pools. There is **no spill-over** in the program: growing a pool is ZFS's job (add drives), and zmags take the cold overflow.
+- **Install** is a TUI screen, like the rest of Magvault: `magvault` on a server with no config opens it, and Settings (admin) reaches it later. `magvault install` does the same from the command line (coding rulebook §20). It:
+  - creates a pool from raw drives with the zmag safeguards (drives chosen by serial, `/dev/disk/by-id` paths, drives SMART calls failing refused, the drive list typed back to confirm, sudo through the helper), or adopts an existing pool;
+  - creates the datasets Magvault needs, or adopts existing ones (others on the pool are left alone);
+  - writes `path.conf` and the pointer file;
+  - adopts a moved pool (D19).
+- serve refuses to start if a configured root is not a ZFS dataset, except with a test switch (`/etc/magvault/allow-non-zfs`, root owned, for the test suite).
+
+### D18. Config and system files
+
+- **On the system, as the OS expects** (D21): binaries, the helper, systemd units, the sudoers rule, `/etc/magvault` (the pointer file and the helper's own settings, root owned). The root helper only ever reads its settings from `/etc/magvault`.
+- **On the config dataset:** everything else (`path.conf`, `magvault.conf`, profiles, `logging.conf`, `species.txt`, client files (D22), gateway config).
+- **A copy of the system files** is kept in the pool (`system-backup/` on the config dataset) with a sha256 manifest and the numeric user and group IDs. It is refreshed whenever one of them changes. It is only read by `magvault install` when restoring.
+
+### D19. Moving the pool to a new server
+
+1. Install Ubuntu, add the PPA, install Magvault.
+2. Import the pool, then `magvault install --adopt`: checks the system-file copy against its manifest, puts back what the package does not make, and **resets ownership** on the datasets where the new machine's IDs for `magvault`, `magvaultclient` and `magvault-spool` differ from the recorded ones.
+3. Start serve.
+
+No Magvault export or import step. ZFS checksums and snapshots carry the integrity.
+
+### D20. Encryption
+
+- ZFS native encryption is allowed on any dataset; Magvault does not manage its keys. An encrypted dataset must be unlocked before serve starts.
+- Whole-disk encryption (LUKS) is the operator's choice when installing Ubuntu.
+- Passwords belong to the OS. Magvault has no passwords of its own.
+
+### D21. Packaging
+
+- Magvault is installed from a **PPA** and follows the Debian / Ubuntu packaging rules:
+  - binaries in `/usr/bin`, the helper in `/usr/lib/magvault/`, systemd units in the package, `/etc/magvault` for system settings;
+  - users and groups made by the package's install script;
+  - dependencies (rsync, ffmpeg, zfsutils-linux, smartmontools, wireguard-tools, …) from the OS package manager.
+- Launchpad builds from source with no network, so the source package carries every Rust dependency (`cargo vendor`).
+- Supported: Ubuntu LTS (server or desktop).
+
+### D22. Clients and Connections (optional module, outside the core)
+
+Magvault keeps footage moving between machines, so it ships this module, but **the core never depends on it**: ingest, logging, Library, exports and zmags work without it, and a client can still be set up by hand.
+
+**Client terminal** (server only; on the Dashboard as "Clients and Connections", with two parts: Clients and Gateway)
+- A client is a **key pair plus a WireGuard slot**, not a machine. Each shows its label, connected or not, and its ping, checked slowly. Details: last handshake, allowed IP, key fingerprint.
+- Each client is a plain-text file on the config dataset (`clients/<label>.client`: label, key fingerprint, WireGuard slot, role note).
+- Add, revoke, re-pair and deploy are logged.
+
+**Deploy client** (an action next to each client)
+- The operator gives the IP, a username and its password. The password is used for this deploy only: never stored or logged.
+- On first connect the client's SSH host key fingerprint is shown and the operator confirms it.
+- The server runs its deploy script over SSH. The script adds the PPA and installs Magvault with `apt` (the client needs internet for this), creates `magvaultclient`, installs the key and the config, and sets up WireGuard.
+- **Keys:** the server makes the client's key pair and its WireGuard key, pushes them in the deploy, and does not keep the private keys. It keeps the public keys.
+- **Hardening is automatic.** The operator is told before the deploy starts what will happen; nothing is asked:
+  - password SSH login is turned off, **after** key login has been tested and works;
+  - the firewall allows only SSH and WireGuard;
+  - security updates stay on;
+  - no root login;
+  - the console logs in, and the Magvault UI opens straight after the login (the OS login is the lock).
+- A desktop gets a terminal that opens Magvault after login. No desktop is installed on a server.
+- Every file the deploy pushes is hash-checked on the client.
+
+**Gateway (WireGuard)**
+- Deploy gateway: the operator gives a VPS's IP, username and password (used once). The tool installs WireGuard, makes the gateway keys, writes a hardened config (key only, firewall for SSH and the WireGuard port), starts it and backs the config up to the config dataset (its private key at mode 600).
+- If a gateway is already active (talking and pinging), it asks the operator to change the DNS address first. Clients reach the gateway by domain name by default; without WireGuard, a client can be given an IP and port.
+- **Alive check:** after a new config, the server's peer must complete a handshake within 60 s, or the gateway goes back to its last-known-good config.
+- **Key rotation** (for a leak) makes new gateway keys and pushes the new public key to every client as part of the rotation.
+- Moving the VPS: change the address on the domain, deploy the gateway on the new machine; the config comes back from the dataset.
+- SSH stays the trust layer inside the tunnel; the gateway cannot read Magvault traffic.
+
+**Client backup:** a client keeps its config locally (no ZFS). It is restored by deploying it again. There is no USB key export any more (D27: the Key module's USB export goes when this module ships).
+
+### D23. Everything is a file
+
+If the database were lost tomorrow, nothing that cannot be worked out again may be lost with it. Every new feature says which row it is in.
+
+| Data | Where | If the database is lost |
+|---|---|---|
+| Mags, manifests, logging, projects and numbers | mag folder (`magcard.txt` `/2`, ASC MHL) | rebuilt from the cards |
+| Exports | `exportcard.txt` in each bin | rebuilt from the cards |
+| Transcripts | `transcripts/<mag folder>/<clip>.txt` | rebuilt from the files |
+| Zmag copies | the manifest on each zmag | rebuilt when each zmag is seen again |
+| Config, profiles, `logging.conf`, `species.txt` | config dataset | not affected |
+| Clients, gateway config, system-file copy | config dataset | not affected |
+| System users of Magvault's keys (D32, from Phase 10) | `users.txt` on the config dataset, and the system-file copy (D18) | not affected; adopt recreates the accounts with the same user IDs |
+| Drives SMART calls failing | `failing-drives.txt` on the config dataset, and the database | not affected |
+| Learned People and Location values, use counts | database | counted again from the clips |
+| Job queues (encoder, copies, workbees) | database | queued again from what is missing |
+| Who did what | daily log files | the logs are the record |
+| Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
+| Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
+
+### D24. Hard rules, on purpose
+
+The fixed species list and "closed projects take no mags" are hard rules, not warnings. They keep the data consistent, so they come under "opinionated where it matters" (`docs/design-philosophy.md` §6), not "safety through process" (§9).
+
+### D25. Fixed with this work (seen at `6562fcb`)
+
+- The Dashboard menu moves with `↑↓` and opens with `Enter` (D8); today only the letter keys work.
+- The Logging clip pane shows `clip <uuid>`; it shows the clip's readable name (D9).
+
+### D26. Phases
+
+Phase 4 closed on 16 December 2026 (its display fixes, its security review and the serval close-out). Then, each a working system with its own hardware test (`docs/design-philosophy.md` §10):
+
+| Phase | Content |
+|---|---|
+| 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
+| 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. The export media copy into bins, playback and soft lock (placed 16 December 2026). |
+| 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
+| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). The telemetry file and profile updates (placed 16 December 2026). |
+| 10 | Clients and Connections (D22) and one system user per key (D32), after a security review of their design. The Key module's USB export is removed. |
+| 11 | Workbees and transcripts (D13, D14). |
+| 12 | Remote zmag stations and the separate mouse-first desktop client (moved from Phase 6 on 16 December 2026). |
+
+Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) are Phase 8b, their own phase after Phase 8 (decided 16 December 2026).
+
+Phase 5 (remaining modules) carries on alongside. Phase 6 (polish) comes last.
+
+### D27. Locked text to edit when the phase is built
+
+Edited in this commit (each marked "from Phase N" where the code does not do it yet): "Ingest flow" steps 4 and 8, "Proxies", "Phase 2 decisions", "Export bins (locked)", "Dashboard", the Roadmap, "Open points", `docs/design-philosophy.md` (§6, §9, new §11).
+
+Edited when the phase is built:
+- Phase 7: the encoder profile note (the CPU example's `notes:` line under "Encoder profiles" and `share/encoders/default-320p.enc`: "Queued only after assignment to a real project"), "SQLite schema" (`projects`, `mags`), "Mag rules" (project link), "Mag card format", "Conflict handling", "Soft lock", "Assignment pull-back", "Temp project names", "Offline temp project", "Project manager — Phase 2", `.cam` schema (`short_name:`), `docs/formats.md`, `docs/glossary.md` (Project, Unassigned, display name), the mockups.
+- Phase 8: "Library module", "Logging module", "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
+- Phase 9: "Directory layout (locked)" (`transcripts` root, config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
+- Phase 10: "User model", "Key module" (no USB export), "Threat model" (deploy, gateway; S12 fixed by D32), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
+- With D31: "Logging module", "Logging screen behaviour", `docs/formats.md` (`magvault-import/1`), Settings (the `imports:` root).
+- With D30: "Directory layout (locked)" (photo previews), "SQLite schema" (`clips.kind`), "Mag rules" (photos are media), "Proxies", "Library module", "Logging fields (locked)", "Media playback" (showing a picture), the `.cam` files (photo layouts), `docs/formats.md`.
+
+### D28. Still open
+
+- **The species list:** Courage, who worked on the SpeciesNet setup on eagle, confirms which SpeciesNet release and list file `species.txt` is made from, and how its names map to the stored `_` spelling.
+
+Settled on 12 December after the first lock: Install is a TUI screen with a CLI command (D17); the snapshot ages and the hourly timer (D16); the workbee lease (D13); the command names (D10a).
+
+### D29. Event files: connectors for outside scripts (decided 2026-12-13)
+
+At key points in its pipelines Magvault writes a small **event file**. Scripts of other parties (SpeciesNet on the CUDA machine, a message when a drive fails) watch the folder and run on their own. Magvault never runs a script, never waits for one, and never reads anything back from the events folder: the core stays within its own job (`docs/design-philosophy.md` §6), and a powerful outside script never touches Magvault.
+
+- **Where:** the `events:` root in `path.conf` (optional; `magvault init` writes `<root>/events`). No `events:` key: no events. serve creates it 2750; the admin gives it the group `magvault-scripts` and puts a script's account in that group (the same group writes the imports folder, D31).
+- **How:** the step records its event in the database **in the same transaction** where it can (table `event_outbox`, schema 5), so an event exists only for a step that is fully done. serve writes the pending events as files every 2 s and removes the rows. Recorded in the step's transaction, an event commits or fails with its step; recorded after a step (an encode or copy that has ended), a failure to record is a WARN and the step stands.
+- **File:** `<UTC time>-<seq>-<event>.txt`, one per event, written atomically, mode 0640, format `magvault-event/1` (`docs/formats.md`). `seq` only grows. Files older than 30 days are deleted by serve.
+- **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
+- **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). Phase 11's workbees may turn events into jobs (lease, sandbox, results returned through the gate, D13).
+- **What comes back** comes only through the imports folder (D31), applied by a person in Logging, or Phase 11's workbee results.
+- **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-scripts`.
+- D23 gains the row "Events".
+
+### D30. Pictures (owner's plan 2026-12-13, fitted to D5, D9, D24 and D29)
+
+**Photos are mags.**
+- A photo card is ingested like a video card: one card is one mag folder (`YYYYMMDD_<uuid>`), the originals stay exactly as they were on the card, and the card is copied, hashed and written to ASC MHL as today.
+- Photos and video from the same card live in the same mag. There is no separate photo store; the mag is the unit.
+- Ingest counts photo files (JPEG, HEIF; RAW such as `.ARW`, `.CR3`, `.NEF`, `.DNG`) as **media**, read with exiftool (OS package) where video is read with ffprobe. Today they are kept and verified as "other" files, with no number, preview or logging.
+- Every item, video clip or photo, gets its fixed number in the mag (D9), in manifest order, in one sequence. `clips` gains `kind` (`video` / `photo`); the magcard records it (`magvault-magcard/2`, D3).
+
+**Previews.**
+- A small JPEG preview for every photo, made by the same encoder job as the mag's 320p video proxies. Like the 320p (D5), it is made for **every committed mag**, not only for mags in a real project.
+- From a RAW file, the preview the camera embedded is used where there is one (no decoding); a JPEG or HEIF is scaled down.
+- It lives under the proxies tree at the original's relative path (`<name>.jpg`, as video proxies are `<name>.mp4`). The original is never touched.
+
+**Logging.**
+- The same screen for photos and video; the fields shown depend on the item's kind. Photos take the same tags, rating, notes and D9 fields; the slow-motion tick is video-only.
+- Animals, from SpeciesNet or by hand, go in the **Animals field from the fixed species list** (D9, D24), not in free tags.
+
+**Library.**
+- One clips list per mag, with a filter on the clips pane: All / Video / Photos (default All). The filter is only a view.
+- Selecting a photo shows its preview; selecting a video plays its 320p. Export lists can mix photos and video.
+
+**Scripts (replaces the post-encode hook in the owner's draft).** D29 covers it: `proxies-done` comes after the mag's video proxies **and** photo previews are made, with the mag and proxies paths. A script outside Magvault (SpeciesNet on the CUDA machine) reacts to it; it decides from the event's `project_kind` / project whether it wants the mag. Magvault runs no script and has no script path setting. Its answers come back only as an import file (D31), which a person applies in Logging, within the species list.
+
+**Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the workbee lease and gate rules (D13), the database as the index with the files the source of truth.
+
+**Open:**
+- The preview's size (proposed: 1024 px on the long side).
+- Whether the Library filter remembers its last choice per project, and its key.
+- A RAW and JPEG pair of the same shot: one photo or two.
+- A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
+- Phase: decided 16 December 2026, Phase 8b, its own phase after Phase 8 (it needs D3's card version, D9's numbers and fields).
+
+### D31. Imports: outside data into Logging (decided 2026-12-13)
+
+The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror of D29's events. An outside tool keeps its own database; Magvault never opens it. To offer its results, the tool writes an **import file** in a strict format. A person applies it in Logging, into the fields Magvault already has, and the file is then deleted. Magvault keeps no index of outside data, so searches never wade through machine tags.
+
+**The folder.** The `imports:` root in `path.conf` (optional; no key, no imports). serve creates it 3770 (sticky, group `magvault-scripts`): a script writes its own files and cannot touch another's. Writers write a dot-named temp file and rename it; dot files are ignored.
+
+**The file** (`magvault-import/1`). Name `<source>--<mag folder>.txt`; a newer file of the same source and mag replaces the older. Anything that breaks the syntax refuses the **whole file**: nothing of it is applied.
+- Header, in this order, each once: `format: magvault-import/1`, `source: <name>` (`[a-z0-9-]`, 1–32, and the same as in the file name), `mag: <mag folder>` (the same as in the file name; the mag must exist), `created: <UTC ISO time>`.
+- Then one item per line, exactly four tab-separated columns: `<path in the mag>` `<field>` `<value>` `<confidence>`.
+  - Path: a media file in that mag's manifest, as written there.
+  - Field, only what the database holds: `animal` (a name from `species.txt`, D24), `behaviour` (D9's fixed list), `tag` (the tag rules).
+  - Value: one value, no control characters, within the field's length limit.
+  - Confidence: `0.00`–`1.00`, or `-`.
+- Limits: 1 MiB per file; no line over 1 KiB; at most 20 values per item. Only plain files (no links, one hard link), read the way serve reads requests.
+- serve checks each new file once. A refused file is renamed `.refused` with the first reason in the daily log (WARN); a good one is listed, with its counts, where the Logging screen can read it (the screen never reads the imports folder itself).
+
+**Applying it** (Logging, server).
+- A mag with an import says so: `Import: speciesnet · 143 values for 37 items`. A key (to be chosen with D8) opens a preview: per item, what would be **added**, a minimum confidence (default 0.80), and items to leave out.
+- Apply is one Logging request, all or nothing. It carries the file's SHA-256: if the file changed after the preview, serve refuses and the preview is shown again. serve checks every value again.
+- Values are only **added**, never replacing or removing what a person logged; a value already there is skipped. Animals keep the species-list rule. The log and the clip's history say `by <operator> (import speciesnet)`. What is applied is ordinary logging: it counts towards "logged" (D9) and goes on the mag card.
+- Then the file is deleted. Files not applied are deleted after 30 days, refused ones too.
+
+**When:** with or after Phase 8, which brings the Animals and Behaviour fields (D9). Client Logging does not apply imports (server only).
+
+### D32. One system user per key (decided 2026-12-13; built in Phase 10)
+
+Replaces the shared `magvaultclient` account on the server and the separate `magvault-producer` account. Every person who connects is an ordinary system user that Magvault creates, so each has their own home, their own exports and remembered preferences, and a compromised session reaches one account, not every client's. Magvault still has no user database: the system user is the account (`docs/design-philosophy.md` §5).
+
+**Accounts**
+- Adding a key (Key module, or Clients and Connections, D22) creates the user `mg_<label>`: `mg_john`, `mg_rafiki`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
+- The name is fixed when the account is made and **never used for another person**: a revoked user's home, files and exports stay theirs, so a second John is `mg_john2`. The label is the person's name in Magvault: in the account's description, the client file and every log line.
+- The user ID comes from a fixed range kept for Magvault. Every account is listed in `<config>/users.txt` (`magvault-users/1`: name, user ID, label, groups, active or locked, key fingerprint), which is part of the system-file copy (D18). Moving the pool (D19): adopt recreates each account with the **same user ID** before the pool is used, so file ownership in mags, homes and bins stays right.
+- Accounts are created, locked and given their groups only through the root helper (new verbs, sudo password, every argument checked by the helper: the name pattern, the ID range, a fixed shell and home).
+- **Homes:** a `homes` dataset with one child dataset per person (`homes/mg_john`), mode 2750: the person writes, serve (group `magvault`) reads. Preferences and draft export lists live there.
+- **Revoke:** the account is locked, its key removed and its sessions ended; the home is kept.
+
+**Flags are Unix groups** (set in the Key module), **independent**: a person has neither, one or both.
+- **Producer:** group `magvault-producers`. Projects: the Project manager, creating real projects, requirements, approving and merging temps, closing and reopening; in the Library, moving, copying and removing mags between projects (`m`, `c`, `u`, D7). The database is readable by this group.
+- **Administrator:** group `magvault-admins`. The system and everything destructive: the Zmag manager (create, import, eject, forget, evict to cold, clearing the recycle bin, drive replace, destroying snapshots), purging a mag, pushing to a zmag (`z`, D7), Settings, the Key module, the Profile Editor and clearing a soft lock. An administrator is **not** a producer unless given both flags.
+- Neither flag: a client key (ingest, sync, Library, Logging through the gate).
+- The admin-only request spool (S2) becomes `.admin/`, writable by `magvault-admins` and sticky (so no admin moves another's request); admin-only actions are still taken only from there. serve keeps running as `magvault`, the first administrator.
+
+**Logging in**
+- sshd maps the key to the user: the key is served only for that user. SSH login is **key only** (no password login).
+- The forced command follows the groups: a client key runs `magvault gate`. A producer or administrator key runs `magvault` and nothing else: with no command the TUI opens (`ssh -t`), with one it runs that Magvault CLI command (`ssh server magvault encoder status`). Magvault parses the command itself; no shell is started. Each screen and command checks the person's groups; one they lack is not shown, and serve refuses its request.
+- **sudo:** an administrator account also has a password, used **only** by sudo for the root helper (`%magvault-admins ALL=(root) /usr/lib/magvault/magvault-helper`, password every time). It never logs in over SSH.
+
+**Exports**
+- Exports stay in `bins/`, in the owner's folder: `bins/<owner label>/<export>/`. Others see an export read-only (they browse it and pull it; they do not add to it or start it). This fixes S12.
+- Exports made before Phase 10 move to the folder of the label that made them (`created_by`), or the admin's when that is not a key.
+
+**Not changing:** the gate still limits a client key to its verbs; clients never write directly into `mags/`; keys are still served by `AuthorizedKeysCommand` from the Magvault-managed file; field sets, hashing and the request model.
+
+**Before building:** a security review of this design (D26). The sshd changes are made only on the owner's go. On a client machine, D22's deploy still creates a local account for Magvault; it gets its own name so the two are never confused.
+
+**Open:** the user ID range; how a person's preferences are chosen and shown (which settings follow the person).
+
+Revised the same day (owner): names `mg_<label>` instead of `maguser_NN`; producer and administrator independent, the administrator holding the zmags and the destructive work.
+
+### D33. Zmags: any drive count with true parity (decided 2026-12-13)
+
+Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as long as it survives the loss of **any one** drive.
+
+- **One parity group (vdev) only.** No stripes, no single drive, no pool of several groups, no cache, log or special devices: a zmag travels as one set and is imported elsewhere, so it stays simple.
+- **Layouts by drive count:**
+
+| Drives | Layouts offered | Survives the loss of | Usable |
+|---|---|---|---|
+| 2 | mirror | 1 drive | 1 drive |
+| 3 | raidz1, 3-way mirror | 1 (mirror: 2) | 2 drives (mirror: 1) |
+| 4–6 | raidz1, raidz2 | 1 or 2 | N−1 or N−2 drives |
+| 7–12 | raidz2, raidz3 | 2 or 3 | N−2 or N−3 drives |
+
+- Above 6 drives raidz1 is not offered: rebuilding a wide raidz1 of large drives takes long enough for a second failure to be a real risk (`docs/design-philosophy.md` §6, opinionated on purpose).
+- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default: a mirror of 2, raidz1 of 3, raidz2 from 4 (`l` chooses another; marking a drive goes back to the default). Usable size is worked out from the smallest drive, as today.
+- **The helper** takes the layout and the drives and checks the count against this table itself (`src/shared/zmag_rules.rs`, compiled into both binaries), as it checks every other argument.
+- **Unchanged:** the fixed and safe properties, the safe import ("Local operation"), the multipath and SMART-failing checks, drive replace, and the evict rule: a mag goes cold only with complete copies on two different zmags. A zmag's own parity is against a dead drive; the two-zmag rule is against a lost zmag.
+- Existing 4-drive raidz1 zmags stay valid as they are.
+- **When:** built before Phase 4 closes, so its last hardware check covers it: serval's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
+- Built 13 December 2026: the shared rules (`ZLayout`, `layouts_for`), the helper's `zmag-create <name> <role> <layout> <disk>…`, the create screen, and the texts above, the glossary, the architecture, the README and the mockup.
