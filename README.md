@@ -61,8 +61,8 @@ Create (2–12 drives, D33), two-pane copy, auto-backup, eject, placements, loca
 **Phase 5 – Remaining modules** *(alongside)*  
 Export bins browser, Key module, Logs viewer, Settings, Sudo helper, Event files. Still to build: Profile Editor and CLI parity for screens since Phase 3.
 
-**Phase 6 – Polish & optional desktop**  
-Remote zmag stations, split, HQ toggle, separate mouse-first desktop client. Packaging moves to Phase 9.
+**Phase 6 – Polish**  
+Split function, HQ proxy toggle. Packaging moves to Phase 9.
 
 **Phase 7 – Projects, names, card version**  
 Card version guard, many-to-many projects, Unassigned, mag numbers and names, 320p for every mag, magvault-magcard/2, Project manager right pane and z.
@@ -81,6 +81,9 @@ One system user per key (D32). Key module USB export removed. After security rev
 
 **Phase 11 – Workbees and transcripts**
 
+**Phase 12 – Remote stations and desktop client**  
+Remote zmag stations and the separate mouse-first desktop client. (Moved from Phase 6 on 16 December 2026.)
+
 Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 ## Status
@@ -89,7 +92,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 5 alongside.** Export bins, Key module, Logs, Settings, Sudo helper and event files are built. Profile Editor and CLI parity for screens since Phase 3 are still open.
 
-**Phases 7–11 decided** (D26, locked 12 December). Phase 8b (pictures) split off 16 December. Phase 7 waits for the owner’s go.
+**Phases 7–12 decided.** Phase 8b (pictures) split off 16 December. Remote zmag stations and the desktop client moved to Phase 12. Phase 7 waits for the owner’s go.
 
 Full plan, decisions and current placement of remaining features: `PLAN.md`.
 
