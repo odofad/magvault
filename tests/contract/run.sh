@@ -105,6 +105,7 @@ server_transport: local
 local_spool: $SRV/mags/.incoming/.clients
 local_results: $SRV/mags/.incoming/.results
 local_label: dit-a
+local_config: $SCFG
 EOF
 run "server command in a client config" mc reconcile --all
 run "client command in a server config" ms sync
@@ -238,7 +239,6 @@ run "client logs: the encoder refusal" mc logs --level WARN --module encoder
 run "client bins refused" mc bins
 run "settings (server)" ms settings
 run "settings set: not a root" ms settings set events /tmp/x
-run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 run "settings (client)" mc settings
 run "client settings set: bad user" mc settings set server_user Bad
 run "zmags (list)" ms zmags
@@ -261,6 +261,29 @@ run "keys (one)" ms keys list
 run "keys revoke: unknown" ms keys revoke nope --yes
 run "keys revoke" ms keys revoke cart-a --yes
 run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
+LM=$(ms logging | awk 'NR==2 {print $1}')
+LC=$(ms logging show "$LM" | awk 'NR>4 && /^[^ ]/ && /  \(/ {print $1; exit}')
+[ -n "$LM" ] && [ -n "$LC" ] || die "no mag or clip to log"
+run "logging (list)" ms logging
+run "logging set" ms logging set "$LM" "$LC" rating=4 "tags=dusk; crowd" slow_motion=yes
+run "logging set: not a field" ms logging set "$LM" "$LC" mood=calm
+run "logging show" ms logging show "$LM"
+run "logging complete: unlogged clips, no --yes" ms logging complete "$LM"
+run "logging revert --yes" ms logging revert "$LM" --yes
+run "mags (one project)" ms mags --project Field
+run "mags show" ms mags show "$LM"
+run "mags pull: a server" ms mags pull "$LM"
+run "exports (none yet)" ms exports
+run "exports new" ms exports new Cuts --project Field
+run "exports new: the same name" ms exports new Cuts --project Field
+run "exports add" ms exports add Cuts "$LM" "$LC"
+run "exports show" ms exports show Cuts
+run "exports start" ms exports start Cuts
+run "client logging refused" mc logging
+run "client mags show (through the gate)" mc mags show "$LM"
+run "client exports show" mc exports show Cuts
+# Last: the bins root moves (no data is moved), so later reads would not find the cards.
+run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

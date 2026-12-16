@@ -38,6 +38,8 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
         "projects" => super::projects::server_projects(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
         "encoder" => super::encoder::server_encoder(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
         "bins" => super::bins::server_bins(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "logging" => super::logging::server_logging(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
+        "mags" | "exports" => super::library::server(cmd, &cfg, &mut cli).map(|()| ExitCode::SUCCESS),
         "keys" => super::keys::server_keys(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
         "zmags" => super::zmags::server_zmags(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
         "settings" => super::settings::server_settings(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),

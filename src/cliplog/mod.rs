@@ -118,6 +118,49 @@ impl ClipLog {
     }
 }
 
+/// The field names a command sets (`magvault logging set`): the mag card's `# logging`
+/// columns. Phase 8 (D9) changes the fields here, and the command follows.
+pub const FIELD_NAMES: [&str; 8] = [
+    "description",
+    "technical_note",
+    "rating",
+    "slow_motion",
+    "shot_type",
+    "tags",
+    "camera_operator",
+    "director_producer",
+];
+
+/// Set one field of a clip's card line by its name, as typed: a list field takes names
+/// separated by `;` (each cleaned as the screen cleans it), `slow_motion` takes yes / no,
+/// an empty value clears. The whole line is checked after by [`ClipLog::from_row`].
+pub fn set_field(row: &mut LoggingRow, name: &str, value: &str) -> Result<(), String> {
+    let list = |v: &str| -> Result<String, String> {
+        let names = v.split(';').filter(|n| !n.trim().is_empty()).map(clean_name).collect::<Result<Vec<_>, _>>()?;
+        Ok(names.join(LIST_SEP))
+    };
+    let v = value.trim();
+    match name {
+        "description" => row.description = v.into(),
+        "technical_note" => row.technical_note = v.into(),
+        "rating" => row.rating = v.into(),
+        "slow_motion" => {
+            row.slow_motion = match v {
+                "yes" | "1" => "1",
+                "no" | "0" | "" => "0",
+                other => return Err(format!("slow_motion {other:?}: yes or no")),
+            }
+            .into()
+        }
+        "shot_type" => row.shot_type = v.into(),
+        "tags" => row.tags = list(v)?,
+        "camera_operator" => row.camera_operator = list(v)?,
+        "director_producer" => row.director_producer = list(v)?,
+        other => return Err(format!("{other:?} is not a logging field ({})", FIELD_NAMES.join(", "))),
+    }
+    Ok(())
+}
+
 /// A tag or person name as typed: spaces trimmed and runs of them made one. Refused when
 /// empty, longer than [`NAME_MAX`], or holding `;` (the card's list separator), `|` or a
 /// control character.
@@ -149,6 +192,24 @@ fn check_text(what: &str, v: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_is_set_by_its_card_name_and_the_line_checked_after() {
+        let mut row = full().to_row("A/C1.MP4");
+        set_field(&mut row, "tags", " sunset ;  wide   shot; ").unwrap();
+        set_field(&mut row, "slow_motion", "no").unwrap();
+        set_field(&mut row, "rating", "").unwrap();
+        let log = ClipLog::from_row(&row).unwrap();
+        assert_eq!(
+            (log.tags, log.slow_motion, log.rating),
+            (vec!["sunset".to_string(), "wide shot".into()], false, None)
+        );
+        assert!(set_field(&mut row, "mood", "x").unwrap_err().contains("not a logging field"));
+        assert!(set_field(&mut row, "slow_motion", "maybe").is_err());
+        set_field(&mut row, "rating", "9").unwrap();
+        assert!(ClipLog::from_row(&row).is_err(), "checked as serve checks it");
+        assert_eq!(FIELD_NAMES.len(), 8);
+    }
 
     fn full() -> ClipLog {
         ClipLog {

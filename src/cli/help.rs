@@ -19,6 +19,7 @@ SERVER COMMANDS (config without `mode: client`)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
+  logging     log clips: a mag's clips and their fields, set, complete, revert
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
 
@@ -34,6 +35,8 @@ BOTH
   status      the dashboard as text (client: server, role, pending; server: serve, queue)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
+  mags        the Library's mags and clips (320p proxies; a client pulls them)
+  exports     export lists: new, add clips, start (cold mags are pulled back)
   logs        the daily log, newest first, by module and level; --follow
   settings    path.conf as the Settings screen edits it (server roots: admin)
 
@@ -522,6 +525,69 @@ EXAMPLE
   magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
 ";
 
+const LOGGING: &str = "\
+magvault logging — clip logging (server)
+
+What the Logging screen does. Each change is a request that serve applies and logs, and the
+mag card is written with it. A mag is named by its folder or UUID, a clip by its path in the
+mag. Phase 8 adds the new fields (D9) and `logging picks|species|values` (D10a).
+
+USAGE
+  magvault logging [list]                 mags: project, clips logged, complete
+  magvault logging show <mag>             each clip: media, 320p, the fields set
+  magvault logging set <mag> <clip> <field>=<value>...
+                                          fields: description, technical_note, rating
+                                          (1-5), slow_motion (yes/no), shot_type (wide,
+                                          medium, close, aerial), tags, camera_operator,
+                                          director_producer (names separated by ;); an empty
+                                          value clears
+  magvault logging complete <mag>         sign the logging off (asks when clips are unlogged)
+  magvault logging open <mag>             open it again (asks)
+  magvault logging revert <mag>           back to the last backup of the mag card (asks)
+  --yes                 answer the question yes (no terminal: needed)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault logging set 20261203_4bfb9afb A001/C001.MP4 rating=4 \"tags=dusk; crowd\"
+";
+
+const MAGS: &str = "\
+magvault mags — the Library's mags (server or client)
+
+The Library's Projects, Mags and Clips panes. A client asks the server through the gate and
+sees where each 320p proxy is in its cache. A mag is named by its folder or UUID. Phase 8
+adds `mags move|copy|remove|push` (D10a).
+
+USAGE
+  magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
+  magvault mags show <mag>                its clips and their 320p (client: here or not)
+  magvault mags pull <mag>                client: the 320p proxies the cache does not have
+
+EXAMPLE
+  magvault mags show 20261203_4bfb9afb
+";
+
+const EXPORTS: &str = "\
+magvault exports — export lists (server or client)
+
+The Library's export list. Each change is a request to serve (from a client through the
+gate). Starting an export asks for its cold mags to be pulled back from a zmag; the media
+copy into bins/ comes in Phase 8. `magvault bins` shows the export folders.
+
+USAGE
+  magvault exports [list]                 each export and its project
+  magvault exports show <export>          its clips with their mag's state; cold pulls
+  magvault exports new <name> --project <p>
+                                          letters, digits, - _ . (the folder in bins/)
+  magvault exports add <export> <mag> <clip>...
+                                          clips by their path in the mag
+  magvault exports start <export>
+  --wait <seconds>      server: how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault exports add Bamba-cuts 20261203_4bfb9afb A001/C001.MP4 A001/C002.MP4
+";
+
 const LOGS: &str = "\
 magvault logs — the daily log (server or client)
 
@@ -566,6 +632,9 @@ pub fn command(name: &str) -> Option<&'static str> {
         "bins" => BINS,
         "logs" => LOGS,
         "keys" => KEYS,
+        "logging" => LOGGING,
+        "mags" => MAGS,
+        "exports" => EXPORTS,
         "zmags" => ZMAGS,
         "settings" => SETTINGS,
         "ingest" => INGEST,
@@ -614,6 +683,9 @@ mod tests {
             "settings",
             "zmags",
             "keys",
+            "logging",
+            "mags",
+            "exports",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -646,6 +718,9 @@ mod tests {
             "settings",
             "zmags",
             "keys",
+            "logging",
+            "mags",
+            "exports",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

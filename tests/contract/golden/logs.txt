@@ -35,6 +35,7 @@ srv: INFO   events    event 2 problem written: <TODAYC>T<HHMMSS>Z-00000002-probl
 srv: INFO   events    event 3 mag-committed written: <TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt
 srv: INFO   events    event 4 mag-committed written: <TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt
 srv: INFO   events    event 5 mag-committed written: <TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt
+srv: INFO   events    event 6 export-started written: <TODAYC>T<HHMMSS>Z-00000006-export-started.txt
 srv: INFO   events    event files for outside scripts are written to <W>/srv/events
 srv: INFO   ingest    Mag 20250520_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250521_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
@@ -42,6 +43,11 @@ srv: INFO   ingest    Mag 20250522_<UUID> committed from client dit-a · 380.0 K
 srv: INFO   ingest    Mag 20250523_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
+srv: INFO   library   export-add by <USER>: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
+srv: INFO   library   export-create by <USER>: export Cuts created for Field
+srv: INFO   library   export-start by <USER>: export Cuts started: 1 warm clip(s) (the media copy comes later)
+srv: INFO   logging   log-card by <USER>: the logging of 20250523_<UUID> is on its mag card
+srv: INFO   logging   log-revert by <USER>: logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 srv: INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD · long-GOP
 srv: INFO   project   close by <USER>: Spare2 closed (hidden from ingest)
 srv: INFO   project   create by <USER>: real project Field created (requires 25 fps · HD)

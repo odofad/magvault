@@ -67,15 +67,15 @@ New commands are additions and change no existing behaviour.
 ### Library screen (client)
 
 The same screen as the server's, read through the gate (PLAN.md "Library module", client).
-No CLI commands were added: the gate verbs are what the screen uses.
+`magvault mags` and `magvault exports` use the same gate verbs (Phase 5, G8).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | projects (open and closed), a project's mags with warm / cold, a mag's clips with their proxy (local / missing / pulling / not made) | — (gate verbs `library-projects`, `library-mags`, `library-clips`) | **gap G8** |
-| `p` | pull the browsed mag's missing 320p proxies into `proxy_cache` | — (rsync through the gate) | **gap G8** |
-| `a` | add a clip to the export list; the first asks for the export's name: a new name creates it (`export-create`, `export-add` through the gate), the name of one of the project's exports reopens it (`export-add` only; the names from gate verb `library-exports`) | — | **gap G8** |
-| `e` | start the export (`export-start` through the gate) | — | **gap G8** |
-| — | the export list and its cold pulls | — (gate verb `library-export`) | **gap G8** |
+| — | projects (open and closed), a project's mags with warm / cold, a mag's clips with their proxy (local / missing / pulling / not made) | `magvault mags [--project <p>]`, `mags show <mag>` (with where each proxy is here) | done |
+| `p` | pull the browsed mag's missing 320p proxies into `proxy_cache` | `magvault mags pull <mag>` | done |
+| `a` | add a clip to the export list; the first asks for the export's name: a new name creates it (`export-create`, `export-add` through the gate), the name of one of the project's exports reopens it (`export-add` only; the names from gate verb `library-exports`) | `magvault exports new <name> --project <p>`, `exports add <export> <mag> <clip>…` | done |
+| `e` | start the export (`export-start` through the gate) | `magvault exports start <export>` | done |
+| — | the export list and its cold pulls | `magvault exports show <export>` | done |
 
 ### Settings screen (client)
 
@@ -122,26 +122,29 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 ### Logging screen
 
 The server TUI only in this pass (PLAN.md "Logging module"; the client view comes later).
-Every change is a request to serve, as in the Project manager.
+Every change is a request to serve, as in the Project manager. `magvault logging` was added
+in Phase 5 (G7); Phase 8 extends it with the screen (D9 fields, `logging picks|species|values`).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | mags with logged counts and the complete mark; a mag's clips with their logging | — | **gap G7** |
-| field edits | a clip's whole logging (`log-clip`, autosave) | — | **gap G7** |
-| leaving a clip, mag or the screen | the mag card gets the logging (`log-card`) | `magvault reconcile <mag>` rewrites a card that differs in its header; not the logging | **gap G7** |
-| `c` | mark the mag complete / open again (`log-complete`, `log-reopen`) | — | **gap G7** |
-| `v` | revert to the mag card backup (`log-revert`) | — | **gap G7** |
+| — | mags with logged counts and the complete mark; a mag's clips with their logging | `magvault logging`, `logging show <mag>` | done |
+| field edits | a clip's whole logging (`log-clip`, autosave) | `magvault logging set <mag> <clip> <field>=<value>…` | done |
+| leaving a clip, mag or the screen | the mag card gets the logging (`log-card`) | sent by `logging set` after the fields | done |
+| `c` | mark the mag complete / open again (`log-complete`, `log-reopen`), asking as the screen asks | `magvault logging complete\|open <mag> [--yes]` | done |
+| `v` | revert to the mag card backup (`log-revert`) | `magvault logging revert <mag> [--yes]` | done |
 
 ### Library screen
 
-The server TUI (PLAN.md "Library module"); the client's is above.
+The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags` and
+`magvault exports` were added in Phase 5 (G8); Phase 8 extends them with the screen (D7:
+`mags move|copy|remove|push`, `magvault search`).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | projects (open and closed), a project's mags with warm / cold, a mag's clips | `magvault projects --all`, `projects show <project>`, `encoder clips <mag>` | partial (no warm / cold per mag) |
-| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add`) | — | **gap G8** |
-| `e` | start the export: cold-pull requests for its cold mags (`export-start`) | — | **gap G8** |
-| — | the export list (the card) and its cold pulls | read `bins/<name>/exportcard.txt` | **gap G8** |
+| — | projects (open and closed), a project's mags with warm / cold, a mag's clips | `magvault mags [--project <p>]`, `mags show <mag>` | done |
+| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add`) | `magvault exports new <name> --project <p>`, `exports add <export> <mag> <clip>…` | done |
+| `e` | start the export: cold-pull requests for its cold mags (`export-start`) | `magvault exports start <export>` | done |
+| — | the export list (the card) and its cold pulls | `magvault exports`, `exports show <export>` | done |
 
 ### Export bins screen
 
@@ -240,6 +243,8 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 
 | Gap | TUI | Command |
 |---|---|---|
+| G7 | the Logging screen (first pass, server) | `magvault logging`: list, show, set, complete, open, revert |
+| G8 | the Library screens (first pass, server and client) | `magvault mags` (list, show, pull on a client) and `magvault exports` (list, show, new, add, start), through serve or the gate |
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
 | G12 | the Key module (server admin) | `magvault keys`: list, add, generate (`--out`), revoke, through the same requests |
@@ -248,11 +253,6 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 
 ## Gaps (open)
 
-These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phase 7 adds more screens.
-
-| Gap | TUI | Command |
-|---|---|---|
-| G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
-| G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
-
-Every other TUI action has a CLI path.
+None. G7–G13 were closed in Phase 5 (16 December 2026), before Phase 7 adds more screens.
+Every TUI action has a CLI path, except the Key module's USB export, which Phase 10 removes
+(D22): `magvault keys generate --out` writes to a mounted stick as to any path.

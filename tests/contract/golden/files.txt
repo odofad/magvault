@@ -530,6 +530,7 @@ server_transport: local
 local_spool: <W>/srv/mags/.incoming/.clients
 local_results: <W>/srv/mags/.incoming/.results
 local_label: dit-a
+local_config: <W>/server
 
 === <W>/client/projects.cache  (1 file(s))
 format: magvault-projects/1
@@ -924,6 +925,36 @@ telemetry_disk: <W>/srv/state/telemetry-latest.json
 # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.
 events: <W>/srv/events
 
+=== <W>/srv/bins/Cuts/exportcard.txt  (1 file(s))
+format: magvault-exportcard/1
+name: Cuts
+project_uuid: <UUID>
+project_name: Field
+created: <TIME>
+created_by: root
+updated: <TIME>
+started: <TIME>
+notes: 
+
+# clips
+# mag_folder | original_filename | source_path | optional_in | optional_out
+20250523_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+
+=== <W>/srv/bins/Cuts/exportcard.txt.backup  (1 file(s))
+format: magvault-exportcard/1
+name: Cuts
+project_uuid: <UUID>
+project_name: Field
+created: <TIME>
+created_by: root
+updated: <TIME>
+started: 
+notes: 
+
+# clips
+# mag_folder | original_filename | source_path | optional_in | optional_out
+20250523_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+
 === <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
 format: magvault-event/1
 seq: 1
@@ -1002,15 +1033,27 @@ files: 6
 bytes: 380044
 by: <USER>@<HOST>
 
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000006-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 6
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+clips: 1
+cold_pulls: 0
+by: root
+
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
-23
+29
 
 === <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
 format: magvault-seq/1
 1
 
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (23 file(s))
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (29 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1069,6 +1112,16 @@ message: Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do
 format: magvault-outcome/1
 status: ok
 project: <UUID>
+message: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_<UUID>: saved rating, slow_motion, tags
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
 message: Spare renamed to Spare2
 --- next copy
 format: magvault-outcome/1
@@ -1089,12 +1142,32 @@ message: Spare2 reopened
 format: magvault-outcome/1
 status: ok
 project: <UUID>
+message: export Cuts created for Field
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: export Cuts started: 1 warm clip(s) (the media copy comes later)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
 message: real project Field created (requires 25 fps · HD)
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: real project Spare created (requires 50 fps)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: the logging of 20250523_<UUID> is on its mag card
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1514,6 +1587,43 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/srv/mags/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/1
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+project_uuid: <UUID>
+project_name: Field
+project_status: open
+project_kind: real
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 4 | 1 |  | crowd; dusk |  |  |  | 
+
+=== <W>/srv/mags/20250523_<UUID>/.magvault/magcard.lock  (1 file(s))
 
 === <W>/srv/mags/20250523_<UUID>/INFO.TXT  (1 file(s))
 card info
