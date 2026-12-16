@@ -145,24 +145,24 @@ The server TUI (PLAN.md "Library module"); the client's is above.
 
 ### Export bins screen
 
-Read-only (PLAN.md "Export bins browser"). No CLI commands were added.
+Read-only (PLAN.md "Export bins browser"). `magvault bins` was added in Phase 5 (G9).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `ls <bins>` (no status) | **gap G9** |
-| Enter | an export's card with each clip's status, and its folder on disk | read `bins/<name>/exportcard.txt`, `ls -R bins/<name>` (no status) | **gap G9** |
+| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `magvault bins` | done |
+| Enter | an export's card with each clip's status, and its folder on disk | `magvault bins show <export>` | done |
 | `e` / `l` | open the export in the Library for editing | — | n/a (navigation; the Library's own gap is G8) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
 
 ### Logs screen
 
-Read-only (PLAN.md "Logs module"). No CLI commands were added.
+Read-only (PLAN.md "Logs module"). `magvault logs` was added in Phase 5 (G11); it also reads a client's own log.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the day files `logs/YYYY-MM-DD.log`, newest first, a divider per file; the selected entry with its context lines | `tac logs/<day>.log` (no filter, no context grouping) | **gap G11** |
-| `m`, `l` (Filter pane: ↑↓ ←→) | filter by module, by level | `grep` on the files | **gap G11** |
-| `f` | follow: the newest entry stays selected as lines arrive | `tail -f logs/<today>.log` | **gap G11** |
+| — | the day files `logs/YYYY-MM-DD.log`, newest first, a divider per file; the selected entry with its context lines | `magvault logs [--lines <n>] [--context]` | done |
+| `m`, `l` (Filter pane: ↑↓ ←→) | filter by module, by level | `magvault logs --module <m> --level <LEVEL>` | done |
+| `f` | follow: the newest entry stays selected as lines arrive | `magvault logs --follow` | done |
 | Tab, Enter, `r`, `d`, F1, Esc | panes, next pane, read again, details, help, dashboard | — | n/a |
 
 ### Key module screen (admin)
@@ -235,6 +235,13 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). No CLI commands w
 | G5 | Encoder job details | `magvault encoder show <job>` |
 | G6 | the ad-hoc job's clip list | `magvault encoder clips <mag>` |
 
+## Gaps (closed in Phase 5)
+
+| Gap | TUI | Command |
+|---|---|---|
+| G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
+| G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
+
 ## Gaps (open)
 
 These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phase 7 adds more screens.
@@ -243,9 +250,7 @@ These become commands in Phase 5 (PLAN.md, placed 16 December 2026), before Phas
 |---|---|---|
 | G7 | the Logging screen (first pass, server) | none yet: a `magvault log` command (show a mag's logging, set a clip's fields, card, complete, revert) through the same requests |
 | G8 | the Library screens (first pass, server and client) | none yet: a `magvault export` command (create, add, start, show) through the same requests, and on a client `magvault library` (browse, pull proxies) through the gate verbs |
-| G9 | the Export bins browser (server) | none yet: a `magvault bins` command (list with status, show one export's card and files) |
 | G10 | the Settings screens (server admin, client) | none yet: a `magvault settings` command (show with checks, set a root or a client setting) through the same save |
-| G11 | the Logs viewer (server) | none yet: a `magvault logs` command (newest first, `--module`, `--level`, `--follow`) |
 | G12 | the Key module (server admin) | none yet: a `magvault keys` command (list with fingerprints, add a public key, revoke) through the same requests; generating stays in the TUI (the private key is shown once) |
 | G13 | the Zmag manager (server admin) | none yet: a `magvault zmag` command (list with copies, copy, auto-backup, snapshots, pool status) through the same requests and helper verbs |
 

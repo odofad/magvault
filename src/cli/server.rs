@@ -20,35 +20,7 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
             super::status::server_status(&cfg)?;
             Ok(ExitCode::SUCCESS)
         }
-        "reconcile" => {
-            cli.reject_unknown(&["--all", "--verify-hashes"])?;
-            let all = cli.flag(&["--all"]);
-            if !all && cli.positional.is_empty() {
-                bail!("reconcile needs one or more mag folders/UUIDs, or --all");
-            }
-            let reports = reconcile::run(&cfg, &cli.positional, all, cli.flag(&["--verify-hashes"]))?;
-            let mut bad = false;
-            for r in &reports {
-                let folder = util::esc(&r.folder);
-                if r.integrity.is_empty() && r.rewritten.is_empty() && r.notes.is_empty() {
-                    println!("ok        {folder}");
-                }
-                if !r.rewritten.is_empty() {
-                    println!("rewritten {folder}  (database wins: {})", r.rewritten.join(", "));
-                }
-                for n in &r.notes {
-                    println!("note      {folder}  {}", util::esc(n));
-                }
-                for i in &r.integrity {
-                    bad = true;
-                    println!("INTEGRITY {folder}  {}", util::esc(i));
-                }
-            }
-            if reports.is_empty() {
-                println!("no online mags");
-            }
-            Ok(if bad { ExitCode::from(1) } else { ExitCode::SUCCESS })
-        }
+        "reconcile" => reconcile_cmd(&cfg, &mut cli),
         "authorized-keys" => {
             // sshd's AuthorizedKeysCommand: only key lines on stdout.
             cli.reject_unknown(&[])?;
@@ -71,22 +43,15 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
             super::encoder::server_encoder(&cfg, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
-        "project-log" => {
-            cli.reject_unknown(&[])?;
-            let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
-            let db = db::Db::open_readonly(&cfg.paths.db_file())?;
-            let rows = projects::store::by_id_or_name(&db, key)?;
-            let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
-            println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
-            let log = projects::store::all_log_lines(&db, &p.id)?;
-            if log.is_empty() {
-                println!("  (nothing logged)");
-            }
-            for l in log {
-                println!("{}  {:<5}  {}", l.at, l.level, util::esc(&l.message));
-            }
+        "bins" => {
+            super::bins::server_bins(&cfg, &mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
+        "logs" => {
+            super::logs::logs(&cfg.paths.logs, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "project-log" => project_log(&cfg, &mut cli),
         "ui" => {
             cli.reject_unknown(&[])?;
             if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
@@ -102,6 +67,56 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
+}
+
+/// `magvault reconcile`: each mag's card against the database; exit 1 on an integrity
+/// problem.
+fn reconcile_cmd(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&["--all", "--verify-hashes"])?;
+    let all = cli.flag(&["--all"]);
+    if !all && cli.positional.is_empty() {
+        bail!("reconcile needs one or more mag folders/UUIDs, or --all");
+    }
+    let reports = reconcile::run(cfg, &cli.positional, all, cli.flag(&["--verify-hashes"]))?;
+    let mut bad = false;
+    for r in &reports {
+        let folder = util::esc(&r.folder);
+        if r.integrity.is_empty() && r.rewritten.is_empty() && r.notes.is_empty() {
+            println!("ok        {folder}");
+        }
+        if !r.rewritten.is_empty() {
+            println!("rewritten {folder}  (database wins: {})", r.rewritten.join(", "));
+        }
+        for n in &r.notes {
+            println!("note      {folder}  {}", util::esc(n));
+        }
+        for i in &r.integrity {
+            bad = true;
+            println!("INTEGRITY {folder}  {}", util::esc(i));
+        }
+    }
+    if reports.is_empty() {
+        println!("no online mags");
+    }
+    Ok(if bad { ExitCode::from(1) } else { ExitCode::SUCCESS })
+}
+
+/// `magvault project-log <project>`: what was logged to a project.
+fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&[])?;
+    let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
+    let db = db::Db::open_readonly(&cfg.paths.db_file())?;
+    let rows = projects::store::by_id_or_name(&db, key)?;
+    let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
+    println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
+    let log = projects::store::all_log_lines(&db, &p.id)?;
+    if log.is_empty() {
+        println!("  (nothing logged)");
+    }
+    for l in log {
+        println!("{}  {:<5}  {}", l.at, l.level, util::esc(&l.message));
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// `magvault ingest` on the server: the verified copy, then what it made.

@@ -22,27 +22,7 @@ pub(super) fn client_command(cmd: &str, cli: Cli, dir: &std::path::Path) -> Resu
 fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> Result<ExitCode> {
     let cc = cc.clone();
     match cmd {
-        "ingest" => {
-            let mut base = base_args(&mut cli)?;
-            let roots = scan_roots(&mut cli);
-            let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
-            let set_label = cli.take("--set");
-            cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--force"])?;
-            let cams = profiles::load_cameras(&cc.cameras).profiles;
-            base.source = source_or_card(&cli.positional, &cams, &roots, base.yes)?;
-            let a = client_ingest::ClientArgs {
-                base,
-                via,
-                mirror_set: cli.flag(&["--mirror-set"]),
-                set_label,
-                no_sync: cli.flag(&["--no-sync"]),
-                scan_roots: roots,
-            };
-            for line in client_ingest::run(&cc, a, &super::ui::Terminal)?.lines() {
-                println!("{line}");
-            }
-            Ok(ExitCode::SUCCESS)
-        }
+        "ingest" => client_ingest_cmd(&cc, &mut cli),
         "status" => {
             let roots = scan_roots(&mut cli);
             cli.reject_unknown(&[])?;
@@ -110,11 +90,38 @@ fn client_command_inner(cmd: &str, mut cli: Cli, cc: &config::ClientConfig) -> R
                 encoder::NOT_CLIENT
             )
         }
-        "reconcile" | "serve" | "project-log" => {
+        "logs" => {
+            super::logs::logs(&cc.logs, &mut cli)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "reconcile" | "serve" | "project-log" | "bins" => {
             bail!("`{cmd}` is a server command; this config directory is a client (`mode: client`)")
         }
         other => bail!("unknown command {other:?} (see `magvault --help`)"),
     }
+}
+
+/// `magvault ingest` on a client: to staging, a field set or the server, then sent on.
+fn client_ingest_cmd(cc: &config::ClientConfig, cli: &mut Cli) -> Result<ExitCode> {
+    let mut base = base_args(cli)?;
+    let roots = scan_roots(cli);
+    let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
+    let set_label = cli.take("--set");
+    cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--force"])?;
+    let cams = profiles::load_cameras(&cc.cameras).profiles;
+    base.source = source_or_card(&cli.positional, &cams, &roots, base.yes)?;
+    let a = client_ingest::ClientArgs {
+        base,
+        via,
+        mirror_set: cli.flag(&["--mirror-set"]),
+        set_label,
+        no_sync: cli.flag(&["--no-sync"]),
+        scan_roots: roots,
+    };
+    for line in client_ingest::run(cc, a, &super::ui::Terminal)?.lines() {
+        println!("{line}");
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]
@@ -138,7 +145,7 @@ mod tests {
     #[test]
     fn server_commands_are_refused_on_a_client() {
         let cc = config::ClientConfig::for_tests(&crate::testkit::scratch("cli-client-server"));
-        for cmd in ["reconcile", "serve", "project-log", "no-such-command"] {
+        for cmd in ["reconcile", "serve", "project-log", "bins", "no-such-command"] {
             let cli = super::super::args::parse_args([cmd].iter().map(|s| s.to_string())).unwrap();
             assert!(client_command_inner(cmd, cli, &cc).is_err(), "{cmd}");
         }

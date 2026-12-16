@@ -20,6 +20,7 @@ SERVER COMMANDS (config without `mode: client`)
   gate        forced command for a client's SSH key (not run by hand)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
+  bins        the exports under bins/: status, one export's card and folder (read-only)
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
@@ -36,6 +37,7 @@ BOTH
               serve, project counts and the encoder queue (server)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
+  logs        the daily log, newest first, by module and level; --follow
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
@@ -436,10 +438,46 @@ EXAMPLE
   magvault encoder new 20261203_4bfb9afb --profile hevc-hq --file A001/C001.MP4
 ";
 
+const BINS: &str = "\
+magvault bins — the exports under bins/ (server, read-only)
+
+What the Export bins browser shows. Exports are made and changed in the Library; nothing
+here writes. Status: warm (every mag online), cold (a mag must come back from a zmag first),
+copying, done.
+
+USAGE
+  magvault bins [list]            each export: name, project, card date, status, clip counts
+  magvault bins show <export>     its card, each clip with its status, and the folder on disk
+
+EXAMPLE
+  magvault bins show Bamba-cuts
+";
+
+const LOGS: &str = "\
+magvault logs — the daily log (server or client)
+
+What the Logs viewer shows: the entries of logs/YYYY-MM-DD.log, newest first. Each machine
+reads its own logs/.
+
+USAGE
+  magvault logs [options]
+  --module <name>       only this module (ingest, serve, encoder, zmag, gate, …)
+  --level <LEVEL>       only this level: DEBUG, INFO, WARN or ERROR
+  --lines <n>           how many entries (default 50)
+  --context             also the lines under each entry (a tool's own words)
+  --follow, -f          the latest entries oldest first, then new ones as they are
+                        written, until Ctrl+C
+
+EXAMPLE
+  magvault logs --module zmag --level ERROR --context
+";
+
 /// Help for one command, `None` for an unknown command.
 pub fn command(name: &str) -> Option<&'static str> {
     Some(match name {
         "init" => INIT,
+        "bins" => BINS,
+        "logs" => LOGS,
         "ingest" => INGEST,
         "reconcile" => RECONCILE,
         "serve" => SERVE,
@@ -481,6 +519,8 @@ mod tests {
             "staging",
             "ui",
             "encoder",
+            "bins",
+            "logs",
         ] {
             assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
             assert!(command(c).is_some(), "no help for {c}");
@@ -508,6 +548,8 @@ mod tests {
             "staging",
             "ui",
             "encoder",
+            "bins",
+            "logs",
         ] {
             let h = command(c).unwrap();
             assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");

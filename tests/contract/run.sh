@@ -231,6 +231,11 @@ run "encoder cancel" ms encoder cancel "$J"
 run "encoder retry: unknown job" ms encoder retry ffffffff
 run "encoder requeue" ms encoder requeue "$J"
 run "encoder status (final)" ms encoder status
+run "bins (none yet)" ms bins
+run "bins show: unknown export" ms bins show Nope
+run "logs: bad level" ms logs --level LOUD
+run "client logs: the encoder refusal" mc logs --level WARN --module encoder
+run "client bins refused" mc bins
 
 # ---- stop serve, then record -------------------------------------------------------------------
 wait_for 10 no_client_lines || true

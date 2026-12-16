@@ -18,6 +18,7 @@ SERVER COMMANDS (config without `mode: client`)
   gate        forced command for a client's SSH key (not run by hand)
   authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
+  bins        the exports under bins/: status, one export's card and folder (read-only)
 
 CLIENT COMMANDS (config with `mode: client`)
   ui          the terminal UI: client dashboard and Ingest; on the server, Project manager
@@ -34,6 +35,7 @@ BOTH
               serve, project counts and the encoder queue (server)
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
+  logs        the daily log, newest first, by module and level; --follow
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else ~/.config/magvault/config-dir,
@@ -78,6 +80,24 @@ In sshd_config (then reload sshd):
 
 EXAMPLE
   magvault --config /srv/magvault/config authorized-keys magvaultclient
+--- stderr
+--- exit 0
+
+### help bins
+$ magvault help bins
+--- stdout
+magvault bins — the exports under bins/ (server, read-only)
+
+What the Export bins browser shows. Exports are made and changed in the Library; nothing
+here writes. Status: warm (every mag online), cold (a mag must come back from a zmag first),
+copying, done.
+
+USAGE
+  magvault bins [list]            each export: name, project, card date, status, clip counts
+  magvault bins show <export>     its card, each clip with its status, and the folder on disk
+
+EXAMPLE
+  magvault bins show Bamba-cuts
 --- stderr
 --- exit 0
 
@@ -247,6 +267,28 @@ USAGE
 
 EXAMPLE
   magvault jobcard "Night unit" --require-fps 50
+--- stderr
+--- exit 0
+
+### help logs
+$ magvault help logs
+--- stdout
+magvault logs — the daily log (server or client)
+
+What the Logs viewer shows: the entries of logs/YYYY-MM-DD.log, newest first. Each machine
+reads its own logs/.
+
+USAGE
+  magvault logs [options]
+  --module <name>       only this module (ingest, serve, encoder, zmag, gate, …)
+  --level <LEVEL>       only this level: DEBUG, INFO, WARN or ERROR
+  --lines <n>           how many entries (default 50)
+  --context             also the lines under each entry (a tool's own words)
+  --follow, -f          the latest entries oldest first, then new ones as they are
+                        written, until Ctrl+C
+
+EXAMPLE
+  magvault logs --module zmag --level ERROR --context
 --- stderr
 --- exit 0
 
@@ -1313,6 +1355,41 @@ queue    PAUSED (p resumes)
 <ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
+
+### bins (none yet)
+$ ms bins
+--- stdout
+no exports in bins/ yet (the Library makes them)
+--- stderr
+--- exit 0
+
+### bins show: unknown export
+$ ms bins show Nope
+--- stdout
+--- stderr
+error: no export "Nope" in bins/ (see `magvault bins`)
+--- exit 1
+
+### logs: bad level
+$ ms logs --level LOUD
+--- stdout
+--- stderr
+error: --level "LOUD": DEBUG, INFO, WARN or ERROR
+--- exit 1
+
+### client logs: the encoder refusal
+$ mc logs --level WARN --module encoder
+--- stdout
+<TIME>  WARN   encoder   encoder status refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)
+--- stderr
+--- exit 0
+
+### client bins refused
+$ mc bins
+--- stdout
+--- stderr
+error: `bins` is a server command; this config directory is a client (`mode: client`)
+--- exit 1
 
 ### serve (stdout and stderr)
 serving client commits from <W>/srv/mags/.incoming/.clients (Ctrl+C to stop)
