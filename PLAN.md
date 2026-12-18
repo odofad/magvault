@@ -1450,7 +1450,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D41 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D42 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -2181,4 +2181,73 @@ The owner's decisions on 18 December 2026. Logging does not happen in the server
 The client layout is MagStudio's to write.
 
 **When:** Phase 8, with D39. Replaces the client Library's proxy pull (removed by D35) with this narrower fetch.
+
+### D42. Inboxes in the event folder, logging requests v2, lists for clients (decided 2026-12-18)
+
+The owner's decisions on 18 December 2026. They make the event folder the one place for every message to and from Magvault, and carry D39–D41's logging from clients to serve.
+
+**Inboxes move into the event folder**
+
+```text
+event_folder/
+  events/            out   what happened (D29)
+  inbox/<sender>/    in    requests serve applies by rule
+  answers/<sender>/  out   serve's answer to each request
+  imports/           in    suggestions a person applies (D31)
+  claims/                  the claimbox (D41)
+  readers/           out   the general catalogue copy (D36)
+  library/           out   the fuller catalogue copy: the Library and clients
+```
+
+- **`inbox/<sender>/` replaces** the spools in `mags/.incoming/`:
+  - `.producer/` and `.admin/`;
+  - each client's `.clients/<label>/jobcard/` and `library/` folders;
+  - D36's `requests/` for pull requests.
+- **`answers/<sender>/` replaces** `.producer-results/` and `.results/`.
+- **Senders are named by folder:** a client by its key label (the gate writes only to that key's folder), a program by its account, plus `producer` and `admin`.
+  - The admin's folder is writable only by the account serve runs as (0700), so admin-only actions still come only from there (security review S2).
+  - The producer's folder keeps its group and sticky bit.
+- **Card uploads stay** in `mags/.incoming/.clients/<label>/`: they must be on the mags dataset for the atomic move into the archive.
+- **When:** Phase 8, with the move to `event_folder` (MagStudio's layout, once locked). This is a code change: the spools are built.
+
+**The drop format stays `key: value` files**
+- One request is one file, `<request id>.req`. It is written as `.tmp` and renamed.
+- The first line is `format:`, then `seq:` (the sender's running number; serve applies a sender's requests lowest first), `request_id:` and `action:`, then the action's fields.
+- The sender is taken from the folder or the file's owner, never from the content.
+- The answer is `<request id>.result` (`magvault-outcome/1`: `status: ok | refused`, `message:`).
+
+**Logging requests: `magvault-request/2`.** Version 1 replaces every field of one clip. Version 2 changes only what it names, and can name several items:
+- **Only the fields present change.** A field present but empty is cleared. A list (`movement`, `person`, `animal`) present is replaced whole.
+- **Several items per request:** one `item:` line per clip or photo. This is what marking clips and logging a burst send.
+- **By id, never by name:** people, species and locations are sent as ids, so a name corrected on the server cannot break a pending request.
+
+| Action | Fields |
+|---|---|
+| `log-items` | `item:` (one or more), and any of `type`, `size`, `movement`*, `person`*, `animal`*, `location`, `description`, `rating`, `slow_motion` (`auto` / `yes` / `no`) |
+| `note-add` | `item:` or `mag:`, and `text:`. Notes are only added, so no claim is needed. |
+| `log-mag` | `mag:`, `operator:` (a person id) |
+| `log-complete`, `log-reopen` | `mag:` |
+
+\* repeatable, one line per value, order kept
+
+- **serve checks every request:**
+  - the claim: `log-items` and `log-mag` only from the mag's holder (D41);
+  - every value exists on the server's lists;
+  - the rules: Wildlife needs an animal, Interview a person, one size (D39, D40).
+- The answer names what was refused and why.
+- serve reads version 1 too, until every client is on version 2.
+
+**Clients get the lists in their catalogue copy**
+- The lists are extra tables in the catalogue (`docs/app-access.md` §5):
+  - `logging_values`: every Type, size and movement, for video and photos, with its label, key letter and order;
+  - `people`, `locations` and `species`, with ids, names and whether each is retired;
+  - `project_species`;
+  - `claims`.
+- The client's pickers search these tables, so offline logging uses exactly the server's spellings and values.
+- **The fixed values are published too,** although they are compiled into Magvault, so an older client always uses the server's own lists.
+- A name added on the server reaches a client at its next refresh. The SOP's sync before leaving covers field clients.
+- Retired names stay in the tables, so old clips still show them, and the pickers hide them.
+- **Two copies.** The general copy (`readers/`) leaves out the names of people. The fuller copy (`library/`) has them. Clients get the fuller one, because they need the people list to log.
+
+**Locked text to change when built (D27):** "Incoming staging", the security review's spool rows, `docs/formats.md` (requests, outcomes, the spools), `src/gate.rs`'s command list, `docs/app-access.md`.
 

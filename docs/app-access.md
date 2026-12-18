@@ -94,11 +94,18 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 | `mags` | `uuid`, `folder`, `display_name` (empty until Phase 7), `shoot_day`, `camera`, `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `committed_at` |
 | `mag_projects` | `mag_uuid`, `project_uuid` (one row per mag until Phase 7 lets a mag be in several projects) |
 | `files` | `mag_uuid`, `path` (relative to the mag folder), `size`, `sha256`, `role` (media / sidecar / other), `clip_uuid` (empty if the file is not a clip) |
-| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video / photo), `duration_ms`, `fps`, `width`, `height`, `audio_channels`, then the logging fields as they are built (description, shot type, stars, location, the clip name from D9…) |
-| `clip_tags`, `clip_people`, `clip_animals` | `clip_uuid` and the value (`clip_people` also has `role`) |
+| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video / photo), `duration_ms`, `fps`, `width`, `height`, `audio_channels`, then the logging fields (D39, D40): `type`, `size`, `location_id`, `description`, `rating`, `slow_motion`, `notes`, `name` (the readable name), and for photos `orientation`, `burst` |
+| `clip_movements`, `clip_animals` | `clip_uuid` and the value (a movement; a species id), order kept |
+| `clip_people` (fuller copy only) | `clip_uuid`, `person_id`, order kept |
+| `logging_values` | `field` (type / size / movement), `kind` (video / photo), `value`, `label`, `key`, `order`: the fixed values, published so every reader and client uses the server's own (D42) |
+| `locations`, `species`, `project_species` | the lists (D37, D39): id, names, retired; species also scientific and alternative names and level; each project's short list |
+| `people` (fuller copy only) | id, name, retired |
+| `claims` | `mag_uuid`, `holder`, `since`, `until` (D41) |
 | `proxies` | `clip_uuid`, `kind` (320p / hq / preview), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
 | `copies` | `mag_uuid`, `zmag`, `role` (primary / backup), `status` (complete / suspect / copying / failed), `verified_at` |
 | `exports` (from Phase 8) | `name` (the folder in `bins`), `mag_uuid`, `state` (cold / pulling / copying / done) |
+
+**Two copies (D42):** the **general** copy (`event_folder/readers/`, for outside tools such as SpeciesNet) leaves out the names of people: no `people` and no `clip_people`. The **fuller** copy (`event_folder/library/`, for the Library and for clients, which need the people list to log) has them. Both have the same schema otherwise.
 
 Not in the catalogue:
 - keys, client labels and accounts;
