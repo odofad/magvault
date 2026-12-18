@@ -2275,7 +2275,12 @@ The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is
 | **Alpha** | elever, **persistent**: no more wiping | a real ThinkPad client, feeding real footage remotely over a long WAN link | real footage, kept |
 | **Beta** | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics: Vulkan through Mesa's RADV), as well as the field clients | production |
 
-- **elever holds a real database** (owner, 18 December 2026): its data is kept for good, never wiped or reset. A schema or format change reaches elever through its migration, tested on serval first. Backups (MagStudio's backup manager) matter from then on. serval keeps being wiped and reset as tests need, at every stage.
+- **elever holds a real database from the start of alpha** (owner, 18 December 2026).
+  - Until the owner calls alpha, elever may still be wiped, as D37 plans for Phase 7.
+  - From then on its data is kept: it is wiped only when there is no other way, and every wipe is a decision written down here with its date and its reason.
+  - A schema or format change reaches elever through its migration, tested on serval first.
+  - Backups (MagStudio's backup manager) matter from then on.
+- **serval keeps being wiped and reset** as tests need, at every stage.
 - **The long WAN link** is alpha's real test of the gate and the client: uploads that stop and resume, the proxy cache's whole-mag fill (D41), claims with leases over a slow link.
 - **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
 - **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
