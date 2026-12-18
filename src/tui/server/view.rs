@@ -117,21 +117,12 @@ fn dashboard_keys(app: &App) -> &'static str {
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
-    let mut m = vec![
-        Line::raw(""),
-        Line::raw("  ▶ m  Project manager"),
-        Line::raw("    g  Logging"),
-        Line::raw("    l  Library"),
-        Line::raw("    e  Export bins"),
-        Line::raw("    v  Logs"),
-    ];
-    if !app.producer {
-        m.push(Line::raw("    t  Encoder"));
-        m.push(Line::raw("    s  Settings"));
-        m.push(Line::raw("    k  Key module"));
-        m.push(Line::raw("    z  Zmag manager"));
-        m.push(Line::raw("    p  Profile Editor"));
+    let mut m = vec![Line::raw("")];
+    for (i, (k, name)) in app.menu().iter().enumerate() {
+        m.push(Line::raw(format!("  {}{k}  {name}", sel(i == app.dsel))));
     }
+    m.push(Line::raw(""));
+    m.push(Line::styled("  ↑↓ move · Enter open", dim()));
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
     let mut l = vec![
@@ -693,6 +684,41 @@ mod tests {
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
         assert_eq!(a.screen, Screen::Dashboard);
         assert_eq!(press(&mut a, &[ch('q')]), vec![Action::Quit]);
+    }
+
+    #[test]
+    fn the_dashboard_menu_moves_with_the_arrows_and_opens_with_enter() {
+        // D25 (seen at 6562fcb): only the letters worked.
+        let mut a = super::super::tests::admin();
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("▶ m  Project manager"), "{w}x{h}\n{s}");
+            assert!(s.contains("↑↓ move · Enter open"), "{w}x{h}\n{s}");
+        }
+        assert!(press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]).is_empty());
+        assert!(screen(&a, 120, 36).contains("▶ l  Library"));
+        assert!(press(&mut a, &[key(KeyCode::Up)]).is_empty());
+        assert!(screen(&a, 150, 42).contains("▶ g  Logging"));
+        assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::LogLoad]);
+        assert_eq!(a.screen, Screen::Logging);
+        // The admin's menu ends at the Profile Editor; ↓ stops there.
+        let mut a = super::super::tests::admin();
+        press(&mut a, &[key(KeyCode::Down); 12]);
+        assert!(screen(&a, 120, 36).contains("▶ p  Profile Editor"));
+        // ↑ at the top stays on the first module, and Enter opens the Project manager.
+        press(&mut a, &[key(KeyCode::Up); 12]);
+        assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::Refresh]);
+        assert_eq!(a.screen, Screen::Projects);
+    }
+
+    #[test]
+    fn the_producers_dashboard_menu_stops_at_its_own_modules() {
+        let mut a = app();
+        press(&mut a, &[key(KeyCode::Down); 12]);
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("▶ v  Logs"), "{s}");
+        assert!(!s.contains("t  Encoder"), "the producer has no Encoder in the menu\n{s}");
+        assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::LogsLoad]);
     }
 
     #[test]

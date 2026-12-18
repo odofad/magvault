@@ -1770,7 +1770,7 @@ The fixed species list and "closed projects take no mags" are hard rules, not wa
 
 ### D25. Fixed with this work (seen at `6562fcb`)
 
-- The Dashboard menu moves with `↑↓` and opens with `Enter` (D8); today only the letter keys work.
+- The Dashboard menu moves with `↑↓` and opens with `Enter` (D8). Built 18 December 2026 (the server's; the client's already did).
 - The Logging clip pane shows `clip <uuid>`; it shows the clip's readable name (D9).
 
 ### D26. Phases

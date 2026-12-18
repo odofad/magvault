@@ -196,7 +196,28 @@ pub struct App {
     /// The Zmag manager.
     pub zmag: super::zmag::Zmags,
     pub profiles: super::profiles::Profiles,
+    /// The dashboard's selected module (an index into [`App::menu`]).
+    pub dsel: usize,
 }
+
+/// The dashboard's modules, in menu order: the letter that opens each, and its name. The
+/// first [`PRODUCER_MODULES`] are every account's; the rest are the admin's (D25: `↑↓` and
+/// `Enter` move and open, as the letters do).
+pub const MENU: [(char, &str); 10] = [
+    ('m', "Project manager"),
+    ('g', "Logging"),
+    ('l', "Library"),
+    ('e', "Export bins"),
+    ('v', "Logs"),
+    ('t', "Encoder"),
+    ('s', "Settings"),
+    ('k', "Key module"),
+    ('z', "Zmag manager"),
+    ('p', "Profile Editor"),
+];
+
+/// How many of [`MENU`]'s modules the producer (any account but the admin) has.
+pub const PRODUCER_MODULES: usize = 5;
 
 impl App {
     pub fn new(user: &str, producer: bool) -> App {
@@ -221,6 +242,16 @@ impl App {
             clientkeys: super::clientkeys::KeyScreen::default(),
             zmag: super::zmag::Zmags::default(),
             profiles: super::profiles::Profiles::default(),
+            dsel: 0,
+        }
+    }
+
+    /// The dashboard's modules this account has.
+    pub fn menu(&self) -> &'static [(char, &'static str)] {
+        if self.producer {
+            &MENU[..PRODUCER_MODULES]
+        } else {
+            &MENU
         }
     }
 

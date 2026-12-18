@@ -60,7 +60,19 @@ impl App {
     fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
-            KeyCode::Char('m') | KeyCode::Enter => {
+            KeyCode::Up => {
+                self.dsel = self.dsel.saturating_sub(1);
+                None
+            }
+            KeyCode::Down => {
+                self.dsel = (self.dsel + 1).min(self.menu().len() - 1);
+                None
+            }
+            KeyCode::Enter => {
+                let c = self.menu()[self.dsel.min(self.menu().len() - 1)].0;
+                self.dashboard_key(KeyEvent::from(KeyCode::Char(c)))
+            }
+            KeyCode::Char('m') => {
                 self.screen = Screen::Projects;
                 Some(Action::Refresh)
             }
