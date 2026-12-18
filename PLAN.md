@@ -2271,10 +2271,11 @@ The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is
 | Stage | Server | Clients and logging | Data |
 |---|---|---|---|
 | **Pre-alpha** (now) | serval, resettable to golden | the VM `magvault-client` on dora | test cards; wiped freely |
+| **Every stage** | **serval stays the full test box**: full hardware tests, the runner, resets to golden | the VM on dora | test cards; wiped freely |
 | **Alpha** | elever, **persistent**: no more wiping | a real ThinkPad client, feeding real footage remotely over a long WAN link | real footage, kept |
 | **Beta** | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics: Vulkan through Mesa's RADV), as well as the field clients | production |
 
-- **From alpha on, data is kept.** A schema or format change needs its migration, not a wipe (the Phase 7 test-mag wipe, D37, is the last one, on serval). Backups (MagStudio's backup manager) matter from alpha on.
+- **elever holds a real database** (owner, 18 December 2026): its data is kept for good, never wiped or reset. A schema or format change reaches elever through its migration, tested on serval first. Backups (MagStudio's backup manager) matter from then on. serval keeps being wiped and reset as tests need, at every stage.
 - **The long WAN link** is alpha's real test of the gate and the client: uploads that stop and resume, the proxy cache's whole-mag fill (D41), claims with leases over a slow link.
 - **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
 - **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
