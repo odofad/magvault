@@ -1397,12 +1397,13 @@ serve alive
 --- stderr
 --- exit 0
 
-### gate health
+### gate health (always /run/magvault/health)
 $ gate health dit-a
 --- stdout
 format: app-health/1
 at: <TIME>
-state: ok
+state: problem
+problem: serve not running
 --- stderr
 --- exit 0
 

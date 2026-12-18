@@ -210,7 +210,8 @@ wait_for 10 grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" || die "
 run "jobcard: producer key" mc jobcard Field --require-gop long-GOP
 gate() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client "$2"; }
 run "gate ping" gate "ping" dit-a
-run "gate health" gate "health" dit-a
+# The gate reads only /run/magvault/health (never MAGVAULT_HEALTH_FILE): none here.
+run "gate health (always /run/magvault/health)" gate "health" dit-a
 run "gate role (producer)" gate "role" dit-a
 run "gate role (normal key)" gate "role" dit-b
 run "gate refused command" gate "rm -rf /" dit-a

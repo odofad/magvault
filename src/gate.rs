@@ -221,8 +221,13 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             reply(&std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default())?;
             Ok(())
         }
-        // PLAN.md D34: the health file, or why it cannot be trusted (read-only).
-        ["health"] => reply(&crate::health::gate_text(&crate::health::path(), crate::time::now_secs())),
+        // PLAN.md D34: the health file, or why it cannot be trusted (read-only). Always the
+        // fixed path: the gate never takes a path from its environment, which an SSH client
+        // may be allowed to set (AcceptEnv).
+        ["health"] => {
+            let file = Path::new(crate::health::DEFAULT_PATH);
+            reply(&crate::health::gate_text(file, crate::time::now_secs()))
+        }
         ["cameras"] => {
             reply(&std::fs::read_to_string(results.join("cameras.txt")).unwrap_or_default())?;
             Ok(())

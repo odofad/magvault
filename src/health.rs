@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 pub const FORMAT: &str = "app-health/1";
 /// Where serve writes it; serve's unit creates the folder (`RuntimeDirectory=magvault`).
 pub const DEFAULT_PATH: &str = "/run/magvault/health";
-/// Another path for the file (tests, a serve run by hand).
+/// Another path for the file (tests, a serve run by hand). Never read by the gate.
 pub const PATH_ENV: &str = "MAGVAULT_HEALTH_FILE";
 /// A file older than this reads as serve not running.
 pub const MAX_AGE_SECS: i64 = 300;
