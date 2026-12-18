@@ -15,6 +15,10 @@ pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> 
     warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
     match cmd {
         "ingest" => server_ingest(&cfg, &mut cli),
+        "status" if cli.flag(&["--check"]) => {
+            cli.reject_unknown(&["--check"])?;
+            Ok(super::status::server_check())
+        }
         "status" => {
             cli.reject_unknown(&[])?;
             super::status::server_status(&cfg)?;

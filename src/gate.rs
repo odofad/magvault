@@ -221,6 +221,8 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             reply(&std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default())?;
             Ok(())
         }
+        // PLAN.md D34: the health file, or why it cannot be trusted (read-only).
+        ["health"] => reply(&crate::health::gate_text(&crate::health::path(), crate::time::now_secs())),
         ["cameras"] => {
             reply(&std::fs::read_to_string(results.join("cameras.txt")).unwrap_or_default())?;
             Ok(())

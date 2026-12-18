@@ -111,11 +111,17 @@ run "server command in a client config" mc reconcile --all
 run "client command in a server config" ms sync
 run "projects without serve" ms projects create Early --require-fps 25 --wait 1
 run "status (server, serve not running)" ms status
+# The health file (PLAN.md D34) goes to a test path instead of /run/magvault/health.
+export MAGVAULT_HEALTH_FILE="$W/run/health"
+mkdir -p "$W/run"
+run "status --check (serve not running)" ms status --check
 
 "$MV" --config "$SCFG" serve > "$W/serve.out" 2>&1 &
 SERVE=$!
 trap 'kill "$SERVE" 2>/dev/null || true' EXIT
 wait_for 10 alive || die "serve did not start"
+wait_for 10 test -s "$MAGVAULT_HEALTH_FILE" || die "serve wrote no health file"
+run "status --check (serve running)" ms status --check
 run "encoder pause" ms encoder pause
 run "encoder status (paused, nothing queued)" ms encoder status
 
@@ -204,6 +210,7 @@ wait_for 10 grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" || die "
 run "jobcard: producer key" mc jobcard Field --require-gop long-GOP
 gate() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client "$2"; }
 run "gate ping" gate "ping" dit-a
+run "gate health" gate "health" dit-a
 run "gate role (producer)" gate "role" dit-a
 run "gate role (normal key)" gate "role" dit-b
 run "gate refused command" gate "rm -rf /" dit-a

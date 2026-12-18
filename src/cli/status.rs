@@ -114,6 +114,27 @@ pub(super) fn server_status(cfg: &config::Config) -> Result<()> {
     Ok(())
 }
 
+/// `magvault status --check` (PLAN.md D34): the health file's problem lines. Exit 0 when
+/// all is well, 1 with problems (serve not running included), 2 when the file cannot be read.
+pub(super) fn server_check() -> std::process::ExitCode {
+    match crate::health::read(&crate::health::path(), crate::time::now_secs()) {
+        crate::health::Check::Ok => {
+            println!("ok");
+            std::process::ExitCode::SUCCESS
+        }
+        crate::health::Check::Problems(lines) => {
+            for l in lines {
+                println!("problem: {}", crate::util::esc(&l));
+            }
+            std::process::ExitCode::from(1)
+        }
+        crate::health::Check::Unreadable(why) => {
+            println!("health file unreadable: {}", crate::util::esc(&why));
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+
 fn server_lines(serve: &str, c: &projects::Counts, q: &Queue) -> Vec<String> {
     let mut l = vec![
         format!("serve     {serve}"),

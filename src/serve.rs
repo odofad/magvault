@@ -217,6 +217,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         mkdir_mode(dir, 0o2750)?;
     }
     let mut events = crate::events::Publisher::default();
+    // The health file for outside monitors (PLAN.md D34); not for `--once`.
+    let mut health = crate::health::Writer::default();
     interrupt::install();
     if !once {
         crate::encoder::record_live(cfg, &db, &log);
@@ -267,6 +269,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
             }
         }
         events.publish(cfg, &db, &log);
+        if !once {
+            health.notice(events.take_problems());
+            health.tick(cfg, &db, &log);
+        }
         if once || interrupt::requested() {
             break;
         }

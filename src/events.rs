@@ -135,6 +135,9 @@ pub struct Publisher {
     failing: Option<String>,
     /// The day (days since 1970) old event files were last deleted.
     pruned: Option<i64>,
+    /// The `problem` events handled since [`Publisher::take_problems`] (their `at` and
+    /// body), for the health file (D34).
+    problems: Vec<(String, String)>,
 }
 
 impl Publisher {
@@ -142,7 +145,12 @@ impl Publisher {
     /// root: the rows are deleted unwritten. Returns how many files were written.
     pub fn publish(&mut self, cfg: &Config, db: &Db, log: &Log) -> usize {
         let Some(dir) = &cfg.paths.events else {
-            // No events folder: recorded events have nowhere to go.
+            // No events folder: recorded events have nowhere to go; the health file still
+            // hears of the problems.
+            let sql = "SELECT seq, at, event, body FROM event_outbox WHERE event = 'problem' ORDER BY seq";
+            for p in db.query_as::<Pending>(sql, &[]).unwrap_or_default() {
+                self.problems.push((p.at, p.body));
+            }
             if let Err(e) = db.execute("DELETE FROM event_outbox", &[]) {
                 return self.said(log, format!("events not cleared: {}", e.msg()));
             }
@@ -164,12 +172,20 @@ impl Publisher {
             }
             // A trace of every event in the daily log (serval retest 5a74744, finding 8).
             log.info("events", &format!("event {seq} {event} written: {name}"));
+            if event == Event::Problem.as_str() {
+                self.problems.push((at, body));
+            }
             written += 1;
         }
         if written > 0 && self.failing.take().is_some() {
             log.info("events", &format!("event files are written to {} again", dir.display()));
         }
         written
+    }
+
+    /// The `problem` events handled since the last call.
+    pub fn take_problems(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.problems)
     }
 
     /// A write problem, logged when it is new (not every 2 s).

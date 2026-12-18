@@ -309,6 +309,54 @@ impl FromRow for CopyJob {
     }
 }
 
+/// A mag (its folder) and a zmag, for the health file (PLAN.md D34).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MagOn {
+    pub folder: String,
+    pub zmag: String,
+}
+
+impl FromRow for MagOn {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(MagOn { folder: r.text("folder")?, zmag: r.text("zmag")? })
+    }
+}
+
+/// Copies marked suspect (they no longer count), by mag folder.
+///
+/// # Errors
+/// A database error.
+pub fn suspect_copies(db: &Db) -> Result<Vec<MagOn>> {
+    db.query_as(
+        "SELECT m.folder AS folder, p.zmag_id AS zmag FROM placements p JOIN mags m ON m.id = p.mag_id
+         WHERE p.status = ?1 ORDER BY m.folder, p.zmag_id",
+        &[PlacementStatus::Suspect.as_str().into()],
+    )
+}
+
+/// Zmag copies that failed at or after `since` (ISO time) and were not queued again after
+/// (a later copy of the same mag to the same zmag that is waiting, running or done).
+///
+/// # Errors
+/// A database error.
+pub fn failed_copies_since(db: &Db, since: &str) -> Result<Vec<MagOn>> {
+    db.query_as(
+        "SELECT DISTINCT m.folder AS folder, j.zmag_id AS zmag FROM copy_jobs j JOIN mags m ON m.id = j.mag_id
+         WHERE j.kind = ?1 AND j.status = ?2 AND j.finished_at >= ?3
+         AND NOT EXISTS (SELECT 1 FROM copy_jobs k WHERE k.kind = ?1 AND k.mag_id = j.mag_id
+           AND k.zmag_id IS j.zmag_id AND k.created_at > j.created_at AND k.status IN (?4, ?5, ?6))
+         ORDER BY m.folder, j.zmag_id",
+        &[
+            CopyKind::ZmagCopy.as_str().into(),
+            CopyJobStatus::Failed.as_str().into(),
+            since.into(),
+            CopyJobStatus::Queued.as_str().into(),
+            CopyJobStatus::Running.as_str().into(),
+            CopyJobStatus::Done.as_str().into(),
+        ],
+    )
+}
+
 const SELECT_JOB: &str = "SELECT j.id, j.mag_id, m.folder, j.zmag_id, j.status, j.bytes_total, j.bytes_done,
     j.requested_by, j.created_at, j.error FROM copy_jobs j LEFT JOIN mags m ON m.id = j.mag_id";
 

@@ -1,0 +1,458 @@
+//! The health file for outside monitors (PLAN.md D34): is anything wrong in Magvault right
+//! now. serve is the one judge. Every [`EVERY_SECS`] it rewrites `/run/magvault/health`
+//! (`app-health/1`, Vitalstatistix `docs/app-health.md`), even when nothing changed: the
+//! file's age is how a reader knows serve is alive. Readers: `magvault status --check`, the
+//! gate's `health` request, the dashboard and stix. A file missing or older than
+//! [`MAX_AGE_SECS`] reads as [`NOT_RUNNING`].
+//!
+//! Problem lines are plain ASCII, at most [`MAX_LINE`] characters, the broken thing first,
+//! and the same problem gives the same line every time: no times, counts or percentages.
+
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::{Context, Result};
+use crate::log::Log;
+use crate::time;
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+
+/// The format, owned by Vitalstatistix and shared by every app it watches.
+pub const FORMAT: &str = "app-health/1";
+/// Where serve writes it; serve's unit creates the folder (`RuntimeDirectory=magvault`).
+pub const DEFAULT_PATH: &str = "/run/magvault/health";
+/// Another path for the file (tests, a serve run by hand).
+pub const PATH_ENV: &str = "MAGVAULT_HEALTH_FILE";
+/// A file older than this reads as serve not running.
+pub const MAX_AGE_SECS: i64 = 300;
+/// What a reader says for a file that is missing or too old.
+pub const NOT_RUNNING: &str = "serve not running";
+const EVERY_SECS: i64 = 60;
+const MAX_PROBLEMS: usize = 5;
+const MAX_LINE: usize = 120;
+/// A failed encode or copy counts this long unless it is retried or succeeds first.
+const FAILED_DAYS: i64 = 7;
+
+/// The health file's path: [`PATH_ENV`] when set, else [`DEFAULT_PATH`].
+pub fn path() -> PathBuf {
+    std::env::var_os(PATH_ENV).filter(|v| !v.is_empty()).map_or_else(|| PathBuf::from(DEFAULT_PATH), PathBuf::from)
+}
+
+/// How serious a problem is: lower first in the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rank {
+    RootMissing,
+    Integrity,
+    Shared,
+    Pool,
+    Drive,
+    Suspect,
+    CopyFailed,
+    EncodeFailed,
+}
+
+/// One problem: its rank and its line.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Problem {
+    pub rank: Rank,
+    pub line: String,
+}
+
+impl Problem {
+    pub fn new(rank: Rank, line: &str) -> Problem {
+        Problem { rank, line: clean(line) }
+    }
+}
+
+/// A line as the format wants it: printable ASCII (anything else becomes `?`), one line,
+/// at most [`MAX_LINE`] characters.
+pub fn clean(s: &str) -> String {
+    let t: String = s
+        .chars()
+        .map(|c| match c {
+            ' '..='~' => c,
+            c if c.is_control() => ' ',
+            _ => '?',
+        })
+        .collect();
+    t.trim().chars().take(MAX_LINE).collect::<String>().trim_end().to_string()
+}
+
+/// The file's text: the format, the time, the state and at most [`MAX_PROBLEMS`] problem
+/// lines, most serious first, each once.
+pub fn render(at: &str, problems: &[Problem]) -> String {
+    let mut p = problems.to_vec();
+    p.sort();
+    let mut lines: Vec<String> = Vec::new();
+    for x in p {
+        if !lines.contains(&x.line) && !x.line.is_empty() {
+            lines.push(x.line);
+        }
+    }
+    lines.truncate(MAX_PROBLEMS);
+    let state = if lines.is_empty() { "ok" } else { "problem" };
+    let mut s = format!("format: {FORMAT}\nat: {at}\nstate: {state}\n");
+    for l in lines {
+        s.push_str(&format!("problem: {l}\n"));
+    }
+    s
+}
+
+/// serve's writer of the health file, and what it remembers between writes.
+#[derive(Default)]
+pub struct Writer {
+    /// When the file is written next (seconds since 1970); 0: at once.
+    next: i64,
+    /// Integrity problems seen as `problem` events (D29), with when: kept [`FAILED_DAYS`].
+    /// Only in memory, so a restart of serve forgets them.
+    integrity: Vec<(i64, String)>,
+    /// The last write error, logged once until writing works again.
+    failing: Option<String>,
+}
+
+impl Writer {
+    /// The `problem` events serve has just published (their `at` and body).
+    pub fn notice(&mut self, events: Vec<(String, String)>) {
+        for (at, body) in events {
+            let kv = crate::textfile::parse_config(&body);
+            let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
+            if get("kind") != crate::events::Problem::Integrity.as_str() {
+                continue;
+            }
+            let mag = get("mag");
+            let line = if mag.is_empty() {
+                "integrity problem".to_string()
+            } else {
+                format!("integrity problem in mag {mag}")
+            };
+            let when = time::parse_iso(&at).unwrap_or_else(time::now_secs);
+            self.integrity.retain(|(_, l)| *l != line);
+            self.integrity.push((when, line));
+        }
+    }
+
+    /// Once every [`EVERY_SECS`]: judge and write the file.
+    pub fn tick(&mut self, cfg: &Config, db: &Db, log: &Log) {
+        let now = time::now_secs();
+        if now < self.next {
+            return;
+        }
+        self.next = now + EVERY_SECS;
+        self.integrity.retain(|(t, _)| now - t < FAILED_DAYS * 86_400);
+        let mut problems = judge(cfg, db, now);
+        problems.extend(self.integrity.iter().map(|(_, l)| Problem::new(Rank::Integrity, l)));
+        let file = path();
+        match write(&file, &render(&time::iso_utc(now), &problems)) {
+            Ok(()) => {
+                if self.failing.take().is_some() {
+                    log.info("health", &format!("the health file is written to {} again", file.display()));
+                }
+            }
+            Err(e) => {
+                let msg = format!("health file not written: {}", e.msg());
+                if self.failing.as_deref() != Some(msg.as_str()) {
+                    log.warn("health", &msg);
+                    self.failing = Some(msg);
+                }
+            }
+        }
+    }
+}
+
+/// Everything serve judges at this moment (the integrity problems it remembers aside).
+fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
+    let mut p = missing_roots(cfg);
+    p.extend(shared_datasets(cfg));
+    if let Ok(pools) = crate::zmag::zfs::pools() {
+        for z in pools.zmags.iter().filter(|z| z.health != "ONLINE") {
+            p.push(Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health)));
+        }
+    }
+    p.extend(from_db(db, &time::iso_utc(now - FAILED_DAYS * 86_400)));
+    p
+}
+
+/// A root that is not there: nothing that lives in it can work.
+fn missing_roots(cfg: &Config) -> Vec<Problem> {
+    let paths = &cfg.paths;
+    let roots = [
+        ("mags", &paths.mags),
+        ("proxies", &paths.proxies),
+        ("bins", &paths.bins),
+        ("db", &paths.db_dir),
+        ("logs", &paths.logs),
+        ("cameras", &paths.cameras),
+        ("encoders", &paths.encoders),
+        ("custom_encode", &paths.custom_encode),
+    ];
+    roots
+        .iter()
+        .filter(|(_, p)| !p.is_dir())
+        .map(|(k, _)| Problem::new(Rank::RootMissing, &format!("root {k} missing")))
+        .collect()
+}
+
+/// What the database says is wrong: drives marked failing, suspect zmag copies, and
+/// failed copies and encodes since `since` that were not tried again. A read error leaves
+/// those lines out (the next minute tries again).
+fn from_db(db: &Db, since: &str) -> Vec<Problem> {
+    let mut p = Vec::new();
+    for serial in crate::zmag::store::failing(db).unwrap_or_default() {
+        p.push(Problem::new(Rank::Drive, &format!("drive {serial} failing")));
+    }
+    for c in crate::zmag::store::suspect_copies(db).unwrap_or_default() {
+        p.push(Problem::new(Rank::Suspect, &format!("copy of {} on {} suspect", c.folder, c.zmag)));
+    }
+    for c in crate::zmag::store::failed_copies_since(db, since).unwrap_or_default() {
+        p.push(Problem::new(Rank::CopyFailed, &format!("copy of {} to {} failed", c.folder, c.zmag)));
+    }
+    for mag in crate::encoder::queue::health::failed_since(db, since).unwrap_or_default() {
+        let folder = crate::mag::store::get(db, &mag).ok().flatten().map_or(mag, |m| m.folder);
+        p.push(Problem::new(Rank::EncodeFailed, &format!("encode of {folder} failed")));
+    }
+    p
+}
+
+/// The archive is never shared over the network (PLAN.md D38): a ZFS dataset under `mags`,
+/// `proxies`, `db` or the config with `sharesmb` or `sharenfs` on is a problem. A root not
+/// on ZFS (before Phase 9) is not checked.
+fn shared_datasets(cfg: &Config) -> Vec<Problem> {
+    let roots =
+        [("mags", &cfg.paths.mags), ("proxies", &cfg.paths.proxies), ("db", &cfg.paths.db_dir), ("config", &cfg.dir)];
+    let mut p = Vec::new();
+    for (key, path) in roots {
+        let Some(dataset) = zfs_dataset(path) else { continue };
+        let Ok(out) = crate::cmd::Cmd::new("zfs")
+            .args(["get", "-H", "-o", "property,value", "sharesmb,sharenfs", dataset.as_str()])
+            .c_locale()
+            .timeout(crate::cmd::QUICK)
+            .run()
+        else {
+            continue;
+        };
+        p.extend(shares(key, &out));
+    }
+    p
+}
+
+/// The ZFS dataset holding `path`, from `findmnt`; `None` when it is not on ZFS.
+fn zfs_dataset(path: &Path) -> Option<String> {
+    let out = crate::cmd::Cmd::new("findmnt")
+        .args(["-n", "-o", "SOURCE,FSTYPE", "-T"])
+        .arg(path)
+        .c_locale()
+        .timeout(crate::cmd::QUICK)
+        .run()
+        .ok()?;
+    let mut w = out.split_whitespace();
+    let (source, fstype) = (w.next()?, w.next()?);
+    (fstype == "zfs").then(|| source.to_string())
+}
+
+/// The problems in `zfs get -H -o property,value sharesmb,sharenfs` output.
+fn shares(key: &str, out: &str) -> Vec<Problem> {
+    let mut p = Vec::new();
+    for line in out.lines() {
+        let mut w = line.split_whitespace();
+        let (Some(prop), Some(value)) = (w.next(), w.next()) else { continue };
+        if value == "off" || value == "-" {
+            continue;
+        }
+        let how = if prop == "sharesmb" { "Samba" } else { "NFS" };
+        p.push(Problem::new(Rank::Shared, &format!("{key} dataset shared over {how}")));
+    }
+    p
+}
+
+/// Write the file atomically, readable by everyone (0644): a temp file beside it, then a
+/// rename. A temp name left over is removed, never followed.
+fn write(path: &Path, text: &str) -> Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    if !dir.is_dir() {
+        crate::bail!("{} is missing (serve's unit creates it: RuntimeDirectory=magvault)", dir.display());
+    }
+    let tmp = dir.join(".health.tmp");
+    match std::fs::remove_file(&tmp) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(e).ctx(format!("cannot remove {}", tmp.display()));
+        }
+        _ => {}
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(&tmp)
+        .ctx(format!("cannot write {}", tmp.display()))?;
+    f.write_all(text.as_bytes()).ctx(format!("cannot write {}", tmp.display()))?;
+    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))
+        .ctx(format!("cannot set the mode of {}", tmp.display()))?;
+    std::fs::rename(&tmp, path).ctx(format!("cannot replace {}", path.display()))
+}
+
+/// What a reader makes of the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Check {
+    Ok,
+    /// The problem lines (serve not running, when the file is missing or old).
+    Problems(Vec<String>),
+    /// The file is there and fresh but cannot be read as `app-health/1`.
+    Unreadable(String),
+}
+
+/// Read the file at `path` as of `now`.
+pub fn read(path: &Path, now: i64) -> Check {
+    let Ok(meta) = std::fs::metadata(path) else { return Check::Problems(vec![NOT_RUNNING.into()]) };
+    let modified = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok());
+    let age = modified.map_or(i64::MAX, |d| now - d.as_secs() as i64);
+    if age > MAX_AGE_SECS {
+        return Check::Problems(vec![NOT_RUNNING.into()]);
+    }
+    match std::fs::read_to_string(path) {
+        Ok(text) => parse(&text),
+        Err(e) => Check::Unreadable(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+/// The file's text read as `app-health/1`.
+pub fn parse(text: &str) -> Check {
+    let kv = crate::textfile::parse_config(text);
+    if kv.first().map(|(k, v)| (k.as_str(), v.as_str())) != Some(("format", FORMAT)) {
+        return Check::Unreadable(format!("not an {FORMAT} file"));
+    }
+    let lines: Vec<String> = kv.iter().filter(|(k, _)| k == "problem").map(|(_, v)| v.clone()).collect();
+    match kv.iter().find(|(k, _)| k == "state").map(|(_, v)| v.as_str()) {
+        Some("ok") if lines.is_empty() => Check::Ok,
+        Some("ok" | "problem") if !lines.is_empty() => Check::Problems(lines),
+        Some("problem") => Check::Problems(vec!["problem".into()]),
+        _ => Check::Unreadable("no state: line".into()),
+    }
+}
+
+/// The gate's `health` answer: the file itself when it is fresh and readable, otherwise
+/// an `app-health/1` text saying why, so the reader on the other end needs one parser.
+pub fn gate_text(path: &Path, now: i64) -> String {
+    match read(path, now) {
+        Check::Ok | Check::Problems(_) if fresh(path, now) => std::fs::read_to_string(path).unwrap_or_default(),
+        Check::Unreadable(why) => {
+            render(&time::iso_utc(now), &[Problem::new(Rank::RootMissing, &format!("health file unreadable: {why}"))])
+        }
+        _ => render(&time::iso_utc(now), &[Problem::new(Rank::RootMissing, NOT_RUNNING)]),
+    }
+}
+
+fn fresh(path: &Path, now: i64) -> bool {
+    std::fs::metadata(path)
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .is_some_and(|d| now - d.as_secs() as i64 <= MAX_AGE_SECS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_are_ascii_one_line_and_short() {
+        assert_eq!(clean("zmag-02 drive 314AKTRKFWCC failing"), "zmag-02 drive 314AKTRKFWCC failing");
+        assert_eq!(clean("caf\u{e9}\nline\u{1b}[31m"), "caf? line [31m");
+        assert_eq!(clean(&"x".repeat(300)).len(), MAX_LINE);
+    }
+
+    #[test]
+    fn the_file_lists_at_most_five_problems_most_serious_first_each_once() {
+        let p = vec![
+            Problem::new(Rank::EncodeFailed, "encode of B failed"),
+            Problem::new(Rank::RootMissing, "root proxies missing"),
+            Problem::new(Rank::EncodeFailed, "encode of B failed"),
+            Problem::new(Rank::Drive, "drive S1 failing"),
+            Problem::new(Rank::CopyFailed, "copy of A to zmag-02 failed"),
+            Problem::new(Rank::Pool, "zmag-02 pool DEGRADED"),
+            Problem::new(Rank::Suspect, "copy of A on zmag-03 suspect"),
+            Problem::new(Rank::EncodeFailed, "encode of C failed"),
+        ];
+        let text = render("2026-12-18T20:00:00Z", &p);
+        let want = "format: app-health/1\nat: 2026-12-18T20:00:00Z\nstate: problem\n\
+                    problem: root proxies missing\nproblem: zmag-02 pool DEGRADED\nproblem: drive S1 failing\n\
+                    problem: copy of A on zmag-03 suspect\nproblem: copy of A to zmag-02 failed\n";
+        assert_eq!(text, want);
+        assert_eq!(parse(&text), Check::Problems(text.lines().skip(3).map(|l| l[9..].to_string()).collect()));
+        assert_eq!(render("t", &[]), "format: app-health/1\nat: t\nstate: ok\n");
+        assert_eq!(parse(&render("t", &[])), Check::Ok);
+    }
+
+    #[test]
+    fn readers_say_serve_not_running_for_a_missing_or_old_file() {
+        let dir = crate::testkit::scratch("health_read");
+        let file = dir.join("health");
+        let now = time::now_secs();
+        assert_eq!(read(&file, now), Check::Problems(vec![NOT_RUNNING.into()]));
+        write(&file, &render("t", &[])).unwrap();
+        assert_eq!(read(&file, now), Check::Ok);
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o644);
+        assert_eq!(read(&file, now + MAX_AGE_SECS + 5), Check::Problems(vec![NOT_RUNNING.into()]));
+        assert!(gate_text(&file, now + MAX_AGE_SECS + 5).contains("problem: serve not running"));
+        assert_eq!(gate_text(&file, now), "format: app-health/1\nat: t\nstate: ok\n");
+        std::fs::write(&file, "hello\n").unwrap();
+        assert!(matches!(read(&file, now), Check::Unreadable(_)));
+        assert!(gate_text(&file, now).contains("problem: health file unreadable"));
+        assert!(write(&dir.join("nope/health"), "x").unwrap_err().msg().contains("RuntimeDirectory=magvault"));
+    }
+
+    #[test]
+    fn a_shared_dataset_is_a_problem_and_off_is_not() {
+        assert!(shares("mags", "sharesmb\toff\nsharenfs\toff\n").is_empty());
+        let p = shares("proxies", "sharesmb\ton\nsharenfs\trw=@192.168.1.0/24\n");
+        let lines: Vec<&str> = p.iter().map(|x| x.line.as_str()).collect();
+        assert_eq!(lines, ["proxies dataset shared over Samba", "proxies dataset shared over NFS"]);
+    }
+
+    #[test]
+    fn the_database_names_failing_drives_suspect_copies_and_failed_work_not_tried_again() {
+        let s = crate::testkit::server("health_db");
+        let db = &s.db;
+        crate::testkit::project(db, "p1", "Lions", crate::ingest::Kind::Real, None);
+        crate::testkit::mag(db, "aaaa", "p1", &[("C0001.MP4", b"x")]);
+        let mag = "aaaa";
+        db.exec(&format!(
+            "INSERT INTO failing_drives VALUES ('S1','x','t','me');
+             INSERT INTO zmags(id, role, pool_guid, created_at) VALUES ('zmag-02','primary','g','t');
+             INSERT INTO placements(id, mag_id, zmag_id, status) VALUES ('p1','{mag}','zmag-02','suspect');
+             INSERT INTO copy_jobs(id, kind, mag_id, zmag_id, status, requested_by, created_at, finished_at)
+               VALUES ('c1','zmag_copy','{mag}','zmag-02','failed','me','2026-12-18T10:00:00Z','2026-12-18T10:01:00Z');
+             INSERT INTO encoder_jobs(id, type, mag_id, profile_id, status, clips_total, output_root, requested_by, created_at, finished_at)
+               VALUES ('e1','320p','{mag}','default-320p','failed',1,'x','me','2026-12-18T10:00:00Z','2026-12-18T10:02:00Z');"
+        ))
+        .unwrap();
+        let lines = |since: &str| from_db(db, since).into_iter().map(|p| p.line).collect::<Vec<_>>();
+        assert_eq!(
+            lines("2026-12-11T00:00:00Z"),
+            [
+                "drive S1 failing",
+                "copy of 20261201_aaaa on zmag-02 suspect",
+                "copy of 20261201_aaaa to zmag-02 failed",
+                "encode of 20261201_aaaa failed",
+            ]
+        );
+        // Older than seven days: no longer counted.
+        assert_eq!(lines("2026-12-19T00:00:00Z").len(), 2);
+        // Tried again: the failure no longer counts.
+        db.exec(&format!(
+            "INSERT INTO encoder_jobs(id, type, mag_id, profile_id, status, clips_total, output_root, requested_by, created_at)
+               VALUES ('e2','320p','{mag}','default-320p','queued',1,'x','me','2026-12-18T11:00:00Z');"
+        ))
+        .unwrap();
+        assert!(!lines("2026-12-11T00:00:00Z").iter().any(|l| l.starts_with("encode")));
+    }
+
+    #[test]
+    fn integrity_events_are_remembered_by_mag() {
+        let mut w = Writer::default();
+        let body = "kind: integrity\nwhat: integrity problem in mag A: x\nmag: A\n".to_string();
+        w.notice(vec![("2026-12-18T20:00:00Z".into(), body.clone()), ("2026-12-18T20:01:00Z".into(), body)]);
+        w.notice(vec![("2026-12-18T20:02:00Z".into(), "kind: encode-failed\nmag: B\n".into())]);
+        let lines: Vec<&str> = w.integrity.iter().map(|(_, l)| l.as_str()).collect();
+        assert_eq!(lines, ["integrity problem in mag A"]);
+    }
+}

@@ -23,7 +23,9 @@ work, out, user, host = sys.argv[1:5]
 
 # Folders and files that are not Magvault's own output, or that change on their own.
 # The work folder's own top level holds the scenario's scratch files, not Magvault's.
-SKIP_DIRS = {"cards", "out"}
+# "run" holds the health file (PLAN.md D34): serve rewrites it every 60 s, so what it says at
+# the end depends on timing; the transcript records it through `status --check` and the gate.
+SKIP_DIRS = {"cards", "out", "run"}
 LOG_DIRS = ("srv/logs", "cli/logs")
 MAX_TEXT = 256 * 1024
 

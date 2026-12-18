@@ -20,6 +20,7 @@ pub mod events;
 pub mod gate;
 pub mod hash;
 pub mod hash_consts;
+pub mod health;
 pub mod ingest;
 pub mod init;
 pub mod interrupt;

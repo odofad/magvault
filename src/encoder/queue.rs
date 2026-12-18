@@ -7,6 +7,7 @@
 
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::{Error, Result};
+pub mod health;
 
 crate::text_enum! {
     /// `encoder_jobs.status`. A new job is queued.
@@ -42,7 +43,7 @@ crate::text_enum! {
     }
 }
 
-fn s(v: impl std::fmt::Display) -> Value {
+pub(super) fn s(v: impl std::fmt::Display) -> Value {
     v.to_string().into()
 }
 

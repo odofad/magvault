@@ -51,6 +51,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
 | `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
+| `/run/magvault/health` (`MAGVAULT_HEALTH_FILE`) | `serve` (`health`), every 60 s | `magvault status --check`, the gate's `health`, the dashboard, Vitalstatistix | yes (the gate's `health`; stix's collector) | `format: app-health/1` (Vitalstatistix's, not a `magvault-*` format); mode 0644 | `health::the_file_lists_at_most_five_problems_…` | through `status --check` and the gate (the file itself changes with time) |
 | `<zmag>/magvault-zmag.txt` | `serve` (zmag worker: when it is missing, after each copy) | people (PLAN.md "On-zmag manifest") | travels with the zmag | `format: magvault-zmag/1`, then `id:`, `role:`, `created:`, `# mags`, `mag: <uuid>` lines | `zmag::copy::a_queued_copy_runs_…` | no |
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<mags>/.clearing-<folder>/` | serve (`mag-purge`: the cleared mag's folder, renamed whole) | the root helper (`zmag-clear` deletes it) | no | exempt (a mag folder awaiting deletion) | `zmag::apply::evict_needs_two_copies_…` | no |
@@ -162,6 +163,43 @@ checks every value again, creates what is missing, rewrites only those lines of
 `path.conf` and answers `path.conf saved (<key>: <old> → <new>; …); restart serve to use
 the new roots`. The client's Settings write the client's own `path.conf` directly
 (`proxy_cache`, `server_host`, `server_user`), the same way: only the changed lines.
+
+**The health file (PLAN.md D34).** An outside format, `app-health/1`, owned by Vitalstatistix (`docs/app-health.md` in `odofad/Vitalstatistix`, locked at `7e05177`). serve rewrites it every 60 s, atomically, even when nothing changed: its age is how a reader knows serve is alive. The lines, in order:
+
+```text
+format: app-health/1
+at: 2026-12-18T20:00:00Z
+state: problem                     (or ok, with no problem lines)
+problem: zmag-02 pool DEGRADED     (at most 5, most serious first; plain ASCII, at most 120 characters)
+```
+
+Problems, most serious first:
+- `root <key> missing`;
+- `integrity problem in mag <folder>` (from reconcile's `problem` events; kept 7 days, forgotten when serve restarts);
+- `<mags|proxies|db|config> dataset shared over <Samba|NFS>` (D38: ZFS roots only);
+- `<zmag> pool <state>` (a zmag pool not ONLINE);
+- `drive <serial> failing`;
+- `copy of <mag> on <zmag> suspect`;
+- `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again.
+
+A reader treats a file missing or older than 5 minutes as `serve not running`. The gate's `health` answers that case in the same format, so a reader on another machine needs one parser.
+
+Setup on the server, until Phase 9's package ships it:
+- serve's unit makes the folder (`sudo systemctl edit magvault-serve`):
+
+  ```ini
+  [Service]
+  RuntimeDirectory=magvault
+  RuntimeDirectoryMode=0755
+  ```
+
+  Without it serve logs one WARN, `health file not written: /run/magvault is missing …`, and readers say `serve not running`.
+- For Vitalstatistix, `/etc/stix/apps.d/magvault` (root, mode 644):
+
+  ```text
+  health=/run/magvault/health
+  max_age_minutes=5
+  ```
 
 **Event files (PLAN.md D29).** One file per event, for scripts outside Magvault. The name is
 `<UTC time YYYYMMDDTHHMMSSZ>-<seq, 8 digits>-<event>.txt`, so names sort in order; `seq`

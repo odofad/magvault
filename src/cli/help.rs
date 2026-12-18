@@ -141,6 +141,10 @@ its own thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU prof
 the VAAPI device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
 custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
 
+Every 60 s it also rewrites the health file for monitors, /run/magvault/health (app-health/1;
+the folder comes from the unit's RuntimeDirectory=magvault; MAGVAULT_HEALTH_FILE names
+another path).
+
 SETTINGS (magvault.conf)
   encoder: gpu|cpu                 default gpu
   default_profile_320p             CPU profile (default-320p)
@@ -159,7 +163,7 @@ const GATE: &str = "\
 magvault gate — forced command for a client's SSH key
 
 Reads SSH_ORIGINAL_COMMAND and allows only: upload into this client's spool (rrsync -wo),
-commit <folder>, status <folder>, projects, requirements, cameras, ping, log. Everything
+commit <folder>, status <folder>, projects, requirements, cameras, health, ping, log. Everything
 else is refused. Put it in
 the client's authorized_keys line; it is not run by hand.
 
@@ -202,11 +206,17 @@ the mags that wait for the server (local staging and each mounted field set).
 SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
 waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
 
+FLAGS (server)
+  --check             only the health file (/run/magvault/health, as monitors read it):
+                      `ok` and exit 0, one `problem:` line each and exit 1 (a file missing
+                      or older than 5 minutes is `serve not running`), exit 2 unreadable
+
 FLAGS (client)
   --scan-root <dir>   treat each folder in <dir> as a mounted volume (repeatable)
 
 EXAMPLE
   magvault status
+  magvault status --check
 ";
 
 const SYNC: &str = "\
