@@ -48,6 +48,8 @@ pub struct Data {
     pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
     pub counts: Counts,
     pub serve: String,
+    /// The health file (PLAN.md D34) as a reader sees it; `None` before the first read.
+    pub health: Option<crate::health::Check>,
     pub error: Option<String>,
 }
 

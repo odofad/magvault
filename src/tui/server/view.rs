@@ -157,11 +157,27 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         if app.data.paused { " · PAUSED" } else { "" },
         if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
     )));
+    l.extend(health_lines(app.data.health.as_ref()));
     if let Some(e) = &app.data.error {
         l.push(Line::raw(""));
         l.push(Line::styled(format!("  Database: {e}"), warn()));
     }
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
+}
+
+/// The dashboard's Health rows: the health file as outside monitors see it (PLAN.md D34).
+fn health_lines(h: Option<&crate::health::Check>) -> Vec<Line<'static>> {
+    use crate::health::Check;
+    match h {
+        None => Vec::new(),
+        Some(Check::Ok) => vec![Line::raw("  Health       ok")],
+        Some(Check::Unreadable(why)) => vec![Line::styled(format!("  Health       file unreadable: {why}"), warn())],
+        Some(Check::Problems(lines)) => {
+            let mut l = vec![Line::styled(format!("  Health       {} problem(s)", lines.len()), warn())];
+            l.extend(lines.iter().map(|p| Line::styled(format!("               {p}"), warn())));
+            l
+        }
+    }
 }
 
 fn group(p: &Project) -> &'static str {
@@ -709,6 +725,22 @@ mod tests {
         press(&mut a, &[key(KeyCode::Up); 12]);
         assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::Refresh]);
         assert_eq!(a.screen, Screen::Projects);
+    }
+
+    #[test]
+    fn the_dashboard_shows_the_health_file_as_monitors_see_it() {
+        use crate::health::Check;
+        let mut a = super::super::tests::admin();
+        a.data.health =
+            Some(Check::Problems(vec!["zmag-02 pool DEGRADED".into(), "encode of 20261201_a failed".into()]));
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            for want in ["Health       2 problem(s)", "zmag-02 pool DEGRADED", "encode of 20261201_a failed"] {
+                assert!(s.contains(want), "{w}x{h} misses {want:?}\n{s}");
+            }
+        }
+        a.data.health = Some(Check::Ok);
+        assert!(screen(&a, 120, 36).contains("Health       ok"));
     }
 
     #[test]

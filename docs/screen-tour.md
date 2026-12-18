@@ -10,7 +10,7 @@ Colour matters (PNG too): **[c]**.
 
 | Screen | Short name | States |
 |---|---|---|
-| Dashboard | `dash` | idle; another module selected with `↓` (the `▶` marker moves, D25); with a request waiting for serve; with a refusal in the footer **[c]**; F1 help; as a producer (admin-only entries hidden or refused) |
+| Dashboard | `dash` | idle; another module selected with `↓` (the `▶` marker moves, D25); the Health row ok, and with problems (D34); with a request waiting for serve; with a refusal in the footer **[c]**; F1 help; as a producer (admin-only entries hidden or refused) |
 | Project manager | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
 | Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
 | Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |

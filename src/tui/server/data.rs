@@ -4,7 +4,11 @@ use super::*;
 
 /// Read everything the screens show (read-only database).
 pub fn gather(cfg: &Config) -> Data {
-    let mut d = Data { serve: crate::gate::serve_state(&projects::results_dir(cfg)), ..Default::default() };
+    let mut d = Data {
+        serve: crate::gate::serve_state(&projects::results_dir(cfg)),
+        health: Some(crate::health::read(&crate::health::path(), crate::time::now_secs())),
+        ..Default::default()
+    };
     let r = (|| -> Result<()> {
         let db = Db::open_readonly(&cfg.paths.db_file())?;
         d.projects = projects::store::list(&db)?;
