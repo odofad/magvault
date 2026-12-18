@@ -53,7 +53,8 @@ db/
   magvault.sqlite                  # single database file
 
 mags/                              # flat, no subfolders
-  <YYYYMMDD>_<mag-uuid>/           # shoot day (operator-confirmed) + UUID
+  <YYYYMMDD>_<mag-uuid>/           # shoot day (operator-confirmed) + UUID; from Phase 7
+                                   # <YYYYMMDD>_<Location>_<Camera>_<mag-uuid> (D37)
     <exact contents of the card>   # original filenames + sidecars only
     magcard.txt                    # complete manifest + confirmed metadata
     ascmhl/                        # ASC MHL inventory (standard checksum manifest)
@@ -101,7 +102,7 @@ No project folders on disk. All project relationships live in the database.
 
 - One physical card = one mag, unless explicitly split later.
 - One camera only. No mixing sources, cameras, or formats inside a mag. A card whose live media names more than one camera is never ingested silently: ingest warns and asks; `--yes` refuses unless `--mixed-ok` is given, and the mag card then records every model (`mixed_cameras`).
-- Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation.
+- Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation. From Phase 7 the name also carries the shoot location and the camera, both required at ingest: `<YYYYMMDD>_<Location>_<Camera>_<mag-uuid>` (D37).
 - Contents: exact verified copy of the card (original filenames + matching sidecars). If it was not on the SD card, it is not in the mag folder — except `magcard.txt`, the ASC MHL inventory, and the hidden `.magvault/` backups of the card.
 - No junk filter. Files that were on the card are copied, including `SALVAGE.TMP`, sidecars, and other non-media. Magvault does not drop them.
 
@@ -1447,7 +1448,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D36 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D37 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1985,4 +1986,18 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 - Results come back only as imports (D31). Proposed with it: daily snapshots of `mags` and `proxies`, 7 kept.
 - **Open, for the owner:** sealing mags at commit (camera folders still belong to the upload account: a no-password helper verb, or serve copying uploads); apps on another machine (`rrsync -ro` over SSH, on the owner's go, or read-only NFS); whether an app may request a cold pull-back; names of people in the catalogue.
 - **When:** Phase 8, with D35. The reader group and ACLs could come earlier for SpeciesNet.
+
+### D37. Location and camera in the mag folder name (decided 2026-12-18)
+
+The owner's decision on 18 December 2026: the mag folder name carries more readable parts, and only parts that are fixed and correct at ingest, with no exceptions.
+
+- **The name:** `<YYYYMMDD>_<Location>_<Camera>_<mag-uuid>`, e.g. `20250520_Maasai-Mara_FX6_4f1c9a2e-…`. The date stays first (folders sort by shoot day), the UUID last (no two mags ever clash). Parts are separated by `_`; inside a part only letters, digits and `-` (a space becomes `-`). Location at most 24 characters, camera at most 12. **Never renamed**, as before.
+- **Camera:** the camera profile's `short_name:` (D2), chosen at ingest and now required. `Mixed` for a mixed-camera card (`mixed_cameras`). A later correction of `short_name:` changes the screens, not the folder.
+- **Location:** where the card was mainly shot. Each clip keeps its own Location in Logging.
+- **Locations come only from the server.** One list, `locations.txt` on the config dataset (`magvault-locations/1`), one spelling per place, already in folder form. It is added to on the server only. Clients get the list from the server whenever they connect, like the project list, and keep a copy for offline work. Ingest offers a **picker only**: typing filters the list and never makes a new name. The CLI's `--location` must match a name on the list exactly; `--yes` without it refuses. An operator cannot misspell a location.
+- **The SOP:** a shoot's locations are confirmed on the server and synced to every client **before the team heads out**. The client shows when its list was last synced and how many locations it holds, so the check is part of leaving. A location missing on an offline client is a breach of the SOP: ingest refuses, with a message saying to connect and sync. The card stays on its SD card until then.
+- **Ingest shows the full folder name** before the operator confirms, because it cannot be changed afterwards. A wrong pick stays in the folder name for good; the database and the screens can be corrected, as with the mag card's name snapshot (D2).
+- **Reading names:** code takes the date from the front and the UUID from the end, never the middle, so `<YYYYMMDD>_<mag-uuid>` folders stay valid. Everything that names a mag folder follows: the mag card, field backups, zmag copies and their manifests, events (D29), import file names (D31), exports (D35) and the catalogue (D36).
+- **When:** Phase 7, with names and projects (D1–D4).
+- **Open:** who adds locations on the server (the admin only, or producers too); whether Logging's Location field (D9) uses the same list instead of learned values; whether the test mags on serval and elever keep their old names or are cleared; the SOP's own text.
 
