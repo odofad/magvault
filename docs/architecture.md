@@ -17,7 +17,9 @@ Two kinds of machine run the same `magvault` binary, told apart by their config 
 
 Outside tools (SpeciesNet on a CUDA machine, a script that sends a message when a drive fails)
 never run inside Magvault. They read the **event files** serve writes (PLAN.md D29) and, from
-Phase 8, offer **import files** that a person applies in Logging (D31).
+Phase 8, offer **import files** that a person applies in Logging (D31). Clients and Connections,
+workbees, transcripts and a desktop client are sister projects built the same way
+(`project-scope-features.md` in `odofad/database`).
 
 ```mermaid
 flowchart LR

@@ -11,7 +11,7 @@ Built with Rust edition 2021; minimum Rust version **1.89** (`rust-version` in C
 ## Design principles
 
 - **Everything is a file.** SQLite database (one file), mag-dump directories, plain-text mag cards, export cards, profiles, logs. You can `ls`, `rsync`, `cat`, or query with `sqlite3` when the interface is down.
-- **Terminal first.** All core modules are ratatui screens. Keyboard driven. A separate mouse-first desktop client is a later option.
+- **Terminal first.** All core modules are ratatui screens. Keyboard driven. A mouse-first desktop client would be a sister project beside Magvault.
 - **Files are the long-term record.** The database is the fast index and is authoritative for metadata. The file manifest (names, sizes, SHA-256) is fixed at ingest. Logging fields are written back to the mag card so a lost database can be rebuilt.
 - **Immutable raw media.** Original camera filenames and all sidecars are never renamed or altered.
 - **Hash at ingest.** SHA-256 is computed when the card is first read. Every later copy (USB backup, server, zmag) is verified against those stored hashes.
@@ -76,13 +76,14 @@ Photo mags (D30): photos as media, shared numbering, JPEG previews, Logging by k
 **Phase 9 – ZFS on the server, packaging**  
 Install screen, database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and PPA. Telemetry file and profile updates.
 
-**Phase 10 – Clients and Connections**  
+**Phase 10 – One system user per key**  
 One system user per key (D32). Key module USB export removed. After security review of the design.
 
-**Phase 11 – Workbees and transcripts**
+**Phase 12 – Remote stations**  
+Remote zmag stations. (Moved from Phase 6 on 16 December 2026.)
 
-**Phase 12 – Remote stations and desktop client**  
-Remote zmag stations and the separate mouse-first desktop client. (Moved from Phase 6 on 16 December 2026.)
+**Sister projects** (moved out 18 December 2026)  
+Clients and Connections (deploy, hardening, WireGuard gateway), workbees, transcripts, species tagging and a mouse-first desktop client are built beside Magvault, not in it. They hear from Magvault through event files and answer through import files. The list and their designs: `project-scope-features.md` in `odofad/database`.
 
 Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
@@ -92,7 +93,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phase 5 built** (16 December 2026). Export bins, Key module, Logs, Settings, Sudo helper, event files and the Profile Editor are in, and every screen action has a command (no CLI gap left; `docs/tui-cli-parity.md`). It closes after its hardware test on serval (the phase gate).
 
-**Phases 7–12 decided.** Phase 8b (pictures) split off 16 December. Remote zmag stations and the desktop client moved to Phase 12. Phase 7 waits for the owner’s go.
+**Phases 7–10 and 12 decided.** Phase 8b (pictures) split off 16 December. On 18 December Clients and Connections, workbees, transcripts and the desktop client moved out to sister projects, and Phase 11 with them. Phase 7 waits for the owner’s go.
 
 Full plan, decisions and current placement of remaining features: `PLAN.md`.
 

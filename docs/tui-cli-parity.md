@@ -178,7 +178,7 @@ equivalent; it prints the keys as sshd needs them.
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | the client keys by label and fingerprint | `magvault keys` | done |
-| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `magvault keys generate <label> [--out <file>]`: printed once or written to a new file; no USB option (the screen's `u` goes in Phase 10, D22) | done |
+| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `magvault keys generate <label> [--out <file>]`: printed once or written to a new file; no USB option (the screen's `u` goes in Phase 10, D27) | done |
 | `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | `magvault keys add <label> <public key>` | done |
 | `x` | revoke the selected key, after a confirm (`key-revoke`) | `magvault keys revoke <label> [--yes]` | done |
 | `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
@@ -269,4 +269,4 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 
 None. G7–G13 were closed in Phase 5 (16 December 2026), before Phase 7 adds more screens.
 Every TUI action has a CLI path, except the Key module's USB export, which Phase 10 removes
-(D22): `magvault keys generate --out` writes to a mounted stick as to any path.
+(D27): `magvault keys generate --out` writes to a mounted stick as to any path.

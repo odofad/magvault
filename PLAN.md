@@ -1,6 +1,6 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 16 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–12 decided (D26), not started (Phase 7 waits for the owner's go).
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 18 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–10 and 12 decided (D26), not started; Clients and Connections, workbees, transcripts and the desktop client moved out to sister projects (`project-scope-features.md` in `odofad/database`). Phase 7 waits for the owner's go.
 
 ### Hashing
 
@@ -740,7 +740,6 @@ The dashboard is the first screen after launch. It shows status and is the way t
   - Working mounts (the datasets that hold mags, proxies, bins, db, etc. from path.conf): pool/dataset name, mountpoint, state (ONLINE / DEGRADED / FAULTED / UNAVAIL), used/available.
   - Mounted zmags: same health view as before (overall state + any non-ONLINE drives).
 - Module menu (left-hand list): Ingest, Logging, Library, Export bins, Zmag manager, Profile Editor (admin), Logs, Settings.
-- Clients and Gateway are grouped under one entry: Clients and Connections (from Phase 10; an optional module outside the core, D22).
 - From Phase 8 the menu moves with `↑↓` and opens with `Enter` (D8, D25). From Phase 9 it shows the database, mag count and ZFS blocks (D16).
 - Reads local telemetry file + light local checks (`zfs list`, `zpool status`).
 
@@ -849,9 +848,7 @@ Not built; it comes in Phase 8 (placed 16 December 2026).
 - **Proxy preference**: logging prefers server-generated 320p proxies. Client can pull them when ready. Explicit fallback to quick temporary local proxies for a single mag when offline or server proxies are not yet available.
 - Camera raws are never used for casual playback.
 
-**Desktop client** (Phase 12, separate; moved from Phase 6 on 16 December 2026)
-- Standalone mouse-first application (egui/Vulkan or similar).
-- Not part of the current terminal work. Terminal version remains primary.
+**Desktop client:** moved out to a sister project on 18 December 2026 (`project-scope-features.md` in `odofad/database`). It drives Magvault through the command line and the gate; the terminal version stays complete on its own.
 
 ## Encoder module
 
@@ -1125,7 +1122,7 @@ Magvault is extended by modules we build. There are no third-party plugins.
 - It must not write outside its configured roots.
 - The dashboard menu lists enabled modules. Core (dashboard, ingest) is always present.
 - Later phases (encoder, library, logging, zmag, settings, keys) are modules in this sense. They are not plugins.
-- Outside tools are not modules either, and never run inside Magvault. They read event files (D29) and offer import files that a person applies (D31). Clients and Connections (D22) is an optional module of ours, kept outside the core.
+- Outside tools are not modules either, and never run inside Magvault. They read event files (D29) and offer import files that a person applies (D31). Clients and Connections, workbees, transcripts and the desktop client are sister projects (`project-scope-features.md` in `odofad/database`).
 
 ## CLI and scripting
 
@@ -1380,7 +1377,7 @@ Status on 16 December 2026 (checked against the code):
 | Module | Status |
 |---|---|
 | Export bins browser (read-only, shortcut to Library) | Built |
-| Key module (admin, generate or accept, USB export, discard on leave) | Built. USB export is removed in Phase 10 (D22). |
+| Key module (admin, generate or accept, USB export, discard on leave) | Built. USB export is removed in Phase 10 (D27). |
 | Logs viewer (file-based, 30-day default) | Built |
 | Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). The optional `events:` root is not shown yet. |
 | Sudo helper (single root-owned binary, password every time) | Built |
@@ -1401,7 +1398,7 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 | Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Phase 9**, with the dashboard blocks (D16) that show ZFS and drive health |
 | Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
 
-### Phases 7–12 – Projects, Library and Logging, pictures, ZFS, clients, workbees, remote stations
+### Phases 7–12 – Projects, Library and Logging, pictures, ZFS, users per key, remote stations
 
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
@@ -1409,15 +1406,15 @@ Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this 
 - Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31); the export media copy into bins, playback and soft lock.
 - Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
 - Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks with the telemetry file, PPA packaging with profile updates.
-- Phase 10 – Clients and Connections (optional module): deploy, hardening, WireGuard gateway.
-- Phase 11 – Workbees and transcripts.
-- Phase 12 – Remote zmag stations and the separate mouse-first desktop client (moved from Phase 6 on 16 December 2026).
+- Phase 10 – One system user per key (D32).
+- Phase 11 – none (workbees and transcripts moved out to sister projects, 18 December 2026).
+- Phase 12 – Remote zmag stations (moved from Phase 6 on 16 December 2026).
 
 ### Phase 6 – Polish
 - Split function.
 - HQ proxy toggle.
 - Docs.
-- Remote zmag stations and the desktop client moved to Phase 12 on 16 December 2026. (Packaging moved to Phase 9, D21.)
+- Remote zmag stations moved to Phase 12 on 16 December 2026; the desktop client moved out to a sister project on 18 December 2026. (Packaging moved to Phase 9, D21.)
 
 ## Borrowed ideas
 
@@ -1640,7 +1637,6 @@ The CLI keeps the convention it already has, which is the one `git`, `docker` an
 | Quick and advanced search | `magvault search <words> [--camera <c>] [--project <p>] [--since <date>] [--until <date>] [--min-stars <n>] [--slow-motion] [--mags]` (`OR` / `AND` in the words; like `apt search`) |
 | Logging setup | `magvault logging picks list\|add\|remove <kind> <value>`, `magvault logging species list\|add\|remove <name>`, `magvault logging values list\|rename <kind> <old> <new>` |
 | Install | `magvault install [--adopt]` |
-| Clients and Connections | `magvault clients list\|add\|revoke\|deploy <label>`, `magvault gateway deploy\|rotate\|status` |
 
 Every command sends the same request the TUI sends, and prints the same answer.
 
@@ -1670,18 +1666,11 @@ bins/
 
 ### D13. Workbees
 
-A workbee is a machine (or the server itself) that runs jobs one at a time. It owns neither the database nor the mags.
-- The server keeps the queues (`encoder_jobs`, later others). A workbee claims the next job it may run, does it, returns the result and marks it done. Never more than one at a time.
-- A claimed job has a **lease**: the workbee reports every 30 s while it works. After **5 minutes** with no report the job is queued again (the lease does not limit how long a job may run). A job that fails or is lost **3 times** is marked failed and logged.
-- It connects over SSH with a restricted key. It fetches what it needs and returns the result through the gate / spool, never straight into the database.
-- Fetched sources and returned results are **hash-checked**, as every copy is. serve checks a result (hash, expected format) before accepting it.
-- Encoder jobs first; transcripts and species tagging (SpeciesNet) use the same loop later.
+Moved out of Magvault on 18 December 2026, with its design, to a sister project (`project-scope-features.md` in `odofad/database`). Magvault's encoder stays local on the server. A sister's workers start from event files (D29) and return results only as import files (D31).
 
 ### D14. Transcripts
 
-- A transcript is a **plain-text file** on its own dataset: `transcripts/<mag folder>/<clip number>.txt` (a path root in `path.conf`). The database indexes it (clip, language, model, created). The mag folder is never touched.
-- If the database is lost, transcripts are rebuilt from the files.
-- A transcript job is queued from the Library and run by a workbee.
+Moved out of Magvault on 18 December 2026, with its design, to a sister project (`project-scope-features.md` in `odofad/database`). Magvault has no `transcripts` root, and its search does not find words spoken in a clip.
 
 ### D15. The database dataset
 
@@ -1710,7 +1699,7 @@ A workbee is a machine (or the server itself) that runs jobs one at a time. It o
 ### D18. Config and system files
 
 - **On the system, as the OS expects** (D21): binaries, the helper, systemd units, the sudoers rule, `/etc/magvault` (the pointer file and the helper's own settings, root owned). The root helper only ever reads its settings from `/etc/magvault`.
-- **On the config dataset:** everything else (`path.conf`, `magvault.conf`, profiles, `logging.conf`, `species.txt`, client files (D22), gateway config).
+- **On the config dataset:** everything else (`path.conf`, `magvault.conf`, profiles, `logging.conf`, `species.txt`).
 - **A copy of the system files** is kept in the pool (`system-backup/` on the config dataset) with a sha256 manifest and the numeric user and group IDs. It is refreshed whenever one of them changes. It is only read by `magvault install` when restoring.
 
 ### D19. Moving the pool to a new server
@@ -1732,42 +1721,13 @@ No Magvault export or import step. ZFS checksums and snapshots carry the integri
 - Magvault is installed from a **PPA** and follows the Debian / Ubuntu packaging rules:
   - binaries in `/usr/bin`, the helper in `/usr/lib/magvault/`, systemd units in the package, `/etc/magvault` for system settings;
   - users and groups made by the package's install script;
-  - dependencies (rsync, ffmpeg, zfsutils-linux, smartmontools, wireguard-tools, …) from the OS package manager.
+  - dependencies (rsync, ffmpeg, zfsutils-linux, smartmontools, …) from the OS package manager.
 - Launchpad builds from source with no network, so the source package carries every Rust dependency (`cargo vendor`).
 - Supported: Ubuntu LTS (server or desktop).
 
-### D22. Clients and Connections (optional module, outside the core)
+### D22. Clients and Connections
 
-Magvault keeps footage moving between machines, so it ships this module, but **the core never depends on it**: ingest, logging, Library, exports and zmags work without it, and a client can still be set up by hand.
-
-**Client terminal** (server only; on the Dashboard as "Clients and Connections", with two parts: Clients and Gateway)
-- A client is a **key pair plus a WireGuard slot**, not a machine. Each shows its label, connected or not, and its ping, checked slowly. Details: last handshake, allowed IP, key fingerprint.
-- Each client is a plain-text file on the config dataset (`clients/<label>.client`: label, key fingerprint, WireGuard slot, role note).
-- Add, revoke, re-pair and deploy are logged.
-
-**Deploy client** (an action next to each client)
-- The operator gives the IP, a username and its password. The password is used for this deploy only: never stored or logged.
-- On first connect the client's SSH host key fingerprint is shown and the operator confirms it.
-- The server runs its deploy script over SSH. The script adds the PPA and installs Magvault with `apt` (the client needs internet for this), creates `magvaultclient`, installs the key and the config, and sets up WireGuard.
-- **Keys:** the server makes the client's key pair and its WireGuard key, pushes them in the deploy, and does not keep the private keys. It keeps the public keys.
-- **Hardening is automatic.** The operator is told before the deploy starts what will happen; nothing is asked:
-  - password SSH login is turned off, **after** key login has been tested and works;
-  - the firewall allows only SSH and WireGuard;
-  - security updates stay on;
-  - no root login;
-  - the console logs in, and the Magvault UI opens straight after the login (the OS login is the lock).
-- A desktop gets a terminal that opens Magvault after login. No desktop is installed on a server.
-- Every file the deploy pushes is hash-checked on the client.
-
-**Gateway (WireGuard)**
-- Deploy gateway: the operator gives a VPS's IP, username and password (used once). The tool installs WireGuard, makes the gateway keys, writes a hardened config (key only, firewall for SSH and the WireGuard port), starts it and backs the config up to the config dataset (its private key at mode 600).
-- If a gateway is already active (talking and pinging), it asks the operator to change the DNS address first. Clients reach the gateway by domain name by default; without WireGuard, a client can be given an IP and port.
-- **Alive check:** after a new config, the server's peer must complete a handshake within 60 s, or the gateway goes back to its last-known-good config.
-- **Key rotation** (for a leak) makes new gateway keys and pushes the new public key to every client as part of the rotation.
-- Moving the VPS: change the address on the domain, deploy the gateway on the new machine; the config comes back from the dataset.
-- SSH stays the trust layer inside the tunnel; the gateway cannot read Magvault traffic.
-
-**Client backup:** a client keeps its config locally (no ZFS). It is restored by deploying it again. There is no USB key export any more (D27: the Key module's USB export goes when this module ships).
+Moved out of Magvault on 18 December 2026, with its design (client deploy and hardening, the WireGuard gateway, key rotation), to a sister project (`project-scope-features.md` in `odofad/database`). It needs root on the server and every client, which Magvault's one sudo helper is not for. A client is still set up by hand (`docs/phase2.md`), and `magvault keys` takes its public key. The Key module's USB export still goes in Phase 10 (D27): `magvault keys generate --out` is the handover.
 
 ### D23. Everything is a file
 
@@ -1777,14 +1737,13 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 |---|---|---|
 | Mags, manifests, logging, projects and numbers | mag folder (`magcard.txt` `/2`, ASC MHL) | rebuilt from the cards |
 | Exports | `exportcard.txt` in each bin | rebuilt from the cards |
-| Transcripts | `transcripts/<mag folder>/<clip>.txt` | rebuilt from the files |
 | Zmag copies | the manifest on each zmag | rebuilt when each zmag is seen again |
 | Config, profiles, `logging.conf`, `species.txt` | config dataset | not affected |
 | Clients, gateway config, system-file copy | config dataset | not affected |
 | System users of Magvault's keys (D32, from Phase 10) | `users.txt` on the config dataset, and the system-file copy (D18) | not affected; adopt recreates the accounts with the same user IDs |
 | Drives SMART calls failing | `failing-drives.txt` on the config dataset, and the database | not affected |
 | Learned People and Location values, use counts | database | counted again from the clips |
-| Job queues (encoder, copies, workbees) | database | queued again from what is missing |
+| Job queues (encoder, copies) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
 | Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
 | Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
@@ -1808,9 +1767,10 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. The export media copy into bins, playback and soft lock (placed 16 December 2026). |
 | 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). The telemetry file and profile updates (placed 16 December 2026). |
-| 10 | Clients and Connections (D22) and one system user per key (D32), after a security review of their design. The Key module's USB export is removed. |
-| 11 | Workbees and transcripts (D13, D14). |
-| 12 | Remote zmag stations and the separate mouse-first desktop client (moved from Phase 6 on 16 December 2026). |
+| 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. |
+| 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
+
+Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`project-scope-features.md` in `odofad/database`); Phase 11 went with them.
 
 Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) are Phase 8b, their own phase after Phase 8 (decided 16 December 2026).
 
@@ -1823,8 +1783,8 @@ Edited in this commit (each marked "from Phase N" where the code does not do it 
 Edited when the phase is built:
 - Phase 7: the encoder profile note (the CPU example's `notes:` line under "Encoder profiles" and `share/encoders/default-320p.enc`: "Queued only after assignment to a real project"), "SQLite schema" (`projects`, `mags`), "Mag rules" (project link), "Mag card format", "Conflict handling", "Soft lock", "Assignment pull-back", "Temp project names", "Offline temp project", "Project manager — Phase 2", `.cam` schema (`short_name:`), `docs/formats.md`, `docs/glossary.md` (Project, Unassigned, display name), the mockups.
 - Phase 8: "Library module", "Logging module", the Phase 5 commands `magvault logging`, `exports` and `mags` (Phase 8 adds subcommands: D10a), "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
-- Phase 9: "Directory layout (locked)" (`transcripts` root, config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
-- Phase 10: "User model", "Key module" (no USB export), `magvault keys` (the sudo step, `--producer` / `--admin` as groups, revoke locks the account, the label rules of D32), "Threat model" (deploy, gateway; S12 fixed by D32), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
+- Phase 9: "Directory layout (locked)" (config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
+- Phase 10: "User model", "Key module" (no USB export), `magvault keys` (the sudo step, `--producer` / `--admin` as groups, revoke locks the account, the label rules of D32), "Threat model" (S12 fixed by D32; the deploy and gateway rows go to the sister project), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
 - With D31: "Logging module", "Logging screen behaviour", `docs/formats.md` (`magvault-import/1`), Settings (the `imports:` root).
 - With D30: "Directory layout (locked)" (photo previews), "SQLite schema" (`clips.kind`), "Mag rules" (photos are media), "Proxies", "Library module", "Logging fields (locked)", "Media playback" (showing a picture), the `.cam` files (photo layouts), `docs/formats.md`.
 
@@ -1842,8 +1802,8 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - **How:** the step records its event in the database **in the same transaction** where it can (table `event_outbox`, schema 5), so an event exists only for a step that is fully done. serve writes the pending events as files every 2 s and removes the rows. Recorded in the step's transaction, an event commits or fails with its step; recorded after a step (an encode or copy that has ended), a failure to record is a WARN and the step stands.
 - **File:** `<UTC time>-<seq>-<event>.txt`, one per event, written atomically, mode 0640, format `magvault-event/1` (`docs/formats.md`). `seq` only grows. Files older than 30 days are deleted by serve.
 - **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
-- **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). Phase 11's workbees may turn events into jobs (lease, sandbox, results returned through the gate, D13).
-- **What comes back** comes only through the imports folder (D31), applied by a person in Logging, or Phase 11's workbee results.
+- **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). A sister project's workers may turn events into jobs (D13 moved out).
+- **What comes back** comes only through the imports folder (D31), applied by a person in Logging.
 - **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-scripts`.
 - D23 gains the row "Events".
 
@@ -1870,7 +1830,7 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 
 **Scripts (replaces the post-encode hook in the owner's draft).** D29 covers it: `proxies-done` comes after the mag's video proxies **and** photo previews are made, with the mag and proxies paths. A script outside Magvault (SpeciesNet on the CUDA machine) reacts to it; it decides from the event's `project_kind` / project whether it wants the mag. Magvault runs no script and has no script path setting. Its answers come back only as an import file (D31), which a person applies in Logging, within the species list.
 
-**Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the workbee lease and gate rules (D13), the database as the index with the files the source of truth.
+**Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the gate rules, the database as the index with the files the source of truth.
 
 **Open:**
 - The preview's size (proposed: 1024 px on the long side).
@@ -1908,7 +1868,7 @@ The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror 
 Replaces the shared `magvaultclient` account on the server and the separate `magvault-producer` account. Every person who connects is an ordinary system user that Magvault creates, so each has their own home, their own exports and remembered preferences, and a compromised session reaches one account, not every client's. Magvault still has no user database: the system user is the account (`docs/design-philosophy.md` §5).
 
 **Accounts**
-- Adding a key (Key module, or Clients and Connections, D22) creates the user `mg_<label>`: `mg_john`, `mg_rafiki`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
+- Adding a key (Key module, or `magvault keys add`) creates the user `mg_<label>`: `mg_john`, `mg_rafiki`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
 - The name is fixed when the account is made and **never used for another person**: a revoked user's home, files and exports stay theirs, so a second John is `mg_john2`. The label is the person's name in Magvault: in the account's description, the client file and every log line.
 - The user ID comes from a fixed range kept for Magvault. Every account is listed in `<config>/users.txt` (`magvault-users/1`: name, user ID, label, groups, active or locked, key fingerprint), which is part of the system-file copy (D18). Moving the pool (D19): adopt recreates each account with the **same user ID** before the pool is used, so file ownership in mags, homes and bins stays right.
 - Accounts are created, locked and given their groups only through the root helper (new verbs, sudo password, every argument checked by the helper: the name pattern, the ID range, a fixed shell and home).
@@ -1932,7 +1892,7 @@ Replaces the shared `magvaultclient` account on the server and the separate `mag
 
 **Not changing:** the gate still limits a client key to its verbs; clients never write directly into `mags/`; keys are still served by `AuthorizedKeysCommand` from the Magvault-managed file; field sets, hashing and the request model.
 
-**Before building:** a security review of this design (D26). The sshd changes are made only on the owner's go. On a client machine, D22's deploy still creates a local account for Magvault; it gets its own name so the two are never confused.
+**Before building:** a security review of this design (D26). The sshd changes are made only on the owner's go. On a client machine, the local account for Magvault (made by hand, or by the Clients and Connections sister project) gets its own name, so the two are never confused.
 
 **Open:** the user ID range; how a person's preferences are chosen and shown (which settings follow the person).
 

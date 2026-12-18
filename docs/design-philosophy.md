@@ -16,7 +16,7 @@ The SQLite database is a fast index. The real source of truth is the files on di
 SHA-256 is computed the first time the card is read. Every later copy (field USB, server, zmag) is checked against that hash. A mismatch is an integrity error. Nothing is committed until it matches.
 
 ## 4. Terminal-first, keyboard-driven
-All core modules are ratatui screens. The system can boot straight into the tool. A separate mouse-first desktop client is allowed later, but the terminal version must always be complete and usable on its own.
+All core modules are ratatui screens. The system can boot straight into the tool. A mouse-first desktop client may be built later as a sister project beside Magvault, but the terminal version must always be complete and usable on its own.
 
 ## 5. Unix users, not application accounts
 There are no Magvault logins. The server runs as `magvault` (admin). Clients share `magvaultclient` and are identified by unique SSH keys. Privileged operations go through one root-owned helper with a password every time. No root login.
@@ -37,6 +37,6 @@ Soft lock warns that a mag has already been used on a production and requires an
 Each phase leaves a working terminal system. Nothing is half-built and left broken. Hardware tests on real cards, USB drives and ZFS pools are part of the process, not an afterthought.
 
 ## 11. The pool is the server
-Everything Magvault keeps on the server lives on ZFS: mags, the database, config, proxies, bins, transcripts, logs, and a copy of the few system files that must live outside it. Moving the drives to a new machine moves the system: install Ubuntu and Magvault, import the pool, adopt it. ZFS checksums and snapshots carry the integrity; Magvault does not re-implement them. Clients do not need ZFS.
+Everything Magvault keeps on the server lives on ZFS: mags, the database, config, proxies, bins, logs, and a copy of the few system files that must live outside it. Moving the drives to a new machine moves the system: install Ubuntu and Magvault, import the pool, adopt it. ZFS checksums and snapshots carry the integrity; Magvault does not re-implement them. Clients do not need ZFS.
 
 That is the philosophy: a durable, inspectable, keyboard-driven archive that treats the files as the source of truth, verifies every copy, and stays out of the way of the actual edit.
