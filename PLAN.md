@@ -1448,7 +1448,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D37 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D38 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1956,7 +1956,8 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 **Export: whole mags, as ingested, by the admin**
 - The admin exports one mag, or every mag of a project, into a folder they name: `<bins>/<folder name>/<mag folder>/`. Magvault suggests the project's name for a project export; the name follows the existing rule for export names.
 - Each mag folder is copied **unchanged**: its media, sidecars, `magcard.txt` and the ASC MHL, under its name as ingested (`YYYYMMDD_<uuid>`), never renamed. No proxies.
-- Exporting more mags into an existing folder adds them; a mag already there is skipped.
+- Exporting more mags into an existing folder adds them; a mag already there is skipped if it still checks out against its MHL, otherwise copied again (people may delete from the drop folder, D38).
+- An export is copied into a hidden `<bins>/.exporting-<folder name>/` and renamed into place when every mag is verified, so the Samba share only ever shows complete exports. Adding mags to an existing export copies each into a hidden `.exporting-<mag folder>` inside it, then renames it.
 - **Verified like every copy:** each file is hashed against the mag's MHL; a mag counts as exported only when every file matches (design philosophy §3). A cold mag is pulled back from its zmag first, as today (cold-pull request, the Zmag manager's copy).
 - **The copy** is a block clone (`cp --reflink`, OpenZFS block cloning) when `bins` and `mags` are on the same pool: seconds, no extra space, still a separate copy an editor can change without touching the original. Otherwise a full copy. Never a hard link or a symlink.
 - **Who:** the admin (whoever has the server's admin account), from the Library or `magvault exports`. Clients and producers do not export; the gate no longer takes export requests.
@@ -2005,4 +2006,17 @@ The owner's decision on 18 December 2026: the mag folder name carries more reada
 - **The SOP ships with the program** (owner, 18 December 2026): `docs/sop/field-shoot.md`, installed with the package (`/usr/share/doc/magvault/sop/`, D21). The Ingest help (`?`) names it.
 - **Test mags** (owner, 18 December 2026): when Phase 7 is built, the test mags on serval and elever are wiped (with their test exports, D35) and the raw test cards ingested again under the new rules. The raw cards are kept.
 - **When:** Phase 7, with names and projects (D1–D4).
+
+### D38. Samba: only the export drop folder (decided 2026-12-18)
+
+The owner's decisions on 18 December 2026. Samba is how Windows and Mac machines reach the server; it is always used. The archive is never on it.
+
+- **Shared:** only `bins`, Magvault's export drop folder (D35), as one Samba share. Low risk: everything in it is a verified copy.
+- **Never shared:** `mags`, `proxies`, `db`, config and `share` (D36), not over Samba and not over NFS. People get footage as exports (Magvault's whole-mag exports, or the Library sister project's own drop folder). Apps read the archive through D36. serve checks `sharesmb` and `sharenfs` are `off` on those datasets; one that is on is a problem (health file, D34, and the dashboard). A share written in `smb.conf` is the admin's; `docs/sop/samba-exports.md` says never to point one at the archive.
+- **Who:** people in the group `magvault-bins`, each with their own account and Samba password. Samba is set up by the server's admin, outside Magvault (root work, like Clients and Connections, D22); `docs/sop/samba-exports.md` is the guide, with the share block. A Samba account is never one of Magvault's accounts (serve's account, the upload account `magvaultclient`, the `mg_*` users from Phase 10). Magvault creates the group and sets the permissions; the admin adds people to it.
+- **What they may do:** copy exports out, and **delete** an export, or a mag in it, when done (owner: read and delete). They cannot change a file: files are 0640, owned by serve's account. Folders carry `group:magvault-bins:rwx` (an ACL, with the default entry), which is what deleting needs. It also lets someone add or rename files there. That is accepted for a drop folder. Magvault ignores anything that is not an export.
+- **Magvault copes with deletions:** an export is built hidden (`.exporting-…`) and appears only when complete and verified (D35). The Export bins screen and `magvault bins` read the folders when shown, and every 10 minutes. An export whose folder is gone is **removed** (logged, event `export-removed`). One with a mag missing or a file changed against the MHL is **changed**. Adding a mag again copies it again.
+- **macOS:** the share stores Mac metadata in extended attributes (`vfs_fruit`), and vetoes `.DS_Store`, `._*` and `.exporting-*`, so Macs leave no junk and never see an export being built.
+- **The Library sister project** (`project-scope-features.md` in `odofad/database`): its end users get clips through its own drop folder and its own Samba share. Its server side reads the archive through D36, on this machine directly or from a remote machine over read-only SSH (on the owner's go). Its client and server split is not planned yet.
+- **When:** the group, the ACLs, the hidden build and the removed / changed states with D35 in Phase 8. The `sharesmb` / `sharenfs` check with D34.
 

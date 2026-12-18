@@ -34,7 +34,7 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 | `<share>/catalogue-1.sqlite` | The catalogue (section 5) | read | Replaced atomically, never changed in place |
 | `<mags>/<folder>/` | Mag folders: the card's files, `magcard.txt`, `ascmhl/` | read, list | Media, sidecars and the ASC MHL never change after commit. `magcard.txt` is replaced atomically |
 | `<proxies>/db/`, `<proxies>/hq/` | 320p and HQ proxies, and photo previews (D30) | read, list | A proxy appears only when it is complete, and a replacement is renamed into place |
-| `<bins>/<folder name>/` | Exports (D35): whole mag folders | read, list | Copies verified against the MHL. `exportcard.txt` is replaced atomically |
+| `<bins>/<folder name>/` | Exports (D35): whole mag folders | read, list | Copies verified against the MHL. `exportcard.txt` is replaced atomically. An export appears only once complete. People on the Samba share may delete exports (D38), so an export can disappear |
 | `/run/magvault/health` | The health file (D34) | read (0644, open to everyone) | Rewritten every 60 s |
 
 Readers cannot see:
@@ -137,6 +137,8 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
 
 ## 9. Safety layers
 
+0. **The archive is not on the network** (D38): `mags`, `proxies`, `db`, config and `share` are never shared over Samba or NFS. serve checks that `sharesmb` and `sharenfs` are `off` on those datasets. If one is on, that's a problem line in the health file and on the dashboard. Only the export drop folder (`bins`) is on Samba.
+
 1. **Permissions** (the rule): readers have `r-x` and nothing more. They never own a file and are never in a group that writes. The kernel refuses every write, rename, delete or permission change.
 2. **The helper's refusals** (section 2) keep an account that can write from being made a reader.
 3. **No shared live state**: readers never open the live database, so a slow, broken or hostile reader cannot block serve or damage its data.
@@ -150,9 +152,7 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
   - (b) serve copies each upload into `mags/` as itself. This is a block clone where the pool supports it, otherwise a second full write at each commit.
   
   This is for the owner to decide, best together with the D32 security review, since D32 changes the upload accounts anyway.
-- **Apps on another machine** (the CUDA machine): not in this spec. Two candidates, both later:
-  - read-only rsync over SSH (`rrsync -ro`) with a reader key. This needs sshd and `authorized_keys` changes, made only on the owner's go;
-  - a read-only NFS export of the datasets to one host.
+- **Apps on another machine** (the CUDA machine, the Library's server side on a remote machine): not in this spec. The candidate is read-only rsync over SSH (`rrsync -ro`) with a reader key. This needs sshd and `authorized_keys` changes, made only on the owner's go. **The archive is never shared over Samba or NFS** (D38, owner 18 December 2026).
 - **Cold mags**: whether an app may ask for a pull-back itself, through a request in its own sandbox like an import, or only through the admin.
 - **Names of people** (who ingested or logged a clip): left out of `/1`. They can be added later if the Library sister project needs them.
 
