@@ -1,41 +1,63 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 18 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–10 and 12 decided (D26), not started; Clients and Connections, workbees, transcripts and the desktop client moved out to sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`). Phase 7 waits for the owner's go.
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 19 December 2026: Phases 0–4 built and closed on hardware. Phase 5 built; its hardware test is running on serval (tested build `caa16e6`). After it, on the owner's go: the server dashboard's arrow keys (D25), the health file (D34) and the archive sharing check (D38), and the Phase 5 security review's fixes (`docs/tests/security-phase5-20261218.md`). Phases 7, 8a, 8, 8b, 9, 10 and 12 are decided (D26), not started; Phase 7 waits for the owner's go. Clients and Connections, workbees, transcripts, the desktop client and most of the Library moved out to sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`). "Decisions at a glance" below lists every decision and where it stands.
 
-### Hashing
+## Decisions at a glance
 
-SHA-256 is computed at ingest, while the card is first read.
+Every decision (D1–D43, in "Decisions 2026-12-12" below) and where it stands on 19 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
-- SHA-256 is stored in the magcard manifest and in the database. It is the integrity hash for all later verification.
-- ASC MHL (specification 1.0; files declare hashlist version 2.0, `urn:ASC:MHL:v2.0`); C4 only. ASC MHL does not support SHA-256, so the MHL stores C4 hashes (computed in the same read). SHA-256 remains the hash used for verification.
-- Every later copy (USB backup, rsync to server, rsync to zmag) is verified against the stored SHA-256.
-- A mismatch is an integrity error and is reported. The copy is not committed.
-
-
-### Incoming staging
-
-`incoming` lives inside the mags dataset so the final move is an atomic rename.
-
-- Default: `incoming=/magvault/mags/.incoming` (or equivalent under the configured mags root).
-- Magvault refuses to start an ingest if `incoming` is on a different filesystem from `mags/`.
-- The mags root may contain the hidden `.incoming` directory. It is not a mag and is ignored by mag listing.
-- A separate staging dataset is not used for ingest. It would require a second full copy.
-
-## Copy method
-
-All file copies in Magvault use `rsync` (whole directory or file as appropriate). This includes:
-- Ingest (card → staging → server)
-- Zmag manager (mag ↔ zmag)
-- Cold pull (zmag → server)
-- Any future export or restore path
-
-Progress is reported from rsync. Verified copies still run the ASC MHL / hash check after rsync finishes.
+| D | What | Stands |
+|---|---|---|
+| D1 | Names on screen | Phase 7 |
+| D2 | Mag display names | Phase 7 |
+| D3 | Projects are folders of mags (many-to-many) | Phase 7 |
+| D4 | Unassigned and temp projects | Phase 7 |
+| D5 | 320p for every committed mag | Phase 7 |
+| D6 | Project manager (server): right pane, `z` | Phase 7 |
+| D7 | Library sorting and finding | mostly replaced by D35; `m` `c` `u` `z` stay (Phase 8a) |
+| D8 | Shared keys | Phase 8 |
+| D9 | Logging | fields and names replaced by D39; numbers, Complete, pickers stay (Phase 8) |
+| D10 | Logging setup (admin) | Phase 8, as D39 changes it |
+| D10a | Command line names | built (Phase 5) |
+| D11 | Export bins folder names | replaced by D35 |
+| D12 | Editors | moved out (the Library sister project) |
+| D13 | Workbees | moved out |
+| D14 | Transcripts | moved out |
+| D15 | The database dataset | Phase 9 |
+| D16 | Dashboard blocks (server) | Phase 9 |
+| D17 | ZFS on the server | Phase 9 (the main-pool rule follows MagStudio's layout) |
+| D18 | Config and system files | Phase 9 |
+| D19 | Moving the pool to a new server | Phase 9 |
+| D20 | Encryption | the operator's (ZFS native or LUKS); nothing to build |
+| D21 | Packaging | Phase 9 |
+| D22 | Clients and Connections | moved out |
+| D23 | Everything is a file | a principle |
+| D24 | Hard rules, on purpose | a principle |
+| D25 | Fixed with this work | server dashboard arrows built 18 December; the clip name in Logging, Phase 8 |
+| D26 | Phases | the phase table |
+| D27 | Locked text to edit when a phase is built | the process |
+| D28 | Still open | the species list (Courage) |
+| D29 | Event files | built (alongside Phase 5) |
+| D30 | Pictures | Phase 8b, settled by D40 |
+| D31 | Imports | Phase 8 |
+| D32 | One system user per key | Phase 10 |
+| D33 | Zmags of 2–12 drives | built (Phase 4) |
+| D34 | The health file | built 18 December |
+| D35 | The basic Library | Phase 8a |
+| D36 | Read access for other programs | Phase 8a; snapshots, remote reader keys and pull requests decided, the rest proposed |
+| D37 | Location, camera (and kind) in the mag folder name | Phase 7 |
+| D38 | Samba: only the export drop folder | Phase 8a; the sharing check built 18 December |
+| D39 | Logging: the absolutes | Phase 8 |
+| D40 | Photos | Phase 8b |
+| D41 | The client dumps and logs | Phase 8 |
+| D42 | Inboxes in the event folder, request v2, lists for clients | Phase 8a |
+| D43 | Test stages | in effect |
 
 ## Goal
 
-Archive and retrieval system for camera media mags. Not an editor. Keeps raw mags organised and findable, then hands out exactly the clips requested so they can be cut in a real NLE.
+Archive system for camera media mags. Not an editor and not a media library. It keeps raw mags safe, verified and findable, logs the absolutes about them (D39), and hands out whole mags as ingested (D35). Finding and watching footage, clip lists and editors belong to the Library sister project, which reads what Magvault publishes (D36).
 
-Terminal-first, file-based, Ubuntu 26.04+ reference, open source. Optional thin desktop GUI later. Designed so the archive remains understandable and fixable by hand if the database disappears. Fully portable: point a new install at the config directory and it continues.
+Terminal-first, file-based, Ubuntu 26.04+ reference, open source. A mouse-first desktop client, if any, is a sister project. Designed so the archive remains understandable and fixable by hand if the database disappears. Fully portable: point a new install at the config directory and it continues.
 
 ## Directory layout (locked)
 
@@ -114,6 +136,37 @@ No project folders on disk. All project relationships live in the database.
 - Merge of mags is forbidden (including cards from the same camera, because clip names are reused).
 - Split (later feature): creates new UUID folders. New shoot-day date is taken from the first file after the split point and confirmed by the operator. Original folder is updated or retired accordingly.
 - Whole folder remains self-describing if the database disappears.
+
+## Hashing, staging and copies
+
+### Hashing
+
+SHA-256 is computed at ingest, while the card is first read.
+
+- SHA-256 is stored in the magcard manifest and in the database. It is the integrity hash for all later verification.
+- ASC MHL (specification 1.0; files declare hashlist version 2.0, `urn:ASC:MHL:v2.0`); C4 only. ASC MHL does not support SHA-256, so the MHL stores C4 hashes (computed in the same read). SHA-256 remains the hash used for verification.
+- Every later copy (USB backup, rsync to server, rsync to zmag) is verified against the stored SHA-256.
+- A mismatch is an integrity error and is reported. The copy is not committed.
+
+
+### Incoming staging
+
+`incoming` lives inside the mags dataset so the final move is an atomic rename.
+
+- Default: `incoming=/magvault/mags/.incoming` (or equivalent under the configured mags root).
+- Magvault refuses to start an ingest if `incoming` is on a different filesystem from `mags/`.
+- The mags root may contain the hidden `.incoming` directory. It is not a mag and is ignored by mag listing.
+- A separate staging dataset is not used for ingest. It would require a second full copy.
+
+### Copy method
+
+All file copies in Magvault use `rsync` (whole directory or file as appropriate). This includes:
+- Ingest (card → staging → server)
+- Zmag manager (mag ↔ zmag)
+- Cold pull (zmag → server)
+- Any future export or restore path
+
+Progress is reported from rsync. Verified copies still run the ASC MHL / hash check after rsync finishes.
 
 ## SQLite schema
 
@@ -694,6 +747,16 @@ Logging fields are written into `magcard.txt` under a `# logging` section so a l
 - Rewritten when the operator leaves the clip or the Logging module (same moment as autosave).
 - Previous version kept as the single `.magvault/magcard.*.backup`.
 - Fields: description, rating, slow_motion, technical_note, shot_type, camera_operator, director_producer, tags.
+
+### Prepare
+
+Prepare formats the selected USB drive.
+
+- Filesystem: ext4 (default).
+- Clear warning that all data on the drive will be destroyed.
+- Sudo password required.
+- After format, Magvault writes its manifest and the drive is ready for ingest staging.
+- Mac compatibility is not a goal for field USBs. A Mac that needs the data uses a network pull or a separate export.
 
 ## Logging module
 
@@ -1428,23 +1491,11 @@ See NOTES.md. Main ones in use:
 
 ## Open points
 
-- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29–D32 list their own.
+- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29 to D43 list their own; "Decisions at a glance" at the top says where each stands.
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Card-layout detection completeness and fallback.
 - Failure and retry semantics for every copy path.
 - Details of the later split UI.
-- Offline logging conflict rule: settled by D41 (claims in a claimbox, leases of a few hours; 18 December 2026).
-
-### Prepare
-
-Prepare formats the selected USB drive.
-
-- Filesystem: ext4 (default).
-- Clear warning that all data on the drive will be destroyed.
-- Sudo password required.
-- After format, Magvault writes its manifest and the drive is ready for ingest staging.
-- Mac compatibility is not a goal for field USBs. A Mac that needs the data uses a network pull or a separate export.
-
 
 ## Decisions 2026-12-12: projects, names, Library, Logging, ZFS, clients (locked)
 
@@ -1807,7 +1858,7 @@ Edited when the phase is built:
 
 ### D28. Still open
 
-- **The species list:** Courage, who worked on the SpeciesNet setup on eagle, confirms which SpeciesNet release and list file `species.txt` is made from, and how its names map to the stored `_` spelling.
+- **The species list:** Courage, who worked on the SpeciesNet setup on eagle, confirms which SpeciesNet release and list file the species catalogue (D39; was `species.txt`) is made from, and how its names map to the stored `_` spelling.
 
 Settled on 12 December after the first lock: Install is a TUI screen with a CLI command (D17); the snapshot ages and the hourly timer (D16); the workbee lease (D13); the command names (D10a).
 
@@ -1983,7 +2034,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 
 **Player for Logging:** MagPlay (D39), not the Library's playback.
 
-### D36. Read access for other apps (proposed 2026-12-18)
+### D36. Read access for other apps (2026-12-18; parts decided)
 
 The owner's request on 18 December 2026: other apps may read the database, the archives and the proxies, through files and safely, and only Magvault writes. The full specification is `docs/app-access.md`. In short:
 
