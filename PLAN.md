@@ -1432,7 +1432,7 @@ See NOTES.md. Main ones in use:
 - Card-layout detection completeness and fallback.
 - Failure and retry semantics for every copy path.
 - Details of the later split UI.
-- Offline logging conflict rule (needed when client logging ships).
+- Offline logging conflict rule: settled by D41 (a logger claims a mag; proposed 18 December 2026).
 
 ### Prepare
 
@@ -1450,7 +1450,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D40 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D41 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -2029,7 +2029,7 @@ The owner's decisions on 18 December 2026. Samba is how Windows and Mac machines
 
 The owner's decisions on 18 December 2026. Magvault's logging records the **absolutes**: a small set of fixed facts per mag and per clip, picked from lists, so the database stays tight and a logger's time goes on looking, not typing. Everything open-ended (free tags, behaviour, transcripts, advanced search) belongs to the sister projects. Replaces D9's fields, clip names and "logged" rule, and the built field table ("Logging fields (locked)").
 
-**Where logging happens.** Basic logging stays in Magvault, on the server and on clients. The preferred way: the field ingests with the mag's facts and puts unknowns in Notes; **loggers log the clips at base**, on a **Linux workstation** running the Magvault client and MagPlay. They log the server's mags through the gate, with the 320p proxies fetched into a local cache for playback.
+**Where logging happens.** Basic logging stays in Magvault, on the server and on clients. The preferred way: the field ingests with the mag's facts and puts unknowns in Notes; **loggers log the clips at base**, on a **Linux workstation** running the Magvault client and MagPlay. They log the server's mags through the gate, with the 320p proxies fetched into a local cache for playback. How the client does it: D41.
 
 **Mag level: set at ingest, inherited by every clip**
 
@@ -2141,4 +2141,40 @@ The owner's decisions on 18 December 2026. They settle D30's open points and fit
 - The logger workstation SOP names a terminal that shows images cleanly: Kitty or Foot. Konsole leaves artifacts.
 
 **When:** Phase 8b, with D30. The kind in the folder name comes with D37 in Phase 7.
+
+### D41. The client dumps and logs (decided 2026-12-18)
+
+The owner's decisions on 18 December 2026. Logging does not happen in the server room, and MagPlay must play on the logger's own machine, so logging runs on the client.
+
+- **One client, two jobs:** the Magvault client that ingests cards (the "dump") also logs. The same program, keys and gate. A field laptop and a logger's workstation run the same client. Which screens a person uses is up to them.
+- **Client keys log** (D10, D32). No separate logger key.
+
+**What the client holds**
+- **A copy of the database:** the published catalogue (`magvault-catalogue/1`, D36), fetched from the server through the gate when the client connects, and refreshed every few minutes while it stays connected. The client reads its screens from that copy, so browsing and logging work offline. The client never holds the live database.
+- **Its own changes as request files**, in its outbox (the client spool), sent through the gate when connected and applied by serve: one write path, as always. Until serve has applied them, the screens show the copy with the client's own pending changes over it.
+- **A proxy cache**, sized and filled by settings (below), with the 320p proxies and photo previews (D40) for full local access.
+
+**How the cache fills: a setting per client** (Settings, and `magvault settings`):
+
+| Setting | Choices | For |
+|---|---|---|
+| Fetch | **as you play** (a clip is fetched when selected, the next ones ahead of it) · **whole mag** (all of a mag's proxies when it is opened, playing as soon as the first clip is in) · **mirror** (every proxy of the chosen projects, kept current) | a LAN: as you play. A slow link: whole mag. Offline work: mirror. |
+| Cache size | a limit in GB | the least recently used mags go first; claimed and mirrored mags are never dropped |
+
+**Logging offline without clashes: a logger claims a mag** (proposed)
+- To log a mag's clips, the logger **claims** it, which needs a connection. The claim is a request to serve; the catalogue then shows the mag as claimed by that client's label, from when.
+- While claimed, only that client can change the mag's clip fields. Others can watch and add Notes. The claim holds offline, so the logger can take the mag away and log it.
+- The claim ends when the logger releases it, or when the mag is marked Complete, after the client's changes have reached the server.
+- The admin can break a claim (logged) if a laptop is lost. The client's unsent changes for that mag are then refused and kept in its outbox for a person to look at.
+- **Notes are only ever added**, so field clients add them offline without a claim.
+- A card ingested on a client is claimed by that client until its first sync.
+
+**Nesting with sister programs.** The client follows the same rules as the server and nests with sister clients (the Library client to come):
+- its files go where MagStudio's layout puts client data (XDG folders per program);
+- a sister client on the same machine reads Magvault's catalogue copy and proxy cache rather than fetching its own;
+- the client publishes where they are, as the server does (`share.txt`).
+
+The client layout is MagStudio's to write.
+
+**When:** Phase 8, with D39. Replaces the client Library's proxy pull (removed by D35) with this narrower fetch.
 
