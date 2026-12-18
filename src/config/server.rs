@@ -8,18 +8,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-pub const REQUIRED_ROOTS: &[&str] = &[
-    "mags",
-    "proxies",
-    "bins",
-    "db",
-    "logs",
-    "cameras",
-    "encoders",
-    "custom_encode",
-    "telemetry_live",
-    "telemetry_disk",
-];
+pub const REQUIRED_ROOTS: &[&str] = &["mags", "proxies", "bins", "db", "logs", "cameras", "encoders", "custom_encode"];
 
 /// Every key the server's `path.conf` may hold (E3: any other key is reported).
 pub const SERVER_PATH_KEYS: &[&str] = &[
@@ -35,6 +24,8 @@ pub const SERVER_PATH_KEYS: &[&str] = &[
     "cameras",
     "encoders",
     "custom_encode",
+    // Dropped on 18 December 2026 (machine health is Vitalstatistix's): files written
+    // before still have these lines, which are read and ignored without a warning.
     "telemetry_live",
     "telemetry_disk",
 ];
@@ -53,8 +44,6 @@ pub struct Paths {
     pub cameras: PathBuf,
     pub encoders: PathBuf,
     pub custom_encode: PathBuf,
-    pub telemetry_live: PathBuf,
-    pub telemetry_disk: PathBuf,
     /// Event files for outside scripts (PLAN.md D29). `None` (no `events:` key): no events.
     pub events: Option<PathBuf>,
 }
@@ -109,8 +98,6 @@ pub fn load(dir: &Path) -> Result<Config> {
         cameras: get("cameras"),
         encoders: get("encoders"),
         custom_encode: get("custom_encode"),
-        telemetry_live: get("telemetry_live"),
-        telemetry_disk: get("telemetry_disk"),
         events: kv.get("events").filter(|v| !v.is_empty()).map(|v| resolve(&dir, v)),
     };
 
@@ -127,7 +114,7 @@ pub fn load(dir: &Path) -> Result<Config> {
 }
 
 /// Create the directory roots that Phase 0 writes to (and the others, so a fresh install
-/// is complete). Telemetry entries are files; only their parent folders are created.
+/// is complete).
 pub fn ensure_roots(p: &Paths) -> Result<()> {
     for d in [
         &p.mags,
@@ -143,11 +130,6 @@ pub fn ensure_roots(p: &Paths) -> Result<()> {
         &p.custom_encode,
     ] {
         std::fs::create_dir_all(d).ctx(format!("cannot create {}", d.display()))?;
-    }
-    for f in [&p.telemetry_live, &p.telemetry_disk] {
-        if let Some(parent) = f.parent() {
-            std::fs::create_dir_all(parent).ctx(format!("cannot create {}", parent.display()))?;
-        }
     }
     Ok(())
 }
@@ -183,8 +165,7 @@ mod tests {
 
     /// A server `path.conf` with every required root, relative to the config folder.
     const SERVER_PATHS: &str = "format: magvault-path/1\nmags: data/mags\nproxies: data/proxies\nbins: data/bins\n\
-        db: data/db\nlogs: data/logs\ncameras: cameras\nencoders: encoders\ncustom_encode: data/custom\n\
-        telemetry_live: /dev/shm/t.json\ntelemetry_disk: data/state/t.json\n";
+        db: data/db\nlogs: data/logs\ncameras: cameras\nencoders: encoders\ncustom_encode: data/custom\n";
 
     #[test]
     fn server_roots_resolve_against_the_config_folder_and_incoming_defaults_under_mags() {
@@ -194,7 +175,14 @@ mod tests {
         assert_eq!(cfg.paths.mags, dir.join("data/mags"));
         assert_eq!(cfg.paths.incoming, dir.join("data/mags/.incoming"), "incoming defaults inside mags");
         assert_eq!(cfg.paths.db_file(), dir.join("data/db").join("magvault.sqlite"));
-        assert_eq!(cfg.paths.telemetry_live, PathBuf::from("/dev/shm/t.json"), "absolute paths stay as given");
+        assert!(cfg.unknown_keys.is_empty(), "{:?}", cfg.unknown_keys);
+        // A file from before the telemetry roots were dropped loads, without a warning.
+        write(
+            &dir,
+            "path.conf",
+            &format!("{SERVER_PATHS}telemetry_live: /dev/shm/t.json\ntelemetry_disk: data/t.json\n"),
+        );
+        assert!(load(&dir).unwrap().unknown_keys.is_empty(), "the old telemetry lines are ignored quietly");
         write(&dir, "path.conf", &format!("{SERVER_PATHS}incoming: /srv/magvault/mags/.incoming\n"));
         assert_eq!(load(&dir).unwrap().paths.incoming, PathBuf::from("/srv/magvault/mags/.incoming"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -258,16 +246,12 @@ mod tests {
             cameras: dir.join("c"),
             encoders: dir.join("e"),
             custom_encode: dir.join("ce"),
-            telemetry_live: dir.join("t/live.json"),
-            telemetry_disk: dir.join("t/disk.json"),
             events: None,
         };
         ensure_roots(&p).unwrap();
-        for d in [&p.mags, &p.incoming, &p.proxies.join("db"), &p.proxies.join("hq"), &p.custom_encode, &dir.join("t")]
-        {
+        for d in [&p.mags, &p.incoming, &p.proxies.join("db"), &p.proxies.join("hq"), &p.custom_encode] {
             assert!(d.is_dir(), "{} created", d.display());
         }
-        assert!(!p.telemetry_live.exists(), "telemetry entries are files, not folders");
         assert!(check_incoming(&p).is_err(), "incoming under /tmp");
         let _ = std::fs::remove_dir_all(&dir);
     }

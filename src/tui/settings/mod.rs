@@ -1,7 +1,7 @@
 //! The Settings screen's rows, as both TUIs edit them (PLAN.md "Settings module"): each
 //! setting on disk and as edited, checked as it is typed; Enter edits, Ctrl+S saves (not
 //! while a row has an error), `r` reads again and Esc leaves, both asking "Discard
-//! changes?" when something is not saved. The server edits the ten `path.conf` roots
+//! changes?" when something is not saved. The server edits the eight `path.conf` roots
 //! (`tui::server::settings`); the client its proxy cache and how it reaches the server
 //! (`tui::client::settings`).
 
@@ -76,7 +76,7 @@ pub struct Settings {
     pub note: Option<(bool, String)>,
 }
 
-/// A value's check, by its key: a folder root, a telemetry file, the client's proxy cache,
+/// A value's check, by its key: a folder root, the client's proxy cache,
 /// or the client's server host / user.
 pub fn check(config: &std::path::Path, key: &str, value: &str) -> RootCheck {
     match key {

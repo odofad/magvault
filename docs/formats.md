@@ -157,7 +157,7 @@ schema 4).
 
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the
-key is one of the ten roots, the value the rest of the line, spaces included). serve
+key is one of the eight roots, the value the rest of the line, spaces included). serve
 checks every value again, creates what is missing, rewrites only those lines of
 `path.conf` and answers `path.conf saved (<key>: <old> → <new>; …); restart serve to use
 the new roots`. The client's Settings write the client's own `path.conf` directly

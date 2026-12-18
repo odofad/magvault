@@ -44,7 +44,7 @@ All roots are configurable. The program is pointed at a config directory (via ar
 ```text
 config/                            # location supplied at startup
   path.conf                        # all roots only: mags, incoming, proxies, bins, db, logs, cameras, encoders,
-                                   # custom_encode, telemetry_live, telemetry_disk; optional events (D29), imports (D31)
+                                   # custom_encode; optional events (D29), imports (D31)
   magvault.conf                    # non-path settings
   encoding.conf                    # ffmpeg presets and proxy rules (or replaced by encoder profile files)
   ...                              # additional files as needed
@@ -433,7 +433,7 @@ All privileged operations go through one small root-owned helper.
 Admin-only on the server. Client shows only client-relevant settings.
 
 **Server (admin only, running as `magvault`)**
-- Edit `path.conf` roots (mags, proxies, bins, db, logs, cameras, encoders, custom_encode, telemetry paths, etc.). The optional `events:` root (D29) is set in the file for now; Settings does not show it yet.
+- Edit the eight `path.conf` roots (mags, proxies, bins, db, logs, cameras, encoders, custom_encode). The optional `events:` root (D29) is set in the file for now; Settings does not show it yet.
 - Future non-path settings live in `magvault.conf` and appear here when they exist.
 - Save writes the files.
 - Validate that paths exist or can be created.
@@ -735,13 +735,13 @@ Free-text fields (Description, Technical note) must look like editable input box
 The dashboard is the first screen after launch. It shows status and is the way to enter other modules.
 
 **Server (or standalone) dashboard**
-- Full status from the local telemetry file: encoder queue depth + active job progress, ZFS health for both working datasets and zmags, simple counts (open projects, online mags, pending requests), recent events.
+- Full status read live: encoder queue depth + active job progress from the database, ZFS health for both working datasets and zmags, simple counts (open projects, online mags, pending requests), recent events.
 - ZFS section shows:
   - Working mounts (the datasets that hold mags, proxies, bins, db, etc. from path.conf): pool/dataset name, mountpoint, state (ONLINE / DEGRADED / FAULTED / UNAVAIL), used/available.
   - Mounted zmags: same health view as before (overall state + any non-ONLINE drives).
 - Module menu (left-hand list): Ingest, Logging, Library, Export bins, Zmag manager, Profile Editor (admin), Logs, Settings.
 - From Phase 8 the menu moves with `↑↓` and opens with `Enter` (D8, D25). From Phase 9 it shows the database, mag count and ZFS blocks (D16).
-- Reads local telemetry file + light local checks (`zfs list`, `zpool status`).
+- Reads the database (read-only), serve's heartbeat and light local checks (`zfs list`, `zpool status`). There is no telemetry file (dropped 18 December 2026, see "Telemetry").
 
 **Client dashboard**
 - Thin status: server connection state (online/offline/syncing), simple queue depth number when connected, local USB/staging status.
@@ -1069,27 +1069,16 @@ Database tracks every placement (mag UUID, zmag id, copy number, date, status). 
 
 ## Telemetry
 
-Live dashboard numbers live in a RAM-backed file (tmpfs or /dev/shm) so frequent updates cause no disk wear. A periodic copy (default every 30 minutes) is written to disk for reboot survival or light history.
+Dropped on 18 December 2026. The telemetry file (live numbers in `/dev/shm`, a disk copy every 30 minutes, keys `telemetry_live` and `telemetry_disk` in `path.conf`) was never written: every number it was to hold has a source already (the database, serve's heartbeat, `zpool status`), and drive or path trouble already goes out as `problem` events (D29).
 
-Both paths are in path.conf (`magvault init` writes these):
-
-```text
-telemetry_live: /dev/shm/magvault-telemetry.json
-telemetry_disk: <root>/state/telemetry-latest.json
-```
-
-Not built yet (13 December 2026): the paths are configured and checked, but nothing writes the files. It comes in Phase 9 (placed 16 December 2026). Today the server dashboard reads the database (read-only) and serve's heartbeat; a client gets its status summary from the gate.
-
-Readable without root. The **server** dashboard reads the local file. A client may request a short status summary over SSH (connection state, queue depth) but does not pull the full telemetry file by default.
+- The server dashboard reads those live. From Phase 9 its ZFS blocks (D16) read `zfs list` and `zpool status` when it draws, as the Zmag manager's health screen does.
+- Machine health over time (ZFS, SMART, load, memory, failed services, logins, updates), for the Magvault server as for any other machine, is Vitalstatistix's job (`odofad/Vitalstatistix`), a sister project (`project-scope-features.md` in `odofad/database`).
+- `path.conf` files written before still hold the two lines; they are read and ignored without a warning. `magvault init` no longer writes them, and Settings shows eight roots.
 
 The server dashboard must show (the ZFS rows come with D16's dashboard blocks, Phase 9):
 - Encoder queue depth and per-job progress.
 - ZFS health for the working datasets (mags, proxies, bins, db and any other configured roots) — pool/dataset, mount state, used/available.
 - Zpool health for every mounted zmag (overall state + any non-ONLINE drives) so failing disks are visible.
-
-
-
-
 
 ## Client ↔ server status
 
@@ -1327,7 +1316,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 - Encode runs on the server. Clients do not encode. `magvault.conf`: `encoder: gpu|cpu`, `default_profile_320p` (CPU), `default_profile_320p_gpu` (GPU). CPU profile is `default-320p` (libx264, CRF, preset). GPU profile is `default-320p-gpu` (h264_vaapi on AMD, its own rate control). With `gpu`, use the GPU profile if it works. If there is no GPU, use the CPU profile and log WARN. (Fallback within a job: "Encoder backend" above.)
 - A 320p job is created only when a mag is assigned to a real project. Temp mags are not encoded. (Replaced from Phase 7 by D5: every committed mag is encoded.)
-- Telemetry on day one: queue depth, disk free, serve heartbeat.
+- Status on day one: queue depth, disk free, serve heartbeat (read live; there is no telemetry file, see "Telemetry").
 - Temp projects: ingest `n` always creates a temp project. FPS is required. No auto-merge by name. Client refuses a name already in use locally. Producer merges or renames in the Project manager.
 - Real projects are created only in the Project manager on the server. A producer reaches it by a normal SSH login to the server (not the gate), then runs `magvault ui`. The client stays thin: `n` creates a temp project. The producer key on the client only edits the Job card.
 - Key manager in Phase 2 is a TUI.
@@ -1338,7 +1327,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - GPU decoding (13 December 2026, after the serval run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
 - Encoder module (queue + ad-hoc to custom_encode/).
 - Server dashboard (landing) and client dashboard. Library is a stub only. Full Library is Phase 3.
-- Telemetry file. **Not built** (16 December 2026): the dashboards read the database and serve's heartbeat instead; it comes in Phase 9 (see "Features placed on 16 December 2026" under Phase 5).
+- Telemetry file. **Not built**, and dropped on 18 December 2026 (see "Telemetry").
 - Project manager: create real projects, set requirements, merge or rename temps, Job card on the client.
 - Key manager TUI: generate, accept, revoke, producer flag.
 
@@ -1395,7 +1384,7 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 | Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | **Phase 8**, with the export folder names (D11), so the copy is written once for the final layout |
 | Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | **Phase 8**, with the Library and Logging work |
 | Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | **Phase 8**, with the Library tabs (D7) |
-| Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Phase 9**, with the dashboard blocks (D16) that show ZFS and drive health |
+| Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Dropped** on 18 December 2026: the dashboard reads live; machine health is Vitalstatistix's |
 | Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
 
 ### Phases 7–12 – Projects, Library and Logging, pictures, ZFS, users per key, remote stations
@@ -1405,7 +1394,7 @@ Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this 
 - Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
 - Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31); the export media copy into bins, playback and soft lock.
 - Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
-- Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks with the telemetry file, PPA packaging with profile updates.
+- Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging with profile updates.
 - Phase 10 – One system user per key (D32).
 - Phase 11 – none (workbees and transcripts moved out to sister projects, 18 December 2026).
 - Phase 12 – Remote zmag stations (moved from Phase 6 on 16 December 2026).
@@ -1428,7 +1417,6 @@ See NOTES.md. Main ones in use:
 - The points still open from 12 December are in "Decisions 2026-12-12", D28. D29–D32 list their own.
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Card-layout detection completeness and fallback.
-- Telemetry JSON schema.
 - Failure and retry semantics for every copy path.
 - Details of the later split UI.
 - Offline logging conflict rule (needed when client logging ships).
@@ -1766,7 +1754,7 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
 | 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. The export media copy into bins, playback and soft lock (placed 16 December 2026). |
 | 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
-| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). The telemetry file and profile updates (placed 16 December 2026). |
+| 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). Profile updates (placed 16 December 2026). |
 | 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. |
 | 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
 

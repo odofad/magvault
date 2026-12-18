@@ -142,7 +142,7 @@ Per-clip metadata (description, tags, rating, slow-motion, shot type, names, etc
 The browse interface: Project → Mag → Clips. Used to build export lists. Available on both server and client (client uses a local 320p proxy cache).
 
 **Telemetry**  
-Optional live and disk-based status files for external monitoring.
+Dropped on 18 December 2026: a status file that was never written. Magvault's screens read their numbers live; machine health over time is Vitalstatistix's (a sister project).
 
 **Open / closed project**  
 Open projects can receive new mags. Closed projects are finished and hidden from ingest.

@@ -8,7 +8,7 @@ use std::path::Path;
 /// Parse a config-style file (`path.conf`, `magvault.conf`, `.cam`, `.enc`).
 /// - `#` at line start is a comment; ` #` after a value starts an inline comment
 ///   (PLAN.md's `.enc` example uses `type: 320p   # 320p | hq | custom`).
-/// - Separator is `:`; `key=value` is also accepted (PLAN.md's telemetry example).
+/// - Separator is `:`; `key=value` is also accepted.
 pub fn parse_config(text: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for raw in text.lines() {

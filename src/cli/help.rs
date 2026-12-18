@@ -638,7 +638,7 @@ EXAMPLE
 const SETTINGS: &str = "\
 magvault settings — path.conf as the Settings screen edits it
 
-Server (admin): the ten roots, each checked (ok, created by the save, or the problem). `set`
+Server (admin): the eight roots, each checked (ok, created by the save, or the problem). `set`
 sends one request to serve, which checks again, writes path.conf, creates a missing root and
 logs it. A save moves no data; restart serve to use the new roots.
 Client: its proxy cache, and the server host and user (a name only). `set` writes the

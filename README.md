@@ -74,7 +74,7 @@ Library tabs/sorting/search, shared keys, Logging fields and setup, export folde
 Photo mags (D30): photos as media, shared numbering, JPEG previews, Logging by kind, Library All/Video/Photos filter, photos in exports. Tested on a real photo card.
 
 **Phase 9 – ZFS on the server, packaging**  
-Install screen, database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and PPA. Telemetry file and profile updates.
+Install screen, database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and PPA. Profile updates. (The telemetry file was dropped on 18 December 2026; machine health is Vitalstatistix's.)
 
 **Phase 10 – One system user per key**  
 One system user per key (D32). Key module USB export removed. After security review of the design.

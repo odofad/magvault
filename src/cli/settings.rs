@@ -1,4 +1,4 @@
-//! `magvault settings …` (PLAN.md "Settings module"; parity gap G10). On the server: the ten
+//! `magvault settings …` (PLAN.md "Settings module"; parity gap G10). On the server: the eight
 //! `path.conf` roots, each checked, and `set`, which sends one `settings-save` request to
 //! serve as Ctrl+S on the Settings screen does (admin only; serve checks again, writes
 //! `path.conf` and creates what is missing). On a client: its proxy cache and server host and

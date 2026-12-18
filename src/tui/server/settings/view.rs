@@ -102,9 +102,6 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
         for l in crate::tui::widgets::wrap(&text, w.saturating_sub(3)) {
             lines.push(Line::styled(format!(" {l}"), style));
         }
-        if crate::config::roots::is_file_root(&r.key) {
-            lines.push(Line::styled(" a file; the save creates its folder", dim()));
-        }
     }
     lines.push(Line::raw(""));
     if s.blocked().is_some() {
@@ -158,14 +155,14 @@ mod tests {
                 "custom_encode",
                 "+ will be created",
                 "✓ exists",
-                "telemetry_disk",
+                "encoders",
                 "magvault.conf (non-path settings)",
                 "none defined",
                 "Ctrl+S writes the files · r reload from disk",
                 "on disk   /srv/magvault/logs",
                 "edited    /var/log/magvault",
                 "Save is blocked while any root",
-                "9 ✓ exist or can be created",
+                "7 ✓ exist or can be created",
                 "magvault.conf (nothing yet)",
                 "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
             ] {

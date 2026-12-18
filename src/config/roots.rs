@@ -1,4 +1,4 @@
-//! The Settings module's server side (PLAN.md "Settings module"): the ten `path.conf`
+//! The Settings module's server side (PLAN.md "Settings module"): the eight `path.conf`
 //! roots, each checked (it exists and this account may write it, it can be created, or what
 //! is wrong), and the save that rewrites `path.conf` with new values (serve applies it, as
 //! every change: a `settings-save` request from the admin).
@@ -32,11 +32,6 @@ impl RootCheck {
     }
 }
 
-/// Telemetry roots are files (only their folder is created); the others are folders.
-pub fn is_file_root(key: &str) -> bool {
-    key.starts_with("telemetry_")
-}
-
 /// A value as Magvault uses it: relative to the config folder unless absolute.
 pub fn resolved(config: &Path, value: &str) -> PathBuf {
     super::resolve(config, value.trim())
@@ -53,9 +48,8 @@ pub fn check(config: &Path, key: &str, value: &str) -> RootCheck {
     }
     let path = resolved(config, value);
     if path.exists() {
-        let kind_ok = if is_file_root(key) { !path.is_dir() } else { path.is_dir() };
-        return if !kind_ok {
-            RootCheck::Error(if is_file_root(key) { "is a folder, not a file".into() } else { "not a folder".into() })
+        return if !path.is_dir() {
+            RootCheck::Error("not a folder".into())
         } else if crate::sys::writable(&path) {
             RootCheck::Exists
         } else {
@@ -110,11 +104,10 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
         let old = now.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str()).unwrap_or("");
         said.push(format!("{k}: {old} → {}", v.trim()));
     }
-    for (k, v) in changes {
+    for (_, v) in changes {
         let p = resolved(config, v);
-        let dir = if is_file_root(k) { p.parent().map(Path::to_path_buf) } else { Some(p) };
-        if let Some(d) = dir.filter(|d| !d.exists()) {
-            std::fs::create_dir_all(&d).map_err(|e| Error::new(format!("cannot create {}: {e}", d.display())))?;
+        if !p.exists() {
+            std::fs::create_dir_all(&p).map_err(|e| Error::new(format!("cannot create {}: {e}", p.display())))?;
         }
     }
     let path = config.join("path.conf");
@@ -145,9 +138,6 @@ mod tests {
         assert!(
             matches!(check(c, "mags", &format!("{root}/afile/below")), RootCheck::Error(e) if e.contains("is not a folder"))
         );
-        // A telemetry root is a file: a folder there is wrong, a missing file is created.
-        assert_eq!(check(c, "telemetry_disk", &format!("{root}/t/disk.json")), RootCheck::WillCreate);
-        assert!(!check(c, "telemetry_disk", &format!("{root}/data")).ok());
         if !crate::sys::is_root() {
             let ro = s.root.join("ro");
             std::fs::create_dir_all(&ro).unwrap();

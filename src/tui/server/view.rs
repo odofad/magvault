@@ -467,8 +467,8 @@ fn settings_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App
 fn settings_help() -> Panel {
     let lines = [
         "",
-        "  The ten path.conf roots: where Magvault keeps mags, proxies, bins, the",
-        "  database, logs, profiles, custom encodes and telemetry. Admin only.",
+        "  The eight path.conf roots: where Magvault keeps mags, proxies, bins, the",
+        "  database, logs, profiles and custom encodes. Admin only.",
         "",
         "  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)",
         "  Each value is checked as it is typed: ✓ exists (and is writable),",

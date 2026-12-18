@@ -920,8 +920,6 @@ db: <W>/srv/db
 logs: <W>/srv/logs
 cameras: cameras
 encoders: encoders
-telemetry_live: /dev/shm/magvault-telemetry.json
-telemetry_disk: <W>/srv/state/telemetry-latest.json
 # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.
 events: <W>/srv/events
 

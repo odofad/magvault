@@ -1,5 +1,5 @@
 //! The server's Settings screen (PLAN.md "Settings module"; docs/mockups/settings.md):
-//! the admin edits the ten `path.conf` roots (the shared rows and keys, `tui::settings`).
+//! the admin edits the eight `path.conf` roots (the shared rows and keys, `tui::settings`).
 //! Ctrl+S sends the changes to serve as one `settings-save` request, refused here while any
 //! root has an error; serve checks again, writes `path.conf` and creates what is missing.
 //! Admin only.
@@ -79,7 +79,7 @@ pub fn roots_admin_only() -> &'static str {
 
 #[cfg(test)]
 pub(super) mod fixtures {
-    //! The screen on the mockup's sample: ten roots, `custom_encode` to be created.
+    //! The screen on the mockup's sample: eight roots, `custom_encode` to be created.
     use super::*;
     use crate::config::roots::RootCheck;
 
@@ -94,7 +94,6 @@ pub(super) mod fixtures {
             .map(|k| {
                 let value = match *k {
                     "bins" => "/srv/bins".to_string(),
-                    "telemetry_live" => "/dev/shm/magvault-telemetry.json".to_string(),
                     _ => format!("/srv/magvault/{k}"),
                 };
                 let check = if *k == "custom_encode" { RootCheck::WillCreate } else { RootCheck::Exists };

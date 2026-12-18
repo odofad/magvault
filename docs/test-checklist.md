@@ -31,9 +31,7 @@ Hardware:
 
 ### Config
 - [ ] Config directory (e.g. `/home/magvault/config/` or `/etc/magvault/`)
-- [ ] `path.conf` with all roots above plus:
-  - `telemetry_live=/dev/shm/magvault-telemetry.json`
-  - `telemetry_disk=/magvault/logs/telemetry-latest.json`
+- [ ] `path.conf` with all roots above
 
 ### SSH
 - [ ] sshd running

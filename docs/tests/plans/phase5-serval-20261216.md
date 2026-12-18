@@ -178,7 +178,7 @@ In the TUI, Logging and Library show P15 and P16's changes (the revert, the P5-c
 ### P19 bins, logs, settings
 1. `magvault bins` and `bins show P5-cuts`.
 2. `magvault logs --module zmag --lines 5`, `logs --level WARN`, and `timeout 30 magvault logs --follow --module encoder` while a job runs: new lines appear oldest first, as written.
-3. `magvault settings` shows the ten roots, each `ok`. `settings set bins <its current value>` is refused (`nothing changed`). `settings set bins ""` is refused (`a path is required`). Do not try any other value: a value that passes the check would be sent to serve and change path.conf.
+3. `magvault settings` shows the eight roots, each `ok` (the old telemetry lines in path.conf are ignored without a warning). `settings set bins <its current value>` is refused (`nothing changed`). `settings set bins ""` is refused (`a path is required`). Do not try any other value: a value that passes the check would be sent to serve and change path.conf.
 4. On serihopper: `magvault settings` (the proxy cache, server host and user), and `magvault logs --lines 5`.
 
 ### P20 magvault zmags: views and requests
