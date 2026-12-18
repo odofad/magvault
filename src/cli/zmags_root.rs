@@ -202,9 +202,11 @@ fn password(op: &Op) -> Result<Option<Secret>> {
         return Ok(None);
     }
     if !std::io::stdin().is_terminal() {
-        let mut line = String::new();
-        std::io::stdin().lock().read_line(&mut line)?;
-        let pw = Secret(line.trim_end_matches(['\n', '\r']).to_string());
+        // Read into a Secret so the line itself is wiped too.
+        let mut line = Secret(String::new());
+        std::io::stdin().lock().read_line(&mut line.0)?;
+        let pw = Secret(line.0.trim_end_matches(['\n', '\r']).to_string());
+        drop(line);
         if pw.0.is_empty() {
             bail!("{} needs the sudo password: on the terminal, or one line on stdin; nothing was run", op.what());
         }

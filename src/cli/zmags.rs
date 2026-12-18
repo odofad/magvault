@@ -86,7 +86,7 @@ fn send(cfg: &config::Config, reqs: &[Request], wait: std::time::Duration) -> Re
 
 fn print(lines: Vec<String>) -> Result<()> {
     for l in lines {
-        println!("{l}");
+        println!("{}", util::esc(&l));
     }
     Ok(())
 }

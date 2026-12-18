@@ -63,6 +63,10 @@ pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()>
 
 /// The profile `id` (of `kind`, or of whichever type has it).
 fn open(cfg: &config::Config, kind: Option<ProfileKind>, id: &str) -> Result<Draft> {
+    // The id is the file name: never a path out of the profile folders.
+    if !crate::profiles::valid_id(id) {
+        bail!("{:?} is not a profile id (see `magvault profiles`)", util::esc(id));
+    }
     let kinds: Vec<ProfileKind> = kind.map_or_else(|| ProfileKind::ALL.to_vec(), |k| vec![k]);
     let found: Vec<(ProfileKind, std::path::PathBuf)> = kinds
         .into_iter()
@@ -156,6 +160,10 @@ mod tests {
         assert!(list_lines(cfg, Some(ProfileKind::Encoder))
             .iter()
             .any(|l| l.contains("default-320p") && l.ends_with("ok")));
+        // The id is a file name, never a path out of the profile folders.
+        for bad in ["../default-320p", "a/b", ""] {
+            assert!(open(cfg, None, bad).unwrap_err().msg().contains("not a profile id"), "{bad}");
+        }
         let d = open(cfg, None, "default-320p").unwrap();
         let shown = show_lines(cfg, &d).join("\n");
         assert!(

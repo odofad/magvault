@@ -196,8 +196,11 @@ pub fn authorized_lines(cfg: &crate::config::Config, exe: &Path, user: &str) -> 
         }
     }
     let [exe, config, spool, results] = paths.map(|p| p.display().to_string());
+    // Only lines that are public keys Magvault accepts go to sshd: a hand-edited file cannot
+    // put anything else into a key line.
     Ok(read(&cfg.dir)?
         .iter()
+        .filter(|k| parse_public(&k.public()).is_ok())
         .map(|k| {
             format!(
                 "restrict,command=\"{exe} --config {config} gate --spool {spool} --results {results} --client {}\" {} magvault:{}\n",
@@ -334,6 +337,11 @@ mod tests {
         assert_eq!(out, want);
         assert_eq!(authorized_lines(&s.cfg, exe, "root").unwrap(), "", "another user: nothing");
         assert!(authorized_lines(&s.cfg, Path::new("/opt/my tools/magvault"), CLIENT_USER).is_err());
+        // A hand-edited line that is not a public key never reaches sshd.
+        let p = path(&s.cfg.dir);
+        let text = std::fs::read_to_string(&p).unwrap();
+        std::fs::write(&p, format!("{text}cart-x restrict,command=\"sh\" AAAA\n")).unwrap();
+        assert_eq!(authorized_lines(&s.cfg, exe, CLIENT_USER).unwrap(), want);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

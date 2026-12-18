@@ -168,11 +168,21 @@ fn write(cfg: &config::Config, label: &str, key: &handover::PrivateKey, path: &P
     Ok(())
 }
 
+/// Write the key to `out` (stdout), flushed; a failed write is an error.
+fn hand_over(out: &mut impl std::io::Write, key: &handover::PrivateKey) -> Result<()> {
+    out.write_all(key.bytes())
+        .and_then(|()| out.flush())
+        .map_err(|e| Error::new(format!("the private key was not handed over: {e}")))
+}
+
 /// Print the private key once on stdout. On a terminal the admin says it is saved; a no
 /// (or no answer) discards it. Piped (a script keeps it), it is handed over as printed.
 fn print_once(key: &handover::PrivateKey) -> Result<()> {
     use std::io::IsTerminal;
-    print!("{}", key.text());
+    // Written as bytes (no copy left in memory), and a failed write (a pipe whose reader
+    // went away: `| ssh client …` that could not connect) is an error, which discards the
+    // key and revokes it, never a panic that leaves the public key added.
+    hand_over(&mut std::io::stdout().lock(), key)?;
     if !std::io::stdout().is_terminal() || !std::io::stdin().is_terminal() {
         return Ok(());
     }
@@ -203,6 +213,24 @@ mod tests {
         assert!(add_request(&list, "cart-b", "not a key").is_err());
         let r = revoke_request("dit-cart-a").unwrap();
         assert_eq!((r.action, r.name.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_written_out_is_an_error_not_a_panic() {
+        struct Closed;
+        impl std::io::Write for Closed {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let key = handover::PrivateKey::for_tests("-----BEGIN OPENSSH PRIVATE KEY-----\n");
+        assert!(hand_over(&mut Closed, &key).unwrap_err().msg().contains("not handed over"));
+        let mut got = Vec::new();
+        hand_over(&mut got, &key).unwrap();
+        assert_eq!(got, key.bytes());
     }
 
     #[test]

@@ -69,7 +69,7 @@ pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
 
 fn print(lines: Vec<String>) -> Result<()> {
     for l in lines {
-        println!("{l}");
+        println!("{}", util::esc(&l));
     }
     Ok(())
 }

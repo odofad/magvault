@@ -21,6 +21,11 @@ impl PrivateKey {
         String::from_utf8_lossy(&self.0).into_owned()
     }
 
+    /// The key's bytes, to write without a copy.
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+
     /// A key with this text, for tests of what shows it.
     #[cfg(test)]
     pub fn for_tests(text: &str) -> PrivateKey {
@@ -66,7 +71,11 @@ fn ssh_keygen() -> PathBuf {
 /// # Errors
 /// No private folder can be made, or ssh-keygen fails.
 pub fn generate(label: &str) -> Result<Generated> {
-    let base = ["/dev/shm"].iter().map(PathBuf::from).find(|p| p.is_dir()).unwrap_or_else(std::env::temp_dir);
+    // Only a folder in memory: ssh-keygen's files must never reach a disk.
+    let base = PathBuf::from("/dev/shm");
+    if !base.is_dir() {
+        crate::bail!("no folder in memory (/dev/shm) to make the key in");
+    }
     generate_in(&base, label)
 }
 

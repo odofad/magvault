@@ -20,8 +20,9 @@ pub(super) fn server_bins(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         [sub, ..] if *sub == "list" || *sub == "show" => bail!("bins {sub}: too many arguments"),
         [other, ..] => bail!("unknown bins action {other:?} (list, show)"),
     };
+    // Names under bins can come from people (Samba users may drop files there, D38).
     for l in lines {
-        println!("{l}");
+        println!("{}", util::esc(&l));
     }
     Ok(())
 }
