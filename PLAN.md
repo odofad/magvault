@@ -54,7 +54,7 @@ db/
 
 mags/                              # flat, no subfolders
   <YYYYMMDD>_<mag-uuid>/           # shoot day (operator-confirmed) + UUID; from Phase 7
-                                   # <YYYYMMDD>_<Location>_<Camera>_<mag-uuid> (D37)
+                                   # <YYYYMMDD>_<Location>_<Camera>_<Kind>_<mag-uuid> (D37, D40)
     <exact contents of the card>   # original filenames + sidecars only
     magcard.txt                    # complete manifest + confirmed metadata
     ascmhl/                        # ASC MHL inventory (standard checksum manifest)
@@ -102,7 +102,7 @@ No project folders on disk. All project relationships live in the database.
 
 - One physical card = one mag, unless explicitly split later.
 - One camera only. No mixing sources, cameras, or formats inside a mag. A card whose live media names more than one camera is never ingested silently: ingest warns and asks; `--yes` refuses unless `--mixed-ok` is given, and the mag card then records every model (`mixed_cameras`).
-- Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation. From Phase 7 the name also carries the shoot location and the camera, both required at ingest: `<YYYYMMDD>_<Location>_<Camera>_<mag-uuid>` (D37).
+- Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation. From Phase 7 the name also carries the shoot location, the camera and the kind: `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<mag-uuid>` (D37, D40).
 - Contents: exact verified copy of the card (original filenames + matching sidecars). If it was not on the SD card, it is not in the mag folder — except `magcard.txt`, the ASC MHL inventory, and the hidden `.magvault/` backups of the card.
 - No junk filter. Files that were on the card are copied, including `SALVAGE.TMP`, sidecars, and other non-media. Magvault does not drop them.
 
@@ -1450,7 +1450,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D39 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D40 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1847,11 +1847,7 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 
 **Not changing:** the mag folder layout, hashing and ASC MHL, field backup sets, the gate rules, the database as the index with the files the source of truth.
 
-**Open:**
-- The preview's size (proposed: 1024 px on the long side).
-- A RAW and JPEG pair of the same shot: one photo or two.
-- A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
-- Phase: decided 16 December 2026, Phase 8b, its own phase after Phase 8 (it needs D3's card version, D9's numbers and fields).
+**Settled by D40** (18 December 2026): the preview size, RAW and JPEG pairs, a photo's names and fields, and how photos are shown. Phase: 8b, its own phase after Phase 8 (decided 16 December 2026).
 
 ### D31. Imports: outside data into Logging (decided 2026-12-13)
 
@@ -2003,7 +1999,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 
 The owner's decision on 18 December 2026: the mag folder name carries more readable parts, and only parts that are fixed and correct at ingest, with no exceptions.
 
-- **The name:** `<YYYYMMDD>_<Location>_<Camera>_<mag-uuid>`, e.g. `20250520_Maasai-Mara_FX6_4f1c9a2e-…`. The date stays first (folders sort by shoot day), the UUID last (no two mags ever clash). Parts are separated by `_`; inside a part only letters, digits and `-` (a space becomes `-`). Location at most 24 characters, camera at most 12. **Never renamed**, as before.
+- **The name:** `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<mag-uuid>`, e.g. `20250520_Maasai-Mara_FX6_video_4f1c9a2e-…`. `<Kind>` is `video`, `photo` or `mixed`, decided by Magvault from the card's content at ingest (D40, added 18 December 2026). The date stays first (folders sort by shoot day), the UUID last (no two mags ever clash). Parts are separated by `_`; inside a part only letters, digits and `-` (a space becomes `-`). Location at most 24 characters, camera at most 12. **Never renamed**, as before.
 - **Camera:** the camera profile's `short_name:` (D2), chosen at ingest and now required. `Mixed` for a mixed-camera card (`mixed_cameras`). A later correction of `short_name:` changes the screens, not the folder.
 - **Location:** where the card was mainly shot. Each clip keeps its own Location in Logging.
 - **Locations come only from the server.** One list, `locations.txt` on the config dataset (`magvault-locations/1`), one spelling per place, already in folder form. It is added to on the server only. Clients get the list from the server whenever they connect, like the project list, and keep a copy for offline work. Ingest offers a **picker only**: typing filters the list and never makes a new name. The CLI's `--location` must match a name on the list exactly; `--yes` without it refuses. An operator cannot misspell a location.
@@ -2109,4 +2105,40 @@ The key map is a draft. It is settled on screen with the Logging mockup (`docs/m
 - The test mags are wiped and ingested again in Phase 7 (D37), so the built fields (tags among them) need no migration.
 
 **Locked text to change when built (D27):** "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card" (the columns), D9, D10, D31's fields, `docs/formats.md` (`magvault-magcard/2`, `magvault-people/1`, the species catalogue), the SOP (`docs/sop/field-shoot.md`).
+
+### D40. Photos: pairs, fields and viewing (decided 2026-12-18)
+
+The owner's decisions on 18 December 2026. They settle D30's open points and fit photos into D39's logging.
+
+**A photo mag is a mag.** Photo mags get the same ingest, verification, zmags, Library and exports as video mags. A card holding stills and video is one mag holding both (D30).
+
+**The kind is in the folder name** (D37): `video`, `photo` or `mixed`. Magvault decides it from the card's content at ingest and shows it in the full name before the operator confirms. It is fixed, like the rest of the name. Single photos and clips get no suffix: the file type, the Type and the screen's kind column say it.
+
+**One photo, however many files**
+- A RAW file and a JPEG of the same shot (same base name, same capture time) are **one photo** in the database, with both files listed under it. They are numbered once, logged once and exported together. A RAW alone or a JPEG alone is also one photo.
+- **One preview per photo:** a JPEG, 1024 px on the long side, made at ingest. For a pair it is made from the JPEG, otherwise from the RAW's embedded preview or the file itself. Loggers look at previews, never at originals.
+- Photos and clips share one numbering per mag (D30). An unlogged photo is `Photo_014`.
+
+**Photo fields.** The mag-level facts are as D39 has them (date, location, camera, primary project, camera operator: the photographer). Per photo:
+
+| Field | Required | Values |
+|---|---|---|
+| Type | **yes**, one | Wildlife, Portrait, Landscape, Detail, BTS (a photo list, not the video one) |
+| Size | **yes**, one | the same five sizes as video (Extreme wide to Extreme close) |
+| Animals | for Wildlife | the species catalogue |
+| People | for Portrait | the people list |
+| Location, Description, Rating, Notes | no | as for video. Rating is how picks are chosen. |
+| Orientation | automatic | landscape or portrait, from EXIF |
+| Burst | automatic | photos of one burst (EXIF burst or sequence data, or a run under a second apart) are grouped. A value set on a burst applies to every photo in it. |
+| Camera settings | automatic, shown only | lens, focal length, shutter, aperture, ISO, from EXIF |
+
+- Movement and slow motion do not apply to photos.
+- **Logged** follows D39's rule: Type, size and the subject the Type needs (Wildlife: the first animal; Portrait: the first person; Landscape: the location; Detail and BTS: none). The logged name is `<Type>_<Subject>_<Size>_<NNN>`, e.g. `Wildlife_Lion_Wide_014`, `Portrait_John-Smith_Tight_022`.
+
+**Viewing photos**
+- Photos are shown **inside the Logging screen** with `ratatui-image`, a Ratatui image widget. It uses the terminal's graphics protocol (Kitty, Sixel, iTerm2) and falls back to half blocks in any terminal. No second window, and it works over SSH.
+- Video stays in MagPlay (D39).
+- The logger workstation SOP names a terminal that shows images cleanly: Kitty or Foot. Konsole leaves artifacts.
+
+**When:** Phase 8b, with D30. The kind in the folder name comes with D37 in Phase 7.
 
