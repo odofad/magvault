@@ -116,7 +116,7 @@ Not in the catalogue:
 Copying a mag is reading files under `mags/` and copying them, with any read-only tool (`cp`, `rsync` without its delete or move options, the app's own code). The rules:
 
 1. **Find mags through the catalogue**, never by listing `mags/`. A folder that is not in the catalogue is not committed, and dot folders are Magvault's.
-2. **Only mags in state `online` or `hot_and_cold` are on the server.** A `cold` mag is only on zmags. Ask the admin to pull it back. Whether an app may ask Magvault for a pull itself is open (section 10).
+2. **Only mags in state `online` or `hot_and_cold` are on the server.** A `cold` mag is only on zmags. An app with the right may **request a pull-back** itself (section 10a), otherwise it asks the admin.
 3. **Verify every copy** against `files.sha256`, or against the C4 hashes in `ascmhl/manifest.mhl`. Throw away a copy that does not match, and report it.
 4. **A file can disappear**: a mag in the recycle bin is cleared by the admin. Treat "no such file" as the mag having gone cold, and read the catalogue again. A file already open stays readable until it is closed (the space is freed then), so don't hold mag files open for days.
 5. **What can change in a mag folder:** only `magcard.txt` (logging), and only by an atomic replace, so a reader sees the old card or the new one, never half of one. Media, sidecars and the ASC MHL are fixed at commit. A mag folder is never renamed.
@@ -156,11 +156,38 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
   - (b) serve copies each upload into `mags/` as itself. This is a block clone where the pool supports it, otherwise a second full write at each commit.
   
   This is for the owner to decide, best together with the D32 security review, since D32 changes the upload accounts anyway.
-- **Apps on another machine** (the CUDA machine, the Library's server side on a remote machine): not in this spec. The candidate is read-only rsync over SSH (`rrsync -ro`) with a reader key. This needs sshd and `authorized_keys` changes, made only on the owner's go. **The archive is never shared over Samba or NFS** (D38, owner 18 December 2026).
-- **Cold mags**: whether an app may ask for a pull-back itself, through a request in its own sandbox like an import, or only through the admin.
-- **Names of people** (who ingested or logged a clip): left out of `/1`. They can be added later if the Library sister project needs them.
+- **Names of people** (who ingested or logged a clip): left out of the general catalogue. Proposed: a fuller copy for the Library in its own folder and group (MagStudio `docs/event-folder.md`), when the Library is planned.
+
+## 10a. Apps on another machine (decided 18 December 2026)
+
+The owner's decisions on 18 December 2026. **The archive is never shared over Samba or NFS** (D38). A program on another machine (SpeciesNet on the CUDA machine, the Library's server side on a remote proxy machine) copies the same files a local reader reads, with **read-only rsync over SSH**.
+
+- **Reader keys:** a new kind of key in the Keys module (Settings → Keys, `magvault keys`). Each has a label, is revocable and is logged like a client key.
+- **One shared account,** `magvaultreader`, for all reader keys, as `magvaultclient` is for client keys. It is in `magvault-readers`. Each key has its own forced command: the gate in reader mode for that key. No shell, no forwarding, no terminal. From Phase 10 it moves to one account per key, with D32.
+- **Per key, a list of folders it may read**, from a fixed set: the catalogue and `share.txt`, mags, proxies, exports, events. The gate allows only an rsync **sender** (read) rooted in one of them, with no delete or write options, as `rrsync -ro` does. Everything else is refused and logged.
+- **Per key, rights to write**, both off by default:
+  - **imports:** send import files (D31) into the key's own import sandbox;
+  - **pull requests:** ask for a cold mag to be pulled back (below).
+- **Load:** one transfer at a time per key, always. An **optional bandwidth cap** per key (none by default), which the gate adds to rsync (`--bwlimit`).
+- **The reader verifies** every copy against `files.sha256`, as a local reader does (§6).
+- **Network:** the local network or a VPN, keys only.
+- **The one sshd change:** a `Match User magvaultreader` block, as for `magvaultclient`. It is made only on the owner's go.
+- **When:** Phase 8, with the rest of read access.
+
+## 10b. Pull requests for cold mags (decided 18 December 2026)
+
+The owner's decision on 18 December 2026: an app may ask for a cold mag to be pulled back itself.
+
+- **The request is a file** (`magvault-pull-request/1`) that the app writes into its own import sandbox: one per mag, naming the mag folder and an optional reason. Who asked is taken from the file's owner (a local account) or the key that sent it, never from its content.
+- **The right is per account or key**, off by default: Settings → Apps with read access for a local account, the reader key's settings for a remote one.
+- **serve checks** each request: the mag exists and is cold, the asker has the right, the asker has at most **20** requests waiting, and the pool has room for the mag. A refused request is logged and its file deleted, with the reason.
+- **Accepted requests are queued** as the admin's own cold pulls are. The Zmag manager and the dashboard show them with who asked and **which zmag to dock**. When that zmag is docked, the pull runs like any cold pull, verified against the MHL. The admin can cancel a request.
+- A request waiting more than **7 days** expires (logged).
+- **The asker learns** from the catalogue (`state`: `pulling`, then `online`) and from the event `mag-pulled` (new, D29) with the mag folder. Pulled mags go cold again by the usual rules.
 
 ## 11. What Magvault builds
+
+- Reader keys, the `magvaultreader` account and the gate's reader mode (§10a); pull requests and their queue (§10b); the event `mag-pulled`.
 
 - The `share:` root, `share.txt` and its copy in `/run/magvault`.
 - The catalogue builder in serve (schema `/1`, 10-second debounce, atomic replace) and the `catalogue not updating` health problem.
