@@ -41,6 +41,8 @@ The owner's test stages (18 December 2026, Magvault PLAN D43):
 | Alpha | elever, persistent: no more wiping | real footage from a real ThinkPad client, remotely over a long WAN link |
 | Beta | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics, so Vulkan through Mesa's RADV) |
 
+GPU tests (the owner, 18 December 2026): on **dora itself**, with its real GPU, not in the VM. The VM stays the Magvault client for the runner's tests. The LLM runner may not run commands on dora's host (only its VM control wrapper), so MagPlay's GPU tests there are run by MagPlay's agent or a person.
+
 **Q5–Q7. The window on Wayland.** Native Wayland, never X11 or XWayland (the owner, 18 December 2026: "X is dead"). A player window needs a display server, and on Ubuntu 26.04 that is Wayland.
 - Size remembered; position left to the desktop. Magvault will not send a position in `window`. `on_top` does nothing on Wayland, and saying so in the log is right.
 - **Please give the window a fixed Wayland app id, `magplay`** (winit's application name). Then a desktop or compositor can place it by rule. On the dedicated logging station, a small tiling compositor can open the terminal on the left and MagPlay on the right every time, with no placing by hand. That is a choice for the station's setup, not for MagPlay.

@@ -2282,6 +2282,7 @@ The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is
   - Backups (MagStudio's backup manager) matter from then on.
 - **serval keeps being wiped and reset** as tests need, at every stage.
 - **The long WAN link** is alpha's real test of the gate and the client: uploads that stop and resume, the proxy cache's whole-mag fill (D41), claims with leases over a slow link.
+- **Player GPU tests** (MagPlay): on dora itself, with its real GPU, not in its VM (owner, 18 December 2026). The runner may not run commands on dora's host, so they are MagPlay's agent's or a person's.
 - **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
 - **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
 
