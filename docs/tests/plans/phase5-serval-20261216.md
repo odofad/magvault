@@ -72,7 +72,7 @@ If the card can't decode on the GPU, record the CPU route's `bwdif=mode=send_fra
 1. Open `z`, then `n`, and mark no drives. The screen offers no raw drives, because the spares belong to zmag-02. Record that.
 2. Read the erase-warning wording from the unit test instead: run `cargo test --lib zmag::create` on serval's build.
 3. `x` ejects zmag-02 (password popup), then `i` imports it. The log shows one INFO line per safe-import step (`Import the zmags on the attached drives: <step>`) before the `imported` line.
-4. `c` copies a second mag to zmag-02. When the copy ends, the bottom status line changes from "queued" to "copy of … to zmag-02 done".
+4. `c` copies a second mag to zmag-02. When the copy ends, the **bottom status line** (the footer, serve's last answer) changes from "queued" to "copy of … to zmag-02 done". The Copies pane's own line, `last: <mag> → zmag-02 done`, is a different line, and is right too.
 
 ### P06 Close-out findings 10, 12, 13: Logging and setup
 1. The header says "server running", and "server not running: …" with serve stopped for one capture (restart serve after).
@@ -94,7 +94,7 @@ If the card can't decode on the GPU, record the CPU route's `bwdif=mode=send_fra
 2. On serval, run `magvault keys generate p5-gen | ssh <serihopper> 'umask 077; cat > ~/p5-gen.key'`. stdout is a pipe, so the key is handed over as printed and never touches serval's disk. Expected:
    - serve's answer `client key p5-gen added` on stderr; the file on serihopper holds the key alone (`head -1` is `-----BEGIN OPENSSH PRIVATE KEY-----`)
    - no `PRIVATE KEY` in any file under `/home/magvault`, `/etc/magvault` or `/dev/shm` on serval (`grep -rl`).
-3. From serihopper: `ssh -i ~/p5-gen.key -o IdentitiesOnly=yes magvaultclient@192.168.103.251 ping`. The gate answers, as for serihopper's own key. The server log has the gate line for `p5-gen`.
+3. From serihopper: `ssh -i ~/p5-gen.key -o IdentitiesOnly=yes magvaultclient@192.168.103.251 ping`. The gate answers `magvault-gate ok p5-gen`, as for serihopper's own key. That answer is the proof: the label comes from the key's forced command. (Corrected 18 December 2026 after the run: the gate logs a command only as a DEBUG line, `gate ping`, which serve writes only with `debug: on`, so the server log has no line for it by default. The key-add line is the only `p5-gen` line expected.)
 4. Run `magvault keys generate p5-tty` on a tmux terminal (stdout is a terminal):
    - The key is printed, then "Is it saved on the client? [y/N]". Answer `n`.
    - It says `private key for p5-tty discarded, not written; its public key is revoked`, and `magvault keys` does not list p5-tty.
