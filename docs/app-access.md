@@ -1,0 +1,175 @@
+# Read access for other apps
+
+Status: proposed 18 December 2026 (PLAN D36). Not built.
+
+How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
+
+## 1. The rule
+
+- **Only Magvault writes** to `mags/`, `proxies/`, `bins/`, the database and the catalogue. A reader gets read and list rights and nothing else. The kernel enforces this through file permissions. It does not rely on the app behaving well.
+- **Readers never open Magvault's live database.** They read a **catalogue**: a copy of the parts they need, which serve publishes and replaces as a whole file (section 5). A reader cannot lock, slow down or corrupt the database, and the database's schema can change from one phase to the next without breaking anyone.
+- **Everything is a file.** Paths come from a small text file, data from the catalogue, media and proxies from the archive itself. There is no socket, server or API to keep running.
+- **Data comes back only through imports** (D31). An app that wants to offer results writes an import file, and a person applies it in Logging. It never writes into the archive.
+
+## 2. Who may read
+
+- An app reads under **its own system account**, for example `mvlibrary` or `speciesnet`. The account is in the group **`magvault-readers`**, and that group gives read access to the whole archive.
+- **The admin grants access**: Settings → **Apps with read access**. `a` asks for the account name and the sudo password, and `x` removes an account after asking. The CLI is `magvault readers list`, `magvault readers add <account>` and `magvault readers remove <account>`. Each change is logged at INFO (`readers`). The root helper makes the group change, with new verbs `readers-add` and `readers-remove`, so every change needs the sudo password, as with all root work.
+- **The helper refuses** these accounts:
+  - root;
+  - the account serve runs as;
+  - Magvault's client accounts (`magvaultclient`, and the `mg_*` accounts from Phase 10);
+  - any member of `magvault-spool`, `magvault-admins` or `magvault-producers`.
+  
+  A reader account can read and nothing else. It should have no login shell.
+- A change of group membership takes effect when the app's process next starts. Restart its service.
+- **The events folder** (D29) is separate: an app that wants events also joins `magvault-scripts`. That group also lets it write import files (D31), each in its own sandbox.
+- The reader list goes into the system-file copy (D18), so moving the pool (D19) restores it.
+
+## 3. What a reader can see
+
+| Path | What | Reader's rights | Magvault's guarantee |
+|---|---|---|---|
+| `<share>/share.txt`, also copied to `/run/magvault/share.txt` while serve runs | Where everything is (section 4) | read | Replaced atomically |
+| `<share>/catalogue-1.sqlite` | The catalogue (section 5) | read | Replaced atomically, never changed in place |
+| `<mags>/<folder>/` | Mag folders: the card's files, `magcard.txt`, `ascmhl/` | read, list | Media, sidecars and the ASC MHL never change after commit. `magcard.txt` is replaced atomically |
+| `<proxies>/db/`, `<proxies>/hq/` | 320p and HQ proxies, and photo previews (D30) | read, list | A proxy appears only when it is complete, and a replacement is renamed into place |
+| `<bins>/<folder name>/` | Exports (D35): whole mag folders | read, list | Copies verified against the MHL. `exportcard.txt` is replaced atomically |
+| `/run/magvault/health` | The health file (D34) | read (0644, open to everyone) | Rewritten every 60 s |
+
+Readers cannot see:
+- the database (`db/`);
+- the config dataset, including keys, client files and `users.txt`;
+- the request spools and uploads in progress (`mags/.incoming/`);
+- the logs;
+- `.magvault/` inside a mag (card backups, internal);
+- folders being cleared (`mags/.clearing-*`).
+
+**How it is enforced.** The access rules:
+- `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
+- `.incoming/.clients` has the default entry too, so an upload arrives readable when it is committed. `.incoming` itself has no reader entry, so uploads in progress cannot be reached;
+- `share/` is owned by serve's account with group `magvault-readers`: folder 2750, files 0640.
+
+ZFS has to support ACLs for this. The install sets `acltype=posixacl` and `xattr=sa` on these datasets. A new helper verb, `readers-setup`, applies the entries to existing folders once and repairs drift. serve checks the entry on each mag it commits, and a missing entry is a WARN.
+
+## 4. Finding things: `share.txt`
+
+Format `magvault-share/1`. One `key: value` per line, in this order:
+
+```text
+format: magvault-share/1
+catalogue: /tank/magvault/share/catalogue-1.sqlite
+mags: /tank/magvault/mags
+proxies: /tank/magvault/proxies
+bins: /tank/magvault/bins
+events: /tank/magvault/events
+health: /run/magvault/health
+```
+
+- `events` appears only when the events root is set. Readers ignore keys they don't know. A key's meaning never changes within `/1`.
+- serve writes the file at start and whenever Settings changes a root. Its home is `<share>/share.txt`, on the new optional root `share:` in `path.conf`, a small dataset of its own. `/run/magvault/share.txt` is a copy at a well-known place, there while serve runs. An app that starts while serve is stopped reads the copy in `<share>`. The admin is given that path when granting access, and Settings shows it.
+
+## 5. The catalogue
+
+A SQLite file that serve builds from the live database and replaces as a whole. It is the list of what exists. Readers query it as they like.
+
+**How serve publishes it**
+- It builds the catalogue into `<share>/.catalogue-1.sqlite.tmp` from one read transaction of the live database, so the copy is consistent. Then it syncs the file to disk, sets mode 0640 and renames it to `catalogue-1.sqlite`. The file is never changed after the rename.
+- When: at start, and within 10 seconds of any change to the data it holds. Changes within those 10 seconds share one rebuild. Nothing is rebuilt while nothing changes.
+- If a build fails, serve logs a WARN, keeps the old catalogue and tries again at the next change. If builds keep failing for 10 minutes, the health file reports a problem line: `catalogue not updating`.
+
+**How a reader opens it**
+- Read-only, with the file marked unchanging: `file:/…/catalogue-1.sqlite?mode=ro&immutable=1` as a SQLite URI. Opened this way SQLite takes no locks and needs no journal or `-shm` file. Since the file is never written after the rename, this is safe.
+- A reader that holds the file open keeps its version until it closes it. To see a newer catalogue it opens the file again: when the file's inode changes, or on an inotify `IN_MOVED_TO` for the name in `<share>`.
+- `meta.generation` grows by one with each build. A reader can store it to know which catalogue its own index came from.
+
+**Schema `magvault-catalogue/1`**
+
+Paths are relative to the root they belong to. UUIDs are the keys and never change. Times are UTC ISO 8601.
+
+| Table | Columns |
+|---|---|
+| `meta` | `key`, `value`: `format` (`magvault-catalogue/1`), `generation`, `built_at`, `magvault_version` |
+| `projects` | `uuid`, `name`, `kind` (real / temp), `status` (open / closed), `season`, `created_at` |
+| `mags` | `uuid`, `folder`, `display_name` (empty until Phase 7), `shoot_day`, `camera`, `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `committed_at` |
+| `mag_projects` | `mag_uuid`, `project_uuid` (one row per mag until Phase 7 lets a mag be in several projects) |
+| `files` | `mag_uuid`, `path` (relative to the mag folder), `size`, `sha256`, `role` (media / sidecar / other), `clip_uuid` (empty if the file is not a clip) |
+| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video / photo), `duration_ms`, `fps`, `width`, `height`, `audio_channels`, then the logging fields as they are built (description, shot type, stars, location, the clip name from D9…) |
+| `clip_tags`, `clip_people`, `clip_animals` | `clip_uuid` and the value (`clip_people` also has `role`) |
+| `proxies` | `clip_uuid`, `kind` (320p / hq / preview), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
+| `copies` | `mag_uuid`, `zmag`, `role` (primary / backup), `status` (complete / suspect / copying / failed), `verified_at` |
+| `exports` (from Phase 8) | `name` (the folder in `bins`), `mag_uuid`, `state` (cold / pulling / copying / done) |
+
+Not in the catalogue:
+- keys, client labels and accounts;
+- who did what (`ingested_by`, change history by person);
+- request spools and job queues;
+- pending events;
+- drives SMART calls failing;
+- pool GUIDs;
+- project logs.
+
+**Versioning.** Within `/1`, tables and columns may be added, and readers ignore those they don't know. Nothing is removed or renamed, and nothing changes its meaning. A breaking change is `/2`, published as `catalogue-2.sqlite` next to `catalogue-1.sqlite` for at least one release, and `share.txt` names both until `/1` goes. The schema is written up in `docs/formats.md` when it is built.
+
+## 6. Reading and copying mags
+
+Copying a mag is reading files under `mags/` and copying them, with any read-only tool (`cp`, `rsync` without its delete or move options, the app's own code). The rules:
+
+1. **Find mags through the catalogue**, never by listing `mags/`. A folder that is not in the catalogue is not committed, and dot folders are Magvault's.
+2. **Only mags in state `online` or `hot_and_cold` are on the server.** A `cold` mag is only on zmags. Ask the admin to pull it back. Whether an app may ask Magvault for a pull itself is open (section 10).
+3. **Verify every copy** against `files.sha256`, or against the C4 hashes in `ascmhl/manifest.mhl`. Throw away a copy that does not match, and report it.
+4. **A file can disappear**: a mag in the recycle bin is cleared by the admin. Treat "no such file" as the mag having gone cold, and read the catalogue again. A file already open stays readable until it is closed (the space is freed then), so don't hold mag files open for days.
+5. **What can change in a mag folder:** only `magcard.txt` (logging), and only by an atomic replace, so a reader sees the old card or the new one, never half of one. Media, sidecars and the ASC MHL are fixed at commit. A mag folder is never renamed.
+6. **Fast copies.** Copying into a dataset on the same pool can be a ZFS block clone (`cp --reflink=auto`, `copy_file_range`), where the pool's OpenZFS has block cloning on. The copy takes seconds and no extra space, and it is still the app's own copy: changing it never touches the archive. Otherwise it is a normal copy. Verify either way. Hard links to archive files are not possible: they would be on another dataset, and Ubuntu's `protected_hardlinks` refuses links to files the app does not own.
+7. The app copies into **its own place**, a dataset or folder that the admin gives it. Readers have no write rights anywhere in Magvault's roots, so nothing can go there.
+
+## 7. Proxies
+
+- A clip's proxy is at `<proxies>/<proxies.path>`, and `proxies.status` says whether it is there. Magvault keeps making 320p proxies (and photo previews) for every committed mag, for apps like this.
+- Proxies are written as a hidden `.<name>.partial` and renamed when complete. A re-encode replaces a proxy the same way. Ignore dot files.
+- Proxies are derived files: no MHL, no SHA-256 in the catalogue. They can be made again from the mag.
+
+## 8. Staying current
+
+- **For an index** (the Library sister project): read the catalogue again when it is replaced (section 5). That is the whole interface. There are no events to miss and nothing to replay.
+- **For a script that reacts** (SpeciesNet): watch the events folder (D29). `mag-committed` and `proxies-done` carry the mag's folder. Read the files, and send any results back as an import file (D31).
+- **For a monitor**: the health file (D34).
+
+## 9. Safety layers
+
+1. **Permissions** (the rule): readers have `r-x` and nothing more. They never own a file and are never in a group that writes. The kernel refuses every write, rename, delete or permission change.
+2. **The helper's refusals** (section 2) keep an account that can write from being made a reader.
+3. **No shared live state**: readers never open the live database, so a slow, broken or hostile reader cannot block serve or damage its data.
+4. **Snapshots** (proposed): the install's ZFS timer, which today snapshots only the database dataset (D16), also snapshots `mags` and `proxies` daily, keeping 7. Committed media never change, so a snapshot costs nearly nothing, and a mistake by anyone, root included, can be undone. Cost: space freed by clearing a mag from the recycle bin comes back only when the last snapshot holding it expires, up to 7 days later.
+5. **Writes back only through imports** (D31): a separate folder and group, with every value checked by serve and applied by a person.
+
+## 10. Limits and open points
+
+- **Magvault's own upload account.** The camera folders inside a mag a client uploaded belong to the upload account (`magvaultclient`; from Phase 10 each `mg_*` user). That account could change them, because a file's owner can always change its modes. It is not an outside app: it sits behind the gate's forced command and never gets a shell. But strictly, "only Magvault writes" today means "only Magvault's accounts". Closing it means **sealing** each mag at commit, so it belongs to serve's account with media at 0440. There are two ways:
+  - (a) a narrow helper verb, `mag-seal`, that runs **without** a password. That is a change to the "password every time" rule;
+  - (b) serve copies each upload into `mags/` as itself. This is a block clone where the pool supports it, otherwise a second full write at each commit.
+  
+  This is for the owner to decide, best together with the D32 security review, since D32 changes the upload accounts anyway.
+- **Apps on another machine** (the CUDA machine): not in this spec. Two candidates, both later:
+  - read-only rsync over SSH (`rrsync -ro`) with a reader key. This needs sshd and `authorized_keys` changes, made only on the owner's go;
+  - a read-only NFS export of the datasets to one host.
+- **Cold mags**: whether an app may ask for a pull-back itself, through a request in its own sandbox like an import, or only through the admin.
+- **Names of people** (who ingested or logged a clip): left out of `/1`. They can be added later if the Library sister project needs them.
+
+## 11. What Magvault builds
+
+- The `share:` root, `share.txt` and its copy in `/run/magvault`.
+- The catalogue builder in serve (schema `/1`, 10-second debounce, atomic replace) and the `catalogue not updating` health problem.
+- The group `magvault-readers` (made by the package); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ZFS `acltype=posixacl` and `xattr=sa` on the datasets; ACL entries and default entries; serve's check at commit.
+- Settings → Apps with read access, and `magvault readers`.
+- The snapshot timer for `mags` and `proxies`, if the owner agrees to it.
+- Tests:
+  - a reader account can read and copy a mag and its proxies;
+  - its writes, renames, deletes and `chmod`s fail;
+  - it cannot reach `.incoming` or `db/`;
+  - the catalogue opens immutable while serve replaces it, and an open reader keeps its version;
+  - a copy verifies against `sha256`.
+  
+  Then a hardware check on serval.
+
+**When:** Phase 8, with the basic Library (D35). Catalogue `/1` then covers the projects of Phase 7 and the logging fields of Phase 8. The reader group and its ACLs (sections 2–3) are small and could come earlier, so SpeciesNet can read mags (D29's open point), if the owner wants that.

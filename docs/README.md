@@ -13,6 +13,7 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 - `compliance-rework-plan.md` — plan to bring the existing codebase in line with the rulebook
 - `formats.md` — every file format Magvault writes (owner, version line, round-trip test)
 - `tui-cli-parity.md` — every TUI action and its CLI command
+- `app-access.md` — read access for other apps: the catalogue, archives and proxies, read-only (D36, proposed)
 - `test-checklist.md` — hardware and test checklist
 - `screen-tour.md` — the screens and states a hardware test captures at a phase gate
 - `phase0.md`, `phase1.md`, `phase2.md` — phase implementation notes

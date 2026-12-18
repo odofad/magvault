@@ -1158,6 +1158,7 @@ Magvault handles original camera media and production metadata. The main risks a
 - Admin (same as server user for now)
 - Remote zmag station (Phase 12)
 - Outside scripts (an account in `magvault-scripts`; D29, D31)
+- Other apps that read the archive (an account in `magvault-readers`; D36, proposed)
 
 ### Threats and mitigations
 
@@ -1175,6 +1176,7 @@ Magvault handles original camera media and production metadata. The main risks a
 | A docked zmag is hostile (zmags travel: offsite, other stations; security review 2026-12-12, S1, S3, S4, S8) | Imported without mounting and off the boot list, its type and every mount point checked, mounted with setuid, devices and exec off. serve never follows a link on a zmag (temp files, `mags/`, mag folders), and a pull refuses more than 256 MiB beside the hashed media. Media is always checked against the stored hashes. |
 | A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own spool (`.incoming/.admin`, 0700). The producer spool is sticky (3770). A request that is a link is refused. |
 | An outside script is broken or hostile (D29, D31) | It never runs inside Magvault and never writes the database or mags. It reads event files (0640 in a 2750 folder) and writes only the imports folder (sticky 3770). Magvault never reads the events folder back. An import file is strict (one error refuses it all), size-capped, read like a request (plain file, one link), checked by serve on arrival and again when applied, carries only fields the database has (animals from `species.txt` only), and is applied by a person, adding values and never replacing them. Read access to mags for scripts is open (D29). |
+| Another app on the server reads the archive (D36, proposed) | Read-only by ACL (`magvault-readers`: `r-x`, never an owner, never in a writing group; the helper refuses such accounts). It reads a published catalogue, never the live database, so it cannot block serve. Writes come back only as imports (D31). See `docs/app-access.md`. |
 | Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
 
 ### Phase gate
@@ -1445,7 +1447,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34 and D35 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D36 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1748,6 +1750,7 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Job queues (encoder, copies) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
 | Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
+| The catalogue and `share.txt` for other apps (D36) | `share/`, rebuilt by serve | rebuilt from the new database |
 | Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
 
 ### D24. Hard rules, on purpose
@@ -1806,7 +1809,7 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
 - **Later:** `mag-projects-changed` (Phase 7), `export-done` (when media are copied into bins). A sister project's workers may turn events into jobs (D13 moved out).
 - **What comes back** comes only through the imports folder (D31), applied by a person in Logging.
-- **Open:** a script that reads the mags needs read-only access. Mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's. Proposed: a read-only ACL on `mags/` and `proxies/` for `magvault-scripts`.
+- **Read access** for a script that reads the mags: D36 (proposed 18 December 2026) gives it a read-only ACL through the group `magvault-readers`. Was open: mag files are group-writable for the spool group (`fe4ff51`), so that group is never a script's.
 - D23 gains the row "Events".
 
 ### D30. Pictures (owner's plan 2026-12-13, fitted to D5, D9, D24 and D29)
@@ -1970,3 +1973,16 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 **When:** Phase 8, with the media copy it replaces. Until then the built Library stays as it is.
 
 **Open:** whether the Logging screen needs a player to see the clip being logged (Media playback moved out with the Library).
+
+### D36. Read access for other apps (proposed 2026-12-18)
+
+The owner's request on 18 December 2026: other apps may read the database, the archives and the proxies, through files and safely, and only Magvault writes. The full specification is `docs/app-access.md`. In short:
+
+- **Readers** are apps under their own system account in the group `magvault-readers`, added by the admin (Settings → Apps with read access, `magvault readers`, the helper with the sudo password). The helper refuses root, serve's account, client accounts and any account in a group that writes.
+- **Read-only by the kernel:** a POSIX ACL `group:magvault-readers:r-x` (and a default entry) on `mags/`, `proxies/` and `bins/` (ZFS `acltype=posixacl`). No reader entry on `.incoming`, `db/`, config or logs.
+- **The database is read as a catalogue**, never live: serve publishes `share/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
+- **Copying** a mag is pointing at its folder and copying; verify against the SHA-256; a block clone on the same pool where ZFS allows. Media, sidecars and the MHL never change after commit; `magcard.txt` and proxies are replaced only atomically.
+- Results come back only as imports (D31). Proposed with it: daily snapshots of `mags` and `proxies`, 7 kept.
+- **Open, for the owner:** sealing mags at commit (camera folders still belong to the upload account: a no-password helper verb, or serve copying uploads); apps on another machine (`rrsync -ro` over SSH, on the owner's go, or read-only NFS); whether an app may request a cold pull-back; names of people in the catalogue.
+- **When:** Phase 8, with D35. The reader group and ACLs could come earlier for SpeciesNet.
+
