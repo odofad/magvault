@@ -31,12 +31,19 @@ So: **the file's tag wins** when there is one, and otherwise frame and time only
 
 ## B. Where MagPlay runs, and its window
 
-**Q4. Which machines.** Loggers work at base on a **Linux workstation with a desktop**, running the Magvault client locally, with MagPlay beside it (PLAN D39, D41). It is never over SSH: the client fetches the server's proxies through the gate, so the player always runs on the machine in front of the logger. Ubuntu 26.04 as planned. **Owner:** which workstations and GPUs, and whether dora's VM stands in for them for now.
+**Q4. Which machines.** Loggers work at base on a **Linux workstation with a desktop**, running the Magvault client locally, with MagPlay beside it (PLAN D39, D41). It is never over SSH: the client fetches the server's proxies through the gate, so the player always runs on the machine in front of the logger. Ubuntu 26.04 as planned.
 
-**Q5–Q7. The window on Wayland. Owner** (recommended): native Wayland, as MagPlay proposes.
-- Size remembered; position left to the desktop. The logger places the window once per session.
-- Magvault will not send a position in `window`. `on_top` does nothing on Wayland, and saying so in the log is right.
-- Not XWayland: a soft picture on a HiDPI screen is a worse trade for loggers than placing a window once.
+The owner's test stages (18 December 2026, Magvault PLAN D43):
+
+| Stage | Server | Client and logging |
+|---|---|---|
+| Pre-alpha (now) | serval (resettable) | the VM `magvault-client` on dora |
+| Alpha | elever, persistent: no more wiping | real footage from a real ThinkPad client, remotely over a long WAN link |
+| Beta | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics, so Vulkan through Mesa's RADV) |
+
+**Q5–Q7. The window on Wayland.** Native Wayland, never X11 or XWayland (the owner, 18 December 2026: "X is dead"). A player window needs a display server, and on Ubuntu 26.04 that is Wayland.
+- Size remembered; position left to the desktop. Magvault will not send a position in `window`. `on_top` does nothing on Wayland, and saying so in the log is right.
+- **Please give the window a fixed Wayland app id, `magplay`** (winit's application name). Then a desktop or compositor can place it by rule. On the dedicated logging station, a small tiling compositor can open the terminal on the left and MagPlay on the right every time, with no placing by hand. That is a choice for the station's setup, not for MagPlay.
 
 ## C. Keys
 
@@ -61,11 +68,11 @@ One request: for a printable character, put `"shift"` in `mods` only when it cha
 
 ## D. What Magvault does with the player
 
-**Q11. Audio channels.** The logger chooses, and MagPlay keeps the choice from one `open` to the next, as its default says. Magvault keeps no channel map today. **Owner:** whether a camera profile should later name its channels ("3: boom") for Magvault to send with `open`.
+**Q11. Audio channels.** The logger chooses, and MagPlay keeps the choice from one `open` to the next, as its default says. It is a listening choice, not logging data, so Magvault keeps no channel map (owner, 18 December 2026: not a Logging field).
 
 **Q12. Position.** Only shown: Magvault stores no frame or timecode from the player (D39 has no in or out points; clip lists are the Library sister project's). 10 events a second is plenty.
 
-**Q13. The next clip.** Magvault sends `open` with `play: true` from frame 0, so the selected clip plays as the logger moves (D39: "the player follows the selection"). Keep the sound choice and mute state. Speed goes back to 1×. **Owner** may change this with the mockup (paused instead).
+**Q13. The next clip.** It opens **paused on its first frame** (the owner, 18 December 2026): Magvault sends `open` without `play`. Keep the sound choice and mute state, as MagPlay proposed. A Logging setting can start playback once the selection has rested on a clip for a few seconds. Magvault does that by sending `play`, so MagPlay needs nothing for it.
 
 ## E. Tests, packaging and logs
 
@@ -78,11 +85,11 @@ They need the headless mode when Phase 8 starts.
 
 **Q15. Dependency.** `Recommends`, as proposed: a server without a desktop needs no player. Logging works without MagPlay (`no player: <why>` in the status line), on a missing binary and on `no_gpu` alike.
 
-**Q16. PPA and versions. Owner** (recommended): the same PPA as Magvault (it comes with Magvault's Phase 9), MagPlay's own version numbers.
+**Q16. PPA and versions.** The same PPA as Magvault (it comes with Magvault's Phase 9), with version numbers **in line with Magvault's** (the owner, 18 December 2026).
 
 **Q17. Logs.** Magvault does not copy MagPlay's standard error: MagPlay keeps its own daily files, so lines are not written twice. Magvault logs what the protocol tells it: each `error` event at WARN, and a MagPlay exit, in the client's log under the module `magplay`.
 
-**Q18. Real proxies.** Serval's test mags (the ServalTest project: FX6, FS5 and A7S III wildlife test cards, no people's names) have 320p proxies. Two or three can be copied to dora by the runner agent or Wium. There is no HQ proxy on serval yet: one would have to be queued first (`magvault encoder new <mag> --profile <hq profile>`). **Owner.**
+**Q18. Real proxies.** elever has a few mags with real footage and their 320p proxies (the owner, 18 December 2026). Two or three can be copied to dora by Wium; elever is outside the runner's allowed hosts, so the runner agent cannot fetch them. Serval's test mags (FX6, FS5, A7S III test cards) have 320p proxies too. Neither server has an HQ proxy yet: one has to be queued first (`magvault encoder new <mag> --profile <hq profile>`).
 
 ## F. Magvault's docs
 

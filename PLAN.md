@@ -1451,7 +1451,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D42 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D43 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -2108,7 +2108,9 @@ The key map is a draft. It is settled on screen with the Logging mockup (`docs/m
 
   Both change the encoder profiles in Phase 8, before Logging uses MagPlay.
 - MagPlay's overlay key moves from `o` (Logging's Voice-over) to `Shift+O`. Magvault turns `o` off with MagPlay's `keys` until then.
-- Magvault sends `open` with `play: true` when the selection moves, and keeps no player position. MagPlay is a `Recommends`: Logging works without it.
+- **When the selection moves,** the clip opens paused on its first frame (owner, 18 December 2026). A Logging setting, `logging_autoplay_seconds` (off by default), sends `play` once the selection has rested on a clip that long. Magvault keeps no player position. MagPlay is a `Recommends`: Logging works without it.
+- **Display:** native Wayland, never X11 or XWayland (owner: "X is dead"). The player's window has the app id `magplay`, so a logging station's compositor can place it beside the terminal.
+- **Packaging:** the same PPA, with MagPlay's versions in line with Magvault's (owner).
 
 **When**
 - **Phase 7:** the people list, and the camera operator and primary project at ingest, with D37's ingest changes.
@@ -2261,4 +2263,19 @@ event_folder/
 - **Two copies.** The general copy (`readers/`) leaves out the names of people. The fuller copy (`library/`) has them. Clients get the fuller one, because they need the people list to log.
 
 **Locked text to change when built (D27):** "Incoming staging", the security review's spool rows, `docs/formats.md` (requests, outcomes, the spools), `src/gate.rs`'s command list, `docs/app-access.md`.
+
+### D43. Test stages (decided 2026-12-18)
+
+The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is tested:
+
+| Stage | Server | Clients and logging | Data |
+|---|---|---|---|
+| **Pre-alpha** (now) | serval, resettable to golden | the VM `magvault-client` on dora | test cards; wiped freely |
+| **Alpha** | elever, **persistent**: no more wiping | a real ThinkPad client, feeding real footage remotely over a long WAN link | real footage, kept |
+| **Beta** | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics: Vulkan through Mesa's RADV), as well as the field clients | production |
+
+- **From alpha on, data is kept.** A schema or format change needs its migration, not a wipe (the Phase 7 test-mag wipe, D37, is the last one, on serval). Backups (MagStudio's backup manager) matter from alpha on.
+- **The long WAN link** is alpha's real test of the gate and the client: uploads that stop and resume, the proxy cache's whole-mag fill (D41), claims with leases over a slow link.
+- **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
+- **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
 
