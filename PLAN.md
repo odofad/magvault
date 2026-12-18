@@ -1404,8 +1404,8 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
-- Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
-- Phase 8 – The basic Library (D35: whole-mag exports, basic search, mag moves), shared keys, Logging fields and names, Logging setup; imports into Logging (D31); soft lock.
+- Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag; the new ingest facts (D37, D39, D40).
+- Phase 8 – The basic Library (D35), shared keys, Logging (D39) on the server and on the client (D41), Logging setup; imports into Logging (D31); read access (D36), Samba exports (D38), the event folder and inboxes (D42); soft lock.
 - Phase 8b – Pictures (D30): photo mags, previews and Logging for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
 - Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging with profile updates.
 - Phase 10 – One system user per key (D32).
@@ -1778,9 +1778,9 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 
 | Phase | Content |
 |---|---|
-| 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
-| 8 | The basic Library (D35): whole-mag exports into a named folder with the verified copy, basic search, move / copy / remove / push to zmag (D7), the clip-list export and the client Library removed; shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); D25; soft lock. |
-| 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, photos exported with their mag (the Library filter moved out, D35). Tested on a real photo card. |
+| 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). Ingest from 18 December 2026: location, camera and kind in the folder name, the locations list (D37, D40); the people list, camera operator and primary project at ingest (D39); the test mags wiped and the raw test cards ingested again. |
+| 8 | The basic Library (D35): whole-mag exports into a named folder with the verified copy, basic search, move / copy / remove / push to zmag (D7), the clip-list export and the client Library removed; shared keys (D8); Logging: the absolutes (D39: fields, names, species catalogue, carry-forward, MagPlay), Logging setup (D10); the client dumps and logs, with the catalogue copy, proxy cache and claims (D41); read access for other programs, reader keys and pull requests (D36); Samba for exports only (D38); the event folder with inboxes and `magvault-request/2` (D42); snapshots of mags and proxies with Free snapshot space; D25; soft lock. |
+| 8b | Pictures (D30, D40): photo files as media, RAW + JPEG pairs as one photo, one numbering with video, JPEG previews for every committed mag, photo fields with bursts and EXIF, photos shown with ratatui-image, photos exported with their mag (the Library filter moved out, D35). Tested on a real photo card. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). Profile updates (placed 16 December 2026). |
 | 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. No per-owner export folders (D35). |
 | 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
