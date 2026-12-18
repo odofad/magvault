@@ -2102,6 +2102,14 @@ The owner's decisions on 18 December 2026. Magvault's logging records the **abso
 
 The key map is a draft. It is settled on screen with the Logging mockup (`docs/mockups/logging.md`) before it is built.
 
+**For MagPlay** (MagPlay's questions, answered 18 December 2026 in `docs/magplay-answers.md`):
+- **Proxies get a keyframe every second,** rounded up to whole frames (`-g`), so the player seeks quickly. Today no interval is set.
+- **Proxies are colour-tagged:** the source's matrix, primaries and transfer, or BT.709 limited range when the source has none. Today none are set.
+
+  Both change the encoder profiles in Phase 8, before Logging uses MagPlay.
+- MagPlay's overlay key moves from `o` (Logging's Voice-over) to `Shift+O`. Magvault turns `o` off with MagPlay's `keys` until then.
+- Magvault sends `open` with `play: true` when the selection moves, and keeps no player position. MagPlay is a `Recommends`: Logging works without it.
+
 **When**
 - **Phase 7:** the people list, and the camera operator and primary project at ingest, with D37's ingest changes.
 - **Phase 8:** the clip fields, names, workflow, species catalogue and MagPlay integration.
