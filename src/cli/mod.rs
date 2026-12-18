@@ -35,7 +35,7 @@ use args::parse_cli;
 fn dispatch() -> Result<ExitCode> {
     let mut cli = parse_cli()?;
     if cli.flag(&["--version"]) {
-        println!("magvault {}", env!("CARGO_PKG_VERSION"));
+        println!("magvault {}", about::version());
         return Ok(ExitCode::SUCCESS);
     }
     let Some(cmd) = cli.command.clone() else {
@@ -80,6 +80,7 @@ fn dispatch() -> Result<ExitCode> {
             self::cards::run(&mut cli)?;
             Ok(ExitCode::SUCCESS)
         }
+        "about" => print_about(&mut cli),
         _ => {
             let dir = config::resolve_dir(cli.config.as_deref())?;
             match config::read_mode(&dir)? {
@@ -88,6 +89,15 @@ fn dispatch() -> Result<ExitCode> {
             }
         }
     }
+}
+
+/// `magvault about`: needs no config.
+fn print_about(cli: &mut args::Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&[])?;
+    for l in about::full() {
+        println!("{l}");
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Unknown config keys (E3): one WARN each in the log and one WARNING line each on stderr,

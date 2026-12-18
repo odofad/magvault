@@ -28,8 +28,12 @@ impl App {
     pub(in crate::tui::client) fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
         let popup = self.popup.take().expect("popup");
         match popup {
-            Popup::Message(_) | Popup::Help(_) | Popup::Log => None, // any key closes
-            Popup::Password { .. } => None,                          // handled in password_key
+            Popup::Help(_) if k.code == ratatui::crossterm::event::KeyCode::Char('a') => {
+                self.popup = Some(Popup::About);
+                None
+            }
+            Popup::Message(_) | Popup::Help(_) | Popup::Log | Popup::About => None, // any key closes
+            Popup::Password { .. } => None,                                         // handled in password_key
             Popup::Redump { args, text } => self.redump_key(args, text, k),
             Popup::Mixed { args, models } => self.mixed_key(args, models, k),
             Popup::ProjectForm(f) => self.project_form_key(f, k),
@@ -45,7 +49,8 @@ impl App {
 
 pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let (title, lines, w) = match p {
-        Popup::Help(screen) => message::help_panel(*screen),
+        Popup::Help(screen) => crate::tui::widgets::with_about_hint(message::help_panel(*screen)),
+        Popup::About => crate::tui::widgets::about_panel(),
         Popup::Log => message::log_panel(app),
         Popup::ProjectForm(fm) => project::form_panel(fm),
         Popup::JobCard { project, req, row, error } => jobcard::panel(project, req, *row, error.as_deref()),
@@ -98,5 +103,25 @@ mod tests {
             assert!(app.popup.is_none());
             assert_eq!((app.pane, app.card_sel, app.log.len()), before);
         }
+    }
+
+    #[test]
+    fn a_in_the_help_opens_the_about_page_and_any_key_closes_it() {
+        let mut app = in_ingest_with_card();
+        app.popup = Some(Popup::Help(Screen::Ingest));
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&app, w, h, "help-about-hint");
+            assert!(s.contains("a  About Magvault: version, licence, third-party software"), "{w}x{h}\n{s}");
+        }
+        assert!(press(&mut app, &[ch('a')]).is_empty());
+        assert!(matches!(app.popup, Some(Popup::About)));
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&app, w, h, "about");
+            for want in ["<     o", "M A G V A U L T", "Apache License 2.0", "Rust crates", "any key closes"] {
+                assert!(s.contains(want), "{w}x{h} misses {want:?}\n{s}");
+            }
+        }
+        assert!(press(&mut app, &[ch('x')]).is_empty());
+        assert!(app.popup.is_none());
     }
 }

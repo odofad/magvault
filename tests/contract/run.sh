@@ -88,6 +88,7 @@ sys.stdout.buffer.write(bytes(out[:n]))' "$1" "$2"; }
 # ---- help (every command) -------------------------------------------------------------------
 run "help" "$MV" --help
 run "version" "$MV" --version
+run "about" "$MV" about
 for c in $("$MV" --help | awk '/^  [a-z-]+ {2,}/{print $1}' | sort -u); do
   run "help $c" "$MV" help "$c"
 done

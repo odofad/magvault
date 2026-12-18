@@ -166,6 +166,8 @@ pub enum Popup {
     /// F1: keys and rules of the screen it was opened on.
     Help(Screen),
     /// l: the whole ingest log.
+    /// The About page (from the help: `a`).
+    About,
     Log,
     /// `n` / `e`: the temp project screen (name, FPS, resolution, GOP, notes).
     ProjectForm(ProjectForm),

@@ -57,6 +57,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<mags>/.clearing-<folder>/` | serve (`mag-purge`: the cleared mag's folder, renamed whole) | the root helper (`zmag-clear` deletes it) | no | exempt (a mag folder awaiting deletion) | `zmag::apply::evict_needs_two_copies_…` | no |
 | `<incoming>/.pull-<folder>/`, `.pull-<folder>.list` | serve (cold pull: the copy before its check and rename into `mags/`) | serve | no | exempt (transient: a mag folder, rsync's list) | — | no |
 | `<events>/<time>-<seq>-<event>.txt` | `serve` (from `event_outbox`, every 2 s; deleted after 30 days) | outside scripts (PLAN.md D29), never Magvault | no | `format: magvault-event/1`, then `seq:`, `event:`, `at:` and the event's fields (below); mode 0640 | `events::an_event_file_reads_back_…` | no |
+| `share/third-party.txt` (source tree; built into the program) | `tests/third-party.sh --update`, from Cargo.lock | `about` (`magvault about`, the TUI About page, D44); `tests/run.sh` checks it is current | no | `format: magvault-third-party/1`; then `<crate> <version> <licence>`, one a line, `#` comments | `about::tests::the_page_names_…` | through `magvault about` |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
 
 ### Client
@@ -227,13 +228,13 @@ for Job cards. The old order also breaks ties.
 
 ## Summary
 
-- **With a version line, 34:** `path.conf` (server, client), `magvault.conf`, magcard,
+- **With a version line, 35:** `path.conf` (server, client), `magvault.conf`, magcard,
   request (`.req`), field backup file (before Wave 6), and the 19 Wave 6 added: camera and
   encoder profiles, the four serve exports and `producers.txt`, commit results, Job card
   and producer results, temp projects, the four client caches and `role.cache`,
   `dumps.txt`, `synced`, `issues.pending`, the spools' `seq` counters and the export card;
   the four Library gate answers; and since then `client-keys.txt` (Key module) and the
-  on-zmag manifest `magvault-zmag.txt`, and the event files (`magvault-event/1`). ASC MHL carries the standard's own version.
+  on-zmag manifest `magvault-zmag.txt`, the event files (`magvault-event/1`), and the third-party list (`magvault-third-party/1`). ASC MHL carries the standard's own version.
 - **Exempt (ephemeral):** heartbeats, `.ready` markers, lock files, `.files` lists, the
   client log queue. The daily log is a line format whose wording is the contract, so it gets
   no version line.

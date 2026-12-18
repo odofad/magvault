@@ -34,6 +34,7 @@ CLIENT COMMANDS (config with `mode: client`)
 BOTH
   ui          the terminal UI (on a client also `magvault` alone, on a terminal)
   status      the dashboard as text (client: server, role, pending; server: serve, queue)
+  about       the version and commit, licence, and the third-party software with licences
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
   mags        the Library's mags and clips (320p proxies; a client pulls them)
@@ -178,6 +179,19 @@ FLAGS
 
 EXAMPLE
   restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client dit-a\" ssh-ed25519 AAAA… dit-a
+";
+
+const ABOUT: &str = "\
+magvault about — the About page: version, licence, third-party software
+
+The rhino, the version and the commit it is built from, copyright and licence (Apache 2.0),
+where to find more, then every Rust crate Magvault is built from with its licence, SQLite,
+and the tools it runs (rsync, FFmpeg, OpenZFS, OpenSSH, smartmontools, util-linux, sudo).
+Needs no config. The TUI shows the same from its help: F1, then a.
+
+EXAMPLE
+  magvault about
+  magvault --version        just the version and the commit: magvault 0.1.0 (4a9d61a)
 ";
 
 const CARDS: &str = "\
@@ -682,6 +696,7 @@ pub fn command(name: &str) -> Option<&'static str> {
         "gate" => GATE,
         "authorized-keys" => AUTHORIZED_KEYS,
         "cards" => CARDS,
+        "about" => ABOUT,
         "status" => STATUS,
         "sync" => SYNC,
         "usb" => USB,
@@ -709,6 +724,7 @@ mod tests {
             "gate",
             "authorized-keys",
             "cards",
+            "about",
             "status",
             "sync",
             "usb",
@@ -745,6 +761,7 @@ mod tests {
             "gate",
             "authorized-keys",
             "cards",
+            "about",
             "status",
             "sync",
             "usb",

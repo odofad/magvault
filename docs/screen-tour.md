@@ -26,6 +26,7 @@ Colour matters (PNG too): **[c]**.
 | Zmag recycle bin | `zmag-bin` | empty; mags hot & cold with one marked; clear popup (`yes` typed); cleared mags waiting to be deleted with the size in the total **[c]**; after the delete (status names each mag) |
 | Profile Editor | `profiles` | camera profile open; encoder profile with the locked rows; a value being typed; a blocked save (✖ check wrapped, "Save blocked until valid.") **[c]**; an encoder profile in use (⚠ lines) **[c]**; new id popup; duplicate popup; delete popup with the in-use warning; "Discard changes?" popup; as a producer (refused notice) |
 | sudo popup | `sudo` | password being typed (dots only); wrong password refusal **[c]** |
+| About | `about` | F1 help with the `a  About Magvault` line; the About popup (rhino, version and commit, licence, crates by licence, tools) (D44) |
 
 ## Client TUI (`magvault-client` on rafiki)
 
@@ -39,6 +40,7 @@ Colour matters (PNG too): **[c]**.
 | Library | `clibrary` | as on the server, through the gate: nothing open; export name popup; export open; pull proxies (`p`) |
 | Settings | `csettings` | client values; a value refused **[c]** |
 | Stubs | `cstub` | Logging and Server dashboard stubs (say what they are) |
+| About | `cabout` | F1 help with the `a  About Magvault` line; the About popup, as on the server (D44) |
 
 ## Keeping this list current
 

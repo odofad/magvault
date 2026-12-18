@@ -373,7 +373,11 @@ impl App {
     pub(super) fn popup_key(&mut self, p: Popup, k: KeyEvent) -> Option<Action> {
         match p {
             Popup::NewJob(nj) => self.newjob_key(nj, k),
-            Popup::Message(_) | Popup::Notice(..) | Popup::Help => None,
+            Popup::Help if k.code == KeyCode::Char('a') => {
+                self.popup = Some(Popup::About);
+                None
+            }
+            Popup::Message(_) | Popup::Notice(..) | Popup::Help | Popup::About => None,
             Popup::Confirm { reqs, text } => match k.code {
                 KeyCode::Char('y') => Some(Action::Submit(reqs)),
                 KeyCode::Esc | KeyCode::Char('n') => None,

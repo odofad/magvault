@@ -125,7 +125,7 @@ Full plan, decisions and current placement of remaining features: `PLAN.md`.
 
 ## License
 
-Apache License 2.0
+Apache License 2.0. `magvault about` (or `a` in any help in the TUI) shows the version and the commit, the licence, and every crate Magvault is built from with its licence (`share/third-party.txt`), and the tools it runs.
 
 Copyright 2026 Painted Dog TV (Pty) Ltd
 

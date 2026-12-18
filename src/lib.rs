@@ -14,6 +14,7 @@ pub mod discover;
 pub mod fieldset;
 #[macro_use]
 pub mod error;
+pub mod about;
 pub mod cli;
 pub mod encoder;
 pub mod events;

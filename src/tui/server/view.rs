@@ -289,15 +289,8 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  any key closes", dim()));
             (title.clone(), l, 96)
         }
-        Popup::Help if app.screen == Screen::Logging => logging_help(),
-        Popup::Help if app.screen == Screen::Library => library_help(),
-        Popup::Help if app.screen == Screen::Bins => bins_help(),
-        Popup::Help if app.screen == Screen::Settings => settings_help(),
-        Popup::Help if app.screen == Screen::Logs => logs_help(),
-        Popup::Help if app.screen == Screen::Keys => super::clientkeys::view::help(),
-        Popup::Help if app.screen == Screen::Zmag => super::zmag::view::help(&app.zmag),
-        Popup::Help if app.screen == Screen::Profiles => super::profiles::view::help(),
-        Popup::Help => help_panel(app.screen),
+        Popup::Help => crate::tui::widgets::with_about_hint(screen_help(app)),
+        Popup::About => crate::tui::widgets::about_panel(),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
             l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
@@ -329,6 +322,21 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
 type Panel = (String, Vec<Line<'static>>, u16);
 
 /// F1: the keys and rules of the screen it was opened on.
+/// The help of the screen on show (F1).
+fn screen_help(app: &App) -> Panel {
+    match app.screen {
+        Screen::Logging => logging_help(),
+        Screen::Library => library_help(),
+        Screen::Bins => bins_help(),
+        Screen::Settings => settings_help(),
+        Screen::Logs => logs_help(),
+        Screen::Keys => super::clientkeys::view::help(),
+        Screen::Zmag => super::zmag::view::help(&app.zmag),
+        Screen::Profiles => super::profiles::view::help(),
+        Screen::Dashboard | Screen::Projects | Screen::Encoder => help_panel(app.screen),
+    }
+}
+
 fn help_panel(screen: Screen) -> Panel {
     if screen == Screen::Encoder {
         (

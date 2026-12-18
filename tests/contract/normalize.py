@@ -3,7 +3,7 @@
 
 Only values that change from run to run or machine to machine are replaced: generated
 UUIDs and short job IDs, times, today's date, the work directory, the account and host
-names, process IDs, free space and durations. Everything else (wording, layout, exit
+names, process IDs, free space, durations, and the commit Magvault is built from. Everything else (wording, layout, exit
 codes, hashes of the fixed test files) is kept as is, so a change to it shows up as a
 difference against the reference copies.
 
@@ -24,6 +24,9 @@ RULES = [
     (re.compile(r"\b(job|jobs?:?) [0-9a-f]{8}\b"), r"\1 <ID8>"),
     (re.compile(r"(?m)^[0-9a-f]{8}(?=  +(320p|hq|custom)\b)"), "<ID8>"),
     (re.compile(r"\b(retry|cancel|requeue|priority|show) [0-9a-f]{8}\b"), r"\1 <ID8>"),
+    # The commit Magvault is built from, and that commit's date (build.rs; `--version`, `about`).
+    (re.compile(r"\b(magvault \d+\.\d+\.\d+ \()([0-9a-f]{7,}|unknown)(-dirty)?\)"), r"\1<COMMIT>)"),
+    (re.compile(r"\bcommit ([0-9a-f]{7,}|unknown)(-dirty)? of (\d{4}-\d\d-\d\d|unknown)\b"), "commit <COMMIT> of <DATE>"),
     # Memory addresses in third-party messages.
     (re.compile(r"\b0x[0-9a-f]+\b"), "<ADDR>"),
     # Times.

@@ -4,7 +4,7 @@ The design, the decisions and the roadmap. Builds on the README and NOTES.md; `d
 
 ## Decisions at a glance
 
-Every decision (D1–D43, in "Decisions 2026-12-12" below) and where it stands on 19 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
+Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands on 19 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 | D | What | Stands |
 |---|---|---|
@@ -52,6 +52,7 @@ Every decision (D1–D43, in "Decisions 2026-12-12" below) and where it stands o
 | D41 | The client dumps and logs | Phase 8 |
 | D42 | Inboxes in the event folder, request v2, lists for clients | Phase 8a |
 | D43 | Test stages | in effect |
+| D44 | The About page and the rhino | built 19 December |
 
 ## Goal
 
@@ -1491,7 +1492,7 @@ See NOTES.md. Main ones in use:
 
 ## Open points
 
-- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29 to D43 list their own; "Decisions at a glance" at the top says where each stands.
+- The points still open from 12 December are in "Decisions 2026-12-12", D28. D29 to D44 list their own; "Decisions at a glance" at the top says where each stands.
 - Exact terminal UI details still open in some mockups (truncation at 120×36, a few key letters).
 - Card-layout detection completeness and fallback.
 - Failure and retry semantics for every copy path.
@@ -1502,7 +1503,7 @@ See NOTES.md. Main ones in use:
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D43 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D43 on 18 December, D44 on 19 December. Built so far: D29 (event files), D33 (zmags of 2 to 12 drives), the server dashboard's arrows (D25), the health file (D34) and the About page (D44). The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -2337,3 +2338,15 @@ The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is
 - **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
 - **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
 
+### D44. The About page and the rhino (decided 2026-12-19)
+
+The owner asked on 19 December 2026 for an About page with the licence and the usual About details, and for an animal logo that a terminal can show: a rhino. He picked the compact side view, shown on the About page only.
+
+- **What it shows:** the rhino and the name; the version and the commit it is built from, with the commit's date; copyright (Painted Dog TV (Pty) Ltd) and the licence (Apache 2.0, the `LICENSE` file); the source; the sister projects; the Rust crates it is built from, with their licences; SQLite (public domain, linked from the system); the tools it runs but does not contain (rsync, FFmpeg, OpenZFS, OpenSSH, smartmontools, util-linux, sudo, and git at build time) and their licences.
+- **Where:**
+  - `magvault about` prints all of it, each crate on its own line. It needs no config.
+  - In both TUIs, every help (F1) has the line `a  About Magvault`; `a` opens the About popup. It counts the crates by licence and points to `magvault about` for the list.
+  - `magvault --version` prints the version and the commit: `magvault 0.1.0 (4a9d61a)`.
+- **The commit** comes from `build.rs` (`git describe --always --dirty`; `-dirty` when built from uncommitted changes). A package build without a git checkout sets `MAGVAULT_COMMIT` and `MAGVAULT_COMMIT_DATE`; without either it says `unknown`.
+- **The crate list** is `share/third-party.txt` (`format: magvault-third-party/1`), written from Cargo.lock by `tests/third-party.sh --update`. `tests/run.sh` checks it is current, so a dependency change without a new list fails the suite.
+- **The rhino** is plain ASCII, so any terminal shows it. It is not used elsewhere (not in the dashboard header, not at start).

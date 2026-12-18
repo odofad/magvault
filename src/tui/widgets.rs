@@ -8,6 +8,30 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 use ratatui::Frame;
 
+/// A help popup with the line every help has: `a` opens the About page. It goes above a
+/// closing "any key closes".
+pub fn with_about_hint<T>((title, mut lines, w): (T, Vec<Line<'static>>, u16)) -> (T, Vec<Line<'static>>, u16) {
+    let hint = Line::styled("  a  About Magvault: version, licence, third-party software", dim());
+    let closes = lines.last().is_some_and(|l| l.to_string().contains("any key closes"));
+    let at = if closes { lines.len() - 1 } else { lines.len() };
+    lines.insert(at, hint);
+    (title, lines, w)
+}
+
+/// The About page (PLAN.md "About"; `magvault about` prints all of it): the rhino in grey,
+/// then the version, licence and third-party software. Its title and width, as popups take.
+pub fn about_panel() -> (String, Vec<Line<'static>>, u16) {
+    let rhino = crate::about::RHINO.len();
+    let mut l = vec![Line::raw("")];
+    for (i, s) in crate::about::short().into_iter().enumerate() {
+        let style = if i < rhino { dim() } else { Style::default() };
+        l.push(Line::styled(format!("  {s}"), style));
+    }
+    l.push(Line::raw(""));
+    l.push(Line::styled("  any key closes", dim()));
+    ("About Magvault".into(), l, 100)
+}
+
 /// A bordered pane; the focused one has a double border.
 pub fn pane(title: &str, focused: bool) -> Block<'static> {
     Block::default()

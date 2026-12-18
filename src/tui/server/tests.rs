@@ -162,3 +162,39 @@ fn encoder_queue_and_actions() {
     );
     assert_eq!(a.screen, Screen::Profiles);
 }
+
+#[test]
+fn every_help_offers_the_about_page_and_a_opens_it() {
+    let mut a = admin();
+    for s in [
+        Screen::Dashboard,
+        Screen::Projects,
+        Screen::Encoder,
+        Screen::Logging,
+        Screen::Library,
+        Screen::Bins,
+        Screen::Settings,
+        Screen::Logs,
+        Screen::Keys,
+        Screen::Zmag,
+        Screen::Profiles,
+    ] {
+        a.screen = s;
+        a.popup = Some(Popup::Help);
+        let txt = screen(&a, 120, 36);
+        assert!(txt.contains("a  About Magvault: version, licence, third-party software"), "{s:?}\n{txt}");
+    }
+    a.screen = Screen::Dashboard;
+    a.popup = Some(Popup::Help);
+    assert!(press(&mut a, &[ch('a')]).is_empty());
+    assert!(matches!(a.popup, Some(Popup::About)));
+    for (w, h) in [(150, 42), (120, 36)] {
+        let txt = screen(&a, w, h);
+        for want in ["<     o", "M A G V A U L T", "Copyright  © 2026 Painted Dog TV", "Rust crates", "any key closes"]
+        {
+            assert!(txt.contains(want), "{w}x{h} misses {want:?}\n{txt}");
+        }
+    }
+    assert!(press(&mut a, &[ch('q')]).is_empty(), "q closes the page, it does not quit");
+    assert!(a.popup.is_none());
+}

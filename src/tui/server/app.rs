@@ -105,6 +105,8 @@ pub enum Popup {
     /// A message with its own title.
     Notice(String, Vec<String>),
     Help,
+    /// The About page (from the help: `a`).
+    About,
     /// New ad-hoc job: 0 mag, 1 files, 2 profile.
     NewJob(NewJob),
 }
