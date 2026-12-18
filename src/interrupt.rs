@@ -48,6 +48,13 @@ pub fn default_sigpipe() {
     sys::set_signal_default(sys::SIGPIPE);
 }
 
+/// Ignore SIGPIPE for a write that must see a closed pipe as an error, then put the
+/// default back with [`default_sigpipe`] (`keys generate`: a key that was not handed over
+/// is revoked).
+pub fn ignore_sigpipe() {
+    sys::set_signal_ignore(sys::SIGPIPE);
+}
+
 /// Ask the running step to stop, as Ctrl-C would (the TUI's Ctrl-C during a copy).
 pub fn request() {
     RECEIVED.store(2, Ordering::SeqCst);

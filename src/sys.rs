@@ -71,6 +71,18 @@ pub fn catch_signals(signals: &[c_int], handler: extern "C" fn(c_int)) {
     }
 }
 
+/// `SIG_IGN` for [`set_signal_ignore`].
+const SIG_IGN: usize = 1;
+
+/// Ignore `sig` (SIGPIPE: a write to a closed pipe then fails with EPIPE instead of ending
+/// the process).
+pub fn set_signal_ignore(sig: c_int) {
+    // SAFETY: setting a signal's disposition to SIG_IGN has no other effect.
+    unsafe {
+        signal(sig, SIG_IGN);
+    }
+}
+
 /// Give `sig` its default action back (e.g. SIGPIPE, which Rust ignores by default).
 pub fn set_signal_default(sig: c_int) {
     // SAFETY: setting a signal's disposition to SIG_DFL has no other effect.

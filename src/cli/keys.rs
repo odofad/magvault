@@ -182,7 +182,13 @@ fn print_once(key: &handover::PrivateKey) -> Result<()> {
     // Written as bytes (no copy left in memory), and a failed write (a pipe whose reader
     // went away: `| ssh client …` that could not connect) is an error, which discards the
     // key and revokes it, never a panic that leaves the public key added.
-    hand_over(&mut std::io::stdout().lock(), key)?;
+    // `run` gives SIGPIPE its default action (a closed pipe ends the program quietly):
+    // here that would leave the public key added. Ignored for this write, a closed pipe is
+    // an error instead, which discards the key and revokes it.
+    crate::interrupt::ignore_sigpipe();
+    let handed = hand_over(&mut std::io::stdout().lock(), key);
+    crate::interrupt::default_sigpipe();
+    handed?;
     if !std::io::stdout().is_terminal() || !std::io::stdin().is_terminal() {
         return Ok(());
     }
