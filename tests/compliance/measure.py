@@ -255,8 +255,10 @@ MEASURES = {
                                lambda: grep(r"\.(0|msg\(\))\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
     "prints_in_core": ("§9", "println!/print!/eprintln!/eprint! outside the CLI, help and output modules",
                        lambda: grep(r"\b(e?println|e?print)!\(", exclude=CORE_PRINT_OK)),
+    # build.rs runs git at build time to name the commit; it is compiled on its own and
+    # cannot reach src/cmd.rs, and nothing it starts runs in Magvault itself.
     "commands_outside_cmd": ("§10", "external programs started outside src/cmd.rs (`Command::new`)",
-                             lambda: grep(r"\bCommand::new\(", exclude=("src/cmd.rs",))),
+                             lambda: grep(r"\bCommand::new\(", exclude=("src/cmd.rs", "build.rs"))),
     "unsafe_outside_sys_db": ("§10", "`unsafe` outside src/sys.rs and src/db.rs",
                               lambda: grep(r"\bunsafe\b", exclude=("src/sys.rs", "src/db/"))),
     "extern_c_outside_sys_db": ("§10", "libc declarations outside src/sys.rs and src/db.rs",

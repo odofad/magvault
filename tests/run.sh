@@ -3,7 +3,8 @@
 #
 #   tests/run.sh fast   per commit (~2 min): rustfmt check, clippy -D warnings, unit tests,
 #                       Phase 0 e2e, the behaviour recording (output, exit codes, log
-#                       wording, file formats) and the compliance ratchet
+#                       wording, file formats), the compliance ratchet and the third-party
+#                       licence list
 #   tests/run.sh full   before every push and at the end of each wave: fast + Phase 1 e2e
 #                       (run as root to include the loop-device field-set sections)
 set -euo pipefail
@@ -20,6 +21,7 @@ step "unit tests";  out=$(cargo test --offline --quiet 2>&1) || { echo "$out"; e
 step "Phase 0 e2e"; bash tests/e2e.sh | tail -1
 step "behaviour recording"; bash tests/contract/run.sh
 step "compliance";  bash tests/compliance.sh
+step "third-party list"; bash tests/third-party.sh
 if [ "$mode" = full ]; then
   [ "$(id -u)" = 0 ] || echo "NOTE: not root: the Phase 1 e2e skips its loop-device sections"
   step "Phase 1 e2e"; bash tests/e2e-phase1.sh | tail -1
