@@ -1072,7 +1072,7 @@ Database tracks every placement (mag UUID, zmag id, copy number, date, status). 
 Dropped on 18 December 2026. The telemetry file (live numbers in `/dev/shm`, a disk copy every 30 minutes, keys `telemetry_live` and `telemetry_disk` in `path.conf`) was never written: every number it was to hold has a source already (the database, serve's heartbeat, `zpool status`), and drive or path trouble already goes out as `problem` events (D29).
 
 - The server dashboard reads those live. From Phase 9 its ZFS blocks (D16) read `zfs list` and `zpool status` when it draws, as the Zmag manager's health screen does.
-- Machine health over time (ZFS, SMART, load, memory, failed services, logins, updates), for the Magvault server as for any other machine, is Vitalstatistix's job (`odofad/Vitalstatistix`), a sister project (`project-scope-features.md` in `odofad/database`).
+- What is wrong in Magvault right now goes to monitors through the health file (D34). Machine health over time (ZFS, SMART, load, memory, failed services, logins, updates), for the Magvault server as for any other machine, is Vitalstatistix's job (`odofad/Vitalstatistix`), a sister project (`project-scope-features.md` in `odofad/database`).
 - `path.conf` files written before still hold the two lines; they are read and ignored without a warning. `magvault init` no longer writes them, and Settings shows eight roots.
 
 The server dashboard must show (the ZFS rows come with D16's dashboard blocks, Phase 9):
@@ -1437,7 +1437,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1907,3 +1907,17 @@ Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as l
 - Existing 4-drive raidz1 zmags stay valid as they are.
 - **When:** built before Phase 4 closes, so its last hardware check covers it: serval's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
 - Built 13 December 2026: the shared rules (`ZLayout`, `layouts_for`), the helper's `zmag-create <name> <role> <layout> <disk>…`, the create screen, and the texts above, the glossary, the architecture, the README and the mockup.
+
+### D34. The health file: Magvault's state for outside monitors (decided 2026-12-18)
+
+Agreed with the Vitalstatistix (stix) team on 18 December 2026 (`stix-reply-app-checks.md` in `odofad/database`, answering their "Stix app checks specification"). It replaces the dropped telemetry file for the one thing a monitor needs from Magvault: is anything wrong right now.
+
+- **The file.** serve rewrites `/run/magvault/health` every 60 seconds, atomically (write, then rename), even when nothing changed. Format `magvault-health/1`: `at:` (UTC), `state: ok|problem`, then at most 5 `problem:` lines, most serious first. Mode 0644 (it names mags, zmags and drive serials, nothing secret). `/run` is cleared at boot, so nothing stale survives a restart.
+- **One judge.** serve decides what is a problem, from what it already sends as `problem` events (D29): not accepting commits, a failed encode or zmag copy, an integrity error, a zmag pool not ONLINE, a drive marked failing, a missing root. A problem lasts while it is true; a failed encode or copy lasts until it is retried or succeeds, or for 7 days.
+- **Lines.** Plain ASCII, at most 120 characters, the broken thing first, and the same problem prints the same line on every run: no times, counts or percentages (stix matches problems by their text, and turns any non-ASCII byte into `?`). For example `serve not accepting commits`, `zmag-02 drive 314AKTRKFWCC failing`, `encode of 20261127_f695903c failed`.
+- **Readers, all from this one file:**
+  - `magvault status --check`: the problem lines, exit 0 (ok), 1 (problems) or 2 (missing, stale or unreadable);
+  - a read-only gate request `health`, which prints the file to a client or another machine's key;
+  - stix, through the app check `/etc/stix/checks.d/magvault` (root:root, 755): a few lines of `sh` that read the file and run nothing of Magvault. A file missing or older than 5 minutes reads as `serve not running`, so a stopped or hung serve shows in stix within about 15 minutes (5 minutes stale plus up to one 10-minute collector cycle).
+- **Not a telemetry file:** no numbers and no history. Machine health over time stays stix's.
+- **When:** a small item before Phase 7. The check file is installed by hand on serval for the first trial (once stix's collector step, between its phases 3 and 4, is built), and shipped by Magvault's package from Phase 9.
