@@ -1692,6 +1692,7 @@ Moved out of Magvault on 18 December 2026, with its design, to a sister project 
 
 ### D16. Dashboard blocks (server)
 
+- **Snapshots of mags and proxies** (D36): the space they hold, amber when the pool runs low, with Free snapshot space.
 - **Database:** schema version, file size, newest snapshot of the database dataset and its age, health (ok / locked / missing). Magvault does not take snapshots, so "snapshot failure" means "too old": amber when the newest is older than **2 hours**, red when older than **25 hours**. The install sets up a ZFS timer for the database dataset: hourly snapshots, 48 hourly and 30 daily kept (the database is small).
 - **Mags:** total, online, cold, hot & cold.
 - **ZFS:** each Magvault dataset with used / available, and problems (degraded pool, faulted drive, scrub errors, a dataset not mounted).
@@ -1848,7 +1849,6 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 
 **Open:**
 - The preview's size (proposed: 1024 px on the long side).
-- Whether the Library filter remembers its last choice per project, and its key.
 - A RAW and JPEG pair of the same shot: one photo or two.
 - A photo's unlogged name: `Photo_014` or `Clip_014`; and what "logged" means for a photo (D9).
 - Phase: decided 16 December 2026, Phase 8b, its own phase after Phase 8 (it needs D3's card version, D9's numbers and fields).
@@ -1992,7 +1992,8 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 - **Read-only by the kernel:** a POSIX ACL `group:magvault-readers:r-x` (and a default entry) on `mags/`, `proxies/` and `bins/` (ZFS `acltype=posixacl`). No reader entry on `.incoming`, `db/`, config or logs.
 - **The database is read as a catalogue**, never live: serve publishes `share/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
 - **Copying** a mag is pointing at its folder and copying; verify against the SHA-256; a block clone on the same pool where ZFS allows. Media, sidecars and the MHL never change after commit; `magcard.txt` and proxies are replaced only atomically.
-- Results come back only as imports (D31). Proposed with it: daily snapshots of `mags` and `proxies`, 7 kept.
+- Results come back only as imports (D31).
+- **Snapshots** (owner, 18 December 2026): daily snapshots of `mags` and `proxies`, 7 kept, by the install's timer. The dashboard shows the space they hold; **Free snapshot space** (admin, with the sudo password; `magvault snapshots clear`) shows what each choice frees, then destroys only `magvault-auto-…` snapshots of those two datasets, never the database's. Never automatic. Details in `docs/app-access.md` §9.
 - **Open, for the owner:** sealing mags at commit (camera folders still belong to the upload account: a no-password helper verb, or serve copying uploads); apps on another machine (`rrsync -ro` over SSH, on the owner's go, or read-only NFS); whether an app may request a cold pull-back; names of people in the catalogue.
 - **When:** Phase 8, with D35. The reader group and ACLs could come earlier for SpeciesNet.
 

@@ -142,7 +142,11 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
 1. **Permissions** (the rule): readers have `r-x` and nothing more. They never own a file and are never in a group that writes. The kernel refuses every write, rename, delete or permission change.
 2. **The helper's refusals** (section 2) keep an account that can write from being made a reader.
 3. **No shared live state**: readers never open the live database, so a slow, broken or hostile reader cannot block serve or damage its data.
-4. **Snapshots** (proposed): the install's ZFS timer, which today snapshots only the database dataset (D16), also snapshots `mags` and `proxies` daily, keeping 7. Committed media never change, so a snapshot costs nearly nothing, and a mistake by anyone, root included, can be undone. Cost: space freed by clearing a mag from the recycle bin comes back only when the last snapshot holding it expires, up to 7 days later.
+4. **Snapshots** (decided 18 December 2026): the install's ZFS timer, which today snapshots only the database dataset (D16), also snapshots `mags` and `proxies` daily (`magvault-auto-…`), keeping 7. Committed media never change, so a snapshot costs nearly nothing, and a mistake by anyone, root included, can be undone. Space freed by clearing a mag from the recycle bin comes back when the last snapshot holding it goes (up to 7 days), or sooner with **Free snapshot space**:
+   - The dashboard's ZFS block shows the space the snapshots hold (`usedbysnapshots`) on `mags` and `proxies`. It turns amber when the pool runs low and points to the action.
+   - **Free snapshot space** (admin, server): the ZFS block, or `magvault snapshots clear`. It first shows what each choice frees ("older than 3 days: 410 GB", "all: 1.2 TB", from a dry run), then destroys what the admin chose, through the helper with the sudo password.
+   - It touches only `magvault-auto-…` snapshots of `mags` and `proxies`: never the database's (they are the restore points), never one made by hand.
+   - Never automatic: a person decides. The recycle bin's Clear says how much more is held by snapshots and offers the action.
 5. **Writes back only through imports** (D31): a separate folder and group, with every value checked by serve and applied by a person.
 
 ## 10. Limits and open points
@@ -162,7 +166,7 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
 - The catalogue builder in serve (schema `/1`, 10-second debounce, atomic replace) and the `catalogue not updating` health problem.
 - The group `magvault-readers` (made by the package); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ZFS `acltype=posixacl` and `xattr=sa` on the datasets; ACL entries and default entries; serve's check at commit.
 - Settings → Apps with read access, and `magvault readers`.
-- The snapshot timer for `mags` and `proxies`, if the owner agrees to it.
+- The snapshot timer for `mags` and `proxies`, the snapshot space on the dashboard, and Free snapshot space (helper verb `snapshots-clear`, `magvault snapshots clear`).
 - Tests:
   - a reader account can read and copy a mag and its proxies;
   - its writes, renames, deletes and `chmod`s fail;
