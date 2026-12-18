@@ -1,6 +1,6 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 18 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–10 and 12 decided (D26), not started; Clients and Connections, workbees, transcripts and the desktop client moved out to sister projects (`project-scope-features.md` in `odofad/database`). Phase 7 waits for the owner's go.
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 18 December 2026: Phases 0–4 built and closed on hardware; Phase 5 built (its hardware test next); Phases 7–10 and 12 decided (D26), not started; Clients and Connections, workbees, transcripts and the desktop client moved out to sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`). Phase 7 waits for the owner's go.
 
 ### Hashing
 
@@ -843,7 +843,7 @@ The dashboard is the landing screen. Every other module returns to it with `Esc`
 
 ## Media playback
 
-> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`). The Library plays nothing; Magvault keeps making the 320p proxies for outside programs. The Logging screen gets a player: MagPlay, its own project (D39).
+> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`docs/project-scope-features.md` in `odofad/MagStudio`). The Library plays nothing; Magvault keeps making the 320p proxies for outside programs. The Logging screen gets a player: MagPlay, its own project (D39).
 
 Was: not built; it was to come in Phase 8.
 
@@ -853,7 +853,7 @@ Was: not built; it was to come in Phase 8.
 - **Proxy preference**: logging prefers server-generated 320p proxies. Client can pull them when ready. Explicit fallback to quick temporary local proxies for a single mag when offline or server proxies are not yet available.
 - Camera raws are never used for casual playback.
 
-**Desktop client:** moved out to a sister project on 18 December 2026 (`project-scope-features.md` in `odofad/database`). It drives Magvault through the command line and the gate; the terminal version stays complete on its own.
+**Desktop client:** moved out to a sister project on 18 December 2026 (`docs/project-scope-features.md` in `odofad/MagStudio`). It drives Magvault through the command line and the gate; the terminal version stays complete on its own.
 
 ## Encoder module
 
@@ -896,7 +896,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 
 ## Library module
 
-> **Replaced by D35 (18 December 2026):** the Library is a basic file manager: whole-mag exports by the admin into a named folder, a basic search over logged fields, no playback, no client Library. The text below is the design it replaces; the parts moved out are in the Library sister project (`project-scope-features.md` in `odofad/database`).
+> **Replaced by D35 (18 December 2026):** the Library is a basic file manager: whole-mag exports by the admin into a named folder, a basic search over logged fields, no playback, no client Library. The text below is the design it replaces; the parts moved out are in the Library sister project (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 Available on both server and client.
 
@@ -1083,7 +1083,7 @@ Database tracks every placement (mag UUID, zmag id, copy number, date, status). 
 Dropped on 18 December 2026. The telemetry file (live numbers in `/dev/shm`, a disk copy every 30 minutes, keys `telemetry_live` and `telemetry_disk` in `path.conf`) was never written: every number it was to hold has a source already (the database, serve's heartbeat, `zpool status`), and drive or path trouble already goes out as `problem` events (D29).
 
 - The server dashboard reads those live. From Phase 9 its ZFS blocks (D16) read `zfs list` and `zpool status` when it draws, as the Zmag manager's health screen does.
-- What is wrong in Magvault right now goes to monitors through the health file (D34). Machine health over time (ZFS, SMART, load, memory, failed services, logins, updates), for the Magvault server as for any other machine, is Vitalstatistix's job (`odofad/Vitalstatistix`), a sister project (`project-scope-features.md` in `odofad/database`).
+- What is wrong in Magvault right now goes to monitors through the health file (D34). Machine health over time (ZFS, SMART, load, memory, failed services, logins, updates), for the Magvault server as for any other machine, is Vitalstatistix's job (`odofad/Vitalstatistix`), a sister project (`docs/project-scope-features.md` in `odofad/MagStudio`).
 - `path.conf` files written before still hold the two lines; they are read and ignored without a warning. `magvault init` no longer writes them, and Settings shows eight roots.
 
 The server dashboard must show (the ZFS rows come with D16's dashboard blocks, Phase 9):
@@ -1122,7 +1122,7 @@ Magvault is extended by modules we build. There are no third-party plugins.
 - It must not write outside its configured roots.
 - The dashboard menu lists enabled modules. Core (dashboard, ingest) is always present.
 - Later phases (encoder, library, logging, zmag, settings, keys) are modules in this sense. They are not plugins.
-- Outside tools are not modules either, and never run inside Magvault. They read event files (D29) and offer import files that a person applies (D31). Clients and Connections, workbees, transcripts and the desktop client are sister projects (`project-scope-features.md` in `odofad/database`).
+- Outside tools are not modules either, and never run inside Magvault. They read event files (D29) and offer import files that a person applies (D31). Clients and Connections, workbees, transcripts and the desktop client are sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 ## CLI and scripting
 
@@ -1671,18 +1671,18 @@ bins/
 
 ### D12. Editors
 
-> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`): browsing, searching, playing and clip lists for editors are its job. In Magvault, a client key ingests and syncs; it does not export.
+> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`docs/project-scope-features.md` in `odofad/MagStudio`): browsing, searching, playing and clip lists for editors are its job. In Magvault, a client key ingests and syncs; it does not export.
 
 - An editor is **another client key**, using the client's Library and Export bins. No login and no role system. Admin screens are server only, as today.
 - On a client an editor browses, searches, plays 320p proxies, builds export lists, sees export status, and pulls finished bins (or requests a cold pull).
 
 ### D13. Workbees
 
-Moved out of Magvault on 18 December 2026, with its design, to a sister project (`project-scope-features.md` in `odofad/database`). Magvault's encoder stays local on the server. A sister's workers start from event files (D29) and return results only as import files (D31).
+Moved out of Magvault on 18 December 2026, with its design, to a sister project (`docs/project-scope-features.md` in `odofad/MagStudio`). Magvault's encoder stays local on the server. A sister's workers start from event files (D29) and return results only as import files (D31).
 
 ### D14. Transcripts
 
-Moved out of Magvault on 18 December 2026, with its design, to a sister project (`project-scope-features.md` in `odofad/database`). Magvault has no `transcripts` root, and its search does not find words spoken in a clip.
+Moved out of Magvault on 18 December 2026, with its design, to a sister project (`docs/project-scope-features.md` in `odofad/MagStudio`). Magvault has no `transcripts` root, and its search does not find words spoken in a clip.
 
 ### D15. The database dataset
 
@@ -1740,7 +1740,7 @@ No Magvault export or import step. ZFS checksums and snapshots carry the integri
 
 ### D22. Clients and Connections
 
-Moved out of Magvault on 18 December 2026, with its design (client deploy and hardening, the WireGuard gateway, key rotation), to a sister project (`project-scope-features.md` in `odofad/database`). It needs root on the server and every client, which Magvault's one sudo helper is not for. A client is still set up by hand (`docs/phase2.md`), and `magvault keys` takes its public key. The Key module's USB export still goes in Phase 10 (D27): `magvault keys generate --out` is the handover.
+Moved out of Magvault on 18 December 2026, with its design (client deploy and hardening, the WireGuard gateway, key rotation), to a sister project (`docs/project-scope-features.md` in `odofad/MagStudio`). It needs root on the server and every client, which Magvault's one sudo helper is not for. A client is still set up by hand (`docs/phase2.md`), and `magvault keys` takes its public key. The Key module's USB export still goes in Phase 10 (D27): `magvault keys generate --out` is the handover.
 
 ### D23. Everything is a file
 
@@ -1785,7 +1785,7 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. No per-owner export folders (D35). |
 | 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
 
-Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`project-scope-features.md` in `odofad/database`); Phase 11 went with them.
+Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`docs/project-scope-features.md` in `odofad/MagStudio`); Phase 11 went with them.
 
 Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) are Phase 8b, their own phase after Phase 8 (decided 16 December 2026).
 
@@ -1947,7 +1947,7 @@ Agreed with the Vitalstatistix (stix) team on 18 December 2026. The stix side is
 
 ### D35. The basic Library (decided 2026-12-18)
 
-The owner's decision on 18 December 2026: Magvault's Library becomes a simple file manager for whole mags. Finding and watching footage, clip lists and editors go to a Library sister project that ties in with Magvault (`project-scope-features.md` in `odofad/database`, which holds the moved designs).
+The owner's decision on 18 December 2026: Magvault's Library becomes a simple file manager for whole mags. Finding and watching footage, clip lists and editors go to a Library sister project that ties in with Magvault (`docs/project-scope-features.md` in `odofad/MagStudio`, which holds the moved designs).
 
 **What the Library is**
 - **Browse:** projects (Unassigned first, then open, then closed) → a project's mags, with each mag's state (warm, cold, hot & cold, pulling), camera, shoot day, FPS and logged count. A mag's clips are listed read-only.
@@ -2022,7 +2022,7 @@ The owner's decisions on 18 December 2026. Samba is how Windows and Mac machines
 - **What they may do:** copy exports out, and **delete** an export, or a mag in it, when done (owner: read and delete). They cannot change a file: files are 0640, owned by serve's account. Folders carry `group:magvault-bins:rwx` (an ACL, with the default entry), which is what deleting needs. It also lets someone add or rename files there. That is accepted for a drop folder. Magvault ignores anything that is not an export.
 - **Magvault copes with deletions:** an export is built hidden (`.exporting-…`) and appears only when complete and verified (D35). The Export bins screen and `magvault bins` read the folders when shown, and every 10 minutes. An export whose folder is gone is **removed** (logged, event `export-removed`). One with a mag missing or a file changed against the MHL is **changed**. Adding a mag again copies it again.
 - **macOS:** the share stores Mac metadata in extended attributes (`vfs_fruit`), and vetoes `.DS_Store`, `._*` and `.exporting-*`, so Macs leave no junk and never see an export being built.
-- **The Library sister project** (`project-scope-features.md` in `odofad/database`): its end users get clips through its own drop folder and its own Samba share. Its server side reads the archive through D36, on this machine directly or from a remote machine over read-only SSH (on the owner's go). Its client and server split is not planned yet.
+- **The Library sister project** (`docs/project-scope-features.md` in `odofad/MagStudio`): its end users get clips through its own drop folder and its own Samba share. Its server side reads the archive through D36, on this machine directly or from a remote machine over read-only SSH (on the owner's go). Its client and server split is not planned yet.
 - **When:** the group, the ACLs, the hidden build and the removed / changed states with D35 in Phase 8. The `sharesmb` / `sharenfs` check with D34.
 
 ### D39. Logging: the absolutes (decided 2026-12-18)
