@@ -75,7 +75,7 @@ flowchart LR
 | `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots). Checks every argument itself. |
 | `src/shared/` | Rules compiled into both binaries (`rules.rs` for USB, `zmag_rules.rs` for zmags), so the helper never refuses what the program offers. |
 | `src/cli/` | Argument parsing, help text, one file per command group. |
-| `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`), shared `widgets`, `input`, `library`, `settings`. |
+| `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), shared `widgets`, `input`, `library`, `settings`. |
 | `tests/` | `run.sh fast` / `run.sh full`, integration tests (`*.rs`), the e2e scripts, `fake-bin/` test doubles (rsync, ssh-keygen), the recorded contract and the compliance measures. |
 | `docs/` | `formats.md`, `tui-cli-parity.md`, rulebooks, phase notes, `mockups/` (screen design per module), `tests/` (hardware reports). |
 | `PLAN.md` | Locked behaviour for every module; the source of truth when code and docs disagree. |
@@ -94,7 +94,8 @@ flowchart LR
 | `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
 | `health.rs` | The health file for outside monitors (PLAN.md D34): serve judges what is wrong now and writes `app-health/1`; readers (`status --check`, the gate's `health`, the dashboard) read it with the 5-minute rule. Also checks that no archive dataset is shared (D38). |
 | `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into the `events:` folder. |
-| `textfile.rs`, `time.rs`, `util.rs`, `hash.rs`, `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4; ASC MHL. |
+| `textfile.rs`, `time.rs`, `util.rs`, `hash.rs` (and `hash_consts.rs`), `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4 (with their constant tables); ASC MHL. |
+| `interrupt.rs` | Ctrl+C and SIGTERM: a flag that long loops (ingest, serve) check, so they stop cleanly and clean up. |
 
 **Mags and ingest**
 

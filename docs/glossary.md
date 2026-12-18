@@ -6,7 +6,7 @@ Source of truth for behaviour remains PLAN.md.
 ## Core concepts
 
 **Mag**  
-One physical camera card after it has been ingested. Stored as a folder named `<YYYYMMDD>_<uuid>` under `mags/`. Contains an exact verified copy of the card plus `magcard.txt` and the ASC MHL inventory. Never renamed after creation.
+One physical camera card after it has been ingested. Stored as a folder named `<YYYYMMDD>_<uuid>` under `mags/`; from Phase 7 `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>`, every part fixed at ingest (PLAN.md D37, D40). Contains an exact verified copy of the card plus `magcard.txt` and the ASC MHL inventory. Never renamed after creation.
 
 **Magcard** (`magcard.txt`)  
 Plain-text file that travels with every mag folder. Holds the confirmed metadata, the complete file manifest (paths, sizes, SHA-256), and the `# logging` section. The long-term record if the database is lost.
@@ -69,10 +69,10 @@ A named collection of mags. Has open/closed status. Open projects appear in inge
 A workflow warning that a mag has already been used on a production. Does not make files immutable. Shows a warning and requires an explicit override to reuse. The override is logged.
 
 **Export / export card**  
-A named list of clips the operator wants to hand out. Stored as `bins/<name>/exportcard.txt`. The Library builds it; the Export bins browser views it. Editing jumps back to the Library.
+Today: a named list of clips the operator wants to hand out, stored as `bins/<name>/exportcard.txt`. The Library builds it; the Export bins browser views it. From Phase 8a (PLAN.md D35): whole mags as ingested, copied by the admin into a folder they name; clip lists move to the Library sister project.
 
 **Bin**  
-The on-disk folder for an export (`bins/<name>/`).
+The on-disk folder for an export (`bins/<name>/`). The export drop folder is the one Magvault folder shared over Samba: people copy and delete exports there, and never change a file (PLAN.md D38).
 
 ## Proxies and encoding
 
@@ -97,7 +97,19 @@ Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow
 A small `magvault-event/1` file serve writes into the `events:` folder when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back (PLAN.md D29).
 
 **Import file**  
-A strict `magvault-import/1` file an outside tool writes into the `imports:` folder to offer values for a mag's Logging (animals, behaviour, tags). A person applies it; it is then deleted. Decided, comes with Phase 8 (PLAN.md D31).
+A strict `magvault-import/1` file an outside tool writes into the `imports:` folder to offer values for a mag's Logging (animals, from D39). A person applies it; it is then deleted. Decided, comes with Phase 8 (PLAN.md D31).
+
+**Health file**  
+`/run/magvault/health` (`app-health/1`, Vitalstatistix's format): what is wrong in Magvault right now, at most five lines, rewritten by serve every 60 s. Read by `magvault status --check`, the gate's `health`, the dashboard and Vitalstatistix (PLAN.md D34; built).
+
+**Event folder**  
+From Phase 8a, the one folder for every message to and from Magvault: `events/`, `inbox/<sender>/`, `answers/<sender>/`, `imports/`, `claims/`, and the published catalogue copies (PLAN.md D42; MagStudio `docs/event-folder.md`).
+
+**Catalogue**  
+A copy of the database Magvault publishes for other programs and its own clients, rebuilt within seconds of a change and replaced whole; readers open it read-only and never touch the live database (PLAN.md D36, D42).
+
+**Reader / reader key**  
+A program that may read the archive: a local account in `magvault-readers` (a read-only ACL), or a remote program with a reader key that may only rsync the folders it is allowed (PLAN.md D36).
 
 ## Access and security
 
@@ -136,10 +148,22 @@ A project's requirements as a client sees them; a producer key may change them.
 Command that compares a magcard with the database. Database wins for metadata (old card is backed up). Integrity errors (file/manifest mismatch) are reported and never rewritten.
 
 **Logging**  
-Per-clip metadata (description, tags, rating, slow-motion, shot type, names, etc.) written to both the database and the magcard's `# logging` section.
+Per-clip metadata written to both the database and the magcard's `# logging` section. From Phase 8, "the absolutes" (PLAN.md D39): a Type, one Shot field (a size plus movements), People and Animals where the Type needs them, Location, description, rating and Notes, all picked from lists except the free text.
+
+**Claim**  
+A logger's hold on a mag while logging it: a file in the claimbox, made only if none exists (the filesystem decides who was first), a lease of a few hours renewed while connected, cleared by hand by deleting the file (PLAN.md D41).
+
+**Locations, people and species lists**  
+The lists Logging and ingest pick from, kept on the server and synced to clients, one spelling per entry; nobody types a new name in the field (PLAN.md D37, D39).
 
 **Library**  
-The browse interface: Project → Mag → Clips. Used to build export lists. Available on both server and client (client uses a local 320p proxy cache).
+The browse interface: Project → Mag → Clips. From Phase 8a a basic file manager: browse, a search over logged fields that finds mags, and whole-mag exports by the admin (PLAN.md D35). Finding and watching footage, clip lists and editors belong to the Library sister project.
+
+**MagPlay**  
+The family's frame-accurate video player (`odofad/MagPlay`), which Magvault's Logging drives over the `magplay/1` protocol (PLAN.md D39).
+
+**Sister project**  
+A program beside Magvault that does a job Magvault does not: Vitalstatistix (machine health), MagPlay (the player), the Library, MagStudio (the family's shared rules, backups and menu). Listed in `docs/project-scope-features.md` in `odofad/MagStudio`.
 
 **Telemetry**  
 Dropped on 18 December 2026: a status file that was never written. Magvault's screens read their numbers live; machine health over time is Vitalstatistix's (a sister project).

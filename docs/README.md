@@ -13,7 +13,8 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 - `compliance-rework-plan.md` — plan to bring the existing codebase in line with the rulebook
 - `formats.md` — every file format Magvault writes (owner, version line, round-trip test)
 - `tui-cli-parity.md` — every TUI action and its CLI command
-- `app-access.md` — read access for other apps: the catalogue, archives and proxies, read-only (D36, proposed)
+- `app-access.md` — read access for other programs: the catalogue, archives and proxies, read-only (D36, Phase 8a; parts decided)
+- `magplay-answers.md` — Magvault's answers to MagPlay's questions (18 December 2026)
 - `sop/` — standard operating procedures that ship with the program (`field-shoot.md`: before, during and after a field shoot; `samba-exports.md`: the export drop folder on Samba, for the server admin)
 - `test-checklist.md` — hardware and test checklist
 - `screen-tour.md` — the screens and states a hardware test captures at a phase gate
@@ -22,7 +23,10 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 ## Subfolders
 
 - `audits/` — code audits, plan audits, technical reviews, readiness notes
-- `tests/` — hardware test reports and phase closure reports
-- `mockups/` — TUI mockups for each module
+- `tests/` — hardware test reports, security reviews and phase closure reports; `tests/plans/` holds the plans for runs still to come
+- `mockups/` — TUI mockups for each module (`logging.md` is redrawn for D39 before Phase 8)
+- `benchmark/` — the encoder benchmark scripts and their results (12 December 2026)
+
+The family's shared documents (server layout, event folder, design principles, the project list) are in `odofad/MagStudio`.
 
 PLAN.md at the repo root remains the behaviour and threat-model source of truth.

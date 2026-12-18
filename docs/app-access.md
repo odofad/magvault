@@ -1,6 +1,6 @@
 # Read access for other apps
 
-Status: proposed 18 December 2026 (PLAN D36). Not built.
+Status: 18 December 2026 (PLAN D36), Phase 8a. Not built. Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
 
 How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
 

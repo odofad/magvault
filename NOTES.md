@@ -20,7 +20,7 @@ CosechaMedia, CameraCopy, cambak, WrangleBot
 - Simple progress and report export (CSV/JSON) after a dump.
 - Proxy generation hooks at the end of a successful ingest (we already plan 320p).
 
-## From egui examples (for Phase 4)
+## From egui examples (for a desktop client, now a sister project)
 lwa_fm and general egui patterns
 
 - Split-panel layouts: file/mag list on one side, details/preview on the other.
