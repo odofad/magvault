@@ -706,6 +706,8 @@ Separate from ingest. Per-clip (or per-asset) logging. Original filenames and si
 
 ### Logging fields (locked)
 
+> **Replaced by D39 (18 December 2026) in Phase 8.** The table below is what is built today (Phase 3).
+
 | Field | Type | Behaviour |
 |-------|------|-----------|
 | Description | Short free text | What is happening. Drawn as a real text field (border, cursor, placeholder when empty). |
@@ -841,7 +843,7 @@ The dashboard is the landing screen. Every other module returns to it with `Esc`
 
 ## Media playback
 
-> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`). Magvault plays nothing; it keeps making the 320p proxies for outside programs. Whether the Logging screen needs a player is open (D35).
+> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`). The Library plays nothing; Magvault keeps making the 320p proxies for outside programs. The Logging screen gets a player: MagPlay, its own project (D39).
 
 Was: not built; it was to come in Phase 8.
 
@@ -1448,7 +1450,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34–D38 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34–D39 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1582,6 +1584,8 @@ The same keys mean the same thing on every screen. These are the conventions mos
 
 ### D9. Logging
 
+> **The fields, clip names and "logged" rule below are replaced by D39 (18 December 2026).** Clip numbers, Complete as a manual sign-off, pickers and the species list stay, as D39 restates them.
+
 **Clip numbers and names**
 - Each clip gets a fixed number in its mag at ingest, in manifest order (`clips.clip_number`, never changed or reused). Existing mags get numbers at migration.
 - A clip that is not logged shows `Clip_014`. The camera file name is in the details line.
@@ -1616,6 +1620,8 @@ The same keys mean the same thing on every screen. These are the conventions mos
 **Schema** (same migration as D3): `clips.clip_number`, `clips.location`; `clip_content`, `clip_animals`, `clip_people` (with `position`), `clip_behaviour`; `logging_values` (learned People values with use counts; Location uses the list, D37). The mag card's `# logging` section gains the new columns (`magvault-magcard/2`).
 
 ### D10. Logging setup (admin)
+
+> **D39:** Type and Shot values are fixed in Magvault, so there are no quick-pick lists to edit. The panel keeps: the species catalogue additions, the people list, the locations list, and each project's expected species.
 
 A panel in Settings, admin only:
 - edit the quick-pick lists (content, animal quick picks, behaviour, shot type);
@@ -1857,7 +1863,7 @@ The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror 
 - Header, in this order, each once: `format: magvault-import/1`, `source: <name>` (`[a-z0-9-]`, 1–32, and the same as in the file name), `mag: <mag folder>` (the same as in the file name; the mag must exist), `created: <UTC ISO time>`.
 - Then one item per line, exactly four tab-separated columns: `<path in the mag>` `<field>` `<value>` `<confidence>`.
   - Path: a media file in that mag's manifest, as written there.
-  - Field, only what the database holds: `animal` (a name from `species.txt`, D24), `behaviour` (D9's fixed list), `tag` (the tag rules).
+  - Field, only what the database holds: `animal` (a name from the species catalogue, D24). (D39: `behaviour` and `tag` are no longer Magvault fields; they go to the Library sister project.)
   - Value: one value, no control characters, within the field's length limit.
   - Confidence: `0.00`–`1.00`, or `-`.
 - Limits: 1 MiB per file; no line over 1 KiB; at most 20 values per item. Only plain files (no links, one hard link), read the way serve reads requests.
@@ -1976,7 +1982,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 
 **When:** Phase 8, with the media copy it replaces. Until then the built Library stays as it is.
 
-**Open:** whether the Logging screen needs a player to see the clip being logged (Media playback moved out with the Library).
+**Player for Logging:** MagPlay (D39), not the Library's playback.
 
 ### D36. Read access for other apps (proposed 2026-12-18)
 
@@ -2019,4 +2025,85 @@ The owner's decisions on 18 December 2026. Samba is how Windows and Mac machines
 - **macOS:** the share stores Mac metadata in extended attributes (`vfs_fruit`), and vetoes `.DS_Store`, `._*` and `.exporting-*`, so Macs leave no junk and never see an export being built.
 - **The Library sister project** (`project-scope-features.md` in `odofad/database`): its end users get clips through its own drop folder and its own Samba share. Its server side reads the archive through D36, on this machine directly or from a remote machine over read-only SSH (on the owner's go). Its client and server split is not planned yet.
 - **When:** the group, the ACLs, the hidden build and the removed / changed states with D35 in Phase 8. The `sharesmb` / `sharenfs` check with D34.
+
+### D39. Logging: the absolutes (decided 2026-12-18)
+
+The owner's decisions on 18 December 2026. Magvault's logging records the **absolutes**: a small set of fixed facts per mag and per clip, picked from lists, so the database stays tight and a logger's time goes on looking, not typing. Everything open-ended (free tags, behaviour, transcripts, advanced search) belongs to the sister projects. Replaces D9's fields, clip names and "logged" rule, and the built field table ("Logging fields (locked)").
+
+**Where logging happens.** Basic logging stays in Magvault, on the server and on clients. The preferred way: the field ingests with the mag's facts and puts unknowns in Notes; **loggers log the clips at base**, on a **Linux workstation** running the Magvault client and MagPlay. They log the server's mags through the gate, with the 320p proxies fetched into a local cache for playback.
+
+**Mag level: set at ingest, inherited by every clip**
+
+| Field | Rule |
+|---|---|
+| Date | The shoot day (as now). |
+| Location | The locations list (D37). Required. |
+| Camera | The camera profile (D37). Required. |
+| Primary project | The project the card was shot for, chosen at ingest and fixed. A mag can be added to other projects later (D3); the primary one stays. |
+| Camera operator | The people list. **Once per mag** (it is usually one person), set at ingest. The logger can correct it. |
+
+**Clip level**
+
+| Field | Required | Values |
+|---|---|---|
+| Type | **yes**, one | Interview, Presenter, Wildlife, B-roll, Establishing, Voice-over, BTS |
+| Shot | **yes**: exactly one size, plus any movements | Sizes: Extreme wide, Wide, Medium, Tight, Extreme close. Movements: Zoom, Pan, Tilt, Tracking, Handheld, Aerial. One combined field: `Tight + Zoom`. |
+| People | for Interview and Presenter | The people list; several, order kept. |
+| Animals | for Wildlife | The species catalogue; several, order kept. |
+| Location | no | Empty means the mag's location; otherwise the locations list. |
+| Description | no | Short free text. |
+| Rating | no | 1–5 stars. |
+| Notes | no | Free text for anything that fits no list, and for **unknowns** (a person or a species not on a list yet). Was "Technical note". |
+| Slow motion | automatic | Worked out from the recorded and the playback frame rate; the logger can correct it. |
+
+- **Dropped:** free tags; Content (now Type); Director / Producer (it is the project's); Behaviour (to the Library sister project); the camera operator per clip (now per mag).
+- **Type and Shot values are fixed in Magvault** (a hard rule, D24): they make the clip names, so they are not edited in Settings.
+
+**Clip names and "logged"**
+- Each clip keeps its fixed number from ingest (D9).
+- A **logged** clip has a readable name, `<Type>_<Subject>_<Size>_<NNN>`. Examples:
+  - `Interview_John-Smith_Tight_003`
+  - `Wildlife_Lion_Wide_014`
+  - `Establishing_Maasai-Mara_Wide_021`
+  - `Broll_Wide_008`
+- The Subject is:
+  - Interview and Presenter: the first person;
+  - Wildlife: the first animal;
+  - Establishing: the location;
+  - B-roll and Voice-over: the first person or animal, if any;
+  - BTS: none.
+- **A clip is logged** when it has its Type, a size and the subject its Type needs. The logged count, the markers, the CLI and the search all use this one rule.
+- **Complete** stays a manual sign-off on the mag, allowed only when every clip is logged. The name is worked out each time; the mag card gets a snapshot.
+
+**Lists, all kept on the server and synced to clients; logging only picks**
+- **Locations** (D37).
+- **People:** `people.txt` (`magvault-people/1`). Admins and producers add names; clients pick. Clips point to the person's entry, so a corrected name reaches every clip. Nobody adds names from the field: an unknown person goes into Notes, and the logger adds them to the list later and sets them on the clip.
+- **Species:** a **fixed catalogue** shipped with Magvault (the SpeciesNet taxonomy). Each entry has its common name, scientific name and alternative names, with one spelling; nobody types a species.
+  - The picker searches all three names as you type ("wild d", "lycaon", "painted" all find `African_Wild_Dog`).
+  - Each project has a **short list**: its most-used species, plus any the producer expects (an optional step in the pre-shoot SOP). The short list comes first in the picker.
+  - When unsure, the logger picks a broader level ("Antelope (unidentified)", "Bird").
+  - A species genuinely missing is added by the admin, scientific name first.
+
+**The workflow**, with targets of one to three keys for a B-roll clip and about five for an interview:
+1. **The player follows the selection:** MagPlay (`odofad/MagPlay`, protocol `magplay/1`) shows the selected clip beside the Logging screen. Playback keys work from the Logging screen: `Space`, `J`/`K`/`L`, `←`/`→` frame step, `[`/`]` ±5 s. Logging keys pressed in MagPlay's window come back to Magvault.
+2. **Carry forward:** a new clip shows the previous clip's Type, Shot, People and Animals as a grey suggestion. `Enter` accepts it and moves to the next unlogged clip.
+3. **One key per value:**
+   - Type on letters: `i` Interview, `p` Presenter, `w` Wildlife, `b` B-roll, `e` Establishing, `o` Voice-over, `t` BTS;
+   - size on the digits: `1` Extreme wide to `5` Extreme close;
+   - movements on a picker;
+   - rating on `r` then a digit.
+
+   Pickers for People, Animals and Location: typing filters, `Enter` picks.
+4. **Several clips at once:** mark clips (or a run), and the next value set applies to all of them.
+5. **Filled in before the logger starts:** the mag facts, slow motion, Aerial for a drone camera profile, and SpeciesNet's suggestions as one-key accepts (D31 imports, now `animal` only).
+6. When the last clip is logged, the screen offers Complete.
+
+The key map is a draft. It is settled on screen with the Logging mockup (`docs/mockups/logging.md`) before it is built.
+
+**When**
+- **Phase 7:** the people list, and the camera operator and primary project at ingest, with D37's ingest changes.
+- **Phase 8:** the clip fields, names, workflow, species catalogue and MagPlay integration.
+- The test mags are wiped and ingested again in Phase 7 (D37), so the built fields (tags among them) need no migration.
+
+**Locked text to change when built (D27):** "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card" (the columns), D9, D10, D31's fields, `docs/formats.md` (`magvault-magcard/2`, `magvault-people/1`, the species catalogue), the SOP (`docs/sop/field-shoot.md`).
 
