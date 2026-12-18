@@ -178,7 +178,7 @@ The owner's decisions on 18 December 2026. **The archive is never shared over Sa
 
 The owner's decision on 18 December 2026: an app may ask for a cold mag to be pulled back itself.
 
-- **The request is a file** (`magvault-pull-request/1`) that the app writes into its own import sandbox: one per mag, naming the mag folder and an optional reason. Who asked is taken from the file's owner (a local account) or the key that sent it, never from its content.
+- **The request is a file** (`magvault-pull-request/1`) that the app writes into `event_folder/requests/`, in its own sandbox (requests are applied by rule; `imports/` holds suggestions a person applies): one per mag, naming the mag folder and an optional reason. Who asked is taken from the file's owner (a local account) or the key that sent it, never from its content.
 - **The right is per account or key**, off by default: Settings → Apps with read access for a local account, the reader key's settings for a remote one.
 - **serve checks** each request: the mag exists and is cold, the asker has the right, the asker has at most **20** requests waiting, and the pool has room for the mag. A refused request is logged and its file deleted, with the reason.
 - **Accepted requests are queued** as the admin's own cold pulls are. The Zmag manager and the dashboard show them with who asked and **which zmag to dock**. When that zmag is docked, the pull runs like any cold pull, verified against the MHL. The admin can cancel a request.

@@ -1432,7 +1432,7 @@ See NOTES.md. Main ones in use:
 - Card-layout detection completeness and fallback.
 - Failure and retry semantics for every copy path.
 - Details of the later split UI.
-- Offline logging conflict rule: settled by D41 (a logger claims a mag; proposed 18 December 2026).
+- Offline logging conflict rule: settled by D41 (claims in a claimbox, leases of a few hours; 18 December 2026).
 
 ### Prepare
 
@@ -1991,7 +1991,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 - Results come back only as imports (D31).
 - **Snapshots** (owner, 18 December 2026): daily snapshots of `mags` and `proxies`, 7 kept, by the install's timer. The dashboard shows the space they hold; **Free snapshot space** (admin, with the sudo password; `magvault snapshots clear`) shows what each choice frees, then destroys only `magvault-auto-…` snapshots of those two datasets, never the database's. Never automatic. Details in `docs/app-access.md` §9.
 - **Apps on another machine** (owner, 18 December 2026): read-only rsync over SSH with **reader keys**, in the Keys module, on one shared account `magvaultreader` (one account per key from Phase 10, D32). Per key: the folders it may read (catalogue, mags, proxies, exports, events), whether it may send imports and pull requests (both off by default), one transfer at a time, and an optional bandwidth cap. Never Samba or NFS (D38). The `Match User magvaultreader` block in sshd is made only on the owner's go. Phase 8. `docs/app-access.md` §10a.
-- **Pull requests** (owner, 18 December 2026): an app with the right may ask for a cold mag to be pulled back, with a request file in its own import sandbox (`magvault-pull-request/1`). serve checks it (cold mag, the right, at most 20 waiting per asker, room on the pool) and queues it like the admin's cold pulls; the Zmag manager and dashboard say which zmag to dock; the admin can cancel; requests expire after 7 days; the event `mag-pulled` (new, D29) tells the asker. `docs/app-access.md` §10b.
+- **Pull requests** (owner, 18 December 2026): an app with the right may ask for a cold mag to be pulled back, with a request file in `event_folder/requests/`, in its own sandbox (`magvault-pull-request/1`). serve checks it (cold mag, the right, at most 20 waiting per asker, room on the pool) and queues it like the admin's cold pulls; the Zmag manager and dashboard say which zmag to dock; the admin can cancel; requests expire after 7 days; the event `mag-pulled` (new, D29) tells the asker. `docs/app-access.md` §10b.
 - **Open, for the owner:** sealing mags at commit (camera folders still belong to the upload account: a no-password helper verb, or serve copying uploads); names of people in a fuller catalogue for the Library (proposed with MagStudio's event folder).
 - **When:** Phase 8, with D35. The reader group and ACLs could come earlier for SpeciesNet.
 
@@ -2161,13 +2161,17 @@ The owner's decisions on 18 December 2026. Logging does not happen in the server
 | Fetch | **as you play** (a clip is fetched when selected, the next ones ahead of it) · **whole mag** (all of a mag's proxies when it is opened, playing as soon as the first clip is in) · **mirror** (every proxy of the chosen projects, kept current) | a LAN: as you play. A slow link: whole mag. Offline work: mirror. |
 | Cache size | a limit in GB | the least recently used mags go first; claimed and mirrored mags are never dropped |
 
-**Logging offline without clashes: a logger claims a mag** (proposed)
-- To log a mag's clips, the logger **claims** it, which needs a connection. The claim is a request to serve; the catalogue then shows the mag as claimed by that client's label, from when.
-- While claimed, only that client can change the mag's clip fields. Others can watch and add Notes. The claim holds offline, so the logger can take the mag away and log it.
-- The claim ends when the logger releases it, or when the mag is marked Complete, after the client's changes have reached the server.
-- The admin can break a claim (logged) if a laptop is lost. The client's unsent changes for that mag are then refused and kept in its outbox for a person to look at.
-- **Notes are only ever added**, so field clients add them offline without a claim.
-- A card ingested on a client is claimed by that client until its first sync.
+**Claims: one logger per mag at a time** (decided 18 December 2026)
+- **The claimbox:** `event_folder/claims/` holds one file per claimed mag, `<mag folder>.claim` (`magvault-claim/1`): who holds it (key label or account), since when, and until when.
+- **The filesystem is the referee.** A claim is made by creating its file only if it does not exist yet (an exclusive create). The first logger wins; the next gets "already claimed by …". Serve plays no part in granting, and claims work while serve is stopped. Remote clients make the create through the gate, which does nothing else for it. A logger's client reads the claimbox when it opens a mag.
+- **Serve's one check:** it applies a clip-field change only from the claim's holder. Without this a client that was offline, buggy or did not look could overwrite a claimed mag. It only reads the claim file.
+- **A claim is a lease of a few hours** (default 4 hours, a setting). The holder's client renews it every 15 minutes while it is connected and the mag is open. An expired claim is void: anyone may take the mag over, by the same exclusive create, and serve moves expired files to `claims/expired/`. Expiry is judged by the server's clock (the gate writes the times), never the laptop's.
+- **Clearing a claim by hand is deleting its file.** That is all the admin needs for a lost laptop or a stuck claim. Serve notices and writes a `claim-cleared` event.
+- A claim also ends when the logger releases it, or when the mag is marked Complete.
+- **Events** (D29): `mag-claimed`, `mag-released`, `claim-expired`, `claim-cleared`, each with the mag and the holder.
+- **Everyone sees claims:** the catalogue copy carries each mag's claim, so clients show "claimed by …, until …". Sister programs read `claims/` directly (group `magvault-readers`).
+- **Working offline:** with a lease of hours, a long offline session outlives its claim. The changes are still sent when the client reconnects. If the mag is still free, the client claims it again first and they are applied. If someone else holds it, they are refused and kept in the client's outbox for a person to sort out.
+- **Notes are only ever added**, so anyone adds them at any time without a claim, offline too.
 
 **Nesting with sister programs.** The client follows the same rules as the server and nests with sister clients (the Library client to come):
 - its files go where MagStudio's layout puts client data (XDG folders per program);
