@@ -1606,21 +1606,22 @@ The same keys mean the same thing on every screen. These are the conventions mos
 | Animals | From the fixed species list only (`species.txt`). Several, order kept. A name not on the list is refused. |
 | People | Typed; new names allowed; earlier names are offered (case-insensitive). Several, order kept. |
 | Behaviour (optional) | Hunting, Feeding, Resting, Playing, Mating, Moving. |
-| Location (optional) | Typed; new names allowed; earlier ones offered. |
+| Location (optional) | From the locations list only (`locations.txt`, D37), the same list ingest uses; a name not on the list is refused. Empty means the mag's location. (Was: typed, learned values; changed 18 December 2026 to keep the database tight.) |
 | Shot type | Gains Extreme_close, Drone, Timelapse, Macro, Tracking, POV beside Wide, Medium, Close, Aerial. |
 
 **Pickers:** every picker field works the same way. When it gets focus a short list opens with the quick picks first; typing filters it, `↑↓` chooses, `Enter` picks. No digit keys (they stay the rating keys).
 
 **`config/logging.conf`** (`format: magvault-logging/1`) holds the quick picks for content, animals, behaviour and shot type, in order. **`config/species.txt`** (`format: magvault-species/1`) is the fixed species list: shipped, spelled as in the SpeciesNet list, stored with `_` for spaces (`African_Wild_Dog`). Both are owned by the server, synced to clients, and reloaded by serve when they change. Removing a value never touches clips that use it.
 
-**Schema** (same migration as D3): `clips.clip_number`, `clips.location`; `clip_content`, `clip_animals`, `clip_people` (with `position`), `clip_behaviour`; `logging_values` (learned People and Location values with use counts). The mag card's `# logging` section gains the new columns (`magvault-magcard/2`).
+**Schema** (same migration as D3): `clips.clip_number`, `clips.location`; `clip_content`, `clip_animals`, `clip_people` (with `position`), `clip_behaviour`; `logging_values` (learned People values with use counts; Location uses the list, D37). The mag card's `# logging` section gains the new columns (`magvault-magcard/2`).
 
 ### D10. Logging setup (admin)
 
 A panel in Settings, admin only:
 - edit the quick-pick lists (content, animal quick picks, behaviour, shot type);
 - search, add and remove species;
-- learned People and Location values: rename or merge one on every clip (`Jon` → `John`), or promote one to a quick pick;
+- learned People values: rename or merge one on every clip (`Jon` → `John`), or promote one to a quick pick;
+- the locations list (D37): add, and retire a name (hidden from pickers; never renamed once a mag folder carries it);
 - "most used values not in the quick picks".
 
 Every change is a request to serve, which rewrites `logging.conf` or `species.txt`. Nobody has to edit them by hand (but they stay plain files).
@@ -1747,7 +1748,8 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Clients, gateway config, system-file copy | config dataset | not affected |
 | System users of Magvault's keys (D32, from Phase 10) | `users.txt` on the config dataset, and the system-file copy (D18) | not affected; adopt recreates the accounts with the same user IDs |
 | Drives SMART calls failing | `failing-drives.txt` on the config dataset, and the database | not affected |
-| Learned People and Location values, use counts | database | counted again from the clips |
+| Learned People values, use counts | database | counted again from the clips |
+| The locations list (D37) | `locations.txt` on the config dataset | not affected |
 | Job queues (encoder, copies) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
 | Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
@@ -1998,6 +2000,9 @@ The owner's decision on 18 December 2026: the mag folder name carries more reada
 - **The SOP:** a shoot's locations are confirmed on the server and synced to every client **before the team heads out**. The client shows when its list was last synced and how many locations it holds, so the check is part of leaving. A location missing on an offline client is a breach of the SOP: ingest refuses, with a message saying to connect and sync. The card stays on its SD card until then.
 - **Ingest shows the full folder name** before the operator confirms, because it cannot be changed afterwards. A wrong pick stays in the folder name for good; the database and the screens can be corrected, as with the mag card's name snapshot (D2).
 - **Reading names:** code takes the date from the front and the UUID from the end, never the middle, so `<YYYYMMDD>_<mag-uuid>` folders stay valid. Everything that names a mag folder follows: the mag card, field backups, zmag copies and their manifests, events (D29), import file names (D31), exports (D35) and the catalogue (D36).
+- **Who adds locations** (owner, 18 December 2026): admins and producers, on the server only. An admin in Settings → Logging setup (D10), a producer in the Project manager (through the producer spool, applied by serve). Every addition is logged with the account. A name is never renamed once a mag folder carries it: a correction is a new name, and the old one is retired (hidden from pickers, still valid for the mags that have it).
+- **Logging uses the same list** (owner, 18 December 2026): a clip's Location (D9) is picked from `locations.txt` too, so the database holds one spelling per place. No learned location values.
+- **The SOP ships with the program** (owner, 18 December 2026): `docs/sop/field-shoot.md`, installed with the package (`/usr/share/doc/magvault/sop/`, D21). The Ingest help (`?`) names it.
+- **Test mags** (owner, 18 December 2026): when Phase 7 is built, the test mags on serval and elever are wiped (with their test exports, D35) and the raw test cards ingested again under the new rules. The raw cards are kept.
 - **When:** Phase 7, with names and projects (D1–D4).
-- **Open:** who adds locations on the server (the admin only, or producers too); whether Logging's Location field (D9) uses the same list instead of learned values; whether the test mags on serval and elever keep their old names or are cleared; the SOP's own text.
 
