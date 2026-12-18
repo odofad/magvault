@@ -745,7 +745,7 @@ The dashboard is the first screen after launch. It shows status and is the way t
 
 **Client dashboard**
 - Thin status: server connection state (online/offline/syncing), simple queue depth number when connected, local USB/staging status.
-- Module menu: Ingest, Logging (local-capable), Library (local proxies + export requests), and a status summary from the gate (queue depth, free space, serve heartbeat). The client key cannot open a server screen.
+- Module menu: Ingest, Logging (local-capable), and a status summary from the gate (from D35 the client has no Library; it was: local proxies + export requests) (queue depth, free space, serve heartbeat). The client key cannot open a server screen.
 - Does **not** show full encoder progress or zmag drive health by default. Those stay on the server.
 - Local USB/staging and recent local activity are first-class.
 
@@ -840,7 +840,9 @@ The dashboard is the landing screen. Every other module returns to it with `Esc`
 
 ## Media playback
 
-Not built; it comes in Phase 8 (placed 16 December 2026).
+> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`). Magvault plays nothing; it keeps making the 320p proxies for outside programs. Whether the Logging screen needs a player is open (D35).
+
+Was: not built; it was to come in Phase 8.
 
 - **Player**: mpv (orchestrated by Magvault via IPC). Handles 320p and HQ proxies, exact frame rate, original audio channels.
 - **Audio**: system audio server. PipeWire on a normal Ubuntu 26.04 desktop; ALSA fallback for barebone/minimal systems. Magvault does not implement its own audio path.
@@ -891,6 +893,8 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 
 ## Library module
 
+> **Replaced by D35 (18 December 2026):** the Library is a basic file manager: whole-mag exports by the admin into a named folder, a basic search over logged fields, no playback, no client Library. The text below is the design it replaces; the parts moved out are in the Library sister project (`project-scope-features.md` in `odofad/database`).
+
 Available on both server and client.
 
 **Server**
@@ -911,7 +915,7 @@ The export list the operator sees is the export card. The program uses the card 
 
 ## Export bins (locked)
 
-From Phase 10 (D32) each export lives in its owner's folder, `bins/<owner label>/<export>/`, and others see it read-only.
+> **Replaced by D35 (18 December 2026):** an export is whole mag folders, exactly as ingested, copied into `bins/<folder name>/<mag folder>/` by the admin. No per-owner folders (D32's `bins/<owner label>/` is dropped), no clip lists, no in/out points. The text below is the clip-list design it replaces.
 
 Path configured in path.conf. Default suggestion outside the magvault tree (e.g. separate ZFS dataset).
 
@@ -934,6 +938,8 @@ bins/
 
 ### exportcard.txt
 
+> **Replaced by D35:** the card lists the folder's mags and their copy state (`magvault-exportcard/2`); the clip lines move out with the clip lists.
+
 ```text
 name: Bamba-Cutaways
 project_uuid: ...
@@ -954,6 +960,8 @@ When clips are added:
 2. Write updated card with new clip list and refreshed updated timestamp.
 
 ### Export bins browser
+
+> **D35:** it stays, read-only, and shows each export's mags with their copy state (cold, pulling, copying, done) and the files on disk.
 
 Read-only viewer for existing exports.
 
@@ -1381,8 +1389,8 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 | What | Designed in | Phase |
 |---|---|---|
 | CLI for the screens built since Phase 3 (gaps G7–G13 in `docs/tui-cli-parity.md`: Logging, Library and exports, bins, Settings, logs, keys, zmags), named as D10a says, each sending the same request as its screen | "CLI and scripting" (every TUI action has a CLI) | **Phase 5**, before Phase 7 adds more screens |
-| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | **Phase 8**, with the export folder names (D11), so the copy is written once for the final layout |
-| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | **Phase 8**, with the Library and Logging work |
+| Copying an export's media into its bin folder (`export_clips.copy_status`, the `export-done` event, the client pulling the finished files). Without it an export never finishes. | "Library module", "Export bins (locked)", D29 | **Phase 8**, changed by D35 on 18 December 2026: whole mag folders copied into the export's named folder, verified against the MHL; `export-done` when the last is in. No client pull of finished files |
+| Playback: mpv over IPC on the 320p proxy, kitty or sixel video, audio through PipeWire or ALSA, quick local proxies when offline | "Media playback" | **Moved out** on 18 December 2026 (D35) to the Library sister project |
 | Soft lock (a mag used on a production warns before reuse; an admin clears it, D32) | "Soft lock" | **Phase 8**, with the Library tabs (D7) |
 | Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Dropped** on 18 December 2026: the dashboard reads live; machine health is Vitalstatistix's |
 | Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
@@ -1392,8 +1400,8 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
 - Phase 7 – Card version guard, many-to-many projects, Unassigned, mag names, 320p for every mag.
-- Phase 8 – Library sorting and search, shared keys, Logging fields and names, Logging setup, export folder names; imports into Logging (D31); the export media copy into bins, playback and soft lock.
-- Phase 8b – Pictures (D30): photo mags, previews, Logging and the Library filter for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
+- Phase 8 – The basic Library (D35: whole-mag exports, basic search, mag moves), shared keys, Logging fields and names, Logging setup; imports into Logging (D31); soft lock.
+- Phase 8b – Pictures (D30): photo mags, previews and Logging for photos. Its own phase, decided 16 December 2026, so Phase 8 stays a size that one hardware test can cover; it ends with a test on a real photo card. Numbered 8b so Phases 9–11 keep their numbers.
 - Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging with profile updates.
 - Phase 10 – One system user per key (D32).
 - Phase 11 – none (workbees and transcripts moved out to sister projects, 18 December 2026).
@@ -1437,7 +1445,7 @@ Prepare formats the selected USB drive.
 **Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
-- D29–D33 were added on 13 December 2026, D34 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
+- D29–D33 were added on 13 December 2026, D34 and D35 on 18 December. Of all these decisions only D29 (event files) and D33 (zmags of 2 to 12 drives) are built so far. The phases are D26.
 - Terms as in `docs/glossary.md`.
 
 ### D1. Names on screen
@@ -1517,6 +1525,8 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - `z` is **admin only** (the `magvault` login). The producer's login does not show it.
 
 ### D7. Library: sorting and finding
+
+> **Mostly replaced by D35 (18 December 2026).** Stays in Magvault: the project popup and `m` (move), `c` (copy to), `u` (remove from a project) and `z` (push to zmag), admin only, one request each; Unassigned; the D3 rules. Moved to the Library sister project: the two tabs, the clip-level advanced search (`f`), `a` (add a clip to an export list), and "clients search on the server". The `/` search becomes D35's basic search.
 
 The Library is where footage is sorted and found, on the server and (browse, search, export lists) on the client. Editors use it (D12).
 
@@ -1630,6 +1640,8 @@ Every command sends the same request the TUI sends, and prints the same answer.
 
 ### D11. Export bins: folder names
 
+> **Replaced by D35 (18 December 2026):** the admin types the folder name; the mag folders inside keep their names as ingested (`YYYYMMDD_<uuid>`), never renamed.
+
 ```text
 bins/
   <export name>/                       # typed by the operator, as today
@@ -1648,6 +1660,8 @@ bins/
 - If the folder name is already taken by another mag, the first six characters of its UUID are added. It never overwrites.
 
 ### D12. Editors
+
+> **Moved out of Magvault on 18 December 2026 (D35)** to the Library sister project (`project-scope-features.md` in `odofad/database`): browsing, searching, playing and clip lists for editors are its job. In Magvault, a client key ingests and syncs; it does not export.
 
 - An editor is **another client key**, using the client's Library and Export bins. No login and no role system. Admin screens are server only, as today.
 - On a client an editor browses, searches, plays 320p proxies, builds export lists, sees export status, and pulls finished bins (or requests a cold pull).
@@ -1752,10 +1766,10 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | Phase | Content |
 |---|---|
 | 7 | Card version guard (D3) on the server and every client. Many-to-many projects, Unassigned, mag numbers and names, 320p for every committed mag, `magvault-magcard/2` (D1–D5), Project manager right pane and `z` (D6). |
-| 8 | Library tabs, sorting, push to zmag and search (D7); shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); export folder names and `magvault-exportcard/2` (D11); D25. The export media copy into bins, playback and soft lock (placed 16 December 2026). |
-| 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, the Library's All / Video / Photos filter, photos in exports. Tested on a real photo card. |
+| 8 | The basic Library (D35): whole-mag exports into a named folder with the verified copy, basic search, move / copy / remove / push to zmag (D7), the clip-list export and the client Library removed; shared keys (D8); Logging fields, clip names, pickers, `logging.conf`, `species.txt` (D9); Logging setup (D10); D25; soft lock. |
+| 8b | Pictures (D30): photo files as media, one numbering with video, JPEG previews for every committed mag, Logging by kind, photos exported with their mag (the Library filter moved out, D35). Tested on a real photo card. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). Profile updates (placed 16 December 2026). |
-| 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. |
+| 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. No per-owner export folders (D35). |
 | 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
 
 Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`project-scope-features.md` in `odofad/database`); Phase 11 went with them.
@@ -1770,7 +1784,7 @@ Edited in this commit (each marked "from Phase N" where the code does not do it 
 
 Edited when the phase is built:
 - Phase 7: the encoder profile note (the CPU example's `notes:` line under "Encoder profiles" and `share/encoders/default-320p.enc`: "Queued only after assignment to a real project"), "SQLite schema" (`projects`, `mags`), "Mag rules" (project link), "Mag card format", "Conflict handling", "Soft lock", "Assignment pull-back", "Temp project names", "Offline temp project", "Project manager — Phase 2", `.cam` schema (`short_name:`), `docs/formats.md`, `docs/glossary.md` (Project, Unassigned, display name), the mockups.
-- Phase 8: "Library module", "Logging module", the Phase 5 commands `magvault logging`, `exports` and `mags` (Phase 8 adds subcommands: D10a), "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
+- Phase 8: "Library module", "Export bins (locked)", "exportcard.txt", "Export bins browser" (D35), "Logging module", the Phase 5 commands `magvault logging`, `exports` (whole mags, D35) and `mags` (Phase 8 adds subcommands: D10a; `mags pull` goes), "Logging fields (locked)", "Logging screen behaviour", "Logging on the mag card", "Shared key convention", "exportcard.txt", `docs/mockups/library.md`, `docs/mockups/logging.md`, `docs/tui-cli-parity.md` (a CLI command for every new action: move, copy to, remove from project, push to zmag, search, Logging setup).
 - Phase 9: "Directory layout (locked)" (config dataset, `system-backup/`), "Implementation defaults", "Threat model" (install), `docs/architecture.md`.
 - Phase 10: "User model", "Key module" (no USB export), `magvault keys` (the sudo step, `--producer` / `--admin` as groups, revoke locks the account, the label rules of D32), "Threat model" (S12 fixed by D32; the deploy and gateway rows go to the sister project), "Export bins (locked)" and "Export bins browser" (owner folders), "Sudo (no root)" (the admins group), `docs/design-philosophy.md` §5, `docs/architecture.md` (accounts), `docs/glossary.md`, every place the code names `magvaultclient` (29 today).
 - With D31: "Logging module", "Logging screen behaviour", `docs/formats.md` (`magvault-import/1`), Settings (the `imports:` root).
@@ -1812,7 +1826,7 @@ At key points in its pipelines Magvault writes a small **event file**. Scripts o
 - The same screen for photos and video; the fields shown depend on the item's kind. Photos take the same tags, rating, notes and D9 fields; the slow-motion tick is video-only.
 - Animals, from SpeciesNet or by hand, go in the **Animals field from the fixed species list** (D9, D24), not in free tags.
 
-**Library.**
+**Library.** (D35: the filter, previews and players are the Library sister project's. In Magvault a photo is part of its mag, so it is exported with the mag.)
 - One clips list per mag, with a filter on the clips pane: All / Video / Photos (default All). The filter is only a view.
 - Selecting a photo shows its preview; selecting a video plays its 320p. Export lists can mix photos and video.
 
@@ -1875,7 +1889,7 @@ Replaces the shared `magvaultclient` account on the server and the separate `mag
 - **sudo:** an administrator account also has a password, used **only** by sudo for the root helper (`%magvault-admins ALL=(root) /usr/lib/magvault/magvault-helper`, password every time). It never logs in over SSH.
 
 **Exports**
-- Exports stay in `bins/`, in the owner's folder: `bins/<owner label>/<export>/`. Others see an export read-only (they browse it and pull it; they do not add to it or start it). This fixes S12.
+- Exports: dropped by D35 (only the admin exports, into `bins/<folder name>/`, so there are no owner folders). Was: exports in the owner's folder, `bins/<owner label>/<export>/`, read-only to others (S12).
 - Exports made before Phase 10 move to the folder of the label that made them (`created_by`), or the admin's when that is not a key.
 
 **Not changing:** the gate still limits a client key to its verbs; clients never write directly into `mags/`; keys are still served by `AuthorizedKeysCommand` from the Magvault-managed file; field sets, hashing and the request model.
@@ -1922,3 +1936,37 @@ Agreed with the Vitalstatistix (stix) team on 18 December 2026. The stix side is
   - stix, through the registration `/etc/stix/apps.d/magvault` (root, mode 644): `health=/run/magvault/health` and `max_age_minutes=5`. Stix reads the file as `nobody` and runs nothing of Magvault. A missing or stale file shows in stix as `MAGVAULT <host> not updating` within about 15 minutes (5 minutes plus up to one 10-minute collector cycle); that catches a hung serve, which a failed-unit check cannot. Magvault's own readers say `serve not running` for the same case, on purpose.
 - **Not a telemetry file:** no numbers and no history. Machine health over time stays stix's.
 - **When:** a small item before Phase 7, after the Phase 5 serval test. The registration is installed by hand on serval for the first trial (once stix's collector step, between its phases 3 and 4, is built), and shipped by Magvault's package from Phase 9. First trial: a healthy Magvault gives `app_magvault=ok`; a failed copy gives its record; stopping serve gives `not updating` within 15 minutes; starting it again clears it.
+
+### D35. The basic Library (decided 2026-12-18)
+
+The owner's decision on 18 December 2026: Magvault's Library becomes a simple file manager for whole mags. Finding and watching footage, clip lists and editors go to a Library sister project that ties in with Magvault (`project-scope-features.md` in `odofad/database`, which holds the moved designs).
+
+**What the Library is**
+- **Browse:** projects (Unassigned first, then open, then closed) → a project's mags, with each mag's state (warm, cold, hot & cold, pulling), camera, shoot day, FPS and logged count. A mag's clips are listed read-only.
+- **Basic search:** a word (or several, ANDed) matched against what Logging holds (description, tags, technical note, people, animals, location, shot type: the D9 fields as they are built) and the mag's name, camera and project. The results are **mags**, each with its project and how many of its clips matched. Nothing beyond what was logged.
+- **Move, copy to, remove from a project, push to zmag:** as D7 has them (`m`, `c`, `u`, `z`), admin only, one request each.
+- **No playback** and no clip-level selection.
+
+**Export: whole mags, as ingested, by the admin**
+- The admin exports one mag, or every mag of a project, into a folder they name: `<bins>/<folder name>/<mag folder>/`. Magvault suggests the project's name for a project export; the name follows the existing rule for export names.
+- Each mag folder is copied **unchanged**: its media, sidecars, `magcard.txt` and the ASC MHL, under its name as ingested (`YYYYMMDD_<uuid>`), never renamed. No proxies.
+- Exporting more mags into an existing folder adds them; a mag already there is skipped.
+- **Verified like every copy:** each file is hashed against the mag's MHL; a mag counts as exported only when every file matches (design philosophy §3). A cold mag is pulled back from its zmag first, as today (cold-pull request, the Zmag manager's copy).
+- **The copy** is a block clone (`cp --reflink`, OpenZFS block cloning) when `bins` and `mags` are on the same pool: seconds, no extra space, still a separate copy an editor can change without touching the original. Otherwise a full copy. Never a hard link or a symlink.
+- **Who:** the admin (whoever has the server's admin account), from the Library or `magvault exports`. Clients and producers do not export; the gate no longer takes export requests.
+- `exportcard.txt` (`magvault-exportcard/2`) lists the folder's mags and their copy state; the Export bins screen and `magvault bins` show it read-only. `export-started` stays an event; `export-done` comes when the last mag is in (D29).
+
+**What goes**
+- The clip-list export (export cards with clip lines and in/out points, `export-add` per clip, `magvault exports add <export> <mag> <clip>`), and the export requests through the gate.
+- The client Library (browse through the gate, the 320p proxy cache and `p` pull, `magvault mags pull`, offline export lists).
+- Playback (mpv), the advanced search form, the two tabs, the photo filter, editors (D12).
+- D11's display-name bin folders and D32's per-owner export folders.
+- These designs move to the Library sister project, which reads Magvault's files and events and the gate's read-only `library-*` answers (they stay).
+
+**What stays for outside programs:** the 320p proxies (and photo previews, D30) are still made for every committed mag and kept in `proxies/`, for the sister project and other tools to read.
+
+**Existing exports:** the clip-list exports made in tests on serval and elever are cleared when this is built (there are no production exports yet): their bins folders by hand, their rows by the schema migration.
+
+**When:** Phase 8, with the media copy it replaces. Until then the built Library stays as it is.
+
+**Open:** whether the Logging screen needs a player to see the clip being logged (Media playback moved out with the Library).
