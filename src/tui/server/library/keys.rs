@@ -80,7 +80,9 @@ mod tests {
         assert_eq!(a.lib.naming.as_ref().unwrap().text(), "Cuts");
         assert_eq!(a.screen, Screen::Library, "letters are the name's, not keys");
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r.len() == 2 && r[0].name == "Cuts"));
+        assert!(
+            matches!(acts.as_slice(), [Action::Submit(r)] if r.len() == 2 && r[0].library().unwrap().name == "Cuts")
+        );
         press(&mut a, &[ch('a')]);
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(a.lib.naming.is_none() && a.screen == Screen::Library);

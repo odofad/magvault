@@ -38,9 +38,9 @@ fn logged() -> ClipLog {
 fn an_autosave_then_the_card_write_land_in_the_database_and_on_the_mag_card() {
     let (s, mag_id, dir) = install("log-spool");
     let clip = clip_id(&mag_id, 0);
-    let save = request(A::LogClip, |r| (r.clip, r.log) = (clip.clone(), logged()));
-    let card = request(A::LogCard, |r| r.mag = mag_id.clone());
-    let complete = request(A::LogComplete, |r| r.mag = mag_id.clone());
+    let save = request(A::LogClip, |r| (r.logging_mut().clip, r.logging_mut().log) = (clip.clone(), logged()));
+    let card = request(A::LogCard, |r| r.logging_mut().mag = mag_id.clone());
+    let complete = request(A::LogComplete, |r| r.logging_mut().mag = mag_id.clone());
     for (r, seq) in [(&save, 1), (&card, 2), (&complete, 3)] {
         let mut r = r.clone();
         r.seq = Some(seq);
@@ -69,11 +69,11 @@ fn an_autosave_then_the_card_write_land_in_the_database_and_on_the_mag_card() {
 fn what_serve_cannot_store_is_refused_and_logged() {
     let (s, mag_id, _) = install("log-refused");
     let bad = request(A::LogClip, |r| {
-        r.clip = clip_id(&mag_id, 0);
-        r.log = ClipLog { tags: vec!["a; b".into()], ..Default::default() };
+        r.logging_mut().clip = clip_id(&mag_id, 0);
+        r.logging_mut().log = ClipLog { tags: vec!["a; b".into()], ..Default::default() };
     });
     queue(&s, &bad);
-    let revert = request(A::LogRevert, |r| r.mag = mag_id.clone());
+    let revert = request(A::LogRevert, |r| r.logging_mut().mag = mag_id.clone());
     queue(&s, &revert);
     projects::apply_spool(&s.cfg, &s.db, &s.log);
     let o = projects::result(&s.cfg, &bad.id).unwrap();

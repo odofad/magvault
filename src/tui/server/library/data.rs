@@ -86,12 +86,14 @@ mod tests {
         // serve creates the export and adds the second clip; the next read shows it.
         let apply = |action, fill: &dyn Fn(&mut Request)| {
             let mut r = Request::new(action).unwrap();
-            r.export = X.into();
+            r.library_mut().export = X.into();
             fill(&mut r);
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         };
-        apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
-        apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(M, 1));
+        apply(RequestAction::ExportCreate, &|r| {
+            (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into())
+        });
+        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(M, 1));
         lib.export_id = X.into();
         lib.csel = 1;
         load(&s.cfg, &mut lib);

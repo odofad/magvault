@@ -145,8 +145,8 @@ impl App {
                 } else {
                     nj.clips.iter().zip(&nj.picked).filter(|(_, p)| **p).map(|(c, _)| c.clone()).collect()
                 };
+                let n = if nj.whole { nj.clips.len() } else { files.len() };
                 let r = Request::job_new(&folder, &pid, files, None).ok()?;
-                let n = if nj.whole { nj.clips.len() } else { r.files.len() };
                 self.popup = Some(Popup::Confirm {
                     text: vec![
                         format!("New job: {n} clip(s) of {folder}, profile {pid} ({summary})."),
@@ -186,10 +186,14 @@ mod tests {
         let Some(Popup::Confirm { text, reqs }) = a.popup.clone() else { panic!("{:?}", a.popup) };
         assert!(text[1].contains("custom_encode/2026-12-02_A001/prores-lt/"), "{text:?}");
         assert_eq!(
-            (reqs[0].action.as_str(), reqs[0].mag.as_str(), reqs[0].profile.as_str()),
+            (
+                reqs[0].action.as_str(),
+                reqs[0].encoder().unwrap().mag.as_str(),
+                reqs[0].encoder().unwrap().profile.as_str()
+            ),
             ("job-new", "2026-12-02_A001", "prores-lt")
         );
-        assert_eq!(reqs[0].files, vec!["A001/C002.mov".to_string()]);
+        assert_eq!(reqs[0].encoder().unwrap().files, vec!["A001/C002.mov".to_string()]);
     }
 
     #[test]

@@ -214,7 +214,7 @@ mod tests {
         assert!(add_request(&list, "cart-b", keys::fixtures::ED_A).unwrap_err().msg().contains("dit-cart-a's already"));
         assert!(add_request(&list, "cart-b", "not a key").is_err());
         let r = revoke_request("dit-cart-a").unwrap();
-        assert_eq!((r.action, r.name.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
+        assert_eq!((r.action, r.keys().unwrap().label.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
     }
 
     #[test]

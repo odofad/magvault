@@ -16,13 +16,13 @@ use std::os::unix::fs::MetadataExt;
 
 fn named(name: &str, req: Option<u32>) -> impl FnOnce(&mut projects::Request) + '_ {
     move |r| {
-        r.name = name.into();
-        r.requirements = req.map(fps);
+        r.project_mut().name = name.into();
+        r.project_mut().requirements = req.map(fps);
     }
 }
 
 fn on(project: &str) -> impl FnOnce(&mut projects::Request) + '_ {
-    move |r| r.project = project.into()
+    move |r| r.project_mut().project = project.into()
 }
 
 #[test]
@@ -56,7 +56,10 @@ fn merging_a_temp_moves_its_mags_queues_their_jobs_closes_it_and_rewrites_their_
     project(&s, &temp, "Night B cam", Kind::Temp, Some(25));
     let dir = mag(&s, &with_clips, &temp, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
     mag(&s, &no_clips, &temp, &[("NOTES.TXT", b"no clips")]);
-    let o = apply(&s, &request(A::Merge, |r| (r.project, r.target) = (temp.clone(), real.clone())));
+    let o = apply(
+        &s,
+        &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone())),
+    );
     assert!(o.ok, "{o:?}");
     assert_eq!(o.project, real);
     assert_eq!(mags::of_project(&s.db, &real).unwrap().len(), 2);
@@ -79,7 +82,10 @@ fn a_merged_mag_that_misses_the_targets_requirements_is_warned_in_the_targets_lo
     project(&s, &real, "Night", Kind::Real, Some(50));
     project(&s, &temp, "B cam", Kind::Temp, Some(25));
     mag(&s, &uuid(11), &temp, &[("A/C1.MP4", b"one")]);
-    let o = apply(&s, &request(A::Merge, |r| (r.project, r.target) = (temp.clone(), real.clone())));
+    let o = apply(
+        &s,
+        &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone())),
+    );
     assert!(o.ok, "a mismatch warns, it does not refuse: {o:?}");
     assert_eq!(store::warning_count(&s.db, &real).unwrap(), 1);
 }
@@ -94,7 +100,10 @@ fn merge_takes_an_open_temp_into_an_open_real_project_only() {
     project(&s, &closed, "Old", Kind::Real, Some(25));
     store::set_status(&s.db, &closed, store::ProjectStatus::Closed, NOW).unwrap();
     for (from, into) in [(&real, &real), (&temp, &other_temp), (&temp, &closed), (&temp, &uuid(9))] {
-        let o = apply(&s, &request(A::Merge, |r| (r.project, r.target) = (from.clone(), into.clone())));
+        let o = apply(
+            &s,
+            &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (from.clone(), into.clone())),
+        );
         assert!(!o.ok, "{from} into {into}: {o:?}");
     }
     assert!(store::get(&s.db, &temp).unwrap().open, "nothing changed");
@@ -106,7 +115,10 @@ fn approving_a_temp_makes_it_real_under_an_optional_new_name_and_queues_its_jobs
     let temp = uuid(2);
     project(&s, &temp, "B cam", Kind::Temp, Some(25));
     mag(&s, &uuid(11), &temp, &[("A/C1.MP4", b"one")]);
-    let o = apply(&s, &request(A::Approve, |r| (r.project, r.name) = (temp.clone(), "Night".into())));
+    let o = apply(
+        &s,
+        &request(A::Approve, |r| (r.project_mut().project, r.project_mut().name) = (temp.clone(), "Night".into())),
+    );
     assert!(o.ok, "{o:?}");
     let p = store::get(&s.db, &temp).unwrap();
     assert_eq!((p.kind, p.name.as_str(), p.open), (Kind::Real, "Night", true));
@@ -122,7 +134,10 @@ fn approve_needs_a_temp_with_a_frame_rate_and_a_free_name() {
     project(&s, &no_fps, "B cam", Kind::Temp, None);
     project(&s, &temp, "C cam", Kind::Temp, Some(25));
     for (id, name) in [(&real, ""), (&no_fps, ""), (&temp, "NIGHT")] {
-        let o = apply(&s, &request(A::Approve, |r| (r.project, r.name) = (id.clone(), name.into())));
+        let o = apply(
+            &s,
+            &request(A::Approve, |r| (r.project_mut().project, r.project_mut().name) = (id.clone(), name.into())),
+        );
         assert!(!o.ok, "{id} as {name:?}: {o:?}");
     }
     assert_eq!(store::get(&s.db, &temp).unwrap().kind, Kind::Temp);
@@ -133,10 +148,21 @@ fn rename_and_requirements_change_one_project_and_refuse_a_change_that_changes_n
     let s = server("pm-rename");
     let p = uuid(1);
     project(&s, &p, "Night", Kind::Real, Some(25));
-    assert!(!apply(&s, &request(A::Rename, |r| (r.project, r.name) = (p.clone(), "Night".into()))).ok);
-    assert!(apply(&s, &request(A::Rename, |r| (r.project, r.name) = (p.clone(), "Day".into()))).ok);
+    assert!(
+        !apply(
+            &s,
+            &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Night".into()))
+        )
+        .ok
+    );
+    assert!(
+        apply(&s, &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Day".into())))
+            .ok
+    );
     assert_eq!(store::get(&s.db, &p).unwrap().name, "Day");
-    let set = |f: Option<u32>| request(A::Requirements, |r| (r.project, r.requirements) = (p.clone(), f.map(fps)));
+    let set = |f: Option<u32>| {
+        request(A::Requirements, |r| (r.project_mut().project, r.project_mut().requirements) = (p.clone(), f.map(fps)))
+    };
     assert!(!apply(&s, &set(Some(25))).ok, "the same requirements");
     assert!(!apply(&s, &set(None)).ok, "no frame rate");
     assert!(apply(&s, &set(Some(50))).ok);
@@ -165,7 +191,13 @@ fn a_merged_temp_is_not_reopened_nor_a_real_project_whose_name_is_taken_again() 
     let (real, temp, old) = (uuid(1), uuid(2), uuid(3));
     project(&s, &real, "Night", Kind::Real, Some(25));
     project(&s, &temp, "B cam", Kind::Temp, Some(25));
-    assert!(apply(&s, &request(A::Merge, |r| (r.project, r.target) = (temp.clone(), real.clone()))).ok);
+    assert!(
+        apply(
+            &s,
+            &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone()))
+        )
+        .ok
+    );
     assert!(!apply(&s, &request(A::Reopen, on(&temp))).ok, "merged");
     project(&s, &old, "Day", Kind::Real, Some(25));
     assert!(apply(&s, &request(A::Close, on(&old))).ok);
@@ -273,7 +305,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     // decides nothing. This test runs as the admin (the account that owns the database).
     let s = server("pm-admin-spool");
     let producer = projects::spool_dir(&s.cfg);
-    let forget = |n| request(A::ZmagForget, |r| r.name = format!("zmag-0{n}"));
+    let forget = |n| request(A::ZmagForget, |r| r.zmag_mut().zmag = format!("zmag-0{n}"));
     // An admin-only action in the producer spool is refused, even in a file the admin owns.
     let r = forget(1);
     std::fs::write(producer.join(format!("{}.req", r.id)), r.render()).unwrap();

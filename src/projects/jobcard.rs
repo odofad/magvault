@@ -89,15 +89,17 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                     message: "request_id does not match the file name".into(),
                     project: String::new(),
                 },
-                Ok(r) if r.action != RequestAction::Requirements => {
-                    Outcome { ok: false, message: "the Job card only changes requirements".into(), project: r.project }
-                }
+                Ok(r) if r.action != RequestAction::Requirements => Outcome {
+                    ok: false,
+                    message: "the Job card only changes requirements".into(),
+                    project: r.project_id().to_string(),
+                },
                 Ok(r) if !producers.contains(&label) => {
                     log.warn("project", &format!("Job card by {by} refused: not a producer key"));
                     Outcome {
                         ok: false,
                         message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
-                        project: r.project,
+                        project: r.project_id().to_string(),
                     }
                 }
                 Ok(r) => match apply(cfg, db, log, &r, &by) {
@@ -107,7 +109,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                     }
                     Err(e) => {
                         log.warn("project", &format!("Job card by {by} refused: {}", e.msg()));
-                        Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
+                        Outcome { ok: false, message: e.into_msg(), project: r.project_id().to_string() }
                     }
                 },
             };

@@ -25,15 +25,15 @@ fn job_new(s: &Server, mag: &str, profile: &str, files: &[&str]) -> magvault::pr
     apply(
         s,
         &request(A::JobNew, |r| {
-            r.mag = mag.into();
-            r.profile = profile.into();
-            r.files = files.iter().map(|f| f.to_string()).collect();
+            r.encoder_mut().mag = mag.into();
+            r.encoder_mut().profile = profile.into();
+            r.encoder_mut().files = files.iter().map(|f| f.to_string()).collect();
         }),
     )
 }
 
 fn on_job(action: A, job: &str) -> magvault::projects::Request {
-    request(action, |r| r.job = job.into())
+    request(action, |r| r.encoder_mut().job = job.into())
 }
 
 fn status(s: &Server, job: &str) -> JobStatus {
@@ -129,7 +129,9 @@ fn priority_orders_the_waiting_jobs_within_its_bounds() {
     let s = install("eq-priority");
     let (older, newer) = (proxy_job_at(&s, "2026-12-01T10:00:00Z"), proxy_job_at(&s, "2026-12-01T10:05:00Z"));
     assert_eq!(queue::next_queued(&s.db).unwrap(), Some(older.clone()), "oldest first at equal priority");
-    let set = |job: &str, p: i64| apply(&s, &request(A::JobPriority, |r| (r.job, r.priority) = (job.into(), Some(p))));
+    let set = |job: &str, p: i64| {
+        apply(&s, &request(A::JobPriority, |r| (r.encoder_mut().job, r.encoder_mut().priority) = (job.into(), Some(p))))
+    };
     assert!(set(&newer, 5).ok);
     assert_eq!(queue::next_queued(&s.db).unwrap(), Some(newer.clone()), "higher priority first");
     assert!(!set(&older, 10).ok && !set(&older, -10).ok, "between -9 and 9");

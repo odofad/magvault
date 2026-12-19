@@ -207,7 +207,10 @@ mod tests {
         assert!(a.status.as_ref().unwrap().1.ends_with("has 0 zmag copy(ies); evicting needs two"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]);
         let Some(Action::Submit(r)) = one(&mut a, ch('e')) else { panic!("an evict request") };
-        assert_eq!((r[0].action, r[0].mag.as_str()), (RequestAction::MagEvict, a.zmag.mag().unwrap().id.as_str()));
+        assert_eq!(
+            (r[0].action, r[0].zmag().unwrap().mag.as_str()),
+            (RequestAction::MagEvict, a.zmag.mag().unwrap().id.as_str())
+        );
         // x ejects the selected zmag after the password; zmag-02 is busy with a copy.
         press(&mut a, &[ch('x')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Export(z), .. }) if z == "zmag-01"));
@@ -236,7 +239,7 @@ mod tests {
             press(&mut a, &[ch(c)]);
         }
         let Some(Action::Submit(r)) = one(&mut a, key(KeyCode::Enter)) else { panic!("a forget request") };
-        assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagForget, "zmag-04"));
+        assert_eq!((r[0].action, r[0].zmag().unwrap().zmag.as_str()), (RequestAction::ZmagForget, "zmag-04"));
         // A forgotten zmag's tab says so.
         let mut d = data();
         d.tabs[2].place = Place::Away { station: crate::zmag::store::FORGOTTEN.into() };

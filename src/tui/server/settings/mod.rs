@@ -131,7 +131,7 @@ mod tests {
         let acts = press(&mut a, &[ctrl_s()]);
         let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(
-            (reqs[0].action, reqs[0].settings.clone()),
+            (reqs[0].action, reqs[0].settings().unwrap().roots.clone()),
             (RequestAction::SettingsSave, vec![("logs".to_string(), new)])
         );
         let _ = std::fs::remove_dir_all(&s.root);

@@ -43,7 +43,9 @@ fn answer(results: &Path, label: &str, r: &Request) -> Outcome {
 }
 
 fn requirements(project: &str, f: u32) -> Request {
-    request(A::Requirements, |r| (r.project, r.requirements) = (project.into(), Some(fps(f))))
+    request(A::Requirements, |r| {
+        (r.project_mut().project, r.project_mut().requirements) = (project.into(), Some(fps(f)))
+    })
 }
 
 #[test]
@@ -92,8 +94,8 @@ fn the_job_card_only_changes_requirements_and_only_of_an_open_project() {
     project(&s, &closed, "Old", Kind::Real, Some(25));
     store::set_status(&s.db, &closed, store::ProjectStatus::Closed, NOW).unwrap();
     producer_keys(&s, "dit-a");
-    let rename = request(A::Rename, |r| (r.project, r.name) = (p.clone(), "Day".into()));
-    let no_fps = request(A::Requirements, |r| r.project = p.clone());
+    let rename = request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Day".into()));
+    let no_fps = request(A::Requirements, |r| r.project_mut().project = p.clone());
     let on_closed = requirements(&closed, 50);
     for r in [&rename, &no_fps, &on_closed] {
         job_card(&spool, "dit-a", r);
@@ -125,7 +127,7 @@ fn the_gate_numbers_a_keys_job_cards_and_serve_applies_them_in_that_order() {
         .filter(|e| e.path().extension().is_some_and(|x| x == "req"))
         .map(|e| {
             let r = Request::parse(&std::fs::read_to_string(e.path()).unwrap()).unwrap();
-            (r.seq.unwrap(), r.requirements.unwrap().fps)
+            (r.seq.unwrap(), r.project_body().unwrap().requirements.unwrap().fps)
         })
         .collect();
     seqs.sort_unstable();

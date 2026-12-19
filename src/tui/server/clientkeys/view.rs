@@ -398,7 +398,7 @@ mod tests {
                 size,
             );
         }
-        crate::keys::add(&s.cfg.dir, "wrangler-tablet", &reqs[0].public_key).unwrap();
+        crate::keys::add(&s.cfg.dir, "wrangler-tablet", &reqs[0].keys().unwrap().public_key).unwrap();
         super::super::load(&s.cfg, &mut a.clientkeys);
         has(&screen(&a, 150, 42), &["✓ public key added to client-keys.txt"], (150, 42));
         press(&mut a, &[ch('w')]);

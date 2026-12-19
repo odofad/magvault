@@ -90,15 +90,16 @@ fn export(db: &Db, id: &str) -> Result<Export> {
 
 /// A new export: its folder in the bins and an empty card.
 fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-    super::check_name(&r.name).map_err(Error::new)?;
-    let p = crate::projects::store::by_id(db, &r.project)?
-        .ok_or_else(|| Error::new(format!("no project {}", r.project)))?;
-    if store::by_name(db, &r.name)?.is_some() {
-        crate::bail!("an export is already named {}", r.name);
+    let b = r.library()?;
+    super::check_name(&b.name).map_err(Error::new)?;
+    let p = crate::projects::store::by_id(db, &b.project)?
+        .ok_or_else(|| Error::new(format!("no project {}", b.project)))?;
+    if store::by_name(db, &b.name)?.is_some() {
+        crate::bail!("an export is already named {}", b.name);
     }
     let e = Export {
-        id: r.export.clone(),
-        name: r.name.clone(),
+        id: b.export.clone(),
+        name: b.name.clone(),
         project_id: p.id.clone(),
         created_by: by.to_string(),
         created_at: now.to_string(),
@@ -136,12 +137,13 @@ pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
 }
 
 fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
+    let b = r.library()?;
     let started = match r.action {
         RequestAction::ExportCreate | RequestAction::ExportAdd => None,
         RequestAction::ExportStart => Some(now),
         _ => return Ok(()),
     };
-    let e = export(db, &r.export)?;
+    let e = export(db, &b.export)?;
     if r.action == RequestAction::ExportCreate {
         let dir = folder(cfg, &e);
         std::fs::create_dir_all(&dir).map_err(|err| Error::new(format!("cannot create {}: {err}", dir.display())))?;
@@ -151,17 +153,18 @@ fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
 
 /// A clip onto the export: of the export's project, once.
 fn add(db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
-    let e = export(db, &r.export)?;
-    let place = mags::clip_place(db, &r.clip)?.ok_or_else(|| Error::new(format!("no clip {}", r.clip)))?;
+    let b = r.library()?;
+    let e = export(db, &b.export)?;
+    let place = mags::clip_place(db, &b.clip)?.ok_or_else(|| Error::new(format!("no clip {}", b.clip)))?;
     let m = mags::get(db, &place.mag)?.ok_or_else(|| Error::new(format!("no mag {}", place.mag)))?;
     if m.project_id != e.project_id {
         let theirs = crate::projects::store::by_id(db, &m.project_id)?.map(|p| p.label()).unwrap_or_default();
         crate::bail!("{} is in {theirs}; {} is an export of another project", place.rel, e.name);
     }
-    if store::clips(db, &e.id)?.iter().any(|c| c.clip_id == r.clip) {
+    if store::clips(db, &e.id)?.iter().any(|c| c.clip_id == b.clip) {
         crate::bail!("{} is on {} already", place.rel, e.name);
     }
-    store::add_clip(db, &e.id, &r.clip, now)?;
+    store::add_clip(db, &e.id, &b.clip, now)?;
     let n = store::clips(db, &e.id)?.len();
     Ok((format!("{} added to {} ({n} clip(s))", place.rel, e.name), e.project_id))
 }
@@ -169,7 +172,8 @@ fn add(db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
 /// `e`: the cold mags on the export get a cold-pull request each (once per export); the card
 /// says when the export started. The media copy comes in a later pass.
 fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-    let e = export(db, &r.export)?;
+    let b = r.library()?;
+    let e = export(db, &b.export)?;
     let clips = store::clips(db, &e.id)?;
     if clips.is_empty() {
         crate::bail!("nothing on {} yet", e.name);
@@ -269,7 +273,7 @@ mod tests {
 
     fn req(s: &Server, action: RequestAction, fill: impl FnOnce(&mut Request)) -> Result<(String, String)> {
         let mut r = Request::new(action).unwrap();
-        r.export = X.into();
+        r.library_mut().export = X.into();
         fill(&mut r);
         let now = "2026-12-08T20:00:00Z";
         let out = s.db.transaction(|db| apply(&s.cfg, db, &r, "odofad", now))?;
@@ -278,11 +282,14 @@ mod tests {
     }
 
     fn create(s: &Server) {
-        req(s, RequestAction::ExportCreate, |r| (r.name, r.project) = ("Bamba-Cutaways".into(), P.into())).unwrap();
+        req(s, RequestAction::ExportCreate, |r| {
+            (r.library_mut().name, r.library_mut().project) = ("Bamba-Cutaways".into(), P.into())
+        })
+        .unwrap();
     }
 
     fn add(s: &Server, clip: String) -> Result<(String, String)> {
-        req(s, RequestAction::ExportAdd, |r| r.clip = clip)
+        req(s, RequestAction::ExportAdd, |r| r.library_mut().clip = clip)
     }
 
     fn card(s: &Server) -> ExportCard {
@@ -312,7 +319,7 @@ mod tests {
         assert!(add(&s, testkit::clip_id(WARM, 1)).unwrap_err().msg().contains("already"));
         assert!(add(&s, testkit::clip_id(OTHER, 0)).unwrap_err().msg().contains("is in Karoo"));
         let again = req(&s, RequestAction::ExportCreate, |r| {
-            (r.export, r.name, r.project) =
+            (r.library_mut().export, r.library_mut().name, r.library_mut().project) =
                 ("cce28b9f-0000-4000-8000-0000000000c2".into(), "Bamba-Cutaways".into(), P.into())
         });
         assert!(again.unwrap_err().msg().contains("already named"));
@@ -330,7 +337,8 @@ mod tests {
     fn a_create_that_does_not_commit_leaves_no_folder_and_can_be_sent_again() {
         let s = install("lib-apply-rollback");
         let mut r = Request::new(RequestAction::ExportCreate).unwrap();
-        (r.export, r.name, r.project) = (X.into(), "Bamba-Cutaways".into(), P.into());
+        (r.library_mut().export, r.library_mut().name, r.library_mut().project) =
+            (X.into(), "Bamba-Cutaways".into(), P.into());
         // The request applies, then the COMMIT fails (a busy database, in a test).
         let failed: Result<()> = s.db.transaction(|db| {
             apply(&s.cfg, db, &r, "odofad", "t")?;
@@ -343,7 +351,7 @@ mod tests {
         // When the files cannot be written after the commit, serve says so in its answer.
         let log = crate::log::Log::new(&s.cfg.paths.logs);
         let mut add = Request::new(RequestAction::ExportAdd).unwrap();
-        (add.export, add.clip) = (X.into(), testkit::clip_id(WARM, 0));
+        (add.library_mut().export, add.library_mut().clip) = (X.into(), testkit::clip_id(WARM, 0));
         let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
         std::fs::remove_file(&card_file).unwrap();
         std::fs::create_dir(&card_file).unwrap();

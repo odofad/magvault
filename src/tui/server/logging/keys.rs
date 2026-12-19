@@ -285,14 +285,17 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("Sun  set▏"), "'|' is never typed");
         let reqs = sent(&press(&mut a, &[key(KeyCode::Enter)]));
         assert_eq!(reqs.len(), 1);
-        assert_eq!((reqs[0].action, reqs[0].log.description.as_str()), (RequestAction::LogClip, "Sun  set"));
-        assert_eq!(reqs[0].log.rating, Some(4), "the whole clip is sent");
+        assert_eq!(
+            (reqs[0].action, reqs[0].logging().unwrap().log.description.as_str()),
+            (RequestAction::LogClip, "Sun  set")
+        );
+        assert_eq!(reqs[0].logging().unwrap().log.rating, Some(4), "the whole clip is sent");
         assert!(a.log.card_due);
         // Leaving the clip: nothing more to save, the mag card is written.
         press(&mut a, &[key(KeyCode::BackTab)]);
         let reqs = sent(&press(&mut a, &[key(KeyCode::Down)]));
         assert_eq!(reqs.iter().map(|r| r.action).collect::<Vec<_>>(), [RequestAction::LogCard]);
-        assert_eq!(reqs[0].mag, MAG);
+        assert_eq!(reqs[0].logging().unwrap().mag, MAG);
         assert_eq!(a.log.csel, 1);
     }
 
@@ -331,19 +334,19 @@ mod tests {
         );
         assert!(screen(&a, 120, 36).contains("[create \"sun\"]"));
         let reqs = sent(&press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]));
-        assert_eq!(reqs[0].log.tags, ["sunset"]);
+        assert_eq!(reqs[0].logging().unwrap().log.tags, ["sunset"]);
         assert!(a.log.chooser.as_ref().unwrap().query.text().is_empty(), "ready for the next");
         // A new one: once, then it is in the list.
         press(&mut a, &typed("dusk"));
         assert_eq!(a.log.choices(), [Choice::Create("dusk".into())]);
         let reqs = sent(&press(&mut a, &[key(KeyCode::Enter)]));
-        assert_eq!(reqs[0].log.tags, ["sunset", "dusk"]);
+        assert_eq!(reqs[0].logging().unwrap().log.tags, ["sunset", "dusk"]);
         assert!(a.log.data.tags.contains(&"dusk".to_string()));
         // Enter on one the clip has takes it off; Backspace with nothing typed, the last.
         press(&mut a, &typed("sunset"));
         assert_eq!(a.log.choices(), [Choice::Name("sunset".into(), Added::Yes)]);
-        assert_eq!(sent(&press(&mut a, &[key(KeyCode::Enter)]))[0].log.tags, ["dusk"]);
-        assert!(sent(&press(&mut a, &[key(KeyCode::Backspace)]))[0].log.tags.is_empty());
+        assert_eq!(sent(&press(&mut a, &[key(KeyCode::Enter)]))[0].logging().unwrap().log.tags, ["dusk"]);
+        assert!(sent(&press(&mut a, &[key(KeyCode::Backspace)]))[0].logging().unwrap().log.tags.is_empty());
         // A name serve would refuse is not taken.
         press(&mut a, &typed("a;b"));
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
@@ -360,7 +363,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Enter)]);
         press(&mut a, &typed("tha"));
         assert_eq!(a.log.choices(), [Choice::Name("Thabo".into(), Added::No), Choice::Create("tha".into())]);
-        assert_eq!(sent(&press(&mut a, &[key(KeyCode::Enter)]))[0].log.directors, ["Thabo"]);
+        assert_eq!(sent(&press(&mut a, &[key(KeyCode::Enter)]))[0].logging().unwrap().log.directors, ["Thabo"]);
         press(&mut a, &[key(KeyCode::Esc)]);
         a.log.field = Field::Shot;
         press(&mut a, &[key(KeyCode::Enter)]);
@@ -368,20 +371,20 @@ mod tests {
         press(&mut a, &typed("x"));
         let reqs =
             sent(&press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]));
-        assert_eq!(reqs[0].log.shot_type, Some(ShotType::Close));
+        assert_eq!(reqs[0].logging().unwrap().log.shot_type, Some(ShotType::Close));
         assert!(a.log.chooser.is_none(), "a shot type is one pick");
     }
 
     #[test]
     fn rating_slow_motion_and_undo_save_at_once() {
         let mut a = logging();
-        assert_eq!(sent(&press(&mut a, &[ch('2')]))[0].log.rating, Some(2));
-        assert_eq!(sent(&press(&mut a, &[ch('0')]))[0].log.rating, None);
-        assert!(sent(&press(&mut a, &[ch('m')]))[0].log.slow_motion);
+        assert_eq!(sent(&press(&mut a, &[ch('2')]))[0].logging().unwrap().log.rating, Some(2));
+        assert_eq!(sent(&press(&mut a, &[ch('0')]))[0].logging().unwrap().log.rating, None);
+        assert!(sent(&press(&mut a, &[ch('m')]))[0].logging().unwrap().log.slow_motion);
         // Ctrl+Z on the selected field (Description: unchanged) sends nothing; on Rating, 4 again.
         assert!(press(&mut a, &[ctrl('z')]).is_empty());
         a.log.field = Field::Rating;
-        assert_eq!(sent(&press(&mut a, &[ctrl('z')]))[0].log.rating, Some(4));
+        assert_eq!(sent(&press(&mut a, &[ctrl('z')]))[0].logging().unwrap().log.rating, Some(4));
         // The same value again sends nothing.
         assert!(press(&mut a, &[ch('4')]).is_empty());
     }

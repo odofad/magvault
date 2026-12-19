@@ -77,6 +77,7 @@ pub fn apply_tx(cx: &crate::projects::ApplyCtx, r: &crate::projects::Request) ->
 }
 
 fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
+    let b = r.encoder()?;
     use crate::projects::RequestAction as A;
     match r.action {
         A::EncoderOpen => Ok("the Encoder is open to the admin".into()),
@@ -95,33 +96,33 @@ fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &st
             Ok("encoder queue resumed".into())
         }
         A::JobRetry => {
-            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &b.job)?;
             if !matches!(st, JobStatus::Failed | JobStatus::Cancelled) {
-                crate::bail!("job {} is {st}; only a failed or cancelled job is retried", short(&r.job));
+                crate::bail!("job {} is {st}; only a failed or cancelled job is retried", short(&b.job));
             }
-            queue::retry(db, &r.job, kind, now)?;
-            Ok(format!("{kind} job {} for {folder} queued again (clips already done are kept)", short(&r.job)))
+            queue::retry(db, &b.job, kind, now)?;
+            Ok(format!("{kind} job {} for {folder} queued again (clips already done are kept)", short(&b.job)))
         }
         A::JobCancel => job_cancel(db, r, now),
         A::JobRequeue => {
-            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &b.job)?;
             if matches!(st, JobStatus::Running | JobStatus::Queued) {
-                crate::bail!("job {} is {st}; re-queue is for a finished, failed or cancelled job", short(&r.job));
+                crate::bail!("job {} is {st}; re-queue is for a finished, failed or cancelled job", short(&b.job));
             }
-            queue::requeue(db, &r.job, kind, now)?;
-            Ok(format!("{kind} job {} for {folder} re-queued (every clip is encoded again)", short(&r.job)))
+            queue::requeue(db, &b.job, kind, now)?;
+            Ok(format!("{kind} job {} for {folder} re-queued (every clip is encoded again)", short(&b.job)))
         }
         A::JobPriority => {
-            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+            let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &b.job)?;
             if !matches!(st, JobStatus::Queued | JobStatus::Running) {
-                crate::bail!("job {} is {st}; priority only matters for a waiting job", short(&r.job));
+                crate::bail!("job {} is {st}; priority only matters for a waiting job", short(&b.job));
             }
-            let p = r.priority.ok_or_else(|| Error::new("job-priority needs a priority".into()))?;
+            let p = b.priority.ok_or_else(|| Error::new("job-priority needs a priority".into()))?;
             if !(-9..=9).contains(&p) {
                 crate::bail!("priority {p} must be between -9 and 9 (0 is normal)");
             }
-            queue::set_priority(db, &r.job, p)?;
-            Ok(format!("{kind} job {} for {folder}: priority {p}", short(&r.job)))
+            queue::set_priority(db, &b.job, p)?;
+            Ok(format!("{kind} job {} for {folder}: priority {p}", short(&b.job)))
         }
         A::JobNew => job_new(cfg, db, r, by, now),
         a => Err(Error::new(format!("unknown encoder action {:?}", a.as_str()))),
@@ -130,23 +131,25 @@ fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &st
 
 /// Cancel a job: a waiting one at once, the running one at its next clip.
 fn job_cancel(db: &Db, r: &crate::projects::Request, now: &str) -> Result<String> {
-    let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &r.job)?;
+    let b = r.encoder()?;
+    let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &b.job)?;
     match st {
         JobStatus::Queued => {
-            queue::mark_cancelled(db, &r.job, now)?;
-            Ok(format!("{kind} job {} for {folder} cancelled", short(&r.job)))
+            queue::mark_cancelled(db, &b.job, now)?;
+            Ok(format!("{kind} job {} for {folder} cancelled", short(&b.job)))
         }
         JobStatus::Running => {
-            queue::request_cancel(db, &r.job)?;
-            Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&r.job)))
+            queue::request_cancel(db, &b.job)?;
+            Ok(format!("{kind} job {} for {folder}: cancel requested (the running clip stops)", short(&b.job)))
         }
-        _ => Err(Error::new(format!("job {} is {st}; only a queued or running job is cancelled", short(&r.job)))),
+        _ => Err(Error::new(format!("job {} is {st}; only a queued or running job is cancelled", short(&b.job)))),
     }
 }
 
 /// A new ad-hoc job: the whole mag or some of its clips, to `custom_encode/` (not a proxy).
 fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
-    let mag = crate::mag::store::by_id_or_folder(db, &r.mag)?.ok_or_else(|| Error::new(format!("no mag {}", r.mag)))?;
+    let b = r.encoder()?;
+    let mag = crate::mag::store::by_id_or_folder(db, &b.mag)?.ok_or_else(|| Error::new(format!("no mag {}", b.mag)))?;
     let (mag_id, folder) = (mag.id, mag.folder);
     if mag.status != crate::mag::store::MagStatus::Online {
         crate::bail!("mag {folder} is {}; ad-hoc jobs are for online mags", mag.status);
@@ -160,14 +163,14 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
     let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     let p = profiles
         .iter()
-        .find(|e| e.id == r.profile)
-        .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", r.profile)))?;
+        .find(|e| e.id == b.profile)
+        .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", b.profile)))?;
     let clips: Vec<(String, String)> =
         crate::mag::store::clips_of(db, &mag_id)?.into_iter().map(|c| (c.id, c.relative_path)).collect();
-    let chosen: Vec<String> = if r.files.is_empty() {
+    let chosen: Vec<String> = if b.files.is_empty() {
         clips.iter().map(|c| c.0.clone()).collect()
     } else {
-        r.files
+        b.files
             .iter()
             .map(|f| {
                 clips
@@ -187,7 +190,7 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
             kind: JobType::Custom,
             mag_id: &mag_id,
             profile: &p.id,
-            priority: r.priority.unwrap_or(0),
+            priority: b.priority.unwrap_or(0),
             output_root: format!("custom_encode/{folder}/{}", p.id),
             requested_by: by,
             now,

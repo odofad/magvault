@@ -1,0 +1,359 @@
+//! A request's fields, held by the group its action belongs to ([`Body`]), each named for
+//! what it means: a Key module request has a `label`, a Zmag manager request a `zmag`, an
+//! `auto` switch or a drive `serial`, where the flat request had one `name` for all of them
+//! (maintainability audit 2026-12-19, C1, D8).
+//!
+//! The file is unchanged (`magvault-request/1`): each body writes and reads the lines its
+//! actions carried before, in the same order (`testdata/request-v1.txt` pins every action).
+
+use super::action::{Group, RequestAction};
+use crate::cardinfo::Requirements;
+use crate::cliplog::{ClipLog, ShotType};
+use crate::error::{Error, Result};
+use crate::textfile::check_card_field;
+
+/// The Project manager (and a Job card).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProjectBody {
+    /// The project acted on (every action but `create`).
+    pub project: String,
+    /// `merge`: the real project the temp goes into.
+    pub target: String,
+    /// `create`, `rename`; `approve` (empty keeps the temp's name).
+    pub name: String,
+    /// `create`, `requirements`.
+    pub requirements: Option<Requirements>,
+    /// `create`.
+    pub notes: String,
+}
+
+/// The Encoder (admin only).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EncoderBody {
+    /// `job-retry`, `job-cancel`, `job-requeue`, `job-priority`.
+    pub job: String,
+    pub priority: Option<i64>,
+    /// `job-new`: the mag (its folder or its id), the profile, the files (none: the whole mag).
+    pub mag: String,
+    pub profile: String,
+    pub files: Vec<String>,
+}
+
+/// Logging (PLAN.md "Logging module").
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LogBody {
+    /// `log-card`, `log-complete`, `log-reopen`, `log-revert`: the mag's id.
+    pub mag: String,
+    /// `log-clip`: the clip's id and its whole logging.
+    pub clip: String,
+    pub log: ClipLog,
+}
+
+/// The Library (PLAN.md "Library module"): an export and its card.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LibraryBody {
+    pub export: String,
+    /// `export-create`: the export's project and name.
+    pub project: String,
+    pub name: String,
+    /// `export-add`: the clip's id.
+    pub clip: String,
+}
+
+/// Settings (admin only): the changed `path.conf` roots as (key, value).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SettingsBody {
+    pub roots: Vec<(String, String)>,
+}
+
+/// The Key module (admin only).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct KeyBody {
+    /// The client's label (file: `name:`).
+    pub label: String,
+    /// `key-add`: the public key line, `<type> <base64>`. Never a private key.
+    pub public_key: String,
+}
+
+/// The Zmag manager (admin only).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ZmagBody {
+    /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`: the mag's id.
+    pub mag: String,
+    /// `zmag-copy`, `zmag-forget`: the zmag (file: `name:`).
+    pub zmag: String,
+    /// `zmag-auto` (file: `name: on|off`).
+    pub auto: Option<crate::zmag::Auto>,
+    /// `drive-failing`: the drive's serial (file: `name:`) and what the helper said
+    /// (file: `notes:`).
+    pub serial: String,
+    pub said: String,
+}
+
+impl ZmagBody {
+    /// What the file's one `name:` line holds for `action`: a zmag, `on`/`off` or a serial.
+    pub fn name(&self, action: RequestAction) -> &str {
+        match action {
+            RequestAction::ZmagAuto => self.auto.map(|a| a.word()).unwrap_or_default(),
+            RequestAction::DriveFailing => &self.serial,
+            _ => &self.zmag,
+        }
+    }
+}
+
+/// A request's fields, by its action's group.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Body {
+    Project(ProjectBody),
+    Encoder(EncoderBody),
+    Logging(LogBody),
+    Library(LibraryBody),
+    Settings(SettingsBody),
+    Keys(KeyBody),
+    Zmag(ZmagBody),
+}
+
+impl Default for Body {
+    fn default() -> Body {
+        Body::Project(ProjectBody::default())
+    }
+}
+
+impl Body {
+    /// An empty body of the group's kind.
+    pub fn empty(g: Group) -> Body {
+        match g {
+            Group::Project => Body::Project(ProjectBody::default()),
+            Group::Encoder => Body::Encoder(EncoderBody::default()),
+            Group::Logging => Body::Logging(LogBody::default()),
+            Group::Library => Body::Library(LibraryBody::default()),
+            Group::Settings => Body::Settings(SettingsBody::default()),
+            Group::Keys => Body::Keys(KeyBody::default()),
+            Group::Zmag => Body::Zmag(ZmagBody::default()),
+        }
+    }
+
+    /// The lines after `action:`, as version 1 writes them.
+    pub fn render(&self, action: RequestAction, s: &mut String) {
+        let mut line = |k: &str, v: &str| {
+            if !v.is_empty() {
+                s.push_str(&format!("{k}: {v}\n"));
+            }
+        };
+        match self {
+            Body::Project(b) => {
+                line("project", &b.project);
+                line("target", &b.target);
+                line("name", &b.name);
+                line("notes", &b.notes);
+                if let Some(r) = &b.requirements {
+                    // §14 allowed: the request file's `requirements:` key, not the action.
+                    line("requirements", &r.render());
+                }
+            }
+            Body::Encoder(b) => {
+                line("job", &b.job);
+                line("mag", &b.mag);
+                line("profile", &b.profile);
+                line("priority", &b.priority.map(|p| p.to_string()).unwrap_or_default());
+                for f in &b.files {
+                    line("file", f);
+                }
+            }
+            Body::Logging(b) => {
+                line("mag", &b.mag);
+                if action == RequestAction::LogClip {
+                    s.push_str(&render_log(&b.clip, &b.log));
+                } else {
+                    line("clip", &b.clip);
+                }
+            }
+            Body::Library(b) => {
+                line("project", &b.project);
+                line("name", &b.name);
+                line("export", &b.export);
+                line("clip", &b.clip);
+            }
+            Body::Settings(b) => {
+                for (k, v) in &b.roots {
+                    s.push_str(&format!("setting: {k} {v}\n"));
+                }
+            }
+            Body::Keys(b) => {
+                line("name", &b.label);
+                line("public_key", &b.public_key);
+            }
+            Body::Zmag(b) => {
+                line("name", b.name(action));
+                line("notes", &b.said);
+                line("mag", &b.mag);
+            }
+        }
+    }
+
+    /// The fields of a version 1 file of `action` (its lines already checked to be the
+    /// action's own).
+    pub fn parse(action: RequestAction, kv: &[(String, String)]) -> Result<Body> {
+        let get = |k: &str| value(kv, k);
+        Ok(match action.group() {
+            Group::Project => Body::Project(parse_project(kv)?),
+            Group::Encoder => Body::Encoder(parse_encoder(kv)?),
+            Group::Logging => Body::Logging(LogBody { mag: get("mag"), clip: get("clip"), log: parse_log(kv)? }),
+            Group::Library => {
+                let b = LibraryBody {
+                    export: get("export"),
+                    project: get("project"),
+                    name: get("name"),
+                    clip: get("clip"),
+                };
+                check_card_field("project name", &b.name)?;
+                Body::Library(b)
+            }
+            Group::Settings => Body::Settings(SettingsBody { roots: parse_settings(kv) }),
+            Group::Keys => {
+                let b = KeyBody { label: get("name"), public_key: get("public_key") };
+                check_card_field("project name", &b.label)?;
+                Body::Keys(b)
+            }
+            Group::Zmag => Body::Zmag(parse_zmag(action, kv)?),
+        })
+    }
+}
+
+/// The first `key:` line's value; empty when there is none.
+fn value(kv: &[(String, String)], k: &str) -> String {
+    kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default()
+}
+
+fn parse_project(kv: &[(String, String)]) -> Result<ProjectBody> {
+    let b = ProjectBody {
+        project: value(kv, "project"),
+        target: value(kv, "target"),
+        name: value(kv, "name"),
+        // §14 allowed: the request file's `requirements:` key, not the action.
+        requirements: kv.iter().find(|(k, _)| k == "requirements").map(|(_, v)| Requirements::parse(v)),
+        notes: value(kv, "notes"),
+    };
+    for (what, v) in [("project", &b.project), ("target", &b.target)] {
+        if !v.is_empty() && !crate::util::uuid_ok(v) {
+            crate::bail!("{what} is not a project UUID");
+        }
+    }
+    check_card_field("project name", &b.name)?;
+    check_card_field("project notes", &b.notes)?;
+    Ok(b)
+}
+
+fn parse_encoder(kv: &[(String, String)]) -> Result<EncoderBody> {
+    let b = EncoderBody {
+        job: value(kv, "job"),
+        priority: match value(kv, "priority").as_str() {
+            "" => None,
+            p => Some(p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} is not a number")))?),
+        },
+        mag: value(kv, "mag"),
+        profile: value(kv, "profile"),
+        files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
+    };
+    if !b.job.is_empty() && !crate::util::uuid_ok(&b.job) {
+        crate::bail!("job is not a job UUID");
+    }
+    for f in &b.files {
+        crate::catalog::safe_rel(f)?;
+    }
+    check_card_field("mag", &b.mag)?;
+    check_card_field("profile", &b.profile)?;
+    Ok(b)
+}
+
+/// The Zmag manager's one `name:` line is a zmag, `on`/`off` or a serial, by the action.
+fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody> {
+    let name = value(kv, "name");
+    check_card_field("project name", &name)?;
+    let said = value(kv, "notes");
+    check_card_field("project notes", &said)?;
+    let mut b = ZmagBody { mag: value(kv, "mag"), said, ..ZmagBody::default() };
+    match action {
+        RequestAction::ZmagAuto => {
+            b.auto = Some(
+                crate::zmag::Auto::parse_word(&name)
+                    .ok_or_else(|| Error::new(format!("zmag-auto takes on or off, not {name:?}")))?,
+            );
+        }
+        RequestAction::DriveFailing => b.serial = name,
+        _ => b.zmag = name,
+    }
+    Ok(b)
+}
+
+/// `setting: <key> <value>` lines.
+fn parse_settings(kv: &[(String, String)]) -> Vec<(String, String)> {
+    kv.iter()
+        .filter(|(k, _)| k == "setting")
+        .map(|(_, v)| {
+            let (k, v) = v.split_once(' ').unwrap_or((v, ""));
+            (k.to_string(), v.to_string())
+        })
+        .collect()
+}
+
+/// A `log-clip` request's fields: every one, so serve stores the clip's whole logging.
+fn render_log(clip: &str, l: &ClipLog) -> String {
+    let mut s = format!("clip: {clip}\n");
+    for (k, v) in [("description", &l.description), ("technical_note", &l.technical_note)] {
+        s.push_str(&format!("{k}: {v}\n"));
+    }
+    s.push_str(&format!("rating: {}\n", l.rating.map(|r| r.to_string()).unwrap_or_default()));
+    s.push_str(&format!("slow_motion: {}\n", if l.slow_motion { "yes" } else { "no" }));
+    s.push_str(&format!("shot_type: {}\n", l.shot_type.map(ShotType::as_str).unwrap_or_default()));
+    for (k, names) in [("tag", &l.tags), ("camera_operator", &l.camera_operators), ("director_producer", &l.directors)]
+    {
+        for n in names {
+            s.push_str(&format!("{k}: {n}\n"));
+        }
+    }
+    s
+}
+
+fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
+    let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    let all = |k: &str| kv.iter().filter(|(a, _)| a == k).map(|(_, v)| v.clone()).collect();
+    Ok(ClipLog {
+        description: get("description"),
+        technical_note: get("technical_note"),
+        rating: match get("rating").as_str() {
+            "" => None,
+            n => Some(n.parse::<u8>().map_err(|_| Error::new(format!("rating {n:?} is not 1-5")))?),
+        },
+        slow_motion: get("slow_motion") == "yes",
+        shot_type: match get("shot_type").as_str() {
+            "" => None,
+            t => Some(t.parse()?),
+        },
+        tags: all("tag"),
+        camera_operators: all("camera_operator"),
+        directors: all("director_producer"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_zmag_bodys_one_name_line_is_its_actions_own_meaning() {
+        let kv = |name: &str| vec![("name".to_string(), name.to_string())];
+        let Body::Zmag(b) = Body::parse(RequestAction::ZmagAuto, &kv("on")).unwrap() else { panic!() };
+        assert_eq!(b.auto, Some(crate::zmag::Auto::On));
+        let Body::Zmag(b) = Body::parse(RequestAction::DriveFailing, &kv("Z1Z91EMK")).unwrap() else { panic!() };
+        assert_eq!((b.serial.as_str(), b.zmag.as_str()), ("Z1Z91EMK", ""));
+        let Body::Zmag(b) = Body::parse(RequestAction::ZmagForget, &kv("zmag-01")).unwrap() else { panic!() };
+        assert_eq!(b.zmag, "zmag-01");
+        let e = Body::parse(RequestAction::ZmagAuto, &kv("maybe")).unwrap_err();
+        assert_eq!(e.msg(), "zmag-auto takes on or off, not \"maybe\"");
+        let mut s = String::new();
+        Body::Zmag(ZmagBody { auto: Some(crate::zmag::Auto::Off), ..ZmagBody::default() })
+            .render(RequestAction::ZmagAuto, &mut s);
+        assert_eq!(s, "name: off\n");
+    }
+}

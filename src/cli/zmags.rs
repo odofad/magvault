@@ -335,13 +335,16 @@ mod tests {
     fn requests_are_checked_as_the_screen_checks_them() {
         let d = fixture();
         let r = copy_request(&d, "20261201_a", "zmag-03").unwrap();
-        assert_eq!((r.action, r.mag.as_str(), r.name.as_str()), (RequestAction::ZmagCopy, A, "zmag-03"));
+        assert_eq!(
+            (r.action, r.zmag().unwrap().mag.as_str(), r.zmag().unwrap().zmag.as_str()),
+            (RequestAction::ZmagCopy, A, "zmag-03")
+        );
         assert!(copy_request(&d, A, "zmag-01").unwrap_err().msg().contains("already on zmag-01"));
         assert!(copy_request(&d, A, "zmag-02").unwrap_err().msg().contains("not plugged in and mounted"));
         assert!(copy_request(&d, "20261202_b", "zmag-03").unwrap_err().msg().contains("not online"));
         assert!(evict_request(&d, A).unwrap_err().msg().contains("1 zmag copy(ies); evicting needs two"));
         assert!(bin_mag(&d, A).is_err() && bin_mag(&d, "20261202_b/").is_ok());
-        assert_eq!(forget_request(&d, "zmag-02").unwrap().name, "zmag-02");
+        assert_eq!(forget_request(&d, "zmag-02").unwrap().zmag().unwrap().zmag, "zmag-02");
         assert!(forget_request(&d, "zmag-01").unwrap_err().msg().contains("is here, mounted"));
         assert!(confirmed(Yes::Missing, "x").is_err() && confirmed(Yes::Given, "x").is_ok());
     }

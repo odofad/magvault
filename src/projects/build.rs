@@ -6,7 +6,8 @@
 //!
 //! Each returns `Err` only when no request id can be made (no random source).
 
-use super::action::{RequestAction, Slot};
+use super::action::{Group, RequestAction, Slot};
+use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
 use super::request::Request;
 use crate::cardinfo::Requirements;
 use crate::cliplog::ClipLog;
@@ -21,41 +22,45 @@ fn of(action: RequestAction, slots: &[Slot]) -> Result<Request> {
     Request::new(action)
 }
 
+/// A request of `action` with this body.
+fn with(action: RequestAction, body: Body) -> Result<Request> {
+    let mut r = Request::new(action)?;
+    r.body = body;
+    Ok(r)
+}
+
 impl Request {
     // ---- Project manager ---------------------------------------------------------------
 
     /// `create`: a new real project (serve refuses it without a frame rate).
     pub fn create(name: &str, requirements: Option<Requirements>, notes: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::Create)?;
-        (r.name, r.requirements, r.notes) = (name.into(), requirements, notes.into());
-        Ok(r)
+        let b = ProjectBody { name: name.into(), requirements, notes: notes.into(), ..ProjectBody::default() };
+        with(RequestAction::Create, Body::Project(b))
     }
 
     /// `merge`: temp project `temp` into the real project `into`.
     pub fn merge(temp: &str, into: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::Merge)?;
-        (r.project, r.target) = (temp.into(), into.into());
-        Ok(r)
+        let b = ProjectBody { project: temp.into(), target: into.into(), ..ProjectBody::default() };
+        with(RequestAction::Merge, Body::Project(b))
     }
 
     /// `approve` (a temp becomes real; an empty `name` keeps its name) or `rename`.
     pub fn named(action: RequestAction, project: &str, name: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Project, Slot::Name])?;
-        (r.project, r.name) = (project.into(), name.into());
+        r.body = Body::Project(ProjectBody { project: project.into(), name: name.into(), ..ProjectBody::default() });
         Ok(r)
     }
 
     /// `requirements`: a project's new requirements (the Project manager, or a Job card).
     pub fn requirements(project: &str, requirements: Requirements) -> Result<Request> {
-        let mut r = Request::new(RequestAction::Requirements)?;
-        (r.project, r.requirements) = (project.into(), Some(requirements));
-        Ok(r)
+        let b = ProjectBody { project: project.into(), requirements: Some(requirements), ..ProjectBody::default() };
+        with(RequestAction::Requirements, Body::Project(b))
     }
 
     /// `close` or `reopen`.
     pub fn on_project(action: RequestAction, project: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Project])?;
-        r.project = project.into();
+        r.body = Body::Project(ProjectBody { project: project.into(), ..ProjectBody::default() });
         Ok(r)
     }
 
@@ -69,39 +74,38 @@ impl Request {
     /// `job-retry`, `job-cancel` or `job-requeue`.
     pub fn on_job(action: RequestAction, job: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Job])?;
-        r.job = job.into();
+        r.body = Body::Encoder(EncoderBody { job: job.into(), ..EncoderBody::default() });
         Ok(r)
     }
 
     /// `job-priority`.
     pub fn job_priority(job: &str, priority: i64) -> Result<Request> {
-        let mut r = Request::new(RequestAction::JobPriority)?;
-        (r.job, r.priority) = (job.into(), Some(priority));
-        Ok(r)
+        let b = EncoderBody { job: job.into(), priority: Some(priority), ..EncoderBody::default() };
+        with(RequestAction::JobPriority, Body::Encoder(b))
     }
 
     /// `job-new`: an ad-hoc job of `mag` (its folder or its id; serve takes either) with
     /// `profile`, for `files` (none: the whole mag).
     pub fn job_new(mag: &str, profile: &str, files: Vec<String>, priority: Option<i64>) -> Result<Request> {
-        let mut r = Request::new(RequestAction::JobNew)?;
-        (r.mag, r.profile, r.files, r.priority) = (mag.into(), profile.into(), files, priority);
-        Ok(r)
+        let b = EncoderBody { mag: mag.into(), profile: profile.into(), files, priority, ..EncoderBody::default() };
+        with(RequestAction::JobNew, Body::Encoder(b))
     }
 
     // ---- Logging and the mags ----------------------------------------------------------
 
     /// `log-clip`: a clip's whole logging.
     pub fn log_clip(clip: &str, log: ClipLog) -> Result<Request> {
-        let mut r = Request::new(RequestAction::LogClip)?;
-        (r.clip, r.log) = (clip.into(), log);
-        Ok(r)
+        with(RequestAction::LogClip, Body::Logging(LogBody { clip: clip.into(), log, ..LogBody::default() }))
     }
 
     /// An action on one mag, by its id: `log-card`, `log-complete`, `log-reopen`,
-    /// `log-revert`, `mag-evict`, `mag-unevict`, `mag-purge`.
+    /// `log-revert` (Logging); `mag-evict`, `mag-unevict`, `mag-purge` (Zmag manager).
     pub fn on_mag(action: RequestAction, mag_id: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Mag])?;
-        r.mag = mag_id.into();
+        r.body = match action.group() {
+            Group::Logging => Body::Logging(LogBody { mag: mag_id.into(), ..LogBody::default() }),
+            _ => Body::Zmag(ZmagBody { mag: mag_id.into(), ..ZmagBody::default() }),
+        };
         Ok(r)
     }
 
@@ -109,74 +113,59 @@ impl Request {
 
     /// `export-create`: export `export` (a new id), named `name`, of `project`.
     pub fn export_create(export: &str, project: &str, name: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ExportCreate)?;
-        (r.export, r.project, r.name) = (export.into(), project.into(), name.into());
-        Ok(r)
+        let b =
+            LibraryBody { export: export.into(), project: project.into(), name: name.into(), ..LibraryBody::default() };
+        with(RequestAction::ExportCreate, Body::Library(b))
     }
 
     /// `export-add`: a clip, by its id.
     pub fn export_add(export: &str, clip: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ExportAdd)?;
-        (r.export, r.clip) = (export.into(), clip.into());
-        Ok(r)
+        let b = LibraryBody { export: export.into(), clip: clip.into(), ..LibraryBody::default() };
+        with(RequestAction::ExportAdd, Body::Library(b))
     }
 
     /// `export-start`.
     pub fn export_start(export: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ExportStart)?;
-        r.export = export.into();
-        Ok(r)
+        with(RequestAction::ExportStart, Body::Library(LibraryBody { export: export.into(), ..LibraryBody::default() }))
     }
 
     // ---- Settings, keys, zmags ---------------------------------------------------------
 
     /// `settings-save`: the changed `path.conf` roots, (key, value).
     pub fn settings_save(changes: Vec<(String, String)>) -> Result<Request> {
-        let mut r = Request::new(RequestAction::SettingsSave)?;
-        r.settings = changes;
-        Ok(r)
+        with(RequestAction::SettingsSave, Body::Settings(SettingsBody { roots: changes }))
     }
 
     /// `key-add`: client `label` with its public key line.
     pub fn key_add(label: &str, public_key: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::KeyAdd)?;
-        (r.name, r.public_key) = (label.into(), public_key.into());
-        Ok(r)
+        with(RequestAction::KeyAdd, Body::Keys(KeyBody { label: label.into(), public_key: public_key.into() }))
     }
 
     /// `key-revoke`.
     pub fn key_revoke(label: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::KeyRevoke)?;
-        r.name = label.into();
-        Ok(r)
+        with(RequestAction::KeyRevoke, Body::Keys(KeyBody { label: label.into(), ..KeyBody::default() }))
     }
 
     /// `zmag-copy`: mag `mag_id` to zmag `zmag`.
     pub fn zmag_copy(mag_id: &str, zmag: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ZmagCopy)?;
-        (r.mag, r.name) = (mag_id.into(), zmag.into());
-        Ok(r)
+        let b = ZmagBody { mag: mag_id.into(), zmag: zmag.into(), ..ZmagBody::default() };
+        with(RequestAction::ZmagCopy, Body::Zmag(b))
     }
 
     /// `zmag-auto`: auto-backup on or off.
     pub fn zmag_auto(auto: crate::zmag::Auto) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ZmagAuto)?;
-        r.name = auto.word().into();
-        Ok(r)
+        with(RequestAction::ZmagAuto, Body::Zmag(ZmagBody { auto: Some(auto), ..ZmagBody::default() }))
     }
 
     /// `zmag-forget`.
     pub fn zmag_forget(zmag: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::ZmagForget)?;
-        r.name = zmag.into();
-        Ok(r)
+        with(RequestAction::ZmagForget, Body::Zmag(ZmagBody { zmag: zmag.into(), ..ZmagBody::default() }))
     }
 
     /// `drive-failing`: the drive's serial, and what the helper said (one line, cut to 300).
     pub fn drive_failing(serial: &str, said: &str) -> Result<Request> {
-        let mut r = Request::new(RequestAction::DriveFailing)?;
-        (r.name, r.notes) = (serial.into(), said.chars().take(300).collect());
-        Ok(r)
+        let b = ZmagBody { serial: serial.into(), said: said.chars().take(300).collect(), ..ZmagBody::default() };
+        with(RequestAction::DriveFailing, Body::Zmag(b))
     }
 }
 
@@ -220,6 +209,6 @@ mod tests {
         let e = Request::on_mag(RequestAction::ZmagCopy, U).unwrap_err();
         assert_eq!(e.msg(), "zmag-copy is not a request of this kind");
         assert!(Request::bare(RequestAction::JobRetry).is_err());
-        assert_eq!(Request::drive_failing("Z1Z91EMK", &"x".repeat(400)).unwrap().notes.len(), 300);
+        assert_eq!(Request::drive_failing("Z1Z91EMK", &"x".repeat(400)).unwrap().zmag().unwrap().said.len(), 300);
     }
 }

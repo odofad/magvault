@@ -327,8 +327,11 @@ mod tests {
         press(&mut a, &[ch('a'), ch('C'), ch('u'), ch('t'), ch('s')]);
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::LibSend(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!(request_words(&reqs[0]), [reqs[0].export.clone(), P.to_string(), "Cuts".to_string()]);
-        assert_eq!(request_words(&reqs[1]), [reqs[0].export.clone(), clip_id(2)]);
+        assert_eq!(
+            request_words(&reqs[0]),
+            [reqs[0].library().unwrap().export.clone(), P.to_string(), "Cuts".to_string()]
+        );
+        assert_eq!(request_words(&reqs[1]), [reqs[0].library().unwrap().export.clone(), clip_id(2)]);
         assert!(press(&mut a, &[ch('e')]).is_empty(), "waits for the answer");
         a.lib.answered(Err("refused by serve: an export named Cuts exists".into()));
         assert!(a.lib.lib.note.as_deref().unwrap().contains("exists"));

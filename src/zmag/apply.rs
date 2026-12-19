@@ -26,33 +26,37 @@ pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
 }
 
 fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<String> {
+    let b = r.zmag()?;
     match r.action {
-        RequestAction::MagEvict => return evict(cfg, db, &r.mag, now),
-        RequestAction::MagUnevict => return unevict(cfg, db, &r.mag, now),
-        RequestAction::MagPurge => return purge(cfg, db, &r.mag),
-        RequestAction::ZmagForget => return forget(db, &r.name),
+        RequestAction::MagEvict => return evict(cfg, db, &b.mag, now),
+        RequestAction::MagUnevict => return unevict(cfg, db, &b.mag, now),
+        RequestAction::MagPurge => return purge(cfg, db, &b.mag),
+        RequestAction::ZmagForget => return forget(db, &b.zmag),
         RequestAction::DriveFailing => {
-            store::mark_failing(db, &r.name, &r.notes, by, now)?;
+            store::mark_failing(db, &b.serial, &b.said, by, now)?;
             // For outside scripts (a message to whoever replaces drives), PLAN.md D29.
             let f = [
                 ("kind", crate::events::Problem::DriveFailing.as_str().to_string()),
-                ("what", format!("drive {} is failing (SMART): {}", r.name, r.notes)),
-                ("serial", r.name.clone()),
+                ("what", format!("drive {} is failing (SMART): {}", b.serial, b.said)),
+                ("serial", b.serial.clone()),
             ];
             crate::events::record(db, crate::events::Event::Problem, &f)?;
-            return Ok(format!("drive {} is remembered as SMART failing: red and skipped in the drive lists", r.name));
+            return Ok(format!(
+                "drive {} is remembered as SMART failing: red and skipped in the drive lists",
+                b.serial
+            ));
         }
         _ => {}
     }
     if r.action == RequestAction::ZmagAuto {
-        let a = Auto::parse_word(&r.name).unwrap_or_default();
+        let a = b.auto.unwrap_or_default();
         set_auto_backup(&cfg.dir, a)?;
         return Ok(match a {
             Auto::On => "auto-backup on: each mounted zmag receives the mags its role still needs".into(),
             Auto::Off => "auto-backup off: copies only when asked (c)".into(),
         });
     }
-    queue_copy(cfg, db, &r.mag, &r.name, by, now)
+    queue_copy(cfg, db, &b.mag, &b.zmag, by, now)
 }
 
 /// A whole-mag copy of `mag` to `zmag`, queued.
@@ -213,9 +217,17 @@ mod tests {
     const M: &str = "cce28b9f-0000-4000-8000-0000000000b2";
     const N: &str = "cce28b9f-0000-4000-8000-0000000000b3";
 
+    /// A request of `action` on `mag`, with `name` as the action means it (a zmag, on or off,
+    /// or a serial).
     fn req(action: RequestAction, mag: &str, name: &str) -> Request {
         let mut r = Request::new(action).unwrap();
-        (r.mag, r.name) = (mag.into(), name.into());
+        let b = r.zmag_mut();
+        b.mag = mag.into();
+        match action {
+            RequestAction::ZmagAuto => b.auto = Auto::parse_word(name),
+            RequestAction::DriveFailing => b.serial = name.into(),
+            _ => b.zmag = name.into(),
+        }
         r
     }
 
@@ -244,7 +256,8 @@ mod tests {
         // The request file checks the fields.
         let bad = Request::parse(&req(RequestAction::ZmagCopy, M, "tank").render()).unwrap_err().into_msg();
         assert!(bad.contains("is not a zmag name"), "{bad}");
-        let bad = Request::parse(&req(RequestAction::ZmagAuto, "", "maybe").render()).unwrap_err().into_msg();
+        let maybe = req(RequestAction::ZmagAuto, "", "on").render().replace("name: on", "name: maybe");
+        let bad = Request::parse(&maybe).unwrap_err().into_msg();
         assert!(bad.contains("takes on or off"), "{bad}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
@@ -303,7 +316,7 @@ mod tests {
         assert_eq!(copies(&s.db, M).unwrap(), ["zmag-01"]);
         // A drive SMART calls failing is remembered by serial, once however often it is said.
         let mut d = req(RequestAction::DriveFailing, "", "Z1Z91EMK");
-        d.notes = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used".into();
+        d.zmag_mut().said = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used".into();
         assert!(apply(&s.cfg, &s.db, &d, "magvault", "t5").unwrap().contains("Z1Z91EMK is remembered"));
         apply(&s.cfg, &s.db, &d, "magvault", "t6").unwrap();
         assert_eq!(store::failing(&s.db).unwrap().into_iter().collect::<Vec<_>>(), ["Z1Z91EMK"]);

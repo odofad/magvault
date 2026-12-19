@@ -204,7 +204,14 @@ mod tests {
         let f = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         let r = set_requests(&m, &clips(), "A/C1.MP4", &f(&["rating=4", "tags=crowd; dusk"])).unwrap();
         assert_eq!((r[0].action, r[1].action), (RequestAction::LogClip, RequestAction::LogCard));
-        assert_eq!((r[0].log.description.as_str(), r[0].log.rating, r[0].log.tags.len()), ("sunset", Some(4), 2));
+        assert_eq!(
+            (
+                r[0].logging().unwrap().log.description.as_str(),
+                r[0].logging().unwrap().log.rating,
+                r[0].logging().unwrap().log.tags.len()
+            ),
+            ("sunset", Some(4), 2)
+        );
         assert!(set_requests(&m, &clips(), "A/C9.MP4", &f(&["rating=4"])).unwrap_err().msg().contains("no clip"));
         assert!(set_requests(&m, &clips(), "A/C1.MP4", &f(&["rating"])).is_err());
         assert!(set_requests(&m, &clips(), "A/C1.MP4", &f(&["rating=7"])).is_err());

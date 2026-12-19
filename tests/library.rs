@@ -20,13 +20,14 @@ fn add_clips_then_export_writes_the_card_and_asks_for_the_cold_mag() {
     s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[uuid(21).as_str().into()]).unwrap();
     let export = uuid(90);
     let create = request(A::ExportCreate, |r| {
-        (r.export, r.name, r.project) = (export.clone(), "Bamba-Cutaways".into(), uuid(1));
+        (r.library_mut().export, r.library_mut().name, r.library_mut().project) =
+            (export.clone(), "Bamba-Cutaways".into(), uuid(1));
     });
     let adds: Vec<_> = [clip_id(&uuid(20), 1), clip_id(&uuid(21), 0)]
         .into_iter()
-        .map(|c| request(A::ExportAdd, |r| (r.export, r.clip) = (export.clone(), c)))
+        .map(|c| request(A::ExportAdd, |r| (r.library_mut().export, r.library_mut().clip) = (export.clone(), c)))
         .collect();
-    let start = request(A::ExportStart, |r| r.export = export.clone());
+    let start = request(A::ExportStart, |r| r.library_mut().export = export.clone());
     let all: Vec<_> = std::iter::once(&create).chain(&adds).chain(std::iter::once(&start)).collect();
     for (seq, r) in all.iter().enumerate() {
         let mut r = (*r).clone();

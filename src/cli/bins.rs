@@ -126,7 +126,8 @@ mod tests {
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
         for action in [RequestAction::ExportCreate, RequestAction::ExportAdd] {
             let mut r = Request::new(action).unwrap();
-            (r.export, r.name, r.project, r.clip) = (X.into(), "Cuts".into(), P.into(), testkit::clip_id(M, 0));
+            (r.library_mut().export, r.library_mut().name, r.library_mut().project, r.library_mut().clip) =
+                (X.into(), "Cuts".into(), P.into(), testkit::clip_id(M, 0));
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();

@@ -3,12 +3,11 @@
 //! (submit, then wait for the answer).
 
 use super::action::{Group, RequestAction};
+use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
 use super::{results_dir, set_mode};
-use crate::cardinfo::Requirements;
-use crate::cliplog::{ClipLog, ShotType};
 use crate::config::Config;
 use crate::error::{Error, Result};
-use crate::textfile::{check_card_field, parse_config, version_line, versioned};
+use crate::textfile::{parse_config, version_line, versioned};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -20,46 +19,100 @@ const HEAD_WORDS: [&str; 4] = ["format", "seq", "request_id", "action"];
 pub struct Request {
     pub id: String,
     pub action: RequestAction,
-    /// The project acted on (all actions but `create`).
-    pub project: String,
-    /// `merge`: the real project the temp goes into.
-    pub target: String,
-    /// `create`, `rename`, `approve` (optional there); the client label of key actions; the
-    /// zmag of `zmag-copy`; `on` / `off` for `zmag-auto`.
-    pub name: String,
-    /// `create`, `requirements`.
-    pub requirements: Option<Requirements>,
-    /// `create`.
-    pub notes: String,
-    /// Encoder actions (admin only, [`RequestAction::is_encoder`]): the job, a priority, and for
-    /// `job-new` the mag, the profile and the files (none = the whole mag).
-    pub job: String,
-    pub priority: Option<i64>,
-    pub mag: String,
-    pub profile: String,
-    pub files: Vec<String>,
-    /// Logging (PLAN.md "Logging module"): `log-clip` sends a clip's whole logging; the other
-    /// Logging actions name the mag.
-    pub clip: String,
-    pub log: ClipLog,
-    /// Library (PLAN.md "Library module"): the export (`export-create` names it with `name`
-    /// and its project with `project`; `export-add` adds `clip`).
-    pub export: String,
-    /// Settings (`settings-save`): the changed `path.conf` roots as (key, value), written
-    /// `setting: <key> <value>`.
-    pub settings: Vec<(String, String)>,
-    /// Keys (`key-add`): the client's public key line, `<type> <base64>`; the label is
-    /// `name`. Never a private key.
-    pub public_key: String,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
     /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
     /// requests in this order.
     pub seq: Option<u64>,
+    /// Its fields, held by its action's group ([`Body`]). A writer uses the action's
+    /// constructor (`projects/build.rs`); a reader the group's accessor ([`Request::zmag`], …).
+    pub body: Body,
+}
+
+/// A request's fields to change, by group: a request changed after it was made, or (in
+/// tests) one a constructor would refuse. Another group's request is a bug: it panics.
+macro_rules! body_mut {
+    ($($f:ident: $t:ty => $v:ident),*) => {
+        impl Request {$(
+            pub fn $f(&mut self) -> &mut $t {
+                match &mut self.body {
+                    Body::$v(b) => b,
+                    other => panic!("{} carries {other:?}, not a {}", self.action, stringify!($v)),
+                }
+            }
+        )*}
+    };
+}
+
+body_mut!(project_mut: ProjectBody => Project, encoder_mut: EncoderBody => Encoder, logging_mut: LogBody => Logging,
+    library_mut: LibraryBody => Library, settings_mut: SettingsBody => Settings, keys_mut: KeyBody => Keys,
+    zmag_mut: ZmagBody => Zmag);
+
+/// A reader asked a request for another group's fields: a bug, said as an error.
+fn not_of(r: &Request, what: &str) -> Error {
+    Error::new(format!("{} is not a {what} request", r.action))
 }
 
 impl Request {
     pub fn new(action: RequestAction) -> Result<Request> {
-        Ok(Request { id: crate::util::uuid_v4()?, action, ..Default::default() })
+        Ok(Request { id: crate::util::uuid_v4()?, action, seq: None, body: Body::empty(action.group()) })
+    }
+
+    pub fn project_body(&self) -> Result<&ProjectBody> {
+        match &self.body {
+            Body::Project(b) => Ok(b),
+            _ => Err(not_of(self, "Project manager")),
+        }
+    }
+
+    pub fn encoder(&self) -> Result<&EncoderBody> {
+        match &self.body {
+            Body::Encoder(b) => Ok(b),
+            _ => Err(not_of(self, "Encoder")),
+        }
+    }
+
+    pub fn logging(&self) -> Result<&LogBody> {
+        match &self.body {
+            Body::Logging(b) => Ok(b),
+            _ => Err(not_of(self, "Logging")),
+        }
+    }
+
+    pub fn library(&self) -> Result<&LibraryBody> {
+        match &self.body {
+            Body::Library(b) => Ok(b),
+            _ => Err(not_of(self, "Library")),
+        }
+    }
+
+    pub fn settings(&self) -> Result<&SettingsBody> {
+        match &self.body {
+            Body::Settings(b) => Ok(b),
+            _ => Err(not_of(self, "Settings")),
+        }
+    }
+
+    pub fn keys(&self) -> Result<&KeyBody> {
+        match &self.body {
+            Body::Keys(b) => Ok(b),
+            _ => Err(not_of(self, "Key module")),
+        }
+    }
+
+    pub fn zmag(&self) -> Result<&ZmagBody> {
+        match &self.body {
+            Body::Zmag(b) => Ok(b),
+            _ => Err(not_of(self, "Zmag manager")),
+        }
+    }
+
+    /// The project a request concerns, for its answer; empty when none.
+    pub fn project_id(&self) -> &str {
+        match &self.body {
+            Body::Project(b) => &b.project,
+            Body::Library(b) => &b.project,
+            _ => "",
+        }
     }
 
     pub fn render(&self) -> String {
@@ -68,38 +121,7 @@ impl Request {
             s.push_str(&format!("seq: {n}\n"));
         }
         s.push_str(&format!("request_id: {}\naction: {}\n", self.id, self.action));
-        for (k, v) in
-            [("project", &self.project), ("target", &self.target), ("name", &self.name), ("notes", &self.notes)]
-        {
-            if !v.is_empty() {
-                s.push_str(&format!("{k}: {v}\n"));
-            }
-        }
-        if let Some(r) = &self.requirements {
-            s.push_str(&format!("requirements: {}\n", r.render()));
-        }
-        for (k, v) in [("job", &self.job), ("mag", &self.mag), ("profile", &self.profile), ("export", &self.export)] {
-            if !v.is_empty() {
-                s.push_str(&format!("{k}: {v}\n"));
-            }
-        }
-        if let Some(p) = self.priority {
-            s.push_str(&format!("priority: {p}\n"));
-        }
-        for f in &self.files {
-            s.push_str(&format!("file: {f}\n"));
-        }
-        for (k, v) in &self.settings {
-            s.push_str(&format!("setting: {k} {v}\n"));
-        }
-        if !self.public_key.is_empty() {
-            s.push_str(&format!("public_key: {}\n", self.public_key));
-        }
-        if self.action == RequestAction::LogClip {
-            s.push_str(&render_log(&self.clip, &self.log));
-        } else if !self.clip.is_empty() {
-            s.push_str(&format!("clip: {}\n", self.clip));
-        }
+        self.body.render(self.action, &mut s);
         s
     }
 
@@ -109,48 +131,18 @@ impl Request {
         if get("format") != "magvault-request/1" {
             crate::bail!("not a magvault-request/1 file");
         }
-        // The action is checked after the other fields, as it always was (the same first error).
-        let action = get("action");
-        let mut r = Request {
-            id: get("request_id"),
-            action: RequestAction::Create,
-            project: get("project"),
-            target: get("target"),
-            name: get("name"),
-            // §14 allowed: the request file's `requirements:` key, not the action.
-            requirements: kv.iter().find(|(k, _)| k == "requirements").map(|(_, v)| Requirements::parse(v)),
-            notes: get("notes"),
-            job: get("job"),
-            priority: match get("priority").as_str() {
-                "" => None,
-                p => Some(p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} is not a number")))?),
-            },
-            mag: get("mag"),
-            profile: get("profile"),
-            files: kv.iter().filter(|(k, _)| k == "file").map(|(_, v)| v.clone()).collect(),
-            clip: get("clip"),
-            log: parse_log(&kv)?,
-            export: get("export"),
-            settings: parse_settings(&kv),
-            public_key: get("public_key"),
-            seq: match get("seq").as_str() {
-                "" => None,
-                n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
-            },
-        };
-        if !crate::util::uuid_ok(&r.id) {
+        let id = get("request_id");
+        if !crate::util::uuid_ok(&id) {
             crate::bail!("bad request_id");
         }
-        if !crate::util::uuid_ok(&r.job) && !r.job.is_empty() {
-            crate::bail!("job is not a job UUID");
-        }
-        for f in &r.files {
-            crate::catalog::safe_rel(f)?;
-        }
-        check_card_field("mag", &r.mag)?;
-        check_card_field("profile", &r.profile)?;
-        r.action = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
-        only_its_keys(r.action, &kv)?;
+        let seq = match get("seq").as_str() {
+            "" => None,
+            n => Some(n.parse::<u64>().map_err(|_| Error::new(format!("seq {n:?} is not a number")))?),
+        };
+        let action = get("action");
+        let action: RequestAction = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
+        only_its_keys(action, &kv)?;
+        let r = Request { id, action, seq, body: Body::parse(action, &kv)? };
         check_fields(&r)?;
         Ok(r)
     }
@@ -169,15 +161,9 @@ fn only_its_keys(action: RequestAction, kv: &[(String, String)]) -> Result<()> {
     Ok(())
 }
 
-/// A request's fields as its action needs them (after the action is known).
+/// A request's fields as its action needs them (after the action is known; the card-field
+/// and UUID checks every group has are in [`Body::parse`]).
 fn check_fields(r: &Request) -> Result<()> {
-    for (what, v) in [("project", &r.project), ("target", &r.target)] {
-        if !v.is_empty() && !crate::util::uuid_ok(v) {
-            crate::bail!("{what} is not a project UUID");
-        }
-    }
-    check_card_field("project name", &r.name)?;
-    check_card_field("project notes", &r.notes)?;
     use super::checks::*;
     match r.action.group() {
         Group::Logging => check_logging(r),
@@ -187,56 +173,6 @@ fn check_fields(r: &Request) -> Result<()> {
         Group::Zmag => check_zmag(r),
         Group::Project | Group::Encoder => Ok(()),
     }
-}
-
-/// `setting: <key> <value>` lines.
-fn parse_settings(kv: &[(String, String)]) -> Vec<(String, String)> {
-    kv.iter()
-        .filter(|(k, _)| k == "setting")
-        .map(|(_, v)| {
-            let (k, v) = v.split_once(' ').unwrap_or((v, ""));
-            (k.to_string(), v.to_string())
-        })
-        .collect()
-}
-
-/// A `log-clip` request's fields: every one, so serve stores the clip's whole logging.
-fn render_log(clip: &str, l: &ClipLog) -> String {
-    let mut s = format!("clip: {clip}\n");
-    for (k, v) in [("description", &l.description), ("technical_note", &l.technical_note)] {
-        s.push_str(&format!("{k}: {v}\n"));
-    }
-    s.push_str(&format!("rating: {}\n", l.rating.map(|r| r.to_string()).unwrap_or_default()));
-    s.push_str(&format!("slow_motion: {}\n", if l.slow_motion { "yes" } else { "no" }));
-    s.push_str(&format!("shot_type: {}\n", l.shot_type.map(ShotType::as_str).unwrap_or_default()));
-    for (k, names) in [("tag", &l.tags), ("camera_operator", &l.camera_operators), ("director_producer", &l.directors)]
-    {
-        for n in names {
-            s.push_str(&format!("{k}: {n}\n"));
-        }
-    }
-    s
-}
-
-fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
-    let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
-    let all = |k: &str| kv.iter().filter(|(a, _)| a == k).map(|(_, v)| v.clone()).collect();
-    Ok(ClipLog {
-        description: get("description"),
-        technical_note: get("technical_note"),
-        rating: match get("rating").as_str() {
-            "" => None,
-            n => Some(n.parse::<u8>().map_err(|_| Error::new(format!("rating {n:?} is not 1-5")))?),
-        },
-        slow_motion: get("slow_motion") == "yes",
-        shot_type: match get("shot_type").as_str() {
-            "" => None,
-            t => Some(t.parse()?),
-        },
-        tags: all("tag"),
-        camera_operators: all("camera_operator"),
-        directors: all("director_producer"),
-    })
 }
 
 /// What `serve` answered.
@@ -394,6 +330,8 @@ pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
 mod tests {
     use super::super::action::Slot;
     use super::*;
+    use crate::cardinfo::Requirements;
+    use crate::cliplog::{ClipLog, ShotType};
 
     fn temp_spool(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("mv-seq-{name}-{}", std::process::id()));
@@ -463,9 +401,8 @@ mod tests {
 
     #[test]
     fn a_log_clip_request_carries_the_whole_logging_and_reads_back() {
-        let mut r = Request::new(RequestAction::LogClip).unwrap();
-        r.clip = "cce28b9f-0000-4000-8000-000000000011".into();
-        r.log = ClipLog {
+        let mut r = Request::log_clip("cce28b9f-0000-4000-8000-000000000011", ClipLog::default()).unwrap();
+        r.logging_mut().log = ClipLog {
             description: "Sun setting: stage left".into(),
             rating: Some(4),
             slow_motion: true,
@@ -479,7 +416,7 @@ mod tests {
         assert!(text.contains("technical_note: \n"), "an empty field is sent too: {text}");
         assert_eq!(Request::parse(&text).unwrap(), r);
         // Cleared fields read back cleared.
-        r.log = ClipLog::default();
+        r.logging_mut().log = ClipLog::default();
         assert_eq!(Request::parse(&r.render()).unwrap(), r);
         // What serve could not store is refused when read.
         let bad = |from: &str, to: &str| Request::parse(&r.render().replacen(from, to, 1)).unwrap_err().into_msg();
@@ -488,7 +425,7 @@ mod tests {
         assert!(bad("clip: cce28b9f", "clip: x").contains("clip is not a clip UUID"));
         let mut card = Request::new(RequestAction::LogCard).unwrap();
         assert!(Request::parse(&card.render()).unwrap_err().msg().contains("mag is not a mag UUID"));
-        card.mag = "cce28b9f-0000-4000-8000-000000000012".into();
+        card.logging_mut().mag = "cce28b9f-0000-4000-8000-000000000012".into();
         assert_eq!(Request::parse(&card.render()).unwrap(), card);
         assert!(!card.render().contains("clip:"), "only log-clip sends the fields");
         assert_eq!(
@@ -500,14 +437,11 @@ mod tests {
     #[test]
     fn export_requests_carry_their_export_and_read_back() {
         let x = "cce28b9f-0000-4000-8000-000000000021";
-        let mut add = Request::new(RequestAction::ExportAdd).unwrap();
-        (add.export, add.clip) = (x.into(), "cce28b9f-0000-4000-8000-000000000022".into());
+        let add = Request::export_add(x, "cce28b9f-0000-4000-8000-000000000022").unwrap();
         assert_eq!(Request::parse(&add.render()).unwrap(), add);
-        let mut create = Request::new(RequestAction::ExportCreate).unwrap();
-        (create.export, create.name, create.project) =
-            (x.into(), "Bamba-Cutaways".into(), "cce28b9f-0000-4000-8000-000000000023".into());
+        let mut create = Request::export_create(x, "cce28b9f-0000-4000-8000-000000000023", "Bamba-Cutaways").unwrap();
         assert_eq!(Request::parse(&create.render()).unwrap(), create);
-        create.name = "has space".into();
+        create.library_mut().name = "has space".into();
         assert!(Request::parse(&create.render()).unwrap_err().msg().contains("export name"));
         let start = Request::new(RequestAction::ExportStart).unwrap();
         assert!(Request::parse(&start.render()).unwrap_err().msg().contains("export is not an export UUID"));
@@ -564,9 +498,7 @@ mod tests {
 
     #[test]
     fn a_key_request_carries_a_label_and_only_a_public_key() {
-        let mut r = Request::new(RequestAction::KeyAdd).unwrap();
-        r.name = "dit-cart-a".into();
-        r.public_key = crate::keys::fixtures::ED_B.into();
+        let r = Request::key_add("dit-cart-a", crate::keys::fixtures::ED_B).unwrap();
         let text = r.render();
         assert!(text.contains(&format!("public_key: {}\n", crate::keys::fixtures::ED_B)), "{text}");
         assert_eq!(Request::parse(&text).unwrap(), r);
@@ -576,15 +508,17 @@ mod tests {
         assert!(Request::parse(&bad).unwrap_err().msg().contains("not a public key type"));
         let bad = text.replace("name: dit-cart-a", "name: Not A Label");
         assert!(Request::parse(&bad).unwrap_err().msg().contains("not a client label"));
-        let mut r = Request::new(RequestAction::KeyRevoke).unwrap();
-        r.name = "dit-cart-a".into();
+        let r = Request::key_revoke("dit-cart-a").unwrap();
         assert_eq!(Request::parse(&r.render()).unwrap(), r, "a revoke has no key");
     }
 
     #[test]
     fn a_settings_request_carries_its_roots_and_is_the_admins() {
-        let mut r = Request::new(RequestAction::SettingsSave).unwrap();
-        r.settings = vec![("logs".into(), "/var/log/magvault".into()), ("bins".into(), "/srv/my bins".into())];
+        let mut r = Request::settings_save(vec![
+            ("logs".into(), "/var/log/magvault".into()),
+            ("bins".into(), "/srv/my bins".into()),
+        ])
+        .unwrap();
         let text = r.render();
         assert!(text.contains("setting: logs /var/log/magvault\nsetting: bins /srv/my bins\n"), "{text}");
         assert_eq!(Request::parse(&text).unwrap(), r, "a path with a space too");
@@ -594,16 +528,14 @@ mod tests {
         assert_eq!(r.action.module(), "settings");
         let bad = text.replace("setting: logs", "setting: incoming");
         assert!(Request::parse(&bad).unwrap_err().msg().contains("not a path.conf root"));
-        r.settings.clear();
+        r.settings_mut().roots.clear();
         assert!(Request::parse(&r.render()).unwrap_err().msg().contains("at least one root"));
     }
 
     #[test]
     fn request_roundtrip_and_validation() {
-        let mut r = Request::new(RequestAction::Create).unwrap();
-        r.name = "Night unit".into();
-        r.notes = "B cam".into();
-        r.requirements = Some(Requirements { fps: Some(25), ..Default::default() });
+        let r =
+            Request::create("Night unit", Some(Requirements { fps: Some(25), ..Default::default() }), "B cam").unwrap();
         assert_eq!(Request::parse(&r.render()).unwrap(), r);
         let bad = r.render().replace("action: create", "action: drop");
         assert!(Request::parse(&bad).unwrap_err().msg().contains("unknown action"));
@@ -616,9 +548,7 @@ mod tests {
 
     #[test]
     fn request_seq_line_is_read_when_present() {
-        let mut r = Request::new(RequestAction::Rename).unwrap();
-        r.project = "cce28b9f-0000-4000-8000-000000000001".into();
-        r.name = "Night".into();
+        let r = Request::named(RequestAction::Rename, "cce28b9f-0000-4000-8000-000000000001", "Night").unwrap();
         let now = r.render();
         assert!(!now.contains("seq:"), "no seq, no line");
         assert_eq!(Request::parse(&now).unwrap(), r);
@@ -651,11 +581,10 @@ mod tests {
         assert!(!newer.ok && newer.message.contains("magvault-outcome/2"));
     }
 
-    /// A request of `action` with every field it carries set to a value its checks take.
+    /// A request of `action` with every field it carries set to a value its checks take,
+    /// read from the lines of its file.
     fn full(action: RequestAction) -> Request {
         const U: &str = "cce28b9f-0000-4000-8000-0000000000a1";
-        let mut r = Request::new(action).unwrap();
-        r.seq = Some(7);
         let name = match action {
             RequestAction::KeyAdd | RequestAction::KeyRevoke => "cart-p",
             RequestAction::ZmagCopy | RequestAction::ZmagForget => "zmag-01",
@@ -664,28 +593,30 @@ mod tests {
             RequestAction::ExportCreate => "night-select",
             _ => "Night",
         };
+        let id = Request::new(action).unwrap().id;
+        let mut text = format!("format: magvault-request/1\nseq: 7\nrequest_id: {id}\naction: {action}\n");
         for slot in action.keys() {
-            match slot {
-                Slot::Project => r.project = U.into(),
-                Slot::Target => r.target = "cce28b9f-0000-4000-8000-0000000000a2".into(),
-                Slot::Name => r.name = name.into(),
-                Slot::Notes => r.notes = "smart: FAILING_NOW".into(),
-                Slot::Requirements => r.requirements = Some(Requirements::parse("fps=25")),
-                Slot::Job => r.job = U.into(),
-                Slot::Priority => r.priority = Some(2),
-                Slot::Mag => r.mag = U.into(),
-                Slot::Profile => r.profile = "320p".into(),
-                Slot::File => r.files = vec!["A/C1.MP4".into(), "A/C2.MP4".into()],
-                Slot::Export => r.export = U.into(),
-                Slot::Setting => r.settings = vec![("bins".into(), "/srv/bins".into())],
-                Slot::PublicKey => r.public_key = crate::keys::fixtures::ED_B.into(),
-                Slot::Clip => r.clip = U.into(),
-                Slot::Log => {
-                    r.log = ClipLog { rating: Some(3), tags: vec!["Lion".into()], ..ClipLog::default() };
-                }
-            }
+            let lines = match slot {
+                Slot::Project => format!("project: {U}"),
+                Slot::Target => "target: cce28b9f-0000-4000-8000-0000000000a2".into(),
+                Slot::Name => format!("name: {name}"),
+                Slot::Notes => "notes: smart: FAILING_NOW".into(),
+                Slot::Requirements => "requirements: fps=25".into(),
+                Slot::Job => format!("job: {U}"),
+                Slot::Priority => "priority: 2".into(),
+                Slot::Mag => format!("mag: {U}"),
+                Slot::Profile => "profile: 320p".into(),
+                Slot::File => "file: A/C1.MP4\nfile: A/C2.MP4".into(),
+                Slot::Export => format!("export: {U}"),
+                Slot::Setting => "setting: bins /srv/bins".into(),
+                Slot::PublicKey => format!("public_key: {}", crate::keys::fixtures::ED_B),
+                Slot::Clip => format!("clip: {U}"),
+                Slot::Log => "rating: 3\ntag: Lion".into(),
+            };
+            text.push_str(&lines);
+            text.push('\n');
         }
-        r
+        Request::parse(&text).unwrap_or_else(|e| panic!("{action}: {}", e.msg()))
     }
 
     #[test]
@@ -696,8 +627,7 @@ mod tests {
             assert_eq!(back, r, "{action}");
         }
         // A field of another action: refused, not ignored.
-        let mut stray = Request::new(RequestAction::JobRetry).unwrap();
-        stray.job = "cce28b9f-0000-4000-8000-0000000000a1".into();
+        let stray = Request::on_job(RequestAction::JobRetry, "cce28b9f-0000-4000-8000-0000000000a1").unwrap();
         let text = format!("{}public_key: {}\n", stray.render(), crate::keys::fixtures::ED_B);
         assert_eq!(Request::parse(&text).unwrap_err().msg(), "job-retry does not take a \"public_key\" field");
         let text = format!("{}tag: Lion\n", full(RequestAction::LogCard).render());

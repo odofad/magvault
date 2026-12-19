@@ -12,7 +12,7 @@ use magvault::projects::RequestAction as A;
 fn the_admin_saves_new_roots_and_serve_logs_it() {
     let s = server("settings-save");
     let new_bins = s.root.join("exports").display().to_string();
-    let o = apply(&s, &request(A::SettingsSave, |r| r.settings = vec![("bins".into(), new_bins.clone())]));
+    let o = apply(&s, &request(A::SettingsSave, |r| r.settings_mut().roots = vec![("bins".into(), new_bins.clone())]));
     assert!(o.ok, "{o:?}");
     assert!(
         o.message.starts_with("path.conf saved (bins: ") && o.message.ends_with("restart serve to use the new roots")
@@ -25,7 +25,7 @@ fn the_admin_saves_new_roots_and_serve_logs_it() {
     let before = std::fs::read_to_string(s.cfg.dir.join("path.conf")).unwrap();
     std::fs::write(s.root.join("afile"), b"x").unwrap();
     let bad = s.root.join("afile").display().to_string();
-    let o = apply(&s, &request(A::SettingsSave, |r| r.settings = vec![("logs".into(), bad)]));
+    let o = apply(&s, &request(A::SettingsSave, |r| r.settings_mut().roots = vec![("logs".into(), bad)]));
     assert!(!o.ok && o.message.contains("logs: not a folder; nothing was saved"), "{o:?}");
     assert_eq!(std::fs::read_to_string(s.cfg.dir.join("path.conf")).unwrap(), before);
     assert_eq!(log_lines(&s, "WARN", "settings").len(), 1);

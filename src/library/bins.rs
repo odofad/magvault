@@ -285,12 +285,14 @@ mod tests {
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[COLD.into()]).unwrap();
         let apply = |action, fill: &dyn Fn(&mut Request)| {
             let mut r = Request::new(action).unwrap();
-            r.export = X.into();
+            r.library_mut().export = X.into();
             fill(&mut r);
             super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         };
-        apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
-        apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(WARM, 0));
+        apply(RequestAction::ExportCreate, &|r| {
+            (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into())
+        });
+        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(WARM, 0));
         // A folder without a card, a hidden one, and a file are not exports (the first is
         // listed with its problem).
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();
@@ -303,7 +305,7 @@ mod tests {
         assert_eq!((b.status(), b.date(), b.export_id.as_deref()), (Some(BinStatus::Warm), "2026-11-22", Some(X)));
         assert_eq!((list[1].status(), list[1].problem.is_some()), (None, true));
 
-        apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(COLD, 0));
+        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(COLD, 0));
         let b = scan(&s.cfg, &s.db).unwrap().remove(0);
         assert_eq!(b.status(), Some(BinStatus::Cold));
         assert_eq!(

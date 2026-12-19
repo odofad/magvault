@@ -599,15 +599,15 @@ mod tests {
         press(&mut a, &[key(KeyCode::Down)]);
         let Some(Action::Submit(r)) = one(&mut a, ch('c')) else { panic!("a copy request") };
         assert_eq!(
-            (r[0].action, r[0].mag.as_str(), r[0].name.as_str()),
+            (r[0].action, r[0].zmag().unwrap().mag.as_str(), r[0].zmag().unwrap().zmag.as_str()),
             (RequestAction::ZmagCopy, a.zmag.mag().unwrap().id.as_str(), "zmag-01")
         );
         assert!(a.zmag.mag().unwrap().folder.starts_with("20250410_11ab90"));
-        let watch = Some(CopyWatch { mag_id: r[0].mag.clone(), zmag_id: "zmag-01".into() });
+        let watch = Some(CopyWatch { mag_id: r[0].zmag().unwrap().mag.clone(), zmag_id: "zmag-01".into() });
         assert_eq!(a.zmag.watch, watch, "the line follows this copy");
         // a: auto-backup is on, so off is asked.
         let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
-        assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
+        assert_eq!((r[0].action, r[0].zmag().unwrap().auto), (RequestAction::ZmagAuto, Some(Auto::Off)));
         // A request still waiting: nothing more is sent now; it is kept and goes after.
         a.requests.sent(r, None);
         assert_eq!(one(&mut a, ch('a')), None);

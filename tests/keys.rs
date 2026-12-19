@@ -25,7 +25,10 @@ fn authorized(s: &Server, user: &str) -> String {
 fn a_key_added_through_serve_is_what_sshd_gets_until_it_is_revoked() {
     let s = server("keys-spool");
     assert_eq!(authorized(&s, "magvaultclient"), "", "no keys yet");
-    let o = apply(&s, &request(A::KeyAdd, |r| (r.name, r.public_key) = ("dit-cart-a".into(), KEY.into())));
+    let o = apply(
+        &s,
+        &request(A::KeyAdd, |r| (r.keys_mut().label, r.keys_mut().public_key) = ("dit-cart-a".into(), KEY.into())),
+    );
     assert!(
         o.ok && o.message == "client key dit-cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)",
         "{o:?}"
@@ -35,9 +38,12 @@ fn a_key_added_through_serve_is_what_sshd_gets_until_it_is_revoked() {
     assert!(lines.contains(&format!("--config {} gate --spool ", s.cfg.dir.display())), "{lines}");
     assert!(lines.ends_with(" --client dit-cart-a\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn magvault:dit-cart-a\n"), "{lines}");
     assert_eq!(authorized(&s, "root"), "", "only the client user");
-    let again = apply(&s, &request(A::KeyAdd, |r| (r.name, r.public_key) = ("dit-cart-b".into(), KEY.into())));
+    let again = apply(
+        &s,
+        &request(A::KeyAdd, |r| (r.keys_mut().label, r.keys_mut().public_key) = ("dit-cart-b".into(), KEY.into())),
+    );
     assert!(!again.ok && again.message.contains("dit-cart-a's already"), "{again:?}");
-    let o = apply(&s, &request(A::KeyRevoke, |r| r.name = "dit-cart-a".into()));
+    let o = apply(&s, &request(A::KeyRevoke, |r| r.keys_mut().label = "dit-cart-a".into()));
     assert!(o.ok && o.message.contains("revoked"), "{o:?}");
     assert_eq!(authorized(&s, "magvaultclient"), "", "revoked: sshd gets nothing");
     let info = log_lines(&s, "INFO", "keys");

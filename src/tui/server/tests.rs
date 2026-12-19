@@ -135,13 +135,16 @@ fn encoder_queue_and_actions() {
     press(&mut a, &[key(KeyCode::Esc)]);
     let acts = press(&mut a, &[ch('+')]);
     let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!((r[0].action.as_str(), r[0].priority), ("job-priority", Some(1)));
+    assert_eq!((r[0].action.as_str(), r[0].encoder().unwrap().priority), ("job-priority", Some(1)));
     // Cancel the waiting job: confirm first.
     press(&mut a, &[key(KeyCode::Down), ch('c')]);
     assert!(matches!(&a.popup, Some(Popup::Confirm { .. })));
     let acts = press(&mut a, &[ch('y')]);
     let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!((r[0].action.as_str(), r[0].job.as_str()), ("job-cancel", a.data.jobs[1].id.as_str()));
+    assert_eq!(
+        (r[0].action.as_str(), r[0].encoder().unwrap().job.as_str()),
+        ("job-cancel", a.data.jobs[1].id.as_str())
+    );
     // Retry the failed one; re-queue the done one.
     a.requests = Default::default();
     let acts = press(&mut a, &[key(KeyCode::Down), ch('r')]);

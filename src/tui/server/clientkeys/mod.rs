@@ -448,9 +448,12 @@ mod tests {
         let [Action::Keys(act)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(*act, KeyAct::Generate(label.into()));
         let reqs = perform(&s.cfg, a, act.clone()).unwrap();
-        assert_eq!((reqs[0].action, reqs[0].name.as_str()), (RequestAction::KeyAdd, label));
-        assert!(reqs[0].public_key.starts_with("ssh-ed25519 ") && !reqs[0].public_key.contains("PRIVATE"));
-        keys::add(&s.cfg.dir, label, &reqs[0].public_key).unwrap();
+        assert_eq!((reqs[0].action, reqs[0].keys().unwrap().label.as_str()), (RequestAction::KeyAdd, label));
+        assert!(
+            reqs[0].keys().unwrap().public_key.starts_with("ssh-ed25519 ")
+                && !reqs[0].keys().unwrap().public_key.contains("PRIVATE")
+        );
+        keys::add(&s.cfg.dir, label, &reqs[0].keys().unwrap().public_key).unwrap();
         load(&s.cfg, &mut a.clientkeys);
         reqs[0].clone()
     }
@@ -557,7 +560,10 @@ mod tests {
         );
         let acts = press(&mut a, &[key(KeyCode::Esc)]);
         let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((reqs[0].action, reqs[0].name.as_str()), (RequestAction::KeyRevoke, "wrangler-tablet"));
+        assert_eq!(
+            (reqs[0].action, reqs[0].keys().unwrap().label.as_str()),
+            (RequestAction::KeyRevoke, "wrangler-tablet")
+        );
         assert!(a.clientkeys.hand.is_none() && matches!(a.clientkeys.flow, Flow::List));
         assert!(a.clientkeys.note.as_ref().unwrap().1.contains("discarded"));
         // serve did not add it (refused): the key at hand is discarded when the list is read.
@@ -586,7 +592,7 @@ mod tests {
         k.set(keys::fixtures::ED_B);
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((reqs[0].action, reqs[0].name.as_str()), (RequestAction::KeyAdd, "edit-suite-02"));
+        assert_eq!((reqs[0].action, reqs[0].keys().unwrap().label.as_str()), (RequestAction::KeyAdd, "edit-suite-02"));
         assert!(a.clientkeys.note.as_ref().unwrap().1.contains(keys::fixtures::ED_B_FP));
         // Revoke: x asks, Esc keeps, Enter sends.
         press(&mut a, &[ch('x')]);
@@ -596,7 +602,7 @@ mod tests {
         press(&mut a, &[ch('x')]);
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((reqs[0].action, reqs[0].name.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
+        assert_eq!((reqs[0].action, reqs[0].keys().unwrap().label.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

@@ -210,10 +210,11 @@ pub fn proxy_of(
 /// [`request_verb`] reads them back on the server: `export-create <export> <project>
 /// <name>`, `export-add <export> <clip>`, `export-start <export>`.
 pub fn request_words(r: &Request) -> Vec<String> {
+    let Ok(b) = r.library() else { return Vec::new() };
     match r.action {
-        RequestAction::ExportCreate => vec![r.export.clone(), r.project.clone(), r.name.clone()],
-        RequestAction::ExportAdd => vec![r.export.clone(), r.clip.clone()],
-        _ => vec![r.export.clone()],
+        RequestAction::ExportCreate => vec![b.export.clone(), b.project.clone(), b.name.clone()],
+        RequestAction::ExportAdd => vec![b.export.clone(), b.clip.clone()],
+        _ => vec![b.export.clone()],
     }
 }
 
@@ -415,12 +416,14 @@ mod tests {
         assert_eq!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()), None, "no such export");
         let apply = |action, fill: &dyn Fn(&mut Request)| {
             let mut r = Request::new(action).unwrap();
-            r.export = X.into();
+            r.library_mut().export = X.into();
             fill(&mut r);
             super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         };
-        apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
-        apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(M, 1));
+        apply(RequestAction::ExportCreate, &|r| {
+            (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into())
+        });
+        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(M, 1));
         apply(RequestAction::ExportStart, &|_| {});
         let e = parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).unwrap();
         assert_eq!((e.name.as_str(), e.project_id.as_str(), e.started.as_str()), ("Cuts", P, "t"));
@@ -456,7 +459,7 @@ mod tests {
         std::fs::remove_file(px.join("A")).unwrap();
         assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | A/C1.MP4"), "no proxy yet");
         let mut r = Request::new(RequestAction::ExportCreate).unwrap();
-        (r.export, r.name, r.project) = (X.into(), "Cuts".into(), P.into());
+        (r.library_mut().export, r.library_mut().name, r.library_mut().project) = (X.into(), "Cuts".into(), P.into());
         super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         let card = s.cfg.paths.bins.join("Cuts").join(super::super::card::FILE_NAME);
         std::fs::remove_file(&card).unwrap();

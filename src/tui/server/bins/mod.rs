@@ -343,12 +343,13 @@ mod tests {
         for (action, fill) in [
             (
                 RequestAction::ExportCreate,
-                &(|r: &mut Request| (r.name, r.project) = ("Cuts".into(), P.into())) as &dyn Fn(&mut Request),
+                &(|r: &mut Request| (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into()))
+                    as &dyn Fn(&mut Request),
             ),
-            (RequestAction::ExportAdd, &|r: &mut Request| r.clip = crate::testkit::clip_id(mag, 0)),
+            (RequestAction::ExportAdd, &|r: &mut Request| r.library_mut().clip = crate::testkit::clip_id(mag, 0)),
         ] {
             let mut r = Request::new(action).unwrap();
-            r.export = X.into();
+            r.library_mut().export = X.into();
             fill(&mut r);
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }

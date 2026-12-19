@@ -400,9 +400,12 @@ mod tests {
         assert!(export_add(&f, "Cuts", "20261201_a", &["A/C9.MP4".to_string()]).is_err());
         let sent = f.sent.borrow();
         assert_eq!(
-            (sent[0].action, sent[0].project.as_str(), sent[0].name.as_str()),
+            (sent[0].action, sent[0].library().unwrap().project.as_str(), sent[0].library().unwrap().name.as_str()),
             (RequestAction::ExportCreate, P, "Dusk")
         );
-        assert_eq!((sent[1].action, sent[1].export.as_str(), sent[1].clip.as_str()), (RequestAction::ExportAdd, X, C));
+        assert_eq!(
+            (sent[1].action, sent[1].library().unwrap().export.as_str(), sent[1].library().unwrap().clip.as_str()),
+            (RequestAction::ExportAdd, X, C)
+        );
     }
 }

@@ -99,7 +99,7 @@ fn apply_dir(cfg: &Config, db: &Db, log: &Log, spool: &std::path::Path, from: Fr
                 }
                 Err(e) => {
                     log.warn(r.action.module(), &format!("{} by {by} refused: {}", r.action, e.msg()));
-                    Outcome { ok: false, message: e.into_msg(), project: r.project.clone() }
+                    Outcome { ok: false, message: e.into_msg(), project: r.project_id().to_string() }
                 }
             },
         };
@@ -140,12 +140,13 @@ pub const NOT_ADMIN_SETTINGS: &str =
 /// A client key added to or revoked from the managed keys file (sshd reads it through
 /// `magvault authorized-keys`; nothing edits authorized_keys).
 fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
+    let b = r.keys()?;
     if r.action == RequestAction::KeyAdd {
-        let fp = crate::keys::add(&cfg.dir, &r.name, &r.public_key)?;
-        Ok(format!("client key {} added ({fp})", r.name))
+        let fp = crate::keys::add(&cfg.dir, &b.label, &b.public_key)?;
+        Ok(format!("client key {} added ({fp})", b.label))
     } else {
-        let fp = crate::keys::revoke(&cfg.dir, &r.name)?;
-        Ok(format!("client key {} revoked ({fp}); it can no longer log in", r.name))
+        let fp = crate::keys::revoke(&cfg.dir, &b.label)?;
+        Ok(format!("client key {} revoked ({fp}); it can no longer log in", b.label))
     }
 }
 
@@ -346,7 +347,7 @@ fn module_apply(cx: &ApplyCtx, r: &Request) -> Option<Result<Applied>> {
         Group::Library => crate::library::apply::apply_tx(cx, r),
         Group::Keys => key_apply(cx.cfg, r).map(Applied::said),
         Group::Zmag => crate::zmag::apply::apply_tx(cx, r),
-        Group::Settings => crate::config::roots::save(&cx.cfg.dir, &r.settings).map(|said| {
+        Group::Settings => r.settings().and_then(|b| crate::config::roots::save(&cx.cfg.dir, &b.roots)).map(|said| {
             Applied::said(format!("path.conf saved ({}); restart serve to use the new roots", said.join("; ")))
         }),
         Group::Project => return None,
@@ -363,13 +364,14 @@ fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
 
 /// The Project manager's own actions.
 fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Done> {
+    let b = r.project_body()?;
     match r.action {
         RequestAction::Create => create(db, r, by, now),
         RequestAction::Merge => merge(cfg, db, log, r, by, now),
         RequestAction::Approve => approve(cfg, db, r, by, now),
         RequestAction::Rename => {
-            let p = open_project(db, &r.project)?;
-            let name = check_name(&r.name)?;
+            let p = open_project(db, &b.project)?;
+            let name = check_name(&b.name)?;
             if name == p.name {
                 crate::bail!("{} already has that name", p.label());
             }
@@ -380,8 +382,8 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
             Ok((format!("{} renamed to {name}{}", p.label(), p.kind.suffix()), p.id, mags))
         }
         RequestAction::Requirements => {
-            let p = open_project(db, &r.project)?;
-            let req = need_fps(&r.requirements)?;
+            let p = open_project(db, &b.project)?;
+            let req = need_fps(&b.requirements)?;
             if req == p.requirements {
                 crate::bail!("{} already requires {}", p.label(), req.display());
             }
@@ -393,7 +395,7 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
             Ok((format!("{} now requires {}", p.label(), req.display()), p.id, Vec::new()))
         }
         RequestAction::Close => {
-            let p = open_project(db, &r.project)?;
+            let p = open_project(db, &b.project)?;
             if p.kind == Kind::Temp && p.mags > 0 {
                 crate::bail!(
                     "{} holds {} mag(s); a temp with mags is merged or approved, not closed",
@@ -413,8 +415,9 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
 
 /// A new real project (frame rate required, the name not used by another real project).
 fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
-    let name = check_name(&r.name)?;
-    let req = need_fps(&r.requirements)?;
+    let b = r.project_body()?;
+    let name = check_name(&b.name)?;
+    let req = need_fps(&b.requirements)?;
     real_name_free(db, &name, "")?;
     let id = crate::util::uuid_v4()?;
     store::create(
@@ -423,7 +426,7 @@ fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
             id: &id,
             name: &name,
             kind: Kind::Real,
-            notes: r.notes.trim(),
+            notes: b.notes.trim(),
             requirements: &req,
             seq: store::next_seq(db)?,
             now,
@@ -437,11 +440,12 @@ fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
 /// A temp's mags move to an open real project (320p jobs queued, requirements checked);
 /// the temp is closed.
 fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Done> {
-    let t = open_project(db, &r.project)?;
+    let b = r.project_body()?;
+    let t = open_project(db, &b.project)?;
     if t.kind != Kind::Temp {
         crate::bail!("{} is a real project; only a temp project is merged", t.label());
     }
-    let target = open_project(db, &r.target)?;
+    let target = open_project(db, &b.target)?;
     if target.kind != Kind::Real {
         crate::bail!(
             "{} is not a real project; merge into an open real project (approve a temp to make it real)",
@@ -475,14 +479,15 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
 
 /// A temp becomes a real project (optionally renamed); its 320p jobs are queued.
 fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
-    let t = open_project(db, &r.project)?;
+    let b = r.project_body()?;
+    let t = open_project(db, &b.project)?;
     if t.kind != Kind::Temp {
         crate::bail!("{} is already a real project", t.label());
     }
     if t.requirements.fps.is_none() {
         crate::bail!("{} has no frame rate; set its requirements first (a real project needs a frame rate)", t.label());
     }
-    let name = if r.name.trim().is_empty() { t.name.clone() } else { check_name(&r.name)? };
+    let name = if b.name.trim().is_empty() { t.name.clone() } else { check_name(&b.name)? };
     real_name_free(db, &name, &t.id)?;
     store::approve(db, &t.id, &name, now, by)?;
     let mags = mags_of(db, &t.id)?;
@@ -507,7 +512,8 @@ fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Do
 
 /// Reopen a closed project (not a merged temp; a real project's name must be free).
 fn reopen(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
-    let p = store::get(db, &r.project)?;
+    let b = r.project_body()?;
+    let p = store::get(db, &b.project)?;
     if p.open {
         crate::bail!("{} is already open", p.label());
     }

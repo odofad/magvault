@@ -25,15 +25,16 @@ pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
 }
 
 fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+    let b = r.logging()?;
     match r.action {
         RequestAction::LogClip => clip(db, r, by, now),
         RequestAction::LogCard => {
-            let m = mag(db, &r.mag)?;
+            let m = mag(db, &b.mag)?;
             write_card(cfg, db, &m)?;
             Ok((format!("the logging of {} is on its mag card", m.folder), m.project_id))
         }
         RequestAction::LogComplete | RequestAction::LogReopen => {
-            let m = mag(db, &r.mag)?;
+            let m = mag(db, &b.mag)?;
             let (state, word) = if r.action == RequestAction::LogComplete {
                 (MagLogging::Complete, "complete")
             } else {
@@ -52,7 +53,7 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
             }
             Ok((format!("logging of {} marked {word}", m.folder), m.project_id))
         }
-        RequestAction::LogRevert => revert(cfg, db, &r.mag, by, now),
+        RequestAction::LogRevert => revert(cfg, db, &b.mag, by, now),
         other => crate::bail!("{other} is not a Logging request"),
     }
 }
@@ -68,7 +69,7 @@ pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
     if r.action != RequestAction::LogRevert {
         return Ok(());
     }
-    write_card(cx.cfg, cx.db, &mag(cx.db, &r.mag)?)
+    write_card(cx.cfg, cx.db, &mag(cx.db, &r.logging()?.mag)?)
 }
 
 fn mag(db: &Db, id: &str) -> Result<store::Mag> {
@@ -77,9 +78,10 @@ fn mag(db: &Db, id: &str) -> Result<store::Mag> {
 
 /// Store a clip's whole logging (its autosave).
 fn clip(db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-    let place = store::clip_place(db, &r.clip)?.ok_or_else(|| Error::new(format!("no clip {}", r.clip)))?;
+    let b = r.logging()?;
+    let place = store::clip_place(db, &b.clip)?.ok_or_else(|| Error::new(format!("no clip {}", b.clip)))?;
     let m = mag(db, &place.mag)?;
-    let changed = store::save_clip_log(db, &r.clip, &r.log, by, now)?;
+    let changed = store::save_clip_log(db, &b.clip, &b.log, by, now)?;
     let what = if changed.is_empty() { "no change".to_string() } else { format!("saved {}", changed.join(", ")) };
     Ok((format!("{} in {}: {what}", place.rel, m.folder), m.project_id))
 }
@@ -165,13 +167,13 @@ mod tests {
 
     fn req(action: RequestAction) -> Request {
         let mut r = Request::new(action).unwrap();
-        r.mag = M.into();
+        r.logging_mut().mag = M.into();
         r
     }
 
     fn log_clip(s: &Server, clip: &str, log: ClipLog) -> Result<(String, String)> {
         let mut r = req(RequestAction::LogClip);
-        (r.clip, r.log) = (clip.into(), log);
+        (r.logging_mut().clip, r.logging_mut().log) = (clip.into(), log);
         run(&s.cfg, &s.db, &r, "op", "2026-12-08T10:00:00Z")
     }
 
@@ -274,9 +276,11 @@ mod tests {
         run(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
         assert!(!store::log_mags(&s.db).unwrap()[0].complete);
         let mut other = req(RequestAction::LogComplete);
-        other.mag = "cce28b9f-0000-4000-8000-0000000000ee".into();
+        other.logging_mut().mag = "cce28b9f-0000-4000-8000-0000000000ee".into();
         assert!(run(&s.cfg, &s.db, &other, "op", "t").unwrap_err().msg().contains("no mag"));
-        assert!(run(&s.cfg, &s.db, &req(RequestAction::Close), "op", "t").is_err());
+        let close = Request::on_project(RequestAction::Close, P).unwrap();
+        let e = run(&s.cfg, &s.db, &close, "op", "t").unwrap_err();
+        assert_eq!(e.msg(), "close is not a Logging request");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

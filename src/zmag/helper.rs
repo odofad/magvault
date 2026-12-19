@@ -214,7 +214,7 @@ fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op,
     let Some(serial) = op.failing_serial(msg) else { return };
     let Ok(r) = Request::drive_failing(&serial, msg) else { return };
     if let Err(e) = crate::projects::submit(cfg, &r) {
-        log.warn("zmag", &format!("drive {} not remembered as failing: {}", r.name, e.msg()));
+        log.warn("zmag", &format!("drive {serial} not remembered as failing: {}", e.msg()));
     }
 }
 

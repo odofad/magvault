@@ -278,8 +278,15 @@ mod tests {
         }
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((r[0].action.as_str(), r[0].name.as_str(), r[0].notes.as_str()), ("create", "Summer", "B cam"));
-        assert_eq!(r[0].requirements.unwrap().render(), "fps=24 res=HD");
+        assert_eq!(
+            (
+                r[0].action.as_str(),
+                r[0].project_body().unwrap().name.as_str(),
+                r[0].project_body().unwrap().notes.as_str()
+            ),
+            ("create", "Summer", "B cam")
+        );
+        assert_eq!(r[0].project_body().unwrap().requirements.unwrap().render(), "fps=24 res=HD");
     }
 
     #[test]
@@ -301,7 +308,11 @@ mod tests {
         let acts = press(&mut a, &[ch('y')]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(
-            (r[0].action.as_str(), r[0].project.as_str(), r[0].target.as_str()),
+            (
+                r[0].action.as_str(),
+                r[0].project_body().unwrap().project.as_str(),
+                r[0].project_body().unwrap().target.as_str()
+            ),
             ("merge", a.data.projects[1].id.as_str(), a.data.projects[0].id.as_str())
         );
         // Approve under a new name.
@@ -314,7 +325,7 @@ mod tests {
         }
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((r[0].action.as_str(), r[0].name.as_str()), ("approve", "Night 2026"));
+        assert_eq!((r[0].action.as_str(), r[0].project_body().unwrap().name.as_str()), ("approve", "Night 2026"));
         // Edit: rename and requirements are two requests; nothing changed is refused.
         press(&mut a, &[ch('e')]);
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());

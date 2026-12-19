@@ -466,7 +466,9 @@ mod tests {
         press(&mut a, &[ch('t'), key(KeyCode::Down)]);
         let b = a.selected_job().unwrap().id.clone();
         let acts = press(&mut a, &[ch('+')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(1)));
+        assert!(
+            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].encoder().unwrap().job == b && r[0].encoder().unwrap().priority == Some(1))
+        );
         // serve answered; the refresh lists B first now.
         a.requests = Default::default();
         let mut d2 = d.clone();
@@ -477,7 +479,7 @@ mod tests {
         assert_eq!(a.jsel, 0);
         let acts = press(&mut a, &[ch('+')]);
         assert!(
-            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(2)),
+            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].encoder().unwrap().job == b && r[0].encoder().unwrap().priority == Some(2)),
             "{acts:?}"
         );
         // A job that left the list: the cursor keeps its row.

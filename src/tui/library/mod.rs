@@ -382,10 +382,16 @@ mod tests {
             reqs.iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::ExportCreate, RequestAction::ExportAdd]
         );
-        assert_eq!((reqs[0].name.as_str(), reqs[0].project.as_str()), ("Bamba-Cutaways", P));
-        assert!(crate::util::uuid_ok(&reqs[0].export) && reqs[1].export == reqs[0].export);
-        assert_eq!(reqs[1].clip, clip_id(2));
-        assert!(l.naming.is_none() && l.export_id == reqs[0].export);
+        assert_eq!(
+            (reqs[0].library().unwrap().name.as_str(), reqs[0].library().unwrap().project.as_str()),
+            ("Bamba-Cutaways", P)
+        );
+        assert!(
+            crate::util::uuid_ok(&reqs[0].library().unwrap().export)
+                && reqs[1].library().unwrap().export == reqs[0].library().unwrap().export
+        );
+        assert_eq!(reqs[1].library().unwrap().clip, clip_id(2));
+        assert!(l.naming.is_none() && l.export_id == reqs[0].library().unwrap().export);
     }
 
     #[test]
@@ -405,8 +411,11 @@ mod tests {
         assert!(l.note.as_deref().unwrap().contains("another project"), "{:?}", l.note);
         l.naming.as_mut().unwrap().set("Bamba-Cutaways");
         let reqs = l.name_entered().unwrap();
-        assert_eq!((reqs.len(), reqs[0].action, reqs[0].export.as_str()), (1, RequestAction::ExportAdd, X));
-        assert_eq!((reqs[0].clip.clone(), l.export_id.as_str()), (clip_id(1), X));
+        assert_eq!(
+            (reqs.len(), reqs[0].action, reqs[0].library().unwrap().export.as_str()),
+            (1, RequestAction::ExportAdd, X)
+        );
+        assert_eq!((reqs[0].library().unwrap().clip.clone(), l.export_id.as_str()), (clip_id(1), X));
     }
 
     #[test]
@@ -415,7 +424,7 @@ mod tests {
         with_export(&mut l);
         let reqs = l.add().unwrap();
         assert_eq!(
-            (reqs[0].action, reqs[0].export.as_str(), reqs[0].clip.clone()),
+            (reqs[0].action, reqs[0].library().unwrap().export.as_str(), reqs[0].library().unwrap().clip.clone()),
             (RequestAction::ExportAdd, X, clip_id(1))
         );
         l.csel = 1;
@@ -436,7 +445,7 @@ mod tests {
         with_export(&mut l);
         assert_eq!(l.strip(), (1, 1, 0));
         let reqs = l.start().unwrap();
-        assert_eq!((reqs[0].action, reqs[0].export.as_str()), (RequestAction::ExportStart, X));
+        assert_eq!((reqs[0].action, reqs[0].library().unwrap().export.as_str()), (RequestAction::ExportStart, X));
     }
 
     #[test]

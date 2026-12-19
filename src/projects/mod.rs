@@ -41,6 +41,7 @@ use store::{Kind, Project};
 
 mod action;
 mod apply;
+mod body;
 mod build;
 mod checks;
 pub mod jobcard;
@@ -51,6 +52,7 @@ pub mod store;
 pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub use apply::{Applied, ApplyCtx};
+pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
 pub(crate) use jobcard::queued;
 pub use jobcard::{
     answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,
