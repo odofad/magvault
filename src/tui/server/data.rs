@@ -5,7 +5,7 @@ use super::*;
 /// Read everything the screens show (read-only database).
 pub fn gather(cfg: &Config) -> Data {
     let mut d = Data {
-        serve: Some(crate::gate::serve_state(&projects::results_dir(cfg))),
+        serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
         health: Some(crate::health::read(&crate::health::path(), crate::time::now_secs())),
         ..Default::default()
     };

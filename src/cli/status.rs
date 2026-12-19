@@ -99,7 +99,7 @@ fn client_lines(server: &Server, role: &Role, staging: usize, sets: &[(String, u
 
 /// `magvault status` on the server.
 pub(super) fn server_status(cfg: &config::Config) -> Result<()> {
-    let serve = gate::serve_state(&projects::results_dir(cfg));
+    let serve = gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg));
     let db = db::Db::open_readonly(&cfg.paths.db_file())?;
     let list = projects::store::list(&db)?;
     let counts = projects::Counts::of(&list, encoder::queue::count_queued(&db)?);

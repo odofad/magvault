@@ -4,9 +4,10 @@
 
 use super::action::{Group, RequestAction};
 use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
-use super::{results_dir, set_mode};
+use super::set_mode;
 use crate::config::Config;
 use crate::error::{Error, Result};
+use crate::layout::PRODUCER_ANSWERS;
 use crate::textfile::{parse_config, version_line, versioned};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -209,7 +210,7 @@ pub(super) fn parse_outcome(text: &str) -> Outcome {
 
 /// Is `serve` running (its heartbeat is fresh)?
 pub fn serve_alive(cfg: &Config) -> std::result::Result<(), String> {
-    crate::gate::serve_state(&results_dir(cfg)).alive()
+    crate::gate::serve_state(&PRODUCER_ANSWERS.at(cfg)).alive()
 }
 
 /// D2: a spool's counter file, `<spool>/seq`: its version line and the last number given out.
@@ -240,7 +241,7 @@ pub fn next_seq(dir: &Path) -> Result<u64> {
     f.write_all(body.as_bytes()).map_err(what)?;
     f.set_len(body.len() as u64).map_err(what)?;
     // Every producer account writes the Project manager's counter.
-    set_mode(&path, 0o660);
+    set_mode(&path, crate::layout::REQUEST_FILE);
     Ok(next)
 }
 
@@ -285,14 +286,19 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
         req.seq = Some(next_seq(&dir)?);
     }
     // Every producer account may write the spool: the request is the group's to read.
-    crate::textfile::atomic_write_mode(&dir.join(format!("{}.req", req.id)), req.render().as_bytes(), 0o660).map_err(
-        |e| Error::new(format!("cannot queue the request: {} (is this account in group magvault-producer?)", e.msg())),
+    crate::textfile::atomic_write_mode(
+        &dir.join(format!("{}.req", req.id)),
+        req.render().as_bytes(),
+        crate::layout::REQUEST_FILE,
     )
+    .map_err(|e| {
+        Error::new(format!("cannot queue the request: {} (is this account in group magvault-producer?)", e.msg()))
+    })
 }
 
 /// The result of a request, if serve has written it.
 pub fn result(cfg: &Config, id: &str) -> Option<Outcome> {
-    std::fs::read_to_string(results_dir(cfg).join(format!("{id}.result"))).ok().map(|t| parse_outcome(&t))
+    std::fs::read_to_string(PRODUCER_ANSWERS.at(cfg).join(format!("{id}.result"))).ok().map(|t| parse_outcome(&t))
 }
 
 /// Wait for serve's answer.

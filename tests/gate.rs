@@ -35,7 +35,7 @@ fn gate(spool: &Path, results: &Path, client: &str, command: &str) -> Output {
 
 /// The WARN lines the gate queued for the server log.
 fn queued_warnings(spool: &Path, client: &str) -> Vec<String> {
-    std::fs::read_to_string(spool.join(client).join(magvault::gate::CLIENT_LOG))
+    std::fs::read_to_string(spool.join(client).join(magvault::layout::CLIENT_LOG))
         .unwrap_or_default()
         .lines()
         .filter(|l| l.split(' ').nth(1) == Some("WARN"))
@@ -52,7 +52,7 @@ fn an_encoder_command_from_a_client_key_is_refused_and_queued_for_the_server_log
     let w = queued_warnings(&spool, "dit-a");
     assert_eq!(w.len(), 1, "{w:?}");
     assert!(w[0].contains("Encoder by client key dit-a refused: "), "{}", w[0]);
-    std::fs::write(results.join(magvault::projects::PRODUCERS_FILE), "dit-b\n").unwrap();
+    std::fs::write(results.join(magvault::layout::List::Producers.file_name()), "dit-b\n").unwrap();
     assert!(!gate(&spool, &results, "dit-b", "encoder status").status.success(), "a producer key too");
     assert!(queued_warnings(&spool, "dit-b")[0].contains("Encoder by client producer key dit-b refused: "));
     let _ = std::fs::remove_dir_all(root);
@@ -67,7 +67,7 @@ fn a_normal_keys_job_card_is_refused_at_the_gate_and_queued_with_the_project_nam
     let w = queued_warnings(&spool, "dit-a");
     assert_eq!(w.len(), 1, "{w:?}");
     assert!(w[0].contains("Job card by client key dit-a refused: ") && w[0].ends_with(" (project Night)"), "{}", w[0]);
-    let jobcards = spool.join("dit-a").join(magvault::projects::JOBCARD_DIR);
+    let jobcards = spool.join("dit-a").join(magvault::layout::JOBCARD);
     assert!(!jobcards.exists(), "nothing reaches serve");
     let _ = std::fs::remove_dir_all(root);
 }
@@ -75,14 +75,14 @@ fn a_normal_keys_job_card_is_refused_at_the_gate_and_queued_with_the_project_nam
 #[test]
 fn a_producer_keys_job_card_is_refused_at_the_gate_without_a_frame_rate_or_with_serve_down() {
     let (root, spool, results) = gate_dirs("gate-jobcard-producer");
-    std::fs::write(results.join(magvault::projects::PRODUCERS_FILE), "dit-a\n").unwrap();
+    std::fs::write(results.join(magvault::layout::List::Producers.file_name()), "dit-a\n").unwrap();
     for command in
         [format!("jobcard {PROJECT} res=HD"), format!("jobcard {PROJECT} fps=50"), "jobcard ../x fps=25".into()]
     {
         assert!(!gate(&spool, &results, "dit-a", &command).status.success(), "{command}");
     }
     assert_eq!(queued_warnings(&spool, "dit-a").len(), 3, "each refusal is queued");
-    assert!(!spool.join("dit-a").join(magvault::projects::JOBCARD_DIR).exists(), "serve is down: nothing sent");
+    assert!(!spool.join("dit-a").join(magvault::layout::JOBCARD).exists(), "serve is down: nothing sent");
     let _ = std::fs::remove_dir_all(root);
 }
 

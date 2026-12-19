@@ -38,8 +38,6 @@ pub fn producer_keys(cfg: &Config) -> Vec<String> {
         .collect()
 }
 
-pub const PRODUCERS_FILE: &str = "producers.txt";
-
 /// The version line (rulebook §17) of `producers.txt`, its first line. Readers also accept
 /// the file without it (written before Wave 6).
 pub const PRODUCERS_FORMAT: &str = "magvault-producers/1";
@@ -50,14 +48,12 @@ pub fn parse_producers(text: &str) -> Vec<String> {
     text.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
 }
 
-pub const JOBCARD_DIR: &str = "jobcard";
-
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
 pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
     let text: String = std::iter::once(crate::textfile::version_line(PRODUCERS_FORMAT))
         .chain(producer_keys(cfg).iter().map(|l| format!("{l}\n")))
         .collect();
-    crate::textfile::publish(results, PRODUCERS_FILE, &text)
+    crate::textfile::publish(results, crate::layout::List::Producers.file_name(), &text)
 }
 
 /// `serve`: Job card requests from clients (`<spool>/<label>/jobcard/<id>.req`, written by
@@ -73,7 +69,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
         if !crate::gate::valid_client(&label) {
             continue;
         }
-        for path in queued(&c.path().join(JOBCARD_DIR)) {
+        for path in queued(&c.path().join(crate::layout::JOBCARD)) {
             let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             let by = format!("client key {label}");
@@ -108,7 +104,7 @@ pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &
                     }
                 },
             };
-            answer_client(results, &label, JOBCARD_DIR, &stem, &outcome);
+            answer_client(results, &label, crate::layout::JOBCARD, &stem, &outcome);
             let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
             n += 1;
         }
@@ -139,7 +135,7 @@ pub fn gate_jobcard(
     timeout: Duration,
 ) -> Result<Outcome> {
     let r = Request::requirements(project, req)?;
-    gate_request(spool_mine, results, client, r, JOBCARD_DIR, timeout)
+    gate_request(spool_mine, results, client, r, crate::layout::JOBCARD, timeout)
 }
 
 /// Gate side: queue a client's request in its folder `sub` (`jobcard`, `library`), with the
@@ -185,7 +181,7 @@ pub fn answer_client(results: &Path, label: &str, sub: &str, stem: &str, outcome
     let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
     let out = dir.join(format!("{sub}-{stem}.result"));
     // A failure shows as the gate's time-out; the one spool pass logs it (C2, to come).
-    let _ = atomic_write_mode(&out, render_outcome(outcome).as_bytes(), 0o640);
+    let _ = atomic_write_mode(&out, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE);
 }
 
 #[cfg(test)]
@@ -213,7 +209,7 @@ mod tests {
         let results = s.root.join("results");
         std::fs::create_dir_all(&results).unwrap();
         export_producers(&s.cfg, &results).unwrap();
-        let with = std::fs::read_to_string(results.join(PRODUCERS_FILE)).unwrap();
+        let with = std::fs::read_to_string(results.join(crate::layout::List::Producers.file_name())).unwrap();
         let now = with.strip_prefix(&crate::textfile::version_line(PRODUCERS_FORMAT)).unwrap().to_string();
         assert_eq!(parse_producers(&now), ["dit-a", "dit-b"]);
         assert_eq!(parse_producers(&with), parse_producers(&now));

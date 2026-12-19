@@ -68,18 +68,16 @@ crate::text_enum! {
         Unknown = "unknown",
     }
 }
+use crate::layout::{List, ALIVE_FILE, CLIENT_LOG};
 use crate::log::Level;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-/// `serve.alive` in the results folder: `alive <unix> <pid> <state>` every 2 s while
-/// `magvault serve` runs, `stopped <unix>` when it stops.
-pub const ALIVE_FILE: &str = "serve.alive";
+// The heartbeat (`layout::ALIVE_FILE`) says `alive <unix> <pid> <state>` every 2 s while
+// `magvault serve` runs, `stopped <unix>` when it stops.
 /// A heartbeat older than this means the committer is down.
 pub const ALIVE_MAX_AGE: u64 = 10;
-/// The per-client file the gate appends client lines to and `serve` drains.
-pub const CLIENT_LOG: &str = ".client-log";
 /// What the gate says on stderr when it refuses a command: an unknown verb or one this key
 /// may not use.
 pub const REFUSED: &str = "command refused by the Magvault gate";
@@ -229,7 +227,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
     if !mine.exists() {
         std::fs::create_dir_all(&mine).ctx("cannot create the client spool")?;
         // The group's setgid default applies when this fails; serve still reads the folder.
-        let _ = std::fs::set_permissions(&mine, std::fs::Permissions::from_mode(0o2770));
+        let _ = std::fs::set_permissions(&mine, std::fs::Permissions::from_mode(crate::layout::CLIENT_FOLDER_MODE));
     }
     let words: Vec<&str> = cmd.split_whitespace().collect();
     let verb = debug_label(&words);
@@ -267,9 +265,9 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             Ok(())
         }
         ["log"] => log_lines(&mine),
-        ["projects"] => reply(&published(results, "projects.txt")?),
+        ["projects"] => reply(&published(results, List::Projects.file_name())?),
         // §14 allowed: the gate verb `requirements` (a list), not a request action.
-        ["requirements"] => reply(&published(results, "requirements.txt")?),
+        ["requirements"] => reply(&published(results, List::Requirements.file_name())?),
         // PLAN.md "Producer key": the gate checks the key label. `role` says whether this
         // key may change the Job card; `jobcard` queues the change for serve (which checks
         // again and applies it) and prints serve's answer.
@@ -278,7 +276,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             Ok(())
         }
         ["jobcard", project, req @ ..] => jobcard(results, &mine, client, project, req),
-        ["assignments"] => reply(&published(results, "assignments.txt")?),
+        ["assignments"] => reply(&published(results, List::Assignments.file_name())?),
         // PLAN.md D34: the health file, or why it cannot be trusted (read-only). Always the
         // fixed path: the gate never takes a path from its environment, which an SSH client
         // may be allowed to set (AcceptEnv).
@@ -286,7 +284,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             let file = Path::new(crate::health::DEFAULT_PATH);
             reply(&crate::health::gate_text(file, crate::time::now_secs()))
         }
-        ["cameras"] => reply(&published(results, "cameras.txt")?),
+        ["cameras"] => reply(&published(results, List::Cameras.file_name())?),
         ["commit", folder] => {
             check_folder(folder)?;
             let dir = mine.join(folder);
@@ -353,7 +351,7 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     // queue it for the server log with the key label, as serve logs its own
     // refusals (hardware test 2026-12-02: a normal key's attempt was not logged).
     let refuse = |why: String| -> Result<()> {
-        let name = std::fs::read_to_string(results.join("projects.txt"))
+        let name = std::fs::read_to_string(results.join(List::Projects.file_name()))
             .ok()
             .and_then(|t| {
                 let t = crate::textfile::versioned(&t, crate::client::PROJECTS_FORMAT).ok()?;
@@ -448,7 +446,7 @@ fn reply_line(line: &str) -> Result<()> {
 /// The list is there but cannot be read: never "operator" (maintainability audit
 /// 2026-12-19, B1).
 fn is_producer(results: &Path, client: &str) -> Result<bool> {
-    let t = published(results, crate::projects::PRODUCERS_FILE)?;
+    let t = published(results, crate::layout::List::Producers.file_name())?;
     Ok(crate::projects::parse_producers(&t).iter().any(|l| l == client))
 }
 
@@ -482,7 +480,7 @@ mod tests {
         assert!(!is_producer(&d, "dit-a").unwrap(), "no list yet: not a producer");
         std::fs::write(d.join("cameras.txt"), "format: magvault-cameras/1\n").unwrap();
         assert_eq!(published(&d, "cameras.txt").unwrap(), "format: magvault-cameras/1\n");
-        std::fs::write(d.join(crate::projects::PRODUCERS_FILE), "dit-a\n").unwrap();
+        std::fs::write(d.join(crate::layout::List::Producers.file_name()), "dit-a\n").unwrap();
         assert!(is_producer(&d, "dit-a").unwrap());
         // There but unreadable (a folder in its place stands in for a missing permission).
         for name in ["projects.txt", "requirements.txt", "assignments.txt"] {
@@ -490,8 +488,8 @@ mod tests {
             let e = published(&d, name).unwrap_err().to_string();
             assert!(e.starts_with(&format!("cannot read the server's {name}: ")), "{e}");
         }
-        std::fs::remove_file(d.join(crate::projects::PRODUCERS_FILE)).unwrap();
-        std::fs::create_dir(d.join(crate::projects::PRODUCERS_FILE)).unwrap();
+        std::fs::remove_file(d.join(crate::layout::List::Producers.file_name())).unwrap();
+        std::fs::create_dir(d.join(crate::layout::List::Producers.file_name())).unwrap();
         assert!(is_producer(&d, "dit-a").is_err(), "never \"operator\" on a read error");
         let _ = std::fs::remove_dir_all(&d);
     }

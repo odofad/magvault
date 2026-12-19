@@ -28,7 +28,7 @@ fn producer_keys(s: &Server, labels: &str) {
 
 /// A Job card request from client key `label`, as the gate writes it.
 fn job_card(spool: &Path, label: &str, r: &Request) {
-    let dir = spool.join(label).join(projects::JOBCARD_DIR);
+    let dir = spool.join(label).join(magvault::layout::JOBCARD);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{}.req", r.id)), r.render()).unwrap();
 }
@@ -120,7 +120,7 @@ fn the_gate_numbers_a_keys_job_cards_and_serve_applies_them_in_that_order() {
     for f in [30, 50] {
         assert!(projects::gate_jobcard(&mine, &results, "dit-a", &p, fps(f), Duration::ZERO).is_err());
     }
-    let dir = mine.join(projects::JOBCARD_DIR);
+    let dir = mine.join(magvault::layout::JOBCARD);
     let mut seqs: Vec<(u64, Option<u32>)> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -191,7 +191,7 @@ fn the_producer_list_for_the_gate_holds_the_valid_labels_of_the_setting() {
     producer_keys(&s, "dit-a, Not Valid, dit-b");
     projects::export_producers(&s.cfg, &results).unwrap();
     assert_eq!(
-        std::fs::read_to_string(results.join(projects::PRODUCERS_FILE)).unwrap(),
+        std::fs::read_to_string(results.join(magvault::layout::List::Producers.file_name())).unwrap(),
         "format: magvault-producers/1\ndit-a\ndit-b\n"
     );
 }

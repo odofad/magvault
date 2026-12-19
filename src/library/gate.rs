@@ -94,7 +94,7 @@ fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Pat
     if let Err(st) = crate::gate::serve_state(results).alive() {
         crate::bail!("{st}; nothing was sent");
     }
-    let o = crate::projects::gate_request(mine, results, client, r, super::apply::CLIENT_DIR, ANSWER_WAIT)?;
+    let o = crate::projects::gate_request(mine, results, client, r, crate::layout::LIBRARY, ANSWER_WAIT)?;
     if !o.ok {
         crate::bail!("refused by serve: {}", o.message);
     }

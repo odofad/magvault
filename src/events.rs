@@ -215,7 +215,7 @@ impl Publisher {
 
 /// Write one event file atomically, readable by the events folder's group.
 fn write(path: &Path, text: &str) -> Result<()> {
-    crate::textfile::atomic_write_mode(path, text.as_bytes(), 0o640)
+    crate::textfile::atomic_write_mode(path, text.as_bytes(), crate::layout::SHARED_FILE)
 }
 
 /// Delete the event files in `dir` from before the [`KEEP_DAYS`] window; other files stay.

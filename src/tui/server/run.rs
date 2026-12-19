@@ -240,12 +240,12 @@ mod tests {
     #[test]
     fn one_batch_at_a_time_and_a_refusal_is_not_wiped_by_the_next_batch() {
         let s = testkit::server("tui-one-batch");
-        let results = projects::results_dir(&s.cfg);
-        for d in [projects::spool_dir(&s.cfg), projects::admin_spool_dir(&s.cfg), results.clone()] {
+        let results = crate::layout::PRODUCER_ANSWERS.at(&s.cfg);
+        for d in [crate::layout::PRODUCER_SPOOL.at(&s.cfg), crate::layout::ADMIN_SPOOL.at(&s.cfg), results.clone()] {
             std::fs::create_dir_all(d).unwrap();
         }
         let now = crate::time::now_secs();
-        std::fs::write(results.join(crate::gate::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();
+        std::fs::write(results.join(crate::layout::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();
         let mut app = App::new("op", true);
         let first = vec![Request::new(RequestAction::Close).unwrap()];
         submit(&s.cfg, &mut app, &first);
@@ -268,12 +268,12 @@ mod tests {
         let s = testkit::server("tui-log-run");
         testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
-        let results = projects::results_dir(&s.cfg);
-        std::fs::create_dir_all(projects::spool_dir(&s.cfg)).unwrap();
-        std::fs::create_dir_all(projects::admin_spool_dir(&s.cfg)).unwrap();
+        let results = crate::layout::PRODUCER_ANSWERS.at(&s.cfg);
+        std::fs::create_dir_all(crate::layout::PRODUCER_SPOOL.at(&s.cfg)).unwrap();
+        std::fs::create_dir_all(crate::layout::ADMIN_SPOOL.at(&s.cfg)).unwrap();
         std::fs::create_dir_all(&results).unwrap();
         let now = crate::time::now_secs();
-        std::fs::write(results.join(crate::gate::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();
+        std::fs::write(results.join(crate::layout::ALIVE_FILE), format!("alive {now} 1 idle\n")).unwrap();
         let mut app = App::new("op", true);
         app.screen = Screen::Logging;
         log_load(&s.cfg, &mut app);

@@ -118,7 +118,7 @@ fn write(config: &Path, keys: &[ClientKey]) -> Result<()> {
         .collect();
     let p = path(config);
     // Read by sshd's AuthorizedKeysCommand user (the admin's group).
-    atomic_write_mode(&p, text.as_bytes(), 0o640)
+    atomic_write_mode(&p, text.as_bytes(), crate::layout::SHARED_FILE)
 }
 
 /// A label for a new key: a gate label no key has yet (the Key module and `magvault keys`
@@ -184,7 +184,12 @@ pub fn authorized_lines(cfg: &crate::config::Config, exe: &Path, user: &str) -> 
     if user != CLIENT_USER {
         return Ok(String::new());
     }
-    let paths = [exe.to_path_buf(), cfg.dir.clone(), crate::serve::spool_dir(cfg), crate::serve::results_dir(cfg)];
+    let paths = [
+        exe.to_path_buf(),
+        cfg.dir.clone(),
+        crate::layout::CLIENT_SPOOL.at(cfg),
+        crate::layout::CLIENT_ANSWERS.at(cfg),
+    ];
     for p in &paths {
         let s = p.display().to_string();
         if s.chars().any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '\\')) {
@@ -326,8 +331,8 @@ mod tests {
         let want = format!(
             "restrict,command=\"/usr/local/bin/magvault --config {} gate --spool {} --results {} --client dit-cart-a\" {} magvault:dit-cart-a\n",
             s.cfg.dir.display(),
-            crate::serve::spool_dir(&s.cfg).display(),
-            crate::serve::results_dir(&s.cfg).display(),
+            crate::layout::CLIENT_SPOOL.at(&s.cfg).display(),
+            crate::layout::CLIENT_ANSWERS.at(&s.cfg).display(),
             ED_A.rsplit_once(' ').unwrap().0,
         );
         assert_eq!(out, want);

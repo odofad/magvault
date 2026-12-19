@@ -118,6 +118,7 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
+| `layout.rs` | Every folder and published file under the incoming root, with its mode: the spools, the answer folders, the lists for clients, the heartbeat (`FOLDERS`, `List`). |
 | `gate.rs` | Forced command of every client SSH key: upload spool (`rrsync -wo`), proxy download (`rrsync -ro`), results, and the small verbs (projects, job card, library). Never writes the database. |
 | `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, writes the event files, runs log retention, hosts the encoder and zmag workers. |
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
@@ -220,6 +221,7 @@ compliance baseline name the same measures.
 | serve's state and its wire words | `gate.rs` (`ServeState`) | `serve_state()`, `is_alive()`, `alive()`, `ServeState::parse` | measure `serve_words_outside_gate`, test `serve_states_are_the_words_clients_already_read` |
 | Client verbs and the gate's replies | `gate.rs`; the library verbs in `library/gate.rs` | `client::Transport` on the client | test `commit_answers_are_the_words_clients_already_read`; the contract golden files (`tests/contract/`) |
 | A file written whole with its mode (answers, lists for clients, the heartbeat, the health file, events, the keys file) | `textfile::atomic_write_mode` (the mode set before the rename), `textfile::publish` for a list (written only when it changed), `textfile::replace_quickly` for the heartbeat | Them; never `std::fs::write` then `set_permissions` | test `a_file_is_replaced_with_its_mode_and_a_list_only_when_it_changed`; review only for a write that goes around them |
+| Where requests arrive and answers go; the files clients read; their modes | `layout.rs` (`ADMIN_SPOOL`, `PRODUCER_SPOOL`, `PRODUCER_ANSWERS`, `CLIENT_SPOOL`, `CLIENT_ANSWERS`, `List`, the file modes) | `layout::X.at(cfg)`, `List::X.file_name()`, `layout::SHARED_FILE`; never a folder name or mode written out | test `the_folders_and_files_keep_the_names_clients_and_the_gate_already_use`; review only for a literal |
 | A text file rewritten in place (cards, lists, counters) | `textfile::rewrite` (lock, version line, newer-version refusal) | `textfile::rewrite` | test `rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file`; review only for a rewrite that skips it |
 | The mag card's format | `magcard.rs` | Its parse and write functions | review only |
 | Logging fields | `cliplog::Field` (with `kind()`) and `ClipLog` | `ClipLog::{text, names, set_from}`, `card_value`, `set_field` | test `every_field_is_read_written_and_put_back_by_its_kind` |

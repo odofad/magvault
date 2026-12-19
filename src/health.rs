@@ -280,7 +280,7 @@ fn write(path: &Path, text: &str) -> Result<()> {
         crate::bail!("{} is missing (serve's unit creates it: RuntimeDirectory=magvault)", dir.display());
     }
     // Readable by everyone: outside monitors read it (app-health/1).
-    crate::textfile::atomic_write_mode(path, text.as_bytes(), 0o644)
+    crate::textfile::atomic_write_mode(path, text.as_bytes(), crate::layout::HEALTH_FILE)
 }
 
 /// What a reader makes of the file.

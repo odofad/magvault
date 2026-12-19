@@ -12,9 +12,6 @@ use crate::mag::store::{self as mags, MagStatus};
 use crate::projects::{Applied, ApplyCtx, Outcome, Request, RequestAction};
 use std::path::{Path, PathBuf};
 
-/// The folder a client's Library requests wait in: `<spool>/<label>/library/`.
-pub const CLIENT_DIR: &str = "library";
-
 /// serve: the Library requests clients sent through the gate (PLAN.md "Library module",
 /// client: "Export creates a request on the server"), in the order sent (D2). Only the
 /// Library's actions; applied as the server's own, logged with the key's label. The answer
@@ -27,11 +24,11 @@ pub fn apply_client_requests(cfg: &Config, db: &Db, log: &Log, spool: &Path, res
         if !crate::gate::valid_client(&label) {
             continue;
         }
-        for path in crate::projects::queued(&c.path().join(CLIENT_DIR)) {
+        for path in crate::projects::queued(&c.path().join(crate::layout::LIBRARY)) {
             let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let outcome =
                 client_request(cfg, db, log, &label, &stem, &std::fs::read_to_string(&path).unwrap_or_default());
-            crate::projects::answer_client(results, &label, CLIENT_DIR, &stem, &outcome);
+            crate::projects::answer_client(results, &label, crate::layout::LIBRARY, &stem, &outcome);
             let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
             n += 1;
         }

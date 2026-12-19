@@ -21,6 +21,7 @@ use crate::db::{self, Db};
 use crate::error::{Context, Error, Result};
 use crate::ingest::{self, expected_of, is_mag_folder, FileEntry, ProjectChoice};
 use crate::interrupt;
+use crate::layout::List;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::probe;
@@ -35,14 +36,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub fn spool_dir(cfg: &Config) -> PathBuf {
-    cfg.paths.incoming.join(".clients")
-}
-
-pub fn results_dir(cfg: &Config) -> PathBuf {
-    cfg.paths.incoming.join(".results")
-}
-
 fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
     if !p.exists() {
         std::fs::create_dir_all(p).ctx(format!("cannot create {}", p.display()))?;
@@ -56,8 +49,9 @@ fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
 /// removes another's request), its results, and the admin's own spool (0700; security
 /// review 2026-12-12, S2). The modes are set on existing folders too.
 fn request_spools(cfg: &Config, log: &Log) -> Result<()> {
-    mkdir_mode(&crate::projects::results_dir(cfg), 0o2750)?;
-    for (dir, mode) in [(crate::projects::admin_spool_dir(cfg), 0o700), (crate::projects::spool_dir(cfg), 0o3770)] {
+    use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
+    mkdir_mode(&PRODUCER_ANSWERS.at(cfg), PRODUCER_ANSWERS.mode)?;
+    for (dir, mode) in [(ADMIN_SPOOL.at(cfg), ADMIN_SPOOL.mode), (PRODUCER_SPOOL.at(cfg), PRODUCER_SPOOL.mode)] {
         mkdir_mode(&dir, mode)?;
         // A folder serve does not own keeps its mode; serve still works, and says so.
         if let Err(e) = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)) {
@@ -82,14 +76,14 @@ impl Heartbeat {
     fn start(results: &[&Path]) -> Heartbeat {
         let stop = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new("idle".to_string()));
-        let paths: Vec<PathBuf> = results.iter().map(|r| r.join(crate::gate::ALIVE_FILE)).collect();
+        let paths: Vec<PathBuf> = results.iter().map(|r| r.join(crate::layout::ALIVE_FILE)).collect();
         let (s2, st2, p2) = (stop.clone(), state.clone(), paths.clone());
         let thread = std::thread::spawn(move || {
             while !s2.load(Ordering::SeqCst) {
                 let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), crate::util::lock(&st2));
                 for p in &p2 {
                     // The heartbeat is rewritten every 2 s; one missed beat is within its 10 s margin.
-                    let _ = crate::textfile::replace_quickly(p, line.as_bytes(), 0o640);
+                    let _ = crate::textfile::replace_quickly(p, line.as_bytes(), crate::layout::SHARED_FILE);
                 }
                 for _ in 0..20 {
                     if s2.load(Ordering::SeqCst) {
@@ -115,7 +109,11 @@ impl Drop for Heartbeat {
         }
         for p in &self.paths {
             // Best effort at shutdown: without it the heartbeat goes stale and reads as down.
-            let _ = crate::textfile::replace_quickly(p, format!("stopped {}\n", time::now_secs()).as_bytes(), 0o640);
+            let _ = crate::textfile::replace_quickly(
+                p,
+                format!("stopped {}\n", time::now_secs()).as_bytes(),
+                crate::layout::SHARED_FILE,
+            );
         }
     }
 }
@@ -156,8 +154,8 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
             }
             *rate = ClientRate { window: now / 60, ..Default::default() };
         }
-        let path = c.path().join(crate::gate::CLIENT_LOG);
-        let reading = c.path().join(format!("{}.reading", crate::gate::CLIENT_LOG));
+        let path = c.path().join(crate::layout::CLIENT_LOG);
+        let reading = c.path().join(format!("{}.reading", crate::layout::CLIENT_LOG));
         if std::fs::rename(&path, &reading).is_err() {
             continue;
         }
@@ -199,15 +197,15 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut retained = std::time::Instant::now();
     let db = Db::open(&cfg.paths.db_file())?;
     db::ensure_schema(&db)?;
-    let spool = spool_dir(cfg);
-    let results = results_dir(cfg);
-    mkdir_mode(&spool, 0o2770)?;
-    mkdir_mode(&results, 0o2750)?;
+    let spool = crate::layout::CLIENT_SPOOL.at(cfg);
+    let results = crate::layout::CLIENT_ANSWERS.at(cfg);
+    mkdir_mode(&spool, crate::layout::CLIENT_SPOOL.mode)?;
+    mkdir_mode(&results, crate::layout::CLIENT_ANSWERS.mode)?;
     // Producer spool (Project manager requests) and its results (docs/phase2.md).
     request_spools(cfg, &log)?;
     // Event files for outside scripts (PLAN.md D29): 2750, the admin gives it a group.
     if let Some(dir) = &cfg.paths.events {
-        mkdir_mode(dir, 0o2750)?;
+        mkdir_mode(dir, crate::layout::EVENTS_MODE)?;
     }
     let mut events = crate::events::Publisher::default();
     // The health file for outside monitors (PLAN.md D34); not for `--once`.
@@ -216,7 +214,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     if !once {
         crate::encoder::record_live(cfg, &db, &log);
     }
-    let beat = Heartbeat::start(&[&results, &crate::projects::results_dir(cfg)]);
+    let beat = Heartbeat::start(&[&results, &crate::layout::PRODUCER_ANSWERS.at(cfg)]);
     // The encoder worker (its own thread and database connection); not for `--once`.
     let worker = if once { None } else { Some(start_encoder(cfg, &log)?) };
     // The zmag worker (pools, auto-backup, whole-mag copies); not for `--once`.
@@ -335,20 +333,20 @@ fn export_projects(db: &Db, results: &Path) -> Result<()> {
     let text: String = std::iter::once(version_line(crate::client::PROJECTS_FORMAT))
         .chain(rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)))
         .collect();
-    crate::textfile::publish(results, "projects.txt", &text)?;
+    crate::textfile::publish(results, List::Projects.file_name(), &text)?;
     // Requirements of open projects: `uuid | fps=25 res=HD` (only projects that set some).
     let rows = crate::projects::store::open_with_requirements(db)?;
     let text: String = std::iter::once(version_line(crate::client::REQUIREMENTS_FORMAT))
         .chain(rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)))
         .collect();
-    crate::textfile::publish(results, "requirements.txt", &text)
+    crate::textfile::publish(results, List::Requirements.file_name(), &text)
 }
 
 /// The server's camera profiles for clients (checked before an upload, PLAN.md "Camera
 /// profiles": the server is authoritative).
 fn export_cameras(cfg: &Config, results: &Path) -> Result<()> {
     let text = crate::client::render_cameras(&profiles::load_cameras(&cfg.paths.cameras).profiles);
-    crate::textfile::publish(results, "cameras.txt", &text)
+    crate::textfile::publish(results, List::Cameras.file_name(), &text)
 }
 
 fn ready_requests(spool: &Path) -> Vec<(String, String)> {
@@ -386,9 +384,9 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     // (it would wait until its timeout without a word).
     let answer = |text: String| {
         let text = format!("{}{text}", version_line(crate::gate::COMMIT_RESULT_FORMAT));
-        if let Err(e) = mkdir_mode(&rdir, 0o2750)
-            .and_then(|()| crate::textfile::atomic_write_mode(&result_path, text.as_bytes(), 0o640))
-        {
+        if let Err(e) = mkdir_mode(&rdir, crate::layout::CLIENT_ANSWERS_MODE).and_then(|()| {
+            crate::textfile::atomic_write_mode(&result_path, text.as_bytes(), crate::layout::SHARED_FILE)
+        }) {
             log.error("serve", &format!("cannot write the result of {folder} for client {client}: {}", e.msg()), &[]);
         }
     };
@@ -568,7 +566,7 @@ mod tests {
     #[test]
     fn a_list_that_cannot_be_published_is_said_once_and_tried_again() {
         let s = crate::testkit::server("serve-lists");
-        let results = results_dir(&s.cfg);
+        let results = crate::layout::CLIENT_ANSWERS.at(&s.cfg);
         std::fs::create_dir_all(results.join("projects.txt")).unwrap();
         let log = Log::new(&s.cfg.paths.logs);
         let mut said = None;
@@ -633,7 +631,7 @@ mod tests {
         for i in 0..50 {
             text.push_str(&format!("1 WARN [2026-11-27T08:00:00Z] server up, committer down #{i}\n"));
         }
-        std::fs::write(spool.join("rafiki").join(crate::gate::CLIENT_LOG), text).unwrap();
+        std::fs::write(spool.join("rafiki").join(crate::layout::CLIENT_LOG), text).unwrap();
         let log = Log::new(&logs);
         let mut rates = BTreeMap::new();
         drain_client_logs(&spool, &log, &mut rates);
@@ -648,7 +646,7 @@ mod tests {
         );
         assert!(!all.contains("DEBUG") && !all.contains("BOGUS"), "DEBUG only with debug on; unknown levels dropped");
         assert_eq!(rates["rafiki"].dropped, 20);
-        assert!(!spool.join("rafiki").join(crate::gate::CLIENT_LOG).exists(), "drained");
+        assert!(!spool.join("rafiki").join(crate::layout::CLIENT_LOG).exists(), "drained");
         let _ = std::fs::remove_dir_all(&base);
     }
 }

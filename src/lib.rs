@@ -26,6 +26,7 @@ pub mod ingest;
 pub mod init;
 pub mod interrupt;
 pub mod keys;
+pub mod layout;
 pub mod library;
 pub mod log;
 pub mod logretention;

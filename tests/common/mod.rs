@@ -46,9 +46,9 @@ pub fn server(name: &str) -> Server {
     let cfg = magvault::config::load(&root.join("config")).unwrap();
     let db = Db::open(&cfg.paths.db_file()).unwrap();
     magvault::db::ensure_schema(&db).unwrap();
-    std::fs::create_dir_all(projects::spool_dir(&cfg)).unwrap();
-    std::fs::create_dir_all(projects::admin_spool_dir(&cfg)).unwrap();
-    std::fs::create_dir_all(projects::results_dir(&cfg)).unwrap();
+    std::fs::create_dir_all(magvault::layout::PRODUCER_SPOOL.at(&cfg)).unwrap();
+    std::fs::create_dir_all(magvault::layout::ADMIN_SPOOL.at(&cfg)).unwrap();
+    std::fs::create_dir_all(magvault::layout::PRODUCER_ANSWERS.at(&cfg)).unwrap();
     let log = Log::new(&cfg.paths.logs);
     Server { root, cfg, db, log }
 }

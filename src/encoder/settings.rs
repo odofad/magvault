@@ -127,7 +127,7 @@ pub fn live(cfg: &Config, db: &Db) -> Live {
         Ok(b) => backend_line(&b),
         Err(e) => format!("not usable: {}", e.msg()),
     };
-    let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)).is_alive();
+    let alive = crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg)).is_alive();
     let rec = db.encoder_live().unwrap_or_default();
     match (alive, rec.backend) {
         (true, Some(line)) => {
@@ -182,7 +182,7 @@ mod tests {
         let mut s = crate::testkit::server("enc-live");
         s.cfg.settings.encoder = Some("cpu".into());
         record_live(&s.cfg, &s.db, &Log::new(&s.cfg.paths.logs));
-        let alive = crate::projects::results_dir(&s.cfg).join(crate::gate::ALIVE_FILE);
+        let alive = crate::layout::PRODUCER_ANSWERS.at(&s.cfg).join(crate::layout::ALIVE_FILE);
         std::fs::create_dir_all(alive.parent().unwrap()).unwrap();
         std::fs::write(&alive, format!("alive {} 42 idle\n", crate::time::now_secs())).unwrap();
         let l = live(&s.cfg, &s.db);

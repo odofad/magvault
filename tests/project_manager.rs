@@ -208,7 +208,7 @@ fn a_merged_temp_is_not_reopened_nor_a_real_project_whose_name_is_taken_again() 
 #[test]
 fn every_request_is_answered_and_removed_even_a_malformed_one() {
     let s = server("pm-malformed");
-    let spool = projects::spool_dir(&s.cfg);
+    let spool = magvault::layout::PRODUCER_SPOOL.at(&s.cfg);
     let garbage = uuid(7);
     std::fs::write(spool.join(format!("{garbage}.req")), "not a request\n").unwrap();
     let r = request(A::Create, named("Night", Some(25)));
@@ -226,9 +226,9 @@ fn submitted_requests_carry_the_spools_next_seq_and_are_applied_in_that_order() 
     let s = server("pm-seq");
     let now = std::time::SystemTime::now();
     let secs = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    let results = projects::results_dir(&s.cfg);
+    let results = magvault::layout::PRODUCER_ANSWERS.at(&s.cfg);
     std::fs::create_dir_all(&results).unwrap();
-    std::fs::write(results.join(magvault::gate::ALIVE_FILE), format!("alive {secs} 1 idle\n")).unwrap();
+    std::fs::write(results.join(magvault::layout::ALIVE_FILE), format!("alive {secs} 1 idle\n")).unwrap();
     let first = request(A::Create, named("Night", Some(25)));
     let second = request(A::Create, named("NIGHT", Some(50)));
     let third = request(A::Create, named("DAY", Some(25)));
@@ -304,7 +304,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     // Security review 2026-12-12, S2: the producer spool is shared, so who owns a file there
     // decides nothing. This test runs as the admin (the account that owns the database).
     let s = server("pm-admin-spool");
-    let producer = projects::spool_dir(&s.cfg);
+    let producer = magvault::layout::PRODUCER_SPOOL.at(&s.cfg);
     let forget = |n| request(A::ZmagForget, |r| r.zmag_mut().zmag = format!("zmag-0{n}"));
     // An admin-only action in the producer spool is refused, even in a file the admin owns.
     let r = forget(1);
@@ -313,7 +313,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     let o = projects::result(&s.cfg, &r.id).unwrap();
     assert!(!o.ok && o.message.contains("admin"), "{}", o.message);
     // In the admin's spool: a symlink or a second hard link to an admin file is refused.
-    let admin = projects::admin_spool_dir(&s.cfg);
+    let admin = magvault::layout::ADMIN_SPOOL.at(&s.cfg);
     let real = forget(2);
     let kept = s.root.join("kept.req");
     std::fs::write(&kept, real.render()).unwrap();

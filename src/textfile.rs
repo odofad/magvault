@@ -137,14 +137,15 @@ pub fn replace_quickly(path: &Path, data: &[u8], mode: u32) -> Result<()> {
     write_replace(path, data, Some(mode), Durability::Quick)
 }
 
-/// A list published for clients (or other readers) in `dir`: written with mode `0o640`, and
+/// A list published for clients (or other readers) in `dir`: written with mode
+/// [`crate::layout::SHARED_FILE`], and
 /// only when its text changed, so a reader's rsync sees no change for nothing. A list that
 /// is missing or cannot be read is written again.
 pub fn publish(dir: &Path, name: &str, text: &str) -> Result<()> {
     let path = dir.join(name);
     match std::fs::read_to_string(&path) {
         Ok(old) if old == text => Ok(()),
-        _ => atomic_write_mode(&path, text.as_bytes(), 0o640),
+        _ => atomic_write_mode(&path, text.as_bytes(), crate::layout::SHARED_FILE),
     }
 }
 

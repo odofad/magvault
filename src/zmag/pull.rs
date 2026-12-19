@@ -223,7 +223,7 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
 /// committed one is. The mags folder itself is the server user's (`magvault:magvault` on
 /// elever); it is used only where there is no client spool.
 fn group_source(cfg: &Config) -> std::path::PathBuf {
-    let spool = crate::serve::spool_dir(cfg);
+    let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     if spool.is_dir() {
         spool
     } else {
@@ -336,7 +336,7 @@ mod tests {
     #[test]
     fn a_pulled_mag_takes_the_client_spools_group() {
         let s = testkit::server("zmag-pull-group");
-        let spool = crate::serve::spool_dir(&s.cfg);
+        let spool = crate::layout::CLIENT_SPOOL.at(&s.cfg);
         // No client spool: the mags folder's group.
         if spool.is_dir() {
             std::fs::remove_dir_all(&spool).unwrap();

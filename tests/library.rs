@@ -100,7 +100,7 @@ fn a_client_key_browses_the_library_and_its_export_requests_are_applied_by_serve
     // Export requests wait for serve's answer: serve runs beside the gate here.
     let (spool, results) = (s.root.join("gate/clients"), s.root.join("gate/results"));
     std::fs::create_dir_all(&results).unwrap();
-    std::fs::write(results.join(magvault::gate::ALIVE_FILE), format!("alive {} 1 idle\n", now_secs())).unwrap();
+    std::fs::write(results.join(magvault::layout::ALIVE_FILE), format!("alive {} 1 idle\n", now_secs())).unwrap();
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let serve = {
         let (cfg, stop, spool, results) = (s.cfg.clone(), stop.clone(), spool.clone(), results.clone());

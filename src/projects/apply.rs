@@ -5,12 +5,13 @@
 use super::action::{Group, RequestAction};
 use super::request::{render_outcome, Outcome, Request};
 use super::store::{self, Kind, Project, ProjectStatus};
-use super::{admin_spool_dir, is_admin, own_uid, results_dir, spool_dir, user_name};
+use super::{is_admin, own_uid, user_name};
 use crate::cardinfo::{self, Requirements};
 use crate::catalog;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
+use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
 use crate::log::{Level, Log};
 use crate::textfile::{atomic_write_mode, check_card_field};
 use crate::time;
@@ -28,7 +29,7 @@ enum From {
 /// `serve`: apply every queued request, the admin's spool first, each oldest first. Each
 /// gets a result file; the request file is removed. Returns how many were handled.
 pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
-    [(admin_spool_dir(cfg), From::Admin), (spool_dir(cfg), From::Producer)]
+    [(ADMIN_SPOOL.at(cfg), From::Admin), (PRODUCER_SPOOL.at(cfg), From::Producer)]
         .into_iter()
         .map(|(dir, from)| apply_dir(cfg, db, log, &dir, from))
         .sum()
@@ -52,7 +53,7 @@ fn read_request(path: &std::path::Path) -> std::result::Result<(u32, String), St
 
 /// One spool's requests, oldest first.
 fn apply_dir(cfg: &Config, db: &Db, log: &Log, spool: &std::path::Path, from: From) -> usize {
-    let results = results_dir(cfg);
+    let results = PRODUCER_ANSWERS.at(cfg);
     let Ok(rd) = std::fs::read_dir(spool) else { return 0 };
     let reqs: Vec<(i64, PathBuf)> = rd
         .flatten()
@@ -116,7 +117,7 @@ fn answer(results: &std::path::Path, stem: &str, outcome: &Outcome, log: &Log) {
         return;
     }
     let path = results.join(format!("{stem}.result"));
-    if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), 0o640) {
+    if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE) {
         log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
     }
 }

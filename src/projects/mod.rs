@@ -55,7 +55,7 @@ pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, Se
 pub(crate) use jobcard::queued;
 pub use jobcard::{
     answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,
-    JOBCARD_DIR, PRODUCERS_FILE, PRODUCERS_FORMAT,
+    PRODUCERS_FORMAT,
 };
 pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, SEQ_FILE, SEQ_FORMAT};
 
@@ -83,28 +83,13 @@ impl Counts {
     }
 }
 
-pub fn spool_dir(cfg: &Config) -> PathBuf {
-    cfg.paths.incoming.join(".producer")
-}
-
-/// The admin's own spool (security review 2026-12-12, S2): mode 0700, serve's account only.
-/// Admin-only requests are taken from here and nowhere else, so who owns a file in the
-/// shared producer spool no longer decides anything.
-pub fn admin_spool_dir(cfg: &Config) -> PathBuf {
-    cfg.paths.incoming.join(".admin")
-}
-
 /// Where this account's requests go: the admin's spool for the account serve runs as, the
 /// producer spool for every other.
 pub fn my_spool(cfg: &Config) -> PathBuf {
     match own_uid() {
-        Some(uid) if is_admin(uid, serve_uid(cfg)) => admin_spool_dir(cfg),
-        _ => spool_dir(cfg),
+        Some(uid) if is_admin(uid, serve_uid(cfg)) => crate::layout::ADMIN_SPOOL.at(cfg),
+        _ => crate::layout::PRODUCER_SPOOL.at(cfg),
     }
-}
-
-pub fn results_dir(cfg: &Config) -> PathBuf {
-    cfg.paths.incoming.join(".producer-results")
 }
 
 /// Give a file the mode its readers need (`0o640`: serve's group; `0o660`: a request).
@@ -127,7 +112,7 @@ pub fn is_admin(uid: u32, serve_uid: Option<u32>) -> bool {
 /// The account serve runs as, seen from another process: the owner of serve's heartbeat
 /// file (serve rewrites it every two seconds), else of the database (serve is its writer).
 pub fn serve_uid(cfg: &Config) -> Option<u32> {
-    serve_uid_from(&results_dir(cfg).join(crate::gate::ALIVE_FILE), &cfg.paths.db_file())
+    serve_uid_from(&crate::layout::PRODUCER_ANSWERS.at(cfg).join(crate::layout::ALIVE_FILE), &cfg.paths.db_file())
 }
 
 fn serve_uid_from(heartbeat: &Path, db: &Path) -> Option<u32> {
@@ -157,7 +142,7 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
         let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
         text.push_str(&format!("{} | {} | {} | {}\n", m.id, p.id, p.name, p.kind));
     }
-    crate::textfile::publish(results, "assignments.txt", &text)
+    crate::textfile::publish(results, crate::layout::List::Assignments.file_name(), &text)
 }
 
 #[cfg(test)]
