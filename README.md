@@ -105,7 +105,7 @@ Each phase leaves a usable terminal system. Full detail is in PLAN.md.
 
 **Phases 0–4 closed.** Phase 4 closed on 16 December 2026 after hardware tests, security review, and serval close-out. Findings fixed and pushed.
 
-**Phase 5 built** (16 December 2026). Export bins, Key module, Logs, Settings, Sudo helper, event files and the Profile Editor are in, and every screen action has a command (no CLI gap left; `docs/tui-cli-parity.md`). Its hardware test on serval is running (the phase gate); its security review is done (`docs/tests/security-phase5-20261218.md`).
+**Phase 5 built** (16 December 2026). Export bins, Key module, Logs, Settings, Sudo helper, event files and the Profile Editor are in, and every screen action has a command (no CLI gap left; `docs/tui-cli-parity.md`). Its hardware test on serval passed P00–P17 at `caa16e6` (`docs/tests/phase5-serval-caa16e6-20261219.md`); the rest, P18–P27b, runs in the retest on the newest build, which closes the phase. Its security review is done (`docs/tests/security-phase5-20261218.md`).
 
 **Built since** (18 December 2026): the server dashboard moves with the arrow keys (D25), and the health file for monitors with `magvault status --check` (D34).
 
