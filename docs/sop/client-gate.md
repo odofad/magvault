@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin. Clients reach the server only through SSH as the account `magvaultclient`, whose every key runs the gate (`magvault gate`) as a forced command. This SOP lists what that account must be able to read, and nothing more.
 
-Status: 19 December 2026, from the Phase 5 hardware test on serval (`docs/tests/phase5-serval-caa16e6-20261219.md`, finding 1).
+Status: 19 December 2026, from the Phase 5 hardware test on serval (`docs/tests/phase5-serval-caa16e6-20261219.md`, findings 1 and 2).
 
 ## What the gate reads
 
@@ -64,3 +64,35 @@ The account can read the whole database file, not only what the verbs show. That
 
 From Phase 8 the gate answers from the published catalogue copy (D41), as readers do (D36), and this database grant is removed. From Phase 10 the client accounts are a group (D32), and the grants go to that group.
 
+## sshd: the Key module is the only source of client keys
+
+sshd asks `magvault authorized-keys` for `magvaultclient`'s keys (the Key module, `<config>/client-keys.txt`). It must not read `~magvaultclient/.ssh/authorized_keys` as well:
+- A key that is only in that file logs in without the Key module knowing it, and **revoking it in the Key module does not stop it**.
+- A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so the Library verbs answer `this needs the server config`.
+
+The `Match` block, in its own file such as `/etc/ssh/sshd_config.d/60-magvault-keys.conf`:
+
+```
+Match User magvaultclient
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand /usr/local/bin/magvault --config /home/magvault/config authorized-keys %u
+    AuthorizedKeysCommandUser magvault
+```
+
+### Moving from hand-written lines (Phase 1) to the Key module
+
+Do it in this order, so no client is locked out and no key is left behind:
+
+1. List the hand-written keys: `sudo cat ~magvaultclient/.ssh/authorized_keys`. For each line, note its label (the gate's `--client` name) and its public key.
+2. Add each one to the Key module, under the same label: save the public key (`ssh-ed25519 AAAA… label`) to a file and run `magvault keys add <label> <file>`, or paste it in the Key module (`k`, then `p`). A key whose label is not lower-case letters, digits and `-` gets a new label; tell its client.
+3. `magvault keys` lists every key from step 1.
+4. Back up the sshd file (`sudo cp -a <file> <file>.pre-<date>`), add the `Match` block above with `AuthorizedKeysFile none`, then `sudo sshd -t` (silent when the file is valid) and `sudo systemctl reload ssh`.
+5. Check what sshd will do for the account:
+   ```sh
+   sudo sshd -T -C user=magvaultclient,host=localhost,addr=127.0.0.1 | grep -i '^authorizedkeys'
+   ```
+   It must show `authorizedkeysfile none` and the `authorizedkeyscommand` line.
+6. From each client: `magvault status` reaches the server, and `magvault mags` lists the mags.
+7. Move the old file aside, so nothing can turn it back on by mistake: `sudo mv ~magvaultclient/.ssh/authorized_keys ~magvaultclient/.ssh/authorized_keys.pre-keymodule`.
+
+Magvault cannot check this for you: the account's `.ssh` folder is closed to the account serve runs as, and `sshd -T` needs root.

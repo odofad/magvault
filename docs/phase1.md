@@ -428,7 +428,9 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
 
 - **Hand-written forced command.** Each client key goes into `~magvaultclient/.ssh/authorized_keys`
   by hand (below). The Key module (server TUI, `k`) and `magvault authorized-keys` replace
-  this once sshd is set up for them (README, Key module); hand-written lines keep working.
+  this once sshd is set up for them. Then hand-written lines must stop working
+  (`AuthorizedKeysFile none`): a key left only in that file cannot be revoked from the Key
+  module. The move, in order, is in `docs/sop/client-gate.md`.
 - **`magvault serve` is the first piece of `magvaultd`.** It is started by hand (or a
   systemd unit you write); it polls every 2 s.
 - **Camera profiles on the client** are local copies made by `init --mode client`.

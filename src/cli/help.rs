@@ -380,6 +380,10 @@ In sshd_config (then reload sshd):
       AuthorizedKeysCommand /usr/local/bin/magvault --config /srv/magvault/config authorized-keys %u
       AuthorizedKeysCommandUser magvault
 
+AuthorizedKeysFile none matters: a key left in ~magvaultclient/.ssh/authorized_keys would
+log in even after it is revoked here. Moving from hand-written lines, and what the client
+account must be able to read: docs/sop/client-gate.md.
+
 EXAMPLE
   magvault --config /srv/magvault/config authorized-keys magvaultclient
 ";
