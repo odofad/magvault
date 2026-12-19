@@ -364,9 +364,9 @@ mod tests {
             mountpoint: Some(mount.clone()),
         };
         std::fs::create_dir_all(&mount).unwrap();
-        super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool)).unwrap();
         super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", "t1").unwrap();
-        super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool)).unwrap();
         // Evicted and cleared: cold, not on the server. An export asks for it.
         crate::mag::store::set_status(&s.db, M, MagStatus::Cold, "t2").unwrap();
         std::fs::remove_dir_all(&dir).unwrap();

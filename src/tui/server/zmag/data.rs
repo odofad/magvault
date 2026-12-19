@@ -137,7 +137,11 @@ impl ZData {
 
 /// Read everything the main view shows.
 pub fn load(cfg: &Config) -> ZData {
-    let mut d = ZData { auto: crate::zmag::auto_backup(&cfg.dir), ..ZData::default() };
+    let mut d = ZData::default();
+    match crate::zmag::auto_backup(&cfg.dir) {
+        Ok(a) => d.auto = a,
+        Err(e) => d.error = Some(format!("auto-backup not read: {}", e.msg())),
+    }
     let pools = match crate::zmag::zfs::pools() {
         Ok(p) => {
             d.others = p.others;

@@ -71,11 +71,20 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         Err(e) => log.error("zmag", &format!("cannot reset the interrupted cold pulls: {}", e.msg()), &[]),
     }
     let mut said_no_zfs = false;
+    let mut said_unreadable = None;
     while !stop.load(Ordering::SeqCst) {
         match super::zfs::pools() {
             Ok(p) => {
                 said_no_zfs = false;
-                tick(cfg, &db, &log, &p.zmags);
+                // Said once until it changes or reads again.
+                let failed = tick(cfg, &db, &log, &p.zmags).err().map(|e| e.into_msg());
+                if failed.is_some() && failed != said_unreadable {
+                    log.warn(
+                        "zmag",
+                        &format!("auto-backup and the copy queue wait: {}", failed.as_deref().unwrap_or("")),
+                    );
+                }
+                said_unreadable = failed;
             }
             // No ZFS tools (or no module): nothing to do; said once.
             Err(e) if !said_no_zfs => {
@@ -93,25 +102,32 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
 
 /// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy, then
 /// the next cold pull (`pull`).
-pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
+///
+/// # Errors
+/// The auto-backup setting or the copy queue could not be read. The rest of the pass still
+/// runs; the caller says it once (maintainability audit 2026-12-19, D1).
+pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::Result<()> {
     let now = time::iso_utc(time::now_secs());
     for p in pools {
         record(db, log, p, &now);
     }
-    if auto_backup(&cfg.dir) == Auto::On {
+    let auto = auto_backup(&cfg.dir);
+    if matches!(auto, Ok(Auto::On)) {
         if let Err(e) = auto_queue(db, log, pools, &now) {
             log.error("zmag", &format!("auto-backup: {}", e.msg()), &[]);
         }
     }
-    let next = store::jobs(db, 0).ok().and_then(|jobs| {
-        jobs.into_iter().find(|j| j.status == CopyJobStatus::Queued && mounted(pools, &j.zmag_id).is_some())
+    let jobs = store::jobs(db, 0);
+    let next = jobs.as_ref().ok().and_then(|jobs| {
+        jobs.iter().find(|j| j.status == CopyJobStatus::Queued && mounted(pools, &j.zmag_id).is_some())
     });
     if let Some(job) = next {
         if let Some(pool) = mounted(pools, &job.zmag_id) {
-            run(cfg, db, log, &job, pool);
+            run(cfg, db, log, job, pool);
         }
     }
     super::pull::tick(cfg, db, log, pools);
+    auto.and(jobs).map(|_| ())
 }
 
 /// The pool of this zmag when it is mounted.
@@ -362,12 +378,12 @@ mod tests {
         testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
         let log = Log::new(&s.cfg.paths.logs);
         let z1 = pool(&s, "zmag-01", Role::Primary);
-        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
         let mount = z1.mountpoint.clone().unwrap();
         let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
         assert!(manifest.contains("id: zmag-01\nrole: primary\n") && !manifest.contains("mag: "), "{manifest}");
         super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", "t1").unwrap();
-        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
         let copied = mount.join("mags").join(testkit::folder(M));
         assert_eq!(std::fs::read(copied.join("A/C1.MP4")).unwrap(), b"one");
         assert!(copied.join(crate::magcard::FILE_NAME).is_file(), "the whole folder, magcard included");
@@ -379,7 +395,7 @@ mod tests {
         assert!(manifest.ends_with(&format!("mag: {M}\n")), "{manifest}");
         // The copy's folder disappears from the zmag: on the next pass it no longer counts.
         std::fs::remove_dir_all(&copied).unwrap();
-        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1));
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
         let p = &store::placements(&s.db).unwrap()[0];
         assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "folder missing"));
         let _ = std::fs::remove_dir_all(&s.root);
@@ -399,7 +415,7 @@ mod tests {
         super::super::set_auto_backup(&s.cfg.dir, Auto::On).unwrap();
         // Each pass records the zmags, queues what each role needs, and runs one copy.
         for _ in 0..6 {
-            tick(&s.cfg, &s.db, &log, &pools);
+            tick(&s.cfg, &s.db, &log, &pools).unwrap();
         }
         let placed = store::placements(&s.db).unwrap();
         let state = |m: &str, z: &str| placed.iter().find(|p| p.mag_id == m && p.zmag_id == z).map(|p| p.status);
@@ -410,7 +426,7 @@ mod tests {
         let failed = placed.iter().find(|p| p.mag_id == M).unwrap();
         assert!(failed.error.contains("SHA-256 mismatch"), "{}", failed.error);
         // A failed copy is not queued again by auto-backup; c (queue_copy) can retry it.
-        tick(&s.cfg, &s.db, &log, &pools);
+        tick(&s.cfg, &s.db, &log, &pools).unwrap();
         assert!(store::jobs(&s.db, 0).unwrap().is_empty());
         assert_eq!(store::jobs(&s.db, 10).unwrap().iter().filter(|j| j.requested_by == AUTO_BY).count(), 4);
         let _ = std::fs::remove_dir_all(&s.root);

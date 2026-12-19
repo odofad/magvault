@@ -234,9 +234,9 @@ mod tests {
         assert!(ap(&copy).unwrap_err().contains("remote zmags are status only here"));
         // Auto-backup on and off, in magvault.conf.
         assert!(ap(&req(RequestAction::ZmagAuto, "", "on")).unwrap().starts_with("auto-backup on"));
-        assert_eq!(super::super::auto_backup(&s.cfg.dir), Auto::On);
+        assert_eq!(super::super::auto_backup(&s.cfg.dir).unwrap(), Auto::On);
         assert!(ap(&req(RequestAction::ZmagAuto, "", "off")).unwrap().starts_with("auto-backup off"));
-        assert_eq!(super::super::auto_backup(&s.cfg.dir), Auto::Off);
+        assert_eq!(super::super::auto_backup(&s.cfg.dir).unwrap(), Auto::Off);
         // The request file checks the fields.
         let bad = Request::parse(&req(RequestAction::ZmagCopy, M, "tank").render()).unwrap_err().into_msg();
         assert!(bad.contains("is not a zmag name"), "{bad}");
