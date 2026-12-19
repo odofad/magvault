@@ -68,6 +68,13 @@ usb_helper: $HELPER
 EOF
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
+# Wait up to $1 seconds for a condition that serve's next pass makes true, in place of a
+# fixed sleep (maintainability audit 2026-12-19, D10). On a time-out the check after it
+# fails with its own message.
+wait_for() { local n=$(( $1 * 10 )); shift; for _ in $(seq "$n"); do "$@" && return 0; sleep 0.1; done; return 1; }
+server_log_has() { grep -q "$1" "$SRV"/logs/*.log; }
+client_lists() { mc projects | grep -q "$1"; }
+not() { ! "$@"; }
 # serve writes its heartbeat into two folders: the clients' (.results, read by the gate) and
 # the producer's (.producer-results, read by the Project manager). Wait for both: a
 # `projects create` right after the first one raced the second (hardware test 2026-12-02).
@@ -351,7 +358,8 @@ SERVE_PID=$!
 wait_serve
 mc --debug sync > "$W/s9.out" 2>&1 || { cat "$W/s9.out"; fail "sync after serve restart"; }
 grep -q "synced    $FD" "$W/s9.out" || fail "pending mag not synced after restart"
-sleep 3   # serve drains the client lines every 2 s
+# The last lines to arrive: this sync's DEBUG lines, sent after the earlier issues.
+wait_for 10 grep -qE "DEBUG  client    dit-a  \[[0-9T:Z-]+\] rsync: start copying" "$SRV"/logs/*.log || true
 grep -qE "WARN   client    dit-a  \[[0-9T:Z-]+\] server up, committer down" "$SRV"/logs/*.log || fail "client issue (committer down) not on the server log"
 grep -qE "ERROR  client    dit-a  \[[0-9T:Z-]+\] timeout: server up, committer down for 3 s" "$SRV"/logs/*.log || fail "client timeout not on the server log"
 grep -qE "ERROR  client    dit-a  \[[0-9T:Z-]+\] sync: Mag $FD failed, stays pending" "$SRV"/logs/*.log || fail "client sync error not on the server log"
@@ -548,7 +556,7 @@ grep -q "WARN   project   project ReqTest: Camera footage does not meet project 
 expect_fail "an existing project keeps its requirements" "already exists with requirements 25 fps · HD · intra" \
   ms ingest "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 50 --yes
 grep -q "ReqTest (T)  requires 25 fps · HD · intra  · 1 warning(s) in the project log" <<<"$(ms projects)" || { ms projects; fail "server projects"; }
-sleep 2.5   # serve publishes requirements every 2 s
+wait_for 10 client_lists "ReqTest (T)  requires 25 fps · HD · intra$" || true
 grep -q "ReqTest (T)  requires 25 fps · HD · intra$" <<<"$(mc projects)" || { mc projects; fail "client projects: requirements from the server"; }
 out=$(mc ingest "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --yes --force 2>&1) || { echo "$out"; fail "client ingest into a project with requirements"; }
 grep -q "WARNING     Camera footage does not meet project requirements." <<<"$out" || { echo "$out"; fail "client warning"; }
@@ -602,7 +610,7 @@ grep -qx "project_uuid: $DUSK" "$CLI/staging/$DF/magcard.txt" && grep -qx "proje
 mc sync > "$W/t3.out" 2>&1 || { cat "$W/t3.out"; fail "sync Dusk"; }
 [ "$(sql "select id, kind, requirements, notes from projects where name='Dusk'")" = "$DUSK|temp|fps=25|Night unit" ] || fail "server temp Dusk from the magcard"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF'")" = 0 ] || fail "temp mag encoded"
-sleep 2.5
+wait_for 10 grep -q "$DUSK" "$SRV/mags/.incoming/.results/projects.txt" || true
 expect_fail "after sync the temp is server-owned" "on the server: the producer renames or merges it in the Project manager" mc projects edit Dusk --require-fps 50
 grep -q "$DUSK" "$CCFG/temp-projects.txt" && fail "local entry kept after the server listed the temp"
 pass "client temps: new (name + FPS, notes), name in use refused, edit and delete (asks) while free, locked by a mag, created on the server from the magcard, then server-owned"
@@ -627,7 +635,7 @@ mc sync > "$W/n3.out" 2>&1 || { cat "$W/n3.out"; fail "sync Night"; }
 grep -qx "project_uuid: $U1" "$SRV/mags/$N1/magcard.txt" || fail "magcard project changed"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 0 ] || fail "temp mags encoded"
 grep -q "^ok  *$N1" <<<"$(ms reconcile "$N1")" || fail "reconcile temp mag"
-sleep 2.5
+wait_for 10 client_lists "  Night (T)  requires 25 fps" || true
 lst=$(mc projects)
 grep -q "  Night  requires" <<<"$lst" && grep -q "  Night (T)  requires 25 fps" <<<"$lst" || { echo "$lst"; fail "client lists both Night and Night (T)"; }
 pass "no auto-merge: the temp is created on the server under the client's UUID beside the real Night (producer merges later); temp mags not encoded"
@@ -651,7 +659,7 @@ sql "select message from project_log where project_id='$SPARE'" | grep -q "^Requ
 ms projects close Spare >/dev/null || fail "close"
 ms projects | grep -q "Spare" && fail "closed project still listed"
 ms projects --all | grep -q "  Spare  requires 25 fps · HD  · closed" || { ms projects --all; fail "--all"; }
-sleep 2.5
+wait_for 10 not client_lists Spare || true
 mc projects | grep -q Spare && fail "closed project offered to clients"
 ms projects reopen Spare >/dev/null || fail "reopen"
 expect_fail "a temp with mags is merged or approved, not closed" "a temp with mags is merged or approved" ms projects close ReqNew
@@ -752,7 +760,7 @@ expect_fail "a normal key cannot change the Job card (the gate refuses)" "the ke
 out=$(mc jobcard Field --require-fps 50 2>&1) && fail "normal key accepted"
 [ "$(grep -o "error:" <<<"$out" | wc -l)" = 1 ] || { echo "$out"; fail "the refusal prints error: more than once"; }
 grep -q "WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it" "$CLI"/logs/*.log || fail "refusal not in the client log"
-sleep 2.5   # serve drains the gate's lines every 2 s
+wait_for 10 server_log_has "WARN   client    dit-a  Job card by client key dit-a refused" || true
 grep -q "WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)" "$SRV"/logs/*.log || fail "normal-key refusal not in the server log"
 [ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a/jobcard" 2>/dev/null)" ] || fail "a refused key left a request"
 [ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "Field changed by a normal key"
@@ -782,7 +790,7 @@ mc projects new LocalJ --require-fps 25 >/dev/null || fail "LocalJ"
 expect_fail "a local temp is changed with projects edit" "is a local temp project (not on the server yet)" mc jobcard LocalJ --require-fps 30
 mc projects delete LocalJ --yes >/dev/null
 expect_fail "another key is not a producer key" "the key dit-b is not a producer key" gate "jobcard $(sql "select id from projects where name='Field'") fps=30" dit-b
-sleep 2.5
+wait_for 10 server_log_has "WARN   client    dit-b  Job card by client key dit-b refused" || true
 grep -q "WARN   client    dit-b  Job card by client key dit-b refused: the key dit-b is not a producer key; the Job card is read-only for it (project Field)" "$SRV"/logs/*.log || fail "dit-b refusal not in the server log"
 pass "producer key: changes an open project's requirements (frame rate required, values kept), logged with the key label on both sides; never creates a project"
 
@@ -982,7 +990,7 @@ expect_fail "a client config refuses encoder, with the reason the log gives" "\`
 grep -q "WARN   encoder   encoder pause refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)" "$CLI"/logs/*.log || fail "client refusal not in the client log"
 expect_fail "the gate refuses encoder (producer key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "encoder pause" dit-a
 expect_fail "the gate refuses magvault encoder (normal key)" "command refused by the Magvault gate: the Encoder is on the server, for the admin" gate "magvault encoder cancel 1234abcd" dit-b
-sleep 2.5   # serve drains the gate's lines every 2 s
+wait_for 10 server_log_has "WARN   client    dit-b  Encoder by client key dit-b refused" || true
 grep -q "WARN   client    dit-a  Encoder by client producer key dit-a refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder pause)" "$SRV"/logs/*.log || fail "gate refusal (producer key) not in the server log"
 grep -q "WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder cancel 1234abcd)" "$SRV"/logs/*.log || fail "gate refusal (normal key) not in the server log"
 [ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "a client changed the queue"

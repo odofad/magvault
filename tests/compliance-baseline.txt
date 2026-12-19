@@ -25,7 +25,7 @@ global_statics 9
 dated_comments 9
 modules_without_doc 1
 modules_without_unit_tests 0
-e2e_fixed_sleeps 13
+e2e_fixed_sleeps 5
 serve_words_outside_gate 0
 shared_keys_in_screens 0
 requests_outside_tracker 0
