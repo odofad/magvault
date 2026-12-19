@@ -143,10 +143,19 @@ pub struct LibMag {
 }
 
 /// `uuid | state | on server (yes/no) | folder`, newest folder first.
+///
+/// # Errors
+/// A database error, or a mag folder that cannot be looked at (not a missing one): a
+/// wrong answer ("no") would hide a missing permission (Phase 5 hardware test, finding 3).
 pub fn mags_text(db: &Db, mags_dir: &Path, project: &str) -> Result<String> {
     let mut out = version_line(MAGS_FORMAT);
     for m in mags::states_of_project(db, project)? {
-        let here = if mags_dir.join(&m.folder).is_dir() { "yes" } else { "no" };
+        let here = match std::fs::metadata(mags_dir.join(&m.folder)) {
+            Ok(meta) if meta.is_dir() => "yes",
+            Ok(_) => "no",
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no",
+            Err(e) => return Err(unreadable(&format!("the mag folder {} in mags", m.folder), &e)),
+        };
         out.push_str(&format!("{}{SEP}{}{SEP}{here}{SEP}{}\n", m.id, m.status, m.folder));
     }
     Ok(out)
@@ -184,26 +193,45 @@ impl LibClip {
 
 /// `uuid | proxy state | proxy extension or - | path`, by path. The extension is the one
 /// of the file in `proxies/db/<folder>/` (the encoder writes `<path>.<container>`).
+///
+/// # Errors
+/// A database error, or a proxy folder that is there but cannot be read.
 pub fn clips_text(db: &Db, proxies: &Path, mag: &str) -> Result<String> {
     let mut out = version_line(CLIPS_FORMAT);
     let Some(m) = mags::get(db, mag)? else { return Ok(out) };
     let dir = proxies.join("db").join(&m.folder);
     for c in mags::clips_of(db, mag)? {
-        let ext = proxy_ext(&dir, &c.relative_path).unwrap_or_else(|| "-".into());
+        let ext = proxy_ext(&dir, &c.relative_path)
+            .map_err(|e| unreadable(&format!("the proxies of {} in proxies/db", c.relative_path), &e))?
+            .unwrap_or_else(|| "-".into());
         out.push_str(&format!("{}{SEP}{}{SEP}{ext}{SEP}{}\n", c.id, c.proxy_status, c.relative_path));
     }
     Ok(out)
 }
 
-/// The extension of `<dir>/<rel>.<ext>`, a file.
-fn proxy_ext(dir: &Path, rel: &str) -> Option<String> {
+/// The extension of `<dir>/<rel>.<ext>`, a file. `None` when there is none, or no folder
+/// for it yet; an error when the folder is there but cannot be read.
+fn proxy_ext(dir: &Path, rel: &str) -> std::io::Result<Option<String>> {
     let path = dir.join(rel);
-    let name = format!("{}.", path.file_name()?.to_str()?);
-    std::fs::read_dir(path.parent()?).ok()?.flatten().find_map(|e| {
+    let (Some(name), Some(parent)) = (path.file_name().and_then(|n| n.to_str()), path.parent()) else {
+        return Ok(None);
+    };
+    let name = format!("{name}.");
+    let entries = match std::fs::read_dir(parent) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    Ok(entries.flatten().find_map(|e| {
         let n = e.file_name().into_string().ok()?;
         let ext = n.strip_prefix(&name)?;
         (!ext.is_empty() && !ext.contains('.') && e.file_type().ok()?.is_file()).then(|| ext.to_string())
-    })
+    }))
+}
+
+/// A file or folder the reader has no access to: named, with the system's reason.
+fn unreadable(what: &str, e: &std::io::Error) -> crate::error::Error {
+    crate::error::Error::new(format!("cannot read {what}: {e}"))
 }
 
 pub fn parse_clips(text: &str) -> Vec<LibClip> {
@@ -223,7 +251,9 @@ pub fn parse_clips(text: &str) -> Vec<LibClip> {
 pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
     let mut out = version_line(EXPORT_FORMAT);
     let Some(e) = exports::get(db, export)? else { return Ok(out) };
-    let started = ExportCard::read(&cfg.paths.bins.join(&e.name)).map(|c| c.started).unwrap_or_default();
+    let card = ExportCard::load(&cfg.paths.bins.join(&e.name))
+        .map_err(|err| unreadable(&format!("the export card of {} in bins", e.name), &err))?;
+    let started = card.map(|c| c.started).unwrap_or_default();
     out.push_str(&format!("id: {}\nname: {}\nproject: {}\nstarted: {started}\n", e.id, e.name, e.project_id));
     for c in exports::clips(db, export)? {
         let f = [c.clip_id.as_str(), &c.mag_id, c.mag_status.as_str(), &c.mag_folder, &c.original_filename];
@@ -359,6 +389,37 @@ mod tests {
         assert_eq!(names, [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }]);
         // Another version is not read.
         assert!(parse_mags("format: magvault-library-mags/1\nx | online | y\n").is_empty());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_read_that_fails_is_an_error_naming_what_not_a_wrong_answer() {
+        let s = testkit::server("lib-gate-unreadable");
+        testkit::project(&s.db, P, "Bamba Cuts", Kind::Real, Some(25));
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
+        let folder = mags::get(&s.db, M).unwrap().unwrap().folder;
+        // A file where a folder should be stands in for a missing permission (the tests may
+        // run as root, who reads everything): the error is not "not found".
+        let mags_file = s.root.join("mags-file");
+        std::fs::write(&mags_file, b"x").unwrap();
+        let e = mags_text(&s.db, &mags_file, P).unwrap_err().to_string();
+        assert!(e.starts_with(&format!("cannot read the mag folder {folder} in mags: ")), "{e}");
+        let px = s.cfg.paths.proxies.join("db").join(&folder);
+        std::fs::create_dir_all(&px).unwrap();
+        std::fs::write(px.join("A"), b"x").unwrap();
+        let e = clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap_err().to_string();
+        assert!(e.starts_with("cannot read the proxies of A/C1.MP4 in proxies/db: "), "{e}");
+        std::fs::remove_file(px.join("A")).unwrap();
+        assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | A/C1.MP4"), "no proxy yet");
+        let mut r = Request::new(RequestAction::ExportCreate).unwrap();
+        (r.export, r.name, r.project) = (X.into(), "Cuts".into(), P.into());
+        super::super::apply::apply_tx(&s.cfg, &s.db, &r, "op", "t").unwrap();
+        let card = s.cfg.paths.bins.join("Cuts").join(super::super::card::FILE_NAME);
+        std::fs::remove_file(&card).unwrap();
+        assert!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).is_some(), "no card: not started");
+        std::fs::create_dir(&card).unwrap();
+        let e = export_text(&s.cfg, &s.db, X).unwrap_err().to_string();
+        assert!(e.starts_with("cannot read the export card of Cuts in bins: "), "{e}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

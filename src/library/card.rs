@@ -115,7 +115,19 @@ impl ExportCard {
 
     /// The card in the export folder `dir`, if it can be read.
     pub fn read(dir: &Path) -> Option<ExportCard> {
-        ExportCard::parse(&std::fs::read_to_string(dir.join(FILE_NAME)).ok()?).ok()
+        ExportCard::load(dir).ok().flatten()
+    }
+
+    /// The card in `dir`: `None` when there is no card or it does not parse.
+    ///
+    /// # Errors
+    /// The card is there but cannot be read (a permission, a folder in its place).
+    pub fn load(dir: &Path) -> std::io::Result<Option<ExportCard>> {
+        match std::fs::read_to_string(dir.join(FILE_NAME)) {
+            Ok(text) => Ok(ExportCard::parse(&text).ok()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 
     /// Write the card into `dir`; the card there before is kept as the backup.
