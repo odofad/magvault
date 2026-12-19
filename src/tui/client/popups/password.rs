@@ -28,15 +28,15 @@ impl App {
             _ if ctrl_c => {}
             KeyCode::Esc => {}
             KeyCode::Enter => {
-                return Some(op.into_action(Some(Secret(text))));
+                return Some(op.into_action(Some(text)));
             }
             KeyCode::Backspace => {
-                text.pop();
+                text.0.pop();
                 self.popup = Some(Popup::Password { op, text });
                 return None;
             }
             KeyCode::Char(c) if !c.is_control() => {
-                text.push(c);
+                text.0.push(c);
                 self.popup = Some(Popup::Password { op, text });
                 return None;
             }
@@ -54,7 +54,8 @@ impl App {
     /// A Prepare / Clean step confirmed: ask for the sudo password first (not as root).
     pub(in crate::tui::client) fn sudo_step(&mut self, op: SudoOp) -> Option<Action> {
         if self.needs_sudo {
-            self.popup = Some(Popup::Password { op, text: String::new() });
+            // Room for any password, so typing never moves it and leaves a copy behind.
+            self.popup = Some(Popup::Password { op, text: Secret(String::with_capacity(256)) });
             None
         } else {
             Some(op.into_action(None))
@@ -80,7 +81,8 @@ mod tests {
         let mut app = asked();
         press(&mut app, &[ch('s'), ch('3'), key(KeyCode::Backspace), ch('x')]);
         let Some(Popup::Password { op, text }) = &app.popup else { panic!("the password popup") };
-        let (title, lines, _) = panel(op, text);
+        assert_eq!(format!("{text:?}"), "Secret(***)", "never shown in a debug print");
+        let (title, lines, _) = panel(op, &text.0);
         assert_eq!(title, "sudo");
         assert!(lines.iter().any(|l| l.to_string() == "  Password  ••▏"), "{lines:?}");
         assert!(lines.iter().any(|l| l.to_string() == "  Clean FIELD-A needs your sudo password."));

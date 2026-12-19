@@ -161,7 +161,9 @@ pub enum Popup {
     /// Sudo password for a Prepare / Clean step (shown as dots).
     Password {
         op: SudoOp,
-        text: String,
+        /// Typed straight into a Secret: hidden from Debug and wiped when dropped, Esc
+        /// included, as the server's zmag password is (maintainability audit 2026-12-19, B11).
+        text: Secret,
     },
     /// F1: keys and rules of the screen it was opened on.
     Help(Screen),

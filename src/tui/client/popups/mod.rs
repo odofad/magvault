@@ -58,7 +58,7 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
         Popup::Redump { text, .. } => confirm::redump_panel(text),
         Popup::Mixed { models, args } => confirm::mixed_panel(models, args),
         Popup::Message(m) => message::message_panel(app, m),
-        Popup::Password { op, text } => password::panel(op, text),
+        Popup::Password { op, text } => password::panel(op, &text.0),
         Popup::Input { kind, text } => pickers::input_panel(*kind, text),
         Popup::Picker { field, items, sel: s } => pickers::picker_panel(*field, items, *s),
         Popup::Clean { label, mags } => clean::panel(label, *mags),
