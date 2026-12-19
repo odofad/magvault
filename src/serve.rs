@@ -229,6 +229,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     // The zmag worker (pools, auto-backup, whole-mag copies); not for `--once`.
     let zmags = (!once).then(|| crate::zmag::copy::start(cfg));
     let mut rates = BTreeMap::new();
+    let mut said_lists: Option<String> = None;
     if !once {
         eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
         log.info("system", "serve started (client commits)");
@@ -248,16 +249,13 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         if crate::projects::apply_spool(cfg, &db, &log) > 0 {
             beat.set("idle");
         }
-        crate::projects::export_producers(cfg, &results)?;
         if crate::projects::apply_jobcards(cfg, &db, &log, &spool, &results) > 0 {
             beat.set("idle");
         }
         if crate::library::apply::apply_client_requests(cfg, &db, &log, &spool, &results) > 0 {
             beat.set("idle");
         }
-        export_projects(&db, &results)?;
-        crate::projects::export_assignments(&db, &results)?;
-        export_cameras(cfg, &results)?;
+        say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
         drain_client_logs(&spool, &log, &mut rates);
         for (client, folder) in ready_requests(&spool) {
             beat.set(&format!("committing {folder}"));
@@ -320,6 +318,25 @@ fn start_encoder(cfg: &Config, log: &Log) -> Result<crate::encoder::Worker> {
 
 /// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md
 /// "Producer key": the list includes open temps, marked as temp).
+/// The lists clients read: producers, projects and requirements, assignments, cameras.
+fn publish_lists(cfg: &Config, db: &Db, results: &Path) -> Result<()> {
+    crate::projects::export_producers(cfg, results)?;
+    export_projects(db, results)?;
+    crate::projects::export_assignments(db, results)?;
+    export_cameras(cfg, results)
+}
+
+/// A list not published this pass is a WARN, said once until the reason changes, and
+/// tried again next pass: it never stops serve, which skipped stopping the workers and cut
+/// off a running encode or copy (maintainability audit 2026-12-19, C14).
+fn say_once(log: &Log, said: &mut Option<String>, r: Result<()>) {
+    let failed = r.err().map(|e| e.into_msg());
+    if let Some(why) = failed.as_ref().filter(|w| Some(*w) != said.as_ref()) {
+        log.warn("serve", &format!("the lists for clients were not published: {why}"));
+    }
+    *said = failed;
+}
+
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
     let rows = crate::projects::store::open_by_name(db)?;
     let text: String = std::iter::once(version_line(crate::client::PROJECTS_FORMAT))
@@ -563,6 +580,24 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_that_cannot_be_published_is_said_once_and_tried_again() {
+        let s = crate::testkit::server("serve-lists");
+        let results = results_dir(&s.cfg);
+        std::fs::create_dir_all(results.join("projects.txt")).unwrap();
+        let log = Log::new(&s.cfg.paths.logs);
+        let mut said = None;
+        for _ in 0..3 {
+            say_once(&log, &mut said, publish_lists(&s.cfg, &s.db, &results));
+        }
+        let text = crate::testkit::log_text(&s.cfg.paths.logs);
+        assert_eq!(text.matches("WARN   serve     the lists for clients were not published: ").count(), 1, "{text}");
+        std::fs::remove_dir(results.join("projects.txt")).unwrap();
+        say_once(&log, &mut said, publish_lists(&s.cfg, &s.db, &results));
+        assert!(said.is_none() && results.join("projects.txt").is_file(), "published again next pass");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     #[test]
     fn exports_read_back_with_and_without_a_version_line() {

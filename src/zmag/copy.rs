@@ -30,8 +30,16 @@ pub struct Worker {
 
 impl Worker {
     pub fn stop(self) {
+        drop(self);
+    }
+}
+
+/// As the encoder's: stopped cleanly when it goes out of scope, also on an early return
+/// (maintainability audit 2026-12-19, C14).
+impl Drop for Worker {
+    fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        for h in self.handles {
+        for h in self.handles.drain(..) {
             // The threads log their own errors; a panic there has nothing to hand back.
             let _ = h.join();
         }

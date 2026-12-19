@@ -24,7 +24,16 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn stop(mut self) {
+    pub fn stop(self) {
+        drop(self);
+    }
+}
+
+/// A worker that goes out of scope stops cleanly, also when serve returns early with an
+/// error: a running encode is stopped and its clip queued again, never cut off by the
+/// process exit (maintainability audit 2026-12-19, C14).
+impl Drop for Worker {
+    fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(h) = self.handle.take() {
             // The worker logs its own errors; a panic there has nothing to hand back.
