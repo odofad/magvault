@@ -1,5 +1,5 @@
-//! Drawing the server TUI: header and footer, the dashboard, the Project manager (the
-//! Encoder is in `encoder_view.rs`), and the popups.
+//! Drawing the server TUI: header and footer, the dashboard, the Project manager, and the
+//! popups. The Encoder's screen and new-job popup are in `encoder/view.rs`.
 
 use super::*;
 
@@ -74,7 +74,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
         Screen::Encoder => {
             header(f, head, "Encoder", app);
-            super::encoder_view::encoder_screen(f, body, app);
+            super::encoder::view::encoder_screen(f, body, app);
             f.render_widget(
                 Paragraph::new(Line::styled(" ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc", dim())),
                 keys,
@@ -298,7 +298,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  Esc / n cancels", dim()));
             ("Confirm".into(), l, 100)
         }
-        Popup::NewJob(nj) => new_job_panel(app, nj),
+        Popup::NewJob(nj) => super::encoder::view::new_job_panel(app, nj),
         Popup::Merge { temp, into, sel: s } => {
             let mut l = vec![
                 Line::raw(""),
@@ -318,7 +318,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
 }
 
 /// A popup's title, lines and width.
-type Panel = (String, Vec<Line<'static>>, u16);
+pub(super) type Panel = (String, Vec<Line<'static>>, u16);
 
 /// F1: the keys and rules of the screen it was opened on.
 /// The help of the screen on show (F1).
@@ -571,60 +571,6 @@ fn logging_help() -> Panel {
         "  any key closes",
     ];
     ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
-}
-
-/// The ad-hoc job's three steps: the mag, the files, the profile.
-fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
-    let mut l = vec![Line::raw("")];
-    let (title, rows): (&str, Vec<String>) = match nj.step {
-        0 => (
-            "New job · 1 of 3 · mag",
-            app.data
-                .mags
-                .iter()
-                .enumerate()
-                .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
-                .collect(),
-        ),
-        1 => {
-            let mut v = vec![format!(
-                "{}[{}] whole mag ({} clip(s))",
-                sel(nj.csel == 0),
-                if nj.whole { "x" } else { " " },
-                nj.clips.len()
-            )];
-            v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
-                format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
-            }));
-            ("New job · 2 of 3 · files", v)
-        }
-        _ => (
-            "New job · 3 of 3 · profile",
-            app.data
-                .profiles
-                .iter()
-                .enumerate()
-                .map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2))
-                .collect(),
-        ),
-    };
-    let cur = match nj.step {
-        0 => nj.msel,
-        1 => nj.csel,
-        _ => nj.psel,
-    };
-    let skip = cur.saturating_sub(14);
-    l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
-    l.push(Line::raw(""));
-    l.push(Line::styled(
-        match nj.step {
-            0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
-            1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
-            _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
-        },
-        dim(),
-    ));
-    (title.to_string(), l, 110)
 }
 
 /// The project form: create, edit or approve.

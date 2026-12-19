@@ -1,9 +1,10 @@
 //! Drawing the Encoder screen: the queue (active, waiting, failed, finished) and the
-//! selected job with the encoder's backend.
+//! selected job with the encoder's backend; and the new-job popup.
 
-use super::*;
+use super::super::view::Panel;
+use super::super::*;
 
-pub(super) fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
+pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
     let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(42)]).areas(area);
     let mut l = Vec::new();
     let mut last = "";
@@ -114,6 +115,60 @@ fn when_done(iso: &str) -> String {
     } else {
         format!("{d:02}/{m:02} {h:02}:{mi:02}")
     }
+}
+
+/// The ad-hoc job's three steps: the mag, the files, the profile.
+pub(in crate::tui::server) fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
+    let mut l = vec![Line::raw("")];
+    let (title, rows): (&str, Vec<String>) = match nj.step {
+        0 => (
+            "New job · 1 of 3 · mag",
+            app.data
+                .mags
+                .iter()
+                .enumerate()
+                .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
+                .collect(),
+        ),
+        1 => {
+            let mut v = vec![format!(
+                "{}[{}] whole mag ({} clip(s))",
+                sel(nj.csel == 0),
+                if nj.whole { "x" } else { " " },
+                nj.clips.len()
+            )];
+            v.extend(nj.clips.iter().zip(&nj.picked).enumerate().map(|(i, (c, p))| {
+                format!("{}[{}] {c}", sel(nj.csel == i + 1), if nj.whole || *p { "x" } else { " " })
+            }));
+            ("New job · 2 of 3 · files", v)
+        }
+        _ => (
+            "New job · 3 of 3 · profile",
+            app.data
+                .profiles
+                .iter()
+                .enumerate()
+                .map(|(i, p)| format!("{}{}  ({})  {}", sel(i == nj.psel), p.0, p.1, p.2))
+                .collect(),
+        ),
+    };
+    let cur = match nj.step {
+        0 => nj.msel,
+        1 => nj.csel,
+        _ => nj.psel,
+    };
+    let skip = cur.saturating_sub(14);
+    l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
+    l.push(Line::raw(""));
+    l.push(Line::styled(
+        match nj.step {
+            0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
+            1 => "  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back",
+            _ => "  ↑↓ pick a profile · Enter confirm · Esc back · output: custom_encode/<mag>/<profile>/",
+        },
+        dim(),
+    ));
+    (title.to_string(), l, 110)
 }
 
 #[cfg(test)]
