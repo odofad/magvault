@@ -135,7 +135,7 @@ pub(super) fn server_check() -> std::process::ExitCode {
     }
 }
 
-fn server_lines(serve: &str, c: &projects::Counts, q: &Queue) -> Vec<String> {
+fn server_lines(serve: &gate::ServeState, c: &projects::Counts, q: &Queue) -> Vec<String> {
     let mut l = vec![
         format!("serve     {serve}"),
         format!("projects  {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed),
@@ -192,7 +192,7 @@ mod tests {
     fn the_server_says_serve_the_projects_and_the_queue() {
         let c = projects::Counts { open_real: 2, temps: 1, temp_mags: 3, closed: 4, queued_jobs: 5 };
         assert_eq!(
-            server_lines("serve alive", &c, &Queue { paused: true, running: vec!["20261201_a 40%".into()] }),
+            server_lines(&gate::ServeState::Alive, &c, &Queue { paused: true, running: vec!["20261201_a 40%".into()] }),
             [
                 "serve     serve alive",
                 "projects  2 open real · 1 temp (T) · 4 closed",
@@ -202,7 +202,11 @@ mod tests {
         );
         let quiet = projects::Counts::default();
         assert_eq!(
-            server_lines("serve down: not running", &quiet, &Queue { paused: false, running: Vec::new() })[1..],
+            server_lines(
+                &gate::ServeState::Down("not running".into()),
+                &quiet,
+                &Queue { paused: false, running: Vec::new() }
+            )[1..],
             ["projects  0 open real · 0 temp (T) · 0 closed", "encoder   0 job(s) queued",]
         );
     }

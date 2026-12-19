@@ -55,7 +55,8 @@ pub struct Data {
     /// Last lines of each project's log (id → lines), for the details pane.
     pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
     pub counts: Counts,
-    pub serve: String,
+    /// `None` before the first read.
+    pub serve: Option<crate::gate::ServeState>,
     /// The health file (PLAN.md D34) as a reader sees it; `None` before the first read.
     pub health: Option<crate::health::Check>,
     pub error: Option<String>,

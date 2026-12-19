@@ -393,12 +393,7 @@ pub(super) fn parse_outcome(text: &str) -> Outcome {
 
 /// Is `serve` running (its heartbeat is fresh)?
 pub fn serve_alive(cfg: &Config) -> std::result::Result<(), String> {
-    let st = crate::gate::serve_state(&results_dir(cfg));
-    if st == "serve alive" {
-        Ok(())
-    } else {
-        Err(st)
-    }
+    crate::gate::serve_state(&results_dir(cfg)).alive()
 }
 
 /// D2: a spool's counter file, `<spool>/seq`: its version line and the last number given out.

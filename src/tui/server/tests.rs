@@ -59,7 +59,7 @@ pub(super) fn app() -> App {
             project(2, "Night", Kind::Temp, true, Some(25), 2),
             project(3, "Old", Kind::Real, false, None, 1),
         ],
-        serve: "serve alive".into(),
+        serve: Some(crate::gate::ServeState::Alive),
         counts: Counts { open_real: 1, temps: 1, temp_mags: 2, closed: 1, queued_jobs: 3 },
         ..Default::default()
     });
@@ -102,7 +102,7 @@ pub(super) fn admin() -> App {
             ("prores-lt".into(), "delivery".into(), "prores_ks · mov".into()),
         ],
         mags: vec![("m1".into(), "2026-12-02_A001".into(), "ACME".into(), 3)],
-        serve: "serve alive".into(),
+        serve: Some(crate::gate::ServeState::Alive),
         ..Default::default()
     });
     a
@@ -202,10 +202,13 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
 #[test]
 fn the_header_says_server_and_tells_unknown_from_down() {
     use super::view::server_state;
-    assert_eq!(server_state("serve alive"), "server running");
-    assert_eq!(server_state("serve down: not running"), "server not running: not running");
+    use crate::gate::ServeState;
+    assert_eq!(server_state(None), "server ?");
+    assert_eq!(server_state(Some(&ServeState::Alive)), "server running");
+    assert_eq!(server_state(Some(&ServeState::Down("not running".into()))), "server not running: not running");
+    let line = "serve state unknown: cannot read .producer-results/serve.alive: Permission denied";
     assert_eq!(
-        server_state("serve state unknown: cannot read .producer-results/serve.alive: Permission denied"),
+        server_state(ServeState::parse(line).as_ref()),
         "server state unknown: cannot read .producer-results/serve.alive: Permission denied"
     );
 }

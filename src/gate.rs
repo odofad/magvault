@@ -91,37 +91,90 @@ const CLIENT_LOG_MAX: u64 = 256 * 1024;
 const LOG_INPUT_MAX: u64 = 64 * 1024;
 const LINE_MAX: usize = 300;
 
-/// `serve alive` or `serve down: <why>`, from the heartbeat; `serve state unknown: <why>`
-/// when the heartbeat is there but cannot be read (an account outside its group: "down"
-/// would be a wrong answer, Phase 5 hardware test, finding 4).
-pub fn serve_state(results: &Path) -> String {
+/// serve's state, read from its heartbeat. On the wire (the gate's `ping` and `status`
+/// lines, which clients parse) it is `serve alive`, `serve down: <why>` or
+/// `serve state unknown: <why>`. Those words are a contract (rulebook §8): [`Display`]
+/// writes them and [`ServeState::parse`] reads them; nothing else compares the text.
+///
+/// [`Display`]: std::fmt::Display
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServeState {
+    Alive,
+    /// Not running, stopped, or a heartbeat too old to trust.
+    Down(String),
+    /// The heartbeat is there but cannot be read (an account outside its group: "down"
+    /// would be a wrong answer, Phase 5 hardware test, finding 4).
+    Unknown(String),
+}
+
+const ALIVE_WORDS: &str = "serve alive";
+const DOWN_WORDS: &str = "serve down: ";
+const UNKNOWN_WORDS: &str = "serve state unknown: ";
+
+impl ServeState {
+    pub fn is_alive(&self) -> bool {
+        *self == ServeState::Alive
+    }
+
+    /// A gate's serve line; `None` when the line is not one (an old gate sends none).
+    pub fn parse(line: &str) -> Option<ServeState> {
+        let l = line.trim();
+        if l == ALIVE_WORDS {
+            Some(ServeState::Alive)
+        } else if let Some(why) = l.strip_prefix(DOWN_WORDS) {
+            Some(ServeState::Down(why.to_string()))
+        } else {
+            l.strip_prefix(UNKNOWN_WORDS).map(|why| ServeState::Unknown(why.to_string()))
+        }
+    }
+
+    /// `Ok` when serve runs, else its state as the error text, for a refusal that says why.
+    pub fn alive(self) -> std::result::Result<(), String> {
+        if self.is_alive() {
+            Ok(())
+        } else {
+            Err(self.to_string())
+        }
+    }
+}
+
+impl std::fmt::Display for ServeState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServeState::Alive => f.write_str(ALIVE_WORDS),
+            ServeState::Down(why) => write!(f, "{DOWN_WORDS}{why}"),
+            ServeState::Unknown(why) => write!(f, "{UNKNOWN_WORDS}{why}"),
+        }
+    }
+}
+
+/// serve's state from the heartbeat in `results`.
+pub fn serve_state(results: &Path) -> ServeState {
     let now = crate::time::now_secs().max(0) as u64;
     let text = match std::fs::read_to_string(results.join(ALIVE_FILE)) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => {
             let dir = results.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            return format!("{STATE_UNKNOWN}cannot read {dir}/{ALIVE_FILE}: {e}");
+            return ServeState::Unknown(format!("cannot read {dir}/{ALIVE_FILE}: {e}"));
         }
     };
     let w: Vec<&str> = text.split_whitespace().collect();
     let ts = |s: &&str| s.parse::<u64>().ok();
+    let down = |why: String| ServeState::Down(why);
     match w.as_slice() {
         ["alive", t, ..] => match ts(t) {
-            Some(t) if now.saturating_sub(t) <= ALIVE_MAX_AGE => "serve alive".into(),
-            Some(t) => format!("serve down: no heartbeat for {} s", now.saturating_sub(t)),
-            None => "serve down: unreadable heartbeat".into(),
+            Some(t) if now.saturating_sub(t) <= ALIVE_MAX_AGE => ServeState::Alive,
+            Some(t) => down(format!("no heartbeat for {} s", now.saturating_sub(t))),
+            None => down("unreadable heartbeat".into()),
         },
         ["stopped", t, ..] => match ts(t) {
-            Some(t) => format!("serve down: stopped at {}", crate::time::iso_utc(t as i64)),
-            None => "serve down: stopped".into(),
+            Some(t) => down(format!("stopped at {}", crate::time::iso_utc(t as i64))),
+            None => down("stopped".into()),
         },
-        _ => "serve down: not running".into(),
+        _ => down("not running".into()),
     }
 }
-
-/// The start of serve's state when the heartbeat cannot be read.
-pub const STATE_UNKNOWN: &str = "serve state unknown: ";
 
 /// One client line, made safe for the server log: printable, one line, bounded.
 pub fn clean_line(s: &str) -> String {
@@ -210,7 +263,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         }
         ["ping"] => {
             reply_line(&format!("magvault-gate ok {client}"))?;
-            reply_line(&serve_state(results))?;
+            reply_line(&serve_state(results).to_string())?;
             Ok(())
         }
         ["log"] => log_lines(&mine),
@@ -323,8 +376,7 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     if req.fps.is_none() {
         return refuse("a frame rate is required (fps=24, 25, 30, 50 or 60)".into());
     }
-    let st = serve_state(results);
-    if st != "serve alive" {
+    if let Err(st) = serve_state(results).alive() {
         return refuse(format!("{st}; nothing was sent"));
     }
     let o = crate::projects::gate_jobcard(mine, results, client, project, req, std::time::Duration::from_secs(30))?;
@@ -345,7 +397,7 @@ fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()>
     } else {
         reply_line(CommitAnswer::Unknown.as_str())?;
     }
-    reply_line(&serve_state(results))?;
+    reply_line(&serve_state(results).to_string())?;
     Ok(())
 }
 
@@ -464,23 +516,39 @@ mod tests {
     }
 
     #[test]
+    fn serve_states_are_the_words_clients_already_read() {
+        // A wire format between the gate and older clients (rulebook §8): never renamed.
+        for (st, words) in [
+            (ServeState::Alive, "serve alive"),
+            (ServeState::Down("not running".into()), "serve down: not running"),
+            (ServeState::Unknown("cannot read x".into()), "serve state unknown: cannot read x"),
+        ] {
+            assert_eq!(st.to_string(), words);
+            assert_eq!(ServeState::parse(&format!("{words}\n")), Some(st));
+        }
+        assert_eq!(ServeState::parse(""), None);
+        assert_eq!(ServeState::parse("magvault-gate ok x"), None);
+    }
+
+    #[test]
     fn serve_state_from_heartbeat() {
         let d = std::env::temp_dir().join(format!("mv-alive-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        assert_eq!(serve_state(&d), "serve down: not running");
+        let st = |d: &Path| serve_state(d).to_string();
+        assert_eq!(serve_state(&d), ServeState::Down("not running".into()));
         let now = crate::time::now_secs();
         std::fs::write(d.join(ALIVE_FILE), format!("alive {now} 42 idle\n")).unwrap();
-        assert_eq!(serve_state(&d), "serve alive");
+        assert!(serve_state(&d).is_alive());
         std::fs::write(d.join(ALIVE_FILE), format!("alive {} 42 idle\n", now - 60)).unwrap();
-        assert!(serve_state(&d).starts_with("serve down: no heartbeat for 6"), "{}", serve_state(&d));
+        assert!(st(&d).starts_with("serve down: no heartbeat for 6"), "{}", st(&d));
         std::fs::write(d.join(ALIVE_FILE), format!("stopped {now}\n")).unwrap();
-        assert!(serve_state(&d).starts_with("serve down: stopped at 20"));
+        assert!(st(&d).starts_with("serve down: stopped at 20"));
         // A heartbeat that is there but cannot be read is not "down". A folder in its place
         // stands in for a missing permission (the tests may run as root).
         std::fs::remove_file(d.join(ALIVE_FILE)).unwrap();
         std::fs::create_dir(d.join(ALIVE_FILE)).unwrap();
         let name = d.file_name().unwrap().to_string_lossy().into_owned();
-        let st = serve_state(&d);
+        let st = st(&d);
         assert!(st.starts_with(&format!("serve state unknown: cannot read {name}/{ALIVE_FILE}: ")), "{st}");
         let _ = std::fs::remove_dir_all(&d);
     }

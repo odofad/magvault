@@ -6,24 +6,31 @@ use super::*;
 /// serve's state as the screens say it: "server running", "server not running: …". The
 /// gate keeps sending "serve alive" / "serve down: …" (clients read those words); "serve"
 /// read like a typo of "server" (serval close-out a6e31e8, finding 10).
-pub(super) fn server_state(st: &str) -> String {
+pub(super) fn server_state(st: Option<&crate::gate::ServeState>) -> String {
+    use crate::gate::ServeState;
     match st {
-        "" => "server ?".into(),
-        "serve alive" => "server running".into(),
-        other => match (other.strip_prefix("serve down: "), other.strip_prefix(crate::gate::STATE_UNKNOWN)) {
-            (Some(why), _) => format!("server not running: {why}"),
-            (None, Some(why)) => format!("server state unknown: {why}"),
-            (None, None) => other.to_string(),
-        },
+        None => "server ?".into(),
+        Some(ServeState::Alive) => "server running".into(),
+        Some(ServeState::Down(why)) => format!("server not running: {why}"),
+        Some(ServeState::Unknown(why)) => format!("server state unknown: {why}"),
+    }
+}
+
+/// Green when serve runs, amber otherwise.
+fn serve_style(app: &App) -> Style {
+    if app.data.serve.as_ref().is_some_and(|s| s.is_alive()) {
+        good()
+    } else {
+        warn()
     }
 }
 
 pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
     let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
-    let st = server_state(&app.data.serve);
+    let st = server_state(app.data.serve.as_ref());
     let pad = (area.width as usize).saturating_sub(left.chars().count() + st.chars().count() + 1);
-    let style = if app.data.serve == "serve alive" { good() } else { warn() };
+    let style = serve_style(app);
     f.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(left, Style::default().add_modifier(Modifier::BOLD)),
@@ -110,8 +117,8 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         Line::from(vec![
             Span::raw("  Server       "),
             Span::styled(
-                server_state(&app.data.serve).trim_start_matches("server ").to_string(),
-                if app.data.serve == "serve alive" { good() } else { warn() },
+                server_state(app.data.serve.as_ref()).trim_start_matches("server ").to_string(),
+                serve_style(app),
             ),
         ]),
         Line::raw(""),

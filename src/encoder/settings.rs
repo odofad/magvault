@@ -127,7 +127,7 @@ pub fn live(cfg: &Config, db: &Db) -> Live {
         Ok(b) => backend_line(&b),
         Err(e) => format!("not usable: {}", e.msg()),
     };
-    let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)) == "serve alive";
+    let alive = crate::gate::serve_state(&crate::projects::results_dir(cfg)).is_alive();
     let rec = db.encoder_live().unwrap_or_default();
     match (alive, rec.backend) {
         (true, Some(line)) => {

@@ -464,18 +464,17 @@ fn first_line(s: &str) -> String {
     s.lines().next().unwrap_or("").to_string()
 }
 
-/// The gate's committer line: `serve alive` or `serve down: …` (an old gate without the
-/// line counts as down: nobody vouches for the committer).
+/// The gate's committer line ([`ServeState`]); an old gate without the line counts as
+/// down: nobody vouches for the committer.
+///
+/// [`ServeState`]: crate::gate::ServeState
 pub fn parse_serve(line: &str) -> ServerStatus {
-    let l = line.trim();
-    if l == "serve alive" {
-        ServerStatus::Ready
-    } else if let Some(why) = l.strip_prefix("serve down: ") {
-        ServerStatus::CommitterDown(why.to_string())
-    } else if let Some(why) = l.strip_prefix(crate::gate::STATE_UNKNOWN) {
-        ServerStatus::CommitterDown(format!("its state is unknown: {why}"))
-    } else {
-        ServerStatus::CommitterDown("the server does not report its committer".into())
+    use crate::gate::ServeState;
+    match ServeState::parse(line) {
+        Some(ServeState::Alive) => ServerStatus::Ready,
+        Some(ServeState::Down(why)) => ServerStatus::CommitterDown(why),
+        Some(ServeState::Unknown(why)) => ServerStatus::CommitterDown(format!("its state is unknown: {why}")),
+        None => ServerStatus::CommitterDown("the server does not report its committer".into()),
     }
 }
 

@@ -92,8 +92,7 @@ fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Pat
         (RequestAction::ExportStart, [export]) => r.export = uuid(export)?,
         _ => crate::bail!("{action}: wrong arguments"),
     }
-    let st = crate::gate::serve_state(results);
-    if st != "serve alive" {
+    if let Err(st) = crate::gate::serve_state(results).alive() {
         crate::bail!("{st}; nothing was sent");
     }
     let o = crate::projects::gate_request(mine, results, client, r, super::apply::CLIENT_DIR, ANSWER_WAIT)?;
