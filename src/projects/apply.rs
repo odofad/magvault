@@ -269,58 +269,99 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
     }
 }
 
+/// What every module's apply gets: the config, the database (inside the request's
+/// transaction, or after it for the file work), the log, the account that sent the request,
+/// and the time it is applied (maintainability audit 2026-12-19, C1).
+#[derive(Clone, Copy)]
+pub struct ApplyCtx<'a> {
+    pub cfg: &'a Config,
+    pub db: &'a Db,
+    pub log: &'a Log,
+    pub by: &'a str,
+    pub now: &'a str,
+}
+
+/// What applying a request did, whatever its module.
+#[derive(Debug, Default, PartialEq)]
+pub struct Applied {
+    /// serve's answer.
+    pub message: String,
+    /// The project it concerns; empty for none.
+    pub project: String,
+    /// The mags (id, folder) whose cards are rewritten from the database after the commit.
+    pub cards: Vec<(String, String)>,
+}
+
+impl Applied {
+    /// An answer about no project.
+    pub fn said(message: String) -> Applied {
+        Applied { message, ..Applied::default() }
+    }
+
+    /// An answer about this project.
+    pub fn about(message: String, project: String) -> Applied {
+        Applied { message, project, cards: Vec::new() }
+    }
+}
+
 /// Apply one request. Returns the message and the project it concerns.
 pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<(String, String)> {
     let now = time::iso_utc(time::now_secs());
     let now = now.as_str();
     // Rolled back on any error, a failed COMMIT included (E1: serve's connection stayed in
     // the transaction and every later request failed until serve restarted).
-    let (msg, project, cards) = db.transaction(|db| apply_tx(cfg, db, log, r, by, now))?;
-    rewrite_cards(cfg, db, log, &cards);
-    Ok((after_commit(cfg, db, log, r, now, msg), project))
+    let applied = db.transaction(|db| apply_tx(&ApplyCtx { cfg, db, log, by, now }, r))?;
+    rewrite_cards(cfg, db, log, &applied.cards);
+    Ok((after_commit(&ApplyCtx { cfg, db, log, by, now }, r, applied.message), applied.project))
 }
 
 /// The file work of a request, once its transaction has committed (audit 2026-12-19, C3).
 /// A failure is logged as an ERROR and added to the answer: the change itself is done.
-fn after_commit(cfg: &Config, db: &Db, log: &Log, r: &Request, now: &str, msg: String) -> String {
+fn after_commit(cx: &ApplyCtx, r: &Request, msg: String) -> String {
     let done = match r.action.group() {
-        Group::Library => crate::library::apply::after(cfg, db, r, now),
-        Group::Logging => crate::cliplog::apply::after(cfg, db, r),
+        Group::Library => crate::library::apply::after(cx, r),
+        Group::Logging => crate::cliplog::apply::after(cx, r),
         Group::Project | Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => return msg,
     };
     let module = r.action.module();
     match done {
         Ok(()) => msg,
         Err(e) => {
-            log.error(module, &format!("{}: done, but its files were not written: {}", r.action, e.msg()), &[]);
+            cx.log.error(module, &format!("{}: done, but its files were not written: {}", r.action, e.msg()), &[]);
             format!("{msg}; but its files were not written: {}", e.msg())
         }
     }
 }
 
-type Applied = (String, String, Vec<(String, String)>);
+/// A Project manager change: the answer, the project, the mags whose cards are rewritten.
+type Done = (String, String, Vec<(String, String)>);
 
 /// The actions of the other modules (Encoder, Logging, Library, Settings); `None` for the
 /// Project manager's own.
-fn module_apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Option<Result<Applied>> {
+fn module_apply(cx: &ApplyCtx, r: &Request) -> Option<Result<Applied>> {
     Some(match r.action.group() {
-        Group::Encoder => crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new())),
-        Group::Logging => crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new())),
-        Group::Library => crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new())),
-        Group::Keys => key_apply(cfg, r).map(|m| (m, String::new(), Vec::new())),
-        Group::Zmag => crate::zmag::apply::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new())),
-        Group::Settings => crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
-            let msg = format!("path.conf saved ({}); restart serve to use the new roots", said.join("; "));
-            (msg, String::new(), Vec::new())
+        Group::Encoder => crate::encoder::apply_tx(cx, r),
+        Group::Logging => crate::cliplog::apply::apply_tx(cx, r),
+        Group::Library => crate::library::apply::apply_tx(cx, r),
+        Group::Keys => key_apply(cx.cfg, r).map(Applied::said),
+        Group::Zmag => crate::zmag::apply::apply_tx(cx, r),
+        Group::Settings => crate::config::roots::save(&cx.cfg.dir, &r.settings).map(|said| {
+            Applied::said(format!("path.conf saved ({}); restart serve to use the new roots", said.join("; ")))
         }),
         Group::Project => return None,
     })
 }
 
-fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
-    if let Some(applied) = module_apply(cfg, db, r, by, now) {
+fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
+    if let Some(applied) = module_apply(cx, r) {
         return applied;
     }
+    let ApplyCtx { cfg, db, log, by, now } = *cx;
+    project_apply(cfg, db, log, r, by, now).map(|(message, project, cards)| Applied { message, project, cards })
+}
+
+/// The Project manager's own actions.
+fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Done> {
     match r.action {
         RequestAction::Create => create(db, r, by, now),
         RequestAction::Merge => merge(cfg, db, log, r, by, now),
@@ -370,7 +411,7 @@ fn apply_tx(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) 
 }
 
 /// A new real project (frame rate required, the name not used by another real project).
-fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
     let name = check_name(&r.name)?;
     let req = need_fps(&r.requirements)?;
     real_name_free(db, &name, "")?;
@@ -394,7 +435,7 @@ fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
 
 /// A temp's mags move to an open real project (320p jobs queued, requirements checked);
 /// the temp is closed.
-fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Applied> {
+fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Done> {
     let t = open_project(db, &r.project)?;
     if t.kind != Kind::Temp {
         crate::bail!("{} is a real project; only a temp project is merged", t.label());
@@ -432,7 +473,7 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
 }
 
 /// A temp becomes a real project (optionally renamed); its 320p jobs are queued.
-fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
     let t = open_project(db, &r.project)?;
     if t.kind != Kind::Temp {
         crate::bail!("{} is already a real project", t.label());
@@ -464,7 +505,7 @@ fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Ap
 }
 
 /// Reopen a closed project (not a merged temp; a real project's name must be free).
-fn reopen(db: &Db, r: &Request, by: &str, now: &str) -> Result<Applied> {
+fn reopen(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
     let p = store::get(db, &r.project)?;
     if p.open {
         crate::bail!("{} is already open", p.label());

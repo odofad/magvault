@@ -13,7 +13,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
 use crate::mag::store::MagStatus;
-use crate::projects::{Request, RequestAction};
+use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
 
 /// Why a Zmag manager change from another account is refused.
 pub const NOT_ADMIN: &str =
@@ -21,7 +21,11 @@ pub const NOT_ADMIN: &str =
 
 /// # Errors
 /// The request cannot be applied (the reason is the answer).
-pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<String> {
+pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
+    apply(cx.cfg, cx.db, r, cx.by, cx.now).map(Applied::said)
+}
+
+fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<String> {
     match r.action {
         RequestAction::MagEvict => return evict(cfg, db, &r.mag, now),
         RequestAction::MagUnevict => return unevict(cfg, db, &r.mag, now),
@@ -221,7 +225,7 @@ mod tests {
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
         testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
         testkit::mag(&s.db, N, P, &[("A/C1.MP4", b"one")]);
-        let ap = |r: &Request| apply_tx(&s.cfg, &s.db, r, "magvault", "t1").map_err(|e| e.into_msg());
+        let ap = |r: &Request| apply(&s.cfg, &s.db, r, "magvault", "t1").map_err(|e| e.into_msg());
         let copy = req(RequestAction::ZmagCopy, M, "zmag-01");
         assert!(ap(&copy).unwrap_err().contains("not a zmag serve has seen"));
         store::seen(&s.db, "zmag-01", Role::Primary, "g1", 100, "t0").unwrap();
@@ -250,7 +254,7 @@ mod tests {
         let s = testkit::server("zmag-evict");
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
-        let ap = |a: RequestAction| apply_tx(&s.cfg, &s.db, &req(a, M, ""), "magvault", "t1").map_err(|e| e.into_msg());
+        let ap = |a: RequestAction| apply(&s.cfg, &s.db, &req(a, M, ""), "magvault", "t1").map_err(|e| e.into_msg());
         let status = || crate::mag::store::sizes(&s.db).unwrap()[0].status;
         for (z, role) in [("zmag-01", Role::Primary), ("zmag-02", Role::Backup)] {
             store::seen(&s.db, z, role, &format!("g-{z}"), 100, "t0").unwrap();
@@ -293,15 +297,15 @@ mod tests {
         assert!(ap(RequestAction::MagPurge).unwrap_err().contains("already cleared"));
         // Forgetting zmag-02: M's copy there stops counting.
         let f = req(RequestAction::ZmagForget, "", "zmag-02");
-        let said = apply_tx(&s.cfg, &s.db, &f, "magvault", "t4").unwrap();
+        let said = apply(&s.cfg, &s.db, &f, "magvault", "t4").unwrap();
         assert_eq!(said, "zmag-02 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)");
-        assert!(apply_tx(&s.cfg, &s.db, &f, "magvault", "t4").unwrap_err().into_msg().contains("forgotten already"));
+        assert!(apply(&s.cfg, &s.db, &f, "magvault", "t4").unwrap_err().into_msg().contains("forgotten already"));
         assert_eq!(copies(&s.db, M).unwrap(), ["zmag-01"]);
         // A drive SMART calls failing is remembered by serial, once however often it is said.
         let mut d = req(RequestAction::DriveFailing, "", "Z1Z91EMK");
         d.notes = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used".into();
-        assert!(apply_tx(&s.cfg, &s.db, &d, "magvault", "t5").unwrap().contains("Z1Z91EMK is remembered"));
-        apply_tx(&s.cfg, &s.db, &d, "magvault", "t6").unwrap();
+        assert!(apply(&s.cfg, &s.db, &d, "magvault", "t5").unwrap().contains("Z1Z91EMK is remembered"));
+        apply(&s.cfg, &s.db, &d, "magvault", "t6").unwrap();
         assert_eq!(store::failing(&s.db).unwrap().into_iter().collect::<Vec<_>>(), ["Z1Z91EMK"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }

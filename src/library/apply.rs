@@ -9,7 +9,7 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
 use crate::mag::store::{self as mags, MagStatus};
-use crate::projects::{Outcome, Request, RequestAction};
+use crate::projects::{Applied, ApplyCtx, Outcome, Request, RequestAction};
 use std::path::{Path, PathBuf};
 
 /// The folder a client's Library requests wait in: `<spool>/<label>/library/`.
@@ -67,7 +67,11 @@ fn client_request(cfg: &Config, db: &Db, log: &Log, label: &str, stem: &str, tex
 /// # Errors
 /// What makes serve refuse it (a name taken, a clip of another project or already on the
 /// export, nothing to export), or a file or database error.
-pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
+    apply(cx.cfg, cx.db, r, cx.by, cx.now).map(|(message, project)| Applied::about(message, project))
+}
+
+fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     match r.action {
         RequestAction::ExportCreate => create(cfg, db, r, by, now),
         RequestAction::ExportAdd => add(db, r, now),
@@ -115,8 +119,8 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
 /// As [`apply_tx`] and [`after`].
 #[cfg(test)]
 pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-    let out = db.transaction(|db| apply_tx(cfg, db, r, by, now))?;
-    after(cfg, db, r, now)?;
+    let out = db.transaction(|db| apply(cfg, db, r, by, now))?;
+    files(cfg, db, r, now)?;
     Ok(out)
 }
 
@@ -127,7 +131,11 @@ pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -
 ///
 /// # Errors
 /// The folder or card cannot be written: serve logs it and says so in its answer.
-pub fn after(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
+pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
+    files(cx.cfg, cx.db, r, cx.now)
+}
+
+fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
     let started = match r.action {
         RequestAction::ExportCreate | RequestAction::ExportAdd => None,
         RequestAction::ExportStart => Some(now),
@@ -264,8 +272,8 @@ mod tests {
         r.export = X.into();
         fill(&mut r);
         let now = "2026-12-08T20:00:00Z";
-        let out = s.db.transaction(|db| apply_tx(&s.cfg, db, &r, "odofad", now))?;
-        after(&s.cfg, &s.db, &r, now)?;
+        let out = s.db.transaction(|db| apply(&s.cfg, db, &r, "odofad", now))?;
+        files(&s.cfg, &s.db, &r, now)?;
         Ok(out)
     }
 
@@ -325,7 +333,7 @@ mod tests {
         (r.export, r.name, r.project) = (X.into(), "Bamba-Cutaways".into(), P.into());
         // The request applies, then the COMMIT fails (a busy database, in a test).
         let failed: Result<()> = s.db.transaction(|db| {
-            apply_tx(&s.cfg, db, &r, "odofad", "t")?;
+            apply(&s.cfg, db, &r, "odofad", "t")?;
             crate::bail!("database is locked")
         });
         assert!(failed.is_err());

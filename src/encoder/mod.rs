@@ -71,8 +71,12 @@ pub fn paused(db: &Db) -> Result<bool> {
 
 // ---- admin requests (applied by serve) --------------------------------------------------------
 
-/// Apply one encoder request inside serve's transaction. Returns the message.
-pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
+/// Apply one encoder request inside serve's transaction.
+pub fn apply_tx(cx: &crate::projects::ApplyCtx, r: &crate::projects::Request) -> Result<crate::projects::Applied> {
+    apply(cx.cfg, cx.db, r, cx.by, cx.now).map(crate::projects::Applied::said)
+}
+
+fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &str) -> Result<String> {
     use crate::projects::RequestAction as A;
     match r.action {
         A::EncoderOpen => Ok("the Encoder is open to the admin".into()),

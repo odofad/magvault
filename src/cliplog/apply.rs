@@ -10,6 +10,7 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::mag::store;
 use crate::magcard::MagCard;
+use crate::projects::{Applied, ApplyCtx};
 use crate::projects::{Request, RequestAction};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,7 +20,11 @@ use std::path::{Path, PathBuf};
 /// # Errors
 /// What makes serve refuse it: no such clip or mag, a card that cannot be written, no
 /// backup to revert to; or a database error.
-pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
+    apply(cx.cfg, cx.db, r, cx.by, cx.now).map(|(message, project)| Applied::about(message, project))
+}
+
+fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     match r.action {
         RequestAction::LogClip => clip(db, r, by, now),
         RequestAction::LogCard => {
@@ -59,11 +64,11 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
 ///
 /// # Errors
 /// The card cannot be written: serve logs it and says so; `magvault reconcile` repairs it.
-pub fn after(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
+pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
     if r.action != RequestAction::LogRevert {
         return Ok(());
     }
-    write_card(cfg, db, &mag(db, &r.mag)?)
+    write_card(cx.cfg, cx.db, &mag(cx.db, &r.mag)?)
 }
 
 fn mag(db: &Db, id: &str) -> Result<store::Mag> {
@@ -140,8 +145,9 @@ mod tests {
 
     /// As serve applies it: the transaction, then [`after`].
     fn run(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-        let out = db.transaction(|db| apply_tx(cfg, db, r, by, now))?;
-        after(cfg, db, r)?;
+        let out = db.transaction(|db| apply(cfg, db, r, by, now))?;
+        let log = crate::log::Log::new(&cfg.paths.logs);
+        after(&ApplyCtx { cfg, db, log: &log, by, now }, r)?;
         Ok(out)
     }
 
