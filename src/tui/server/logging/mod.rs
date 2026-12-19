@@ -17,7 +17,7 @@ use crate::tui::input::TextInput;
 use std::time::Instant;
 
 mod keys;
-mod view;
+pub mod view;
 pub use crate::cliplog::view::{load, load_clips, ClipRow, LogData, MagRow};
 pub use view::draw;
 

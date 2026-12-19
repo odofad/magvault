@@ -4,6 +4,7 @@
 use super::{Bins, Pane};
 use crate::library::bins::{Bin, BinStatus};
 use crate::tui::library::view::Detail;
+use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
 use crate::tui::widgets::{cut, dim, good, pane, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -151,6 +152,38 @@ fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
     foot.push(Line::styled(" e / l  open in Library for editing", dim()));
     let lines = with_foot(lines, foot, area);
     f.render_widget(Paragraph::new(lines).block(pane("3 On disk", b.pane == Pane::Disk)), area);
+}
+
+/// The Export bins browser with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Export bins", app);
+    draw(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  Every export folder under bins/, found by reading its exportcard.txt",
+        "  (the folders are the record). Read-only: no editing and no delete here.",
+        "",
+        "  Tab / Shift+Tab  pane · ↑↓ export · Enter open its card",
+        "  e / l  open the export in the Library, where its list is edited",
+        "  Status: done = every clip copied · copying = some copied or being copied",
+        "          cold = a clip's mag is on a zmag only (a cold pull is needed)",
+        "          warm = every mag online, nothing copied yet",
+        "  The media copy comes in a later pass. d details · r read again · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }
 
 #[cfg(test)]

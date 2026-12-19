@@ -3,6 +3,8 @@
 
 use super::{AddMode, Field, Flow, KeyScreen};
 use crate::tui::input::{text_box, Focus};
+use crate::tui::server::view::{footer, header};
+use crate::tui::server::App;
 use crate::tui::widgets::{cut, dim, good, pane, sel, warn, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
@@ -324,6 +326,14 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: 
     l.push(Line::raw(" Hand over"));
     l.push(Line::raw("   w  Write to a chosen file"));
     l.push(Line::raw("   u  Write to a mounted USB drive"));
+}
+
+/// The Key module with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Key module  ·  server (admin)", app);
+    draw(f, body, &app.clientkeys);
+    f.render_widget(Paragraph::new(Line::styled(keys_line(&app.clientkeys), dim())), keys);
+    footer(f, foot, app, "");
 }
 
 #[cfg(test)]

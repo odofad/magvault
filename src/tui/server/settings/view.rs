@@ -3,6 +3,8 @@
 
 use super::{Discard, Row, Settings};
 use crate::config::roots::RootCheck;
+use crate::tui::server::view::{footer, header, Panel};
+use crate::tui::server::App;
 use crate::tui::widgets::{cut, dim, good, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
@@ -128,6 +130,41 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     }
     lines.push(Line::styled(cut(" Enter edit · Esc dashboard (asks if unsaved)", w), dim()));
     f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
+}
+
+/// The Settings screen with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let title = if app.settings.dirty() { "Settings (admin)  ·  unsaved changes" } else { "Settings (admin)" };
+    header(f, head, title, app);
+    draw(f, body, &app.settings);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  The eight path.conf roots: where Magvault keeps mags, proxies, bins, the",
+        "  database, logs, profiles and custom encodes. Admin only.",
+        "",
+        "  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)",
+        "  Each value is checked as it is typed: ✓ exists (and is writable),",
+        "  + will be created by the save, ✖ what is wrong.",
+        "  Ctrl+S sends the changed roots to serve, which checks them again, writes",
+        "  path.conf and creates what is missing. Save is blocked while any root has",
+        "  an error. A save moves no data: restart serve to use the new roots.",
+        "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
+        "  magvault.conf has no settings yet.",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }
 
 #[cfg(test)]

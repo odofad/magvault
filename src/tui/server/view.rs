@@ -72,33 +72,14 @@ pub fn draw(f: &mut Frame, app: &App) {
             f.render_widget(Paragraph::new(Line::styled(dashboard_keys(app), dim())), keys);
             footer(f, foot, app, "");
         }
-        Screen::Encoder => {
-            header(f, head, "Encoder", app);
-            super::encoder::view::encoder_screen(f, body, app);
-            f.render_widget(
-                Paragraph::new(Line::styled(" ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc", dim())),
-                keys,
-            );
-            footer(f, foot, app, "");
-        }
-        Screen::Projects => {
-            header(f, head, "Project manager", app);
-            super::project_manager::view::project_screen(f, body, app);
-            f.render_widget(
-                Paragraph::new(Line::styled(
-                    " ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1",
-                    dim(),
-                )),
-                keys,
-            );
-            footer(f, foot, app, "");
-        }
-        Screen::Logging => logging_screen(f, [head, body, keys, foot], app),
-        Screen::Library => library_screen(f, [head, body, keys, foot], app),
-        Screen::Bins => bins_screen(f, [head, body, keys, foot], app),
-        Screen::Settings => settings_screen(f, [head, body, keys, foot], app),
-        Screen::Logs => logs_screen(f, [head, body, keys, foot], app),
-        Screen::Keys => keys_screen(f, [head, body, keys, foot], app),
+        Screen::Encoder => super::encoder::view::screen(f, [head, body, keys, foot], app),
+        Screen::Projects => super::project_manager::view::screen(f, [head, body, keys, foot], app),
+        Screen::Logging => super::logging::view::screen(f, [head, body, keys, foot], app),
+        Screen::Library => super::library::view::screen(f, [head, body, keys, foot], app),
+        Screen::Bins => super::bins::view::screen(f, [head, body, keys, foot], app),
+        Screen::Settings => super::settings::view::screen(f, [head, body, keys, foot], app),
+        Screen::Logs => super::logs::view::screen(f, [head, body, keys, foot], app),
+        Screen::Keys => super::clientkeys::view::screen(f, [head, body, keys, foot], app),
         Screen::Zmag => super::zmag::view::screen(f, [head, body, keys, foot], app),
         Screen::Profiles => super::profiles::view::screen(f, [head, body, keys, foot], app),
     }
@@ -237,253 +218,17 @@ pub(super) type Panel = (String, Vec<Line<'static>>, u16);
 /// The help of the screen on show (F1).
 fn screen_help(app: &App) -> Panel {
     match app.screen {
-        Screen::Logging => logging_help(),
-        Screen::Library => library_help(),
-        Screen::Bins => bins_help(),
-        Screen::Settings => settings_help(),
-        Screen::Logs => logs_help(),
+        Screen::Logging => super::logging::view::help(),
+        Screen::Library => super::library::view::help(),
+        Screen::Bins => super::bins::view::help(),
+        Screen::Settings => super::settings::view::help(),
+        Screen::Logs => super::logs::view::help(),
         Screen::Keys => super::clientkeys::view::help(),
         Screen::Zmag => super::zmag::view::help(&app.zmag),
         Screen::Profiles => super::profiles::view::help(),
-        Screen::Dashboard | Screen::Projects | Screen::Encoder => help_panel(app.screen),
+        Screen::Encoder => super::encoder::view::help(),
+        Screen::Dashboard | Screen::Projects => super::project_manager::view::help(),
     }
-}
-
-fn help_panel(screen: Screen) -> Panel {
-    if screen == Screen::Encoder {
-        (
-            "Help · Encoder".into(),
-            [
-                "",
-                "  serve runs one job at a time: highest priority first, then oldest.",
-                "  320p proxies: height 320, aspect kept, exact fps, every audio stream",
-                "  kept as is. GPU (VAAPI) when the device works, else CPU; a GPU failure",
-                "  is redone on CPU (WARN in the log). Every key is a request to serve.",
-                "",
-                "  p   pause / resume the queue (a running clip finishes first)",
-                "  r   retry a failed or cancelled job (clips already done are kept)",
-                "  c   cancel a waiting or running job",
-                "  u   re-queue a finished job: every clip is encoded again",
-                "  +/- priority of a waiting or running job (-9 … 9)",
-                "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
-                "      to custom_encode/<mag>/<profile>/ and is not a proxy",
-                "  e   Profile Editor (the encoder profiles) · d details · Esc dashboard",
-                "      (the queue refreshes every 2 s)",
-                "",
-                "  any key closes",
-            ]
-            .iter()
-            .map(|s| Line::raw(s.to_string()))
-            .collect(),
-            80,
-        )
-    } else {
-        (
-            "Help · Project manager".into(),
-            [
-                "",
-                "  Real projects are made here only. Ingest creates temp projects (T).",
-                "  Every change is a request that serve checks and applies; the answer",
-                "  shows at the bottom. serve logs it with your account.",
-                "",
-                "  n   new real project: name and frame rate required; resolution,",
-                "      GOP and notes optional",
-                "  e   edit an open project's name or requirements (later ingests",
-                "      only; old mags are not rewritten)",
-                "  a   approve a temp: it becomes a real project (the name can change);",
-                "      its mags get their 320p jobs and their cards are rewritten",
-                "  m   merge a temp into an open real project: its mags move there and",
-                "      get their 320p jobs; the temp is closed",
-                "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
-                "      or approved, not closed",
-                "  d   details (UUIDs) · r refresh · Esc dashboard",
-                "",
-                "  any key closes",
-            ]
-            .iter()
-            .map(|s| Line::raw(s.to_string()))
-            .collect(),
-            80,
-        )
-    }
-}
-
-/// The Logging screen with its header, keys line and footer.
-fn logging_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    let title = match app.log.mag() {
-        Some(m) => format!("Logging  ·  {}", m.project),
-        None => "Logging".to_string(),
-    };
-    header(f, head, &title, app);
-    super::logging::draw(f, body, app);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc",
-            dim(),
-        )),
-        keys,
-    );
-    footer(f, foot, app, "");
-}
-
-/// The Library screen with its header, keys line and footer.
-fn library_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    header(f, head, "Library", app);
-    app.draw_library(f, body);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard",
-            dim(),
-        )),
-        keys,
-    );
-    footer(f, foot, app, "");
-}
-
-/// The Key module with its header, keys line and footer.
-fn keys_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    header(f, head, "Key module  ·  server (admin)", app);
-    super::clientkeys::view::draw(f, body, &app.clientkeys);
-    f.render_widget(Paragraph::new(Line::styled(super::clientkeys::view::keys_line(&app.clientkeys), dim())), keys);
-    footer(f, foot, app, "");
-}
-
-/// The Logs viewer with its header (follow on or off), keys line and footer.
-fn logs_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    let follow = if app.logs.follow == super::logs::Follow::On { "ON" } else { "off" };
-    header(f, head, &format!("Logs  ·  follow: {follow}"), app);
-    super::logs::view::draw(f, body, &app.logs);
-    let text = " Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard";
-    f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
-    footer(f, foot, app, "");
-}
-
-fn logs_help() -> Panel {
-    let lines = [
-        "",
-        "  The daily log files logs/YYYY-MM-DD.log, newest first (never the database).",
-        "  A divider starts each day file. The entry pane shows the whole entry and the",
-        "  context lines that follow it.",
-        "",
-        "  m module · l level (round, all first) · in the Filter pane ↑↓ row, ←→ choice",
-        "  f follow: the newest entry stays selected as lines arrive; moving ends it",
-        "  Tab / Shift+Tab pane · ↑↓ entry · Enter next pane · r read again · Esc dashboard",
-        "  Old day files are removed per log_retention_days in magvault.conf (shown only;",
-        "  changed in magvault.conf, not here).",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Logs".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 84)
-}
-
-/// The Settings screen with its header, keys line and footer.
-fn settings_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    let title = if app.settings.dirty() { "Settings (admin)  ·  unsaved changes" } else { "Settings (admin)" };
-    header(f, head, title, app);
-    super::settings::view::draw(f, body, &app.settings);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
-            dim(),
-        )),
-        keys,
-    );
-    footer(f, foot, app, "");
-}
-
-fn settings_help() -> Panel {
-    let lines = [
-        "",
-        "  The eight path.conf roots: where Magvault keeps mags, proxies, bins, the",
-        "  database, logs, profiles and custom encodes. Admin only.",
-        "",
-        "  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)",
-        "  Each value is checked as it is typed: ✓ exists (and is writable),",
-        "  + will be created by the save, ✖ what is wrong.",
-        "  Ctrl+S sends the changed roots to serve, which checks them again, writes",
-        "  path.conf and creates what is missing. Save is blocked while any root has",
-        "  an error. A save moves no data: restart serve to use the new roots.",
-        "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
-        "  magvault.conf has no settings yet.",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
-}
-
-/// The Export bins browser with its header, keys line and footer.
-fn bins_screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    header(f, head, "Export bins", app);
-    super::bins::view::draw(f, body, app);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
-            dim(),
-        )),
-        keys,
-    );
-    footer(f, foot, app, "");
-}
-
-fn bins_help() -> Panel {
-    let lines = [
-        "",
-        "  Every export folder under bins/, found by reading its exportcard.txt",
-        "  (the folders are the record). Read-only: no editing and no delete here.",
-        "",
-        "  Tab / Shift+Tab  pane · ↑↓ export · Enter open its card",
-        "  e / l  open the export in the Library, where its list is edited",
-        "  Status: done = every clip copied · copying = some copied or being copied",
-        "          cold = a clip's mag is on a zmag only (a cold pull is needed)",
-        "          warm = every mag online, nothing copied yet",
-        "  The media copy comes in a later pass. d details · r read again · Esc dashboard",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
-}
-
-fn library_help() -> Panel {
-    let lines = [
-        "",
-        "  Browse every project (closed ones too), its mags and their clips, and",
-        "  build an export: the export list is the export card in bins/<name>/.",
-        "  Every change is a request to serve.",
-        "",
-        "  Tab / ← →  pane · ↑↓ project, mag or clip · Enter next pane",
-        "  a   add the selected clip to the export list; the first a asks for",
-        "      the export's name (its folder in the bins). One project per",
-        "      export. The card before each add is kept as exportcard.txt.backup",
-        "  e   start the export: each cold mag on it gets a cold-pull request",
-        "      for the Zmag manager (the media copy comes in a later pass)",
-        "  warm = online on the server · cold = on a zmag only",
-        "  d details · r refresh · Esc dashboard",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Library".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
-}
-
-fn logging_help() -> Panel {
-    let lines = [
-        "",
-        "  Pick a mag, then a clip, then log its fields. Each change is saved when",
-        "  you leave the field (a request to serve); the mag card gets the logging",
-        "  when you leave the clip, the mag or the screen. The database wins; the",
-        "  card before is kept as the single backup.",
-        "",
-        "  Tab / ← →  pane · ↑↓ mag, clip or field · Enter edit the field",
-        "  Description, Technical note: type; Enter keeps, Esc asks",
-        "  Tags, Camera operator, Director: type, then Enter on a match;",
-        "      [create \"…\"] when none matches; Enter on an added one takes it off",
-        "  1-5 rating (0 clears) · m slow motion · t tags · Ctrl+Z the field as",
-        "      it was when the clip was picked",
-        "  ] [ next / previous unlogged clip · c mark the mag complete (or open)",
-        "  v revert the mag to its card backup · r refresh · Esc dashboard",
-        "",
-        "  any key closes",
-    ];
-    ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 #[cfg(test)]

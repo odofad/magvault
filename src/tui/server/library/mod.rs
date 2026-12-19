@@ -9,6 +9,7 @@ pub use crate::tui::library::{ClipRow, Library, Pane, Selected};
 
 mod data;
 mod keys;
+pub mod view;
 pub use data::load;
 
 #[cfg(test)]

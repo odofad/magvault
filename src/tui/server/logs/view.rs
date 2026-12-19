@@ -5,6 +5,8 @@ use super::{FilterRow, Logs, Pane, LEVELS};
 use crate::log::Level;
 use crate::logview::Entry;
 use crate::tui::input::Focus;
+use crate::tui::server::view::{footer, header, Panel};
+use crate::tui::server::App;
 use crate::tui::widgets::{cut, dim, pane, sel, warn, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -138,6 +140,34 @@ fn entry_pane(f: &mut Frame, area: Rect, l: &Logs) {
     }
     lines.extend(foot);
     f.render_widget(Paragraph::new(lines).block(pane("3 Entry", l.pane == Pane::Entry)), area);
+}
+
+/// The Logs viewer with its header (follow on or off), keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let follow = if app.logs.follow == super::Follow::On { "ON" } else { "off" };
+    header(f, head, &format!("Logs  ·  follow: {follow}"), app);
+    draw(f, body, &app.logs);
+    let text = " Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard";
+    f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  The daily log files logs/YYYY-MM-DD.log, newest first (never the database).",
+        "  A divider starts each day file. The entry pane shows the whole entry and the",
+        "  context lines that follow it.",
+        "",
+        "  m module · l level (round, all first) · in the Filter pane ↑↓ row, ←→ choice",
+        "  f follow: the newest entry stays selected as lines arrive; moving ends it",
+        "  Tab / Shift+Tab pane · ↑↓ entry · Enter next pane · r read again · Esc dashboard",
+        "  Old day files are removed per log_retention_days in magvault.conf (shown only;",
+        "  changed in magvault.conf, not here).",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Logs".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 84)
 }
 
 #[cfg(test)]

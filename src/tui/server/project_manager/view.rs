@@ -2,6 +2,7 @@
 //! log, and the create / edit form.
 
 use super::super::view::Panel;
+use super::super::view::{footer, header};
 use super::super::*;
 
 fn group(p: &Project) -> &'static str {
@@ -132,6 +133,44 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
     }
     l.push(Line::styled("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel", dim()));
     (title, l, 96)
+}
+
+/// The Project manager with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Project manager", app);
+    project_screen(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  Real projects are made here only. Ingest creates temp projects (T).",
+        "  Every change is a request that serve checks and applies; the answer",
+        "  shows at the bottom. serve logs it with your account.",
+        "",
+        "  n   new real project: name and frame rate required; resolution,",
+        "      GOP and notes optional",
+        "  e   edit an open project's name or requirements (later ingests",
+        "      only; old mags are not rewritten)",
+        "  a   approve a temp: it becomes a real project (the name can change);",
+        "      its mags get their 320p jobs and their cards are rewritten",
+        "  m   merge a temp into an open real project: its mags move there and",
+        "      get their 320p jobs; the temp is closed",
+        "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
+        "      or approved, not closed",
+        "  d   details (UUIDs) · r refresh · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Project manager".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 #[cfg(test)]

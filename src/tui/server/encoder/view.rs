@@ -2,6 +2,7 @@
 //! selected job with the encoder's backend; and the new-job popup.
 
 use super::super::view::Panel;
+use super::super::view::{footer, header};
 use super::super::*;
 
 pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
@@ -169,6 +170,43 @@ pub(in crate::tui::server) fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
         dim(),
     ));
     (title.to_string(), l, 110)
+}
+
+/// The Encoder with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    header(f, head, "Encoder", app);
+    encoder_screen(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  serve runs one job at a time: highest priority first, then oldest.",
+        "  320p proxies: height 320, aspect kept, exact fps, every audio stream",
+        "  kept as is. GPU (VAAPI) when the device works, else CPU; a GPU failure",
+        "  is redone on CPU (WARN in the log). Every key is a request to serve.",
+        "",
+        "  p   pause / resume the queue (a running clip finishes first)",
+        "  r   retry a failed or cancelled job (clips already done are kept)",
+        "  c   cancel a waiting or running job",
+        "  u   re-queue a finished job: every clip is encoded again",
+        "  +/- priority of a waiting or running job (-9 … 9)",
+        "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
+        "      to custom_encode/<mag>/<profile>/ and is not a proxy",
+        "  e   Profile Editor (the encoder profiles) · d details · Esc dashboard",
+        "      (the queue refreshes every 2 s)",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Encoder".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 #[cfg(test)]

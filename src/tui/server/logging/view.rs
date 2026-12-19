@@ -5,6 +5,7 @@
 use super::{Added, Choice, ClipRow, Field, Logbook, Pane, SaveState};
 use crate::mag::store::ProxyStatus;
 use crate::tui::input::{text_box, Focus};
+use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
 use crate::tui::widgets::{dim, good, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -328,6 +329,46 @@ fn chooser(f: &mut Frame, area: Rect, below: u16, l: &Logbook) {
     let r = Rect { x: area.x + 2, y, width: w, height: h };
     f.render_widget(Clear, r);
     f.render_widget(Paragraph::new(lines).block(pane(c.field.label(), true)), r);
+}
+
+/// The Logging screen with its header, keys line and footer.
+pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
+    let title = match app.log.mag() {
+        Some(m) => format!("Logging  ·  {}", m.project),
+        None => "Logging".to_string(),
+    };
+    header(f, head, &title, app);
+    draw(f, body, app);
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            " Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc",
+            dim(),
+        )),
+        keys,
+    );
+    footer(f, foot, app, "");
+}
+
+pub(in crate::tui::server) fn help() -> Panel {
+    let lines = [
+        "",
+        "  Pick a mag, then a clip, then log its fields. Each change is saved when",
+        "  you leave the field (a request to serve); the mag card gets the logging",
+        "  when you leave the clip, the mag or the screen. The database wins; the",
+        "  card before is kept as the single backup.",
+        "",
+        "  Tab / ← →  pane · ↑↓ mag, clip or field · Enter edit the field",
+        "  Description, Technical note: type; Enter keeps, Esc asks",
+        "  Tags, Camera operator, Director: type, then Enter on a match;",
+        "      [create \"…\"] when none matches; Enter on an added one takes it off",
+        "  1-5 rating (0 clears) · m slow motion · t tags · Ctrl+Z the field as",
+        "      it was when the clip was picked",
+        "  ] [ next / previous unlogged clip · c mark the mag complete (or open)",
+        "  v revert the mag to its card backup · r refresh · Esc dashboard",
+        "",
+        "  any key closes",
+    ];
+    ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 #[cfg(test)]
