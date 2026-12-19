@@ -2,6 +2,14 @@
 
 Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 retest on serval. No code was changed for this audit.
 
+**Status, 19 December 2026: batch 1 (section 3) is done**, `6c32dd8` to `5d80a43`, one fix per commit, each with a test that forces the failure (B5 excepted: it only moves a read off the screen thread):
+- C5 `6c32dd8`, D1 `e3cc847`, B1 `44b1a5f`, A1 `04d70e2`, A2 `3a89486`, B2 `2278b32`;
+- C3 `c54288a`, C9 `d86f199`, C14 `ce5e02d`, A4 `461fa2c`, B5 `3c4945b`, B11 `a99b6ca`;
+- D6, the fail-closed check only, `70fc2f5`; B16 `b64896c`, B13 `5b22174`, D16 `cdbccea`;
+- the `read_errors_as_defaults` measure `abcc708` (81, may only go down); C18, the D6 docs and D5's stale texts `5d80a43`.
+
+Batches 2–5 and the five decisions in section 6 are open.
+
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
 - A: the server TUI;
 - B: the client side;
