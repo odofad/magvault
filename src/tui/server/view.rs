@@ -107,20 +107,18 @@ pub fn draw(f: &mut Frame, app: &App) {
     }
 }
 
-/// The dashboard's keys line (the producer has no admin modules).
-fn dashboard_keys(app: &App) -> &'static str {
-    if app.producer {
-        " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
-    } else {
-        " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · p Profiles · r refresh · d details · F1 · q quit"
-    }
+/// The dashboard's keys line, from [`MODULES`] (the producer has no admin modules).
+pub(super) fn dashboard_keys(app: &App) -> String {
+    let modules: Vec<String> = app.menu().iter().map(|m| format!("{} {}", m.key, m.short)).collect();
+    let help = if app.producer { "F1 help" } else { "F1" };
+    format!(" {} · r refresh · d details · {help} · q quit", modules.join(" · "))
 }
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
     let mut m = vec![Line::raw("")];
-    for (i, (k, name)) in app.menu().iter().enumerate() {
-        m.push(Line::raw(format!("  {}{k}  {name}", sel(i == app.dsel))));
+    for (i, row) in app.menu().iter().enumerate() {
+        m.push(Line::raw(format!("  {}{}  {}", sel(i == app.dsel), row.key, row.name)));
     }
     m.push(Line::raw(""));
     m.push(Line::styled("  ↑↓ move · Enter open", dim()));

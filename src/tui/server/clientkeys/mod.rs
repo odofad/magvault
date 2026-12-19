@@ -195,14 +195,8 @@ fn write(cfg: &Config, k: &mut KeyScreen, path: &std::path::Path) {
 
 impl App {
     /// `k` on the dashboard: the admin's Key module; another account is told.
+    /// The Key module, for the admin (the producer is refused by `open_module`).
     pub fn open_keys(&mut self) -> Option<Action> {
-        if self.producer {
-            self.popup = Some(Popup::Notice(
-                "Key module".into(),
-                vec!["Client keys are the admin's: only magvault can grant or revoke access.".into()],
-            ));
-            return None;
-        }
         self.screen = Screen::Keys;
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         self.clientkeys = KeyScreen { home, ..KeyScreen::default() };

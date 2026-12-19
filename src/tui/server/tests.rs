@@ -209,3 +209,39 @@ fn the_header_says_server_and_tells_unknown_from_down() {
         "server state unknown: cannot read .producer-results/serve.alive: Permission denied"
     );
 }
+
+#[test]
+fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule() {
+    use super::{Module, MODULES};
+    let letters: std::collections::BTreeSet<char> = MODULES.iter().map(|m| m.key).collect();
+    assert_eq!(letters.len(), MODULES.len(), "one letter per module");
+    assert!(!letters.contains(&'r') && !letters.contains(&'d') && !letters.contains(&'q'), "not a shared key");
+    let mut p = app();
+    assert_eq!(p.menu().len(), 5, "the producer's own five");
+    // The keys lines, word for word as they were when written by hand.
+    use super::view::dashboard_keys;
+    assert_eq!(
+        dashboard_keys(&p),
+        " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
+    );
+    let mut a = admin();
+    assert_eq!(dashboard_keys(&a), " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · p Profiles · r refresh · d details · F1 · q quit");
+    for m in MODULES.iter() {
+        // Every admin module is refused to the producer with the table's words.
+        if !m.admin_only.is_empty() {
+            p.popup = None;
+            let act = p.open_module(m.module);
+            assert!(
+                matches!(&p.popup, Some(Popup::Notice(t, l)) if t == m.name && l[0] == m.admin_only[0]),
+                "{}",
+                m.name
+            );
+            assert_eq!(act.is_some(), m.module == Module::Encoder, "only the Encoder tells serve");
+        }
+        // The admin opens every module by its letter.
+        a.screen = Screen::Dashboard;
+        a.popup = None;
+        press(&mut a, &[ch(m.key)]);
+        assert_ne!(a.screen, Screen::Dashboard, "{} opens", m.name);
+    }
+}

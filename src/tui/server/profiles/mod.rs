@@ -179,14 +179,8 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
 impl App {
     /// `p` on the dashboard (and `e` on the Encoder): the admin's Profile Editor; another
     /// account is told.
+    /// The Profile Editor, for the admin (the producer is refused by `open_module`).
     pub fn open_profiles(&mut self, kind: ProfileKind) -> Option<Action> {
-        if self.producer {
-            self.popup = Some(Popup::Notice(
-                "Profile Editor".into(),
-                vec!["Camera and encoder profiles are the admin's (magvault).".into()],
-            ));
-            return None;
-        }
         self.screen = Screen::Profiles;
         self.profiles = Profiles { kind, ..Profiles::default() };
         Some(Action::Profiles(ProfAct::Load))

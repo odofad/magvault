@@ -173,14 +173,8 @@ impl Zmags {
 
 impl App {
     /// `z` on the dashboard: the Zmag manager (admin only).
+    /// The Zmag manager, for the admin (the producer is refused by `open_module`).
     pub fn open_zmag(&mut self) -> Option<Action> {
-        if self.producer {
-            self.popup = Some(Popup::Notice(
-                "Zmag manager".into(),
-                vec!["Zmags are the admin's: only magvault copies to them and manages their pools.".into()],
-            ));
-            return None;
-        }
         self.screen = Screen::Zmag;
         let sudo = if crate::fieldset::is_root() { Sudo::Root } else { Sudo::Asks };
         self.zmag = Zmags { sudo, ..Zmags::default() };

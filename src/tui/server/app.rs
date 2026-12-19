@@ -213,24 +213,87 @@ pub struct App {
     pub dsel: usize,
 }
 
-/// The dashboard's modules, in menu order: the letter that opens each, and its name. The
-/// first [`PRODUCER_MODULES`] are every account's; the rest are the admin's (D25: `↑↓` and
-/// `Enter` move and open, as the letters do).
-pub const MENU: [(char, &str); 10] = [
-    ('m', "Project manager"),
-    ('g', "Logging"),
-    ('l', "Library"),
-    ('e', "Export bins"),
-    ('v', "Logs"),
-    ('t', "Encoder"),
-    ('s', "Settings"),
-    ('k', "Key module"),
-    ('z', "Zmag manager"),
-    ('p', "Profile Editor"),
-];
+/// A module of the server dashboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Module {
+    Projects,
+    Logging,
+    Library,
+    Bins,
+    Logs,
+    Encoder,
+    Settings,
+    Keys,
+    Zmag,
+    Profiles,
+}
 
-/// How many of [`MENU`]'s modules the producer (any account but the admin) has.
-pub const PRODUCER_MODULES: usize = 5;
+/// One row of [`MODULES`]: the letter that opens the module, its name in the menu, its
+/// short name in the keys line, and, for a module that is the admin's, what the producer
+/// is told instead.
+pub struct ModuleRow {
+    pub module: Module,
+    pub key: char,
+    pub name: &'static str,
+    pub short: &'static str,
+    pub admin_only: &'static [&'static str],
+}
+
+/// The dashboard's modules, in menu order. This one table gives the menu, the letters, the
+/// keys line and which modules are the admin's (D25: `↑↓` and `Enter` move and open, as the
+/// letters do). It was written four times, and the admin rule six (maintainability audit
+/// 2026-12-19, A5).
+pub const MODULES: [ModuleRow; 10] = [
+    ModuleRow {
+        module: Module::Projects,
+        key: 'm',
+        name: "Project manager",
+        short: "Project manager",
+        admin_only: &[],
+    },
+    ModuleRow { module: Module::Logging, key: 'g', name: "Logging", short: "Logging", admin_only: &[] },
+    ModuleRow { module: Module::Library, key: 'l', name: "Library", short: "Library", admin_only: &[] },
+    ModuleRow { module: Module::Bins, key: 'e', name: "Export bins", short: "Export bins", admin_only: &[] },
+    ModuleRow { module: Module::Logs, key: 'v', name: "Logs", short: "Logs", admin_only: &[] },
+    ModuleRow {
+        module: Module::Encoder,
+        key: 't',
+        name: "Encoder",
+        short: "Encoder",
+        admin_only: &["The Encoder is for the admin (magvault); this account has the Project manager only."],
+    },
+    ModuleRow {
+        module: Module::Settings,
+        key: 's',
+        name: "Settings",
+        short: "Settings",
+        admin_only: &[
+            "Settings are the admin's: path.conf is changed by the account serve runs as.",
+            "Ask the admin (magvault) to change path.conf.",
+        ],
+    },
+    ModuleRow {
+        module: Module::Keys,
+        key: 'k',
+        name: "Key module",
+        short: "Keys",
+        admin_only: &["Client keys are the admin's: only magvault can grant or revoke access."],
+    },
+    ModuleRow {
+        module: Module::Zmag,
+        key: 'z',
+        name: "Zmag manager",
+        short: "Zmags",
+        admin_only: &["Zmags are the admin's: only magvault copies to them and manages their pools."],
+    },
+    ModuleRow {
+        module: Module::Profiles,
+        key: 'p',
+        name: "Profile Editor",
+        short: "Profiles",
+        admin_only: &["Camera and encoder profiles are the admin's (magvault)."],
+    },
+];
 
 impl App {
     pub fn new(user: &str, producer: bool) -> App {
@@ -260,12 +323,9 @@ impl App {
     }
 
     /// The dashboard's modules this account has.
-    pub fn menu(&self) -> &'static [(char, &'static str)] {
-        if self.producer {
-            &MENU[..PRODUCER_MODULES]
-        } else {
-            &MENU
-        }
+    /// The modules this account has: all for the admin, the producer's own for the rest.
+    pub fn menu(&self) -> Vec<&'static ModuleRow> {
+        MODULES.iter().filter(|m| !self.producer || m.admin_only.is_empty()).collect()
     }
 
     pub fn set_data(&mut self, d: Data) {

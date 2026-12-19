@@ -54,9 +54,7 @@ impl App {
         }
     }
 
-    /// A dashboard letter: open a module (PLAN.md "Keys": `m` Project manager, `g` Logging,
-    /// `l` Library, `e` Export bins, `v` Logs, `t` Encoder, `s` Settings, `k` Key module, `z`
-    /// Zmag manager, `p` Profile Editor).
+    /// A dashboard key: a module's letter ([`MODULES`]) opens it; `↑↓` and `Enter` too.
     fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
@@ -69,44 +67,51 @@ impl App {
                 None
             }
             KeyCode::Enter => {
-                let c = self.menu()[self.dsel.min(self.menu().len() - 1)].0;
-                self.dashboard_key(KeyEvent::from(KeyCode::Char(c)))
+                let menu = self.menu();
+                let m = menu[self.dsel.min(menu.len() - 1)].module;
+                self.open_module(m)
             }
-            KeyCode::Char('m') => {
+            KeyCode::Char('r') => Some(Action::Refresh),
+            KeyCode::Char(c) => MODULES.iter().find(|m| m.key == c).and_then(|m| self.open_module(m.module)),
+            _ => None,
+        }
+    }
+
+    /// Open a module. One that is the admin's is refused here for the producer, with what
+    /// [`MODULES`] says; the Encoder also tells serve, which logs the attempt.
+    pub(super) fn open_module(&mut self, m: Module) -> Option<Action> {
+        let row = MODULES.iter().find(|r| r.module == m)?;
+        if self.producer && !row.admin_only.is_empty() {
+            self.popup = Some(Popup::Notice(row.name.into(), row.admin_only.iter().map(|l| l.to_string()).collect()));
+            // serve refuses it and logs the attempt, as for the CLI; its answer lands in the
+            // status line.
+            if m != Module::Encoder || self.pending.is_some() {
+                return None;
+            }
+            return Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]));
+        }
+        match m {
+            Module::Projects => {
                 self.screen = Screen::Projects;
                 Some(Action::Refresh)
             }
-            KeyCode::Char('t') if self.producer => {
-                self.popup = Some(Popup::Notice(
-                    "Encoder".into(),
-                    vec!["The Encoder is for the admin (magvault); this account has the Project manager only.".into()],
-                ));
-                // serve refuses it and logs the attempt (hardware test 2026-12-03), as for
-                // the CLI; its answer lands in the status line.
-                if self.pending.is_some() {
-                    return None;
-                }
-                Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]))
-            }
-            KeyCode::Char('t') => {
-                self.screen = Screen::Encoder;
-                self.jfollow = true;
-                Some(Action::Refresh)
-            }
-            KeyCode::Char('l') => Some(self.open_library()),
-            KeyCode::Char('e') => Some(self.open_bins()),
-            KeyCode::Char('s') => self.open_settings(),
-            KeyCode::Char('v') => Some(self.open_logs()),
-            KeyCode::Char('k') => self.open_keys(),
-            KeyCode::Char('z') => self.open_zmag(),
-            KeyCode::Char('p') => self.open_profiles(crate::profile_edit::ProfileKind::Camera),
-            KeyCode::Char('g') => {
+            Module::Logging => {
                 self.screen = Screen::Logging;
                 self.log = super::logging::Logbook::default();
                 Some(Action::LogLoad)
             }
-            KeyCode::Char('r') => Some(Action::Refresh),
-            _ => None,
+            Module::Library => Some(self.open_library()),
+            Module::Bins => Some(self.open_bins()),
+            Module::Logs => Some(self.open_logs()),
+            Module::Encoder => {
+                self.screen = Screen::Encoder;
+                self.jfollow = true;
+                Some(Action::Refresh)
+            }
+            Module::Settings => self.open_settings(),
+            Module::Keys => self.open_keys(),
+            Module::Zmag => self.open_zmag(),
+            Module::Profiles => self.open_profiles(crate::profile_edit::ProfileKind::Camera),
         }
     }
 

@@ -114,7 +114,7 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
 #[test]
 fn the_producer_is_told_and_the_encoder_e_opens_encoder_profiles() {
     let mut p = app();
-    assert!(p.open_profiles(ProfileKind::Camera).is_none());
+    assert!(p.open_module(crate::tui::server::Module::Profiles).is_none());
     assert!(matches!(&p.popup, Some(Popup::Notice(t, _)) if t == "Profile Editor"));
     let mut a = admin();
     a.screen = Screen::Encoder;

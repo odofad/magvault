@@ -26,14 +26,8 @@ pub fn load(cfg: &Config, s: &mut Settings) {
 
 impl App {
     /// `s` on the dashboard: the admin's Settings; another account is told so.
+    /// The Settings screen, for the admin (the producer is refused by `open_module`).
     pub fn open_settings(&mut self) -> Option<Action> {
-        if self.producer {
-            self.popup = Some(Popup::Notice(
-                "Settings".into(),
-                vec![roots_admin_only().into(), "Ask the admin (magvault) to change path.conf.".into()],
-            ));
-            return None;
-        }
         self.screen = Screen::Settings;
         self.settings = Settings::default();
         Some(Action::SetLoad)
@@ -70,11 +64,6 @@ impl App {
             }
         }
     }
-}
-
-/// Why the screen is the admin's.
-pub fn roots_admin_only() -> &'static str {
-    "Settings are the admin's: path.conf is changed by the account serve runs as."
 }
 
 #[cfg(test)]

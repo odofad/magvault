@@ -56,7 +56,7 @@ mod run;
 pub mod settings;
 mod view;
 pub mod zmag;
-pub use app::{Action, App, Counts, Data, Form, FormMode, NewJob, Pending, Popup, Screen};
+pub use app::{Action, App, Counts, Data, Form, FormMode, Module, ModuleRow, NewJob, Pending, Popup, Screen, MODULES};
 pub use data::{gather, mag_clips};
 pub use run::run;
 pub use view::draw;
