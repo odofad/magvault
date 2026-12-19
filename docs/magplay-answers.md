@@ -100,3 +100,41 @@ They need the headless mode when Phase 8 starts.
 - D39 to D42 describe Logging with MagPlay, the client's proxy cache and the keys.
 
 The Logging mockup (`docs/mockups/logging.md`) still shows mpv and 5-second arrow seeks. It is redrawn with the new fields before Phase 8, and that settles the key map. Phase 8 comes after Phase 7 and Phase 8a, so it needs MagPlay's M1–M4, with headless mode, when it starts. There is no date yet.
+
+## G. Second round (19 December 2026)
+
+To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0bef26`). The facts are Magvault's code at `6e85cd3`. Each answer gives our recommendation with its reasons; **Owner** marks what Wium decides.
+
+**Q20. Lost audio channels.** We agree with **B**: one mono AAC stream per channel for every stream of three or more channels. **Owner.**
+- **Why B.** It never guesses a layout, it stays AAC in MP4 (what every player and editor reads), and it works for any count, 12 included. A fixes 3, 6 and 8 but not 12, and still leans on a guessed layout. D changes the proxies' codec, and Opus in MP4 is read by fewer tools than AAC; that matters for the readers below.
+- **The rule.** Mono and stereo streams stay as they are (your measurements show they keep every channel; a stereo pair is one source more often than not). A stream of 3 or more channels becomes one mono stream per channel, in the source's order, so MagPlay's flat channel numbers do not move. At 48k per mono stream, as you measured. "audio_channels is always source" in the shipped profiles becomes "every channel kept: a stream of 3 or more channels as one mono stream per channel".
+- **No guessing at encode time either.** ffprobe already records each audio stream's channel count at ingest (`clips.audio_channels`, for example `2,1`). The encoder builds the `channelsplit` graph from it per clip.
+- **The same rule for HQ and custom jobs**, for one rule and because AAC refuses 12 channels there too. An editor gets one mono track per channel, as most professional cameras record. **Owner.**
+
+*Does anything else read the proxies?* Not today, and nothing we know of rules B out:
+- Magvault itself plays nothing (D35). Exports copy mags unchanged, with no proxies (D35).
+- Editors' proxies (Resolve and the like) are made with bin exports and live with the bins (PLAN "Proxies"). No editing program relinks to the 320p proxies.
+- From Phase 8a, outside apps may read the proxies folder through reader keys (D36), and the Library sister project (in `odofad/MagStudio`) may be one of them. AAC in MP4 is the safest choice for those readers. This is one more reason against D.
+
+*Re-encoding what exists.*
+- **One pass for everything.** Phase 8 already changes every 320p proxy: a keyframe every second and colour tags (Q1). The old proxies have to be made again before Logging uses MagPlay anyway. We'd ship the audio rule with those changes and re-encode **every** 320p proxy once. `magvault encoder requeue <job>` re-encodes all of a job's clips. A command or Encoder key that requeues every 320p job at once is worth adding with the change. **Owner.**
+- **If it is needed sooner, by itself:** `clips.audio_channels` finds every clip with a 3-, 6- or 8-channel stream, and so its mag's 320p job to requeue.
+- **The 12-channel clips** have their clip `failed` in their 320p job (and an `encode-failed` problem event). After the fix, `magvault encoder retry <job>` runs the failed clips and keeps those already done.
+
+**Q21. Functions over 60 lines.** From living with it: **keep the count strict from zero, as you propose**. A written reason in place excuses 61 to 100 lines, and over 100 always fails.
+- Magvault's 27 are not a list of choices. The ratchet started at the 3 December count and holds it; nobody decided "this one stays long". By our reading today they fall into three kinds:
+  - **One ordered sequence that reads best whole** (we would write the reason and keep them): `serve::commit_upload` (100), `reconcile::check_one` (100), `ingest::commit::commit_db` (69), the root helper's `usb_format` (86: its safety checks in one place for review), `db::run` (92: the SQLite step loop around its `unsafe` calls, with one SAFETY argument), `encoder::ffmpeg::encode_clip` (84) and `ingest::copy::rsync_to` (83, process handling).
+  - **A long match over commands, keys or fields** (should be tables; we split these): the CLI's `server_projects`, `client_projects`, `client_jobcard` and `server_encoder`; the TUIs' `encoder_key`, `projects_key` and `ingest_key`; `gate::run`'s verbs; `magcard::parse`, `profiles::parse_encoder` and `camera_meta::read`.
+  - **Drawing and loops** that grew a section at a time: `encoder_screen`, `project_screen`, `serve::run`, the server TUI's `run`, the encoder `worker` and its `record`, `classify_disks`, `fieldset::usb::status` and `client_ingest::run`.
+- What we learned: the middle kind is most of them, and a table fixes it better than a reason excuses it. Batch 2 of our maintainability audit turned the server TUI's key and view hubs into tables, and the files shrank from 674 and 776 lines to 219 and 335. A reason has to say what splitting would lose ("one sequence of checks a reviewer reads as one"), not that it is long.
+- Tests stay exempt, as our testing guidelines say.
+
+**Q22. FFmpeg's licence and the shared PPA.** Not looked at yet, on our side either. What we know, and what we recommend; the decision is Wium's after advice. **Owner.**
+- **Magvault's packaging** is Phase 9 (PLAN D21): a PPA, the source package with every Rust crate vendored, and dependencies such as `ffmpeg` from Ubuntu. There is no `debian/` directory yet, so no `debian/copyright` to copy. What exists is the list behind `magvault about` (`share/third-party.txt`, `src/about.rs`): every vendored crate with its licence, and the programs Magvault runs but does not contain, FFmpeg among them, listed as "LGPL-2.1+ or GPL". We will write `debian/copyright` in the machine-readable format (DEP-5) from that list. MagPlay can do the same from its own crate list.
+- **Magvault's position** is the simpler one: it starts `ffmpeg` and `ffprobe` as separate programs and ships none of FFmpeg.
+- **MagPlay's position, as we read the published sources:**
+  - The FSF lists Apache-2.0 as compatible with GPL version 3, not with version 2 (gnu.org/licenses/license-list.html#apache2).
+  - FFmpeg built with `--enable-gpl` is GPL version 2 **or later** (FFmpeg's `LICENSE.md`). x264, x265 and Xvid are among its GPL parts. Debian's build enables x265 and Xvid (Debian's `ffmpeg` rules).
+  - Code under "GPLv2 or later" can be used under GPLv3 to make a combination (FSF license list).
+  - So one reading is that MagPlay's packaged binary is distributable as a whole under GPLv3, while MagPlay's own source stays Apache-2.0. **That is a reading to put to an adviser, not advice.**
+- **Who should advise:** one adviser for both projects, asked once, with the PPA as the scope: Magvault's separate programs and vendored crates, and MagPlay's linking. Options we know of are a lawyer who works with open-source licences, or the Software Freedom Law Center, which the Apache Software Foundation points developers to for practical advice. Debian's `debian-legal` list gives a community view, not advice. Launchpad does not review a PPA's licences.
