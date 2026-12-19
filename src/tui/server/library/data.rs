@@ -26,9 +26,12 @@ fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
     lib.psel = at(lib.projects.iter().map(|p| &p.id), &keep.project, lib.psel);
     let project = lib.project().map(|p| p.id.clone()).unwrap_or_default();
     lib.mags = mags::states_of_project(&db, &project)?;
-    let on_server = |m: &&crate::mag::store::MagState| cfg.paths.mags.join(&m.folder).is_dir();
-    lib.hot =
-        lib.mags.iter().filter(|m| m.status == mags::MagStatus::Cold).filter(on_server).map(|m| m.id.clone()).collect();
+    lib.hot = Default::default();
+    for m in lib.mags.iter().filter(|m| m.status == mags::MagStatus::Cold) {
+        if crate::mag::on_server(&cfg.paths.mags, &m.folder)? {
+            lib.hot.insert(m.id.clone());
+        }
+    }
     lib.msel = at(lib.mags.iter().map(|m| &m.id), &keep.mag, 0);
     let mag = lib.mag().map(|m| m.id.clone()).unwrap_or_default();
     lib.clips = mags::clips_of(&db, &mag)?
@@ -44,7 +47,9 @@ fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
 
 fn export(cfg: &Config, db: &Db, id: &str) -> Result<Option<ExportView>> {
     let Some(e) = exports::get(db, id)? else { return Ok(None) };
-    let started = ExportCard::read(&cfg.paths.bins.join(&e.name)).map(|c| c.started).unwrap_or_default();
+    let card = ExportCard::load(&cfg.paths.bins.join(&e.name))
+        .map_err(|err| crate::error::Error::new(format!("cannot read the export card of {}: {err}", e.name)))?;
+    let started = card.map(|c| c.started).unwrap_or_default();
     Ok(Some(ExportView {
         clips: exports::clips(db, &e.id)?,
         pulls: exports::pulls_of(db, &e.id)?,

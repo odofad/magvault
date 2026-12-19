@@ -153,7 +153,7 @@ pub fn load(cfg: &Config) -> ZData {
         }
     };
     if let Err(e) = from_db(cfg, &mut d, &pools) {
-        d.error = Some(format!("database not read: {}", e.msg()));
+        d.error = Some(format!("not read: {}", e.msg()));
     }
     d
 }
@@ -164,12 +164,13 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     d.mags = all.iter().filter(|m| m.status == MagStatus::Online).cloned().collect();
     d.mags_root = cfg.paths.mags.to_string_lossy().into_owned();
     d.failing = crate::zmag::store::failing(&db)?;
-    d.waiting = waiting(&cfg.paths.mags);
-    d.bin = all
-        .iter()
-        .filter(|m| m.status == MagStatus::Cold && cfg.paths.mags.join(&m.folder).is_dir())
-        .cloned()
-        .collect();
+    d.waiting = waiting(&cfg.paths.mags)?;
+    d.bin = Vec::new();
+    for m in all.iter().filter(|m| m.status == MagStatus::Cold) {
+        if crate::mag::on_server(&cfg.paths.mags, &m.folder)? {
+            d.bin.push(m.clone());
+        }
+    }
     d.all_mags = all;
     let names: std::collections::BTreeMap<String, String> =
         crate::projects::store::list(&db)?.into_iter().map(|p| (p.id, p.name)).collect();
@@ -189,21 +190,24 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
 }
 
 /// The cleared mags waiting in the mags folder (`.clearing-<folder>`), by folder.
-pub fn waiting(mags: &std::path::Path) -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(mags)
-        .map(|d| {
-            d.flatten()
-                .filter_map(|e| {
-                    let n = e.file_name().to_string_lossy().into_owned();
-                    n.strip_prefix(crate::shared::zmag_rules::CLEARING)
-                        .filter(|f| crate::shared::zmag_rules::valid_mag_folder(f))
-                        .map(str::to_string)
-                })
-                .collect()
+///
+/// # Errors
+/// The mags folder cannot be listed: never "nothing waiting", which would hide the step
+/// that deletes them (maintainability audit 2026-12-19, A2).
+pub fn waiting(mags: &std::path::Path) -> Result<Vec<String>> {
+    let d = std::fs::read_dir(mags)
+        .map_err(|e| crate::error::Error::new(format!("cannot list the mags folder {}: {e}", mags.display())))?;
+    let mut v: Vec<String> = d
+        .flatten()
+        .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.strip_prefix(crate::shared::zmag_rules::CLEARING)
+                .filter(|f| crate::shared::zmag_rules::valid_mag_folder(f))
+                .map(str::to_string)
         })
-        .unwrap_or_default();
+        .collect();
     v.sort();
-    v
+    Ok(v)
 }
 
 /// A tab per local zmag pool, then per zmag the database knows that is not here (a remote
@@ -239,6 +243,17 @@ pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mags_folder_that_cannot_be_listed_is_an_error_not_nothing_waiting() {
+        let d = crate::testkit::scratch("zmag-waiting");
+        let f = "20261201_3687d233-62b8-49d2-8180-e01d11ba6647";
+        std::fs::create_dir(d.join(format!("{}{f}", crate::shared::zmag_rules::CLEARING))).unwrap();
+        assert_eq!(waiting(&d).unwrap(), [f]);
+        let e = waiting(&d.join("missing")).unwrap_err().into_msg();
+        assert!(e.starts_with("cannot list the mags folder "), "{e}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn local_pools_and_zmags_only_known_to_the_database_each_get_a_tab() {

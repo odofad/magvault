@@ -54,9 +54,10 @@ pub fn gather(cfg: &Config) -> Data {
 }
 
 /// The clips (relative paths) of a mag, for the new-job screen.
-pub fn mag_clips(cfg: &Config, mag_id: &str) -> Vec<String> {
-    Db::open_readonly(&cfg.paths.db_file())
-        .and_then(|db| crate::mag::store::clips_of(&db, mag_id))
-        .map(|clips| clips.into_iter().map(|c| c.relative_path).collect())
-        .unwrap_or_default()
+///
+/// # Errors
+/// A database error: never "no clips", which offered "whole mag (0 clip(s))".
+pub fn mag_clips(cfg: &Config, mag_id: &str) -> Result<Vec<String>> {
+    let db = Db::open_readonly(&cfg.paths.db_file())?;
+    Ok(crate::mag::store::clips_of(&db, mag_id)?.into_iter().map(|c| c.relative_path).collect())
 }

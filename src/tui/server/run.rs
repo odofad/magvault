@@ -71,7 +71,13 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::Profiles(act) => profiles::perform(cfg, &mut app, act),
                 Action::LogsLoad => logs::load(cfg, &mut app.logs),
                 Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
-                Action::LoadClips(mag) => app.set_clips(mag_clips(cfg, &mag)),
+                Action::LoadClips(mag) => match mag_clips(cfg, &mag) {
+                    Ok(clips) => app.set_clips(clips),
+                    Err(e) => {
+                        app.popup = None;
+                        app.status = Some((false, format!("the mag's clips could not be read: {}", e.msg())));
+                    }
+                },
                 Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
                 Action::Zmag(z) => {
                     // A root action can take a while (zpool create): "running" shows first.

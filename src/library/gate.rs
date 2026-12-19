@@ -150,12 +150,7 @@ pub struct LibMag {
 pub fn mags_text(db: &Db, mags_dir: &Path, project: &str) -> Result<String> {
     let mut out = version_line(MAGS_FORMAT);
     for m in mags::states_of_project(db, project)? {
-        let here = match std::fs::metadata(mags_dir.join(&m.folder)) {
-            Ok(meta) if meta.is_dir() => "yes",
-            Ok(_) => "no",
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no",
-            Err(e) => return Err(unreadable(&format!("the mag folder {} in mags", m.folder), &e)),
-        };
+        let here = if crate::mag::on_server(mags_dir, &m.folder)? { "yes" } else { "no" };
         out.push_str(&format!("{}{SEP}{}{SEP}{here}{SEP}{}\n", m.id, m.status, m.folder));
     }
     Ok(out)

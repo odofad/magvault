@@ -333,15 +333,21 @@ pub fn in_use(cfg: &Config, kind: ProfileKind, id: &str) -> Vec<Check> {
         return out;
     }
     let warn = |t: String| Check { mark: Mark::Warn, text: t };
-    if let Ok(db) = crate::db::Db::open_readonly(&cfg.paths.db_file()) {
-        use crate::encoder::queue::JobStatus;
-        let jobs = crate::encoder::queue::jobs(&db, 1000).unwrap_or_default();
-        let n = jobs
-            .iter()
-            .filter(|j| j.profile == id && matches!(j.status, JobStatus::Queued | JobStatus::Running))
-            .count();
-        if n > 0 {
-            out.push(warn(format!("used by {n} queued or running job(s): they use the file as saved")));
+    // The queue that cannot be read is a warning of its own: never "not in use"
+    // (maintainability audit 2026-12-19, A2).
+    match crate::db::Db::open_readonly(&cfg.paths.db_file()).and_then(|db| crate::encoder::queue::jobs(&db, 1000)) {
+        Ok(jobs) => {
+            use crate::encoder::queue::JobStatus;
+            let n = jobs
+                .iter()
+                .filter(|j| j.profile == id && matches!(j.status, JobStatus::Queued | JobStatus::Running))
+                .count();
+            if n > 0 {
+                out.push(warn(format!("used by {n} queued or running job(s): they use the file as saved")));
+            }
+        }
+        Err(e) => {
+            out.push(warn(format!("the encoder queue could not be read, so jobs using it are not known: {}", e.msg())))
         }
     }
     let named = [cfg.settings.default_profile_320p.as_deref(), cfg.settings.default_profile_320p_gpu.as_deref()];
@@ -440,6 +446,11 @@ mod tests {
         assert!(!gpu.valid(), "crf on a VAAPI encoder is refused as the loader refuses it");
         assert!(save(&s.cfg, &gpu, "op").unwrap_err().msg().starts_with("not saved: "));
         assert_eq!(in_use(&s.cfg, ProfileKind::Encoder, "default-320p-gpu").len(), 1, "the 320p GPU default");
+        // A queue that cannot be read is said, never "not in use".
+        let mut gone = s.cfg.clone();
+        gone.paths.db_dir = s.root.join("no-such-db-folder");
+        let w = in_use(&gone, ProfileKind::Encoder, "review-720");
+        assert!(w.iter().any(|c| c.text.starts_with("the encoder queue could not be read")), "{:?}", w.len());
         delete(&s.cfg, ProfileKind::Encoder, &dir.join("review-720.enc"), "op").unwrap();
         let log = crate::testkit::log_text(&s.cfg.paths.logs);
         assert!(

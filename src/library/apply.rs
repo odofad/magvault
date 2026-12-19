@@ -170,9 +170,15 @@ fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
 }
 
 /// Rewrite the export's card from the database (`started` given, or kept from the card).
+///
+/// # Errors
+/// The old card is there but cannot be read: refused, never rewritten without its
+/// `started` and `notes` lines (maintainability audit 2026-12-19, A2).
 fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Result<()> {
     let dir = folder(cfg, e);
-    let old = ExportCard::read(&dir).unwrap_or_default();
+    let old = ExportCard::load(&dir)
+        .map_err(|err| Error::new(format!("cannot read the export card of {}: {err}", e.name)))?
+        .unwrap_or_default();
     let p = crate::projects::store::by_id(db, &e.project_id)?;
     let clips = store::clips(db, &e.id)?
         .into_iter()
@@ -270,6 +276,13 @@ mod tests {
                 ("cce28b9f-0000-4000-8000-0000000000c2".into(), "Bamba-Cutaways".into(), P.into())
         });
         assert!(again.unwrap_err().msg().contains("already named"));
+        // A card that is there but cannot be read (a folder in its place) is not rewritten
+        // without its started and notes lines: the add is refused.
+        let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
+        std::fs::remove_file(&card_file).unwrap();
+        std::fs::create_dir(&card_file).unwrap();
+        let e = add(&s, testkit::clip_id(WARM, 0)).unwrap_err().into_msg();
+        assert!(e.starts_with("cannot read the export card of Bamba-Cutaways: "), "{e}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
