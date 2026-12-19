@@ -704,4 +704,19 @@ mod tests {
         assert!(!command("ingest").unwrap().contains("--device"));
         assert!(command("nope").is_none());
     }
+
+    #[test]
+    fn the_ui_help_names_every_menu_entry_of_both_dashboards() {
+        // The TUIs' menus are the tables; this help copies them in prose, so a renamed or new
+        // module fails here, not on a reader (maintainability audit 2026-12-19, D5).
+        let ui = UI.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        for (key, name) in crate::tui::client::app::MENU {
+            let want = format!("{key} {}", name.to_lowercase());
+            assert!(ui.contains(&want), "the client dashboard's {want:?} is not in `magvault ui --help`");
+        }
+        for row in crate::tui::server::MODULES {
+            let want = format!("{} ({}", row.name.to_lowercase(), row.key);
+            assert!(ui.contains(&want), "the server module {want:?}) is not in `magvault ui --help`");
+        }
+    }
 }

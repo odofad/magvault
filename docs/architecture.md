@@ -219,7 +219,7 @@ compliance baseline name the same measures.
 | A text file rewritten in place (cards, lists, counters) | `textfile::rewrite` (lock, version line, newer-version refusal) | `textfile::rewrite` | test `rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file`; review only for a rewrite that skips it |
 | The mag card's format | `magcard.rs` | Its parse and write functions | review only |
 | Logging fields | `cliplog::Field` (with `kind()`) and `ClipLog` | `ClipLog::{text, names, set_from}`, `card_value`, `set_field` | test `every_field_is_read_written_and_put_back_by_its_kind` |
-| Server TUI modules (menu, letters, admin rule) | `MODULES` in `tui/server/app.rs` | `open_module` | test `one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule` |
+| Server TUI modules (menu, letters, admin rule) | `MODULES` in `tui/server/app.rs` | `open_module` | test `one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule`; `magvault ui --help` names each: test `the_ui_help_names_every_menu_entry_of_both_dashboards` |
 | Shared keys (F1, `d`; the rest of D8 from Phase 8) | `tui/server/keys.rs`, `tui/client/keys.rs` | Nothing: a screen never handles them | measure `shared_keys_in_screens`, test `the_shared_keys_mean_the_same_on_every_screen_at_rest` |
 | A server screen's parts | Its folder: `mod.rs` (state, keys), `view.rs` (`screen()` frame and keys line, `help()` text) | `draw()` and `screen_help()` hand over to it | test `every_help_offers_the_about_page_and_a_opens_it`; review only for the layout |
 | A popup's closing line and the help's About line | `tui::widgets::{closes, help_popup}` | Them; a help text has no closing line of its own | test `every_help_offers_the_about_page_and_a_opens_it` |
