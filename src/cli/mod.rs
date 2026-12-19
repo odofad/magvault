@@ -139,15 +139,35 @@ fn print_error(e: &crate::error::Error) {
 
 #[cfg(test)]
 mod tests {
-    use super::args::VALUE_OPTIONS;
+    use super::args::{FLAGS, VALUE_OPTIONS};
+
+    /// The text of every file of the command line (the commands live in one file per group).
+    fn cli_sources() -> Vec<String> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cli");
+        std::fs::read_dir(&dir).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect()
+    }
+
+    #[test]
+    fn every_flag_read_is_a_flag() {
+        let mut read = 0;
+        for src in cli_sources() {
+            for part in src.split("flag(&[").skip(1) {
+                let list = part.split(']').next().unwrap();
+                for name in list.split(',').map(|n| n.trim().trim_matches('"')).filter(|n| n.starts_with('-')) {
+                    read += 1;
+                    assert!(FLAGS.contains(&name), "{name} is read as a flag but missing from FLAGS");
+                }
+            }
+        }
+        assert!(read > 15, "the command files were read ({read} flags read)");
+        let e = super::args::parse_args(["logs", "--follow=x"].iter().map(|s| s.to_string())).err().unwrap();
+        assert_eq!(e.msg(), "--follow does not take a value");
+    }
 
     #[test]
     fn every_option_taken_is_a_value_option() {
-        // Every file of the command line (the commands live in one file per group).
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cli");
         let mut taken = 0;
-        for e in std::fs::read_dir(&dir).unwrap().flatten() {
-            let src = std::fs::read_to_string(e.path()).unwrap();
+        for src in cli_sources() {
             for part in src.split("take(\"").skip(1).chain(src.split("take_all(\"").skip(1)) {
                 let name = part.split('"').next().unwrap();
                 if name.starts_with("--") {

@@ -14,7 +14,9 @@ pub(super) struct Cli {
     pub(super) debug: bool,
 }
 
-const FLAGS: &[&str] = &[
+/// Options without a value. Every flag a command reads (`cli.flag(&[…])`) must be listed
+/// here (a unit test checks it), so `--follow=x` is refused, not taken as an unknown option.
+pub(super) const FLAGS: &[&str] = &[
     "--yes",
     "-y",
     "--all",
@@ -29,6 +31,10 @@ const FLAGS: &[&str] = &[
     "--mixed-ok",
     "--force",
     "--details",
+    "--check",
+    "--context",
+    "--follow",
+    "-f",
 ];
 
 /// Options that take a value (`--name value` or `--name=value`). Every option `cli.take`s in
