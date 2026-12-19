@@ -111,7 +111,7 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
-| `client/` | Transport to the gate, client ingest, sync of pending mags, the staging cache, temp projects, caches of what the server publishes, client issues sent to the server log. |
+| `client/` | Transport to the gate, client ingest, sync of pending mags, the staging cache, temp projects, caches of what the server publishes, client issues sent to the server log; `state` names every file a client keeps (`TEMPS`, `DUMPS`, the caches, `synced` on a staging disk). |
 | `fieldset/` | Field USB backup sets (master / slave, `magvault-backup.txt`), drive listing, Prepare and Clean, calling the helper through sudo. |
 
 **Server side**
@@ -225,6 +225,7 @@ compliance baseline name the same measures.
 | serve's state and its wire words | `gate.rs` (`ServeState`) | `serve_state()`, `is_alive()`, `alive()`, `ServeState::parse` | measure `serve_words_outside_gate`, test `serve_states_are_the_words_clients_already_read` |
 | Client verbs and the gate's replies | `gate.rs`; the library verbs in `library/gate.rs` | `client::Transport` on the client | test `commit_answers_are_the_words_clients_already_read`; the contract golden files (`tests/contract/`) |
 | A file written whole with its mode (answers, lists for clients, the heartbeat, the health file, events, the keys file) | `textfile::atomic_write_mode` (the mode set before the rename), `textfile::publish` for a list (written only when it changed), `textfile::replace_quickly` for the heartbeat | Them; never `std::fs::write` then `set_permissions` | test `a_file_is_replaced_with_its_mode_and_a_list_only_when_it_changed`; review only for a write that goes around them |
+| The files a client keeps between runs (its state, its caches, `synced` on a staging disk) | `client/state.rs` (`TEMPS`, `DUMPS`, `ISSUES`, the `*_CACHE` files, `synced()`) | `state::X.at(cc)`; never a client file name written out | test `the_client_files_keep_the_names_existing_clients_already_have`; review only for a literal |
 | Where requests arrive and answers go; the files clients read; their modes | `layout.rs` (`ADMIN_SPOOL`, `PRODUCER_SPOOL`, `PRODUCER_ANSWERS`, `CLIENT_SPOOL`, `CLIENT_ANSWERS`, `List`, the file modes) | `layout::X.at(cfg)`, `List::X.file_name()`, `layout::SHARED_FILE`; never a folder name or mode written out | test `the_folders_and_files_keep_the_names_clients_and_the_gate_already_use`; review only for a literal |
 | A text file rewritten in place (cards, lists, counters) | `textfile::rewrite` (lock, version line, newer-version refusal) | `textfile::rewrite` | test `rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file`; review only for a rewrite that skips it |
 | The mag card's format | `magcard.rs` | Its parse and write functions | review only |

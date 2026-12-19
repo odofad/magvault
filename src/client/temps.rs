@@ -24,8 +24,6 @@ use crate::ingest::Kind;
 use crate::textfile::{atomic_write, check_card_field};
 use std::path::PathBuf;
 
-pub const FILE: &str = "temp-projects.txt";
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Temp {
     pub id: String,
@@ -87,7 +85,7 @@ impl Known {
 }
 
 fn path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join(FILE)
+    super::state::TEMPS.at(cc)
 }
 
 /// The version line (rulebook §17) of `temp-projects.txt`, its first line, above the `#`

@@ -15,6 +15,7 @@ mod caches;
 pub mod client_ingest;
 mod issues;
 pub mod staging;
+pub mod state;
 pub mod sync;
 pub mod temps;
 mod transport;

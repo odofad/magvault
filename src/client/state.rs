@@ -1,0 +1,89 @@
+//! Every file a client keeps between runs, by name, with what it holds (maintainability
+//! audit 2026-12-19, B12). A module reads and writes its file through `X.at(cc)`; none builds
+//! a client path of its own. PLAN.md D41 moves these into MagStudio's per-user layout in
+//! Phase 8: that is one change here, plus a move step.
+//!
+//! The state files people's work lives in (`temp-projects.txt`, `dumps.txt`, `synced`) are
+//! changed only through `textfile::rewrite` (one lock per change, no write over a file it
+//! cannot read or one from a newer build; B2). The caches are copies of the server's lists,
+//! written whole when the server answers and read as empty when they cannot be read.
+
+use crate::config::ClientConfig;
+use std::path::{Path, PathBuf};
+
+/// A file in the client's config folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StateFile {
+    pub name: &'static str,
+    /// What it holds, for the docs and the tests.
+    pub what: &'static str,
+}
+
+impl StateFile {
+    pub fn at(self, cc: &ClientConfig) -> PathBuf {
+        cc.dir.join(self.name)
+    }
+
+    /// In a folder that is not a client config (a test's, the issue queue's own).
+    pub fn in_dir(self, dir: &Path) -> PathBuf {
+        dir.join(self.name)
+    }
+}
+
+/// Projects and temps made on this client, until the server knows them
+/// (`magvault-temp-projects/1`).
+pub const TEMPS: StateFile = StateFile { name: "temp-projects.txt", what: "the client's temp projects" };
+/// Every card dumped here, so a card is never dumped twice by mistake (`magvault-dumps/1`).
+pub const DUMPS: StateFile = StateFile { name: "dumps.txt", what: "the dump ledger" };
+/// Lines for the server log, queued until the gate takes them (`magvault-issues/1`).
+pub const ISSUES: StateFile = StateFile { name: "issues.pending", what: "log lines waiting for the server" };
+/// The server's open projects, as last read (`magvault-projects/1`).
+pub const PROJECTS_CACHE: StateFile = StateFile { name: "projects.cache", what: "the server's projects" };
+/// Each project's requirements, as last read (`magvault-requirements/1`).
+pub const REQUIREMENTS_CACHE: StateFile =
+    StateFile { name: "requirements.cache", what: "the server's project requirements" };
+/// The server's camera profiles, as last read (`magvault-cameras/1`).
+pub const CAMERAS_CACHE: StateFile = StateFile { name: "cameras.cache", what: "the server's camera profiles" };
+/// Whether this client's key is a producer key, as last read (`magvault-role/1`).
+pub const ROLE_CACHE: StateFile = StateFile { name: "role.cache", what: "this key's role" };
+/// Mags assigned to the client's projects, for the pull-back (`magvault-assignments/1`).
+pub const ASSIGNMENTS_CACHE: StateFile = StateFile { name: "assignments.cache", what: "the server's mag assignments" };
+
+/// Every client state file.
+pub const FILES: [StateFile; 8] =
+    [TEMPS, DUMPS, ISSUES, PROJECTS_CACHE, REQUIREMENTS_CACHE, CAMERAS_CACHE, ROLE_CACHE, ASSIGNMENTS_CACHE];
+
+/// The client's folder on a staging disk: what is on that disk travels with it.
+pub const STAGING_DIR: &str = ".magvault";
+/// The mags on this staging disk the server has committed (`magvault-synced/1`).
+pub const SYNCED: &str = "synced";
+
+/// `<staging>/.magvault/synced`.
+pub fn synced(staging: &Path) -> PathBuf {
+    staging.join(STAGING_DIR).join(SYNCED)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_client_files_keep_the_names_existing_clients_already_have() {
+        let names: Vec<&str> = FILES.iter().map(|f| f.name).collect();
+        assert_eq!(
+            names,
+            [
+                "temp-projects.txt",
+                "dumps.txt",
+                "issues.pending",
+                "projects.cache",
+                "requirements.cache",
+                "cameras.cache",
+                "role.cache",
+                "assignments.cache"
+            ]
+        );
+        assert!(FILES.iter().all(|f| !f.what.is_empty()));
+        assert_eq!(synced(Path::new("/stage")), Path::new("/stage/.magvault/synced"));
+    }
+}

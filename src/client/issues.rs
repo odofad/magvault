@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const ISSUES_FILE: &str = "issues.pending";
 /// The version line (rulebook §17) of `issues.pending`, its first line; a queue without it
 /// (written before Wave 6) is read too. The gate's `log` verb gets the queued lines only.
 pub const ISSUES_FORMAT: &str = "magvault-issues/1";
@@ -51,7 +50,11 @@ impl Issues {
 
     /// A queue in the client's config folder, without the log's forwarder.
     pub fn new(dir: &Path) -> Issues {
-        Issues(Arc::new(Mutex::new(Queue { path: dir.join(ISSUES_FILE), recent: HashMap::new(), dropped: 0 })))
+        Issues(Arc::new(Mutex::new(Queue {
+            path: super::state::ISSUES.in_dir(dir),
+            recent: HashMap::new(),
+            dropped: 0,
+        })))
     }
 
     /// Queue an operational problem (or a DEBUG line) for the server log. Never secrets: the
@@ -177,7 +180,7 @@ pub fn queue_issue(cc: &ClientConfig, level: Level, msg: &str) {
 
 /// End of a client command: send what is still queued if the server answers.
 pub fn finish_issues(cc: &ClientConfig) {
-    let queue = cc.dir.join(ISSUES_FILE);
+    let queue = super::state::ISSUES.at(cc);
     let has =
         std::fs::metadata(&queue).map(|m| m.len() > 0).unwrap_or(false) || queue.with_extension("sending").exists();
     if has {
@@ -197,7 +200,10 @@ mod tests {
     #[test]
     fn lines_left_in_a_sending_file_go_back_in_front_and_are_not_lost() {
         let dir = testkit::scratch("issues-put-back");
-        let (path, sending) = (dir.join(ISSUES_FILE), dir.join(ISSUES_FILE).with_extension("sending"));
+        let (path, sending) = (
+            crate::client::state::ISSUES.in_dir(&dir),
+            crate::client::state::ISSUES.in_dir(&dir).with_extension("sending"),
+        );
         std::fs::write(&sending, "format: magvault-issues/1\nWARN [t] old\n").unwrap();
         std::fs::write(&path, "format: magvault-issues/1\nWARN [t] new\n").unwrap();
         assert!(put_back(&path, &sending));
@@ -214,7 +220,7 @@ mod tests {
 
     /// The queued lines; a queue file starts with its version line.
     fn lines(dir: &Path) -> Vec<String> {
-        let text = std::fs::read_to_string(dir.join(ISSUES_FILE)).unwrap_or_default();
+        let text = std::fs::read_to_string(crate::client::state::ISSUES.in_dir(dir)).unwrap_or_default();
         if !text.is_empty() {
             assert!(text.starts_with("format: magvault-issues/1\n"), "{text}");
         }

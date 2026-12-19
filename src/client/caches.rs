@@ -108,7 +108,7 @@ pub fn check_server_camera(
 }
 
 fn cameras_cache(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join("cameras.cache")
+    super::state::CAMERAS_CACHE.at(cc)
 }
 
 /// The server's camera profiles: fetched when online (and cached), else the cache.
@@ -144,7 +144,7 @@ fn render_requirements(r: &BTreeMap<String, Requirements>) -> String {
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join("requirements.cache")
+    super::state::REQUIREMENTS_CACHE.at(cc)
 }
 
 /// Requirements of known projects: the server's (fetched when online, else cached) plus
@@ -169,7 +169,7 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
 /// Whether this client's key is a producer key: asked when online (and cached in
 /// `<config>/role.cache`), else the cache; `None` when never known.
 pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
-    let path = cc.dir.join("role.cache");
+    let path = super::state::ROLE_CACHE.at(cc);
     if let Some(t) = t {
         if let Ok(p) = t.producer() {
             // The cache only serves offline use; the fresh answer is returned either way.
@@ -199,7 +199,7 @@ fn render_projects(p: &[(String, String, Kind)]) -> String {
 }
 
 fn cache_path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join("projects.cache")
+    super::state::PROJECTS_CACHE.at(cc)
 }
 
 /// Open projects: from the server when reachable (and cached), else from the cache, plus the
@@ -256,7 +256,7 @@ pub fn choose_project(
     let p = match p {
         ingest::ProjectChoice::Existing { id, .. } if known.iter().any(|k| k.id == id && k.local()) => {
             let t = temps::get(cc, &id)
-                .ok_or_else(|| Error::new(format!("temp project {id} vanished from {}", temps::FILE)))?;
+                .ok_or_else(|| Error::new(format!("temp project {id} vanished from {}", super::state::TEMPS.name)))?;
             ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
         }
         ingest::ProjectChoice::New { name, .. } => {

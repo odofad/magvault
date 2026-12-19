@@ -19,8 +19,6 @@ use crate::textfile::atomic_write;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const CACHE: &str = "assignments.cache";
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Assignment {
     pub project: String,
@@ -60,7 +58,7 @@ fn cache_text(answer: &str) -> String {
 
 /// The server's mapping (fetched and cached when online, else the cache).
 pub fn fetch(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Assignment> {
-    let path = cc.dir.join(CACHE);
+    let path = crate::client::state::ASSIGNMENTS_CACHE.at(cc);
     if let Some(t) = t {
         if let Ok(text) = t.assignments() {
             // The cache only serves offline use; the fresh list is returned either way.

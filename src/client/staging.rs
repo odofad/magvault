@@ -26,9 +26,6 @@ use crate::textfile::atomic_write;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-pub const STATE_DIR: &str = ".magvault";
-const SYNCED_FILE: &str = "synced";
-const DUMPS_FILE: &str = "dumps.txt";
 /// The version line (rulebook §17) of `dumps.txt`, its first line. The reader also accepts
 /// the file without it (written before Wave 6).
 pub const DUMPS_FORMAT: &str = "magvault-dumps/1";
@@ -51,7 +48,7 @@ pub fn mags(staging: &Path) -> Vec<String> {
 }
 
 fn synced_path(staging: &Path) -> PathBuf {
-    staging.join(STATE_DIR).join(SYNCED_FILE)
+    super::state::synced(staging)
 }
 
 /// The version line (rulebook §17) of `<staging>/.magvault/synced`, its first line. The
@@ -79,7 +76,7 @@ pub fn pending(staging: &Path) -> Vec<String> {
 }
 
 fn write_synced(staging: &Path, set: &BTreeSet<String>) -> Result<()> {
-    let dir = staging.join(STATE_DIR);
+    let dir = staging.join(super::state::STAGING_DIR);
     std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
     let text: String = std::iter::once(crate::textfile::version_line(SYNCED_FORMAT))
         .chain(set.iter().map(|f| format!("{f}\n")))
@@ -229,7 +226,7 @@ pub struct Dump {
 }
 
 fn dumps_path(cc: &ClientConfig) -> PathBuf {
-    cc.dir.join(DUMPS_FILE)
+    super::state::DUMPS.at(cc)
 }
 
 pub fn dumps(cc: &ClientConfig) -> Vec<Dump> {
@@ -601,7 +598,7 @@ mod tests {
         let cc = client("staging-old-ledger");
         let fp = "c".repeat(64);
         let text = format!("{fp} | {F1} | server | -\nnot a line\n{fp} | not-a-mag | - | -\nshort | {F2} | - | -\n");
-        std::fs::write(cc.dir.join(DUMPS_FILE), text).unwrap();
+        std::fs::write(crate::client::state::DUMPS.at(&cc), text).unwrap();
         let d = dumps(&cc);
         assert_eq!(d.len(), 1);
         assert_eq!((d[0].folder.as_str(), d[0].server, d[0].identity.as_deref()), (F1, true, None));
