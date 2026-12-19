@@ -122,8 +122,12 @@ impl Transport {
     pub fn call_input(&self, cmd: &str, input: Option<&str>) -> Result<String> {
         let tool = match &self.link {
             ServerLink::Ssh { user, host, key } => Cmd::new("ssh").args(self.ssh_base(user, host, key)).arg(cmd),
-            ServerLink::Local { spool, results, label, config } => {
-                let exe = Cmd::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
+            ServerLink::Local { spool, results, label, config, exe } => {
+                let exe = match exe {
+                    Some(e) => e.clone(),
+                    None => std::env::current_exe().ctx("cannot find the magvault binary")?,
+                };
+                let exe = Cmd::new(exe);
                 let exe = match config {
                     Some(c) => exe.arg("--config").arg(c),
                     None => exe,
@@ -574,6 +578,7 @@ mod tests {
                 results: s.root.join("results"),
                 label: "dit-a".into(),
                 config: Some(s.cfg.dir.clone()),
+                exe: None,
             },
             issues: None,
             control: None,

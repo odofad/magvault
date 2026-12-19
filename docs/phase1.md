@@ -444,7 +444,9 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
 - **`server_transport: local`** in a client `path.conf` runs the gate as a local process;
   it exists for `tests/e2e-phase1.sh` and is not for production. Its keys:
   `local_spool`, `local_results`, `local_label`, and (Phase 3 Library) `local_config`, the
-  server's config folder, passed to the gate as `--config`.
+  server's config folder, passed to the gate as `--config`. `local_exe` names the magvault
+  binary to run as the gate, for the Rust tests (`tests/client_sync.rs`), whose own binary
+  is not it.
 
 ## Setup on courage
 

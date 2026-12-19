@@ -24,6 +24,7 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "local_results",
     "local_label",
     "local_config",
+    "local_exe",
     "usb_helper",
 ];
 
@@ -38,8 +39,10 @@ pub enum ServerLink {
     /// Test transport: run `magvault gate` locally and rsync straight into the spool.
     /// Only for tests on one machine; documented in docs/phase1.md. `config`
     /// (`local_config`): the server's config folder, for the Library (the gate's
-    /// `--config`; proxies are copied from its `proxies/db`).
-    Local { spool: PathBuf, results: PathBuf, label: String, config: Option<PathBuf> },
+    /// `--config`; proxies are copied from its `proxies/db`). `exe` (`local_exe`): the
+    /// magvault binary to run as the gate, for a Rust test whose own binary is not it;
+    /// otherwise this binary.
+    Local { spool: PathBuf, results: PathBuf, label: String, config: Option<PathBuf>, exe: Option<PathBuf> },
 }
 
 #[derive(Debug, Clone)]
@@ -157,6 +160,7 @@ fn server_link(get: &dyn Fn(&str) -> Option<String>, dir: &Path, path_conf: &Pat
                 results: resolve(dir, &need("local_results")?),
                 label: need("local_label")?,
                 config: get("local_config").map(|c| resolve(dir, &c)),
+                exe: get("local_exe").map(|c| resolve(dir, &c)),
             })
         }
         None | Some("ssh") => get("server_host").map(|host| ServerLink::Ssh {
