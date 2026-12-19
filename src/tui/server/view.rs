@@ -83,7 +83,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
         Screen::Projects => {
             header(f, head, "Project manager", app);
-            project_screen(f, body, app);
+            super::project_manager::view::project_screen(f, body, app);
             f.render_widget(
                 Paragraph::new(Line::styled(
                     " ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1",
@@ -179,93 +179,6 @@ fn health_lines(h: Option<&crate::health::Check>) -> Vec<Line<'static>> {
     }
 }
 
-fn group(p: &Project) -> &'static str {
-    match (p.open, p.kind) {
-        (true, Kind::Real) => "Open real projects",
-        (true, Kind::Temp) => "Temp projects (T): waiting for a producer",
-        (false, _) => "Closed",
-    }
-}
-
-fn project_screen(f: &mut Frame, area: Rect, app: &App) {
-    let [list, detail] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(area);
-    let mut l = Vec::new();
-    let mut last = "";
-    let mut sel_line = 0usize;
-    for (i, p) in app.data.projects.iter().enumerate() {
-        let g = group(p);
-        if g != last {
-            if !l.is_empty() {
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
-            last = g;
-        }
-        if i == app.sel {
-            sel_line = l.len();
-        }
-        let mark = if i == app.sel { "▶ " } else { "  " };
-        let mags = if p.mags > 0 { format!("  · {} mag(s)", p.mags) } else { String::new() };
-        l.push(Line::raw(format!(" {mark}{}  · requires {}{mags}", p.label(), p.requirements.display())));
-    }
-    if app.data.projects.is_empty() {
-        l.push(Line::styled("  No projects yet. n creates a real project.", dim()));
-    }
-    let h = list.height.saturating_sub(2) as usize;
-    let skip = sel_line.saturating_sub(h.saturating_sub(2));
-    let l: Vec<Line> = l.into_iter().skip(skip).collect();
-    f.render_widget(Paragraph::new(l).block(pane("Projects", true)), list);
-
-    let mut d = Vec::new();
-    if let Some(p) = app.selected() {
-        let kind = match (p.kind, p.open) {
-            (Kind::Real, true) => "real · open",
-            (Kind::Real, false) => "real · closed",
-            (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
-            (Kind::Temp, false) => "temp (T) · closed",
-        };
-        d.push(Line::raw(""));
-        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
-        d.push(Line::raw(format!("  Kind       {kind}")));
-        d.push(Line::raw(format!("  Requires   {}", p.requirements.display())));
-        d.push(Line::raw(format!("  Mags       {}", p.mags)));
-        if !p.notes.is_empty() {
-            d.push(Line::raw(format!("  Notes      {}", p.notes)));
-        }
-        d.push(Line::raw(format!("  Created    {}", p.created_at)));
-        if !p.approved_by.is_empty() {
-            d.push(Line::raw(format!("  Approved   {} by {}", p.approved_at, p.approved_by)));
-        }
-        if app.show_tech {
-            d.push(Line::styled(format!("  UUID       {}", p.id), dim()));
-        }
-        d.push(Line::raw(""));
-        let actions: &[&str] = match (p.open, p.kind) {
-            (true, Kind::Temp) => &[
-                "  a approve as a real project (the name can change)",
-                "  m merge into a real project · e edit · c close (empty only)",
-            ],
-            (true, Kind::Real) => &["  e edit name / requirements · c close"],
-            (false, _) => &["  c reopen"],
-        };
-        for a in actions {
-            d.push(Line::styled(*a, dim()));
-        }
-        d.push(Line::raw(""));
-        d.push(Line::styled("  Project log (latest)", Style::default().add_modifier(Modifier::BOLD)));
-        match app.data.logs.get(&p.id) {
-            Some(lines) if !lines.is_empty() => {
-                for LogLine { at, level, message: msg } in lines {
-                    let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
-                    d.push(Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st));
-                }
-            }
-            _ => d.push(Line::styled("  (nothing logged)", dim())),
-        }
-    }
-    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
-}
-
 fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let (title, lines, w): (String, Vec<Line>, u16) = match p {
         Popup::Message(m) => {
@@ -312,7 +225,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.push(Line::styled("  ↑↓ pick · Enter next · Esc cancel", dim()));
             ("Merge temp project".into(), l, 90)
         }
-        Popup::Form(fm) => form_panel(fm),
+        Popup::Form(fm) => super::project_manager::view::form_panel(fm),
     };
     popup_frame(f, area, &title, lines, w);
 }
@@ -571,49 +484,6 @@ fn logging_help() -> Panel {
         "  any key closes",
     ];
     ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
-}
-
-/// The project form: create, edit or approve.
-fn form_panel(fm: &Form) -> Panel {
-    let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
-    let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
-    if fm.mode != FormMode::Approve {
-        rows.push(("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")));
-        rows.push(("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶")));
-        rows.push(("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶")));
-    }
-    if fm.mode == FormMode::Create {
-        rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
-    }
-    let (title, intro) = match (fm.mode, &fm.project) {
-        (FormMode::Create, _) => ("New real project".to_string(), "A real project: its mags are encoded.".to_string()),
-        (FormMode::Edit, Some(p)) => (
-            format!("Edit {}", p.label()),
-            "Requirements apply to later ingests; old mags are not rewritten.".to_string(),
-        ),
-        (FormMode::Approve, Some(p)) => (
-            format!("Approve {}", p.label()),
-            format!(
-                "It becomes a real project with {} mag(s); their 320p jobs are queued. Keep or change the name.",
-                p.mags
-            ),
-        ),
-        _ => ("Project".into(), String::new()),
-    };
-    let mut l = vec![Line::raw(""), Line::raw(format!("  {intro}")), Line::raw("")];
-    for (i, (label, val)) in rows.iter().enumerate() {
-        l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
-    }
-    if fm.mode == FormMode::Approve {
-        l.push(Line::raw(format!("    Requires    {}", fm.req.display())));
-    }
-    l.push(Line::raw(""));
-    if let Some(e) = &fm.error {
-        l.push(Line::styled(format!("  {e}"), warn()));
-        l.push(Line::raw(""));
-    }
-    l.push(Line::styled("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel", dim()));
-    (title, l, 96)
 }
 
 #[cfg(test)]
