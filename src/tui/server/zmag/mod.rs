@@ -106,6 +106,15 @@ pub struct Zmags {
     pub clear_after: bool,
     /// A zmag to select as soon as it is listed (one just created).
     pub select: Option<String>,
+    /// The copy sent from here: serve's answer on the status line gives way to its result.
+    pub watch: Option<CopyWatch>,
+}
+
+/// A copy, by the ids it was asked with (not by the words of serve's answer).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyWatch {
+    pub mag_id: String,
+    pub zmag_id: String,
 }
 
 /// The loop's work for the Zmag manager.
@@ -190,6 +199,7 @@ impl App {
         // one, so nothing outlives its cause or its screen.
         if !self.requests.waiting() {
             self.status = None;
+            self.zmag.watch = None;
         }
         match &self.zmag.sub {
             Sub::Main => self.zmag_main_key(k),
@@ -445,6 +455,8 @@ impl App {
         }
         let mut r = Request::new(RequestAction::ZmagCopy).ok()?;
         (r.mag, r.name) = (m.id.clone(), t.id.clone());
+        // The first of a quick burst is the one the line follows.
+        self.zmag.watch.get_or_insert(CopyWatch { mag_id: m.id.clone(), zmag_id: t.id.clone() });
         self.zmag_submit(r)
     }
 }
@@ -463,23 +475,28 @@ pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
     }
 }
 
-/// A "copy of <mag> to <zmag> … queued" status line gives way to that copy's result once it
-/// has finished (serval close-out a6e31e8, finding 11). The copy is the newest job of that
-/// mag to that zmag: serve made it before it answered, so it is listed by now. Other copies,
-/// an auto-backup's for one, do not hold the line back or take its place (Phase 5 hardware
-/// test, finding 5).
+/// serve's "queued" answer to the copy sent from here ([`Zmags::watch`]) gives way to that
+/// copy's result once it has finished (serval close-out a6e31e8, finding 11). The copy is the
+/// newest job of that mag to that zmag: serve made it before it answered, so it is listed by
+/// now. Other copies, an auto-backup's for one, do not hold the line back or take its place
+/// (Phase 5 hardware test, finding 5). A refusal, or a line a key has cleared, ends the watch.
 fn settle_copy_status(app: &mut App) {
     use crate::zmag::store::CopyJobStatus;
-    let Some((_, said)) = &app.status else { return };
-    let Some(asked) = said.strip_prefix("copy of ").filter(|_| said.contains(" queued: ")) else { return };
-    let mut w = asked.split(' ');
-    let (Some(folder), Some("to"), Some(zmag)) = (w.next(), w.next(), w.next()) else { return };
-    let Some(j) = app.zmag.data.jobs.iter().find(|j| j.folder == folder && j.zmag_id == zmag) else { return };
+    let Some(w) = &app.zmag.watch else { return };
+    if app.requests.waiting() {
+        return;
+    }
+    if !matches!(app.status, Some((true, _))) {
+        app.zmag.watch = None;
+        return;
+    }
+    let Some(j) = app.zmag.data.jobs.iter().find(|j| j.mag_id == w.mag_id && j.zmag_id == w.zmag_id) else { return };
     app.status = match j.status {
         CopyJobStatus::Queued | CopyJobStatus::Running => return,
         CopyJobStatus::Failed => Some((false, format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error))),
         st => Some((true, format!("copy of {} to {} {st}", j.folder, j.zmag_id))),
     };
+    app.zmag.watch = None;
 }
 
 /// Read the main view's data, and the open screen's own.
@@ -596,6 +613,8 @@ mod tests {
             (RequestAction::ZmagCopy, a.zmag.mag().unwrap().id.as_str(), "zmag-01")
         );
         assert!(a.zmag.mag().unwrap().folder.starts_with("20250410_11ab90"));
+        let watch = Some(CopyWatch { mag_id: r[0].mag.clone(), zmag_id: "zmag-01".into() });
+        assert_eq!(a.zmag.watch, watch, "the line follows this copy");
         // a: auto-backup is on, so off is asked.
         let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
         assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
@@ -633,6 +652,8 @@ mod tests {
         use crate::zmag::store::CopyJobStatus;
         let (asked, other) = (a.zmag.data.jobs[2].folder.clone(), a.zmag.data.jobs[0].folder.clone());
         let queued = format!("copy of {asked} to zmag-02 (backup) queued: rsync of the whole mag, then a hash check");
+        let watch = CopyWatch { mag_id: a.zmag.data.jobs[2].mag_id.clone(), zmag_id: "zmag-02".into() };
+        a.zmag.watch = Some(watch.clone());
         a.status = Some((true, queued.clone()));
         a.zmag.data.jobs[1].status = CopyJobStatus::Done;
         settle_copy_status(&mut a);
@@ -641,11 +662,18 @@ mod tests {
         settle_copy_status(&mut a);
         assert_eq!(a.zmag.data.jobs[0].status, CopyJobStatus::Running, "another copy still runs");
         assert_eq!(a.status.clone(), Some((true, format!("copy of {asked} to zmag-02 done"))), "not {other}'s");
+        assert_eq!(a.zmag.watch, None, "said once");
         a.zmag.data.jobs[2].status = CopyJobStatus::Failed;
         a.zmag.data.jobs[2].error = "hash mismatch".into();
+        a.zmag.watch = Some(watch.clone());
         a.status = Some((true, queued));
         settle_copy_status(&mut a);
         assert_eq!(a.status.clone(), Some((false, format!("copy of {asked} to zmag-02 failed: hash mismatch"))));
+        // serve refused the copy: nothing to follow; the refusal stays.
+        a.zmag.watch = Some(watch);
+        a.status = Some((false, "refused: a copy is already queued".into()));
+        settle_copy_status(&mut a);
+        assert_eq!((a.zmag.watch.is_none(), a.status.clone().unwrap().0), (true, false));
         // A zmag just created is selected as soon as it is listed.
         let mut z = Zmags { select: Some("zmag-03".into()), ..Zmags::default() };
         z.set_data(fixtures::data());
