@@ -177,6 +177,7 @@ problem: zmag-02 pool DEGRADED     (at most 5, most serious first; plain ASCII, 
 ```
 
 Problems, most serious first:
+- `database not read: <why>` (serve cannot read its database: never "ok");
 - `root <key> missing`;
 - `integrity problem in mag <folder>` (from reconcile's `problem` events; kept 7 days, forgotten when serve restarts);
 - `<mags|proxies|db|config> dataset shared over <Samba|NFS>` (D38: ZFS roots only);

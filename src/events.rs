@@ -147,9 +147,12 @@ impl Publisher {
         let Some(dir) = &cfg.paths.events else {
             // No events folder: recorded events have nowhere to go; the health file still
             // hears of the problems.
-            let sql = "SELECT seq, at, event, body FROM event_outbox WHERE event = 'problem' ORDER BY seq";
-            for p in db.query_as::<Pending>(sql, &[]).unwrap_or_default() {
-                self.problems.push((p.at, p.body));
+            // A read that fails deletes nothing: the problems would be lost for the health
+            // file too (maintainability audit 2026-12-19, C9).
+            let sql = "SELECT seq, at, event, body FROM event_outbox WHERE event = ?1 ORDER BY seq";
+            match db.query_as::<Pending>(sql, &[Event::Problem.as_str().into()]) {
+                Ok(rows) => self.problems.extend(rows.into_iter().map(|p| (p.at, p.body))),
+                Err(e) => return self.said(log, format!("events not read: {}", e.msg())),
             }
             if let Err(e) = db.execute("DELETE FROM event_outbox", &[]) {
                 return self.said(log, format!("events not cleared: {}", e.msg()));

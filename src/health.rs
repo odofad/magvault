@@ -41,6 +41,8 @@ pub fn path() -> PathBuf {
 /// How serious a problem is: lower first in the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rank {
+    /// Serve not running, or what it must read cannot be read (the database, the file).
+    NotRead,
     RootMissing,
     Integrity,
     Shared,
@@ -193,24 +195,32 @@ fn missing_roots(cfg: &Config) -> Vec<Problem> {
 }
 
 /// What the database says is wrong: drives marked failing, suspect zmag copies, and
-/// failed copies and encodes since `since` that were not tried again. A read error leaves
-/// those lines out (the next minute tries again).
+/// failed copies and encodes since `since` that were not tried again. A database that
+/// cannot be read is a problem of its own, never "nothing wrong" (maintainability audit
+/// 2026-12-19, C9).
 fn from_db(db: &Db, since: &str) -> Vec<Problem> {
     let mut p = Vec::new();
-    for serial in crate::zmag::store::failing(db).unwrap_or_default() {
-        p.push(Problem::new(Rank::Drive, &format!("drive {serial} failing")));
-    }
-    for c in crate::zmag::store::suspect_copies(db).unwrap_or_default() {
-        p.push(Problem::new(Rank::Suspect, &format!("copy of {} on {} suspect", c.folder, c.zmag)));
-    }
-    for c in crate::zmag::store::failed_copies_since(db, since).unwrap_or_default() {
-        p.push(Problem::new(Rank::CopyFailed, &format!("copy of {} to {} failed", c.folder, c.zmag)));
-    }
-    for mag in crate::encoder::queue::health::failed_since(db, since).unwrap_or_default() {
-        let folder = crate::mag::store::get(db, &mag).ok().flatten().map_or(mag, |m| m.folder);
-        p.push(Problem::new(Rank::EncodeFailed, &format!("encode of {folder} failed")));
+    if let Err(e) = db_problems(db, since, &mut p) {
+        p.push(Problem::new(Rank::NotRead, &format!("database not read: {}", e.msg())));
     }
     p
+}
+
+fn db_problems(db: &Db, since: &str, p: &mut Vec<Problem>) -> crate::error::Result<()> {
+    for serial in crate::zmag::store::failing(db)? {
+        p.push(Problem::new(Rank::Drive, &format!("drive {serial} failing")));
+    }
+    for c in crate::zmag::store::suspect_copies(db)? {
+        p.push(Problem::new(Rank::Suspect, &format!("copy of {} on {} suspect", c.folder, c.zmag)));
+    }
+    for c in crate::zmag::store::failed_copies_since(db, since)? {
+        p.push(Problem::new(Rank::CopyFailed, &format!("copy of {} to {} failed", c.folder, c.zmag)));
+    }
+    for mag in crate::encoder::queue::health::failed_since(db, since)? {
+        let folder = crate::mag::store::get(db, &mag)?.map_or(mag, |m| m.folder);
+        p.push(Problem::new(Rank::EncodeFailed, &format!("encode of {folder} failed")));
+    }
+    Ok(())
 }
 
 /// The archive is never shared over the network (PLAN.md D38): a ZFS dataset under `mags`,
@@ -332,12 +342,15 @@ pub fn parse(text: &str) -> Check {
 /// The gate's `health` answer: the file itself when it is fresh and readable, otherwise
 /// an `app-health/1` text saying why, so the reader on the other end needs one parser.
 pub fn gate_text(path: &Path, now: i64) -> String {
+    let unreadable = |why: &str| {
+        render(&time::iso_utc(now), &[Problem::new(Rank::NotRead, &format!("health file unreadable: {why}"))])
+    };
     match read(path, now) {
-        Check::Ok | Check::Problems(_) if fresh(path, now) => std::fs::read_to_string(path).unwrap_or_default(),
-        Check::Unreadable(why) => {
-            render(&time::iso_utc(now), &[Problem::new(Rank::RootMissing, &format!("health file unreadable: {why}"))])
+        Check::Ok | Check::Problems(_) if fresh(path, now) => {
+            std::fs::read_to_string(path).unwrap_or_else(|e| unreadable(&e.to_string()))
         }
-        _ => render(&time::iso_utc(now), &[Problem::new(Rank::RootMissing, NOT_RUNNING)]),
+        Check::Unreadable(why) => unreadable(&why),
+        _ => render(&time::iso_utc(now), &[Problem::new(Rank::NotRead, NOT_RUNNING)]),
     }
 }
 
@@ -444,6 +457,13 @@ mod tests {
         ))
         .unwrap();
         assert!(!lines("2026-12-11T00:00:00Z").iter().any(|l| l.starts_with("encode")));
+        // A database that cannot be read is a problem, first in the file: never "ok".
+        db.exec("ALTER TABLE failing_drives RENAME TO hidden").unwrap();
+        let p = from_db(db, "2026-12-11T00:00:00Z");
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].rank, Rank::NotRead);
+        assert!(p[0].line.starts_with("database not read: "), "{}", p[0].line);
+        db.exec("ALTER TABLE hidden RENAME TO failing_drives").unwrap();
     }
 
     #[test]
