@@ -463,6 +463,8 @@ pub fn parse_serve(line: &str) -> ServerStatus {
         ServerStatus::Ready
     } else if let Some(why) = l.strip_prefix("serve down: ") {
         ServerStatus::CommitterDown(why.to_string())
+    } else if let Some(why) = l.strip_prefix(crate::gate::STATE_UNKNOWN) {
+        ServerStatus::CommitterDown(format!("its state is unknown: {why}"))
     } else {
         ServerStatus::CommitterDown("the server does not report its committer".into())
     }
@@ -516,6 +518,10 @@ mod tests {
         assert_eq!(
             parse_serve("serve down: no heartbeat for 40 s"),
             ServerStatus::CommitterDown("no heartbeat for 40 s".into())
+        );
+        assert_eq!(
+            parse_serve("serve state unknown: cannot read .results/serve.alive: denied"),
+            ServerStatus::CommitterDown("its state is unknown: cannot read .results/serve.alive: denied".into())
         );
         // An answer without the committer line is never "ready".
         assert!(matches!(parse_serve(""), ServerStatus::CommitterDown(_)));

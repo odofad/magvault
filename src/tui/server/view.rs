@@ -10,9 +10,10 @@ pub(super) fn server_state(st: &str) -> String {
     match st {
         "" => "server ?".into(),
         "serve alive" => "server running".into(),
-        other => match other.strip_prefix("serve down: ") {
-            Some(why) => format!("server not running: {why}"),
-            None => other.to_string(),
+        other => match (other.strip_prefix("serve down: "), other.strip_prefix(crate::gate::STATE_UNKNOWN)) {
+            (Some(why), _) => format!("server not running: {why}"),
+            (None, Some(why)) => format!("server state unknown: {why}"),
+            (None, None) => other.to_string(),
         },
     }
 }

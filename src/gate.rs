@@ -89,10 +89,19 @@ const CLIENT_LOG_MAX: u64 = 256 * 1024;
 const LOG_INPUT_MAX: u64 = 64 * 1024;
 const LINE_MAX: usize = 300;
 
-/// `serve alive` or `serve down: <why>`, from the heartbeat.
+/// `serve alive` or `serve down: <why>`, from the heartbeat; `serve state unknown: <why>`
+/// when the heartbeat is there but cannot be read (an account outside its group: "down"
+/// would be a wrong answer, Phase 5 hardware test, finding 4).
 pub fn serve_state(results: &Path) -> String {
     let now = crate::time::now_secs().max(0) as u64;
-    let text = std::fs::read_to_string(results.join(ALIVE_FILE)).unwrap_or_default();
+    let text = match std::fs::read_to_string(results.join(ALIVE_FILE)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => {
+            let dir = results.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            return format!("{STATE_UNKNOWN}cannot read {dir}/{ALIVE_FILE}: {e}");
+        }
+    };
     let w: Vec<&str> = text.split_whitespace().collect();
     let ts = |s: &&str| s.parse::<u64>().ok();
     match w.as_slice() {
@@ -108,6 +117,9 @@ pub fn serve_state(results: &Path) -> String {
         _ => "serve down: not running".into(),
     }
 }
+
+/// The start of serve's state when the heartbeat cannot be read.
+pub const STATE_UNKNOWN: &str = "serve state unknown: ";
 
 /// One client line, made safe for the server log: printable, one line, bounded.
 pub fn clean_line(s: &str) -> String {
@@ -436,6 +448,13 @@ mod tests {
         assert!(serve_state(&d).starts_with("serve down: no heartbeat for 6"), "{}", serve_state(&d));
         std::fs::write(d.join(ALIVE_FILE), format!("stopped {now}\n")).unwrap();
         assert!(serve_state(&d).starts_with("serve down: stopped at 20"));
+        // A heartbeat that is there but cannot be read is not "down". A folder in its place
+        // stands in for a missing permission (the tests may run as root).
+        std::fs::remove_file(d.join(ALIVE_FILE)).unwrap();
+        std::fs::create_dir(d.join(ALIVE_FILE)).unwrap();
+        let name = d.file_name().unwrap().to_string_lossy().into_owned();
+        let st = serve_state(&d);
+        assert!(st.starts_with(&format!("serve state unknown: cannot read {name}/{ALIVE_FILE}: ")), "{st}");
         let _ = std::fs::remove_dir_all(&d);
     }
 

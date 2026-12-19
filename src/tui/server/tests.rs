@@ -198,3 +198,14 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
     assert!(press(&mut a, &[ch('q')]).is_empty(), "q closes the page, it does not quit");
     assert!(a.popup.is_none());
 }
+
+#[test]
+fn the_header_says_server_and_tells_unknown_from_down() {
+    use super::view::server_state;
+    assert_eq!(server_state("serve alive"), "server running");
+    assert_eq!(server_state("serve down: not running"), "server not running: not running");
+    assert_eq!(
+        server_state("serve state unknown: cannot read .producer-results/serve.alive: Permission denied"),
+        "server state unknown: cannot read .producer-results/serve.alive: Permission denied"
+    );
+}
