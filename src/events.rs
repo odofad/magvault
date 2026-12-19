@@ -6,10 +6,9 @@
 
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::{Context, Result};
+use crate::error::Result;
 use crate::log::Log;
 use crate::time;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 pub const FORMAT: &str = "magvault-event/1";
@@ -216,9 +215,7 @@ impl Publisher {
 
 /// Write one event file atomically, readable by the events folder's group.
 fn write(path: &Path, text: &str) -> Result<()> {
-    crate::textfile::atomic_write(path, text.as_bytes())?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o640))
-        .ctx(format!("cannot set the mode of {}", path.display()))
+    crate::textfile::atomic_write_mode(path, text.as_bytes(), 0o640)
 }
 
 /// Delete the event files in `dir` from before the [`KEEP_DAYS`] window; other files stay.

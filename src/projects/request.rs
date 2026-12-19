@@ -284,14 +284,10 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     if req.seq.is_none() {
         req.seq = Some(next_seq(&dir)?);
     }
-    let tmp = dir.join(format!("{}.tmp", req.id));
-    std::fs::write(&tmp, req.render()).map_err(|e| {
-        Error::new(format!("cannot write {}: {e} (is this account in group magvault-producer?)", tmp.display()))
-    })?;
-    set_mode(&tmp, 0o660);
-    std::fs::rename(&tmp, dir.join(format!("{}.req", req.id)))
-        .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
-    Ok(())
+    // Every producer account may write the spool: the request is the group's to read.
+    crate::textfile::atomic_write_mode(&dir.join(format!("{}.req", req.id)), req.render().as_bytes(), 0o660).map_err(
+        |e| Error::new(format!("cannot queue the request: {} (is this account in group magvault-producer?)", e.msg())),
+    )
 }
 
 /// The result of a request, if serve has written it.

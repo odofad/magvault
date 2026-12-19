@@ -67,15 +67,6 @@ fn request_spools(cfg: &Config, log: &Log) -> Result<()> {
     Ok(())
 }
 
-fn write_readable(path: &Path, text: &str) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).ctx(format!("cannot write {}", tmp.display()))?;
-    // The umask's mode applies when this fails; the file is still written.
-    let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o640));
-    std::fs::rename(&tmp, path).ctx(format!("cannot write {}", path.display()))?;
-    Ok(())
-}
-
 /// Heartbeat for clients (`gate::serve_state`): written every 2 s by a thread while serve
 /// runs, with what it is doing; `stopped` when it ends.
 struct Heartbeat {
@@ -98,7 +89,7 @@ impl Heartbeat {
                 let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), crate::util::lock(&st2));
                 for p in &p2 {
                     // The heartbeat is rewritten every 2 s; one missed beat is within its 10 s margin.
-                    let _ = write_readable(p, &line);
+                    let _ = crate::textfile::replace_quickly(p, line.as_bytes(), 0o640);
                 }
                 for _ in 0..20 {
                     if s2.load(Ordering::SeqCst) {
@@ -124,7 +115,7 @@ impl Drop for Heartbeat {
         }
         for p in &self.paths {
             // Best effort at shutdown: without it the heartbeat goes stale and reads as down.
-            let _ = write_readable(p, &format!("stopped {}\n", time::now_secs()));
+            let _ = crate::textfile::replace_quickly(p, format!("stopped {}\n", time::now_secs()).as_bytes(), 0o640);
         }
     }
 }
@@ -344,31 +335,20 @@ fn export_projects(db: &Db, results: &Path) -> Result<()> {
     let text: String = std::iter::once(version_line(crate::client::PROJECTS_FORMAT))
         .chain(rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)))
         .collect();
-    let path = results.join("projects.txt");
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        write_readable(&path, &text)?;
-    }
+    crate::textfile::publish(results, "projects.txt", &text)?;
     // Requirements of open projects: `uuid | fps=25 res=HD` (only projects that set some).
     let rows = crate::projects::store::open_with_requirements(db)?;
     let text: String = std::iter::once(version_line(crate::client::REQUIREMENTS_FORMAT))
         .chain(rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)))
         .collect();
-    let path = results.join("requirements.txt");
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        write_readable(&path, &text)?;
-    }
-    Ok(())
+    crate::textfile::publish(results, "requirements.txt", &text)
 }
 
 /// The server's camera profiles for clients (checked before an upload, PLAN.md "Camera
 /// profiles": the server is authoritative).
 fn export_cameras(cfg: &Config, results: &Path) -> Result<()> {
     let text = crate::client::render_cameras(&profiles::load_cameras(&cfg.paths.cameras).profiles);
-    let path = results.join("cameras.txt");
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        write_readable(&path, &text)?;
-    }
-    Ok(())
+    crate::textfile::publish(results, "cameras.txt", &text)
 }
 
 fn ready_requests(spool: &Path) -> Vec<(String, String)> {
@@ -406,7 +386,9 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     // (it would wait until its timeout without a word).
     let answer = |text: String| {
         let text = format!("{}{text}", version_line(crate::gate::COMMIT_RESULT_FORMAT));
-        if let Err(e) = mkdir_mode(&rdir, 0o2750).and_then(|()| write_readable(&result_path, &text)) {
+        if let Err(e) = mkdir_mode(&rdir, 0o2750)
+            .and_then(|()| crate::textfile::atomic_write_mode(&result_path, text.as_bytes(), 0o640))
+        {
             log.error("serve", &format!("cannot write the result of {folder} for client {client}: {}", e.msg()), &[]);
         }
     };

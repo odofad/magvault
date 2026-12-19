@@ -34,7 +34,6 @@
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
-use crate::textfile::atomic_write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use store::{Kind, Project};
@@ -158,12 +157,7 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
         let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
         text.push_str(&format!("{} | {} | {} | {}\n", m.id, p.id, p.name, p.kind));
     }
-    let path = results.join("assignments.txt");
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        atomic_write(&path, text.as_bytes())?;
-        set_mode(&path, 0o640);
-    }
-    Ok(())
+    crate::textfile::publish(results, "assignments.txt", &text)
 }
 
 #[cfg(test)]

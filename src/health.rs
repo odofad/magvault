@@ -10,11 +10,9 @@
 
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::{Context, Result};
+use crate::error::Result;
 use crate::log::Log;
 use crate::time;
-use std::io::Write;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 /// The format, owned by Vitalstatistix and shared by every app it watches.
@@ -281,23 +279,8 @@ fn write(path: &Path, text: &str) -> Result<()> {
     if !dir.is_dir() {
         crate::bail!("{} is missing (serve's unit creates it: RuntimeDirectory=magvault)", dir.display());
     }
-    let tmp = dir.join(".health.tmp");
-    match std::fs::remove_file(&tmp) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Err(e).ctx(format!("cannot remove {}", tmp.display()));
-        }
-        _ => {}
-    }
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o644)
-        .open(&tmp)
-        .ctx(format!("cannot write {}", tmp.display()))?;
-    f.write_all(text.as_bytes()).ctx(format!("cannot write {}", tmp.display()))?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))
-        .ctx(format!("cannot set the mode of {}", tmp.display()))?;
-    std::fs::rename(&tmp, path).ctx(format!("cannot replace {}", path.display()))
+    // Readable by everyone: outside monitors read it (app-health/1).
+    crate::textfile::atomic_write_mode(path, text.as_bytes(), 0o644)
 }
 
 /// What a reader makes of the file.
@@ -403,6 +386,7 @@ mod tests {
         assert_eq!(read(&file, now), Check::Problems(vec![NOT_RUNNING.into()]));
         write(&file, &render("t", &[])).unwrap();
         assert_eq!(read(&file, now), Check::Ok);
+        use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o644);
         assert_eq!(read(&file, now + MAX_AGE_SECS + 5), Check::Problems(vec![NOT_RUNNING.into()]));
         assert!(gate_text(&file, now + MAX_AGE_SECS + 5).contains("problem: serve not running"));

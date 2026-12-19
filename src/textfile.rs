@@ -120,6 +120,41 @@ pub fn rewrite<T>(path: &Path, format: &str, change: impl FnOnce(Option<&str>) -
 
 /// Write via `<name>.tmp` + fsync + rename + fsync(dir).
 pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
+    write_replace(path, data, None, Durability::Synced)
+}
+
+/// [`atomic_write`] with the file's mode set on the temp file before the rename, so no
+/// reader ever sees the file with the umask's mode (`0o640` for serve's group, `0o660` for a
+/// request). A mode that cannot be set is an error, not ignored (maintainability audit
+/// 2026-12-19, C13).
+pub fn atomic_write_mode(path: &Path, data: &[u8], mode: u32) -> Result<()> {
+    write_replace(path, data, Some(mode), Durability::Synced)
+}
+
+/// [`atomic_write_mode`] without the fsync, for a file rewritten every few seconds whose
+/// loss in a crash costs nothing (serve's heartbeat): the same safe temp file and rename.
+pub fn replace_quickly(path: &Path, data: &[u8], mode: u32) -> Result<()> {
+    write_replace(path, data, Some(mode), Durability::Quick)
+}
+
+/// A list published for clients (or other readers) in `dir`: written with mode `0o640`, and
+/// only when its text changed, so a reader's rsync sees no change for nothing. A list that
+/// is missing or cannot be read is written again.
+pub fn publish(dir: &Path, name: &str, text: &str) -> Result<()> {
+    let path = dir.join(name);
+    match std::fs::read_to_string(&path) {
+        Ok(old) if old == text => Ok(()),
+        _ => atomic_write_mode(&path, text.as_bytes(), 0o640),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Durability {
+    Synced,
+    Quick,
+}
+
+fn write_replace(path: &Path, data: &[u8], mode: Option<u32>, durability: Durability) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tmp = dir.join(format!(".{name}.tmp"));
@@ -139,10 +174,19 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
             .open(&tmp)
             .ctx(format!("cannot write {}", tmp.display()))?;
         f.write_all(data).ctx(format!("cannot write {}", tmp.display()))?;
-        f.sync_all()?;
+        if let Some(m) = mode {
+            use std::os::unix::fs::PermissionsExt;
+            f.set_permissions(std::fs::Permissions::from_mode(m))
+                .ctx(format!("cannot set the mode of {}", tmp.display()))?;
+        }
+        if durability == Durability::Synced {
+            f.sync_all()?;
+        }
     }
     std::fs::rename(&tmp, path).ctx(format!("cannot replace {}", path.display()))?;
-    sync_dir(dir);
+    if durability == Durability::Synced {
+        sync_dir(dir);
+    }
     Ok(())
 }
 
@@ -250,5 +294,25 @@ mod tests {
         assert!(check_card_field("x", "fine value").is_ok());
         assert!(check_card_field("x", "a|b").is_err());
         assert!(check_card_field("x", "a\nb").is_err());
+    }
+
+    #[test]
+    fn a_file_is_replaced_with_its_mode_and_a_list_only_when_it_changed() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let d = crate::testkit::scratch("textfile-mode");
+        let p = d.join("list.txt");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        atomic_write_mode(&p, b"one\n", 0o640).unwrap();
+        assert_eq!((std::fs::read_to_string(&p).unwrap().as_str(), mode(&p)), ("one\n", 0o640));
+        replace_quickly(&p, b"two\n", 0o660).unwrap();
+        assert_eq!((std::fs::read_to_string(&p).unwrap().as_str(), mode(&p)), ("two\n", 0o660));
+        assert!(!d.join(".list.txt.tmp").exists(), "no temp file left");
+        // publish writes a changed list, and leaves an unchanged one alone (same inode).
+        publish(&d, "list.txt", "three\n").unwrap();
+        let ino = std::fs::metadata(&p).unwrap().ino();
+        assert_eq!((std::fs::read_to_string(&p).unwrap().as_str(), mode(&p)), ("three\n", 0o640));
+        publish(&d, "list.txt", "three\n").unwrap();
+        assert_eq!(std::fs::metadata(&p).unwrap().ino(), ino, "not written again");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

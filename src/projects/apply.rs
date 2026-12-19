@@ -5,14 +5,14 @@
 use super::action::{Group, RequestAction};
 use super::request::{render_outcome, Outcome, Request};
 use super::store::{self, Kind, Project, ProjectStatus};
-use super::{admin_spool_dir, is_admin, own_uid, results_dir, set_mode, spool_dir, user_name};
+use super::{admin_spool_dir, is_admin, own_uid, results_dir, spool_dir, user_name};
 use crate::cardinfo::{self, Requirements};
 use crate::catalog;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::{Level, Log};
-use crate::textfile::{atomic_write, check_card_field};
+use crate::textfile::{atomic_write_mode, check_card_field};
 use crate::time;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -116,10 +116,9 @@ fn answer(results: &std::path::Path, stem: &str, outcome: &Outcome, log: &Log) {
         return;
     }
     let path = results.join(format!("{stem}.result"));
-    if let Err(e) = atomic_write(&path, render_outcome(outcome).as_bytes()) {
+    if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), 0o640) {
         log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
     }
-    set_mode(&path, 0o640);
 }
 
 /// Why another account may not ask for an admin-only action.

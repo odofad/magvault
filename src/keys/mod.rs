@@ -7,7 +7,7 @@
 //! per key. serve writes it (`key-add`, `key-revoke` requests from the admin's Key module).
 
 use crate::error::{Error, Result};
-use crate::textfile::{atomic_write, version_line, versioned};
+use crate::textfile::{atomic_write_mode, version_line, versioned};
 use std::path::{Path, PathBuf};
 
 pub mod handover;
@@ -117,12 +117,8 @@ fn write(config: &Path, keys: &[ClientKey]) -> Result<()> {
         .chain(keys.iter().map(|k| format!("{} {} {}\n", k.label, k.kind, k.blob)))
         .collect();
     let p = path(config);
-    atomic_write(&p, text.as_bytes())?;
-    use std::os::unix::fs::PermissionsExt;
-    // Read by sshd's AuthorizedKeysCommand user (the admin's group); the umask's mode
-    // applies when this fails.
-    let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o640));
-    Ok(())
+    // Read by sshd's AuthorizedKeysCommand user (the admin's group).
+    atomic_write_mode(&p, text.as_bytes(), 0o640)
 }
 
 /// A label for a new key: a gate label no key has yet (the Key module and `magvault keys`

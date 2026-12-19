@@ -3,14 +3,14 @@
 //! and the gate's side (queue one, wait for serve's answer).
 
 use super::action::RequestAction;
+use super::apply;
 use super::request::{parse_outcome, render_outcome, Outcome, Request};
-use super::{apply, set_mode};
 use crate::cardinfo::Requirements;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
-use crate::textfile::{atomic_write, parse_config};
+use crate::textfile::{atomic_write_mode, parse_config};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -57,12 +57,7 @@ pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
     let text: String = std::iter::once(crate::textfile::version_line(PRODUCERS_FORMAT))
         .chain(producer_keys(cfg).iter().map(|l| format!("{l}\n")))
         .collect();
-    let path = results.join(PRODUCERS_FILE);
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        atomic_write(&path, text.as_bytes())?;
-        set_mode(&path, 0o640);
-    }
-    Ok(())
+    crate::textfile::publish(results, PRODUCERS_FILE, &text)
 }
 
 /// `serve`: Job card requests from clients (`<spool>/<label>/jobcard/<id>.req`, written by
@@ -189,9 +184,8 @@ pub fn answer_client(results: &Path, label: &str, sub: &str, stem: &str, outcome
     let dir = results.join(label);
     let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
     let out = dir.join(format!("{sub}-{stem}.result"));
-    if atomic_write(&out, render_outcome(outcome).as_bytes()).is_ok() {
-        set_mode(&out, 0o640);
-    }
+    // A failure shows as the gate's time-out; the one spool pass logs it (C2, to come).
+    let _ = atomic_write_mode(&out, render_outcome(outcome).as_bytes(), 0o640);
 }
 
 #[cfg(test)]
