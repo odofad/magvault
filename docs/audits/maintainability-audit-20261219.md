@@ -48,6 +48,13 @@ Batch 3, step 3 is done, `5685292` to `0ee0407`:
 - C8: a request the database is busy for waits in its spool, with the ones after it (D2's order), with one WARN; after 10 minutes it is answered. The owner decided (PLAN.md D45) that answers tell a failure from a refusal: `magvault-outcome/1` gets `status: failed` for the kinds that are not the sender's fault (`ErrorKind::is_failure`), logged as an ERROR.
 - Not done: giving the ~530 `Other` error sites their kinds, and moving the `Result<_, String>` helpers to `Error`. Until then an unclassified error is a refusal. That sweep goes to batch 5, with C16.
 
+Batch 3, step 4, the client: `fbed954` to `3bc849f`, all but B3:
+- B2, B12: `client/state.rs` names every file a client keeps. B2's lock, strict reads and newer-version refusal were done in batch 1 (`textfile::rewrite`).
+- B13: one `ssh_args` for the gate calls and rsync's `-e`, with one shared connection (`ControlMaster=auto`, the socket in the client folder, `ControlPersist=60`) and `ServerAliveInterval` so a dead link fails within 30 s. Checked by unit tests only (no ssh in the build workspace); the next hardware test should watch a TUI refresh.
+- B8: `published.rs` owns each list serve publishes (typed row, render, parse); serve, the gate and the client cache use it. Bytes unchanged. `library-projects` stays a second list until Phase 8's catalogue.
+- B4: `library::source::Source` (the database, or the gate) feeds the CLI and one screen read, `tui::library::load`, used by both TUIs. Logging's reads join it in Phase 8.
+- Not done: B3, the outbox. It changes how clients send requests and where they land, which PLAN.md D42 schedules for Phase 8 with the event folder.
+
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
