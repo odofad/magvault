@@ -133,12 +133,15 @@ pub fn render(temps: &[Temp]) -> String {
     s
 }
 
-/// The local temps. Phase 1 kept client-created projects in `projects.local` (+
-/// `requirements.local`); those are read once into this file as temps with a mag (they were
-/// only written at ingest), so they stay locked.
+/// The local temps, for showing. Phase 1 kept client-created projects in `projects.local`
+/// (+ `requirements.local`); those are read once into this file as temps with a mag (they
+/// were only written at ingest), so they stay locked. A file that cannot be read shows no
+/// temps; every change goes through [`change`], which refuses to write over it.
 pub fn load(cc: &ClientConfig) -> Vec<Temp> {
-    if let Ok(text) = std::fs::read_to_string(path(cc)) {
-        return parse(&text);
+    match std::fs::read_to_string(path(cc)) {
+        Ok(text) => return parse(&text),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(_) => {}
     }
     let old = cc.dir.join("projects.local");
     let Ok(text) = std::fs::read_to_string(&old) else { return Vec::new() };
@@ -169,6 +172,20 @@ pub fn save(cc: &ClientConfig, temps: &[Temp]) -> Result<()> {
     atomic_write(&path(cc), render(temps).as_bytes())
 }
 
+/// Read, change and write back the temps, locked, and only when the file can be read in
+/// this version (textfile::rewrite; maintainability audit 2026-12-19, B2).
+fn change<T>(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Temp>) -> Result<Option<T>>) -> Result<Option<T>> {
+    crate::textfile::rewrite(&path(cc), FORMAT, |text| {
+        // No file yet: load() also brings in the Phase 1 files once.
+        let mut all = text.map_or_else(|| load(cc), parse);
+        let out = f(&mut all)?;
+        if out.is_some() {
+            save(cc, &all)?;
+        }
+        Ok(out)
+    })
+}
+
 /// Server projects plus local temps the server does not list. `online`: the server list
 /// is fresh, so local temps it now lists are dropped from the file.
 pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: bool) -> Vec<Known> {
@@ -176,8 +193,12 @@ pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: boo
     let before = local.len();
     local.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
     if online && local.len() != before {
-        // Pruning only; the server list wins on the next read anyway.
-        let _ = save(cc, &local);
+        // Pruning only; the server list wins on the next read anyway, so a file that
+        // cannot be changed now is pruned another time.
+        let _ = change(cc, |all| {
+            all.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
+            Ok(Some(()))
+        });
     }
     let mut all: Vec<Known> = server
         .into_iter()
@@ -231,13 +252,15 @@ pub fn create(cc: &ClientConfig, known: &[Known], name: &str, req: Requirements,
         mags: Vec::new(),
         notes: notes.trim().to_string(),
     };
-    let mut all = load(cc);
-    all.push(t.clone());
-    save(cc, &all)?;
+    change(cc, |all| {
+        all.push(t.clone());
+        Ok(Some(()))
+    })?;
     Ok(t)
 }
 
-fn editable(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Vec<Temp>> {
+/// The index of temp `id` in `all`, when it may be changed here.
+fn editable(known: &[Known], all: &[Temp], id: &str) -> Result<usize> {
     let k = known
         .iter()
         .find(|k| k.id == id)
@@ -245,33 +268,30 @@ fn editable(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Vec<Temp>> {
     if let Some(why) = k.lock.why() {
         crate::bail!("{} cannot be changed here: {why}", k.label());
     }
-    let all = load(cc);
-    if !all.iter().any(|t| t.id == id && t.mags.is_empty()) {
-        crate::bail!("{} cannot be changed here: it is not a local temp project without mags", k.label());
-    }
-    Ok(all)
+    all.iter().position(|t| t.id == id && t.mags.is_empty()).ok_or_else(|| {
+        Error::new(format!("{} cannot be changed here: it is not a local temp project without mags", k.label()))
+    })
 }
 
 /// Edit a local temp that has no mags.
 pub fn edit(cc: &ClientConfig, known: &[Known], id: &str, name: &str, req: Requirements, notes: &str) -> Result<Temp> {
-    let mut all = editable(cc, known, id)?;
-    let name = check(known, name, &req, notes, Some(id))?;
-    let t = all.iter_mut().find(|t| t.id == id).expect("checked");
-    t.name = name;
-    t.req = req;
-    t.notes = notes.trim().to_string();
-    let out = t.clone();
-    save(cc, &all)?;
-    Ok(out)
+    let out = change(cc, |all| {
+        let i = editable(known, all, id)?;
+        let name = check(known, name, &req, notes, Some(id))?;
+        let t = &mut all[i];
+        (t.name, t.req, t.notes) = (name, req, notes.trim().to_string());
+        Ok(Some(t.clone()))
+    })?;
+    out.ok_or_else(|| Error::new("not changed".into()))
 }
 
 /// Delete a local temp that has no mags (the caller has asked first).
 pub fn delete(cc: &ClientConfig, known: &[Known], id: &str) -> Result<Temp> {
-    let mut all = editable(cc, known, id)?;
-    let i = all.iter().position(|t| t.id == id).expect("checked");
-    let t = all.remove(i);
-    save(cc, &all)?;
-    Ok(t)
+    let out = change(cc, |all| {
+        let i = editable(known, all, id)?;
+        Ok(Some(all.remove(i)))
+    })?;
+    out.ok_or_else(|| Error::new("not changed".into()))
 }
 
 pub fn get(cc: &ClientConfig, id: &str) -> Option<Temp> {
@@ -280,8 +300,10 @@ pub fn get(cc: &ClientConfig, id: &str) -> Option<Temp> {
 
 /// A new temp chosen by `ingest --project <new name>`: keep it (no mags yet).
 pub fn remember(cc: &ClientConfig, id: &str, name: &str, req: Requirements, notes: &str) -> Result<()> {
-    let mut all = load(cc);
-    if !all.iter().any(|t| t.id == id) {
+    change(cc, |all| {
+        if all.iter().any(|t| t.id == id) {
+            return Ok(None);
+        }
         all.push(Temp {
             id: id.to_string(),
             name: name.to_string(),
@@ -290,20 +312,22 @@ pub fn remember(cc: &ClientConfig, id: &str, name: &str, req: Requirements, note
             mags: Vec::new(),
             notes: notes.to_string(),
         });
-        save(cc, &all)?;
-    }
+        Ok(Some(()))
+    })?;
     Ok(())
 }
 
 /// A mag was assigned to this temp here (it now exists in staging, on a set or on the
 /// server): the temp is locked from now on.
 pub fn mark_mag(cc: &ClientConfig, id: &str, folder: &str) -> Result<()> {
-    let mut all = load(cc);
-    let Some(t) = all.iter_mut().find(|t| t.id == id) else { return Ok(()) };
-    if !t.mags.iter().any(|m| m == folder) {
+    change(cc, |all| {
+        let Some(t) = all.iter_mut().find(|t| t.id == id) else { return Ok(None) };
+        if t.mags.iter().any(|m| m == folder) {
+            return Ok(None);
+        }
         t.mags.push(folder.to_string());
-        save(cc, &all)?;
-    }
+        Ok(Some(()))
+    })?;
     Ok(())
 }
 
@@ -371,6 +395,23 @@ mod tests {
         let known = merge(&cc, server, true);
         delete(&cc, &known, &d.id).unwrap();
         assert!(get(&cc, &d.id).is_none());
+        let _ = std::fs::remove_dir_all(&cc.dir);
+    }
+
+    #[test]
+    fn a_temps_file_from_a_newer_build_or_unreadable_is_not_written_over() {
+        let cc = cc("newer");
+        let newer = "format: magvault-temp-projects/2\nsomething a newer build keeps\n";
+        std::fs::write(path(&cc), newer).unwrap();
+        assert!(load(&cc).is_empty(), "shown as no temps");
+        let e = create(&cc, &[], "Night", fps(25), "").unwrap_err().into_msg();
+        assert!(e.contains("not changed: unknown format"), "{e}");
+        assert_eq!(std::fs::read_to_string(path(&cc)).unwrap(), newer, "kept as it was");
+        // There but unreadable (a folder in its place): refused, and no migration runs.
+        std::fs::remove_file(path(&cc)).unwrap();
+        std::fs::create_dir(path(&cc)).unwrap();
+        assert!(remember(&cc, "cce28b9f-0000-4000-8000-000000000009", "Day", fps(25), "").is_err());
+        assert!(path(&cc).is_dir());
         let _ = std::fs::remove_dir_all(&cc.dir);
     }
 

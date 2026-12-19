@@ -1,3 +1,5 @@
+=== <W>/cli/staging/.magvault/.synced.lock  (1 file(s))
+
 === <W>/cli/staging/.magvault/synced  (1 file(s))
 format: magvault-synced/1
 20250521_<UUID>
@@ -200,6 +202,10 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/client/.dumps.txt.lock  (1 file(s))
+
+=== <W>/client/.temp-projects.txt.lock  (1 file(s))
 
 === <W>/client/assignments.cache  (1 file(s))
 format: magvault-assignments/1

@@ -117,11 +117,13 @@ reader's own "unreadable" case, given per row).
 | `role.cache` | `magvault-role/1` | `caches::parse_role` | role unknown | `caches::client_caches_roundtrip_…` |
 | `*.cam` | `magvault-camera/1` | `profiles::parse_camera` | invalid profile | `profiles::shipped_profiles_read_…` |
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
-| `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger | `staging::dumps_ledger_roundtrip_…` |
-| `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps | `temps::file_roundtrip` |
-| `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced | `staging::synced_list_and_pending` |
+| `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger; never written over | `staging::dumps_ledger_roundtrip_…` |
+| `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps shown; a change is refused | `temps::file_roundtrip`, `temps::a_temps_file_from_a_newer_build_…` |
+| `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced; a change is refused | `staging::synced_list_and_pending` |
 | `issues.pending` | `magvault-issues/1` | `issues::queued` (the gate gets the lines only) | sent whole; the gate drops what it cannot read | `issues::the_gate_gets_the_queued_lines_…` |
 | `.req` (requests) | `seq: <n>` after the version line (D2) | `Request::parse` (`Request::seq`) | a non-number is refused | `request::request_seq_line_is_read_when_present` |
+
+The client's state files that are read and written back whole (`temp-projects.txt`, `dumps.txt`, `synced`) are changed only through `textfile::rewrite`. It holds an exclusive lock on an empty `.<name>.lock` beside the file, so the TUI and a command never write over each other's change. It never writes over a file it cannot read, or one in another version (a newer build's); the change is refused, or skipped for the best-effort ledger (maintainability audit 2026-12-19, B2).
 
 `synced` and `issues.pending` never leave the client, so their reader and writer changed
 together in step 2.

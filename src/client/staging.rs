@@ -87,19 +87,40 @@ fn write_synced(staging: &Path, set: &BTreeSet<String>) -> Result<()> {
     atomic_write(&synced_path(staging), text.as_bytes())
 }
 
+/// Change the `synced` list, locked, and only when it can be read in this version. The
+/// list is changed as written, so a staging folder that cannot be listed loses nothing
+/// (maintainability audit 2026-12-19, B2).
+fn change_synced(staging: &Path, f: impl FnOnce(&mut BTreeSet<String>)) -> Result<()> {
+    crate::textfile::rewrite(&synced_path(staging), SYNCED_FORMAT, |text| {
+        let text = crate::textfile::versioned(text.unwrap_or_default(), SYNCED_FORMAT).unwrap_or_default();
+        let mut s: BTreeSet<String> = text
+            .lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .filter(|f| is_mag_folder(f))
+            .map(String::from)
+            .collect();
+        f(&mut s);
+        // Forget mags no longer in staging, only when staging can be listed.
+        if std::fs::read_dir(staging).is_ok() {
+            s.retain(|m| staging.join(m).is_dir());
+        }
+        write_synced(staging, &s)
+    })
+}
+
 /// The server confirmed this staged mag.
 pub fn mark_synced(staging: &Path, folder: &str) -> Result<()> {
-    let mut s = synced(staging);
-    s.insert(folder.to_string());
-    write_synced(staging, &s)
+    change_synced(staging, |s| {
+        s.insert(folder.to_string());
+    })
 }
 
 /// Remove a staged mag and forget its state.
 pub fn remove(staging: &Path, folder: &str) -> Result<()> {
     std::fs::remove_dir_all(staging.join(folder)).ctx(format!("cannot remove {folder} from local staging"))?;
-    let mut s = synced(staging);
-    s.remove(folder);
-    write_synced(staging, &s)
+    change_synced(staging, |s| {
+        s.remove(folder);
+    })
 }
 
 /// Bytes used by staging (every file below it) and free on its filesystem.
@@ -260,43 +281,53 @@ fn save_dumps(cc: &ClientConfig, v: &[Dump]) -> Result<()> {
     atomic_write(&dumps_path(cc), render_dumps(v).as_bytes())
 }
 
+/// Change the ledger, locked, and only when it can be read in this version: a ledger that
+/// cannot be read is left as it is, never rebuilt from nothing (audit 2026-12-19, B2).
+fn change_dumps(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Dump>)) -> Result<()> {
+    crate::textfile::rewrite(&dumps_path(cc), DUMPS_FORMAT, |text| {
+        let mut v = parse_dumps(text.unwrap_or_default());
+        f(&mut v);
+        save_dumps(cc, &v)
+    })
+}
+
 /// A new mag from a card (best effort: the ledger drives the status colour and the
 /// "already dumped" check).
 pub fn record_dump(cc: &ClientConfig, fingerprint: &str, identity: &str, folder: &str, set: Option<&str>) {
-    let mut v = dumps(cc);
-    v.retain(|d| d.folder != folder);
-    v.push(Dump {
-        fingerprint: fingerprint.into(),
-        folder: folder.into(),
-        server: false,
-        set: set.map(String::from),
-        identity: Some(identity.replace('|', "/")),
-    });
     // Best effort: the dump record only drives the already-dumped check and labels.
-    let _ = save_dumps(cc, &v);
+    let _ = change_dumps(cc, |v| {
+        v.retain(|d| d.folder != folder);
+        v.push(Dump {
+            fingerprint: fingerprint.into(),
+            folder: folder.into(),
+            server: false,
+            set: set.map(String::from),
+            identity: Some(identity.replace('|', "/")),
+        });
+    });
 }
 
 /// The server confirmed `folder`; `set` (when Some) holds it too.
 pub fn record_server(cc: &ClientConfig, folder: &str, set: Option<&str>) {
-    let mut v = dumps(cc);
-    for d in v.iter_mut().filter(|d| d.folder == folder) {
-        d.server = true;
-        if let Some(s) = set {
-            d.set = Some(s.to_string());
-        }
-    }
     // Best effort: the dump record only drives the already-dumped check and labels.
-    let _ = save_dumps(cc, &v);
+    let _ = change_dumps(cc, |v| {
+        for d in v.iter_mut().filter(|d| d.folder == folder) {
+            d.server = true;
+            if let Some(s) = set {
+                d.set = Some(s.to_string());
+            }
+        }
+    });
 }
 
 /// A field set was cleaned: its mags are no longer copies.
 pub fn record_set_cleaned(cc: &ClientConfig, label: &str) {
-    let mut v = dumps(cc);
-    for d in v.iter_mut().filter(|d| d.set.as_deref() == Some(label)) {
-        d.set = None;
-    }
     // Best effort: the dump record only drives the already-dumped check and labels.
-    let _ = save_dumps(cc, &v);
+    let _ = change_dumps(cc, |v| {
+        for d in v.iter_mut().filter(|d| d.set.as_deref() == Some(label)) {
+            d.set = None;
+        }
+    });
 }
 
 /// Card dump status (PLAN.md "Card dump status").
@@ -373,6 +404,22 @@ pub fn matched_folder(ledger: &[Dump], fingerprint: &str, identity: &str) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_synced_list_from_a_newer_build_is_not_written_over_and_unlisted_staging_loses_nothing() {
+        let st = crate::testkit::scratch("staging-synced");
+        let (a, b) = ("20261201_3687d233-62b8-49d2-8180-e01d11ba6647", "20261201_3687d233-62b8-49d2-8180-e01d11ba6648");
+        std::fs::create_dir(st.join(a)).unwrap();
+        std::fs::create_dir(st.join(b)).unwrap();
+        mark_synced(&st, a).unwrap();
+        mark_synced(&st, b).unwrap();
+        assert_eq!(synced(&st).len(), 2);
+        let newer = "format: magvault-synced/2\nkept\n";
+        std::fs::write(synced_path(&st), newer).unwrap();
+        assert!(mark_synced(&st, a).unwrap_err().into_msg().contains("not changed: unknown format"));
+        assert_eq!(std::fs::read_to_string(synced_path(&st)).unwrap(), newer);
+        let _ = std::fs::remove_dir_all(&st);
+    }
 
     const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
     const F2: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff";

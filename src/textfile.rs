@@ -82,6 +82,42 @@ pub fn check_card_field(what: &str, v: &str) -> Result<()> {
     Ok(())
 }
 
+/// Change a state file this program reads and writes back whole (`format` is its version
+/// line): `change` runs holding an exclusive lock on `.<name>.lock` beside it, so two
+/// processes (the TUI and a command) never write over each other's change, and only when
+/// the file is missing or readable in this version. A file that cannot be read, or that a
+/// newer build wrote, is never rewritten from an empty read: the error says why
+/// (maintainability audit 2026-12-19, B2).
+///
+/// `change` gets the file's text, `None` when there is no file.
+///
+/// # Errors
+/// The lock cannot be taken, the file cannot be read or is in another version, or
+/// `change` fails.
+pub fn rewrite<T>(path: &Path, format: &str, change: impl FnOnce(Option<&str>) -> Result<T>) -> Result<T> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir).ctx(format!("cannot create {}", dir.display()))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let lock_path = dir.join(format!(".{name}.lock"));
+    let lock = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .ctx(format!("cannot open {}", lock_path.display()))?;
+    lock.lock().ctx(format!("cannot lock {}", lock_path.display()))?;
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => {
+            versioned(&text, format)
+                .map_err(|e| crate::error::Error::new(format!("{} not changed: {e}", path.display())))?;
+            Some(text)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e).ctx(format!("cannot read {}; not changed", path.display())),
+    };
+    change(text.as_deref())
+}
+
 /// Write via `<name>.tmp` + fsync + rename + fsync(dir).
 pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
@@ -141,6 +177,28 @@ pub fn set_keys(text: &str, changes: &[(String, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file() {
+        let d = crate::testkit::scratch("textfile-rewrite");
+        let f = d.join("state.txt");
+        assert_eq!(rewrite(&f, "x/1", |t| Ok(t.map(str::to_string))).unwrap(), None, "no file yet");
+        std::fs::write(&f, "format: x/1\na\n").unwrap();
+        assert_eq!(rewrite(&f, "x/1", |t| Ok(t.map(str::to_string))).unwrap().as_deref(), Some("format: x/1\na\n"));
+        std::fs::write(&f, "format: x/2\na\n").unwrap();
+        let mut ran = false;
+        assert!(rewrite(&f, "x/1", |_| {
+            ran = true;
+            Ok(())
+        })
+        .is_err());
+        assert!(!ran, "a newer file is never changed");
+        std::fs::remove_file(&f).unwrap();
+        std::fs::create_dir(&f).unwrap();
+        assert!(rewrite(&f, "x/1", |_| Ok(())).unwrap_err().into_msg().starts_with("cannot read "));
+        assert!(d.join(".state.txt.lock").exists(), "the lock file sits beside it");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_planted_temp_symlink_is_removed_not_followed() {
