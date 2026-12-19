@@ -212,9 +212,8 @@ fn check_device(arg: &str) -> (PathBuf, String, u64) {
             die("only removable USB disks can be prepared");
         }
     }
-    let holders = std::fs::read_dir(sys.join("holders")).map(|d| d.count()).unwrap_or(0);
-    if holders > 0 {
-        die("disk is in use by device-mapper, LVM or RAID");
+    if held(&sys) {
+        die("disk is in use by device-mapper, LVM or RAID (or its holders cannot be read)");
     }
     let sectors: u64 = read(&sys.join("size")).parse().unwrap_or(0);
     if sectors == 0 {
@@ -354,6 +353,13 @@ fn usb_clean(args: &[String]) {
     println!("removed {removed}");
 }
 
+/// Does something hold this disk (device-mapper, LVM, RAID)? A holders folder that cannot
+/// be read counts as held: a root check fails closed, never open (maintainability audit
+/// 2026-12-19, D6; the zmag check already did).
+fn held(sys: &std::path::Path) -> bool {
+    std::fs::read_dir(sys.join("holders")).map(|d| d.count() > 0).unwrap_or(true)
+}
+
 fn main() {
     if !sys::is_root() {
         die("must run as root (through sudo)");
@@ -367,5 +373,21 @@ fn main() {
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy …",
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_disk_is_held_when_its_holders_list_is_not_empty_or_cannot_be_read() {
+        let d = std::env::temp_dir().join(format!("mv-helper-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("holders")).unwrap();
+        assert!(!super::held(&d), "an empty holders folder");
+        std::fs::write(d.join("holders").join("dm-0"), b"").unwrap();
+        assert!(super::held(&d), "a holder");
+        std::fs::remove_dir_all(d.join("holders")).unwrap();
+        assert!(super::held(&d), "no holders folder to read: refused");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -82,8 +82,7 @@ fn check_raw(disk: &str) -> String {
     let children = std::fs::read_dir(&sys)
         .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with(disk)))
         .unwrap_or(true);
-    let holders = std::fs::read_dir(sys.join("holders")).map(|d| d.count()).unwrap_or(1);
-    if children || holders > 0 {
+    if children || super::held(&sys) {
         die(&format!("{disk} has partitions or is in use; only raw drives are used"));
     }
     if read(&sys.join("size")).parse::<u64>().unwrap_or(0) == 0 {
