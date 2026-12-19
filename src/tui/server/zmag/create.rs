@@ -150,7 +150,6 @@ impl App {
         let Sub::Create(c) = &mut self.zmag.sub else { return None };
         match k.code {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
-            KeyCode::F(1) => self.popup = Some(super::Popup::Help),
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Tab | KeyCode::BackTab => {
                 c.pane = if c.pane == Pane::Drives { Pane::Confirm } else { Pane::Drives }

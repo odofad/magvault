@@ -11,7 +11,7 @@
 //!
 //! Files: this one (the state, its keys and the work the loop does for it), `view`.
 
-use super::{Action, App, Popup, Request, RequestAction, Screen};
+use super::{Action, App, Request, RequestAction, Screen};
 use crate::config::Config;
 use crate::keys::handover::{self, Drive, PrivateKey, KEY_FILE};
 use crate::keys::{self, ClientKey};
@@ -238,8 +238,6 @@ impl App {
                 self.status = None;
                 return Some(Action::Refresh);
             }
-            KeyCode::F(1) => self.popup = Some(Popup::Help),
-            KeyCode::Char('d') => self.show_tech = !self.show_tech,
             KeyCode::Up => s.sel = s.sel.saturating_sub(1),
             KeyCode::Down => s.sel = (s.sel + 1).min(s.list.len().saturating_sub(1)),
             KeyCode::Char('r') => return Some(Action::Keys(KeyAct::Load)),
@@ -468,7 +466,7 @@ mod tests {
         let mut p = app();
         p.producer = true;
         assert!(press(&mut p, &[ch('k')]).is_empty());
-        assert!(matches!(&p.popup, Some(Popup::Notice(t, _)) if t == "Key module"));
+        assert!(matches!(&p.popup, Some(super::super::Popup::Notice(t, _)) if t == "Key module"));
         let mut a = a;
         assert!(matches!(press(&mut a, &[key(KeyCode::Esc)]).as_slice(), [Action::Refresh]));
         assert_eq!(a.screen, Screen::Dashboard);

@@ -248,7 +248,6 @@ impl App {
                 self.screen = Screen::Dashboard;
                 return Some(Action::Refresh);
             }
-            KeyCode::F(1) => self.popup = Some(Popup::Help),
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Tab | KeyCode::BackTab => {
                 z.pane = if z.pane == Pane::Mags { Pane::Contents } else { Pane::Mags };

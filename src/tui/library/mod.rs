@@ -217,8 +217,7 @@ impl Library {
 
     /// Tab / Shift-Tab, Left / Right, Enter: the next or previous pane, round.
     pub fn step_pane(&mut self, d: i32) {
-        let i = PANES.iter().position(|&p| p == self.pane()).unwrap_or(0) as i32;
-        self.pane = Some(PANES[(i + d).rem_euclid(PANES.len() as i32) as usize]);
+        self.pane = Some(crate::tui::input::cycle_in(&PANES, self.pane(), d));
     }
 
     /// Up / Down in the pane. `true`: another project or mag is selected, so its lists are

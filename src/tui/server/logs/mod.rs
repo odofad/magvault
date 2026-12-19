@@ -5,10 +5,11 @@
 //!
 //! Files: this one (the state, its keys and the read), `view`.
 
-use super::{Action, App, Popup, Screen};
+use super::{Action, App, Screen};
 use crate::config::Config;
 use crate::log::Level;
 use crate::logview::{self, Entry};
+use crate::tui::input::cycle_in;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::Path;
 
@@ -152,8 +153,6 @@ impl App {
                 self.screen = Screen::Dashboard;
                 return Some(Action::Refresh);
             }
-            KeyCode::F(1) => self.popup = Some(Popup::Help),
-            KeyCode::Char('d') => self.show_tech = !self.show_tech,
             KeyCode::Char('r') => {
                 l.seen.clear();
                 return Some(Action::LogsLoad);
@@ -164,8 +163,8 @@ impl App {
             }
             KeyCode::Char('m') => l.cycle(FilterRow::Module, 1),
             KeyCode::Char('l') => l.cycle(FilterRow::Level, 1),
-            KeyCode::Tab => l.pane = PANES[(PANES.iter().position(|&p| p == l.pane).unwrap_or(0) + 1) % 3],
-            KeyCode::BackTab => l.pane = PANES[(PANES.iter().position(|&p| p == l.pane).unwrap_or(0) + 2) % 3],
+            KeyCode::Tab => l.pane = cycle_in(&PANES, l.pane, 1),
+            KeyCode::BackTab => l.pane = cycle_in(&PANES, l.pane, -1),
             KeyCode::Up | KeyCode::Down if l.pane == Pane::Filter => {
                 l.row = if k.code == KeyCode::Up { FilterRow::Module } else { FilterRow::Level };
             }

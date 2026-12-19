@@ -5,10 +5,11 @@
 //!
 //! Files: this one (the state, its keys and the read), `view`.
 
-use super::{Action, App, Popup, Screen};
+use super::{Action, App, Screen};
 use crate::config::Config;
 use crate::db::Db;
 use crate::library::bins::{self, Bin, DiskLine};
+use crate::tui::input::cycle_in;
 use crate::tui::library::{Library, Pane as LibPane, Selected};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -97,20 +98,8 @@ impl App {
                 self.status = None;
                 Some(Action::Refresh)
             }
-            KeyCode::F(1) => {
-                self.popup = Some(Popup::Help);
-                None
-            }
-            KeyCode::Char('d') => {
-                self.show_tech = !self.show_tech;
-                None
-            }
-            KeyCode::Tab => {
-                b.pane = PANES[(PANES.iter().position(|&p| p == b.pane).unwrap_or(0) + 1) % PANES.len()];
-                None
-            }
-            KeyCode::BackTab => {
-                b.pane = PANES[(PANES.iter().position(|&p| p == b.pane).unwrap_or(0) + PANES.len() - 1) % PANES.len()];
+            KeyCode::Tab | KeyCode::BackTab => {
+                b.pane = cycle_in(&PANES, b.pane, if k.code == KeyCode::Tab { 1 } else { -1 });
                 None
             }
             KeyCode::Up | KeyCode::Down => {

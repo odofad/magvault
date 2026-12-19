@@ -68,7 +68,6 @@ impl App {
         let Sub::Bin(b) = &mut self.zmag.sub else { return None };
         match k.code {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
-            KeyCode::F(1) => self.popup = Some(super::Popup::Help),
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Up => b.sel = b.sel.saturating_sub(1),
             KeyCode::Down => b.sel = (b.sel + 1).min(list.len().saturating_sub(1)),

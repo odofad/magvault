@@ -8,9 +8,10 @@
 //!
 //! Files: this one (the state, its keys and the work), `view`.
 
-use super::{Action, App, Popup, Screen};
+use super::{Action, App, Screen};
 use crate::config::Config;
 use crate::profile_edit::{self as pe, Check, Draft, Entry, ProfileKind, Row};
+use crate::tui::input::cycle_in;
 use crate::tui::input::TextInput;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -203,11 +204,8 @@ impl App {
                 let t = p.then(Then::Leave)?;
                 return self.profiles_then(t);
             }
-            KeyCode::F(1) => self.popup = Some(Popup::Help),
-            KeyCode::Tab => p.pane = PANES[(PANES.iter().position(|x| *x == p.pane).unwrap_or(0) + 1) % PANES.len()],
-            KeyCode::BackTab => {
-                p.pane = PANES[(PANES.iter().position(|x| *x == p.pane).unwrap_or(0) + PANES.len() - 1) % PANES.len()]
-            }
+            KeyCode::Tab => p.pane = cycle_in(&PANES, p.pane, 1),
+            KeyCode::BackTab => p.pane = cycle_in(&PANES, p.pane, -1),
             KeyCode::Up => return self.profiles_move(Way::Up),
             KeyCode::Down => return self.profiles_move(Way::Down),
             KeyCode::Enter if p.pane == Pane::Files => p.pane = Pane::Edit,

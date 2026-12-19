@@ -3,6 +3,7 @@
 
 use super::{Field, Pane};
 use crate::projects::RequestAction;
+use crate::tui::input::cycle_in;
 use crate::tui::server::{Action, App, Popup, Request, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -37,14 +38,6 @@ impl App {
         }
         match k.code {
             KeyCode::Esc => self.log_leave(),
-            KeyCode::F(1) => {
-                self.popup = Some(Popup::Help);
-                None
-            }
-            KeyCode::Char('d') => {
-                self.show_tech = !self.show_tech;
-                None
-            }
             KeyCode::Tab | KeyCode::Right => self.log_pane(1),
             KeyCode::BackTab | KeyCode::Left => self.log_pane(-1),
             KeyCode::Up => self.log_move(-1),
@@ -82,9 +75,7 @@ impl App {
     }
 
     fn log_pane(&mut self, d: i32) -> Option<Action> {
-        const PANES: [Pane; 3] = [Pane::Mags, Pane::Clips, Pane::Form];
-        let i = PANES.iter().position(|&p| p == self.log.pane).unwrap_or(0) as i32;
-        self.log.pane = PANES[(i + d).rem_euclid(3) as usize];
+        self.log.pane = cycle_in(&[Pane::Mags, Pane::Clips, Pane::Form], self.log.pane, d);
         None
     }
 

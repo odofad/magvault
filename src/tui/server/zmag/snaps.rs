@@ -136,7 +136,6 @@ impl App {
         let Sub::Snaps(s) = &mut self.zmag.sub else { return None };
         match k.code {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
-            KeyCode::F(1) => self.popup = Some(super::Popup::Help),
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Tab | KeyCode::BackTab => s.pane = if s.pane == Pane::List { Pane::Scope } else { Pane::List },
             KeyCode::Up | KeyCode::Down => {

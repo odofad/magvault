@@ -6,7 +6,7 @@
 //!
 //! Files: this one (reading the roots, the keys' requests), `view`.
 
-use super::{Action, App, Popup, Request, RequestAction, Screen};
+use super::{Action, App, Request, RequestAction, Screen};
 use crate::config::roots;
 use crate::config::Config;
 pub use crate::tui::settings::{Discard, Row, Settings};
@@ -54,14 +54,8 @@ impl App {
                 self.status = None;
                 Some(Action::Refresh)
             }
-            Step::Help => {
-                self.popup = Some(Popup::Help);
-                None
-            }
-            Step::Details => {
-                self.show_tech = !self.show_tech;
-                None
-            }
+            // The shared key layer (keys.rs) takes F1 and d before the screen sees them.
+            Step::Help | Step::Details => None,
         }
     }
 }
@@ -115,7 +109,9 @@ mod tests {
         a.producer = true;
         assert!(press(&mut a, &[ch('s')]).is_empty());
         assert_eq!(a.screen, Screen::Dashboard);
-        assert!(matches!(&a.popup, Some(Popup::Notice(t, m)) if t == "Settings" && m[0].contains("admin's")));
+        assert!(
+            matches!(&a.popup, Some(super::super::Popup::Notice(t, m)) if t == "Settings" && m[0].contains("admin's"))
+        );
     }
 
     #[test]

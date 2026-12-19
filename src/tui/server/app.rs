@@ -27,6 +27,14 @@ pub enum Screen {
     Profiles,
 }
 
+impl Screen {
+    /// `d` shows or hides the details (UUIDs, paths) here. The Zmag manager uses `d` for
+    /// its own actions; the Profile Editor has no details.
+    pub fn has_details(self) -> bool {
+        !matches!(self, Screen::Zmag | Screen::Profiles)
+    }
+}
+
 /// What the dashboard counts (read from the database).
 pub use crate::projects::Counts;
 

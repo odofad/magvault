@@ -2,7 +2,7 @@
 //! prompt the first time), `e` export, `Esc` dashboard.
 
 use crate::tui::library::Waiting;
-use crate::tui::server::{Action, App, Popup, Screen};
+use crate::tui::server::{Action, App, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl App {
@@ -16,14 +16,6 @@ impl App {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
                 Some(Action::Refresh)
-            }
-            KeyCode::F(1) => {
-                self.popup = Some(Popup::Help);
-                None
-            }
-            KeyCode::Char('d') => {
-                self.show_tech = !self.show_tech;
-                None
             }
             KeyCode::Tab | KeyCode::Right | KeyCode::Enter => {
                 self.lib.step_pane(1);

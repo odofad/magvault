@@ -19,38 +19,53 @@ impl App {
         if let Some(p) = self.popup.take() {
             return self.popup_key(p, k);
         }
-        // These screens take every key themselves (F1 and d too).
-        match self.screen {
-            Screen::Logging => return self.logging_key(k),
-            Screen::Library => return self.library_key(k),
-            Screen::Bins => return self.bins_key(k),
-            Screen::Settings => return self.settings_key(k),
-            Screen::Logs => return self.logs_key(k),
-            Screen::Keys => return self.keys_key(k),
-            Screen::Zmag => return self.zmag_key(k),
-            Screen::Profiles => return self.profiles_key(k),
-            Screen::Dashboard | Screen::Projects | Screen::Encoder => {}
-        }
-        if k.code == KeyCode::F(1) {
-            self.popup = Some(Popup::Help);
-            return None;
-        }
-        if k.code == KeyCode::Char('d') {
-            self.show_tech = !self.show_tech;
-            return None;
+        // The shared keys first, the same on every screen; not while it takes text or
+        // asks a question, where every key is the screen's.
+        if self.at_rest() {
+            match k.code {
+                KeyCode::F(1) => {
+                    self.popup = Some(Popup::Help);
+                    return None;
+                }
+                KeyCode::Char('d') if self.screen.has_details() => {
+                    self.show_tech = !self.show_tech;
+                    return None;
+                }
+                _ => {}
+            }
         }
         match self.screen {
             Screen::Dashboard => self.dashboard_key(k),
             Screen::Projects => self.projects_key(k),
             Screen::Encoder => self.encoder_key(k),
-            Screen::Logging
-            | Screen::Library
-            | Screen::Bins
-            | Screen::Settings
-            | Screen::Logs
-            | Screen::Keys
-            | Screen::Zmag
-            | Screen::Profiles => None,
+            Screen::Logging => self.logging_key(k),
+            Screen::Library => self.library_key(k),
+            Screen::Bins => self.bins_key(k),
+            Screen::Settings => self.settings_key(k),
+            Screen::Logs => self.logs_key(k),
+            Screen::Keys => self.keys_key(k),
+            Screen::Zmag => self.zmag_key(k),
+            Screen::Profiles => self.profiles_key(k),
+        }
+    }
+
+    /// The screen is at rest: no text being typed and no question or picker open. The
+    /// shared keys work only then.
+    fn at_rest(&self) -> bool {
+        match self.screen {
+            Screen::Dashboard | Screen::Projects | Screen::Encoder | Screen::Bins | Screen::Logs => true,
+            Screen::Logging => {
+                let l = &self.log;
+                !l.ask_discard && l.chooser.is_none() && l.edit.is_none() && !l.leaving
+            }
+            Screen::Library => self.lib.naming.is_none(),
+            Screen::Settings => self.settings.editing.is_none() && self.settings.asking.is_none(),
+            Screen::Keys => matches!(self.clientkeys.flow, super::clientkeys::Flow::List),
+            Screen::Zmag => {
+                let picking = matches!(&self.zmag.sub, super::zmag::Sub::Health(h) if h.pick.is_some());
+                self.zmag.ask.is_none() && !picking
+            }
+            Screen::Profiles => self.profiles.ask.is_none() && self.profiles.editing.is_none(),
         }
     }
 
@@ -147,7 +162,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{app, ch, key, press};
+    use super::super::tests::{admin, app, ch, key, press};
     use super::*;
 
     #[test]
@@ -164,5 +179,40 @@ mod tests {
         assert!(matches!(a.popup, Some(Popup::About)));
         press(&mut a, &[ch('z')]);
         assert!(a.popup.is_none(), "any key closes it");
+    }
+
+    #[test]
+    fn the_shared_keys_mean_the_same_on_every_screen_at_rest() {
+        let screens = [
+            Screen::Dashboard,
+            Screen::Projects,
+            Screen::Encoder,
+            Screen::Logging,
+            Screen::Library,
+            Screen::Bins,
+            Screen::Settings,
+            Screen::Logs,
+            Screen::Keys,
+            Screen::Zmag,
+            Screen::Profiles,
+        ];
+        for s in screens {
+            let mut a = admin();
+            a.screen = s;
+            assert!(press(&mut a, &[key(KeyCode::F(1))]).is_empty());
+            assert!(matches!(a.popup, Some(Popup::Help)), "F1 on {s:?}");
+            a.popup = None;
+            press(&mut a, &[ch('d')]);
+            assert_eq!(a.show_tech, s.has_details(), "d on {s:?}");
+        }
+    }
+
+    #[test]
+    fn a_screen_taking_text_keeps_the_shared_keys() {
+        let mut a = app();
+        a.screen = Screen::Library;
+        a.lib.naming = Some(crate::tui::input::TextInput::new("", 40));
+        press(&mut a, &[key(KeyCode::F(1)), ch('d')]);
+        assert!(a.popup.is_none() && !a.show_tech, "typed into the export's name");
     }
 }

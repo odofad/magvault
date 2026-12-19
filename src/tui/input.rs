@@ -112,6 +112,13 @@ pub enum Focus {
     Off,
 }
 
+/// The item `by` steps from `at` in `list`, round the ends: Tab and Shift+Tab over a
+/// screen's panes. An `at` not in the list counts as the first.
+pub fn cycle_in<T: Copy + PartialEq>(list: &[T], at: T, by: i32) -> T {
+    let i = list.iter().position(|x| *x == at).unwrap_or(0) as i32;
+    list[(i + by).rem_euclid(list.len() as i32) as usize]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +172,14 @@ mod tests {
         assert_eq!(mid.to_string(), "│ what is  │");
         assert_eq!(bottom.to_string(), "└──────────┘");
         assert_eq!(text_box("Sun", "x", 12, Focus::On)[1].to_string(), "│ Sun      │");
+    }
+
+    #[test]
+    fn panes_cycle_round_both_ends() {
+        let panes = ['a', 'b', 'c'];
+        assert_eq!(cycle_in(&panes, 'a', 1), 'b');
+        assert_eq!(cycle_in(&panes, 'c', 1), 'a');
+        assert_eq!(cycle_in(&panes, 'a', -1), 'c');
+        assert_eq!(cycle_in(&panes, 'x', 1), 'b', "not in the list: from the first");
     }
 }

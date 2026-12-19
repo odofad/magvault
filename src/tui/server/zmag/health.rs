@@ -132,7 +132,6 @@ impl App {
         let here = h.tab(&tabs).filter(|t| matches!(t.place, Place::Local { .. })).map(|t| t.id.clone());
         match k.code {
             KeyCode::Esc => self.zmag.sub = super::Sub::Main,
-            KeyCode::F(1) => self.popup = Some(super::Popup::Help),
             KeyCode::Tab | KeyCode::BackTab => h.pane = if h.pane == Pane::Pools { Pane::Drives } else { Pane::Pools },
             KeyCode::Up | KeyCode::Down if h.pane == Pane::Pools => {
                 let n = tabs.len();
