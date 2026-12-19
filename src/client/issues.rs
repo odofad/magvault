@@ -93,28 +93,57 @@ impl Issues {
             let mut q = crate::util::lock(&self.0);
             (q.path.clone(), std::mem::take(&mut q.dropped))
         };
-        let text = to_send(&std::fs::read_to_string(&path).unwrap_or_default(), dropped);
+        let sending = path.with_extension("sending");
+        // A sending file left by a flush that did not finish goes back in front of the queue;
+        // the next flush would otherwise rename the queue over it and lose its lines
+        // (maintainability audit 2026-12-19, B16).
+        if !put_back(&path, &sending) {
+            return;
+        }
+        let Some(queued) = read_or_empty(&path) else { return };
+        let text = to_send(&queued, dropped);
         if text.trim().is_empty() {
             return;
         }
-        let sending = path.with_extension("sending");
         if std::fs::rename(&path, &sending).is_err() && dropped == 0 {
             return;
         }
         // Not through `call` (its DEBUG line would queue another line while sending).
-        let ok = t.call_input("log", Some(&text)).is_ok();
-        if ok {
-            // Already sent; a leftover file is sent again next time (the server log may show it twice).
+        if t.call_input("log", Some(&text)).is_ok() {
+            // Sent. A leftover file (the remove failed) is sent again next time: the server
+            // log may show those lines twice, but none is lost.
             let _ = std::fs::remove_file(&sending);
         } else {
-            // Put the lines back in front of anything queued meanwhile.
-            let newer = std::fs::read_to_string(&path).unwrap_or_default();
-            let unsent = std::fs::read_to_string(&sending).unwrap_or_default();
-            // Best effort: the lines stay in the sending file, which is retried next time.
-            let _ = std::fs::write(&path, requeue(&unsent, &newer));
-            // Already sent; a leftover file is sent again next time (the server log may show it twice).
-            let _ = std::fs::remove_file(&sending);
+            // Not sent: the lines go back in front of anything queued meanwhile, or stay in
+            // the sending file for the next flush.
+            put_back(&path, &sending);
         }
+    }
+}
+
+/// Put the lines of `sending` (if there is one) back in front of the queue at `path`, and
+/// remove it only once they are there. False when that could not be done: the sending file
+/// stays, and nothing else is sent now.
+fn put_back(path: &std::path::Path, sending: &std::path::Path) -> bool {
+    let Some(unsent) = read_or_empty(sending) else { return false };
+    if unsent.is_empty() {
+        return true;
+    }
+    let Some(newer) = read_or_empty(path) else { return false };
+    if std::fs::write(path, requeue(&unsent, &newer)).is_err() {
+        return false;
+    }
+    // The lines are back in the queue; a sending file left now is sent twice, not lost.
+    let _ = std::fs::remove_file(sending);
+    true
+}
+
+/// A file's text: empty when there is none; `None` when it is there but cannot be read.
+fn read_or_empty(path: &std::path::Path) -> Option<String> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Some(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
+        Err(_) => None,
     }
 }
 
@@ -148,7 +177,9 @@ pub fn queue_issue(cc: &ClientConfig, level: Level, msg: &str) {
 
 /// End of a client command: send what is still queued if the server answers.
 pub fn finish_issues(cc: &ClientConfig) {
-    let has = std::fs::metadata(cc.dir.join(ISSUES_FILE)).map(|m| m.len() > 0).unwrap_or(false);
+    let queue = cc.dir.join(ISSUES_FILE);
+    let has =
+        std::fs::metadata(&queue).map(|m| m.len() > 0).unwrap_or(false) || queue.with_extension("sending").exists();
     if has {
         if let (Some(t), Some(q)) = (Transport::new(cc), &cc.issues) {
             // Without the forwarder: a failed send must not queue more lines.
@@ -162,6 +193,24 @@ pub fn finish_issues(cc: &ClientConfig) {
 mod tests {
     use super::*;
     use crate::testkit;
+
+    #[test]
+    fn lines_left_in_a_sending_file_go_back_in_front_and_are_not_lost() {
+        let dir = testkit::scratch("issues-put-back");
+        let (path, sending) = (dir.join(ISSUES_FILE), dir.join(ISSUES_FILE).with_extension("sending"));
+        std::fs::write(&sending, "format: magvault-issues/1\nWARN [t] old\n").unwrap();
+        std::fs::write(&path, "format: magvault-issues/1\nWARN [t] new\n").unwrap();
+        assert!(put_back(&path, &sending));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "format: magvault-issues/1\nWARN [t] old\nWARN [t] new\n");
+        assert!(!sending.exists(), "removed once its lines are back");
+        // The queue cannot be read: the sending file stays, nothing is written over.
+        std::fs::write(&sending, "WARN [t] kept\n").unwrap();
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(!put_back(&path, &sending));
+        assert_eq!(std::fs::read_to_string(&sending).unwrap(), "WARN [t] kept\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The queued lines; a queue file starts with its version line.
     fn lines(dir: &Path) -> Vec<String> {
