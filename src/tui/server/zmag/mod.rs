@@ -21,12 +21,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 pub mod bin;
 pub mod create;
-pub mod data;
 pub mod health;
 pub mod snaps;
 pub mod view;
 
-pub use data::{Place, Tab, ZData};
+pub use crate::zmag::view::{Place, Tab, ZData};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Pane {
@@ -494,7 +493,7 @@ fn settle_copy_status(app: &mut App) {
 
 /// Read the main view's data, and the open screen's own.
 pub fn load(cfg: &Config, z: &mut Zmags) {
-    z.set_data(data::load(cfg));
+    z.set_data(crate::zmag::view::load(cfg));
     let tabs = z.data.tabs.clone();
     let mags = z.data.placements.clone();
     match &mut z.sub {

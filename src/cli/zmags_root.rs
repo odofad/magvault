@@ -7,8 +7,8 @@
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::fieldset::Secret;
-use crate::tui::server::zmag::data::{self, Place, Tab, ZData};
 use crate::zmag::helper::Op;
+use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::zmag::{Role, ZLayout};
 use crate::*;
 // One printer for both files: every line escaped, as zpool's free text needs (rulebook

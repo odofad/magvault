@@ -497,13 +497,13 @@ mod tests {
         a.zmag.tab = 2;
         assert!(screen(&a, 120, 36).contains("copies  02 03 +1"), "{}", screen(&a, 120, 36));
         a.zmag.tab = 0;
-        a.zmag.data.tabs[1].place = super::super::data::Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
+        a.zmag.data.tabs[1].place = crate::zmag::view::Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
         assert!(screen(&a, 150, 42).contains("copies  01 03 "), "{}", screen(&a, 150, 42));
         // Nine zmags: the tab strip scrolls to the selected one and marks what is cut off.
         let mut a = zmag_app();
         let base = a.zmag.data.tabs[0].clone();
         a.zmag.data.tabs =
-            (1..=9).map(|n| super::super::data::Tab { id: format!("zmag-{n:02}"), ..base.clone() }).collect();
+            (1..=9).map(|n| crate::zmag::view::Tab { id: format!("zmag-{n:02}"), ..base.clone() }).collect();
         a.zmag.tab = 8;
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);

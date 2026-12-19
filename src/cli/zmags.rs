@@ -8,8 +8,8 @@ use super::args::{confirmed, Cli, Yes};
 use crate::error::{Error, Result};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
-use crate::tui::server::zmag::data::{self, Place, Tab, ZData};
 use crate::zmag::store::{CopyJobStatus, PlacementStatus};
+use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::*;
 
 /// Server `magvault zmags …`.

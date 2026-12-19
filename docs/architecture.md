@@ -105,7 +105,7 @@ flowchart LR
 | `ingest/` | The pipeline stages: check → copy (rsync) → hash / verify → cards (magcard, MHL) → commit (one transaction, staging folder renamed into `mags/`). Server-side manual ingest lives here too. |
 | `mag/store` | Owns `mags`, `clips`, `files` and clip tags / people. |
 | `magcard.rs`, `catalog.rs`, `reconcile.rs` | The `magcard.txt` format; the magcard as the database renders it; reconcile (the database wins for metadata). |
-| `cliplog/` | Clip logging fields and serve's side of Logging requests (database first, then the magcard's `# logging` section). |
+| `cliplog/` | Clip logging fields, serve's side of Logging requests (database first, then the magcard's `# logging` section), and `view`: what the Logging screen and `magvault logging` read. |
 
 **Client side**
 
@@ -123,7 +123,7 @@ flowchart LR
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
 | `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies: on VAAPI each clip is decoded, scaled and encoded on the card, decoded on the CPU only for a format the card cannot decode, and run on the CPU profile only when both fail. |
 | `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, cold-pull requests, the Export bins scan, and what the gate answers a client's Library. |
-| `zmag/` | Zmags (ZFS cold storage, 2 to 12 drives in one parity group, D33): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls. |
+| `zmag/` | Zmags (ZFS cold storage, 2 to 12 drives in one parity group, D33): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls; `view`: what the Zmag manager and `magvault zmags` read. |
 | `keys/` | Client SSH keys (`client-keys.txt`, public keys only), what sshd reads through `authorized-keys`, the generate-and-hand-over flow. |
 | `init.rs` | `magvault init`: config directory, data roots, starter profiles, database. |
 
@@ -176,8 +176,8 @@ flowchart LR
 | `magvault authorized-keys <user>` | `keys/`: sshd's `AuthorizedKeysCommand`. |
 | `magvault ui` (or no command on a client terminal) | `tui/client/run.rs` or `tui/server/run.rs`. |
 | `magvault ingest`, `sync`, `usb`, `projects`, `encoder`, `status`, … | `cli/*.rs`, each a thin front end over the library module of the same name. |
-| `magvault bins`, `logs`, `settings`, `zmags` | `cli/bins.rs`, `logs.rs`, `settings.rs`, `zmags.rs` (views and requests) and `zmags_root.rs` (the helper through sudo): the screens' commands, sending the same requests and reading the same data (`library::bins`, `logview`, `config::roots`, `tui::server::zmag::data`, `zmag::helper::run_logged`). |
-| `magvault keys`, `logging`, `mags`, `exports`, `profiles` | `cli/keys.rs` (`keys`, `keys::handover`), `cli/logging.rs` (`cliplog::set_field`, the Logging screen's reads), `cli/library.rs` (one `Lib` over the server's database and serve, or a client's gate: the same `library::gate` texts), `cli/profiles.rs` (`profile_edit`). |
+| `magvault bins`, `logs`, `settings`, `zmags` | `cli/bins.rs`, `logs.rs`, `settings.rs`, `zmags.rs` (views and requests) and `zmags_root.rs` (the helper through sudo): the screens' commands, sending the same requests and reading the same data (`library::bins`, `logview`, `config::roots`, `zmag::view`, `zmag::helper::run_logged`). |
+| `magvault keys`, `logging`, `mags`, `exports`, `profiles` | `cli/keys.rs` (`keys`, `keys::handover`), `cli/logging.rs` (`cliplog::set_field`, `cliplog::view`), `cli/library.rs` (one `Lib` over the server's database and serve, or a client's gate: the same `library::gate` texts), `cli/profiles.rs` (`profile_edit`). |
 | The Profile Editor | `tui/server/profiles/` (the screen) over `profile_edit.rs` (types, drafts, checks, in-place save and delete, logged under `profiles`), which reuses `profiles::parse_camera` / `parse_encoder` so a saved file is one every reader loads. |
 | `magvault-helper <verb>` | `src/bin/magvault-helper/`: only through `sudo -k` (or as root). |
 | Tests | `tests/run.sh fast` per commit, `tests/run.sh full` before a push. |

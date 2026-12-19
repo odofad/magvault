@@ -17,6 +17,7 @@ pub mod paths;
 pub mod pull;
 pub mod smart;
 pub mod store;
+pub mod view;
 pub mod zfs;
 
 pub use crate::shared::zmag_rules::{

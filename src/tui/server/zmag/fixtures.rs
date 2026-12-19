@@ -2,12 +2,12 @@
 //! of two projects, zmag-01 (primary) and zmag-02 (backup) here, zmag-03 on a remote
 //! station, one copy running, two queued, one cold-pull request.
 
-use super::data::{Place, Tab, ZData};
 use super::{Sudo, ZAct, Zmags};
 use crate::library::store::{OpenPull, PullStatus};
 use crate::mag::store::{MagSize, MagStatus};
 use crate::tui::server::{Action, App};
 use crate::zmag::store::{CopyJob, CopyJobStatus, Placement, PlacementStatus};
+use crate::zmag::view::{Place, Tab, ZData};
 use crate::zmag::{Auto, Role};
 
 pub const GB: u64 = 1_000_000_000;
