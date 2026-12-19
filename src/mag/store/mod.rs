@@ -277,7 +277,6 @@ pub struct NewMag<'a> {
     pub now: &'a str,
     /// Empty notes are stored as NULL.
     pub notes: &'a str,
-    pub seq: i64,
 }
 
 /// # Errors
@@ -286,8 +285,8 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
         "INSERT INTO mags(id, project_id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
-                          updated_at, seq)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?11, ?12, ?13, ?14, ?15, ?14, ?16)",
+                          updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?11, ?12, ?13, ?14, ?15, ?14)",
         &[
             m.id.into(),
             m.project_id.into(),
@@ -304,7 +303,6 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
             m.ingested_by.into(),
             m.now.into(),
             Value::from(Some(m.notes).filter(|n| !n.is_empty())),
-            m.seq.into(),
         ],
     )
     .map(drop)
@@ -401,7 +399,6 @@ pub struct NewClip<'a> {
     pub audio_channels: Option<&'a str>,
     pub proxy_status: ProxyStatus,
     pub now: &'a str,
-    pub seq: i64,
 }
 
 /// # Errors
@@ -409,8 +406,8 @@ pub struct NewClip<'a> {
 pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
     db.execute(
         "INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, duration_ms, fps, width, height,
-                           audio_streams, audio_channels, proxy_status, created_at, updated_at, seq)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15)",
+                           audio_streams, audio_channels, proxy_status, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)",
         &[
             c.id.into(),
             c.mag_id.into(),
@@ -426,7 +423,6 @@ pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
             Value::from(c.audio_channels),
             s(c.proxy_status),
             c.now.into(),
-            c.seq.into(),
         ],
     )
     .map(drop)
@@ -548,7 +544,7 @@ mod tests {
                 kind,
                 notes: "",
                 requirements: &req,
-                seq: 1,
+                order: 1,
                 now: "t",
                 approved_by: None,
             };
@@ -573,7 +569,6 @@ mod tests {
             ingested_by: "op@dit",
             now: "2026-12-03T10:00:00Z",
             notes: "",
-            seq: 1,
         };
         insert(db, &m).unwrap();
     }
@@ -594,7 +589,6 @@ mod tests {
             audio_channels: Some("2"),
             proxy_status: ProxyStatus::None,
             now: "t",
-            seq: 1,
         };
         insert_clip(db, &c).unwrap();
     }

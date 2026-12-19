@@ -100,7 +100,7 @@ pub mod testkit {
             kind,
             notes: "",
             requirements: &req,
-            seq: crate::projects::store::next_seq(db).unwrap(),
+            order: crate::projects::store::next_order(db).unwrap(),
             now: "2026-12-01T10:00:00Z",
             approved_by: None,
         };
@@ -137,7 +137,6 @@ pub mod testkit {
                 ingested_by: "op@host",
                 now,
                 notes: "",
-                seq: 1,
             },
         )
         .unwrap();
@@ -162,7 +161,6 @@ pub mod testkit {
                         audio_channels: Some("2"),
                         proxy_status: mags::ProxyStatus::None,
                         now,
-                        seq: 1,
                     },
                 )
                 .unwrap();

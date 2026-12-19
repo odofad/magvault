@@ -7,8 +7,6 @@ use crate::error::{Error, Result};
 /// The keys of `meta`.
 mod key {
     pub const SCHEMA_VERSION: &str = "schema_version";
-    /// The catalog change sequence (bumped on every catalog change; for client sync later).
-    pub const CATALOG_SEQ: &str = "catalog_seq";
     /// `yes` while the encoder queue is paused (survives a serve restart).
     pub const ENCODER_PAUSED: &str = "encoder_paused";
     /// The running serve's encoder backend line.
@@ -62,10 +60,11 @@ impl Db {
 
     /// Create the keys a new database starts with (kept when they exist).
     pub(super) fn init_meta(&self, schema_version: i64) -> Result<()> {
-        for (k, v) in [(key::SCHEMA_VERSION, schema_version.to_string()), (key::CATALOG_SEQ, "0".to_string())] {
-            self.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?1, ?2)", &[k.into(), v.into()])?;
-        }
-        Ok(())
+        // A database from before 2026-12-20 also has `catalog_seq`, a change counter only
+        // ingest raised; the catalogue is a full copy instead (PLAN.md D46). Left, unread.
+        let v = schema_version.to_string();
+        self.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?1, ?2)", &[key::SCHEMA_VERSION.into(), v.into()])
+            .map(drop)
     }
 
     /// The schema version (0 when it is not recorded).
@@ -85,17 +84,6 @@ impl Db {
     /// A database error.
     pub(super) fn set_schema_version(&self, v: i64) -> Result<()> {
         self.set_meta(key::SCHEMA_VERSION, &v.to_string())
-    }
-
-    /// Bump and return the catalog change sequence.
-    ///
-    /// # Errors
-    /// A database error, or the sequence missing or not a number.
-    pub fn next_seq(&self) -> Result<i64> {
-        self.execute("UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = ?1", &[key::CATALOG_SEQ.into()])?;
-        self.meta(key::CATALOG_SEQ)?
-            .and_then(|v| v.trim().parse().ok())
-            .ok_or_else(|| Error::new("meta.catalog_seq missing".into()))
     }
 
     /// The encoder queue is paused.
@@ -177,7 +165,6 @@ mod tests {
     fn typed_values_round_trip_and_keep_their_stored_text() {
         let (db, dir) = db("typed");
         assert_eq!(db.schema_version().unwrap(), crate::db::SCHEMA_VERSION);
-        assert_eq!((db.next_seq().unwrap(), db.next_seq().unwrap()), (1, 2));
         assert!(!db.encoder_paused().unwrap());
         db.pause_encoder().unwrap();
         assert!(db.encoder_paused().unwrap());

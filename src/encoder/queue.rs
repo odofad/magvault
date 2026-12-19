@@ -683,7 +683,7 @@ mod tests {
             kind: crate::projects::store::Kind::Real,
             notes: "",
             requirements: &req,
-            seq: 1,
+            order: 1,
             now: "t",
             approved_by: None,
         };
@@ -704,7 +704,6 @@ mod tests {
             ingested_by: "op",
             now: "t",
             notes: "",
-            seq: 1,
         };
         mags::insert(&db, &m).unwrap();
         for (id, rel) in [("c1", "A/C1.MP4"), ("c2", "A/C2.MP4")] {
@@ -723,7 +722,6 @@ mod tests {
                 audio_channels: None,
                 proxy_status: mags::ProxyStatus::None,
                 now: "t",
-                seq: 1,
             };
             mags::insert_clip(&db, &c).unwrap();
         }

@@ -54,7 +54,9 @@ pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub use apply::{Applied, ApplyCtx};
 pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
 pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, gate_request, producer_keys};
-pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT};
+pub use request::{
+    next_request_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT,
+};
 
 /// What the server's dashboard and `magvault status` count.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -225,11 +225,12 @@ pub fn open_with_requirements(db: &Db) -> Result<Vec<OpenProject>> {
     )
 }
 
-/// The next project sequence number.
+/// The next project's place in the order (`projects.seq`), for the Project manager's
+/// projects and the temps made at ingest alike (PLAN.md D46).
 ///
 /// # Errors
 /// A database error.
-pub fn next_seq(db: &Db) -> Result<i64> {
+pub fn next_order(db: &Db) -> Result<i64> {
     struct Seq {
         n: i64,
     }
@@ -250,7 +251,8 @@ pub struct NewProject<'a> {
     pub kind: Kind,
     pub notes: &'a str,
     pub requirements: &'a Requirements,
-    pub seq: i64,
+    /// Its place in the order: [`next_order`].
+    pub order: i64,
     pub now: &'a str,
     /// `approved_at` / `approved_by` (now, by): a real project created in the Project manager.
     pub approved_by: Option<&'a str>,
@@ -274,7 +276,7 @@ pub fn create(db: &Db, p: &NewProject) -> Result<()> {
             s(ProjectStatus::Open),
             s(p.kind),
             p.now.into(),
-            p.seq.into(),
+            p.order.into(),
             opt(&req),
             Value::from(p.approved_by.map(|_| p.now)),
             Value::from(p.approved_by),
@@ -450,7 +452,7 @@ mod tests {
             kind,
             notes: "",
             requirements: &req,
-            seq: next_seq(db).unwrap(),
+            order: next_order(db).unwrap(),
             now: "2026-12-03T10:00:00Z",
             approved_by: by,
         };
@@ -463,7 +465,7 @@ mod tests {
         add(&db, "t1", "Night", Kind::Temp, "", None);
         add(&db, "r1", "ACME", Kind::Real, "fps=25", Some("magvault-producer"));
         add(&db, "r2", "Zulu", Kind::Real, "fps=24 res=HD", Some("magvault-producer"));
-        assert_eq!(next_seq(&db).unwrap(), 4);
+        assert_eq!(next_order(&db).unwrap(), 4);
         let order: Vec<String> = list(&db).unwrap().into_iter().map(|p| p.label()).collect();
         assert_eq!(order, ["ACME", "Zulu", "Night (T)"], "open real first, then temps; by name");
         let acme = find(&db, "ACME").unwrap();

@@ -21,7 +21,7 @@ pub struct Request {
     pub id: String,
     pub action: RequestAction,
     /// `seq:` (decision D2): the request's place in its spool, written after the version
-    /// line. The writer takes the spool's next number ([`next_seq`]); serve applies a spool's
+    /// line. The writer takes the spool's next number ([`next_request_seq`]); serve applies a spool's
     /// requests in this order.
     pub seq: Option<u64>,
     /// Its fields, held by its action's group ([`Body`]). A writer uses the action's
@@ -275,7 +275,7 @@ pub const SEQ_FORMAT: &str = "magvault-seq/1";
 /// spool (the Project manager's, and each client key's Job card folder), kept in
 /// `<dir>/seq` under a file lock, so two writers never take the same number; it survives
 /// restarts. Numbers only grow; a request that is then not written leaves a gap.
-pub fn next_seq(dir: &Path) -> Result<u64> {
+pub fn next_request_seq(dir: &Path) -> Result<u64> {
     use std::io::{Read, Seek, SeekFrom, Write};
     let path = dir.join(SEQ_FILE);
     let what = |e: std::io::Error| Error::new(format!("cannot use the request counter {}: {e}", path.display()));
@@ -321,7 +321,7 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     }
     let mut req = req.clone();
     if req.seq.is_none() {
-        req.seq = Some(next_seq(&dir)?);
+        req.seq = Some(next_request_seq(&dir)?);
     }
     // Every producer account may write the spool: the request is the group's to read.
     crate::textfile::atomic_write_mode(
@@ -379,17 +379,20 @@ mod tests {
     #[test]
     fn a_spools_sequence_numbers_grow_and_survive_a_restart() {
         let d = temp_spool("grow");
-        assert_eq!([next_seq(&d).unwrap(), next_seq(&d).unwrap(), next_seq(&d).unwrap()], [1, 2, 3]);
+        assert_eq!(
+            [next_request_seq(&d).unwrap(), next_request_seq(&d).unwrap(), next_request_seq(&d).unwrap()],
+            [1, 2, 3]
+        );
         // The counter is a file: a new run (a new process) goes on from it.
         assert_eq!(std::fs::read_to_string(d.join(SEQ_FILE)).unwrap(), "format: magvault-seq/1\n3\n");
-        assert_eq!(next_seq(&d).unwrap(), 4);
+        assert_eq!(next_request_seq(&d).unwrap(), 4);
         // Grows past a longer number, in place.
         std::fs::write(d.join(SEQ_FILE), "format: magvault-seq/1\n99\n").unwrap();
-        assert_eq!(next_seq(&d).unwrap(), 100);
+        assert_eq!(next_request_seq(&d).unwrap(), 100);
         assert_eq!(std::fs::read_to_string(d.join(SEQ_FILE)).unwrap(), "format: magvault-seq/1\n100\n");
         // An unreadable counter refuses rather than start again from 1.
         std::fs::write(d.join(SEQ_FILE), "format: magvault-seq/1\nlots\n").unwrap();
-        assert!(next_seq(&d).unwrap_err().msg().contains("unreadable"));
+        assert!(next_request_seq(&d).unwrap_err().msg().contains("unreadable"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -399,7 +402,7 @@ mod tests {
         let writers: Vec<_> = (0..8)
             .map(|_| {
                 let d = d.clone();
-                std::thread::spawn(move || (0..25).map(|_| next_seq(&d).unwrap()).collect::<Vec<u64>>())
+                std::thread::spawn(move || (0..25).map(|_| next_request_seq(&d).unwrap()).collect::<Vec<u64>>())
             })
             .collect();
         let mut all: Vec<u64> = writers.into_iter().flat_map(|w| w.join().unwrap()).collect();

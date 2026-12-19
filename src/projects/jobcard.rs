@@ -80,7 +80,7 @@ pub fn gate_request(
 ) -> Result<Outcome> {
     let dir = spool_mine.join(sub);
     std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
-    r.seq = Some(super::request::next_seq(&dir)?);
+    r.seq = Some(super::request::next_request_seq(&dir)?);
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))

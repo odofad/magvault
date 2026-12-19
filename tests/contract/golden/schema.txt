@@ -222,7 +222,6 @@ CREATE TABLE zmags (
 );
 
 -- meta keys
-catalog_seq
 encoder_backend
 encoder_ffmpeg
 encoder_paused

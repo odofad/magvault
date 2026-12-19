@@ -71,7 +71,7 @@ pub fn project(s: &Server, id: &str, name: &str, kind: Kind, fps: Option<u32>) {
         kind,
         notes: "",
         requirements: &req,
-        seq: projects::store::next_seq(&s.db).unwrap(),
+        order: projects::store::next_order(&s.db).unwrap(),
         now: NOW,
         approved_by: None,
     };
@@ -104,7 +104,6 @@ pub fn mag(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> Path
             ingested_by: "op@host",
             now: NOW,
             notes: "",
-            seq: 1,
         },
     )
     .unwrap();
@@ -128,7 +127,6 @@ pub fn mag(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> Path
                 audio_channels: Some("2"),
                 proxy_status: mags::ProxyStatus::None,
                 now: NOW,
-                seq: 1,
             };
             mags::insert_clip(&s.db, &c).unwrap();
         }

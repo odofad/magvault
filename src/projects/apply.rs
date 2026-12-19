@@ -328,7 +328,7 @@ fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
             kind: Kind::Real,
             notes: b.notes.trim(),
             requirements: &req,
-            seq: store::next_seq(db)?,
+            order: store::next_order(db)?,
             now,
             approved_by: Some(by),
         },
@@ -449,7 +449,7 @@ mod tests {
                 kind,
                 notes: "",
                 requirements: &req,
-                seq: 1,
+                order: 1,
                 now: "t",
                 approved_by: None,
             };

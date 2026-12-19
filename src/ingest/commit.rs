@@ -23,14 +23,13 @@ pub fn commit_db(
     // COMMIT then fails, Db::transaction rolls back and the folder is taken back out.
     let published = std::cell::Cell::new(false);
     let res = db.transaction(|db| -> Result<bool> {
-        let seq = db.next_seq()?;
         let now_iso = rec.ingested_at.as_str();
         if let ProjectChoice::New { .. } = project {
-            insert_temp_project(db, rec, project, seq)?;
+            insert_temp_project(db, rec, project)?;
         }
-        insert_mag(db, rec, entries, seq)?;
+        insert_mag(db, rec, entries)?;
         let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
-        let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy, seq)?;
+        let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy)?;
         if queue_proxy {
             crate::encoder::queue::create_proxy_job(
                 db,
@@ -102,7 +101,7 @@ fn committed_fields(
 }
 
 /// A new temp project, created with its first mag (and the line in its log).
-fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice, seq: i64) -> Result<()> {
+fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice) -> Result<()> {
     let ProjectChoice::New { id, name, req, notes } = project else { return Ok(()) };
     use crate::projects::store;
     let now_iso = rec.ingested_at.as_str();
@@ -112,7 +111,8 @@ fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice, seq: i
         kind: Kind::Temp,
         notes,
         requirements: req,
-        seq,
+        // The same order as the Project manager's projects (PLAN.md D46).
+        order: store::next_order(db)?,
         now: now_iso,
         approved_by: None,
     };
@@ -122,7 +122,7 @@ fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice, seq: i
 }
 
 /// The mag's row.
-fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry], seq: i64) -> Result<()> {
+fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry]) -> Result<()> {
     use crate::mag::store as mags;
     mags::insert(
         db,
@@ -141,7 +141,6 @@ fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry], seq: i64) -> Resu
             ingested_by: &rec.ingested_by,
             now: rec.ingested_at.as_str(),
             notes: &rec.notes,
-            seq,
         },
     )
 }
@@ -154,7 +153,6 @@ fn insert_clips_and_files(
     entries: &[FileEntry],
     clips: &[Clip],
     queue_proxy: bool,
-    seq: i64,
 ) -> Result<Vec<String>> {
     use crate::mag::store as mags;
     let now_iso = rec.ingested_at.as_str();
@@ -180,7 +178,6 @@ fn insert_clips_and_files(
                 audio_channels: c.info.audio_channels.as_deref(),
                 proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
                 now: now_iso,
-                seq,
             },
         )?;
         clip_ids.push(id);

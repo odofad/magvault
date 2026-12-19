@@ -54,6 +54,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D43 | Test stages | in effect |
 | D44 | The About page and the rhino | built 19 December |
 | D45 | Answers: refused or failed; a busy database waits | built 19 December |
+| D46 | The catalogue copy is a full copy; no change counter | decided 20 December; the counter retired |
 
 ## Goal
 
@@ -2043,7 +2044,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 
 - **Readers** are apps under their own system account in the group `magvault-readers`, added by the admin (Settings → Apps with read access, `magvault readers`, the helper with the sudo password). The helper refuses root, serve's account, client accounts and any account in a group that writes.
 - **Read-only by the kernel:** a POSIX ACL `group:magvault-readers:r-x` (and a default entry) on `mags/`, `proxies/` and `bins/` (ZFS `acltype=posixacl`). No reader entry on `.incoming`, `db/`, config or logs.
-- **The database is read as a catalogue**, never live: serve publishes `share/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
+- **The database is read as a catalogue**, never live: serve publishes `share/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change (SQLite's `data_version` says one happened, D46) and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
 - **Copying** a mag is pointing at its folder and copying; verify against the SHA-256; a block clone on the same pool where ZFS allows. Media, sidecars and the MHL never change after commit; `magcard.txt` and proxies are replaced only atomically.
 - Results come back only as imports (D31).
 - **Snapshots** (owner, 18 December 2026): daily snapshots of `mags` and `proxies`, 7 kept, by the install's timer. The dashboard shows the space they hold; **Free snapshot space** (admin, with the sudo password; `magvault snapshots clear`) shows what each choice frees, then destroys only `magvault-auto-…` snapshots of those two datasets, never the database's. Never automatic. Details in `docs/app-access.md` §9.
@@ -2217,7 +2218,7 @@ The owner's decisions on 18 December 2026. Logging does not happen in the server
 - **Client keys log** (D10, D32). No separate logger key.
 
 **What the client holds**
-- **A copy of the database:** the published catalogue (`magvault-catalogue/1`, D36), fetched from the server through the gate when the client connects, and refreshed every few minutes while it stays connected. The client reads its screens from that copy, so browsing and logging work offline. The client never holds the live database.
+- **A copy of the database:** the published catalogue (`magvault-catalogue/1`, D36), fetched from the server through the gate when the client connects, and refreshed every few minutes while it stays connected (a full copy, fetched with rsync; no change counter, D46). The client reads its screens from that copy, so browsing and logging work offline. The client never holds the live database.
 - **Its own changes as request files**, in its outbox (the client spool), sent through the gate when connected and applied by serve: one write path, as always. Until serve has applied them, the screens show the copy with the client's own pending changes over it.
 - **A proxy cache**, sized and filled by settings (below), with the 320p proxies and photo previews (D40) for full local access.
 
@@ -2362,3 +2363,11 @@ The owner decided on 19 December 2026, from the maintainability audit (C8), that
 - **The log:** a refusal is a WARN (`… refused: …`), a failure an ERROR (`… failed: …`).
 - **For a person:** the TUI says `failed: …`; the gate and the CLI say `failed on serve: …` (`refused by serve: …` as before).
 - **A busy database waits.** A request the database is busy for is not answered: it stays in its spool with the ones after it, one WARN says it waits, and serve tries it on every pass. After 10 minutes it is answered `failed`.
+
+### D46. The catalogue copy is a full copy; no change counter (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (C10), how the catalogue (D36) and the clients' copy of it (D41) notice a change.
+
+- **A full copy.** serve rebuilds `catalogue-1.sqlite` whole after a commit, as D36 says. It knows one happened from SQLite's `data_version`, which also sees server ingest and reconcile. Clients fetch the file with rsync, which sends only the blocks that changed, or nothing.
+- **No change counter.** `catalog_seq` was raised only by ingest, so nothing recorded later changes (mag status, moves, proxies, logging, renames). Keeping a counter right would need every store write to raise it, with a test per table, and tombstones for deletes. It is retired: a new database no longer has it, an old one keeps an unread row.
+- **The `seq` names.** `projects.seq` is a project's place in the order, one counter for the Project manager's projects and the temps made at ingest (`projects::store::next_order`; temps took the catalogue counter before). `seq` on `mags` and `clips` is unused and dropped at the next schema change. A request's `seq:` (D2) is its spool's running number (`projects::next_request_seq`). An event's `seq` (D29) numbers the event files.

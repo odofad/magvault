@@ -62,6 +62,11 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// The tables. `seq` is a project's place in the order on `projects`
+/// (`projects::store::next_order`). On `mags` and `clips` it is unused since 2026-12-20: it
+/// held a change counter that only ingest raised, and the catalogue is a full copy instead
+/// (PLAN.md D46). It is dropped at the next schema change. (Comments here, not in the SQL,
+/// keep the stored schema text the same for old and new databases.)
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
@@ -363,8 +368,6 @@ mod tests {
         let rows = db.query("SELECT name, seq FROM projects WHERE id = ?1", &["p1".into()]).unwrap();
         assert_eq!(rows[0][0], Value::Text("Name with 'quote' | pipe".into()));
         assert_eq!(rows[0][1], Value::Int(0));
-        assert_eq!(db.next_seq().unwrap(), 1);
-        assert_eq!(db.next_seq().unwrap(), 2);
         // foreign keys enforced
         assert!(db
             .execute(
