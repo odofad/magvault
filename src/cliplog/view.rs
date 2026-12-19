@@ -1,11 +1,42 @@
-//! What the Logging screen reads (database opened read-only): the mags with their logged
-//! counts and project labels, the type-ahead lists, and a mag's clips with their logging.
+//! What Logging reads (database opened read-only), for the server TUI's Logging screen and
+//! `magvault logging`: the mags with their logged counts and project labels, the type-ahead
+//! lists, and a mag's clips with their logging. Kept out of the TUI so the command line does
+//! not depend on it (maintainability audit 2026-12-19, batch 2, D2).
 
-use super::{ClipRow, LogData, MagRow};
+use super::ClipLog;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
-use crate::mag::store::{self, Clip};
+use crate::mag::store::{self, Clip, LogMag, ProxyStatus};
+
+/// A mag in the list, with its project's label.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MagRow {
+    pub mag: LogMag,
+    pub project: String,
+}
+
+/// A clip in the list: its path, proxy, media line and logging as serve has it (or as
+/// sent, before serve answers).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClipRow {
+    pub id: String,
+    pub rel: String,
+    pub proxy: ProxyStatus,
+    /// `1920x1080 · 25 fps · 0:41`.
+    pub info: String,
+    pub saved: ClipLog,
+}
+
+/// What the screen reads when it opens (and after serve answers).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LogData {
+    pub mags: Vec<MagRow>,
+    /// The type-ahead lists: every tag; every camera operator and director / producer.
+    pub tags: Vec<String>,
+    pub people: Vec<String>,
+    pub error: Option<String>,
+}
 
 /// The mag list and the type-ahead lists.
 pub fn load(cfg: &Config) -> LogData {

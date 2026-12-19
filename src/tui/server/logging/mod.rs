@@ -13,14 +13,12 @@
 
 use super::{Action, App, Outcome, Request, RequestAction};
 use crate::cliplog::{clean_name, ClipLog, ShotType, NAME_MAX, TEXT_MAX};
-use crate::mag::store::{LogMag, ProxyStatus};
 use crate::tui::input::TextInput;
 use std::time::Instant;
 
-mod data;
 mod keys;
 mod view;
-pub use data::{load, load_clips};
+pub use crate::cliplog::view::{load, load_clips, ClipRow, LogData, MagRow};
 pub use view::draw;
 
 #[cfg(test)]
@@ -70,35 +68,6 @@ impl Field {
             Field::Director => "Director / Producer",
         }
     }
-}
-
-/// A mag in the list, with its project's label.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MagRow {
-    pub mag: LogMag,
-    pub project: String,
-}
-
-/// A clip in the list: its path, proxy, media line and logging as serve has it (or as
-/// sent, before serve answers).
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClipRow {
-    pub id: String,
-    pub rel: String,
-    pub proxy: ProxyStatus,
-    /// `1920x1080 · 25 fps · 0:41`.
-    pub info: String,
-    pub saved: ClipLog,
-}
-
-/// What the screen reads when it opens (and after serve answers).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct LogData {
-    pub mags: Vec<MagRow>,
-    /// The type-ahead lists: every tag; every camera operator and director / producer.
-    pub tags: Vec<String>,
-    pub people: Vec<String>,
-    pub error: Option<String>,
 }
 
 /// One line of the type-ahead popup.

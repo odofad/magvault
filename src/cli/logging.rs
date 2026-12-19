@@ -9,10 +9,10 @@
 //! here.
 
 use super::args::{confirmed, Cli, Yes};
+use crate::cliplog::view::{load, load_clips, ClipRow, MagRow};
 use crate::cliplog::{self, ClipLog};
 use crate::error::{Error, Result};
 use crate::projects::{Request, RequestAction};
-use crate::tui::server::logging::{load, load_clips, ClipRow, MagRow};
 use crate::*;
 use std::time::Duration;
 

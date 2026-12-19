@@ -4,6 +4,7 @@
 //! serve writes them (Logging requests, [`apply`]), and the server TUI edits them.
 
 pub mod apply;
+pub mod view;
 
 use crate::magcard::LoggingRow;
 use crate::textfile::check_card_field;

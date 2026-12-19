@@ -3,7 +3,7 @@
 
 pub(super) use super::super::tests::{app, ch, key, press, screen};
 use super::*;
-use crate::mag::store::LogMag;
+use crate::mag::store::{LogMag, ProxyStatus};
 use crate::tui::server::Screen;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
