@@ -272,6 +272,8 @@ MEASURES = {
     "ignored_results": ("§15/§4", "`let _ =` without a comment saying why (same or previous line)", lambda: uncommented_ignores()),
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
+    "cli_uses_tui": ("§2", "the command line using TUI code (other than starting a TUI)",
+                     lambda: grep(r"\btui::(?!(server|client)::run\()", files=[f for f in rust_files() if f.startswith("src/cli/")])),
     "read_errors_as_defaults": ("§4", "a file read whose error becomes a default (empty, off, not there)",
                                 read_errors_as_defaults),
     "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",

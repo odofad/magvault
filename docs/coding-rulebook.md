@@ -32,6 +32,7 @@ src/
 - `main.rs` should stay short: parse arguments, set up logging, dispatch into library code.
 - Domain logic lives in modules that can be tested without the TUI or CLI.
 - TUI code is thin: it renders state and sends events. Business rules do not live in view functions.
+- The command line does not use TUI code, other than starting a TUI. What both show (the zmag, Logging and Library reads, wire words, log lines) lives in the domain module (`zmag::view`, `cliplog::view`, `library::gate`, `projects::jobcard`), and both front ends import it from there. `cli_uses_tui` counts the exceptions, and stays at 0.
 - When you would write the second copy of a helper, extract it instead. The server TUI already showed why copying is worse.
 - Do not create a multi-crate workspace until there is a clear reason (compilation time, ownership boundary, or reuse outside the binary).
 - The root helper is an exception. It stays standalone and does not depend on the library. It compiles five files of the main tree into itself (`#[path]`): the rules `shared/rules.rs` and `shared/zmag_rules.rs`, and `cmd.rs`, `error.rs` and `sys.rs`. Each of these says at its top that it runs as root too; a change there is a change to the root binary.
