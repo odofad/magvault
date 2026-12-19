@@ -473,20 +473,23 @@ pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
     }
 }
 
-/// A "copy … queued" status line gives way to the copy's result once no copy is queued or
-/// running (serval close-out a6e31e8, finding 11).
+/// A "copy of <mag> to <zmag> … queued" status line gives way to that copy's result once it
+/// has finished (serval close-out a6e31e8, finding 11). The copy is the newest job of that
+/// mag to that zmag: serve made it before it answered, so it is listed by now. Other copies,
+/// an auto-backup's for one, do not hold the line back or take its place (Phase 5 hardware
+/// test, finding 5).
 fn settle_copy_status(app: &mut App) {
     use crate::zmag::store::CopyJobStatus;
-    let queued = matches!(&app.status, Some((_, t)) if t.starts_with("copy of ") && t.contains(" queued: "));
-    let busy = app.zmag.data.jobs.iter().any(|j| matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running));
-    if !queued || busy {
-        return;
-    }
-    let last = app.zmag.data.jobs.first();
-    app.status = last.map(|j| match j.status {
-        CopyJobStatus::Failed => (false, format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error)),
-        st => (true, format!("copy of {} to {} {st}", j.folder, j.zmag_id)),
-    });
+    let Some((_, said)) = &app.status else { return };
+    let Some(asked) = said.strip_prefix("copy of ").filter(|_| said.contains(" queued: ")) else { return };
+    let mut w = asked.split(' ');
+    let (Some(folder), Some("to"), Some(zmag)) = (w.next(), w.next(), w.next()) else { return };
+    let Some(j) = app.zmag.data.jobs.iter().find(|j| j.folder == folder && j.zmag_id == zmag) else { return };
+    app.status = match j.status {
+        CopyJobStatus::Queued | CopyJobStatus::Running => return,
+        CopyJobStatus::Failed => Some((false, format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error))),
+        st => Some((true, format!("copy of {} to {} {st}", j.folder, j.zmag_id))),
+    };
 }
 
 /// Read the main view's data, and the open screen's own.
@@ -637,17 +640,23 @@ mod tests {
                 "whole, inside the margin: {w}x{h}\n{sc}"
             );
         }
-        // A queued copy's status line gives way to its result once nothing is queued or running.
-        let queued = "copy of 20261127_x to zmag-02 (backup) queued: rsync of the whole mag, then a hash check";
-        a.status = Some((true, queued.into()));
+        // A queued copy's status line gives way to that copy's result, while other copies run.
+        use crate::zmag::store::CopyJobStatus;
+        let (asked, other) = (a.zmag.data.jobs[2].folder.clone(), a.zmag.data.jobs[0].folder.clone());
+        let queued = format!("copy of {asked} to zmag-02 (backup) queued: rsync of the whole mag, then a hash check");
+        a.status = Some((true, queued.clone()));
+        a.zmag.data.jobs[1].status = CopyJobStatus::Done;
         settle_copy_status(&mut a);
-        assert_eq!(a.status.as_ref().map(|s| s.1.as_str()), Some(queued), "copies still running");
-        for j in &mut a.zmag.data.jobs {
-            j.status = crate::zmag::store::CopyJobStatus::Done;
-        }
+        assert_eq!(a.status.as_ref().map(|s| s.1.as_str()), Some(queued.as_str()), "its copy is still queued");
+        a.zmag.data.jobs[2].status = CopyJobStatus::Done;
         settle_copy_status(&mut a);
-        let done = a.status.clone().unwrap();
-        assert!(done.0 && done.1.starts_with("copy of ") && done.1.ends_with(" to zmag-02 done"), "{done:?}");
+        assert_eq!(a.zmag.data.jobs[0].status, CopyJobStatus::Running, "another copy still runs");
+        assert_eq!(a.status.clone(), Some((true, format!("copy of {asked} to zmag-02 done"))), "not {other}'s");
+        a.zmag.data.jobs[2].status = CopyJobStatus::Failed;
+        a.zmag.data.jobs[2].error = "hash mismatch".into();
+        a.status = Some((true, queued));
+        settle_copy_status(&mut a);
+        assert_eq!(a.status.clone(), Some((false, format!("copy of {asked} to zmag-02 failed: hash mismatch"))));
         // A zmag just created is selected as soon as it is listed.
         let mut z = Zmags { select: Some("zmag-03".into()), ..Zmags::default() };
         z.set_data(fixtures::data());
