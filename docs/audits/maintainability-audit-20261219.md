@@ -55,6 +55,8 @@ Batch 3, step 4, the client: `fbed954` to `3bc849f`, all but B3:
 - B4: `library::source::Source` (the database, or the gate) feeds the CLI and one screen read, `tui::library::load`, used by both TUIs. Logging's reads join it in Phase 8.
 - Not done: B3, the outbox. It changes how clients send requests and where they land, which PLAN.md D42 schedules for Phase 8 with the event folder.
 
+Batch 3, step 5 is done, `5b27a6d`: C10. The owner decided (PLAN.md D46) that the catalogue copy is a full copy, rebuilt after a commit and fetched with rsync, with no change counter. `catalog_seq` is retired; projects take their order from one counter (`next_order`); the unused `seq` on mags and clips goes at the next schema change; the spool counter is `next_request_seq`. With that, batch 3 is done but B3, which waits for Phase 8 (D42).
+
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
