@@ -121,8 +121,6 @@ pub struct Logbook {
     pub chooser: Option<Chooser>,
     /// `Esc` in a changed text field: keep or discard the change?
     pub ask_discard: bool,
-    /// Requests sent and not answered yet.
-    pub inflight: Vec<(String, Instant)>,
     pub save: SaveState,
     /// Clip saves since the mag card was last written.
     pub card_due: bool,
@@ -147,7 +145,6 @@ impl Default for Logbook {
             edit: None,
             chooser: None,
             ask_discard: false,
-            inflight: Vec::new(),
             save: SaveState::Saved,
             card_due: false,
             leaving: false,
@@ -183,7 +180,7 @@ impl Logbook {
 
     /// The clips of `mag`, read from the database. The selection stays on the same clip; the
     /// form shows what serve has, unless a field is being edited or a save is on its way.
-    pub fn set_clips(&mut self, mag: &str, rows: Vec<ClipRow>) {
+    pub fn set_clips(&mut self, mag: &str, rows: Vec<ClipRow>, draft: Draft) {
         if self.mag().is_some_and(|m| m.mag.id != mag) {
             return;
         }
@@ -191,7 +188,7 @@ impl Logbook {
         self.clips_of = mag.to_string();
         self.clips = rows;
         self.csel = id.and_then(|id| self.clips.iter().position(|c| c.id == id)).unwrap_or(0);
-        if self.edit.is_none() && self.chooser.is_none() && self.inflight.is_empty() {
+        if self.edit.is_none() && self.chooser.is_none() && draft == Draft::FromServe {
             self.draft = self.clip().map(|c| c.saved.clone()).unwrap_or_default();
             self.entered = self.draft.clone();
         }
@@ -399,12 +396,20 @@ impl Logbook {
     }
 }
 
+/// The form when the clips are read again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Draft {
+    /// What serve has (unless a field is being edited).
+    FromServe,
+    /// As it is: saves are on their way, and the draft is newer than what serve has.
+    Keep,
+}
+
 impl App {
-    /// Requests the Logging screen sent: tracked until serve answers.
+    /// Requests the Logging screen sent: tracked until serve answers, without waiting.
     pub fn log_sent(&mut self, ids: Vec<String>) {
-        let now = Instant::now();
-        self.log.inflight.extend(ids.into_iter().map(|id| (id, now)));
-        if !self.log.inflight.is_empty() {
+        self.requests.sent_unwaited(ids, Instant::now());
+        if self.requests.unwaited_open() {
             self.log.save = SaveState::Saving;
         }
     }
@@ -413,13 +418,12 @@ impl App {
     /// serve has is what counts); when all are answered and `Esc` was pressed, the
     /// dashboard.
     pub fn log_answers(&mut self, answers: Vec<(String, Outcome)>) -> Option<Action> {
-        self.log.inflight.retain(|(id, _)| !answers.iter().any(|(a, _)| a == id));
         if let Some((_, o)) = answers.iter().find(|(_, o)| !o.ok) {
             self.log.save = SaveState::Failed(format!("not saved: {}", o.message));
             self.log.leaving = false;
             return Some(Action::LogLoad);
         }
-        if !self.log.inflight.is_empty() {
+        if self.requests.unwaited_open() {
             return None;
         }
         if !matches!(self.log.save, SaveState::Failed(_)) {
@@ -435,7 +439,6 @@ impl App {
 
     /// No answer in time: the saves stay queued in serve's spool.
     pub fn log_timed_out(&mut self, secs: u64) {
-        self.log.inflight.clear();
         self.log.leaving = false;
         self.log.save = SaveState::Failed(format!("no answer from serve within {secs} s; the saves stay queued"));
     }
@@ -483,9 +486,9 @@ mod state_tests {
         assert_eq!(mag, "cce28b9f-0000-4000-8000-0000000000a2");
         assert!(a.log.clips.is_empty());
         // The other mag's clips arrive; the first mag's are ignored when late.
-        a.log.set_clips(MAG, vec![clip_row(1, ClipLog::default())]);
+        a.log.set_clips(MAG, vec![clip_row(1, ClipLog::default())], Draft::FromServe);
         assert!(a.log.clips.is_empty());
-        a.log.set_clips(mag, vec![clip_row(9, ClipLog::default())]);
+        a.log.set_clips(mag, vec![clip_row(9, ClipLog::default())], Draft::FromServe);
         assert_eq!(a.log.clips.len(), 1);
     }
 }

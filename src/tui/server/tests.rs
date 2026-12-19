@@ -143,10 +143,10 @@ fn encoder_queue_and_actions() {
     let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
     assert_eq!((r[0].action.as_str(), r[0].job.as_str()), ("job-cancel", a.data.jobs[1].id.as_str()));
     // Retry the failed one; re-queue the done one.
-    a.pending = None;
+    a.requests = Default::default();
     let acts = press(&mut a, &[key(KeyCode::Down), ch('r')]);
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRetry));
-    a.pending = None;
+    a.requests = Default::default();
     press(&mut a, &[key(KeyCode::Down), ch('u')]);
     assert!(
         matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[1].contains("All 4 clip(s) are encoded again"))
@@ -154,7 +154,7 @@ fn encoder_queue_and_actions() {
     press(&mut a, &[key(KeyCode::Esc)]);
     let acts = press(&mut a, &[ch('p')]);
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderPause));
-    a.pending = None;
+    a.requests = Default::default();
     let acts = press(&mut a, &[ch('e')]);
     assert!(
         matches!(acts.as_slice(), [Action::Profiles(super::profiles::ProfAct::Load)]),

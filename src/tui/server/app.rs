@@ -166,22 +166,6 @@ pub enum Action {
     LogSend(Vec<Request>, Option<String>),
 }
 
-/// Requests sent and not answered yet.
-#[derive(Debug, Clone)]
-pub struct Pending {
-    pub reqs: Vec<Request>,
-    pub since: Instant,
-    /// A refusal of the batch answered before this one (sent from `later`): shown with this
-    /// batch's answer, so it is not lost (maintainability audit 2026-12-19, A4).
-    pub before: Option<String>,
-}
-
-impl Pending {
-    pub fn new(reqs: Vec<Request>) -> Pending {
-        Pending { reqs, since: Instant::now(), before: None }
-    }
-}
-
 pub struct App {
     pub screen: Screen,
     pub user: String,
@@ -191,10 +175,8 @@ pub struct App {
     pub data: Data,
     pub sel: usize,
     pub popup: Option<Popup>,
-    pub pending: Option<Pending>,
-    /// Zmag requests made while others wait for serve (a quick burst of `c`): sent as soon
-    /// as serve has answered, in order.
-    pub later: Vec<Request>,
+    /// What was sent to serve and waits for its answer: one tracker for every screen.
+    pub requests: super::Requests,
     /// The last answer from serve (or why nothing was sent).
     pub status: Option<(bool, String)>,
     pub show_tech: bool,
@@ -313,8 +295,7 @@ impl App {
             data: Data::default(),
             sel: 0,
             popup: None,
-            pending: None,
-            later: Vec::new(),
+            requests: super::Requests::default(),
             status: None,
             show_tech: false,
             jsel: 0,
@@ -362,9 +343,9 @@ impl App {
         self.data.projects.get(self.sel)
     }
 
-    /// serve answered every pending request: show the answers, then refresh.
-    pub fn answered(&mut self, answers: Vec<Outcome>) -> Action {
-        let before = self.pending.take().and_then(|p| p.before);
+    /// serve answered every request of the batch: show the answers (after the refusal of
+    /// the batch before, if any), then refresh.
+    pub fn answered(&mut self, answers: Vec<Outcome>, before: Option<String>) -> Action {
         let (ok, text) = summary(&answers);
         self.status = Some(match before {
             Some(refused) => (false, format!("{refused}; then {text}")),
@@ -375,7 +356,6 @@ impl App {
 
     /// Nothing was sent (serve down, spool not writable), or no answer in time.
     pub fn not_sent(&mut self, why: String) {
-        self.pending = None;
         self.status = Some((false, why));
     }
 
@@ -441,21 +421,25 @@ mod tests {
     fn answers_and_busy() {
         let mut a = app();
         press(&mut a, &[ch('m')]);
-        a.pending = Some(Pending::new(vec![Request::new(RequestAction::Close).unwrap()]));
+        a.requests.sent(vec![Request::new(RequestAction::Close).unwrap()], None);
         assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
         // A key refused while waiting says so instead of being lost behind the waiting line.
         a.status = Some((false, "still waiting for serve's answer to the last request".into()));
         assert!(screen(&a, 120, 36)
             .contains("still waiting for serve's answer to the last request (1 request(s) sent, waiting)"));
+        // A key that would start a change says the same: one rule, one message.
         a.status = None;
         press(&mut a, &[ch('n')]);
-        assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("Waiting for serve")));
-        press(&mut a, &[key(KeyCode::Esc)]);
-        let act = a.answered(vec![Outcome {
-            ok: false,
-            message: "an open real project is already named \"ACME\"".into(),
-            project: String::new(),
-        }]);
+        assert!(a.popup.is_none() && a.status == Some((false, WAITING.into())));
+        a.requests = Default::default();
+        let act = a.answered(
+            vec![Outcome {
+                ok: false,
+                message: "an open real project is already named \"ACME\"".into(),
+                project: String::new(),
+            }],
+            None,
+        );
         assert_eq!(act, Action::Refresh);
         assert!(screen(&a, 120, 36).contains("refused: an open real project is already named \"ACME\""));
         // A burst of answers is summed up, not strung into one line that is cut off.
@@ -482,7 +466,7 @@ mod tests {
         let acts = press(&mut a, &[ch('+')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].job == b && r[0].priority == Some(1)));
         // serve answered; the refresh lists B first now.
-        a.pending = None;
+        a.requests = Default::default();
         let mut d2 = d.clone();
         d2.jobs[1].priority = 1;
         d2.jobs.swap(0, 1);
@@ -495,7 +479,7 @@ mod tests {
             "{acts:?}"
         );
         // A job that left the list: the cursor keeps its row.
-        a.pending = None;
+        a.requests = Default::default();
         let mut d3 = d.clone();
         d3.jobs.remove(1);
         a.set_data(d3);

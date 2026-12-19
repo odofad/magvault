@@ -9,7 +9,7 @@ impl App {
     /// A key on the Library screen (no popup open).
     pub fn library_key(&mut self, k: KeyEvent) -> Option<Action> {
         if self.lib.naming.is_some() {
-            let waiting = if self.pending.is_some() { Waiting::Yes } else { Waiting::No };
+            let waiting = if self.requests.waiting() { Waiting::Yes } else { Waiting::No };
             return self.lib.name_key(k, waiting).map(Action::Submit);
         }
         match k.code {
@@ -90,9 +90,10 @@ mod tests {
     fn add_and_export_wait_for_serve_to_answer_the_last_request() {
         let mut a = library();
         with_export(&mut a);
-        a.pending = Some(crate::tui::server::Pending::new(vec![Request::new(RequestAction::ExportAdd).unwrap()]));
+        a.requests.sent(vec![Request::new(RequestAction::ExportAdd).unwrap()], None);
         assert!(press(&mut a, &[ch('a'), ch('e')]).is_empty());
-        a.pending = None;
+        assert_eq!(a.status, Some((false, crate::tui::server::WAITING.into())));
+        a.requests = Default::default();
         let acts = press(&mut a, &[ch('e')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::ExportStart));
     }

@@ -55,12 +55,14 @@ pub mod logging;
 pub mod logs;
 pub mod profiles;
 mod project_manager;
+pub(super) mod requests;
 mod run;
 pub mod settings;
 mod view;
 pub mod zmag;
-pub use app::{Action, App, Counts, Data, Form, FormMode, Module, ModuleRow, NewJob, Pending, Popup, Screen, MODULES};
+pub use app::{Action, App, Counts, Data, Form, FormMode, Module, ModuleRow, NewJob, Popup, Screen, MODULES};
 pub use data::{gather, mag_clips};
+pub use requests::{Pending, Requests, WAITING};
 pub use run::run;
 pub use view::draw;
 

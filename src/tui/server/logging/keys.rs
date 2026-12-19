@@ -183,7 +183,7 @@ impl App {
     /// answered (at once when nothing is on its way).
     fn log_leave(&mut self) -> Option<Action> {
         let reqs = self.log.leave_clip();
-        if reqs.is_empty() && self.log.inflight.is_empty() {
+        if reqs.is_empty() && !self.requests.unwaited_open() {
             self.screen = Screen::Dashboard;
             return Some(Action::Refresh);
         }

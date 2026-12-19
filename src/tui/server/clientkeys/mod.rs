@@ -247,9 +247,12 @@ impl App {
             }
             KeyCode::Char('g') => return self.start_add(AddMode::Generate),
             KeyCode::Char('p') => return self.start_add(AddMode::Paste),
-            KeyCode::Char('x') if s.selected().is_some() && self.pending.is_none() => {
-                s.note = None;
-                s.flow = Flow::Revoke;
+            KeyCode::Char('x') if s.selected().is_some() => {
+                if self.busy() {
+                    return None;
+                }
+                self.clientkeys.note = None;
+                self.clientkeys.flow = Flow::Revoke;
             }
             _ => {}
         }
@@ -257,13 +260,12 @@ impl App {
     }
 
     fn start_add(&mut self, mode: AddMode) -> Option<Action> {
-        let s = &mut self.clientkeys;
         // A generated key is added only after it is handed over: never start one while a
         // request waits, or its key-add could not be sent (audit 2026-12-19, A4).
-        if self.pending.is_some() {
-            s.note = Some((false, "still waiting for serve's answer to the last request".into()));
+        if self.busy() {
             return None;
         }
+        let s = &mut self.clientkeys;
         s.note = None;
         s.flow =
             Flow::Add { mode, label: TextInput::new("", 32), key: TextInput::new("", TEXT_MAX), field: Field::First };
@@ -292,7 +294,8 @@ impl App {
                     s.note = None;
                     return Some(Action::Keys(KeyAct::Generate(l)));
                 }
-                if self.pending.is_some() {
+                if self.requests.waiting() {
+                    self.status = Some((false, super::WAITING.into()));
                     return None;
                 }
                 let fp = match keys::parse_public(&pk) {

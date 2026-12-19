@@ -188,7 +188,7 @@ impl App {
         }
         // A message lasts until the next key: a key that has something to say sets a new
         // one, so nothing outlives its cause or its screen.
-        if self.pending.is_none() {
+        if !self.requests.waiting() {
             self.status = None;
         }
         match &self.zmag.sub {
@@ -292,9 +292,8 @@ impl App {
     /// Send a request, or, while others still wait for serve, keep it and send it as soon
     /// as serve has answered (a quick burst of `c` is not lost).
     fn zmag_submit(&mut self, r: Request) -> Option<Action> {
-        if self.pending.is_some() {
-            self.later.push(r);
-            let n = self.later.len();
+        if self.requests.waiting() {
+            let n = self.requests.keep(r);
             self.status = Some((false, format!("kept: sent when serve has answered ({n} kept)")));
             return None;
         }
@@ -416,10 +415,9 @@ impl App {
         }
     }
 
-    /// Send several requests at once (one per mag) unless one is still waiting for serve.
+    /// Send several requests at once (one per mag); refused while one waits for serve.
     fn zmag_submit_all(&mut self, reqs: Vec<Request>) -> Option<Action> {
-        if self.pending.is_some() {
-            self.status = Some((false, "still waiting for serve's answer to the last request".into()));
+        if self.busy() {
             return None;
         }
         (!reqs.is_empty()).then_some(Action::Submit(reqs))
@@ -602,16 +600,15 @@ mod tests {
         let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
         assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
         // A request still waiting: nothing more is sent now; it is kept and goes after.
-        a.pending = Some(crate::tui::server::Pending::new(r));
+        a.requests.sent(r, None);
         assert_eq!(one(&mut a, ch('a')), None);
         assert_eq!(one(&mut a, ch('c')), None);
         assert_eq!(
-            a.later.iter().map(|r| r.action).collect::<Vec<_>>(),
+            a.requests.kept().iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::ZmagAuto, RequestAction::ZmagCopy]
         );
         assert!(a.status.as_ref().unwrap().1.contains("kept: sent when serve has answered (2 kept)"));
-        (a.pending, a.status) = (None, None);
-        a.later.clear();
+        (a.requests, a.status) = (Default::default(), None);
         // The password being typed never shows in a debug print (S11).
         let typed = Ask::Password { op: Op::Scrub("zmag-01".into()), text: Pw("hunter2".into()) };
         assert!(!format!("{typed:?}").contains("hunter2"), "{typed:?}");

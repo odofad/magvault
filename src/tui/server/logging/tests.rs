@@ -41,7 +41,7 @@ pub(super) fn logging() -> App {
     let slow = ClipLog { slow_motion: true, tags: vec!["crowd".into()], ..Default::default() };
     let rows =
         vec![clip_row(1, four), clip_row(2, slow), clip_row(3, ClipLog::default()), clip_row(4, ClipLog::default())];
-    a.log.set_clips(MAG, rows);
+    a.log.set_clips(MAG, rows, super::Draft::FromServe);
     a
 }
 
@@ -61,6 +61,15 @@ pub(super) fn sent(acts: &[Action]) -> Vec<Request> {
     }
 }
 
+/// serve answers request `id` with `o`: the tracker takes it, then the screen.
+fn answer(a: &mut App, id: &str, o: Outcome) -> Option<Action> {
+    let now = std::time::Instant::now();
+    match a.requests.unwaited_end(|r| (r == id).then(|| o.clone()), now, std::time::Duration::from_secs(30)) {
+        Some(crate::tui::server::requests::UnwaitedEnd::Answers(got)) => a.log_answers(got),
+        other => panic!("no answer to {id}: {other:?}"),
+    }
+}
+
 #[test]
 fn esc_waits_for_serve_and_a_refusal_keeps_the_operator_here() {
     let mut a = logging();
@@ -75,16 +84,16 @@ fn esc_waits_for_serve_and_a_refusal_keeps_the_operator_here() {
     a.log_sent(vec![card[0].id.clone()]);
     assert!(a.log.leaving && screen(&a, 120, 36).contains("saving … then back to the dashboard"));
     assert!(press(&mut a, &[ch('5')]).is_empty(), "keys wait");
-    let ok = |id: &str| (id.to_string(), Outcome { ok: true, message: "saved rating".into(), project: String::new() });
-    assert_eq!(a.log_answers(vec![ok(&save[0].id)]), None, "one still on its way");
-    assert_eq!(a.log_answers(vec![ok(&card[0].id)]), Some(Action::Refresh));
+    let ok = Outcome { ok: true, message: "saved rating".into(), project: String::new() };
+    assert_eq!(answer(&mut a, &save[0].id, ok.clone()), None, "one still on its way");
+    assert_eq!(answer(&mut a, &card[0].id, ok), Some(Action::Refresh));
     assert_eq!(a.screen, Screen::Dashboard);
     // A refusal: shown, and the clips are read again.
     let mut a = logging();
     let save = sent(&press(&mut a, &[ch('1')]));
     a.log_sent(vec![save[0].id.clone()]);
     let no = Outcome { ok: false, message: "rating 9 is not 1-5".into(), project: String::new() };
-    assert_eq!(a.log_answers(vec![(save[0].id.clone(), no)]), Some(Action::LogLoad));
+    assert_eq!(answer(&mut a, &save[0].id, no), Some(Action::LogLoad));
     assert!(screen(&a, 120, 36).contains("not saved: rating 9 is not 1-5"));
     a.log_timed_out(30);
     assert!(screen(&a, 120, 36).contains("no answer from serve within 30 s"));

@@ -1,6 +1,8 @@
 //! The server TUI's terminal loop: draw, read keys, send requests to serve and wait for its
-//! answers, refresh.
+//! answers, refresh. Which request waits, and for how long, is the tracker's
+//! ([`Requests`]); this loop only asks it.
 
+use super::requests::{BatchEnd, UnwaitedEnd};
 use super::*;
 
 pub fn run(cfg: &Config) -> Result<()> {
@@ -99,50 +101,41 @@ fn reload(cfg: &Config, app: &mut App) {
 /// serve's answers to the batch that waits: shown once all are in, then what was kept
 /// while waiting is sent, in order; or no answer in time.
 fn take_answers(cfg: &Config, app: &mut App) {
-    // Answers from serve for what was sent.
-    if let Some(p) = &app.pending {
-        let answers: Vec<Option<Outcome>> = p.reqs.iter().map(|r| projects::result(cfg, &r.id)).collect();
-        if answers.iter().all(Option::is_some) {
-            let a = app.answered(answers.into_iter().flatten().collect());
-            if a == Action::Refresh {
+    let answer = |id: &str| projects::result(cfg, id);
+    match app.requests.batch_end(answer, Instant::now(), ANSWER_WAIT) {
+        None => {}
+        Some(BatchEnd::Answered { answers, before }) => {
+            if app.answered(answers, before) == Action::Refresh {
                 reload(cfg, app);
             }
             // What was kept while waiting goes now, in order; a refusal just shown
             // stays on the line until that batch is answered too.
-            if !app.later.is_empty() {
-                let later = std::mem::take(&mut app.later);
+            let kept = app.requests.take_kept();
+            if !kept.is_empty() {
                 let before = app.status.clone().filter(|(ok, _)| !ok).map(|(_, t)| t);
-                send(cfg, app, &later);
-                if let Some(p) = &mut app.pending {
-                    p.before = before;
-                }
+                send(cfg, app, &kept, before);
             }
-        } else if p.since.elapsed() > ANSWER_WAIT {
-            app.later.clear();
-            app.not_sent(format!(
-                "no answer from serve within {} s; the request stays queued and is applied when serve gets to it",
-                ANSWER_WAIT.as_secs()
-            ));
         }
+        Some(BatchEnd::TimedOut) => app.not_sent(format!(
+            "no answer from serve within {} s; the request stays queued and is applied when serve gets to it",
+            ANSWER_WAIT.as_secs()
+        )),
     }
 }
 
 /// Send requests to serve in order, stopping at the first that cannot be sent; serve's
 /// answers are waited for in the loop. Refused while a batch waits for its answer: one
-/// batch at a time, never written over (maintainability audit 2026-12-19, A4).
+/// batch at a time, never written over.
 fn submit(cfg: &Config, app: &mut App, reqs: &[Request]) {
-    if app.pending.is_some() {
+    if app.requests.waiting() {
         app.status = Some((false, WAITING.into()));
         return;
     }
     app.status = None;
-    send(cfg, app, reqs);
+    send(cfg, app, reqs, None);
 }
 
-/// Why a request was not sent: the one before has no answer yet.
-const WAITING: &str = "still waiting for serve's answer to the last request; nothing new was sent";
-
-fn send(cfg: &Config, app: &mut App, reqs: &[Request]) {
+fn send(cfg: &Config, app: &mut App, reqs: &[Request], before: Option<String>) {
     let mut sent = Vec::new();
     let mut err = None;
     for r in reqs {
@@ -156,7 +149,7 @@ fn send(cfg: &Config, app: &mut App, reqs: &[Request]) {
     }
     match err {
         Some(e) if sent.is_empty() => app.not_sent(e),
-        _ => app.pending = Some(Pending::new(sent)),
+        _ => app.requests.sent(sent, before),
     }
 }
 
@@ -185,7 +178,10 @@ fn log_load(cfg: &Config, app: &mut App) {
 
 fn log_clips(cfg: &Config, app: &mut App, mag: &str) {
     match logging::load_clips(cfg, mag) {
-        Ok(rows) => app.log.set_clips(mag, rows),
+        Ok(rows) => {
+            let draft = if app.requests.unwaited_open() { logging::Draft::Keep } else { logging::Draft::FromServe };
+            app.log.set_clips(mag, rows, draft)
+        }
         Err(e) => app.log.data.error = Some(e.into_msg()),
     }
 }
@@ -208,16 +204,13 @@ fn log_send(cfg: &Config, app: &mut App, reqs: &[Request]) {
 
 /// Logging: serve's answers to what was sent, as they arrive.
 fn log_answers(cfg: &Config, app: &mut App) {
-    let Some(oldest) = app.log.inflight.first().map(|(_, at)| *at) else { return };
-    let answers: Vec<(String, Outcome)> =
-        app.log.inflight.iter().filter_map(|(id, _)| projects::result(cfg, id).map(|o| (id.clone(), o))).collect();
-    if answers.is_empty() {
-        if oldest.elapsed() > ANSWER_WAIT {
-            app.log_timed_out(ANSWER_WAIT.as_secs());
-        }
-        return;
-    }
-    match app.log_answers(answers) {
+    let answer = |id: &str| projects::result(cfg, id);
+    let action = match app.requests.unwaited_end(answer, Instant::now(), ANSWER_WAIT) {
+        None => return,
+        Some(UnwaitedEnd::TimedOut) => return app.log_timed_out(ANSWER_WAIT.as_secs()),
+        Some(UnwaitedEnd::Answers(answers)) => app.log_answers(answers),
+    };
+    match action {
         Some(Action::Refresh) => app.set_data(gather(cfg)),
         Some(_) => log_load(cfg, app),
         None => {}
@@ -256,16 +249,15 @@ mod tests {
         let mut app = App::new("op", true);
         let first = vec![Request::new(RequestAction::Close).unwrap()];
         submit(&s.cfg, &mut app, &first);
-        let waiting = app.pending.as_ref().map(|p| p.reqs[0].id.clone());
+        let waiting = app.requests.batch.as_ref().map(|p| p.reqs[0].id.clone());
         assert!(waiting.is_some(), "sent");
         // A second batch while the first waits is refused, and the first is kept.
         submit(&s.cfg, &mut app, &[Request::new(RequestAction::Close).unwrap()]);
-        assert_eq!(app.pending.as_ref().map(|p| p.reqs[0].id.clone()), waiting, "not written over");
+        assert_eq!(app.requests.batch.as_ref().map(|p| p.reqs[0].id.clone()), waiting, "not written over");
         assert_eq!(app.status, Some((false, WAITING.into())));
-        // A batch sent from `later` after a refusal: the refusal stays with its answer.
-        app.pending.as_mut().unwrap().before = Some("project x: refused".into());
+        // A batch sent from what was kept after a refusal: the refusal stays with its answer.
         let ok = Outcome { ok: true, message: "zmag-02 forgotten".into(), project: String::new() };
-        app.answered(vec![ok]);
+        app.answered(vec![ok], Some("project x: refused".into()));
         let (good, text) = app.status.clone().unwrap();
         assert!(!good && text.starts_with("project x: refused; then "), "{text}");
         let _ = std::fs::remove_dir_all(&s.root);

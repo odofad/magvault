@@ -101,7 +101,7 @@ impl App {
             self.popup = Some(Popup::Notice(row.name.into(), row.admin_only.iter().map(|l| l.to_string()).collect()));
             // serve refuses it and logs the attempt, as for the CLI; its answer lands in the
             // status line.
-            if m != Module::Encoder || self.pending.is_some() {
+            if m != Module::Encoder || self.requests.waiting() {
                 return None;
             }
             return Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]));
@@ -131,9 +131,11 @@ impl App {
         }
     }
 
+    /// A batch waits for serve: the key is refused with the one message, [`WAITING`], on
+    /// the status line, as `submit` refuses (maintainability audit 2026-12-19, A4).
     pub(super) fn busy(&mut self) -> bool {
-        if self.pending.is_some() {
-            self.popup = Some(Popup::Message(vec!["Waiting for serve to answer the last request.".into()]));
+        if self.requests.waiting() {
+            self.status = Some((false, WAITING.into()));
             return true;
         }
         false

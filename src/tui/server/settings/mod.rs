@@ -38,7 +38,6 @@ impl App {
     pub fn settings_key(&mut self, k: KeyEvent) -> Option<Action> {
         match self.settings.key(k) {
             Step::Stay => None,
-            Step::Save(_) if self.pending.is_some() => None,
             Step::Save(changes) => {
                 let mut r = Request::new(RequestAction::SettingsSave).ok()?;
                 r.settings = changes;
