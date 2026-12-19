@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The quick checks before a push (coding rulebook §1): formatting, Clippy, the Rust tests and
+# the compliance ratchet with its Owners table check. About two minutes; the full suite
+# (tests/run.sh full) still runs before a push to main.
+#
+# Install once per clone:  git config core.hooksPath tests/hooks
+# Skip once, knowingly:    git push --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+step() { printf 'pre-push: %s\n' "$1"; }
+step "cargo fmt --check"
+cargo fmt --check
+step "cargo clippy --all-targets -- -D warnings"
+cargo clippy -q --all-targets -- -D warnings
+step "cargo test"
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+if ! cargo test -q >"$out" 2>&1; then
+  cat "$out"
+  exit 1
+fi
+step "tests/compliance.sh"
+tests/compliance.sh
