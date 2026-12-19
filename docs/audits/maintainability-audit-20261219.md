@@ -1,0 +1,152 @@
+# Magvault: maintainability audit, 19 December 2026
+
+Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 retest on serval. No code was changed for this audit.
+
+**How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
+- A: the server TUI;
+- B: the client side;
+- C: the server core;
+- D: the CLI, zmags, the root helper and the tests.
+
+None of them wrote this code. Mechanical rules were left to `tests/compliance.sh`; the reviewers looked for what it misses. Each finding cites file and line. The area reports are kept unchanged next to this file (`maintainability-20261219/A-…`, `B-…`, `C-…`, `D-…`).
+
+Every high finding was then checked against the code again before this summary was written: C1, C3, C5, A1, A4, B1, B11, D1 and D6 were read line by line.
+
+## 1. Verdict
+
+**The code is careful at its edges and well tested, but it has one recurring bug and an untyped core.**
+
+The recurring bug is a **failed read that becomes an answer**: `unwrap_or_default()` on a file or database read, so "cannot read" turns into "empty", "off", "not paused" or "not on the server". The Phase 5 test found three of these. The audit found **about twenty more** across all four areas. Three of them change data:
+- the encoder marks a job done with no proxies;
+- one zmag setting can wipe `magvault.conf`;
+- an unreadable project list makes clients create a duplicate temp project.
+
+The shape problem is the one the Phase 2 audit named on 3 December. The request is still one flat struct with a field for every action (M2, half done). It grew from 10 to 20 fields, `name` now means six things, and Phase 8a's request format v2 (D42) cannot be built on it. Around it:
+- the spool handling is copied three times and has drifted;
+- serve's state, gate refusals and pipeline stages are passed as text and matched as text;
+- the CLI reaches into the TUI for domain code;
+- adding a screen or a command touches about ten places.
+
+The Phase 2 audit's file splits held. Every file is under 800 lines, the stores own their tables, and states are typed in the database. But the coupling moved into hubs (`App`, `Screen`, `Request`, the command lists) that every change still edits.
+
+**Recommendation.** Fix the defects in section 3 first. They are small, and three of them change data. Then do batch 2 before Phase 7 and batch 3 before Phase 8a (section 5).
+
+## 2. Measurements
+
+| Item | Value |
+|---|---|
+| Rust source | 56,753 lines in 193 files. The TUI is 18,743 (33 %): server 11,137, client 6,084. |
+| Tests | 490 unit tests, 11 integration test files, the behaviour contract, three e2e scripts (1,851 lines; `e2e-phase1.sh` 1,396) |
+| Suites | fast about 100–170 s; full about 625–690 s |
+| Compliance | 25 measures, none above baseline: 29 functions over 60 lines, 1 file over 800 (`encoder/queue.rs`, exactly 800), 32 bool parameters, 9 global statics |
+| Findings | 68: A 15, B 18, C 19, D 16. 16 high, 39 medium, 13 low. About 15 are live defects (section 3). |
+
+**The measures undercount** (D13, C's note):
+- `bool_parameters` misses multi-line signatures (4 more).
+- `e2e_fixed_sleeps` misses sleeps that do not start a line, and the contract script.
+- `errors_matched_by_text` misses `starts_with`, `==` and the helper's "failing drive" text.
+- `dated_comments` counts 14, but 69 comments carry history.
+- No measure sees a read error turned into a default.
+- Files and functions cluster just under the limits: `queue.rs` at 800, four functions at exactly 60, none at 61–63. That is not proof of gaming, but the limits steer where code goes.
+
+## 3. Defects found (fix first)
+
+These are bugs today, not shape. Most are size S.
+
+| Id | Defect | Where | Size |
+|---|---|---|---|
+| C5 | A busy database read makes the encoder mark a job **done with no proxies**, and the `proxies-done` event goes out. A failed read of "paused" counts as "not paused", so paused jobs start. | `encoder/worker.rs:165`, `encoder/mod.rs:66-68` | S |
+| D1 | `zmag auto on/off` reads `magvault.conf` with `unwrap_or_default()` and writes it back. An unreadable file is **replaced by one line**, and every other setting is lost. The same read turns auto-backup off silently on every worker tick. | `zmag/mod.rs:76-95` | S |
+| B1 / C6 | The gate answers `projects`, `requirements`, `assignments` and `cameras` with an empty list when it cannot read them. The client overwrites its cache with that list, and `--project <real name>` then **creates a duplicate temp project**. An unreadable `producers.txt` makes a producer an operator. | `gate.rs:217-245, 404-408`, `client/caches.rs:208-221` | S |
+| A1 | The popup height counts character wrap, but the text wraps at words, so **the last lines of a popup are cut**: a 60-wide Confirm lost "Send to serve" and its cancel hint (reproduced). It is the Phase 2 audit's D3, now in the shared widget. | `tui/widgets.rs:82-95` | S |
+| A2 | The server TUI's own copies of the Library and zmag reads still answer wrongly on a read error. The `8e5ec11` fix covered only the gate. "Not on the server", "not started", "nothing waiting" (the bin's clear step is never offered), "no raw drives", "0 clips". | `tui/server/library/data.rs:29,47`, `zmag/data.rs:166,188-200`, `zmag/health.rs:92`, `data.rs:57-61`, `library/bins.rs:183` | M |
+| — | Two more of the same: rewriting an export card whose old copy is unreadable drops `started` and `notes`; the Profile Editor's "in use" warning says "not in use" when the database cannot be read. | `library/apply.rs:175`, `profile_edit.rs:336-338` | S |
+| B2 | Client state files (temps, staging, dump ledger) read a failure, or a newer format, as empty, and the next save **overwrites them**. No lock spans a TUI sync and a CLI sync. | `client/temps.rs:139-166`, `client/staging.rs:63-103, 214-277` | M |
+| C3 | File changes happen inside the database transaction: export folders and cards, mag cards, `client-keys.txt`, `path.conf`, the mag-purge rename. A failed COMMIT leaves the files changed and answers "refused". A retried export create is then refused for good. | `library/apply.rs:103-109`, `projects/apply.rs:280` and the actions C3 lists | M |
+| C9 | The health file says "no problems" when serve cannot read the database. Events delete unread `problem` rows. | `health.rs:195-213`, `events.rs:150-156` | S |
+| C14 | One failed list export stops serve past `w.stop()`, which cuts off a running encode or zmag copy. | `serve.rs:251-260, 286-291` | S |
+| A4 | `submit` overwrites a pending request batch. Key generate and Logging's `c` do not check for one, and the status line of the first batch is wiped when queued zmag requests are flushed. | `tui/server/run.rs:112-129` | M |
+| B5 | After Prepare master, the client TUI runs the full `gather` on its screen thread: gate calls (up to 120 s each) and a walk of every mounted card. The **screen freezes**. | `tui/client/run.rs:154` | S |
+| B11 | The client's sudo password is typed into a plain `String` on a `Debug` enum. It is not wiped on Esc. The server keeps it in `Pw`. | `tui/client/app.rs:160-166` | S |
+| D6 | The root helper's USB check counts an unreadable `holders` folder as 0 holders and **allows the format**; its zmag twin refuses. Every sudoer of the helper can run every verb. | `bin/magvault-helper/main.rs:215, 362-366` | S–M |
+| B16 | A failed issue flush leaves `issues.sending`, which the next flush renames over: **those lines are lost**. The comment says the opposite. | `client/issues.rs:101-115` | S |
+| B13, D16 | The rsync `-e` strings join `-i <key>`, so a key path with a space breaks the upload. `zmags status` prints `zpool status` text unescaped. | `client/transport.rs:240-247, 387-394`, `cli/zmags_root.rs:87-91, 252-268` | S |
+
+A new compliance measure belongs with this batch: count `read_to_string|read_dir|metadata|open…` followed by `unwrap_or_default|unwrap_or(|.ok()` outside tests (D13). Then the ratchet holds the line.
+
+## 4. Themes
+
+| Theme | Findings | What it costs |
+|---|---|---|
+| **The request is one flat struct** | C1, A11, D8, B3 | 20 fields, `name` with six meanings, five `is_*()` dispatch chains that must agree, any field accepted on any action. Request v2 (D42: absent versus empty, several `item:` lines) cannot be expressed. The TUI and CLI fill fields by hand, and a mistake fails only at serve. |
+| **Spool handling copied and scattered** | C2, C4, C12, C13, B8, B12 | Three spool passes (only one refuses links; an unreadable request is deleted as "bad"). Paths and modes in five modules, and two `spool_dir`s that are different folders. The sender is a display string. Atomic write with a mode six times. The client's published lists have four writers. D42 moves all of these. |
+| **Text as protocol** | C7, A3, B7, D9, C11 | `"serve alive"` compared in nine places. Gate refusals stripped by prefix. Pipeline stages found by substring. A zmag's station column holds `local` and `forgotten` next to real names. A merged temp's target is parsed out of a log line. The copy-done bug fixed today came from this. |
+| **The CLI depends on the TUI** | D2, B4, D3, B10 | The CLI loads zmag and Logging data, the gate's wire words and a log line from `tui::`. Phase 7 rewrites Logging. Checks and log lines are copied between CLI and TUI, and the copies have drifted. |
+| **Hubs every change edits** | A5, A6, A7, A10, A12, B15, D4, D5 | A new screen touches about 10 places in 6 files, and the module list is written four times. Shared keys are handled in about 12 functions, and D8's keys do not exist. A new command touches about 10 places, and the help has drifted (`authorized-keys`, "Settings (later phases)"). Logging fields are spread over a dozen matches. |
+| **Copied UI pieces** | A8, A9, B6, B11, A13 | The requirements form three times, "discard changes?" three times, word wrap three times, the password popup twice (one unsafe). The pipeline questions are asked twice with different logic, and the TUI then shows CLI advice ("pass --force"). |
+| **Errors without kinds** | C8, C16 | About 530 error sites make `Other`. A busy database is a permanent "refused", and the user's change is deleted. `magvault.conf` is parsed in three places, two `Settings` fields are dead. |
+| **Tests slow and copied** | D10, D11, D12, D14, C17, A14, B14 | The Wave 7 e2e split was not done (1,396 lines; `gate()` defined twice). Most suite time is serve's fixed 2 s poll. The contract golden changes on a machine with ZFS. Two fixture kits that have drifted. No Rust test of the client pipelines. 58 screen assertions depend on column spacing. |
+| **Docs and names** | C18, C19, B16, B18, A15, D15 | Stale module docs (serve "only handles client commits"). Re-exports (`ingest::Kind` for the project kind). `use crate::*` in every CLI file, with module names that shadow crate modules. |
+| **Boundaries to decide** | C15, D6, C10 | The Profile Editor writes config files outside the one write path. The helper's verbs are open to every sudoer. "seq" has three meanings, and no update bumps the catalogue counter D41 may need. |
+
+## 5. Proposed order of work
+
+**Batch 1: the defects (section 3).** About 2–3 days, one fix per commit, each with a test that injects the failure. It also covers the new measure for read errors and the docs fixes in C18 and B16.
+
+serval is pinned to `4608680` for the retest, so these can go on main now without touching the run. They reach hardware in the build after the retest. The owner may prefer to wait until the retest closes.
+
+**Batch 2: before Phase 7** (the Logging workflow in the TUI, D37, D39, D40). About 4–6 days.
+1. Move the CLI's domain code out of `tui::`, and add a measure for it (D2, B4: `zmag::view`, `cliplog::view`, `library::gate` wire words, `util::cut`).
+2. One `Module` table for the server TUI, and one key layer with per-screen key tables that render the keys line and the F1 help (A5, A6). Move the Project manager and the Encoder into their own folders (A7).
+3. One request tracker in `App` (A4). `ServeState` as an enum (C7, A3, B7).
+4. Logging fields by kind (A10), before the screen grows.
+5. One `COMMANDS` table for the CLI, driving dispatch, refusals and help (D4, D5).
+
+**Batch 3: before Phase 8a** (catalogue copy, claims, inbox v2). About 6–9 days.
+1. The typed request: `RequestAction::group()` first, then a body per action, `/1` byte-compatible and `/2` as a second parser (C1, A11, D8).
+2. One spool pass with a `Sender` type and the rules as data. One `layout` module for every folder, file and mode (C2, C4, C12, C13).
+3. File effects after COMMIT (C3). Leave a request after a `Busy`, and answer "refused" only for rule errors (C8).
+4. On the client: `ClientState` with a lock and strict reads (B2, B12); an outbox in place of the gate verbs (B3); one ssh command with `ControlMaster` (B13); one `published` module per list (B8); a client read source shared by the CLI and both TUIs (B4).
+5. Decide C10, the catalogue counter or a full copy, with D41's design.
+
+**Batch 4: tests** (Wave 7, any time; it pays back on every later batch). About 3–4 days.
+1. `tests/lib.sh`, one e2e file per area, `wait_log` instead of fixed sleeps (D10).
+2. A faster spool poll: about 150 ms for the spools, the full pass every 2 s (D11).
+3. `zpool` and `zfs` doubles (D12).
+4. One fixture kit behind a `testkit` feature, with `Drop` (D14, C17, A14).
+5. `tests/client_sync.rs` (B14).
+6. Widen the measures (D13).
+
+**Batch 5: tidy, alongside the others.** A8, A9, A13–A15, B9, B17, B18, C11, C16, C19, D7, D9, D15, D16.
+
+## 6. For the owner to decide
+
+1. **When batch 1 goes in:** now on main (serval stays on `4608680` for the retest), or after the retest closes.
+2. **Profile Editor writes (C15):** make `profile-save` and `profile-delete` requests applied by serve, or record the exception in the rulebook.
+3. **The root helper's verbs (D6):** gate them by a root-owned role file (`/etc/magvault/role: server|client`), or split the sudoers line by verb. This is a Phase 9 packaging decision.
+4. **The catalogue copy (C10, D41):** a change counter bumped by every store write, or a full copy each time.
+5. **serve's poll (D11):** a faster spool poll also makes every TUI action answer sooner. Any objection to the extra `readdir` every 150 ms?
+
+## 7. What the Phase 2 audit asked for
+
+| Item | Now |
+|---|---|
+| M1 split the big files | Held; every file is under 800 lines. The coupling moved into hubs (A5). |
+| M2 typed request | Half done: the action is an enum, the fields are not (C1). |
+| M3 typed states | Held for the database: a test pins the schema's `CHECK` lists to the enums. Wire and log words are still strings (C7). |
+| M4 stores own their tables | Held. |
+| M5 encoder split | Held. |
+| M7 encoder writes logged | Held. The reads were not covered (C5). |
+| M8 split the e2e | Not done; the script grew from 1,226 to 1,396 lines (D10). |
+| D3 popup cut-off | Back, in the shared widget (A1). |
+| Error kinds | The type exists but is barely used (C8). |
+
+## 8. Keep
+
+- **Keys return intents.** A key returns an `Action`, and the loop does the I/O. Almost every screen is tested on a `TestBackend` without a terminal (A, B).
+- **The `Ui` trait and its `Recorder`.** The ingest stages are testable, and output stays out of the domain code (B). Extend it to the questions (B6).
+- **Settings' `Step`.** The shared Settings returns a `Step` that each TUI maps to its own effect. It is the pattern to copy for other screens (A).
+- **`Db::transaction`, typed rows and one owner per table** (C). The event outbox in the step's own transaction (C).
+- **The trust boundaries.** `read_request` checks the link and owner on the open file. `atomic_write` refuses planted links. The gate never takes a path from its environment. `cmd.rs` is the one way to run a tool. The helper shares its rule files with the program, and a test ties every helper verb to it (C, D).
+- **The CLI renders through pure `*_lines()` functions**, and its argument parser never lets an unknown option swallow the next argument (D).
+- **Selection kept by id across reloads**, and secrets wiped on drop on the server (A).
