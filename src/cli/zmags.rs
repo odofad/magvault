@@ -84,7 +84,8 @@ fn send(cfg: &config::Config, reqs: &[Request], wait: std::time::Duration) -> Re
     Ok(())
 }
 
-fn print(lines: Vec<String>) -> Result<()> {
+/// Print lines, each escaped (control characters shown, never sent to the terminal).
+pub(super) fn print(lines: Vec<String>) -> Result<()> {
     for l in lines {
         println!("{}", util::esc(&l));
     }

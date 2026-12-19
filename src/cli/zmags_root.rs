@@ -11,6 +11,9 @@ use crate::tui::server::zmag::data::{self, Place, Tab, ZData};
 use crate::zmag::helper::Op;
 use crate::zmag::{Role, ZLayout};
 use crate::*;
+// One printer for both files: every line escaped, as zpool's free text needs (rulebook
+// §17; the copy here had lost it, maintainability audit 2026-12-19, D16).
+use super::zmags::print;
 
 /// The actions handled here.
 const ACTIONS: &[&str] = &[
@@ -80,13 +83,6 @@ pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result
     }
     if let Some(why) = ran.unlogged {
         eprintln!("WARNING: not logged: {}", util::esc(&why));
-    }
-    Ok(())
-}
-
-fn print(lines: Vec<String>) -> Result<()> {
-    for l in lines {
-        println!("{l}");
     }
     Ok(())
 }
