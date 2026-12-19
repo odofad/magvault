@@ -1884,7 +1884,6 @@ copies       none under way
 pulls        none open
 bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 --- exit 0
 
 ### zmags mags
@@ -1896,14 +1895,12 @@ mag                                           project             size      copi
 20250521_<UUID> Field               380.0 KB  none
 20250520_<UUID> Field               380.0 KB  none
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 --- exit 0
 
 ### zmags copy: unknown zmag
 $ ms zmags copy nope zmag-09
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: no mag "nope" (a mag folder or UUID)
 --- exit 1
 
@@ -1911,7 +1908,6 @@ error: no mag "nope" (a mag folder or UUID)
 $ ms zmags forget zmag-09
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: no zmag "zmag-09" (see `magvault zmags`)
 --- exit 1
 
@@ -1920,7 +1916,6 @@ $ ms zmags auto on
 --- stdout
 auto-backup on: each mounted zmag receives the mags its role still needs
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 --- exit 0
 
 ### zmags auto off
@@ -1928,14 +1923,12 @@ $ ms zmags auto off
 --- stdout
 auto-backup off: copies only when asked (c)
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 --- exit 0
 
 ### zmags: unknown action
 $ ms zmags frobnicate
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: unknown zmags action "frobnicate" (see `magvault zmags --help`)
 --- exit 1
 
@@ -1943,7 +1936,6 @@ error: unknown zmags action "frobnicate" (see `magvault zmags --help`)
 $ ms zmags eject zmag-09
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: no zmag "zmag-09" (see `magvault zmags`)
 --- exit 1
 
@@ -1951,7 +1943,6 @@ error: no zmag "zmag-09" (see `magvault zmags`)
 $ ms zmags clear
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: nothing waits to be deleted
 --- exit 1
 
@@ -1959,7 +1950,6 @@ error: nothing waits to be deleted
 $ ms zmags new sdx sdy
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: zmags new needs --role primary|backup
 --- exit 1
 
@@ -1967,7 +1957,6 @@ error: zmags new needs --role primary|backup
 $ ms zmags smart sda1
 --- stdout
 --- stderr
-WARNING: pools not read: zpool not found (zfsutils-linux)
 error: "sda1" is not a whole-disk name (sdX, nvmeNnN, dm-N)
 --- exit 1
 

@@ -125,13 +125,17 @@ pub fn manifest_text(id: &str, role: Role, created: &str, mags: &[String]) -> St
     s
 }
 
-/// Where a zmag program is (`/usr/sbin` on Ubuntu, not always on a user's PATH).
+/// Where a zmag program is for the main program's read-only queries (`zmag/zfs.rs`): on
+/// PATH first, as ffprobe and ffmpeg are found, so the contract's stand-ins answer on a
+/// machine with ZFS too (maintainability audit 2026-12-19, D12); then `/usr/sbin` and the
+/// other system folders (Ubuntu's, not always on a user's PATH). The root helper, which
+/// changes pools, looks only in its fixed folders.
 pub fn tool(name: &str) -> std::path::PathBuf {
-    ["/usr/sbin", "/sbin", "/usr/bin", "/bin"]
-        .iter()
-        .map(|d| std::path::Path::new(d).join(name))
-        .find(|p| p.exists())
-        .unwrap_or_else(|| name.into())
+    let on_path = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).map(|d| d.join(name)).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let system = ["/usr/sbin", "/sbin", "/usr/bin", "/bin"].iter().map(|d| std::path::Path::new(d).join(name));
+    on_path.into_iter().chain(system).find(|p| p.is_file()).unwrap_or_else(|| name.into())
 }
 
 #[cfg(test)]

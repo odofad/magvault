@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# TEST DOUBLE — NOT zfs. Used only by tests/contract/run.sh, with the zpool double: a server
+# with no pools. Answers only the read-only queries Magvault makes (zmag/zfs.rs).
+import sys
+
+args = sys.argv[1:]
+if args[:1] in (["list"], ["get"]):
+    sys.exit(0)  # nothing: no pools, no snapshots
+print(f"zfs test double: {' '.join(args)!r} is not something Magvault asks", file=sys.stderr)
+sys.exit(2)
