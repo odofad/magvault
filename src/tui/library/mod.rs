@@ -8,6 +8,7 @@
 //! server reads its database (`tui::server::library`); the client asks the gate, and shows
 //! where each clip's 320p proxy is (`tui::client::library`).
 
+use crate::library::gate::ClipProxy;
 use crate::library::ExportView;
 use crate::mag::store::{MagState, MagStatus};
 use crate::projects::store::Project;
@@ -27,31 +28,6 @@ pub enum Pane {
 }
 
 const PANES: [Pane; 4] = [Pane::Projects, Pane::Mags, Pane::Clips, Pane::Export];
-
-/// Where a clip's 320p proxy is, as the client's Clips pane shows it (PLAN.md: "local /
-/// missing / pulling").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClipProxy {
-    /// In the client's proxy cache.
-    Local,
-    /// On the server, not here: `p` pulls it.
-    Missing,
-    /// Being pulled.
-    Pulling,
-    /// The server has not made it yet (nothing to pull).
-    NotMade,
-}
-
-impl ClipProxy {
-    pub fn word(self) -> &'static str {
-        match self {
-            ClipProxy::Local => "local",
-            ClipProxy::Missing => "missing",
-            ClipProxy::Pulling => "pulling",
-            ClipProxy::NotMade => "not made",
-        }
-    }
-}
 
 /// A clip in the Clips pane.
 #[derive(Debug, Clone, PartialEq, Eq)]

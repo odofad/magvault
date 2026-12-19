@@ -6,15 +6,15 @@
 //! hands back its answer. Playback comes later.
 
 use super::app::{Action, App, Screen};
-use crate::library::gate::LibClip;
+use crate::library::gate::{proxy_of, ClipProxy, LibClip};
 use crate::library::ExportView;
 use crate::mag::store::MagState;
 use crate::projects::store::Project;
-use crate::projects::{Request, RequestAction};
-use crate::tui::library::{at, ClipProxy, ClipRow, Library, Selected, Side, Waiting};
+use crate::projects::Request;
+use crate::tui::library::{at, ClipRow, Library, Selected, Side, Waiting};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The client's Library: the shared screen and what it was read from.
 #[derive(Debug, Clone)]
@@ -93,26 +93,6 @@ pub fn load(t: &crate::client::Transport, ask: &LoadAsk) -> crate::error::Result
         l.export = t.library_export(&ask.export_id)?;
     }
     Ok(l)
-}
-
-/// Where clip `c` of mag `folder` has its proxy.
-pub fn proxy_of(cache: &Path, folder: &str, c: &LibClip, pulling: &BTreeSet<String>) -> ClipProxy {
-    match c.proxy_rel() {
-        None => ClipProxy::NotMade,
-        Some(rel) if cache.join("db").join(folder).join(&rel).is_file() => ClipProxy::Local,
-        Some(_) if pulling.contains(folder) => ClipProxy::Pulling,
-        Some(_) => ClipProxy::Missing,
-    }
-}
-
-/// The gate words of an export request after its verb: `export-create <export> <project>
-/// <name>`, `export-add <export> <clip>`, `export-start <export>`.
-pub fn gate_args(r: &Request) -> Vec<String> {
-    match r.action {
-        RequestAction::ExportCreate => vec![r.export.clone(), r.project.clone(), r.name.clone()],
-        RequestAction::ExportAdd => vec![r.export.clone(), r.clip.clone()],
-        _ => vec![r.export.clone()],
-    }
 }
 
 impl ClientLib {
@@ -270,6 +250,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::gate::request_words;
     use crate::mag::store::ProxyStatus;
     use crate::tui::client::tests::{ch, key, press, screen, snapshot};
     use crate::tui::library::fixtures::{self, clip_id, P, WARM, X};
@@ -346,15 +327,15 @@ mod tests {
         press(&mut a, &[ch('a'), ch('C'), ch('u'), ch('t'), ch('s')]);
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::LibSend(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!(gate_args(&reqs[0]), [reqs[0].export.clone(), P.to_string(), "Cuts".to_string()]);
-        assert_eq!(gate_args(&reqs[1]), [reqs[0].export.clone(), clip_id(2)]);
+        assert_eq!(request_words(&reqs[0]), [reqs[0].export.clone(), P.to_string(), "Cuts".to_string()]);
+        assert_eq!(request_words(&reqs[1]), [reqs[0].export.clone(), clip_id(2)]);
         assert!(press(&mut a, &[ch('e')]).is_empty(), "waits for the answer");
         a.lib.answered(Err("refused by serve: an export named Cuts exists".into()));
         assert!(a.lib.lib.note.as_deref().unwrap().contains("exists"));
         fixtures::with_export(&mut a.lib.lib);
         let acts = press(&mut a, &[ch('e')]);
         let [Action::LibSend(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!(gate_args(&reqs[0]), [X]);
+        assert_eq!(request_words(&reqs[0]), [X]);
         let _ = std::fs::remove_dir_all(cache);
     }
 

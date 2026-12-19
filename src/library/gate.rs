@@ -168,6 +168,57 @@ pub fn parse_mags(text: &str) -> Vec<LibMag> {
         .collect()
 }
 
+/// Where a clip's 320p proxy is, as the client's Clips pane shows it (PLAN.md: "local /
+/// missing / pulling").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipProxy {
+    /// In the client's proxy cache.
+    Local,
+    /// On the server, not here: `p` pulls it.
+    Missing,
+    /// Being pulled.
+    Pulling,
+    /// The server has not made it yet (nothing to pull).
+    NotMade,
+}
+
+impl ClipProxy {
+    pub fn word(self) -> &'static str {
+        match self {
+            ClipProxy::Local => "local",
+            ClipProxy::Missing => "missing",
+            ClipProxy::Pulling => "pulling",
+            ClipProxy::NotMade => "not made",
+        }
+    }
+}
+
+/// Where clip `c` of mag `folder` has its proxy.
+pub fn proxy_of(
+    cache: &std::path::Path,
+    folder: &str,
+    c: &LibClip,
+    pulling: &std::collections::BTreeSet<String>,
+) -> ClipProxy {
+    match c.proxy_rel() {
+        None => ClipProxy::NotMade,
+        Some(rel) if cache.join("db").join(folder).join(&rel).is_file() => ClipProxy::Local,
+        Some(_) if pulling.contains(folder) => ClipProxy::Pulling,
+        Some(_) => ClipProxy::Missing,
+    }
+}
+
+/// The gate words of an export request after its verb, as the client sends them;
+/// [`request_verb`] reads them back on the server: `export-create <export> <project>
+/// <name>`, `export-add <export> <clip>`, `export-start <export>`.
+pub fn request_words(r: &Request) -> Vec<String> {
+    match r.action {
+        RequestAction::ExportCreate => vec![r.export.clone(), r.project.clone(), r.name.clone()],
+        RequestAction::ExportAdd => vec![r.export.clone(), r.clip.clone()],
+        _ => vec![r.export.clone()],
+    }
+}
+
 /// A clip as the client's Library sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibClip {

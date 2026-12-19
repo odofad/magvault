@@ -261,7 +261,7 @@ impl Session<'_> {
             };
             let mut r = Ok(String::new());
             for q in &reqs {
-                let args = super::library::gate_args(q);
+                let args = crate::library::gate::request_words(q);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 r = t.export_request(q.action, &args).map_err(|e| e.into_msg());
                 match &r {

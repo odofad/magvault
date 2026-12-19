@@ -88,7 +88,7 @@ impl Lib for Client<'_> {
     }
     /// Through the gate, logged in the client's log as the client's Library logs it.
     fn send(&self, r: &Request) -> Result<String> {
-        let args = crate::tui::client::library::gate_args(r);
+        let args = crate::library::gate::request_words(r);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let log = log::Log::new(&self.cc.logs);
         let answer = self.t.export_request(r.action, &args);
@@ -220,9 +220,9 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     ];
     let none = std::collections::BTreeSet::new();
     for c in lib.clips(&m.mag.id)? {
-        let here = lib.cache().map(|cache| {
-            format!("  here: {}", crate::tui::client::library::proxy_of(cache, &m.mag.folder, &c, &none).word())
-        });
+        let here = lib
+            .cache()
+            .map(|cache| format!("  here: {}", crate::library::gate::proxy_of(cache, &m.mag.folder, &c, &none).word()));
         out.push(format!("{:<48}320p {}{}", c.rel, c.proxy, here.unwrap_or_default()));
     }
     Ok(out)
@@ -237,8 +237,7 @@ fn mag_pull(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
         .clips(&m.mag.id)?
         .iter()
         .filter(|c| {
-            crate::tui::client::library::proxy_of(cache, &m.mag.folder, c, &none)
-                == crate::tui::library::ClipProxy::Missing
+            crate::library::gate::proxy_of(cache, &m.mag.folder, c, &none) == crate::library::gate::ClipProxy::Missing
         })
         .filter_map(LibClip::proxy_rel)
         .collect();
