@@ -162,6 +162,15 @@ pub enum Action {
 pub struct Pending {
     pub reqs: Vec<Request>,
     pub since: Instant,
+    /// A refusal of the batch answered before this one (sent from `later`): shown with this
+    /// batch's answer, so it is not lost (maintainability audit 2026-12-19, A4).
+    pub before: Option<String>,
+}
+
+impl Pending {
+    pub fn new(reqs: Vec<Request>) -> Pending {
+        Pending { reqs, since: Instant::now(), before: None }
+    }
 }
 
 pub struct App {
@@ -286,8 +295,12 @@ impl App {
 
     /// serve answered every pending request: show the answers, then refresh.
     pub fn answered(&mut self, answers: Vec<Outcome>) -> Action {
-        self.pending = None;
-        self.status = Some(summary(&answers));
+        let before = self.pending.take().and_then(|p| p.before);
+        let (ok, text) = summary(&answers);
+        self.status = Some(match before {
+            Some(refused) => (false, format!("{refused}; then {text}")),
+            None => (ok, text),
+        });
         Action::Refresh
     }
 
@@ -359,7 +372,7 @@ mod tests {
     fn answers_and_busy() {
         let mut a = app();
         press(&mut a, &[ch('m')]);
-        a.pending = Some(Pending { reqs: vec![Request::new(RequestAction::Close).unwrap()], since: Instant::now() });
+        a.pending = Some(Pending::new(vec![Request::new(RequestAction::Close).unwrap()]));
         assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
         // A key refused while waiting says so instead of being lost behind the waiting line.
         a.status = Some((false, "still waiting for serve's answer to the last request".into()));

@@ -266,6 +266,12 @@ impl App {
 
     fn start_add(&mut self, mode: AddMode) -> Option<Action> {
         let s = &mut self.clientkeys;
+        // A generated key is added only after it is handed over: never start one while a
+        // request waits, or its key-add could not be sent (audit 2026-12-19, A4).
+        if self.pending.is_some() {
+            s.note = Some((false, "still waiting for serve's answer to the last request".into()));
+            return None;
+        }
         s.note = None;
         s.flow =
             Flow::Add { mode, label: TextInput::new("", 32), key: TextInput::new("", TEXT_MAX), field: Field::First };

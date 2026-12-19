@@ -51,7 +51,6 @@ mod tests {
     use super::*;
     use crate::projects::{Request, RequestAction};
     use crate::tui::library::Pane;
-    use std::time::Instant;
 
     #[test]
     fn the_dashboard_opens_the_library_and_esc_goes_back() {
@@ -99,10 +98,7 @@ mod tests {
     fn add_and_export_wait_for_serve_to_answer_the_last_request() {
         let mut a = library();
         with_export(&mut a);
-        a.pending = Some(crate::tui::server::Pending {
-            reqs: vec![Request::new(RequestAction::ExportAdd).unwrap()],
-            since: Instant::now(),
-        });
+        a.pending = Some(crate::tui::server::Pending::new(vec![Request::new(RequestAction::ExportAdd).unwrap()]));
         assert!(press(&mut a, &[ch('a'), ch('e')]).is_empty());
         a.pending = None;
         let acts = press(&mut a, &[ch('e')]);

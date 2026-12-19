@@ -610,7 +610,7 @@ mod tests {
         let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
         assert_eq!((r[0].action, r[0].name.as_str()), (RequestAction::ZmagAuto, "off"));
         // A request still waiting: nothing more is sent now; it is kept and goes after.
-        a.pending = Some(crate::tui::server::Pending { reqs: r, since: std::time::Instant::now() });
+        a.pending = Some(crate::tui::server::Pending::new(r));
         assert_eq!(one(&mut a, ch('a')), None);
         assert_eq!(one(&mut a, ch('c')), None);
         assert_eq!(
