@@ -703,4 +703,22 @@ mod tests {
         let text = format!("{}tag: Lion\n", full(RequestAction::LogCard).render());
         assert!(Request::parse(&text).unwrap_err().msg().contains("log-card does not take a \"tag\" field"));
     }
+
+    /// Every action's file as `/1` writes it, with every field set: pinned byte for byte, so a
+    /// change of how a request is held in memory cannot change what serve and older readers
+    /// see (testdata/request-v1.txt; regenerate only for a deliberate format change).
+    #[test]
+    fn version_1_files_stay_byte_for_byte() {
+        let mut all = String::new();
+        for &action in RequestAction::ALL {
+            let mut r = full(action);
+            r.id = "cce28b9f-0000-4000-8000-0000000000ff".into();
+            all.push_str(&r.render());
+            all.push_str("---\n");
+        }
+        if std::env::var_os("MAGVAULT_WRITE_REQUEST_GOLDEN").is_some() {
+            std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/projects/testdata/request-v1.txt"), &all).unwrap();
+        }
+        assert_eq!(all, include_str!("testdata/request-v1.txt"));
+    }
 }
