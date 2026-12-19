@@ -302,11 +302,11 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
             let msg = match t.jobcard(&k.id, &new) {
                 Ok(m) => m,
                 Err(e) => {
-                    log.warn("project", &crate::tui::client::jobcard_log_line(&k.label(), Err(e.msg())));
+                    log.warn("project", &crate::projects::jobcard::log_line(&k.label(), Err(e.msg())));
                     return Err(e);
                 }
             };
-            log.info("project", &crate::tui::client::jobcard_log_line(&k.label(), Ok(&msg)));
+            log.info("project", &crate::projects::jobcard::log_line(&k.label(), Ok(&msg)));
             println!("{}", util::esc(&msg));
             Ok(())
         }

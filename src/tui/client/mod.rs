@@ -43,12 +43,3 @@ use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
-
-/// The client log line for a Job card change, the same from the CLI and the TUI:
-/// `Job card of <project>: <serve's message>` or `Job card of <project> not changed: <why>`.
-pub fn jobcard_log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
-    match r {
-        Ok(m) => format!("Job card of {label}: {m}"),
-        Err(e) => format!("Job card of {label} not changed: {e}"),
-    }
-}

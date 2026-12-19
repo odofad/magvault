@@ -13,6 +13,16 @@ use crate::textfile::{atomic_write, parse_config};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// The client log line for a Job card change, the same from the CLI and the TUI:
+/// `Job card of <project>: <serve's message>` or `Job card of <project> not changed: <why>`.
+/// A log line is a contract (rulebook §9), so it lives here, not in either front end.
+pub fn log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
+    match r {
+        Ok(m) => format!("Job card of {label}: {m}"),
+        Err(e) => format!("Job card of {label} not changed: {e}"),
+    }
+}
+
 /// Gate keys marked as producer keys (PLAN.md "Producer key"): the server setting
 /// `producer_keys: <label>, <label>` in magvault.conf, read fresh each time (no restart).
 /// The Key module does not keep this flag (yet); the audit of 2026-12-19 (C16) asks for one

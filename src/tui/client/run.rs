@@ -135,8 +135,8 @@ impl Session<'_> {
             }
             Bg::JobCard(label, r) => {
                 match &r {
-                    Ok(m) => self.log.info("project", &jobcard_log_line(&label, Ok(m))),
-                    Err(e) => self.log.warn("project", &jobcard_log_line(&label, Err(e))),
+                    Ok(m) => self.log.info("project", &crate::projects::jobcard::log_line(&label, Ok(m))),
+                    Err(e) => self.log.warn("project", &crate::projects::jobcard::log_line(&label, Err(e))),
                 }
                 app.jobcard_done(r);
                 self.refresh(app);
@@ -183,7 +183,7 @@ impl Session<'_> {
             Action::PrepareCancelled(what) => self.log.info("usb", &what),
             Action::Refused(line) => self.log.warn("fieldset", &line),
             Action::JobCardRefused { label, why } => {
-                self.log.warn("project", &jobcard_log_line(&label, Err(&why)));
+                self.log.warn("project", &crate::projects::jobcard::log_line(&label, Err(&why)));
             }
             Action::JobCard { project, label, req } => self.send_jobcard(project, label, req),
             Action::LibLoad => self.lib_load(app),

@@ -123,14 +123,14 @@ mod tests {
             "{acts:?}"
         );
         assert_eq!(
-            crate::tui::client::jobcard_log_line(
+            crate::projects::jobcard::log_line(
                 "CardTestFix",
                 Err("this key is not a producer key; the Job card is read-only for it")
             ),
             "Job card of CardTestFix not changed: this key is not a producer key; the Job card is read-only for it"
         );
         assert_eq!(
-            crate::tui::client::jobcard_log_line("Field", Ok("Field now requires 25 fps · HD")),
+            crate::projects::jobcard::log_line("Field", Ok("Field now requires 25 fps · HD")),
             "Job card of Field: Field now requires 25 fps · HD"
         );
         press(&mut app, &[key(KeyCode::Esc)]);
