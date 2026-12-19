@@ -24,7 +24,14 @@ Batch 2, step 3 is done, `94b21cf` to `7fcac13`:
 
 Batch 2, step 4 is done, `45a0de0`: A10. `cliplog::Field` is the one field list, named by card column, with each field's kind (text, names, rating, toggle, choice). `ClipLog` reads and writes a field by kind. The screen stores the field, not an index, and its keys, form, chooser and undo dispatch on the kind. The CLI's `set` and `show` use the same list. Not done: moving `Logbook` to `tui/logging/`, which waits until the client gets Logging (Phase 8).
 
-The rest of batches 2–5 and the five decisions in section 6 are open.
+Batch 2, step 5 is done, `aab5d0a` to `1f5c0a3`, and with it batch 2:
+- D4: `cli/commands.rs` holds `COMMANDS`, one row per command (name, help, how it runs: free, server side, client side). Dispatch, the wrong-side refusals and `help <command>` read it; tests check `magvault --help` against it. `authorized-keys` on a client now says it is a server command. Change: an unknown command is named before any config is read (contract golden updated). `FLAGS` has the four flags it lacked, and a test keeps every flag a command reads in it.
+- D5: the stale texts were fixed in batch 1; a test now fails when `magvault ui --help` does not name an entry of either dashboard's menu.
+- Not done: each command group still lists its sub-actions twice (its match and its "wrong arguments" arm). That goes to batch 5.
+
+Also on 19 December, after batch 2 step 4: the Owners table in `docs/architecture.md`, checked against the compliance baseline (`tests/compliance/owners.py`); four new measures (`serve_words_outside_gate`, `shared_keys_in_screens`, `requests_outside_tracker`, `text_decisions`, the last being D13's wider measure, brought forward); the pre-push hook `tests/hooks/pre-push`; and a `CLAUDE.md` for Magvault.
+
+The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
 - A: the server TUI;
