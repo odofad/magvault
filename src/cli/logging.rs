@@ -5,7 +5,7 @@
 //! logs. Any account that may send requests may log.
 //!
 //! Phase 8 extends this with the screen (D9 fields and clip names, D10 setup): the fields
-//! come from `cliplog::FIELD_NAMES`, and `logging picks|species|values` (D10a) are added
+//! come from `cliplog::Field`, and `logging picks|species|values` (D10a) are added
 //! here.
 
 use super::args::{confirmed, Cli, Yes};
@@ -127,25 +127,13 @@ fn show_lines(m: &MagRow, clips: &[ClipRow]) -> Vec<String> {
         out.push(String::new());
         out.push(format!("{}  ({} · proxy {})", util::esc(&c.rel), c.info, c.proxy));
         let row = c.saved.to_row(&c.rel);
-        let values = [
-            &row.description,
-            &row.technical_note,
-            &row.rating,
-            &row.slow_motion,
-            &row.shot_type,
-            &row.tags,
-            &row.camera_operator,
-            &row.director_producer,
-        ];
-        for (name, v) in cliplog::FIELD_NAMES.iter().zip(values) {
-            let shown = if *name == "slow_motion" {
-                if v == "1" {
-                    "yes"
-                } else {
-                    ""
-                }
-            } else {
-                v.as_str()
+        for field in cliplog::Field::ALL.iter().copied() {
+            let name = field.as_str();
+            let v = cliplog::card_value(&row, field);
+            let shown = match (field, v) {
+                (cliplog::Field::SlowMotion, "1") => "yes",
+                (cliplog::Field::SlowMotion, _) => "",
+                _ => v,
             };
             if !shown.is_empty() {
                 out.push(format!("  {name:<18}{}", util::esc(shown)));

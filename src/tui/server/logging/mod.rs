@@ -8,11 +8,15 @@
 //! screen. serve applies them in the order sent (D2). The screen goes on while serve
 //! answers; `Esc` waits for the answers before it goes back to the dashboard.
 //!
-//! Files: this one (the state and what an edit does), `keys`, `view`, `data` (what it reads
-//! from the database), `tests`.
+//! The fields, their kinds and their values are `cliplog::Field` and `ClipLog`: the keys,
+//! the form and undo dispatch on the field's kind, so a new field is added there.
+//!
+//! Files: this one (the state and what an edit does), `keys`, `view`, `tests`; what it
+//! reads from the database is `cliplog::view`.
 
 use super::{Action, App, Outcome, Request, RequestAction};
-use crate::cliplog::{clean_name, ClipLog, ShotType, NAME_MAX, TEXT_MAX};
+use crate::cliplog::{clean_name, ClipLog, NameList, ShotType, NAME_MAX, TEXT_MAX};
+pub use crate::cliplog::{Field, FieldKind};
 use crate::tui::input::TextInput;
 use std::time::Instant;
 
@@ -31,43 +35,10 @@ pub enum Pane {
     Form,
 }
 
-/// The locked fields, in the order the form shows them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Field {
-    Description,
-    Tags,
-    Rating,
-    SlowMotion,
-    Note,
-    Shot,
-    CameraOperator,
-    Director,
-}
-
-impl Field {
-    pub const ALL: [Field; 8] = [
-        Field::Description,
-        Field::Tags,
-        Field::Rating,
-        Field::SlowMotion,
-        Field::Note,
-        Field::Shot,
-        Field::CameraOperator,
-        Field::Director,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Field::Description => "Description",
-            Field::Tags => "Tags",
-            Field::Rating => "Rating",
-            Field::SlowMotion => "Slow motion",
-            Field::Note => "Technical note",
-            Field::Shot => "Shot type",
-            Field::CameraOperator => "Camera operator",
-            Field::Director => "Director / Producer",
-        }
-    }
+/// `f` moved `by` in the form's order, held at the ends.
+pub fn form_step(f: Field, by: i32) -> Field {
+    let i = Field::FORM.iter().position(|&x| x == f).unwrap_or(0) as i32;
+    Field::FORM[(i + by).clamp(0, Field::FORM.len() as i32 - 1) as usize]
 }
 
 /// One line of the type-ahead popup.
@@ -94,6 +65,16 @@ pub struct Chooser {
     pub sel: usize,
 }
 
+impl Chooser {
+    /// The shared list it picks names from; `None` for the shot type list.
+    pub fn names(&self) -> Option<NameList> {
+        match self.field.kind() {
+            FieldKind::Names(which) => Some(which),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum SaveState {
     Saved,
@@ -110,8 +91,8 @@ pub struct Logbook {
     pub clips_of: String,
     pub csel: usize,
     pub pane: Pane,
-    /// Index in [`Field::ALL`].
-    pub field: usize,
+    /// The selected field of the form.
+    pub field: Field,
     /// The selected clip's logging as edited; `entered` is what it was when the clip was
     /// selected (`Ctrl+Z` puts a field back to it).
     pub draft: ClipLog,
@@ -139,7 +120,7 @@ impl Default for Logbook {
             clips_of: String::new(),
             csel: 0,
             pane: Pane::Mags,
-            field: 0,
+            field: Field::Description,
             draft: ClipLog::default(),
             entered: ClipLog::default(),
             edit: None,
@@ -163,12 +144,12 @@ impl Logbook {
     }
 
     pub fn field(&self) -> Field {
-        Field::ALL[self.field.min(Field::ALL.len() - 1)]
+        self.field
     }
 
-    /// Typing into a field or the popup: keys are text.
+    /// Typing into a field or the popup of a names field: keys are text.
     pub fn typing(&self) -> bool {
-        self.edit.is_some() || self.chooser.as_ref().is_some_and(|c| c.field != Field::Shot)
+        self.edit.is_some() || self.chooser.as_ref().is_some_and(|c| c.names().is_some())
     }
 
     /// New mag list and type-ahead lists; the selection stays on the same mag.
@@ -204,11 +185,8 @@ impl Logbook {
     /// The typed text goes into the field (trimmed); the field is left.
     pub fn commit_edit(&mut self) {
         let Some(t) = self.edit.take() else { return };
-        let text = t.text().trim().to_string();
-        match self.field() {
-            Field::Description => self.draft.description = text,
-            Field::Note => self.draft.technical_note = text,
-            _ => {}
+        if let Some(text) = self.draft.text_mut(self.field) {
+            *text = t.text().trim().to_string();
         }
         self.ask_discard = false;
     }
@@ -281,30 +259,19 @@ impl Logbook {
             .find(|&i| !self.clips[i].saved.is_logged())
     }
 
-    /// The name list a field edits.
-    fn names_mut(&mut self, f: Field) -> Option<&mut Vec<String>> {
-        match f {
-            Field::Tags => Some(&mut self.draft.tags),
-            Field::CameraOperator => Some(&mut self.draft.camera_operators),
-            Field::Director => Some(&mut self.draft.directors),
-            _ => None,
-        }
-    }
-
-    pub fn names(&self, f: Field) -> &[String] {
-        match f {
-            Field::Tags => &self.draft.tags,
-            Field::CameraOperator => &self.draft.camera_operators,
-            Field::Director => &self.draft.directors,
-            _ => &[],
+    /// The shared list a names field picks from.
+    fn list(&self, which: NameList) -> &[String] {
+        match which {
+            NameList::Tags => &self.data.tags,
+            NameList::People => &self.data.people,
         }
     }
 
     /// Open the popup of the selected field (a name list or the shot type).
     pub fn open_chooser(&mut self) {
         let field = self.field();
-        let sel = match (field, self.draft.shot_type) {
-            (Field::Shot, Some(t)) => ShotType::ALL.iter().position(|&s| s == t).map_or(0, |p| p + 1),
+        let sel = match (field.kind(), self.draft.shot_type) {
+            (FieldKind::Choice, Some(t)) => ShotType::ALL.iter().position(|&s| s == t).map_or(0, |p| p + 1),
             _ => 0,
         };
         self.chooser = Some(Chooser { field, query: TextInput::new("", NAME_MAX), sel });
@@ -314,12 +281,12 @@ impl Logbook {
     /// starting with it first), then `[create "…"]` when none is exactly it.
     pub fn choices(&self) -> Vec<Choice> {
         let Some(c) = &self.chooser else { return Vec::new() };
-        if c.field == Field::Shot {
+        let Some(which) = c.names() else {
             return std::iter::once(None).chain(ShotType::ALL.iter().copied().map(Some)).map(Choice::Shot).collect();
-        }
-        let list = if c.field == Field::Tags { &self.data.tags } else { &self.data.people };
+        };
+        let list = self.list(which);
         let q = c.query.text().trim().to_lowercase();
-        let mine = self.names(c.field);
+        let mine = self.draft.names(c.field);
         let added = |n: &str| if mine.iter().any(|m| m.eq_ignore_ascii_case(n)) { Added::Yes } else { Added::No };
         let mut hits: Vec<&String> = list.iter().filter(|n| n.to_lowercase().starts_with(&q)).collect();
         hits.extend(list.iter().filter(|n| !n.to_lowercase().starts_with(&q) && n.to_lowercase().contains(&q)));
@@ -341,14 +308,17 @@ impl Logbook {
                 self.draft.shot_type = t;
                 self.chooser = None;
             }
-            Choice::Name(n, Added::Yes) => self.names_mut(field)?.retain(|m| !m.eq_ignore_ascii_case(&n)),
-            Choice::Name(n, Added::No) => self.names_mut(field)?.push(n),
+            Choice::Name(n, Added::Yes) => self.draft.names_mut(field)?.retain(|m| !m.eq_ignore_ascii_case(&n)),
+            Choice::Name(n, Added::No) => self.draft.names_mut(field)?.push(n),
             Choice::Create(raw) => match clean_name(&raw) {
                 Ok(n) => {
-                    let list = if field == Field::Tags { &mut self.data.tags } else { &mut self.data.people };
+                    let list = match self.chooser.as_ref()?.names()? {
+                        NameList::Tags => &mut self.data.tags,
+                        NameList::People => &mut self.data.people,
+                    };
                     list.push(n.clone());
                     list.sort_by_key(|a| a.to_lowercase());
-                    self.names_mut(field)?.push(n);
+                    self.draft.names_mut(field)?.push(n);
                 }
                 Err(e) => {
                     self.note = Some(format!("{raw:?}: {e}"));
@@ -365,34 +335,20 @@ impl Logbook {
 
     /// `Ctrl+Z`: the field goes back to what it was when the clip was selected.
     pub fn undo_field(&mut self) {
-        let e = self.entered.clone();
-        match self.field() {
-            Field::Description => self.draft.description = e.description,
-            Field::Tags => self.draft.tags = e.tags,
-            Field::Rating => self.draft.rating = e.rating,
-            Field::SlowMotion => self.draft.slow_motion = e.slow_motion,
-            Field::Note => self.draft.technical_note = e.technical_note,
-            Field::Shot => self.draft.shot_type = e.shot_type,
-            Field::CameraOperator => self.draft.camera_operators = e.camera_operators,
-            Field::Director => self.draft.directors = e.directors,
-        }
+        self.draft.set_from(self.field, &self.entered);
     }
 
     /// The text field being typed starts from the field's value.
     pub fn open_edit(&mut self) {
-        let text = match self.field() {
-            Field::Description => &self.draft.description,
-            Field::Note => &self.draft.technical_note,
-            _ => return,
-        };
-        self.edit = Some(TextInput::new(text, TEXT_MAX));
+        if let Some(text) = self.draft.text(self.field) {
+            self.edit = Some(TextInput::new(text, TEXT_MAX));
+        }
     }
 
     /// The typed text differs from the field.
     pub fn edit_changed(&self) -> bool {
         let Some(t) = &self.edit else { return false };
-        let now = if self.field() == Field::Note { &self.draft.technical_note } else { &self.draft.description };
-        t.text().trim() != now
+        t.text().trim() != self.draft.text(self.field).unwrap_or_default()
     }
 }
 

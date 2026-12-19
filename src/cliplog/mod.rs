@@ -48,6 +48,59 @@ pub struct ClipLog {
 }
 
 impl ClipLog {
+    /// A text field's value; `None` for a field of another kind.
+    pub fn text(&self, f: Field) -> Option<&str> {
+        match f {
+            Field::Description => Some(&self.description),
+            Field::Note => Some(&self.technical_note),
+            _ => None,
+        }
+    }
+
+    pub fn text_mut(&mut self, f: Field) -> Option<&mut String> {
+        match f {
+            Field::Description => Some(&mut self.description),
+            Field::Note => Some(&mut self.technical_note),
+            _ => None,
+        }
+    }
+
+    /// A names field's list; empty for a field of another kind.
+    pub fn names(&self, f: Field) -> &[String] {
+        match f {
+            Field::Tags => &self.tags,
+            Field::CameraOperator => &self.camera_operators,
+            Field::Director => &self.directors,
+            _ => &[],
+        }
+    }
+
+    pub fn names_mut(&mut self, f: Field) -> Option<&mut Vec<String>> {
+        match f {
+            Field::Tags => Some(&mut self.tags),
+            Field::CameraOperator => Some(&mut self.camera_operators),
+            Field::Director => Some(&mut self.directors),
+            _ => None,
+        }
+    }
+
+    /// Field `f` as it is in `from`; the others stay.
+    pub fn set_from(&mut self, f: Field, from: &ClipLog) {
+        match f {
+            Field::Description => self.description = from.description.clone(),
+            Field::Note => self.technical_note = from.technical_note.clone(),
+            Field::Rating => self.rating = from.rating,
+            Field::SlowMotion => self.slow_motion = from.slow_motion,
+            Field::Shot => self.shot_type = from.shot_type,
+            Field::Tags | Field::CameraOperator | Field::Director => {
+                let list = from.names(f).to_vec();
+                if let Some(mine) = self.names_mut(f) {
+                    *mine = list;
+                }
+            }
+        }
+    }
+
     /// Any field set: the clip counts as logged.
     pub fn is_logged(&self) -> bool {
         self != &ClipLog::default()
@@ -119,18 +172,95 @@ impl ClipLog {
     }
 }
 
-/// The field names a command sets (`magvault logging set`): the mag card's `# logging`
-/// columns. Phase 8 (D9) changes the fields here, and the command follows.
-pub const FIELD_NAMES: [&str; 8] = [
-    "description",
-    "technical_note",
-    "rating",
-    "slow_motion",
-    "shot_type",
-    "tags",
-    "camera_operator",
-    "director_producer",
-];
+crate::text_enum! {
+    /// A logging field, named by its mag card `# logging` column: the name
+    /// `magvault logging set` takes. `ALL` is the card's order. A new field is added here,
+    /// with its kind and its value on [`ClipLog`]; the screen and the command follow.
+    pub enum Field {
+        Description = "description",
+        Note = "technical_note",
+        Rating = "rating",
+        SlowMotion = "slow_motion",
+        Shot = "shot_type",
+        Tags = "tags",
+        CameraOperator = "camera_operator",
+        Director = "director_producer",
+    }
+}
+
+/// What a field holds, and so how it is edited and drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldKind {
+    /// Short free text, typed.
+    Text,
+    /// Names picked from a shared list, or created.
+    Names(NameList),
+    /// 1–5 stars, or none.
+    Rating,
+    /// Yes or no.
+    Toggle,
+    /// One of a fixed list ([`ShotType`]), or none.
+    Choice,
+}
+
+/// The shared list a names field picks from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameList {
+    Tags,
+    People,
+}
+
+impl Field {
+    /// The order the Logging form shows them.
+    pub const FORM: [Field; 8] = [
+        Field::Description,
+        Field::Tags,
+        Field::Rating,
+        Field::SlowMotion,
+        Field::Note,
+        Field::Shot,
+        Field::CameraOperator,
+        Field::Director,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Field::Description => "Description",
+            Field::Tags => "Tags",
+            Field::Rating => "Rating",
+            Field::SlowMotion => "Slow motion",
+            Field::Note => "Technical note",
+            Field::Shot => "Shot type",
+            Field::CameraOperator => "Camera operator",
+            Field::Director => "Director / Producer",
+        }
+    }
+
+    pub fn kind(self) -> FieldKind {
+        match self {
+            Field::Description | Field::Note => FieldKind::Text,
+            Field::Tags => FieldKind::Names(NameList::Tags),
+            Field::CameraOperator | Field::Director => FieldKind::Names(NameList::People),
+            Field::Rating => FieldKind::Rating,
+            Field::SlowMotion => FieldKind::Toggle,
+            Field::Shot => FieldKind::Choice,
+        }
+    }
+}
+
+/// One field's value on a clip's card line, as written there.
+pub fn card_value(row: &LoggingRow, f: Field) -> &str {
+    match f {
+        Field::Description => &row.description,
+        Field::Note => &row.technical_note,
+        Field::Rating => &row.rating,
+        Field::SlowMotion => &row.slow_motion,
+        Field::Shot => &row.shot_type,
+        Field::Tags => &row.tags,
+        Field::CameraOperator => &row.camera_operator,
+        Field::Director => &row.director_producer,
+    }
+}
 
 /// Set one field of a clip's card line by its name, as typed: a list field takes names
 /// separated by `;` (each cleaned as the screen cleans it), `slow_motion` takes yes / no,
@@ -141,23 +271,26 @@ pub fn set_field(row: &mut LoggingRow, name: &str, value: &str) -> Result<(), St
         Ok(names.join(LIST_SEP))
     };
     let v = value.trim();
-    match name {
-        "description" => row.description = v.into(),
-        "technical_note" => row.technical_note = v.into(),
-        "rating" => row.rating = v.into(),
-        "slow_motion" => {
+    let Ok(field) = name.parse::<Field>() else {
+        let names: Vec<&str> = Field::ALL.iter().map(|f| f.as_str()).collect();
+        return Err(format!("{name:?} is not a logging field ({})", names.join(", ")));
+    };
+    match field {
+        Field::Description => row.description = v.into(),
+        Field::Note => row.technical_note = v.into(),
+        Field::Rating => row.rating = v.into(),
+        Field::SlowMotion => {
             row.slow_motion = match v {
                 "yes" | "1" => "1",
                 "no" | "0" | "" => "0",
-                other => return Err(format!("slow_motion {other:?}: yes or no")),
+                other => return Err(format!("{field} {other:?}: yes or no")),
             }
             .into()
         }
-        "shot_type" => row.shot_type = v.into(),
-        "tags" => row.tags = list(v)?,
-        "camera_operator" => row.camera_operator = list(v)?,
-        "director_producer" => row.director_producer = list(v)?,
-        other => return Err(format!("{other:?} is not a logging field ({})", FIELD_NAMES.join(", "))),
+        Field::Shot => row.shot_type = v.into(),
+        Field::Tags => row.tags = list(v)?,
+        Field::CameraOperator => row.camera_operator = list(v)?,
+        Field::Director => row.director_producer = list(v)?,
     }
     Ok(())
 }
@@ -209,7 +342,12 @@ mod tests {
         assert!(set_field(&mut row, "slow_motion", "maybe").is_err());
         set_field(&mut row, "rating", "9").unwrap();
         assert!(ClipLog::from_row(&row).is_err(), "checked as serve checks it");
-        assert_eq!(FIELD_NAMES.len(), 8);
+        // Every field is set by its card name, and read back by it.
+        for f in Field::ALL {
+            set_field(&mut row, f.as_str(), "").unwrap();
+            let expect = if *f == Field::SlowMotion { "0" } else { "" };
+            assert_eq!(card_value(&row, *f), expect, "{f}");
+        }
     }
 
     fn full() -> ClipLog {
@@ -272,5 +410,39 @@ mod tests {
         assert!(bad(|l| l.description = "a | b".into()).contains("'|'"));
         assert!(bad(|l| l.technical_note = "x".repeat(TEXT_MAX + 1)).contains("longer"));
         assert!(bad(|l| l.description = "padded ".into()).contains("space"));
+    }
+
+    #[test]
+    fn every_field_is_read_written_and_put_back_by_its_kind() {
+        let mut from = ClipLog {
+            description: "lions at dawn".into(),
+            technical_note: "wind".into(),
+            rating: Some(4),
+            slow_motion: true,
+            shot_type: Some(ShotType::Wide),
+            tags: vec!["Lion".into()],
+            camera_operators: vec!["Ann".into()],
+            directors: vec!["Ben".into()],
+        };
+        let mut log = ClipLog::default();
+        for f in Field::FORM {
+            match f.kind() {
+                FieldKind::Text => assert!(from.text(f).is_some_and(|t| !t.is_empty()) && log.text_mut(f).is_some()),
+                FieldKind::Names(_) => assert!(!from.names(f).is_empty() && log.names_mut(f).is_some()),
+                FieldKind::Rating | FieldKind::Toggle | FieldKind::Choice => {
+                    assert!(from.text(f).is_none() && from.names(f).is_empty())
+                }
+            }
+            log.set_from(f, &from);
+        }
+        assert_eq!(log, from, "set_from covers every field");
+        // The form shows every field once; the card names are the command's.
+        let mut form = Field::FORM.to_vec();
+        form.sort_by_key(|f| f.as_str());
+        let mut all = Field::ALL.to_vec();
+        all.sort_by_key(|f| f.as_str());
+        assert_eq!(form, all);
+        from.text_mut(Field::Note).unwrap().push_str(" noise");
+        assert_eq!(from.technical_note, "wind noise");
     }
 }

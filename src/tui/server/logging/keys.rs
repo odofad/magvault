@@ -1,7 +1,7 @@
 //! Keys of the Logging screen: the panes and lists, the form's fields, a text field being
 //! typed, the type-ahead popup, and the keep-or-discard question.
 
-use super::{Field, Pane};
+use super::{form_step, Field, FieldKind, Pane};
 use crate::projects::RequestAction;
 use crate::tui::input::cycle_in;
 use crate::tui::server::{Action, App, Popup, Request, Screen};
@@ -61,7 +61,7 @@ impl App {
             }
             KeyCode::Char('t') if l.clip().is_some() => {
                 l.pane = Pane::Form;
-                l.field = Field::ALL.iter().position(|&f| f == Field::Tags).unwrap_or(0);
+                l.field = Field::Tags;
                 l.open_chooser();
                 None
             }
@@ -92,7 +92,7 @@ impl App {
                 send(l.select_clip(i))
             }
             Pane::Form => {
-                l.field = step(l.field, Field::ALL.len());
+                l.field = form_step(l.field, d);
                 None
             }
         }
@@ -103,14 +103,14 @@ impl App {
         match l.pane {
             Pane::Mags => l.pane = Pane::Clips,
             Pane::Clips => l.pane = Pane::Form,
-            Pane::Form if l.clip().is_some() => match l.field() {
-                Field::Description | Field::Note => l.open_edit(),
-                Field::Tags | Field::CameraOperator | Field::Director | Field::Shot => l.open_chooser(),
-                Field::SlowMotion => {
+            Pane::Form if l.clip().is_some() => match l.field().kind() {
+                FieldKind::Text => l.open_edit(),
+                FieldKind::Names(_) | FieldKind::Choice => l.open_chooser(),
+                FieldKind::Toggle => {
                     l.draft.slow_motion = !l.draft.slow_motion;
                     return send(l.save_now().into_iter().collect());
                 }
-                Field::Rating => l.note = Some("1-5 sets the rating · 0 clears it".into()),
+                FieldKind::Rating => l.note = Some("1-5 sets the rating · 0 clears it".into()),
             },
             Pane::Form => {}
         }
@@ -195,8 +195,7 @@ impl App {
     fn log_edit_key(&mut self, k: KeyEvent) -> Option<Action> {
         let l = &mut self.log;
         if ctrl_z(&k) {
-            let was = if l.field() == Field::Note { &l.entered.technical_note } else { &l.entered.description };
-            let was = was.clone();
+            let was = l.entered.text(l.field()).unwrap_or_default().to_string();
             l.edit.as_mut()?.set(&was);
             return None;
         }
@@ -206,8 +205,8 @@ impl App {
             KeyCode::Enter | KeyCode::Tab | KeyCode::Up | KeyCode::Down => {
                 l.commit_edit();
                 match k.code {
-                    KeyCode::Tab | KeyCode::Down => l.field = (l.field + 1).min(Field::ALL.len() - 1),
-                    KeyCode::Up => l.field = l.field.saturating_sub(1),
+                    KeyCode::Tab | KeyCode::Down => l.field = form_step(l.field, 1),
+                    KeyCode::Up => l.field = form_step(l.field, -1),
                     _ => {}
                 }
                 return send(l.save_now().into_iter().collect());
@@ -250,18 +249,13 @@ impl App {
             KeyCode::Down => c.sel = (c.sel + 1).min(n.saturating_sub(1)),
             KeyCode::Enter => return send(l.pick().into_iter().collect()),
             // Backspace with nothing typed takes the last name off.
-            KeyCode::Backspace if c.query.text().is_empty() && c.field != Field::Shot => {
+            KeyCode::Backspace if c.query.text().is_empty() && c.names().is_some() => {
                 let f = c.field;
-                let last = l.names(f).last()?.clone();
-                l.field = Field::ALL.iter().position(|&x| x == f).unwrap_or(l.field);
-                match f {
-                    Field::Tags => l.draft.tags.retain(|t| *t != last),
-                    Field::CameraOperator => l.draft.camera_operators.retain(|t| *t != last),
-                    _ => l.draft.directors.retain(|t| *t != last),
-                }
+                l.draft.names_mut(f)?.pop()?;
+                l.field = f;
                 return send(l.save_now().into_iter().collect());
             }
-            _ if c.field == Field::Shot => {}
+            _ if c.names().is_none() => {}
             KeyCode::Char('|') => {}
             _ => {
                 if c.query.key(&k) {
@@ -362,13 +356,13 @@ mod tests {
     fn people_come_from_one_list_and_the_shot_type_from_its_own() {
         let mut a = logging();
         a.log.pane = Pane::Form;
-        a.log.field = Field::ALL.iter().position(|&f| f == Field::Director).unwrap();
+        a.log.field = Field::Director;
         press(&mut a, &[key(KeyCode::Enter)]);
         press(&mut a, &typed("tha"));
         assert_eq!(a.log.choices(), [Choice::Name("Thabo".into(), Added::No), Choice::Create("tha".into())]);
         assert_eq!(sent(&press(&mut a, &[key(KeyCode::Enter)]))[0].log.directors, ["Thabo"]);
         press(&mut a, &[key(KeyCode::Esc)]);
-        a.log.field = Field::ALL.iter().position(|&f| f == Field::Shot).unwrap();
+        a.log.field = Field::Shot;
         press(&mut a, &[key(KeyCode::Enter)]);
         assert_eq!(a.log.choices().len(), 5, "(none) and the four types");
         press(&mut a, &typed("x"));
@@ -386,7 +380,7 @@ mod tests {
         assert!(sent(&press(&mut a, &[ch('m')]))[0].log.slow_motion);
         // Ctrl+Z on the selected field (Description: unchanged) sends nothing; on Rating, 4 again.
         assert!(press(&mut a, &[ctrl('z')]).is_empty());
-        a.log.field = Field::ALL.iter().position(|&f| f == Field::Rating).unwrap();
+        a.log.field = Field::Rating;
         assert_eq!(sent(&press(&mut a, &[ctrl('z')]))[0].log.rating, Some(4));
         // The same value again sends nothing.
         assert!(press(&mut a, &[ch('4')]).is_empty());

@@ -2,7 +2,7 @@
 //! Player in the middle (its proxy state; playback comes later), the clip's fields on the
 //! right, and the type-ahead popup over them.
 
-use super::{Added, Choice, ClipRow, Field, Logbook, Pane, SaveState};
+use super::{Added, Choice, ClipRow, Field, FieldKind, Logbook, Pane, SaveState};
 use crate::mag::store::ProxyStatus;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::server::view::{footer, header, Panel};
@@ -232,6 +232,14 @@ fn shot_line(l: &Logbook) -> Line<'static> {
     Line::from(spans)
 }
 
+/// The grey text of an empty text field.
+fn placeholder(f: Field) -> &'static str {
+    match f {
+        Field::Note => "audio, focus, exposure…",
+        _ => "what is happening",
+    }
+}
+
 /// The form; returns where each field's lines end (for the popup under it).
 fn form(f: &mut Frame, area: Rect, l: &Logbook) -> Vec<(Field, u16)> {
     let w = area.width.saturating_sub(4) as usize;
@@ -241,26 +249,31 @@ fn form(f: &mut Frame, area: Rect, l: &Logbook) -> Vec<(Field, u16)> {
     if l.clip().is_none() {
         lines.push(Line::styled("  Pick a mag, then a clip.", dim()));
     } else {
-        lines.push(label(l, Field::Description, ""));
-        lines.extend(text_field(l, Field::Description, &d.description, "what is happening", w - 1));
-        at.push((Field::Description, lines.len() as u16));
-        lines.push(label(l, Field::Tags, ""));
-        lines.push(chips(&d.tags));
-        at.push((Field::Tags, lines.len() as u16));
-        lines.push(label(l, Field::Rating, &format!("    {}    1-5 sets · 0 clears", stars(d.rating))));
-        let tick = if d.slow_motion { "[x]" } else { "[ ]" };
-        lines.push(label(l, Field::SlowMotion, &format!("   {tick}   m")));
-        lines.push(label(l, Field::Note, ""));
-        lines.extend(text_field(l, Field::Note, &d.technical_note, "audio, focus, exposure…", w - 1));
-        lines.push(label(l, Field::Shot, ""));
-        lines.push(shot_line(l));
-        at.push((Field::Shot, lines.len() as u16));
-        lines.push(label(l, Field::CameraOperator, ""));
-        lines.push(chips(&d.camera_operators));
-        at.push((Field::CameraOperator, lines.len() as u16));
-        lines.push(label(l, Field::Director, ""));
-        lines.push(chips(&d.directors));
-        at.push((Field::Director, lines.len() as u16));
+        for fld in Field::FORM {
+            match fld.kind() {
+                FieldKind::Text => {
+                    lines.push(label(l, fld, ""));
+                    let text = d.text(fld).unwrap_or_default();
+                    lines.extend(text_field(l, fld, text, placeholder(fld), w - 1));
+                }
+                FieldKind::Names(_) => {
+                    lines.push(label(l, fld, ""));
+                    lines.push(chips(d.names(fld)));
+                }
+                FieldKind::Rating => {
+                    lines.push(label(l, fld, &format!("    {}    1-5 sets · 0 clears", stars(d.rating))))
+                }
+                FieldKind::Toggle => {
+                    let tick = if d.slow_motion { "[x]" } else { "[ ]" };
+                    lines.push(label(l, fld, &format!("   {tick}   m")));
+                }
+                FieldKind::Choice => {
+                    lines.push(label(l, fld, ""));
+                    lines.push(shot_line(l));
+                }
+            }
+            at.push((fld, lines.len() as u16));
+        }
     }
     form_footer(&mut lines, l, area.height.saturating_sub(2) as usize);
     f.render_widget(Paragraph::new(lines).block(pane("4 Log clip", l.pane == Pane::Form)), area);
@@ -305,7 +318,7 @@ fn chooser(f: &mut Frame, area: Rect, below: u16, l: &Logbook) {
     let choices = l.choices();
     let w = area.width.saturating_sub(4);
     let mut lines = Vec::new();
-    if c.field != Field::Shot {
+    if c.names().is_some() {
         lines.extend(text_box(
             &c.query.with_cursor(w.saturating_sub(6) as usize),
             "type to find",
@@ -321,7 +334,7 @@ fn chooser(f: &mut Frame, area: Rect, below: u16, l: &Logbook) {
         lines.push(Line::styled("  type a name", dim()));
     }
     lines.push(Line::styled(" Enter picks · ↑↓ move · Esc done", dim()));
-    if c.field != Field::Shot {
+    if c.names().is_some() {
         lines.push(Line::styled(" Backspace (nothing typed): last off", dim()));
     }
     let h = (lines.len() as u16 + 2).min(area.height);
