@@ -213,27 +213,18 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             Ok(())
         }
         ["log"] => log_lines(&mine),
-        ["projects"] => {
-            reply(&std::fs::read_to_string(results.join("projects.txt")).unwrap_or_default())?;
-            Ok(())
-        }
+        ["projects"] => reply(&published(results, "projects.txt")?),
         // §14 allowed: the gate verb `requirements` (a list), not a request action.
-        ["requirements"] => {
-            reply(&std::fs::read_to_string(results.join("requirements.txt")).unwrap_or_default())?;
-            Ok(())
-        }
+        ["requirements"] => reply(&published(results, "requirements.txt")?),
         // PLAN.md "Producer key": the gate checks the key label. `role` says whether this
         // key may change the Job card; `jobcard` queues the change for serve (which checks
         // again and applies it) and prints serve's answer.
         ["role"] => {
-            reply_line(if is_producer(results, client) { "producer" } else { "operator" })?;
+            reply_line(if is_producer(results, client)? { "producer" } else { "operator" })?;
             Ok(())
         }
         ["jobcard", project, req @ ..] => jobcard(results, &mine, client, project, req),
-        ["assignments"] => {
-            reply(&std::fs::read_to_string(results.join("assignments.txt")).unwrap_or_default())?;
-            Ok(())
-        }
+        ["assignments"] => reply(&published(results, "assignments.txt")?),
         // PLAN.md D34: the health file, or why it cannot be trusted (read-only). Always the
         // fixed path: the gate never takes a path from its environment, which an SSH client
         // may be allowed to set (AcceptEnv).
@@ -241,10 +232,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             let file = Path::new(crate::health::DEFAULT_PATH);
             reply(&crate::health::gate_text(file, crate::time::now_secs()))
         }
-        ["cameras"] => {
-            reply(&std::fs::read_to_string(results.join("cameras.txt")).unwrap_or_default())?;
-            Ok(())
-        }
+        ["cameras"] => reply(&published(results, "cameras.txt")?),
         ["commit", folder] => {
             check_folder(folder)?;
             let dir = mine.join(folder);
@@ -327,7 +315,7 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     if !crate::util::uuid_ok(project) {
         return refuse("not a project UUID".into());
     }
-    if !is_producer(results, client) {
+    if !is_producer(results, client)? {
         return refuse(format!("the key {client} is not a producer key; the Job card is read-only for it"));
     }
     let req = crate::cardinfo::Requirements::parse(&req.join(" "));
@@ -377,7 +365,8 @@ fn commit_result(text: &str) -> String {
 /// server log.
 fn encoder_refused(results: &Path, mine: &Path, client: &str, words: &[&str]) -> Result<()> {
     let what = clean_line(&words.iter().skip_while(|w| **w == "magvault").cloned().collect::<Vec<_>>().join(" "));
-    let role = if is_producer(results, client) { "producer key" } else { "key" };
+    // Only the words of a log line: a list that cannot be read says "key".
+    let role = if is_producer(results, client).unwrap_or(false) { "producer key" } else { "key" };
     queue_lines(
         mine,
         &[(
@@ -401,10 +390,25 @@ fn reply_line(line: &str) -> Result<()> {
 }
 
 /// Is this key label listed as a producer key (`<results>/producers.txt`, written by serve)?
-fn is_producer(results: &Path, client: &str) -> bool {
-    std::fs::read_to_string(results.join(crate::projects::PRODUCERS_FILE))
-        .map(|t| crate::projects::parse_producers(&t).iter().any(|l| l == client))
-        .unwrap_or(false)
+///
+/// # Errors
+/// The list is there but cannot be read: never "operator" (maintainability audit
+/// 2026-12-19, B1).
+fn is_producer(results: &Path, client: &str) -> Result<bool> {
+    let t = published(results, crate::projects::PRODUCERS_FILE)?;
+    Ok(crate::projects::parse_producers(&t).iter().any(|l| l == client))
+}
+
+/// A list serve publishes in the results folder: empty when serve has not written it yet;
+/// a refusal naming the file when it is there but cannot be read. An empty answer would
+/// look like "no projects" to the client, which would then cache it and make a temp
+/// project of a real project's name (maintainability audit 2026-12-19, B1).
+fn published(results: &Path, name: &str) -> Result<String> {
+    match std::fs::read_to_string(results.join(name)) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => crate::bail!("cannot read the server's {name}: {e}"),
+    }
 }
 
 fn check_folder(f: &str) -> Result<()> {
@@ -417,6 +421,27 @@ fn check_folder(f: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_published_list_that_cannot_be_read_is_refused_not_empty() {
+        let d = crate::testkit::scratch("gate-published");
+        assert_eq!(published(&d, "projects.txt").unwrap(), "", "not written yet: empty");
+        assert!(!is_producer(&d, "dit-a").unwrap(), "no list yet: not a producer");
+        std::fs::write(d.join("cameras.txt"), "format: magvault-cameras/1\n").unwrap();
+        assert_eq!(published(&d, "cameras.txt").unwrap(), "format: magvault-cameras/1\n");
+        std::fs::write(d.join(crate::projects::PRODUCERS_FILE), "dit-a\n").unwrap();
+        assert!(is_producer(&d, "dit-a").unwrap());
+        // There but unreadable (a folder in its place stands in for a missing permission).
+        for name in ["projects.txt", "requirements.txt", "assignments.txt"] {
+            std::fs::create_dir(d.join(name)).unwrap();
+            let e = published(&d, name).unwrap_err().to_string();
+            assert!(e.starts_with(&format!("cannot read the server's {name}: ")), "{e}");
+        }
+        std::fs::remove_file(d.join(crate::projects::PRODUCERS_FILE)).unwrap();
+        std::fs::create_dir(d.join(crate::projects::PRODUCERS_FILE)).unwrap();
+        assert!(is_producer(&d, "dit-a").is_err(), "never \"operator\" on a read error");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn commit_result_read_with_or_without_a_version_line() {
