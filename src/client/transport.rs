@@ -237,14 +237,7 @@ impl Transport {
     pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path, ui: &dyn Ui) -> Result<()> {
         match &self.link {
             ServerLink::Ssh { user, host, key } => {
-                let mut e = String::from("ssh");
-                for o in SSH_OPTS {
-                    e.push(' ');
-                    e.push_str(o);
-                }
-                if let Some(k) = key {
-                    e.push_str(&format!(" -i {}", k.display()));
-                }
+                let e = rsync_shell(key)?;
                 ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e], ui)
             }
             ServerLink::Local { spool, label, .. } => {
@@ -385,12 +378,7 @@ impl Transport {
         std::fs::write(&list, bytes).ctx(format!("cannot write {}", list.display()))?;
         let (src, extra) = match &self.link {
             ServerLink::Ssh { user, host, key } => {
-                let mut e = vec!["ssh".to_string()];
-                e.extend(SSH_OPTS.iter().map(|s| s.to_string()));
-                if let Some(k) = key {
-                    e.push(format!("-i {}", k.display()));
-                }
-                (format!("{user}@{host}:{folder}/"), vec!["-e".to_string(), e.join(" ")])
+                (format!("{user}@{host}:{folder}/"), vec!["-e".to_string(), rsync_shell(key)?])
             }
             ServerLink::Local { config, .. } => {
                 let Some(dir) = config else { crate::bail!("the local test transport needs local_config for proxies") };
@@ -416,6 +404,27 @@ impl Transport {
         }
         Ok(())
     }
+}
+
+/// The `-e` command rsync runs: ssh with the client's options and key, as one string that
+/// rsync splits at spaces. The key path is quoted, so a path with a space still works; the
+/// upload and the proxy pull built this twice, unquoted (maintainability audit 2026-12-19,
+/// B13).
+///
+/// # Errors
+/// A key path with both kinds of quote, which rsync cannot be given.
+fn rsync_shell(key: &Option<PathBuf>) -> Result<String> {
+    let mut e = std::iter::once("ssh").chain(SSH_OPTS.iter().copied()).collect::<Vec<_>>().join(" ");
+    if let Some(k) = key {
+        let k = k.display().to_string();
+        let quoted = match (k.contains('\''), k.contains('"')) {
+            (false, _) => format!("'{k}'"),
+            (true, false) => format!("\"{k}\""),
+            (true, true) => crate::bail!("the key path {k:?} has both kinds of quote; rsync cannot be given it"),
+        };
+        e.push_str(&format!(" -i {quoted}"));
+    }
+    Ok(e)
 }
 
 /// The rsync the proxy pull runs. Unit tests on a machine without rsync use the test
@@ -473,6 +482,17 @@ pub fn parse_serve(line: &str) -> ServerStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rsync_shell_quotes_the_key_path() {
+        let opts = SSH_OPTS.join(" ");
+        assert_eq!(rsync_shell(&None).unwrap(), format!("ssh {opts}"));
+        let e = rsync_shell(&Some(PathBuf::from("/home/dit/my keys/id_ed25519"))).unwrap();
+        assert_eq!(e, format!("ssh {opts} -i '/home/dit/my keys/id_ed25519'"));
+        let e = rsync_shell(&Some(PathBuf::from("/home/dit/o'neil/key"))).unwrap();
+        assert!(e.ends_with(" -i \"/home/dit/o'neil/key\""), "{e}");
+        assert!(rsync_shell(&Some(PathBuf::from("/k'\"x"))).is_err());
+    }
 
     #[test]
     fn the_gates_refusal_is_read_from_its_exit_status_with_the_same_message() {
