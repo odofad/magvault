@@ -243,6 +243,14 @@ def uncommented_ignores():
 
 
 CORE_PRINT_OK = ("src/main.rs", "src/out.rs", "src/cli/", "src/bin/", "build.rs")
+# The TUI files under src/tui/ (the Owners table in docs/architecture.md names their owners).
+def tui_files(prefix="src/tui/"):
+    return [f for f in rust_files() if f.startswith(prefix)]
+
+
+# Our own words (a status line, a refusal, a title) compared to decide something.
+TEXT_DECISION = (r"\b(why|said|title|message|status|note|msg|summary|label|answer)\b[\w.()&]*?"
+                 r"(\.(starts_with|ends_with|contains|strip_prefix|strip_suffix)\(|\s*[!=]=\s*\")")
 
 MEASURES = {
     # name: (rule, explanation, function returning the list of places)
@@ -295,6 +303,15 @@ MEASURES = {
     "modules_without_doc": ("§6", "Rust modules without a //! module doc", no_module_doc),
     "modules_without_unit_tests": ("§7", "production modules over 100 lines with no #[test]", no_unit_tests),
     "e2e_fixed_sleeps": ("§7", "fixed `sleep` lines in the e2e scripts (poll instead)", e2e_sleeps),
+    "serve_words_outside_gate": ("§14", "serve's state words (`serve alive`, `serve down: `) outside src/gate.rs (use ServeState)",
+                                 lambda: grep(r'"serve (alive|down|state unknown)', exclude=("src/gate.rs",), in_strings=True)),
+    "shared_keys_in_screens": ("§20", "F1 handled in a screen, not in the shared key layer (tui/server/keys.rs, tui/client/keys.rs)",
+                               lambda: grep(r"KeyCode::F\(1\)", files=tui_files("src/tui/server/") + tui_files("src/tui/client/"),
+                                            exclude=("src/tui/server/keys.rs", "src/tui/client/keys.rs"))),
+    "requests_outside_tracker": ("§20", "server TUI requests sent to serve outside the loop's tracker (tui/server/run.rs)",
+                                 lambda: grep(r"\bprojects::submit\(", files=tui_files("src/tui/server/"), exclude=("src/tui/server/run.rs",))),
+    "text_decisions": ("§4", "our own words (status, refusal, title) compared to decide something",
+                       lambda: grep(TEXT_DECISION, in_strings=True)),
     "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)",
                         lambda: grep(r"\bfn \w+(<[^>]*>)?\([^)]*:\s*bool\b")),
 }

@@ -26,4 +26,8 @@ dated_comments 11
 modules_without_doc 1
 modules_without_unit_tests 0
 e2e_fixed_sleeps 13
+serve_words_outside_gate 0
+shared_keys_in_screens 0
+requests_outside_tracker 0
+text_decisions 6
 bool_parameters 32
