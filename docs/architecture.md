@@ -209,6 +209,8 @@ flowchart LR
 - The server TUI sends requests to serve through one tracker (`tui/server/requests.rs`): a
   batch waits, one at a time; a screen may keep a request for the next batch or send one
   without waiting. While a batch waits, a key that would send is refused with one message.
+- A logging field is a `cliplog::Field` with its kind; the screen, the command and the card
+  read and write it through `ClipLog`. A new field is added there first.
 - serve's state is `gate::ServeState`; its wire words (`serve alive`, `serve down: …`,
   `serve state unknown: …`) are written and read only there.
 - Anything a TUI does has a CLI path or a recorded gap in `docs/tui-cli-parity.md`.

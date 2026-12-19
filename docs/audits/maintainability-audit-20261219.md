@@ -22,6 +22,8 @@ Batch 2, step 3 is done, `94b21cf` to `7fcac13`:
 - A3: the Zmag manager follows a copy by its ids; Settings' "nothing to save" is its own step; an action that did not run is `Popup::Failed`; the help's closing line is added by the popup, not searched for.
 - B7 is done for serve's state only. Its client parts (gate refusals, the commit status, pipeline stages, field-set candidates) go with batch 3 step 4, and the wider measure with batch 4 (D13).
 
+Batch 2, step 4 is done, `45a0de0`: A10. `cliplog::Field` is the one field list, named by card column, with each field's kind (text, names, rating, toggle, choice). `ClipLog` reads and writes a field by kind. The screen stores the field, not an index, and its keys, form, chooser and undo dispatch on the kind. The CLI's `set` and `show` use the same list. Not done: moving `Logbook` to `tui/logging/`, which waits until the client gets Logging (Phase 8).
+
 The rest of batches 2–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
