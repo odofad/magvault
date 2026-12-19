@@ -27,6 +27,7 @@ use crate::magcard::{self, MagCard};
 use crate::probe;
 use crate::profiles;
 use crate::projects::spool::{apply_clients, apply_local, Held, Queue};
+use crate::published;
 use crate::textfile::{atomic_write, version_line};
 use crate::time;
 use crate::util::{esc, human};
@@ -329,23 +330,24 @@ fn say_once(log: &Log, said: &mut Option<String>, r: Result<()>) {
 }
 
 fn export_projects(db: &Db, results: &Path) -> Result<()> {
-    let rows = crate::projects::store::open_by_name(db)?;
-    let text: String = std::iter::once(version_line(crate::client::PROJECTS_FORMAT))
-        .chain(rows.iter().map(|p| format!("{} | {} | {}\n", p.id, p.name, p.kind)))
+    let rows: Vec<published::ProjectRow> = crate::projects::store::open_by_name(db)?
+        .into_iter()
+        .map(|p| published::ProjectRow { id: p.id, name: p.name, kind: p.kind })
         .collect();
-    crate::textfile::publish(results, List::Projects.file_name(), &text)?;
-    // Requirements of open projects: `uuid | fps=25 res=HD` (only projects that set some).
-    let rows = crate::projects::store::open_with_requirements(db)?;
-    let text: String = std::iter::once(version_line(crate::client::REQUIREMENTS_FORMAT))
-        .chain(rows.iter().map(|p| format!("{} | {}\n", p.id, p.requirements)))
+    crate::textfile::publish(results, List::Projects.file_name(), &published::render_projects(&rows))?;
+    let reqs = crate::projects::store::open_with_requirements(db)?
+        .into_iter()
+        .map(|p| (p.id, crate::cardinfo::Requirements::parse(&p.requirements)))
         .collect();
-    crate::textfile::publish(results, List::Requirements.file_name(), &text)
+    crate::textfile::publish(results, List::Requirements.file_name(), &published::render_requirements(&reqs))
 }
 
 /// The server's camera profiles for clients (checked before an upload, PLAN.md "Camera
 /// profiles": the server is authoritative).
 fn export_cameras(cfg: &Config, results: &Path) -> Result<()> {
-    let text = crate::client::render_cameras(&profiles::load_cameras(&cfg.paths.cameras).profiles);
+    let cams: Vec<published::ServerCamera> =
+        profiles::load_cameras(&cfg.paths.cameras).profiles.iter().map(published::ServerCamera::from).collect();
+    let text = published::render_cameras(&cams);
     crate::textfile::publish(results, List::Cameras.file_name(), &text)
 }
 
@@ -583,9 +585,9 @@ mod tests {
 
     #[test]
     fn exports_read_back_with_and_without_a_version_line() {
-        use crate::client::{parse_cameras, parse_projects, parse_requirements};
-        use crate::client::{CAMERAS_FORMAT, PROJECTS_FORMAT, REQUIREMENTS_FORMAT};
         use crate::ingest::Kind;
+        use crate::published::{parse_cameras, parse_projects, parse_requirements};
+        use crate::published::{CAMERAS_FORMAT, PROJECTS_FORMAT, REQUIREMENTS_FORMAT};
         const REAL: &str = "cce28b9f-0000-4000-8000-0000000000c1";
         const TEMP: &str = "cce28b9f-0000-4000-8000-0000000000b1";
         const MAG: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -615,9 +617,9 @@ mod tests {
         let [now, with] = both("cameras.txt", CAMERAS_FORMAT);
         assert!(!parse_cameras(&now).is_empty());
         assert_eq!(parse_cameras(&with), parse_cameras(&now));
-        let [now, with] = both("assignments.txt", crate::projects::pullback::FORMAT);
-        assert_eq!(crate::projects::pullback::parse(&now)[MAG].project, REAL);
-        assert_eq!(crate::projects::pullback::parse(&with), crate::projects::pullback::parse(&now));
+        let [now, with] = both("assignments.txt", crate::published::ASSIGNMENTS_FORMAT);
+        assert_eq!(crate::published::parse_assignments(&now)[MAG].project, REAL);
+        assert_eq!(crate::published::parse_assignments(&with), crate::published::parse_assignments(&now));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

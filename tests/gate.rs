@@ -17,7 +17,7 @@ fn gate_dirs(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let (spool, results) = (root.join("clients"), root.join("results"));
     std::fs::create_dir_all(&spool).unwrap();
     std::fs::create_dir_all(&results).unwrap();
-    std::fs::write(results.join("projects.txt"), format!("{PROJECT} | Night | 25 fps\n")).unwrap();
+    std::fs::write(results.join("projects.txt"), format!("{PROJECT} | Night | real\n")).unwrap();
     (root, spool, results)
 }
 

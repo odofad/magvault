@@ -53,9 +53,7 @@ pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub use apply::{Applied, ApplyCtx};
 pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
-pub use jobcard::{
-    apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys, PRODUCERS_FORMAT,
-};
+pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, gate_request, producer_keys};
 pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT};
 
 /// What the server's dashboard and `magvault status` count.
@@ -136,11 +134,12 @@ pub fn user_name(uid: u32) -> String {
 pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     let projects: std::collections::BTreeMap<String, Project> =
         store::list(db)?.into_iter().map(|p| (p.id.clone(), p)).collect();
-    let mut text = crate::textfile::version_line(pullback::FORMAT);
+    let mut rows = Vec::new();
     for m in crate::mag::store::all(db)? {
         let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
-        text.push_str(&format!("{} | {} | {} | {}\n", m.id, p.id, p.name, p.kind));
+        rows.push((m.id, crate::published::Assignment { project: p.id.clone(), name: p.name.clone(), kind: p.kind }));
     }
+    let text = crate::published::render_assignments(&rows);
     crate::textfile::publish(results, crate::layout::List::Assignments.file_name(), &text)
 }
 

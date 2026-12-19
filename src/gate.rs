@@ -353,12 +353,8 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     let refuse = |why: String| -> Result<()> {
         let name = std::fs::read_to_string(results.join(List::Projects.file_name()))
             .ok()
-            .and_then(|t| {
-                let t = crate::textfile::versioned(&t, crate::client::PROJECTS_FORMAT).ok()?;
-                t.lines().find_map(|l| {
-                    l.strip_prefix(&format!("{project} | ")).map(|r| r.split(" | ").next().unwrap_or(r).to_string())
-                })
-            })
+            .and_then(|t| crate::published::parse_projects(&t).into_iter().find(|p| p.id == project))
+            .map(|p| p.name)
             .map(|n| format!(" (project {})", clean_line(&n)))
             .unwrap_or_else(|| format!(" (project {})", clean_line(project)));
         queue_lines(mine, &[(Level::Warn, format!("Job card by client key {client} refused: {why}{name}"))]);
@@ -445,7 +441,7 @@ fn reply_line(line: &str) -> Result<()> {
 /// 2026-12-19, B1).
 fn is_producer(results: &Path, client: &str) -> Result<bool> {
     let t = published(results, crate::layout::List::Producers.file_name())?;
-    Ok(crate::projects::parse_producers(&t).iter().any(|l| l == client))
+    Ok(crate::published::parse_producers(&t).iter().any(|l| l == client))
 }
 
 /// A list serve publishes in the results folder: empty when serve has not written it yet;

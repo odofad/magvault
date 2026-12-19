@@ -21,6 +21,7 @@ use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
 use crate::ingest::Kind;
+use crate::published::ProjectRow;
 use crate::textfile::{atomic_write, check_card_field};
 use std::path::PathBuf;
 
@@ -143,15 +144,15 @@ pub fn load(cc: &ClientConfig) -> Vec<Temp> {
     }
     let old = cc.dir.join("projects.local");
     let Ok(text) = std::fs::read_to_string(&old) else { return Vec::new() };
-    let reqs = crate::client::parse_requirements(
+    let reqs = crate::published::parse_requirements(
         &std::fs::read_to_string(cc.dir.join("requirements.local")).unwrap_or_default(),
     );
-    let temps: Vec<Temp> = crate::client::parse_projects(&text)
+    let temps: Vec<Temp> = crate::published::parse_projects(&text)
         .into_iter()
-        .map(|(id, name, _)| Temp {
-            req: reqs.get(&id).copied().unwrap_or_default(),
-            id,
-            name,
+        .map(|p| Temp {
+            req: reqs.get(&p.id).copied().unwrap_or_default(),
+            id: p.id,
+            name: p.name,
             created_at: String::new(),
             mags: vec!["(phase 1)".into()],
             notes: String::new(),
@@ -184,27 +185,35 @@ fn change<T>(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Temp>) -> Result<Option<
     })
 }
 
-/// Server projects plus local temps the server does not list. `online`: the server list
-/// is fresh, so local temps it now lists are dropped from the file.
-pub fn merge(cc: &ClientConfig, server: Vec<(String, String, Kind)>, online: bool) -> Vec<Known> {
+/// Where the server's project list came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListFrom {
+    /// The gate, just now: local temps it lists are dropped from the file.
+    Server,
+    /// The cache: the file is left as it is.
+    Cache,
+}
+
+/// Server projects plus local temps the server does not list.
+pub fn merge(cc: &ClientConfig, server: Vec<ProjectRow>, from: ListFrom) -> Vec<Known> {
     let mut local = load(cc);
     let before = local.len();
-    local.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
-    if online && local.len() != before {
+    local.retain(|t| !server.iter().any(|p| p.id == t.id));
+    if from == ListFrom::Server && local.len() != before {
         // Pruning only; the server list wins on the next read anyway, so a file that
         // cannot be changed now is pruned another time.
         let _ = change(cc, |all| {
-            all.retain(|t| !server.iter().any(|(id, _, _)| *id == t.id));
+            all.retain(|t| !server.iter().any(|p| p.id == t.id));
             Ok(Some(()))
         });
     }
     let mut all: Vec<Known> = server
         .into_iter()
-        .map(|(id, name, kind)| Known {
-            id,
-            name,
-            kind,
-            lock: if kind == Kind::Real { Lock::Real } else { Lock::OnServer },
+        .map(|p| Known {
+            lock: if p.kind == Kind::Real { Lock::Real } else { Lock::OnServer },
+            id: p.id,
+            name: p.name,
+            kind: p.kind,
         })
         .collect();
     all.extend(local.into_iter().map(|t| Known {
@@ -347,8 +356,12 @@ mod tests {
     #[test]
     fn create_edit_delete_and_locks() {
         let cc = cc("ced");
-        let server = vec![("cce28b9f-0000-4000-8000-000000000001".to_string(), "ACME".to_string(), Kind::Real)];
-        let known = merge(&cc, server.clone(), true);
+        let server = vec![ProjectRow {
+            id: "cce28b9f-0000-4000-8000-000000000001".into(),
+            name: "ACME".into(),
+            kind: Kind::Real,
+        }];
+        let known = merge(&cc, server.clone(), ListFrom::Server);
         assert!(
             create(&cc, &known, "acme ", fps(25), "").unwrap_err().msg().contains("already used by ACME"),
             "names compare without case"
@@ -366,7 +379,7 @@ mod tests {
         assert!(create(&cc, &known, "Bad | name", fps(25), "").is_err());
         let t = create(&cc, &known, " Night ", fps(25), "B unit").unwrap();
         assert_eq!((t.name.as_str(), t.notes.as_str()), ("Night", "B unit"));
-        let known = merge(&cc, server.clone(), true);
+        let known = merge(&cc, server.clone(), ListFrom::Server);
         let k = known.iter().find(|k| k.id == t.id).unwrap();
         assert_eq!((k.label(), &k.lock), ("Night (T)".to_string(), &Lock::Free));
         assert!(create(&cc, &known, "NIGHT", fps(50), "").is_err(), "a local temp's name is in use too");
@@ -374,23 +387,23 @@ mod tests {
         let e = edit(&cc, &known, &t.id, "Night", fps(50), "").unwrap();
         assert_eq!(e.req.fps, Some(50));
         assert!(edit(&cc, &known, &t.id, "ACME", fps(50), "").is_err());
-        assert!(edit(&cc, &known, &server[0].0, "X", fps(25), "").unwrap_err().msg().contains("Project manager"));
+        assert!(edit(&cc, &known, &server[0].id, "X", fps(25), "").unwrap_err().msg().contains("Project manager"));
         // A mag locks it.
         mark_mag(&cc, &t.id, "20261202_aaaa").unwrap();
-        let known = merge(&cc, server.clone(), true);
+        let known = merge(&cc, server.clone(), ListFrom::Server);
         assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::Pending(1));
         assert!(edit(&cc, &known, &t.id, "Night2", fps(25), "").unwrap_err().msg().contains("locked"));
         assert!(delete(&cc, &known, &t.id).unwrap_err().msg().contains("locked"));
         // The server lists it: server-owned, dropped from the local file.
         let mut s2 = server.clone();
-        s2.push((t.id.clone(), "Night".into(), Kind::Temp));
-        let known = merge(&cc, s2, true);
+        s2.push(ProjectRow { id: t.id.clone(), name: "Night".into(), kind: Kind::Temp });
+        let known = merge(&cc, s2, ListFrom::Server);
         assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::OnServer);
         assert!(load(&cc).is_empty());
         // Delete a free one.
-        let known = merge(&cc, server.clone(), true);
+        let known = merge(&cc, server.clone(), ListFrom::Server);
         let d = create(&cc, &known, "Day", fps(24), "").unwrap();
-        let known = merge(&cc, server, true);
+        let known = merge(&cc, server, ListFrom::Server);
         delete(&cc, &known, &d.id).unwrap();
         assert!(get(&cc, &d.id).is_none());
         let _ = std::fs::remove_dir_all(&cc.dir);
@@ -419,7 +432,7 @@ mod tests {
         let id = "cce28b9f-0000-4000-8000-000000000002";
         std::fs::write(cc.dir.join("projects.local"), format!("{id} | Old\n")).unwrap();
         std::fs::write(cc.dir.join("requirements.local"), format!("{id} | res=SD\n")).unwrap();
-        let known = merge(&cc, Vec::new(), false);
+        let known = merge(&cc, Vec::new(), ListFrom::Cache);
         assert_eq!(known[0].label(), "Old (T)");
         assert!(matches!(known[0].lock, Lock::Pending(1)));
         assert_eq!(get(&cc, id).unwrap().req.render(), "res=SD");

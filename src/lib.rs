@@ -39,6 +39,7 @@ pub mod probe;
 pub mod profile_edit;
 pub mod profiles;
 pub mod projects;
+pub mod published;
 pub mod reconcile;
 pub mod serve;
 pub mod shared;

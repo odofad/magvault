@@ -15,43 +15,16 @@ use crate::error::Result;
 use crate::ingest::Kind;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
+use crate::published::{parse_assignments, Assignment, ASSIGNMENTS_FORMAT};
 use crate::textfile::atomic_write;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Assignment {
-    pub project: String,
-    pub name: String,
-    pub kind: Kind,
-}
-
-/// The version line (rulebook §17) of the server's `assignments.txt` and the client's
-/// cache of it (the gate's answer, with its version line first). Readers also accept a
-/// file without it (written before Wave 6).
-pub const FORMAT: &str = "magvault-assignments/1";
-
-/// `mag_uuid | project_uuid | project_name | kind` lines. A list in another format version
-/// reads as empty.
-pub fn parse(text: &str) -> BTreeMap<String, Assignment> {
-    let Ok(text) = crate::textfile::versioned(text, FORMAT) else { return BTreeMap::new() };
-    text.lines()
-        .filter_map(|l| {
-            let f: Vec<&str> = l.split(" | ").collect();
-            let [mag, project, name @ .., kind] = f.as_slice() else { return None };
-            let name = name.join(" | ");
-            let kind = Kind::parse(kind)?;
-            (crate::util::uuid_ok(mag) && crate::util::uuid_ok(project) && !name.is_empty())
-                .then(|| (mag.to_string(), Assignment { project: project.to_string(), name, kind }))
-        })
-        .collect()
-}
-
 /// The cache of the gate's answer: its version line first, also when the server sent none
 /// (written before Wave 6). An answer in another version is kept as it came.
 fn cache_text(answer: &str) -> String {
-    match crate::textfile::versioned(answer, FORMAT) {
-        Ok(body) => format!("{}{body}", crate::textfile::version_line(FORMAT)),
+    match crate::textfile::versioned(answer, ASSIGNMENTS_FORMAT) {
+        Ok(body) => format!("{}{body}", crate::textfile::version_line(ASSIGNMENTS_FORMAT)),
         Err(_) => answer.to_string(),
     }
 }
@@ -63,10 +36,10 @@ pub fn fetch(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Assig
         if let Ok(text) = t.assignments() {
             // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&path, cache_text(&text).as_bytes());
-            return parse(&text);
+            return parse_assignments(&text);
         }
     }
-    parse(&std::fs::read_to_string(path).unwrap_or_default())
+    parse_assignments(&std::fs::read_to_string(path).unwrap_or_default())
 }
 
 /// What one card rewrite changed, for the log.
@@ -168,18 +141,14 @@ mod tests {
     const REAL: &str = "cce28b9f-0000-4000-8000-0000000000c1";
 
     #[test]
-    fn parse_lines() {
-        let m = parse(&format!("{MAG} | {REAL} | A | b | real\nbad line\n{MAG}x | {REAL} | X | real\n"));
-        assert_eq!(m.len(), 1);
-        assert_eq!(m[MAG], Assignment { project: REAL.into(), name: "A | b".into(), kind: Kind::Real });
-        // The client's cache: the gate's answer with its version line first, whether or not
-        // the server sent one.
+    fn the_cache_keeps_the_answer_with_its_version_line_first() {
+        // Whether or not the server sent one.
         let text = format!("{MAG} | {TEMP} | T | temp\n");
-        let with = format!("format: {FORMAT}\n{text}");
+        let with = format!("format: {ASSIGNMENTS_FORMAT}\n{text}");
         assert_eq!(cache_text(&text), with);
         assert_eq!(cache_text(&with), with);
-        assert_eq!(parse(&with), parse(&text));
-        assert!(parse(&format!("format: magvault-assignments/2\n{text}")).is_empty());
+        let newer = format!("format: magvault-assignments/2\n{text}");
+        assert_eq!(cache_text(&newer), newer, "another version is kept as it came");
     }
 
     #[test]

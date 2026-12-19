@@ -59,7 +59,7 @@ pub struct Report {
 }
 
 /// The mag's camera values against the server's profiles, before any upload.
-fn precheck(cams: Option<&[client::ServerCamera]>, mag_dir: &Path, folder: &str) -> Result<()> {
+fn precheck(cams: Option<&[crate::published::ServerCamera]>, mag_dir: &Path, folder: &str) -> Result<()> {
     let Some(cams) = cams else { return Ok(()) };
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
         .ctx(format!("{folder} has no readable magcard.txt"))?;
@@ -106,7 +106,7 @@ struct Pass<'a> {
     cc: &'a ClientConfig,
     t: &'a Transport,
     log: &'a Log,
-    cams: Option<&'a [client::ServerCamera]>,
+    cams: Option<&'a [crate::published::ServerCamera]>,
     rep: Report,
     /// A committer that stays down ends the whole sync (each mag would wait again).
     committer_down: bool,
@@ -261,8 +261,8 @@ mod tests {
 
     const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
-    fn fs5() -> client::ServerCamera {
-        client::ServerCamera {
+    fn fs5() -> crate::published::ServerCamera {
+        crate::published::ServerCamera {
             id: "sony-pxw-fs5".into(),
             formats: vec!["XAVC HD".into()],
             gamma: vec!["Rec.709".into(), "S-Log2".into()],
@@ -297,7 +297,7 @@ mod tests {
         assert!(precheck(None, &ok, F1).is_ok(), "no list from the server: the server's commit decides");
         let bad = staged(&dir.join("b"), "S-Log3");
         assert!(precheck(Some(&cams), &bad, F1).is_err(), "a gamma the server's profile does not offer");
-        let other = client::ServerCamera { id: "sony-ilme-fx6".into(), ..fs5() };
+        let other = crate::published::ServerCamera { id: "sony-ilme-fx6".into(), ..fs5() };
         assert!(precheck(Some(&[other]), &ok, F1).is_err(), "a profile the server does not have");
         std::fs::remove_file(ok.join(magcard::FILE_NAME)).unwrap();
         assert!(precheck(Some(&cams), &ok, F1).is_err(), "no card");

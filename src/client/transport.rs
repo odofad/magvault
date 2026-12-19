@@ -14,15 +14,16 @@
 //! committer down". Ingest and sync wait for a committer that is down for at most
 //! `committer_wait` seconds, then stop with a clear message (the mag stays pending).
 
-use super::{parse_cameras, parse_projects, parse_requirements, Issues, ServerCamera};
+use super::Issues;
 use crate::cardinfo::Requirements;
 use crate::cmd::Cmd;
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, ErrorKind, Result};
-use crate::ingest::{self, Kind};
+use crate::ingest::{self};
 use crate::interrupt;
 use crate::library::gate::{self as lib, LibraryVerb};
 use crate::log::Level;
+use crate::published::{parse_cameras, parse_projects, parse_requirements, ProjectRow, ServerCamera};
 use crate::ui::Ui;
 use crate::util::esc;
 use std::collections::BTreeMap;
@@ -219,8 +220,8 @@ impl Transport {
         }
     }
 
-    /// Open projects on the server: (uuid, name, kind).
-    pub fn projects(&self) -> Result<Vec<(String, String, Kind)>> {
+    /// Open projects on the server.
+    pub fn projects(&self) -> Result<Vec<ProjectRow>> {
         Ok(parse_projects(&self.call("projects")?))
     }
 

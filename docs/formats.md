@@ -37,7 +37,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.results/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
 | `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/1` | `serve::exports_read_back_…` | yes |
 | `.results/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/1` | `serve::exports_read_back_…` | yes |
-| `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…` | yes |
+| `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…`, `published::every_list_reads_back_what_it_wrote` | yes |
 | `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
 | `.results/<label>/jobcard-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.results/<label>/library-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | no |
@@ -67,11 +67,11 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<config>/path.conf` | `init --mode client` | `config` | no | `format: magvault-client-path/1` | partial | yes |
 | `<config>/magvault.conf` | `init --mode client` | `config` | no | `format: magvault/1` | partial | yes |
 | `<config>/temp-projects.txt` | `temps` | `temps` | no | `format: magvault-temp-projects/1`, above the `#` header | `temps::file_roundtrip` | yes |
-| `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | `format: magvault-projects/1` | `caches::client_caches_roundtrip_…` | yes |
-| `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `caches::client_caches_roundtrip_…` | yes |
-| `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/1` | `caches::client_caches_roundtrip_…` | yes |
-| `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/1` | `pullback::parse_lines` | yes |
-| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::client_caches_roundtrip_…` | yes |
+| `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | `format: magvault-projects/1` | `published::every_list_reads_back_what_it_wrote` | yes |
+| `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `published::every_list_reads_back_what_it_wrote` | yes |
+| `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/1` | `published::every_list_reads_back_what_it_wrote` | yes |
+| `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/1` | `published::every_list_reads_back_what_it_wrote`, `pullback::the_cache_keeps_the_answer_…` | yes |
+| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
 | `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
 | `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
@@ -107,11 +107,11 @@ reader's own "unreadable" case, given per row).
 
 | File | Version line | Reader | Another version | Round-trip test |
 |---|---|---|---|---|
-| `.results/projects.txt`, `projects.cache` | `magvault-projects/1` | `client::parse_projects` (client), gate Job card name lookup | empty list | `serve::exports_read_back_…`, `caches::client_caches_roundtrip_…` |
-| `.results/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `client::parse_requirements` | empty list | same two |
-| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/1` | `client::parse_cameras` | empty list | same two |
-| `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/1` | `pullback::parse` | empty list | `serve::exports_read_back_…`, `pullback::parse_lines` |
-| `.results/producers.txt` | `magvault-producers/1` | `projects::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
+| `.results/projects.txt`, `projects.cache` | `magvault-projects/1` | `published::parse_projects` (client, and the gate's Job card name lookup) | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
+| `.results/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `published::parse_requirements` | empty list | same two |
+| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/1` | `published::parse_cameras` | empty list | same two |
+| `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/1` | `published::parse_assignments` | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
+| `.results/producers.txt` | `magvault-producers/1` | `published::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
 | `.results/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
 | `<id>.result`, `jobcard-<id>.result` | `magvault-outcome/1` (`status: ok`, `refused` or `failed`, PLAN D45; any other word is not done) | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip`, `request::a_failure_is_its_own_status_and_an_unknown_word_is_not_done` |
 | `role.cache` | `magvault-role/1` | `caches::parse_role` | role unknown | `caches::client_caches_roundtrip_…` |

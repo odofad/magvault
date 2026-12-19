@@ -36,21 +36,9 @@ pub fn producer_keys(cfg: &Config) -> Vec<String> {
         .collect()
 }
 
-/// The version line (rulebook §17) of `producers.txt`, its first line. Readers also accept
-/// the file without it (written before Wave 6).
-pub const PRODUCERS_FORMAT: &str = "magvault-producers/1";
-
-/// The labels in `producers.txt`, one per line. A list in another format version has none.
-pub fn parse_producers(text: &str) -> Vec<String> {
-    let Ok(text) = crate::textfile::versioned(text, PRODUCERS_FORMAT) else { return Vec::new() };
-    text.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
-}
-
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
 pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
-    let text: String = std::iter::once(crate::textfile::version_line(PRODUCERS_FORMAT))
-        .chain(producer_keys(cfg).iter().map(|l| format!("{l}\n")))
-        .collect();
+    let text = crate::published::render_producers(&producer_keys(cfg));
     crate::textfile::publish(results, crate::layout::List::Producers.file_name(), &text)
 }
 
@@ -128,6 +116,7 @@ mod tests {
 
     #[test]
     fn producers_list_roundtrip_with_and_without_a_version_line() {
+        use crate::published::{parse_producers, PRODUCERS_FORMAT};
         let s = crate::testkit::server("jobcard-producers");
         let conf = s.cfg.dir.join("magvault.conf");
         let text = std::fs::read_to_string(&conf).unwrap();
