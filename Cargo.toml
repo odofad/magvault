@@ -14,6 +14,13 @@ publish = false
 [dependencies]
 ratatui = "0.30"
 
+# The test fixtures (src/testkit.rs), for the integration tests; never in a release build.
+[features]
+testkit = []
+
+[dev-dependencies]
+magvault = { path = ".", features = ["testkit"] }
+
 [profile.release]
 opt-level = 3
 debug = false

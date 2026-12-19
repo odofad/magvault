@@ -71,7 +71,7 @@ flowchart LR
 
 | Path | What lives there |
 |---|---|
-| `src/main.rs`, `src/lib.rs` | The binary is a thin entry into `cli::run`; everything else is the library (`lib.rs` also holds `testkit`, the test fixtures). |
+| `src/main.rs`, `src/lib.rs` | The binary is a thin entry into `cli::run`; everything else is the library (`testkit.rs` holds the test fixtures, for unit and integration tests alike, behind the `testkit` feature). |
 | `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots). Checks every argument itself. |
 | `src/shared/` | Rules compiled into both binaries (`rules.rs` for USB, `zmag_rules.rs` for zmags), so the helper never refuses what the program offers. |
 | `src/cli/` | Argument parsing, help text, one file per command group. |
@@ -239,6 +239,7 @@ compliance baseline name the same measures.
 | Commands of the command line (name, help, which side runs them) | `COMMANDS` in `cli/commands.rs` | `dispatch`, `help::command`; a new command is a row, its help text and its line in `help::TOP` | test `the_top_help_lists_every_command_in_the_table_and_no_other`, test `every_command_has_its_help_and_runs_somewhere` |
 | What the Library reads (projects, mags, clips, exports) | `library::source::Source`: `Database` (read-only, through the gate's texts) and the client's `Transport`; one screen read, `tui::library::load` | The CLI's `mags` / `exports`, both Library screens; Phase 8 adds the catalogue copy | test `the_screen_reads_projects_mags_clips_and_the_export_from_the_database`, test `the_library_reads_as_the_screen_shows_it` |
 | Reads and words the CLI shares with a TUI | Library modules: `cliplog::view`, `zmag::view`, `library::gate`, `util::cut` | Them; the CLI never reads through `tui::` | measure `cli_uses_tui` |
+| Test fixtures (a server install, projects, mags) | `src/testkit.rs`, for unit tests and, through the `testkit` feature, the integration tests (`tests/common` adds only what those need) | `testkit::server`, `project`, `mag`, `mag_on_disk` | test `a_test_install_is_a_loadable_server_config_with_a_schema_removed_at_the_end` |
 | External programs | `cmd.rs` (`Cmd`) | `Cmd::new(…)` | measure `commands_outside_cmd` |
 | The client's ssh (options, key, the one shared connection) | `ssh_args` in `client/transport.rs`, for the gate calls and rsync's `-e` | `Transport` | test `every_ssh_shares_one_connection_through_the_socket_in_the_client_folder` |
 | libc and `unsafe` | `sys.rs`, `db/` | Their safe functions | measure `unsafe_outside_sys_db`, measure `extern_c_outside_sys_db` |

@@ -113,11 +113,12 @@ mod tests {
         let rows: Vec<(&str, Edit)> = a.settings.rows.iter().map(|r| (r.key.as_str(), r.edit)).collect();
         assert_eq!(rows, [(PROXY_CACHE, Edit::Free), (SERVER_HOST, Edit::Limited), (SERVER_USER, Edit::Limited)]);
         assert_eq!(a.settings.rows[1].value, "courage");
+        // The path is cut on screen when the test's folder path is long: read it from the row.
+        assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
         for want in [
             "Settings  ·  CLIENT VIEW",
             "1 Client settings",
             "proxy cache",
-            "client-proxies",
             "server host  courage",
             "server user  magvaultclient",
             "limited edit",

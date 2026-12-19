@@ -614,6 +614,7 @@ dependencies = [
 name = "magvault"
 version = "0.1.0"
 dependencies = [
+ "magvault",
  "ratatui",
 ]
 

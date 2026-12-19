@@ -49,6 +49,7 @@ Examples:
 - Label test doubles as such (`FakeRsync`, `MockClock`, etc.).
 - Prefer builder functions or small fixture helpers over repeating large inline setup.
 - Do not share mutable state between tests. Each test sets up and tears down its own state.
+- One fixture kit: `src/testkit.rs` (a server install under `target/tmp`, removed when the test ends; projects; mags), used by unit tests and, through the `testkit` feature, by `tests/*.rs`. `tests/common` adds only what the integration tests alone need. Never a second copy of a fixture.
 
 ## 6. External tools, I/O and time
 
