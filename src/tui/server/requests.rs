@@ -155,7 +155,7 @@ mod tests {
     }
 
     fn ok(m: &str) -> Outcome {
-        Outcome { ok: true, message: m.into(), project: String::new() }
+        Outcome::done(m.into(), String::new())
     }
 
     const WAIT: Duration = Duration::from_secs(30);

@@ -144,7 +144,8 @@ flowchart LR
   `.admin/`; a request that is a link or has more than one link is refused, in every spool
   (one pass, `projects/spool.rs`). A request the database is too busy for waits in its spool,
   with the ones after it, and is tried again on the next pass (one WARN); after 10 minutes it is
-  answered. Every outcome is logged, and a failed answer too.
+  answered `failed`. An answer is `ok`, `refused` (a rule) or `failed` (not the sender's fault;
+  PLAN.md D45). Every outcome is logged, and a failed answer too.
 - **Magcard and database.** `magcard.txt` travels with the mag; its manifest is fixed at ingest.
   The database is the authority for metadata: Logging and reconcile rewrite the magcard from
   the database (keeping one `.backup`), never the other way round.
@@ -214,7 +215,7 @@ compliance baseline name the same measures.
 | A database table | Its store module: `mag/store`, `projects/store`, `library/store`, `encoder/queue`, `zmag/store`; `events` for `event_outbox` | The store's functions | measure `sql_in_tui_or_cli`, measure `positional_row_reads`; review only for SQL outside the store |
 | Transactions | `db::Db::transaction` | `db.transaction(\|tx\| …)` | measure `hand_written_transactions`, measure `ignored_db_writes`, test `transaction_commits_on_success_and_rolls_back_on_error` |
 | Meta keys and the schema | `db/meta.rs`, `db/schema.rs` | `Db`'s typed meta functions (`encoder_paused`, `next_seq`, …) | measure `meta_key_literals`, test `typed_vocabulary_matches_the_schema_checks` |
-| Stored words: states, kinds, request actions | The `text_enum!` of each (`JobStatus`, `Kind`, `RequestAction`, …) | `as_str()` and `parse()` | measure `state_literals`, measure `kind_literals`, measure `action_literals`, test `text_enum_round_trips_and_refuses_unknown_text` |
+| Stored words: states, kinds, request actions, an answer's status | The `text_enum!` of each (`JobStatus`, `Kind`, `RequestAction`, `Status`, …) | `as_str()` and `parse()` | measure `state_literals`, measure `kind_literals`, measure `action_literals`, test `text_enum_round_trips_and_refuses_unknown_text` |
 | A request action's module (who applies it, its log module, who may send it) and its fields | `RequestAction::group` and `RequestAction::keys` in `projects/action.rs` (exhaustive matches) | `group()`, `module()`, `is_admin_only()`, `keys()`; dispatch is a `match` on `Group`; parse refuses a field the action does not carry | test `every_action_is_in_one_group_with_its_log_module_and_admin_rule`, test `every_action_round_trips_with_its_fields_and_refuses_another` |
 | A request's fields in memory, and the `/1` file | `Body` in `projects/body.rs`: one struct per group, each field named for what it means (a key `label`, a `zmag`, an `auto` switch, a drive `serial`) | A reader asks its group's accessor (`r.zmag()?`, `r.library()?`, …); `render` and `parse` | test `version_1_files_stay_byte_for_byte`, test `the_zmag_bodys_one_name_line_is_its_actions_own_meaning` |
 | Building a request | One constructor per action in `projects/build.rs` (`Request::zmag_copy`, `Request::on_mag`, …) | Them; a writer never fills a request's fields | measure `requests_built_by_hand`, test `each_constructor_fills_only_its_actions_fields` |
@@ -240,7 +241,7 @@ compliance baseline name the same measures.
 | Operator output | `out.rs` (`say!`, `out!`) and the CLI | Them | measure `prints_in_core` |
 | Log lines | `log.rs` (`Log`) | `log.info/warn/error/debug` | review only |
 | Control characters on screen and in the log | `util::esc` | It | test `escapes_controls` |
-| Errors and their kinds | `error.rs` (`Error`, `ErrorKind`) | `bail!`, `Error::with`; decide by kind, never by wording | measure `errors_matched_by_text`, measure `text_decisions`, measure `unwrap_calls`, measure `ignored_results`, measure `read_errors_as_defaults` |
+| Errors and their kinds; which kinds are failures, not refusals | `error.rs` (`Error`, `ErrorKind`, `ErrorKind::is_failure`) | `bail!`, `Error::with`; decide by kind, never by wording | measure `errors_matched_by_text`, measure `text_decisions`, measure `unwrap_calls`, measure `ignored_results`, measure `read_errors_as_defaults` |
 | Global state | The documented statics (output sink, log, tool paths, signal flag) | Them | measure `global_statics` |
 | The health file | `health.rs` (serve writes it) | `health::read` | review only |
 | Events for outside scripts | `events.rs` | `events::record`, `events::problem` | test `an_event_file_reads_back_with_its_fields_on_one_line_each` |

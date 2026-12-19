@@ -378,17 +378,22 @@ impl App {
 }
 
 /// serve's answers on one line: each when there are one or two, else how many, with the
-/// first refusal or the last answer (each answer is in the log).
+/// first refusal or failure, or the last answer (each answer is in the log).
 fn summary(answers: &[Outcome]) -> (bool, String) {
-    let ok = answers.iter().all(|o| o.ok);
-    let said = |o: &Outcome| if o.ok { o.message.clone() } else { format!("refused: {}", o.message) };
+    let ok = answers.iter().all(Outcome::ok);
+    let said = Outcome::said;
     if answers.len() <= 2 {
         return (ok, answers.iter().map(said).collect::<Vec<_>>().join(" · "));
     }
     let n = answers.len();
-    let refused: Vec<&Outcome> = answers.iter().filter(|o| !o.ok).collect();
+    let refused: Vec<&Outcome> = answers.iter().filter(|o| !o.ok()).collect();
     match (refused.first(), answers.last()) {
-        (Some(first), _) => (false, format!("{} of {n} refused: {} (each in the log)", refused.len(), first.message)),
+        (Some(first), _) if refused.iter().all(|o| o.status == Status::Refused) => {
+            (false, format!("{} of {n} refused: {} (each in the log)", refused.len(), first.message))
+        }
+        (Some(first), _) => {
+            (false, format!("{} of {n} not done; the first {} (each in the log)", refused.len(), first.said()))
+        }
         (None, Some(last)) => (true, format!("{n} done (each in the log); the last: {}", last.message)),
         (None, None) => (true, String::new()),
     }
@@ -435,17 +440,19 @@ mod tests {
         assert!(a.popup.is_none() && a.status == Some((false, WAITING.into())));
         a.requests = Default::default();
         let act = a.answered(
-            vec![Outcome {
-                ok: false,
-                message: "an open real project is already named \"ACME\"".into(),
-                project: String::new(),
-            }],
+            vec![Outcome::refused("an open real project is already named \"ACME\"".into(), String::new())],
             None,
         );
         assert_eq!(act, Action::Refresh);
         assert!(screen(&a, 120, 36).contains("refused: an open real project is already named \"ACME\""));
         // A burst of answers is summed up, not strung into one line that is cut off.
-        let o = |ok: bool, m: &str| Outcome { ok, message: m.into(), project: String::new() };
+        let o = |ok: bool, m: &str| {
+            if ok {
+                Outcome::done(m.into(), String::new())
+            } else {
+                Outcome::refused(m.into(), String::new())
+            }
+        };
         let six: Vec<Outcome> = (1..=6).map(|i| o(true, &format!("copy of mag {i} to zmag-11 queued"))).collect();
         assert_eq!(summary(&six), (true, "6 done (each in the log); the last: copy of mag 6 to zmag-11 queued".into()));
         let mut mixed = six.clone();

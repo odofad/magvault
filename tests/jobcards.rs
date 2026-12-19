@@ -36,7 +36,7 @@ fn job_card(spool: &Path, label: &str, r: &Request) {
 fn answer(results: &Path, label: &str, r: &Request) -> Outcome {
     let text = std::fs::read_to_string(results.join(label).join(format!("jobcard-{}.result", r.id))).unwrap();
     Outcome {
-        ok: text.lines().any(|l| l == "status: ok"),
+        status: text.lines().find_map(|l| l.strip_prefix("status: ")).unwrap_or_default().parse().unwrap(),
         message: text.lines().find_map(|l| l.strip_prefix("message: ")).unwrap_or_default().into(),
         project: text.lines().find_map(|l| l.strip_prefix("project: ")).unwrap_or_default().into(),
     }
@@ -59,7 +59,7 @@ fn a_producer_keys_job_card_changes_an_open_projects_requirements_and_names_the_
     job_card(&spool, "dit-a", &r);
     assert_eq!(projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results), 1);
     let o = answer(&results, "dit-a", &r);
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     assert_eq!(o.project, p);
     assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(50));
     assert!(
@@ -80,7 +80,7 @@ fn a_normal_keys_job_card_is_refused_and_logged_and_changes_nothing() {
     let r = requirements(&p, 50);
     job_card(&spool, "dit-c", &r);
     projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results);
-    assert!(!answer(&results, "dit-c", &r).ok);
+    assert!(!answer(&results, "dit-c", &r).ok());
     assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(25));
     assert_eq!(log_lines(&s, "WARN", "project").len(), 1, "a forged or read-only attempt is logged");
 }
@@ -102,7 +102,7 @@ fn the_job_card_only_changes_requirements_and_only_of_an_open_project() {
     }
     assert_eq!(projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results), 3);
     for r in [&rename, &no_fps, &on_closed] {
-        assert!(!answer(&results, "dit-a", r).ok, "{:?}", r.action);
+        assert!(!answer(&results, "dit-a", r).ok(), "{:?}", r.action);
     }
     let night = store::get(&s.db, &p).unwrap();
     assert_eq!((night.name.as_str(), night.requirements), ("Night", fps(25)));
@@ -180,7 +180,7 @@ fn the_gate_waits_for_serves_answer_to_its_job_card() {
         std::thread::sleep(Duration::from_millis(50));
     }
     let o = gate.join().unwrap().unwrap();
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(30));
 }
 

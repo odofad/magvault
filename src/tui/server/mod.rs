@@ -36,7 +36,7 @@ use crate::encoder::queue::{JobStatus, JobType};
 use crate::error::Result;
 use crate::ingest::Kind;
 use crate::projects::store::{LogLine, Project};
-use crate::projects::{self, Outcome, Request, RequestAction};
+use crate::projects::{self, Outcome, Request, RequestAction, Status};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};

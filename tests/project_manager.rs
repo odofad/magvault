@@ -29,7 +29,7 @@ fn on(project: &str) -> impl FnOnce(&mut projects::Request) + '_ {
 fn create_makes_an_open_real_project_with_its_requirements_and_a_log_line() {
     let s = server("pm-create");
     let o = apply(&s, &request(A::Create, named("Night", Some(25))));
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     let p = store::get(&s.db, &o.project).unwrap();
     assert_eq!((p.name.as_str(), p.kind, p.open, p.requirements), ("Night", Kind::Real, true, fps(25)));
     assert_eq!(store::all_log_lines(&s.db, &p.id).unwrap().len(), 1, "the project log says who created it");
@@ -42,7 +42,7 @@ fn create_is_refused_without_a_frame_rate_or_a_name_or_with_an_open_real_project
     project(&s, &uuid(1), "Night", Kind::Real, Some(25));
     for fill in [named("Day", None), named("  ", Some(25)), named("night", Some(25))] {
         let o = apply(&s, &request(A::Create, fill));
-        assert!(!o.ok, "{o:?}");
+        assert!(!o.ok(), "{o:?}");
     }
     assert_eq!(store::list(&s.db).unwrap().len(), 1, "nothing created");
     assert_eq!(log_lines(&s, "WARN", "project").len(), 3, "each refusal is logged");
@@ -60,7 +60,7 @@ fn merging_a_temp_moves_its_mags_queues_their_jobs_closes_it_and_rewrites_their_
         &s,
         &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone())),
     );
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     assert_eq!(o.project, real);
     assert_eq!(mags::of_project(&s.db, &real).unwrap().len(), 2);
     assert!(mags::of_project(&s.db, &temp).unwrap().is_empty());
@@ -86,7 +86,7 @@ fn a_merged_mag_that_misses_the_targets_requirements_is_warned_in_the_targets_lo
         &s,
         &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone())),
     );
-    assert!(o.ok, "a mismatch warns, it does not refuse: {o:?}");
+    assert!(o.ok(), "a mismatch warns, it does not refuse: {o:?}");
     assert_eq!(store::warning_count(&s.db, &real).unwrap(), 1);
 }
 
@@ -104,7 +104,7 @@ fn merge_takes_an_open_temp_into_an_open_real_project_only() {
             &s,
             &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (from.clone(), into.clone())),
         );
-        assert!(!o.ok, "{from} into {into}: {o:?}");
+        assert!(!o.ok(), "{from} into {into}: {o:?}");
     }
     assert!(store::get(&s.db, &temp).unwrap().open, "nothing changed");
 }
@@ -119,7 +119,7 @@ fn approving_a_temp_makes_it_real_under_an_optional_new_name_and_queues_its_jobs
         &s,
         &request(A::Approve, |r| (r.project_mut().project, r.project_mut().name) = (temp.clone(), "Night".into())),
     );
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     let p = store::get(&s.db, &temp).unwrap();
     assert_eq!((p.kind, p.name.as_str(), p.open), (Kind::Real, "Night", true));
     assert!(!p.approved_by.is_empty(), "who approved it is kept");
@@ -138,7 +138,7 @@ fn approve_needs_a_temp_with_a_frame_rate_and_a_free_name() {
             &s,
             &request(A::Approve, |r| (r.project_mut().project, r.project_mut().name) = (id.clone(), name.into())),
         );
-        assert!(!o.ok, "{id} as {name:?}: {o:?}");
+        assert!(!o.ok(), "{id} as {name:?}: {o:?}");
     }
     assert_eq!(store::get(&s.db, &temp).unwrap().kind, Kind::Temp);
 }
@@ -148,24 +148,23 @@ fn rename_and_requirements_change_one_project_and_refuse_a_change_that_changes_n
     let s = server("pm-rename");
     let p = uuid(1);
     project(&s, &p, "Night", Kind::Real, Some(25));
-    assert!(
-        !apply(
-            &s,
-            &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Night".into()))
-        )
-        .ok
-    );
-    assert!(
-        apply(&s, &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Day".into())))
-            .ok
-    );
+    assert!(!apply(
+        &s,
+        &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Night".into()))
+    )
+    .ok());
+    assert!(apply(
+        &s,
+        &request(A::Rename, |r| (r.project_mut().project, r.project_mut().name) = (p.clone(), "Day".into()))
+    )
+    .ok());
     assert_eq!(store::get(&s.db, &p).unwrap().name, "Day");
     let set = |f: Option<u32>| {
         request(A::Requirements, |r| (r.project_mut().project, r.project_mut().requirements) = (p.clone(), f.map(fps)))
     };
-    assert!(!apply(&s, &set(Some(25))).ok, "the same requirements");
-    assert!(!apply(&s, &set(None)).ok, "no frame rate");
-    assert!(apply(&s, &set(Some(50))).ok);
+    assert!(!apply(&s, &set(Some(25))).ok(), "the same requirements");
+    assert!(!apply(&s, &set(None)).ok(), "no frame rate");
+    assert!(apply(&s, &set(Some(50))).ok());
     assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(50));
 }
 
@@ -176,13 +175,13 @@ fn close_and_reopen_toggle_a_project_and_a_temp_with_mags_is_not_closed() {
     project(&s, &real, "Night", Kind::Real, Some(25));
     project(&s, &temp, "B cam", Kind::Temp, Some(25));
     mag(&s, &uuid(11), &temp, &[("A/C1.MP4", b"one")]);
-    assert!(!apply(&s, &request(A::Reopen, on(&real))).ok, "already open");
-    assert!(apply(&s, &request(A::Close, on(&real))).ok);
+    assert!(!apply(&s, &request(A::Reopen, on(&real))).ok(), "already open");
+    assert!(apply(&s, &request(A::Close, on(&real))).ok());
     assert!(!store::get(&s.db, &real).unwrap().open);
-    assert!(!apply(&s, &request(A::Close, on(&real))).ok, "already closed");
-    assert!(apply(&s, &request(A::Reopen, on(&real))).ok);
+    assert!(!apply(&s, &request(A::Close, on(&real))).ok(), "already closed");
+    assert!(apply(&s, &request(A::Reopen, on(&real))).ok());
     assert!(store::get(&s.db, &real).unwrap().open);
-    assert!(!apply(&s, &request(A::Close, on(&temp))).ok, "a temp with mags is merged or approved");
+    assert!(!apply(&s, &request(A::Close, on(&temp))).ok(), "a temp with mags is merged or approved");
 }
 
 #[test]
@@ -191,18 +190,16 @@ fn a_merged_temp_is_not_reopened_nor_a_real_project_whose_name_is_taken_again() 
     let (real, temp, old) = (uuid(1), uuid(2), uuid(3));
     project(&s, &real, "Night", Kind::Real, Some(25));
     project(&s, &temp, "B cam", Kind::Temp, Some(25));
-    assert!(
-        apply(
-            &s,
-            &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone()))
-        )
-        .ok
-    );
-    assert!(!apply(&s, &request(A::Reopen, on(&temp))).ok, "merged");
+    assert!(apply(
+        &s,
+        &request(A::Merge, |r| (r.project_mut().project, r.project_mut().target) = (temp.clone(), real.clone()))
+    )
+    .ok());
+    assert!(!apply(&s, &request(A::Reopen, on(&temp))).ok(), "merged");
     project(&s, &old, "Day", Kind::Real, Some(25));
-    assert!(apply(&s, &request(A::Close, on(&old))).ok);
-    assert!(apply(&s, &request(A::Create, named("day", Some(25)))).ok);
-    assert!(!apply(&s, &request(A::Reopen, on(&old))).ok, "an open real project has its name now");
+    assert!(apply(&s, &request(A::Close, on(&old))).ok());
+    assert!(apply(&s, &request(A::Create, named("day", Some(25)))).ok());
+    assert!(!apply(&s, &request(A::Reopen, on(&old))).ok(), "an open real project has its name now");
 }
 
 #[test]
@@ -215,8 +212,8 @@ fn every_request_is_answered_and_removed_even_a_malformed_one() {
     std::fs::write(spool.join(format!("{}.req", uuid(8))), r.render()).unwrap();
     std::fs::write(spool.join("not-a-uuid.req"), r.render()).unwrap();
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 3);
-    assert!(!projects::result(&s.cfg, &garbage).unwrap().ok, "a malformed file");
-    assert!(!projects::result(&s.cfg, &uuid(8)).unwrap().ok, "a request under another request's name");
+    assert!(!projects::result(&s.cfg, &garbage).unwrap().ok(), "a malformed file");
+    assert!(!projects::result(&s.cfg, &uuid(8)).unwrap().ok(), "a request under another request's name");
     assert_eq!(std::fs::read_dir(&spool).unwrap().count(), 0, "every file is removed");
     assert!(store::list(&s.db).unwrap().is_empty(), "nothing applied");
 }
@@ -249,7 +246,7 @@ fn submitted_requests_carry_the_spools_next_seq_and_are_applied_in_that_order() 
         std::fs::File::options().write(true).open(req_file(r)).unwrap().set_modified(ago(age)).unwrap();
     }
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 4);
-    let ok = |r: &projects::Request| projects::result(&s.cfg, &r.id).unwrap().ok;
+    let ok = |r: &projects::Request| projects::result(&s.cfg, &r.id).unwrap().ok();
     assert!(ok(&first), "seq 1 first");
     assert!(!ok(&second), "seq 2 after it: the name is taken by then");
     assert!(ok(&third), "seq 3");
@@ -265,14 +262,14 @@ fn requests_are_applied_oldest_first() {
     std::fs::File::options().write(true).open(queue(&s, &first)).unwrap().set_modified(older).unwrap();
     queue(&s, &second);
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 2);
-    assert!(projects::result(&s.cfg, &first.id).unwrap().ok);
-    assert!(!projects::result(&s.cfg, &second.id).unwrap().ok, "the name is taken by then");
+    assert!(projects::result(&s.cfg, &first.id).unwrap().ok());
+    assert!(!projects::result(&s.cfg, &second.id).unwrap().ok(), "the name is taken by then");
 }
 
 #[test]
 fn encoder_requests_are_applied_only_for_the_account_serve_runs_as() {
     let s = server("pm-admin");
-    assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok, "the account serve runs as is the admin");
+    assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok(), "the account serve runs as is the admin");
     assert!(magvault::encoder::paused(&s.db).unwrap());
     let me = std::fs::metadata("/proc/self").unwrap().uid();
     if me != 0 {
@@ -287,11 +284,11 @@ fn encoder_requests_are_applied_only_for_the_account_serve_runs_as() {
         projects::result(&s.cfg, &r.id).unwrap()
     };
     let o = other(&request(A::EncoderResume, |_| ()));
-    assert!(!o.ok, "{o:?}");
+    assert!(!o.ok(), "{o:?}");
     assert!(magvault::encoder::paused(&s.db).unwrap(), "still paused");
     assert_eq!(log_lines(&s, "WARN", "encoder").len(), 1, "the refusal is logged");
     let o = other(&request(A::Create, named("Night", Some(25))));
-    assert!(o.ok, "the producer still has the Project manager: {o:?}");
+    assert!(o.ok(), "the producer still has the Project manager: {o:?}");
     let by = projects::user_name(nobody);
     assert!(
         log_lines(&s, "INFO", "project").iter().any(|l| l.contains(&format!(" by {by}: "))),
@@ -311,7 +308,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     std::fs::write(producer.join(format!("{}.req", r.id)), r.render()).unwrap();
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 1);
     let o = projects::result(&s.cfg, &r.id).unwrap();
-    assert!(!o.ok && o.message.contains("admin"), "{}", o.message);
+    assert!(!o.ok() && o.message.contains("admin"), "{}", o.message);
     // In the admin's spool: a symlink or a second hard link to an admin file is refused.
     let admin = magvault::layout::ADMIN_SPOOL.at(&s.cfg);
     let real = forget(2);
@@ -325,7 +322,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 2);
     for id in [&real.id, &linked.id] {
         let o = projects::result(&s.cfg, id).unwrap();
-        assert!(!o.ok && o.message.contains("not a plain request file"), "{}", o.message);
+        assert!(!o.ok() && o.message.contains("not a plain request file"), "{}", o.message);
     }
     assert!(log_lines(&s, "INFO", "zmag").is_empty(), "nothing was forgotten");
     // A plain file in the admin's spool is the admin's: past the admin check, it is applied

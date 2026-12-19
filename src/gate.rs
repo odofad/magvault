@@ -377,10 +377,8 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     if let Err(st) = serve_state(results).alive() {
         return refuse(format!("{st}; nothing was sent"));
     }
-    let o = crate::projects::gate_jobcard(mine, results, client, project, req, std::time::Duration::from_secs(30))?;
-    if !o.ok {
-        crate::bail!("refused by serve: {}", o.message);
-    }
+    let o = crate::projects::gate_jobcard(mine, results, client, project, req, std::time::Duration::from_secs(30))?
+        .into_result()?;
     reply_line(&format!("ok {}", o.message))?;
     Ok(())
 }

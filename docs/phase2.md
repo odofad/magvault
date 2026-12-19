@@ -326,7 +326,7 @@ admin. Nothing else writes projects.
 
   It is written as `.tmp` and renamed, so serve never reads half a file.
 - **Applying.** `serve` handles requests oldest first, each in one database transaction. It
-  then writes `<incoming>/.producer-results/<id>.result` (`status: ok|refused`,
+  then writes `<incoming>/.producer-results/<id>.result` (`status: ok|refused|failed`, PLAN D45;
   `project`, `message`) and removes the request.
 - **Who.** The account comes from the request file's **owner**, not from the file's
   contents. serve logs `INFO project <action> by <account>: <message>`, and `WARN … refused:

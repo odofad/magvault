@@ -41,6 +41,26 @@ pub enum ErrorKind {
     Missing,
 }
 
+impl ErrorKind {
+    /// Not the sender's fault: a disk, a tool, the database (serve answers `failed`, not
+    /// `refused`, and logs an ERROR; audit 2026-12-19, C8). Every other kind is a rule the
+    /// request broke, or not classified yet.
+    pub fn is_failure(self) -> bool {
+        match self {
+            ErrorKind::Io | ErrorKind::ToolMissing | ErrorKind::ToolFailed | ErrorKind::Integrity | ErrorKind::Busy => {
+                true
+            }
+            ErrorKind::Other
+            | ErrorKind::NotFound
+            | ErrorKind::Refused
+            | ErrorKind::NotAdmin
+            | ErrorKind::CommitterDown
+            | ErrorKind::Parse
+            | ErrorKind::Missing => false,
+        }
+    }
+}
+
 /// An error: what the operator reads, and its kind.
 #[derive(Debug)]
 pub struct Error {
@@ -111,6 +131,29 @@ impl<T, E: fmt::Display> Context<T> for std::result::Result<T, E> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failure_is_a_kind_that_is_not_the_senders_fault() {
+        use ErrorKind::*;
+        let failures: Vec<ErrorKind> = [
+            Other,
+            NotFound,
+            Refused,
+            NotAdmin,
+            CommitterDown,
+            Integrity,
+            Busy,
+            ToolMissing,
+            ToolFailed,
+            Io,
+            Parse,
+            Missing,
+        ]
+        .into_iter()
+        .filter(|k| k.is_failure())
+        .collect();
+        assert_eq!(failures, [Integrity, Busy, ToolMissing, ToolFailed, Io]);
+    }
 
     #[test]
     fn message_is_kept_and_kind_defaults_to_other() {

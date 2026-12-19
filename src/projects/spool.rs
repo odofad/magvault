@@ -9,7 +9,7 @@
 //! file's owner; never from the request's content (PLAN D42).
 
 use super::action::{Group, RequestAction};
-use super::request::{render_outcome, Outcome, Request};
+use super::request::{render_outcome, Outcome, Request, Status};
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
 use crate::db::Db;
@@ -277,7 +277,7 @@ impl Pass<'_> {
     }
 
     fn decide(&self, q: &Queued, queue: Queue, client: Option<&str>, now: Instant, limit: Duration) -> Option<Outcome> {
-        let refused = |message: String, project: &str| Outcome { ok: false, message, project: project.into() };
+        let refused = |message: String, project: &str| Outcome::refused(message, project.into());
         let text = match &q.read {
             Ok((_, text)) => text,
             Err(why) => {
@@ -313,14 +313,21 @@ impl Pass<'_> {
                 } else {
                     self.log.info(r.action.module(), &line);
                 }
-                Some(Outcome { ok: true, message, project })
+                Some(Outcome::done(message, project))
             }
             Err(e) if e.kind() == ErrorKind::Busy => {
                 self.wait(&q.path, &r, &format!("{head} by {sender}"), &e, now, limit)
             }
             Err(e) => {
-                self.log.warn(r.action.module(), &format!("{head} by {sender} refused: {}", e.msg()));
-                Some(refused(e.into_msg(), r.project_id()))
+                let o = Outcome::not_done(&e, r.project_id().into());
+                let line = format!("{head} by {sender} {}", o.said());
+                // Not the sender's fault: an ERROR, for the admin to look at.
+                if o.status == Status::Failed {
+                    self.log.error(r.action.module(), &line, &[]);
+                } else {
+                    self.log.warn(r.action.module(), &line);
+                }
+                Some(o)
             }
         }
     }
@@ -349,8 +356,8 @@ impl Pass<'_> {
                     "{}; the database stayed busy for {mins} minutes, nothing was changed; send it again",
                     e.msg()
                 );
-                self.log.warn(module, &format!("{who} refused: {why}"));
-                Some(Outcome { ok: false, message: why, project: r.project_id().into() })
+                self.log.error(module, &format!("{who} failed: {why}"), &[]);
+                Some(Outcome { status: Status::Failed, message: why, project: r.project_id().into() })
             }
         }
     }
@@ -478,6 +485,25 @@ mod tests {
         assert_eq!(held.busy(a, t + limit, limit), Wait::First, "given up: a new start");
         held.done(b);
         assert_eq!(held.busy(b, t + limit, limit), Wait::First, "answered: forgotten");
+    }
+
+    #[test]
+    fn a_request_busy_past_the_limit_is_answered_failed_with_an_error_line() {
+        let s = crate::testkit::server("spool-give-up");
+        let logs = s.root.join("logs");
+        let log = Log::new(&logs);
+        let mut held = Held::default();
+        let pass = Pass::new(&s.cfg, &s.db, &log, Vec::new(), &mut held);
+        let r = Request::new(RequestAction::EncoderPause).unwrap();
+        let e = crate::error::Error::with(ErrorKind::Busy, "database is locked");
+        let (path, t) = (Path::new("/s/a.req"), Instant::now());
+        assert_eq!(pass.wait(path, &r, "encoder-pause by odofad", &e, t, HOLD_AT_MOST), None);
+        let o = pass.wait(path, &r, "encoder-pause by odofad", &e, t + HOLD_AT_MOST, HOLD_AT_MOST).unwrap();
+        assert_eq!(o.status, Status::Failed);
+        assert!(o.message.starts_with("database is locked; the database stayed busy for 10 minutes"), "{}", o.message);
+        let text = crate::testkit::log_text(&logs);
+        assert!(text.contains("  ERROR  encoder   encoder-pause by odofad failed: database is locked"), "{text}");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]

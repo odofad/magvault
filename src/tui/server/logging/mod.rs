@@ -371,7 +371,7 @@ impl App {
     /// serve has is what counts); when all are answered and `Esc` was pressed, the
     /// dashboard.
     pub fn log_answers(&mut self, answers: Vec<(String, Outcome)>) -> Option<Action> {
-        if let Some((_, o)) = answers.iter().find(|(_, o)| !o.ok) {
+        if let Some((_, o)) = answers.iter().find(|(_, o)| !o.ok()) {
             self.log.save = SaveState::Failed(format!("not saved: {}", o.message));
             self.log.leaving = false;
             return Some(Action::LogLoad);

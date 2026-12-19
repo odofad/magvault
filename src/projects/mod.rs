@@ -56,7 +56,7 @@ pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, Se
 pub use jobcard::{
     apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys, PRODUCERS_FORMAT,
 };
-pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, SEQ_FILE, SEQ_FORMAT};
+pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT};
 
 /// What the server's dashboard and `magvault status` count.
 #[derive(Debug, Clone, Default, PartialEq)]

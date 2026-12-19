@@ -53,6 +53,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D42 | Inboxes in the event folder, request v2, lists for clients | Phase 8a |
 | D43 | Test stages | in effect |
 | D44 | The About page and the rhino | built 19 December |
+| D45 | Answers: refused or failed; a busy database waits | built 19 December |
 
 ## Goal
 
@@ -2280,7 +2281,7 @@ event_folder/
 - One request is one file, `<request id>.req`. It is written as `.tmp` and renamed.
 - The first line is `format:`, then `seq:` (the sender's running number; serve applies a sender's requests lowest first), `request_id:` and `action:`, then the action's fields.
 - The sender is taken from the folder or the file's owner, never from the content.
-- The answer is `<request id>.result` (`magvault-outcome/1`: `status: ok | refused`, `message:`).
+- The answer is `<request id>.result` (`magvault-outcome/1`: `status: ok | refused | failed`, `message:`; `failed` from D45).
 
 **Logging requests: `magvault-request/2`.** Version 1 replaces every field of one clip. Version 2 changes only what it names, and can name several items:
 - **Only the fields present change.** A field present but empty is cleared. A list (`movement`, `person`, `animal`) present is replaced whole.
@@ -2351,3 +2352,13 @@ The owner asked on 19 December 2026 for an About page with the licence and the u
 - **The commit** comes from `build.rs` (`git describe --always --dirty`; `-dirty` when built from uncommitted changes). A package build without a git checkout sets `MAGVAULT_COMMIT` and `MAGVAULT_COMMIT_DATE`; without either it says `unknown`.
 - **The crate list** is `share/third-party.txt` (`format: magvault-third-party/1`), written from Cargo.lock by `tests/third-party.sh --update`. `tests/run.sh` checks it is current, so a dependency change without a new list fails the suite.
 - **The rhino** is plain ASCII, so any terminal shows it. It is not used elsewhere (not in the dashboard header, not at start).
+
+### D45. Answers: refused or failed; a busy database waits (decided 2026-12-19)
+
+The owner decided on 19 December 2026, from the maintainability audit (C8), that serve's answers tell a refusal from a failure.
+
+- **Three words.** `magvault-outcome/1` has `status: ok`, `status: refused` (the request broke a rule; the sender can change it) and, new, `status: failed` (not the sender's fault: a disk, a tool, a database busy for minutes). The word is added to `/1`: a reader from before takes any word but `ok` as not done and shows the message, so an older client still works.
+- **Which errors fail:** the kinds `Io`, `ToolMissing`, `ToolFailed`, `Integrity` and `Busy` (`ErrorKind::is_failure`). Every other kind is a refusal, unclassified ones included.
+- **The log:** a refusal is a WARN (`… refused: …`), a failure an ERROR (`… failed: …`).
+- **For a person:** the TUI says `failed: …`; the gate and the CLI say `failed on serve: …` (`refused by serve: …` as before).
+- **A busy database waits.** A request the database is busy for is not answered: it stays in its spool with the ones after it, one WARN says it waits, and serve tries it on every pass. After 10 minutes it is answered `failed`.

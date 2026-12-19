@@ -55,11 +55,11 @@ fn proxy_job_at(s: &Server, now: &str) -> String {
 fn a_new_job_encodes_the_chosen_clips_of_a_real_projects_mag_into_custom_encode() {
     let s = install("eq-new");
     let o = job_new(&s, &folder(&uuid(11)), "hevc-hq", &["A/C2.MP4"]);
-    assert!(o.ok, "{o:?}");
+    assert!(o.ok(), "{o:?}");
     let j = queue::jobs(&s.db, 10).unwrap().pop().unwrap();
     assert_eq!((j.kind, j.status, j.clips_total), (JobType::Custom, JobStatus::Queued, 1));
     assert_eq!(j.output_root, format!("custom_encode/{}/hevc-hq", folder(&uuid(11))));
-    assert!(job_new(&s, &uuid(11), "hevc-hq", &[]).ok, "the whole mag, named by UUID");
+    assert!(job_new(&s, &uuid(11), "hevc-hq", &[]).ok(), "the whole mag, named by UUID");
     assert_eq!(queue::jobs(&s.db, 10).unwrap().iter().map(|j| j.clips_total).max(), Some(2));
 }
 
@@ -74,7 +74,7 @@ fn a_new_job_is_refused_for_a_temp_projects_mag_an_unknown_profile_mag_or_clip()
         (folder(&uuid(99)), "hevc-hq", vec![]),
     ] {
         let o = job_new(&s, &mag, profile, &files);
-        assert!(!o.ok, "{mag} {profile} {files:?}: {o:?}");
+        assert!(!o.ok(), "{mag} {profile} {files:?}: {o:?}");
     }
     assert!(queue::jobs(&s.db, 10).unwrap().is_empty(), "no job queued");
     assert_eq!(log_lines(&s, "WARN", "encoder").len(), 4, "each refusal is logged");
@@ -83,11 +83,11 @@ fn a_new_job_is_refused_for_a_temp_projects_mag_an_unknown_profile_mag_or_clip()
 #[test]
 fn pause_and_resume_refuse_a_change_that_changes_nothing() {
     let s = install("eq-pause");
-    assert!(!apply(&s, &request(A::EncoderResume, |_| ())).ok, "not paused");
-    assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok);
-    assert!(!apply(&s, &request(A::EncoderPause, |_| ())).ok, "already paused");
+    assert!(!apply(&s, &request(A::EncoderResume, |_| ())).ok(), "not paused");
+    assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok());
+    assert!(!apply(&s, &request(A::EncoderPause, |_| ())).ok(), "already paused");
     assert!(magvault::encoder::paused(&s.db).unwrap());
-    assert!(apply(&s, &request(A::EncoderResume, |_| ())).ok);
+    assert!(apply(&s, &request(A::EncoderResume, |_| ())).ok());
     assert!(!magvault::encoder::paused(&s.db).unwrap());
 }
 
@@ -95,12 +95,12 @@ fn pause_and_resume_refuse_a_change_that_changes_nothing() {
 fn a_queued_job_is_cancelled_at_once_and_a_running_one_is_asked_to_stop() {
     let s = install("eq-cancel");
     let queued = proxy_job(&s);
-    assert!(apply(&s, &on_job(A::JobCancel, &queued)).ok);
+    assert!(apply(&s, &on_job(A::JobCancel, &queued)).ok());
     assert_eq!(status(&s, &queued), JobStatus::Cancelled);
-    assert!(!apply(&s, &on_job(A::JobCancel, &queued)).ok, "a cancelled job is not cancelled again");
+    assert!(!apply(&s, &on_job(A::JobCancel, &queued)).ok(), "a cancelled job is not cancelled again");
     let running = proxy_job(&s);
     queue::mark_running(&s.db, &running, NOW, 0, 0, "default-320p").unwrap();
-    assert!(apply(&s, &on_job(A::JobCancel, &running)).ok);
+    assert!(apply(&s, &on_job(A::JobCancel, &running)).ok());
     assert_eq!(status(&s, &running), JobStatus::Running, "the worker stops it");
     assert!(queue::cancel_requested(&s.db, &running).unwrap());
 }
@@ -109,19 +109,19 @@ fn a_queued_job_is_cancelled_at_once_and_a_running_one_is_asked_to_stop() {
 fn retry_is_for_failed_or_cancelled_jobs_and_requeue_for_finished_ones() {
     let s = install("eq-retry");
     let job = proxy_job(&s);
-    assert!(!apply(&s, &on_job(A::JobRetry, &job)).ok, "a queued job");
-    assert!(!apply(&s, &on_job(A::JobRequeue, &job)).ok, "a queued job");
+    assert!(!apply(&s, &on_job(A::JobRetry, &job)).ok(), "a queued job");
+    assert!(!apply(&s, &on_job(A::JobRequeue, &job)).ok(), "a queued job");
     queue::mark_running(&s.db, &job, NOW, 0, 0, "default-320p").unwrap();
     queue::mark_failed(&s.db, &job, Some(1), NOW, "ffmpeg exited 1").unwrap();
-    assert!(apply(&s, &on_job(A::JobRetry, &job)).ok);
+    assert!(apply(&s, &on_job(A::JobRetry, &job)).ok());
     assert_eq!(status(&s, &job), JobStatus::Queued);
     queue::mark_running(&s.db, &job, NOW, 1, 50, "default-320p").unwrap();
     queue::mark_done(&s.db, &job, 2, NOW).unwrap();
-    assert!(!apply(&s, &on_job(A::JobRetry, &job)).ok, "a done job is re-queued, not retried");
-    assert!(apply(&s, &on_job(A::JobRequeue, &job)).ok);
+    assert!(!apply(&s, &on_job(A::JobRetry, &job)).ok(), "a done job is re-queued, not retried");
+    assert!(apply(&s, &on_job(A::JobRequeue, &job)).ok());
     let j = queue::jobs(&s.db, 10).unwrap().into_iter().find(|j| j.id == job).unwrap();
     assert_eq!((j.status, j.clips_done), (JobStatus::Queued, 0), "every clip is encoded again");
-    assert!(!apply(&s, &on_job(A::JobRetry, &uuid(98))).ok, "an unknown job");
+    assert!(!apply(&s, &on_job(A::JobRetry, &uuid(98))).ok(), "an unknown job");
 }
 
 #[test]
@@ -132,13 +132,13 @@ fn priority_orders_the_waiting_jobs_within_its_bounds() {
     let set = |job: &str, p: i64| {
         apply(&s, &request(A::JobPriority, |r| (r.encoder_mut().job, r.encoder_mut().priority) = (job.into(), Some(p))))
     };
-    assert!(set(&newer, 5).ok);
+    assert!(set(&newer, 5).ok());
     assert_eq!(queue::next_queued(&s.db).unwrap(), Some(newer.clone()), "higher priority first");
-    assert!(!set(&older, 10).ok && !set(&older, -10).ok, "between -9 and 9");
-    assert!(!apply(&s, &on_job(A::JobPriority, &older)).ok, "a priority is needed");
+    assert!(!set(&older, 10).ok() && !set(&older, -10).ok(), "between -9 and 9");
+    assert!(!apply(&s, &on_job(A::JobPriority, &older)).ok(), "a priority is needed");
     queue::mark_running(&s.db, &newer, NOW, 0, 0, "default-320p").unwrap();
     queue::mark_done(&s.db, &newer, 2, NOW).unwrap();
-    assert!(!set(&newer, 1).ok, "a finished job has no place in the queue");
+    assert!(!set(&newer, 1).ok(), "a finished job has no place in the queue");
 }
 
 #[test]

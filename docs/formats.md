@@ -113,7 +113,7 @@ reader's own "unreadable" case, given per row).
 | `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/1` | `pullback::parse` | empty list | `serve::exports_read_back_…`, `pullback::parse_lines` |
 | `.results/producers.txt` | `magvault-producers/1` | `projects::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
 | `.results/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
-| `<id>.result`, `jobcard-<id>.result` | `magvault-outcome/1` | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip` |
+| `<id>.result`, `jobcard-<id>.result` | `magvault-outcome/1` (`status: ok`, `refused` or `failed`, PLAN D45; any other word is not done) | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip`, `request::a_failure_is_its_own_status_and_an_unknown_word_is_not_done` |
 | `role.cache` | `magvault-role/1` | `caches::parse_role` | role unknown | `caches::client_caches_roundtrip_…` |
 | `*.cam` | `magvault-camera/1` | `profiles::parse_camera` | invalid profile | `profiles::shipped_profiles_read_…` |
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |

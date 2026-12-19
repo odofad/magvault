@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(app.requests.batch.as_ref().map(|p| p.reqs[0].id.clone()), waiting, "not written over");
         assert_eq!(app.status, Some((false, WAITING.into())));
         // A batch sent from what was kept after a refusal: the refusal stays with its answer.
-        let ok = Outcome { ok: true, message: "zmag-02 forgotten".into(), project: String::new() };
+        let ok = Outcome::done("zmag-02 forgotten".into(), String::new());
         app.answered(vec![ok], Some("project x: refused".into()));
         let (good, text) = app.status.clone().unwrap();
         assert!(!good && text.starts_with("project x: refused; then "), "{text}");

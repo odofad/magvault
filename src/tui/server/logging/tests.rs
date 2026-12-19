@@ -84,7 +84,7 @@ fn esc_waits_for_serve_and_a_refusal_keeps_the_operator_here() {
     a.log_sent(vec![card[0].id.clone()]);
     assert!(a.log.leaving && screen(&a, 120, 36).contains("saving … then back to the dashboard"));
     assert!(press(&mut a, &[ch('5')]).is_empty(), "keys wait");
-    let ok = Outcome { ok: true, message: "saved rating".into(), project: String::new() };
+    let ok = Outcome::done("saved rating".into(), String::new());
     assert_eq!(answer(&mut a, &save[0].id, ok.clone()), None, "one still on its way");
     assert_eq!(answer(&mut a, &card[0].id, ok), Some(Action::Refresh));
     assert_eq!(a.screen, Screen::Dashboard);
@@ -92,7 +92,7 @@ fn esc_waits_for_serve_and_a_refusal_keeps_the_operator_here() {
     let mut a = logging();
     let save = sent(&press(&mut a, &[ch('1')]));
     a.log_sent(vec![save[0].id.clone()]);
-    let no = Outcome { ok: false, message: "rating 9 is not 1-5".into(), project: String::new() };
+    let no = Outcome::refused("rating 9 is not 1-5".into(), String::new());
     assert_eq!(answer(&mut a, &save[0].id, no), Some(Action::LogLoad));
     assert!(screen(&a, 120, 36).contains("not saved: rating 9 is not 1-5"));
     a.log_timed_out(30);

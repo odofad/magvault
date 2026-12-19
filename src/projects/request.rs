@@ -6,7 +6,7 @@ use super::action::{Group, RequestAction};
 use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
 use super::set_mode;
 use crate::config::Config;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::layout::PRODUCER_ANSWERS;
 use crate::textfile::{parse_config, version_line, versioned};
 use std::path::Path;
@@ -176,18 +176,69 @@ fn check_fields(r: &Request) -> Result<()> {
     }
 }
 
+crate::text_enum! {
+    /// serve's answer, its `status:` line: done; refused by a rule (the sender can change
+    /// the request); or failed for a reason that is not the sender's (a disk, a tool, a
+    /// database busy for minutes). `failed` was added on 2026-12-19 (audit C8); a reader
+    /// from before takes any word but `ok` as not done.
+    pub enum Status {
+        Ok = "ok",
+        Refused = "refused",
+        Failed = "failed",
+    }
+}
+
 /// What `serve` answered.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
-    pub ok: bool,
+    pub status: Status,
     pub message: String,
     pub project: String,
+}
+
+impl Outcome {
+    pub fn done(message: String, project: String) -> Outcome {
+        Outcome { status: Status::Ok, message, project }
+    }
+
+    pub fn refused(message: String, project: String) -> Outcome {
+        Outcome { status: Status::Refused, message, project }
+    }
+
+    /// A refusal or a failure, by the error's kind ([`crate::error::ErrorKind::is_failure`]).
+    pub fn not_done(e: &Error, project: String) -> Outcome {
+        let status = if e.kind().is_failure() { Status::Failed } else { Status::Refused };
+        Outcome { status, message: e.msg().to_string(), project }
+    }
+
+    /// Was it done?
+    pub fn ok(&self) -> bool {
+        self.status == Status::Ok
+    }
+
+    /// For a person: the message, or `refused: …` / `failed: …`.
+    pub fn said(&self) -> String {
+        match self.status {
+            Status::Ok => self.message.clone(),
+            Status::Refused | Status::Failed => format!("{}: {}", self.status, self.message),
+        }
+    }
+
+    /// As an error for a caller that waited: `refused by serve: …` or `failed on serve: …`.
+    pub fn into_result(self) -> Result<Outcome> {
+        match self.status {
+            Status::Ok => Ok(self),
+            Status::Refused => Err(Error::with(ErrorKind::Refused, format!("refused by serve: {}", self.message))),
+            // serve is the tool that ran and failed, for the one who waited.
+            Status::Failed => Err(Error::with(ErrorKind::ToolFailed, format!("failed on serve: {}", self.message))),
+        }
+    }
 }
 
 pub(super) fn render_outcome(o: &Outcome) -> String {
     format!(
         "format: {OUTCOME_FORMAT}\nstatus: {}\nproject: {}\nmessage: {}\n",
-        if o.ok { "ok" } else { "refused" },
+        o.status,
         o.project,
         o.message.replace('\n', " ")
     )
@@ -201,11 +252,13 @@ pub const OUTCOME_FORMAT: &str = "magvault-outcome/1";
 pub(super) fn parse_outcome(text: &str) -> Outcome {
     let text = match crate::textfile::versioned(text, OUTCOME_FORMAT) {
         Ok(t) => t,
-        Err(e) => return Outcome { ok: false, message: e, project: String::new() },
+        Err(e) => return Outcome::refused(e, String::new()),
     };
     let kv = parse_config(text);
     let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
-    Outcome { ok: get("status") == "ok", message: get("message"), project: get("project") }
+    // A word from a newer serve is not done; its message says why.
+    let status = get("status").parse().unwrap_or(Status::Refused);
+    Outcome { status, message: get("message"), project: get("project") }
 }
 
 /// Is `serve` running (its heartbeat is fresh)?
@@ -306,11 +359,7 @@ pub fn wait(cfg: &Config, id: &str, timeout: Duration) -> Result<Outcome> {
 /// Submit and wait: the request's outcome as a result (refused → error).
 pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
     submit(cfg, req)?;
-    let o = wait(cfg, &req.id, timeout)?;
-    if !o.ok {
-        crate::bail!("refused by serve: {}", o.message);
-    }
-    Ok(o)
+    wait(cfg, &req.id, timeout)?.into_result()
 }
 
 #[cfg(test)]
@@ -522,23 +571,38 @@ mod tests {
 
     #[test]
     fn outcome_roundtrip() {
-        let o = Outcome { ok: false, message: "x\ny".into(), project: "p".into() };
+        let o = Outcome::refused("x\ny".into(), "p".into());
         let back = parse_outcome(&render_outcome(&o));
-        assert_eq!((back.ok, back.message.as_str(), back.project.as_str()), (false, "x y", "p"));
+        assert_eq!((back.ok(), back.message.as_str(), back.project.as_str()), (false, "x y", "p"));
         // As written (the version line first), and without the line (before Wave 6).
-        for o in [o, Outcome { ok: true, message: "requirements changed".into(), project: "Night".into() }] {
+        for o in [o, Outcome::done("requirements changed".into(), "Night".into())] {
             let text = render_outcome(&o);
             let line = format!("format: {OUTCOME_FORMAT}\n");
             assert!(text.starts_with(&line));
             let now = parse_outcome(&text[line.len()..]);
             let with = parse_outcome(&text);
-            assert_eq!((with.ok, with.message, with.project), (now.ok, now.message, now.project));
+            assert_eq!((with.ok(), with.message, with.project), (now.ok(), now.message, now.project));
         }
         let newer = parse_outcome(&format!(
             "format: magvault-outcome/2\n{}",
-            render_outcome(&Outcome { ok: true, message: String::new(), project: String::new() })
+            render_outcome(&Outcome::done(String::new(), String::new()))
         ));
-        assert!(!newer.ok && newer.message.contains("magvault-outcome/2"));
+        assert!(!newer.ok() && newer.message.contains("magvault-outcome/2"));
+    }
+
+    #[test]
+    fn a_failure_is_its_own_status_and_an_unknown_word_is_not_done() {
+        let failed = Outcome::not_done(&Error::with(ErrorKind::Io, "disk full"), "p".into());
+        let text = render_outcome(&failed);
+        assert!(text.contains("\nstatus: failed\n"), "{text}");
+        assert_eq!(parse_outcome(&text), failed);
+        assert_eq!(failed.said(), "failed: disk full");
+        assert_eq!(failed.into_result().unwrap_err().msg(), "failed on serve: disk full");
+        let rule = Outcome::not_done(&Error::new("no project X".into()), String::new());
+        assert_eq!((rule.status, rule.said()), (Status::Refused, "refused: no project X".to_string()));
+        assert_eq!(rule.into_result().unwrap_err().msg(), "refused by serve: no project X");
+        let later = parse_outcome(&format!("format: {OUTCOME_FORMAT}\nstatus: postponed\nmessage: m\n"));
+        assert_eq!((later.status, later.message.as_str()), (Status::Refused, "m"), "a newer word is not done");
     }
 
     /// A request of `action` with every field it carries set to a value its checks take,

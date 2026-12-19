@@ -49,7 +49,7 @@ fn an_autosave_then_the_card_write_land_in_the_database_and_on_the_mag_card() {
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 3);
     for r in [&save, &card, &complete] {
         let o = projects::result(&s.cfg, &r.id).unwrap();
-        assert!(o.ok, "{:?}: {}", r.action, o.message);
+        assert!(o.ok(), "{:?}: {}", r.action, o.message);
     }
     assert_eq!(mags::clip_log(&s.db, &clip).unwrap(), Some(logged()));
     let on_card = MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap();
@@ -77,9 +77,9 @@ fn what_serve_cannot_store_is_refused_and_logged() {
     queue(&s, &revert);
     projects::apply_spool(&s.cfg, &s.db, &s.log);
     let o = projects::result(&s.cfg, &bad.id).unwrap();
-    assert!(!o.ok && o.message.contains("';'"), "{}", o.message);
+    assert!(!o.ok() && o.message.contains("';'"), "{}", o.message);
     let o = projects::result(&s.cfg, &revert.id).unwrap();
-    assert!(!o.ok && o.message.contains("no mag card backup"), "{}", o.message);
+    assert!(!o.ok() && o.message.contains("no mag card backup"), "{}", o.message);
     assert!(log_lines(&s, "WARN", "logging").iter().any(|l| l.contains("log-revert by ")));
     assert_eq!(mags::clip_log(&s.db, &clip_id(&mag_id, 0)).unwrap(), Some(ClipLog::default()));
 }

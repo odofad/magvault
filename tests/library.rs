@@ -37,7 +37,7 @@ fn add_clips_then_export_writes_the_card_and_asks_for_the_cold_mag() {
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 4);
     for r in &all {
         let o = projects::result(&s.cfg, &r.id).unwrap();
-        assert!(o.ok, "{:?}: {}", r.action, o.message);
+        assert!(o.ok(), "{:?}: {}", r.action, o.message);
     }
     let dir = s.cfg.paths.bins.join("Bamba-Cutaways");
     let card = ExportCard::read(&dir).unwrap();
