@@ -38,6 +38,11 @@ Batch 3, step 1 is done, `523dc7c` to `d0519f2`:
 - With that, batch 3 step 1 is done but for `/2`, below.
 - `magvault-request/2` (D42) is not a refactor: its fields (types, people, species and location ids, `item:` lines) come with D39–D41's data in Phase 8. It is written then, on the typed body.
 
+Batch 3, step 2 is done, `e09d3be` to `f22f90e`:
+- C13: `textfile::atomic_write_mode` sets the mode on the temp file before the rename; `publish` writes a list for clients only when it changed; `replace_quickly` is the heartbeat's. The six copies are gone.
+- C4: `layout.rs` names every spool, answer folder and file clients read, with its mode. The two `spool_dir`s that were different folders are gone.
+- C2, C12: `projects/spool.rs` is the one pass for the admin's and the producers' spools and each client key's Job card and Library folders. Each file is read once and safely, ordered by `seq`, checked against its queue's rules (one match, `allowed`), applied, logged and answered. `Sender` says who sent it; it shows as before, so log lines and `created_by` do not change. Changes, client queues only: a link or folder named `.req` is refused and logged (it was read through the link); Job card requests go by `seq` (they went by file name); a failed answer is logged (the gate only timed out).
+
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
