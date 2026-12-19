@@ -8,7 +8,9 @@ Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 rete
 - D6, the fail-closed check only, `70fc2f5`; B16 `b64896c`, B13 `5b22174`, D16 `cdbccea`;
 - the `read_errors_as_defaults` measure `abcc708` (81, may only go down); C18, the D6 docs and D5's stale texts `5d80a43`.
 
-Batches 2–5 and the five decisions in section 6 are open.
+Batch 2, step 1 is done too, `eb236e3` to `12284db`: the command line takes nothing from the TUI but the two calls that start one (D2, and B4's moves). `zmag::view`, `cliplog::view`, `library::gate::{request_words, proxy_of, ClipProxy}`, `projects::jobcard::log_line` and `util::{cut, cut_left}` are where the CLI's shared reads and words now live, and the `cli_uses_tui` measure stays at 0.
+
+The rest of batches 2–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
 - A: the server TUI;
