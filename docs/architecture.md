@@ -206,4 +206,9 @@ flowchart LR
 - The shared keys (F1, `d`, and from Phase 8 the rest of D8) are handled once, in
   `tui/server/keys.rs`, before the screen's own keys, unless the screen is taking text.
   A new module is a row in `MODULES` (its dashboard letter, name and who may open it).
+- The server TUI sends requests to serve through one tracker (`tui/server/requests.rs`): a
+  batch waits, one at a time; a screen may keep a request for the next batch or send one
+  without waiting. While a batch waits, a key that would send is refused with one message.
+- serve's state is `gate::ServeState`; its wire words (`serve alive`, `serve down: …`,
+  `serve state unknown: …`) are written and read only there.
 - Anything a TUI does has a CLI path or a recorded gap in `docs/tui-cli-parity.md`.

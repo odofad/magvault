@@ -22,7 +22,8 @@
 //! Files: `app` (the state, and `MODULES`: each module's dashboard letter, name and who may
 //! open it), `keys` (the dashboard, the shared keys and popups, then each screen's own),
 //! `view` (the header, footer, dashboard and popups; each screen's frame and F1 help are in
-//! its folder), `data` (what the dashboard shows), `run` (the terminal loop), one folder per
+//! its folder), `data` (what the dashboard shows), `requests` (what was sent to serve and
+//! waits for its answer), `run` (the terminal loop), one folder per
 //! screen with its state, keys and drawing (`project_manager`, `encoder`, `logging`,
 //! `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), `tests`
 //! (fixtures and the tests that span keys and screens).

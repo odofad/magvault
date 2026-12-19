@@ -16,6 +16,12 @@ Batch 2, step 2 is done, `7dd3a60` to `a51ba03`, with no change in behaviour but
 - A6: F1 and `d` are handled once, before the screen's keys, unless the screen is taking text or asking; `input::cycle_in` replaces the six copies of Tab over the panes. A test checks both keys on every screen. On the Zmag manager F1 no longer clears the status line.
 - Not done: A6's per-screen key tables that would render the keys line and the F1 help. They change the text of every screen, so they come with D8 in Phase 8, when those lines change anyway.
 
+Batch 2, step 3 is done, `94b21cf` to `7fcac13`:
+- C7: `gate::ServeState { Alive, Down, Unknown }` writes and parses the wire words; the nine text comparisons are gone, and the wire is pinned by a test.
+- A4 (and A12's policy): one tracker, `tui/server/requests.rs`, holds the batch that waits, what is kept for the next one, and Logging's requests that go without waiting. Its rules are tested without a terminal. One busy rule: a key that would send while a batch waits is refused on the status line with one message. Change: the Project manager, Encoder and Library no longer use a popup for it.
+- A3: the Zmag manager follows a copy by its ids; Settings' "nothing to save" is its own step; an action that did not run is `Popup::Failed`; the help's closing line is added by the popup, not searched for.
+- B7 is done for serve's state only. Its client parts (gate refusals, the commit status, pipeline stages, field-set candidates) go with batch 3 step 4, and the wider measure with batch 4 (D13).
+
 The rest of batches 2–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
