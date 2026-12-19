@@ -71,8 +71,7 @@ impl App {
                     }
                     ('c', _, _) => {
                         let action = if p.open { RequestAction::Close } else { RequestAction::Reopen };
-                        let mut r = Request::new(action).ok()?;
-                        r.project = p.id.clone();
+                        let r = Request::on_project(action, &p.id).ok()?;
                         let what = if p.open {
                             format!("Close {}? It is hidden from ingest; files do not move.", p.label())
                         } else {
@@ -118,9 +117,7 @@ impl App {
             }
             KeyCode::Enter => {
                 let target = &into[sel];
-                let mut r = Request::new(RequestAction::Merge).ok()?;
-                r.project = temp.id.clone();
-                r.target = target.id.clone();
+                let r = Request::merge(&temp.id, &target.id).ok()?;
                 let mut text = vec![
                     format!("Merge {} into {}?", temp.label(), target.name),
                     format!(
@@ -194,25 +191,18 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
     }
     crate::textfile::check_card_field("project name", &name).map_err(|e| e.into_msg())?;
     crate::textfile::check_card_field("project notes", &f.notes).map_err(|e| e.into_msg())?;
-    let new = |a: RequestAction| Request::new(a).map_err(|e| e.into_msg());
+    let made = |r: crate::error::Result<Request>| r.map_err(|e| e.into_msg());
     match (f.mode, &f.project) {
         (FormMode::Create, _) => {
             if f.req.fps.is_none() {
                 return Err("a frame rate is required (24, 25, 30, 50 or 60)".into());
             }
-            let mut r = new(RequestAction::Create)?;
-            r.name = name;
-            r.requirements = Some(f.req);
-            r.notes = f.notes.trim().to_string();
-            Ok(vec![r])
+            Ok(vec![made(Request::create(&name, Some(f.req), f.notes.trim()))?])
         }
         (FormMode::Approve, Some(p)) => {
-            let mut r = new(RequestAction::Approve)?;
-            r.project = p.id.clone();
-            if name != p.name {
-                r.name = name;
-            }
-            Ok(vec![r])
+            // The temp's own name is kept: none is sent.
+            let new_name = if name != p.name { name.as_str() } else { "" };
+            Ok(vec![made(Request::named(RequestAction::Approve, &p.id, new_name))?])
         }
         (FormMode::Edit, Some(p)) => {
             if f.req.fps.is_none() {
@@ -220,16 +210,10 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
             }
             let mut v = Vec::new();
             if name != p.name {
-                let mut r = new(RequestAction::Rename)?;
-                r.project = p.id.clone();
-                r.name = name;
-                v.push(r);
+                v.push(made(Request::named(RequestAction::Rename, &p.id, &name))?);
             }
             if f.req != p.requirements {
-                let mut r = new(RequestAction::Requirements)?;
-                r.project = p.id.clone();
-                r.requirements = Some(f.req);
-                v.push(r);
+                v.push(made(Request::requirements(&p.id, f.req))?);
             }
             if v.is_empty() {
                 return Err("nothing changed".into());

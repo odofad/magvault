@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::library::gate::{self as lg, LibClip, LibMag};
 use crate::library::{ExportName, ExportView};
 use crate::projects::store::Project;
-use crate::projects::{Request, RequestAction};
+use crate::projects::Request;
 use crate::*;
 use std::time::Duration;
 
@@ -146,9 +146,7 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         ("exports", "show", [e]) => export_show(lib, &find_export(lib, e)?)?,
         ("exports", "add", [e, m, clips @ ..]) if !clips.is_empty() => export_add(lib, e, m, clips)?,
         ("exports", "start", [e]) => {
-            let mut r = Request::new(RequestAction::ExportStart)?;
-            r.export = find_export(lib, e)?.id;
-            vec![lib.send(&r)?]
+            vec![lib.send(&Request::export_start(&find_export(lib, e)?.id)?)?]
         }
         ("mags", "list" | "show" | "pull", _) | ("exports", "list" | "show" | "new" | "add" | "start", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
@@ -292,9 +290,7 @@ fn export_new(lib: &dyn Lib, name: &str, key: &str) -> Result<String> {
         bail!("there is an export named {name} already (`exports add` adds to it)");
     }
     let p = project(&lib.projects()?, key)?;
-    let mut r = Request::new(RequestAction::ExportCreate)?;
-    (r.export, r.project, r.name) = (util::uuid_v4()?, p.id, name.to_string());
-    lib.send(&r)
+    lib.send(&Request::export_create(&util::uuid_v4()?, &p.id, name)?)
 }
 
 /// `exports add <export> <mag> <clip>…`: each clip (its path in the mag) added in order.
@@ -308,9 +304,7 @@ fn export_add(lib: &dyn Lib, export: &str, mag: &str, clips: &[String]) -> Resul
             .iter()
             .find(|c| c.rel == *k || c.id == *k)
             .ok_or_else(|| Error::new(format!("no clip {k:?} in {} (see `mags show`)", m.mag.folder)))?;
-        let mut r = Request::new(RequestAction::ExportAdd)?;
-        (r.export, r.clip) = (e.id.clone(), c.id.clone());
-        reqs.push(r);
+        reqs.push(Request::export_add(&e.id, &c.id)?);
     }
     reqs.iter().map(|r| lib.send(r)).collect()
 }
@@ -319,6 +313,7 @@ fn export_add(lib: &dyn Lib, export: &str, mag: &str, clips: &[String]) -> Resul
 mod tests {
     use super::*;
     use crate::mag::store::{MagState, MagStatus, ProxyStatus};
+    use crate::projects::RequestAction;
     use std::cell::RefCell;
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";

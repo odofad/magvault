@@ -51,9 +51,7 @@ pub(super) fn server_settings(cfg: &config::Config, cli: &mut Cli) -> Result<()>
         }
         Some("set") => {
             let changes = server_changes(&cfg.dir, &now, &pairs(&pos[1..])?)?;
-            let mut req = projects::Request::new(projects::RequestAction::SettingsSave)?;
-            req.settings = changes;
-            let o = projects::run(cfg, &req, wait)?;
+            let o = projects::run(cfg, &projects::Request::settings_save(changes)?, wait)?;
             println!("{}", util::esc(&o.message));
             Ok(())
         }

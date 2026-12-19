@@ -6,7 +6,7 @@
 //!
 //! Files: this one (reading the roots, the keys' requests), `view`.
 
-use super::{Action, App, Request, RequestAction, Screen};
+use super::{Action, App, Request, Screen};
 use crate::config::roots;
 use crate::config::Config;
 pub use crate::tui::settings::{Discard, Row, Settings};
@@ -38,11 +38,7 @@ impl App {
     pub fn settings_key(&mut self, k: KeyEvent) -> Option<Action> {
         match self.settings.key(k) {
             Step::Stay => None,
-            Step::Save(changes) => {
-                let mut r = Request::new(RequestAction::SettingsSave).ok()?;
-                r.settings = changes;
-                Some(Action::Submit(vec![r]))
-            }
+            Step::Save(changes) => Some(Action::Submit(vec![Request::settings_save(changes).ok()?])),
             Step::Refused(why) => {
                 self.status = Some((false, why));
                 None
@@ -96,6 +92,7 @@ mod tests {
     use super::fixtures::settings_app;
     use super::*;
     use crate::config::roots::RootCheck;
+    use crate::projects::RequestAction;
     use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
     fn ctrl_s() -> KeyEvent {

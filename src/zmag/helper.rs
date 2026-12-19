@@ -210,11 +210,9 @@ pub fn split_steps(out: &str) -> (Vec<&str>, Vec<&str>) {
 /// The helper refused a drive SMART calls failing: have serve remember its serial, so the
 /// drive lists show it red and skip it from now on. Sent without waiting for the answer.
 fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op, msg: &str) {
-    use crate::projects::{Request, RequestAction};
+    use crate::projects::Request;
     let Some(serial) = op.failing_serial(msg) else { return };
-    let Ok(mut r) = Request::new(RequestAction::DriveFailing) else { return };
-    r.name = serial;
-    r.notes = msg.chars().take(300).collect();
+    let Ok(r) = Request::drive_failing(&serial, msg) else { return };
     if let Err(e) = crate::projects::submit(cfg, &r) {
         log.warn("zmag", &format!("drive {} not remembered as failing: {}", r.name, e.msg()));
     }

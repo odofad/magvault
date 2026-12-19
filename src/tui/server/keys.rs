@@ -104,7 +104,7 @@ impl App {
             if m != Module::Encoder || self.requests.waiting() {
                 return None;
             }
-            return Some(Action::Submit(vec![Request::new(RequestAction::EncoderOpen).ok()?]));
+            return Some(Action::Submit(vec![Request::bare(RequestAction::EncoderOpen).ok()?]));
         }
         match m {
             Module::Projects => {

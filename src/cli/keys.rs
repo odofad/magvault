@@ -14,7 +14,7 @@
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::keys::{self, handover};
-use crate::projects::{Request, RequestAction};
+use crate::projects::Request;
 use crate::*;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -81,9 +81,7 @@ fn add_request(list: &[keys::ClientKey], label: &str, public: &str) -> Result<Re
         bail!("this key is {}'s already", k.label);
     }
     eprintln!("adding {label} ({})", keys::fingerprint(&blob));
-    let mut r = Request::new(RequestAction::KeyAdd)?;
-    (r.name, r.public_key) = (label.to_string(), public.trim().to_string());
-    Ok(r)
+    Request::key_add(label, public.trim())
 }
 
 /// `add <label> -`: the public key line on stdin (`< client.pub`).
@@ -94,9 +92,7 @@ fn stdin_line() -> Result<String> {
 }
 
 fn revoke_request(label: &str) -> Result<Request> {
-    let mut r = Request::new(RequestAction::KeyRevoke)?;
-    r.name = label.to_string();
-    Ok(r)
+    Request::key_revoke(label)
 }
 
 fn send(cfg: &config::Config, r: &Request, wait: Duration) -> Result<()> {
@@ -134,8 +130,7 @@ fn generate(
         check_out(p)?;
     }
     let g = handover::generate(label).map_err(|e| Error::new(format!("no key generated: {}", e.msg())))?;
-    let mut r = Request::new(RequestAction::KeyAdd)?;
-    (r.name, r.public_key) = (label.to_string(), g.public.clone());
+    let r = Request::key_add(label, &g.public)?;
     // serve did not add it: the private key is no use to anyone and is dropped (wiped).
     // Its answer goes to stderr: stdout carries the private key alone when it is printed
     // (`keys generate x | ssh client 'cat > key'`).
@@ -202,6 +197,7 @@ fn print_once(key: &handover::PrivateKey) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::projects::RequestAction;
 
     #[test]
     fn a_key_is_checked_before_anything_is_sent() {

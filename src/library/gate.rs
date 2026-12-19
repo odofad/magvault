@@ -81,17 +81,16 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
 /// `export-start <export>`: queued in the client's `library/` folder with its sequence
 /// number (D2); serve's answer is the reply, `ok <message>`.
 fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Path, client: &str) -> Result<String> {
-    let mut r = Request::new(action)?;
     let uuid = |s: &str| if crate::util::uuid_ok(s) { Ok(s.to_string()) } else { crate::bail!("{s:?} is not a UUID") };
-    match (action, args) {
+    let r = match (action, args) {
         (RequestAction::ExportCreate, [export, project, name]) => {
             super::check_name(name).map_err(Error::new)?;
-            (r.export, r.project, r.name) = (uuid(export)?, uuid(project)?, name.to_string());
+            Request::export_create(&uuid(export)?, &uuid(project)?, name)?
         }
-        (RequestAction::ExportAdd, [export, clip]) => (r.export, r.clip) = (uuid(export)?, uuid(clip)?),
-        (RequestAction::ExportStart, [export]) => r.export = uuid(export)?,
+        (RequestAction::ExportAdd, [export, clip]) => Request::export_add(&uuid(export)?, &uuid(clip)?)?,
+        (RequestAction::ExportStart, [export]) => Request::export_start(&uuid(export)?)?,
         _ => crate::bail!("{action}: wrong arguments"),
-    }
+    };
     if let Err(st) = crate::gate::serve_state(results).alive() {
         crate::bail!("{st}; nothing was sent");
     }

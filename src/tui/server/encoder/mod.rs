@@ -7,10 +7,7 @@ pub mod view;
 
 impl App {
     pub(super) fn job_request(&self, action: RequestAction) -> Option<Request> {
-        let j = self.selected_job()?;
-        let mut r = Request::new(action).ok()?;
-        r.job = j.id.clone();
-        Some(r)
+        Request::on_job(action, &self.selected_job()?.id).ok()
     }
 
     pub(super) fn encoder_key(&mut self, k: KeyEvent) -> Option<Action> {
@@ -35,7 +32,7 @@ impl App {
             _ if self.busy() => None,
             KeyCode::Char('p') => {
                 use RequestAction::{EncoderPause, EncoderResume};
-                let r = Request::new(if self.data.paused { EncoderResume } else { EncoderPause }).ok()?;
+                let r = Request::bare(if self.data.paused { EncoderResume } else { EncoderPause }).ok()?;
                 Some(Action::Submit(vec![r]))
             }
             KeyCode::Char('e') => self.open_profiles(crate::profile_edit::ProfileKind::Encoder),
@@ -97,9 +94,7 @@ impl App {
                     }
                     _ => {
                         let p = (j.priority + if c == '+' { 1 } else { -1 }).clamp(-9, 9);
-                        let mut r = self.job_request(RequestAction::JobPriority)?;
-                        r.priority = Some(p);
-                        Some(Action::Submit(vec![r]))
+                        Some(Action::Submit(vec![Request::job_priority(&j.id, p).ok()?]))
                     }
                 }
             }
@@ -145,12 +140,12 @@ impl App {
             (2, KeyCode::Enter) => {
                 let (_, folder, _, _) = self.data.mags.get(nj.msel)?.clone();
                 let (pid, _, summary) = self.data.profiles.get(nj.psel)?.clone();
-                let mut r = Request::new(RequestAction::JobNew).ok()?;
-                r.mag = folder.clone();
-                r.profile = pid.clone();
-                if !nj.whole {
-                    r.files = nj.clips.iter().zip(&nj.picked).filter(|(_, p)| **p).map(|(c, _)| c.clone()).collect();
-                }
+                let files = if nj.whole {
+                    Vec::new()
+                } else {
+                    nj.clips.iter().zip(&nj.picked).filter(|(_, p)| **p).map(|(c, _)| c.clone()).collect()
+                };
+                let r = Request::job_new(&folder, &pid, files, None).ok()?;
                 let n = if nj.whole { nj.clips.len() } else { r.files.len() };
                 self.popup = Some(Popup::Confirm {
                     text: vec![

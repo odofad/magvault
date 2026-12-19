@@ -12,7 +12,7 @@ use crate::library::gate::ClipProxy;
 use crate::library::ExportView;
 use crate::mag::store::{MagState, MagStatus};
 use crate::projects::store::Project;
-use crate::projects::{Request, RequestAction};
+use crate::projects::Request;
 use crate::tui::input::TextInput;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -139,12 +139,6 @@ impl Library {
         (self.side == Side::Client).then(|| (n(ClipProxy::Local), n(ClipProxy::Missing), n(ClipProxy::Pulling)))
     }
 
-    fn request(&self, action: RequestAction) -> Option<Request> {
-        let mut r = Request::new(action).ok()?;
-        r.export = self.export_id.clone();
-        Some(r)
-    }
-
     /// `a`: the selected clip onto the export; the first time, ask for the export's name.
     pub fn add(&mut self) -> Option<Vec<Request>> {
         let clip = self.clip()?.clone();
@@ -162,9 +156,7 @@ impl Library {
             self.naming_clip = clip.id;
             return None;
         }
-        let mut r = self.request(RequestAction::ExportAdd)?;
-        r.clip = clip.id;
-        Some(vec![r])
+        Some(vec![Request::export_add(&self.export_id, &clip.id).ok()?])
     }
 
     /// This project's exports, by name (the name prompt offers them).
@@ -193,14 +185,10 @@ impl Library {
             Some((id, true)) => self.export_id = id,
             None => {
                 self.export_id = crate::util::uuid_v4().ok()?;
-                let mut create = self.request(RequestAction::ExportCreate)?;
-                (create.name, create.project) = (name, project);
-                reqs.push(create);
+                reqs.push(Request::export_create(&self.export_id, &project, &name).ok()?);
             }
         }
-        let mut add = self.request(RequestAction::ExportAdd)?;
-        add.clip = std::mem::take(&mut self.naming_clip);
-        reqs.push(add);
+        reqs.push(Request::export_add(&self.export_id, &std::mem::take(&mut self.naming_clip)).ok()?);
         self.naming = None;
         self.note = None;
         Some(reqs)
@@ -212,7 +200,7 @@ impl Library {
             self.note = Some("nothing to export yet: a adds the selected clip".into());
             return None;
         }
-        Some(vec![self.request(RequestAction::ExportStart)?])
+        Some(vec![Request::export_start(&self.export_id).ok()?])
     }
 
     /// Tab / Shift-Tab, Left / Right, Enter: the next or previous pane, round.
@@ -371,6 +359,7 @@ pub(crate) mod fixtures {
 mod tests {
     use super::fixtures::*;
     use super::*;
+    use crate::projects::RequestAction;
 
     fn library() -> Library {
         let mut l = Library::default();

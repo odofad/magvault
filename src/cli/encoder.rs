@@ -30,7 +30,7 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     let db = || db::Db::open_readonly(&cfg.paths.db_file());
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("status");
-    let mut req = match sub {
+    let action: projects::RequestAction = match sub {
         "status" => {
             cli.reject_unknown(&[])?;
             let db = db()?;
@@ -57,8 +57,8 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         }
         "show" => return job_show(&db()?, cli),
         "clips" => return mag_clips(&db()?, cli),
-        "pause" | "resume" => projects::Request::new(format!("encoder-{sub}").parse()?)?,
-        "retry" | "cancel" | "requeue" | "priority" | "new" => projects::Request::new(format!("job-{sub}").parse()?)?,
+        "pause" | "resume" => format!("encoder-{sub}").parse()?,
+        "retry" | "cancel" | "requeue" | "priority" | "new" => format!("job-{sub}").parse()?,
         other => {
             bail!(
                 "unknown encoder action {other:?} (status, show, clips, pause, resume, retry, cancel, requeue, priority, new)"
@@ -68,22 +68,25 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     let arg = |i: usize, what: &str| -> Result<String> {
         pos.get(i).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))
     };
-    match sub {
-        "retry" | "cancel" | "requeue" => req.job = encoder::queue::find_job(&db()?, &arg(1, "a job")?)?,
+    use projects::Request;
+    let req = match sub {
+        "retry" | "cancel" | "requeue" => {
+            Request::on_job(action, &encoder::queue::find_job(&db()?, &arg(1, "a job")?)?)?
+        }
         "priority" => {
-            req.job = encoder::queue::find_job(&db()?, &arg(1, "a job")?)?;
+            let job = encoder::queue::find_job(&db()?, &arg(1, "a job")?)?;
             let p = arg(2, "a priority (-9 to 9)")?;
-            req.priority = Some(
-                p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} must be a number from -9 to 9")))?,
-            );
+            let p =
+                p.parse::<i64>().map_err(|_| Error::new(format!("priority {p:?} must be a number from -9 to 9")))?;
+            Request::job_priority(&job, p)?
         }
         "new" => {
-            req.mag = arg(1, "a mag (folder or UUID)")?;
-            req.profile = cli.take("--profile").ok_or_else(|| Error::new("encoder new needs --profile <id>".into()))?;
-            req.files = cli.take_all("--file");
+            let mag = arg(1, "a mag (folder or UUID)")?;
+            let profile = cli.take("--profile").ok_or_else(|| Error::new("encoder new needs --profile <id>".into()))?;
+            Request::job_new(&mag, &profile, cli.take_all("--file"), None)?
         }
-        _ => {}
-    }
+        _ => Request::bare(action)?, // pause, resume
+    };
     if pos.len()
         > match sub {
             "priority" => 3,

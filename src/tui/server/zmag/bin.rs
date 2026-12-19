@@ -88,11 +88,7 @@ impl App {
                 let reqs: Vec<Request> = b
                     .chosen(&list)
                     .iter()
-                    .filter_map(|m| {
-                        let mut r = Request::new(RequestAction::MagUnevict).ok()?;
-                        r.mag = m.id.clone();
-                        Some(r)
-                    })
+                    .filter_map(|m| Request::on_mag(RequestAction::MagUnevict, &m.id).ok())
                     .collect();
                 b.marked.clear();
                 return self.zmag_submit_all(reqs);

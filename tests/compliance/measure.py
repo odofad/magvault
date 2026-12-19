@@ -310,6 +310,8 @@ MEASURES = {
                                             exclude=("src/tui/server/keys.rs", "src/tui/client/keys.rs"))),
     "requests_outside_tracker": ("§20", "server TUI requests sent to serve outside the loop's tracker (tui/server/run.rs)",
                                  lambda: grep(r"\bprojects::submit\(", files=tui_files("src/tui/server/"), exclude=("src/tui/server/run.rs",))),
+    "requests_built_by_hand": ("§3", "requests made with Request::new outside src/projects/ (use its typed constructor)",
+                               lambda: grep(r"\bRequest::new\(", exclude=("src/projects/",))),
     "text_decisions": ("§4", "our own words (status, refusal, title) compared to decide something",
                        lambda: grep(TEXT_DECISION, in_strings=True)),
     "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)",

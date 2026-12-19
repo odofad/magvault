@@ -48,7 +48,7 @@ pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
                 bail!("the logging of {} is not marked complete", m.mag.folder);
             }
             confirmed(yes, &format!("open the logging of {} again", m.mag.folder))?;
-            vec![mag_request(RequestAction::LogReopen, &m.mag.id)?]
+            vec![Request::on_mag(RequestAction::LogReopen, &m.mag.id)?]
         }
         ("revert", [m]) => {
             let m = mag(&data.mags, m)?;
@@ -57,7 +57,7 @@ pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
                 m.mag.folder
             );
             confirmed(yes, &what)?;
-            vec![mag_request(RequestAction::LogRevert, &m.mag.id)?]
+            vec![Request::on_mag(RequestAction::LogRevert, &m.mag.id)?]
         }
         ("list" | "show" | "set" | "complete" | "open" | "revert", _) => {
             bail!("logging {sub}: wrong arguments (see `magvault logging --help`)")
@@ -89,12 +89,6 @@ fn mag<'a>(mags: &'a [MagRow], key: &str) -> Result<&'a MagRow> {
     mags.iter()
         .find(|m| m.mag.folder == key || m.mag.id == key)
         .ok_or_else(|| Error::new(format!("no mag {:?} to log (see `magvault logging`)", util::esc(key))))
-}
-
-fn mag_request(action: RequestAction, id: &str) -> Result<Request> {
-    let mut r = Request::new(action)?;
-    r.mag = id.to_string();
-    Ok(r)
 }
 
 /// The mag list: folder, project, logged / clips, complete.
@@ -157,9 +151,7 @@ fn set_requests(m: &MagRow, clips: &[ClipRow], clip: &str, fields: &[String]) ->
         cliplog::set_field(&mut row, name.trim(), value).map_err(Error::new)?;
     }
     let log = ClipLog::from_row(&row).map_err(Error::new)?;
-    let mut r = Request::new(RequestAction::LogClip)?;
-    (r.clip, r.log) = (c.id.clone(), log);
-    Ok(vec![r, mag_request(RequestAction::LogCard, &m.mag.id)?])
+    Ok(vec![Request::log_clip(&c.id, log)?, Request::on_mag(RequestAction::LogCard, &m.mag.id)?])
 }
 
 /// `complete`: asks when some clips are not logged, as the screen does.
@@ -174,7 +166,7 @@ fn complete_requests(m: &MagRow, yes: Yes) -> Result<Vec<Request>> {
         );
         confirmed(yes, &what)?;
     }
-    Ok(vec![mag_request(RequestAction::LogComplete, &m.mag.id)?])
+    Ok(vec![Request::on_mag(RequestAction::LogComplete, &m.mag.id)?])
 }
 
 #[cfg(test)]

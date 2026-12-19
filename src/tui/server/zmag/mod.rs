@@ -283,8 +283,7 @@ impl App {
             KeyCode::Char('c') => return self.copy_request(),
             KeyCode::Char('a') => {
                 let to = if z.data.auto == Auto::On { Auto::Off } else { Auto::On };
-                let mut r = Request::new(RequestAction::ZmagAuto).ok()?;
-                r.name = to.word().into();
+                let r = Request::zmag_auto(to).ok()?;
                 return self.zmag_submit(r);
             }
             KeyCode::Char('e') => return self.evict_request(),
@@ -322,8 +321,7 @@ impl App {
                 Some((false, format!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len())));
             return None;
         }
-        let mut r = Request::new(RequestAction::MagEvict).ok()?;
-        r.mag = m.id.clone();
+        let r = Request::on_mag(RequestAction::MagEvict, &m.id).ok()?;
         self.zmag_submit(r)
     }
 
@@ -362,8 +360,7 @@ impl App {
                 None
             }
             KeyCode::Enter if text.trim() == zmag => {
-                let mut r = Request::new(RequestAction::ZmagForget).ok()?;
-                r.name = zmag;
+                let r = Request::zmag_forget(&zmag).ok()?;
                 self.zmag_submit(r)
             }
             KeyCode::Enter => {
@@ -392,14 +389,8 @@ impl App {
                 None
             }
             KeyCode::Enter if text.trim() == "yes" => {
-                let reqs: Vec<Request> = mags
-                    .iter()
-                    .filter_map(|(id, _, _)| {
-                        let mut r = Request::new(RequestAction::MagPurge).ok()?;
-                        r.mag = id.clone();
-                        Some(r)
-                    })
-                    .collect();
+                let reqs: Vec<Request> =
+                    mags.iter().filter_map(|(id, _, _)| Request::on_mag(RequestAction::MagPurge, id).ok()).collect();
                 if let Sub::Bin(b) = &mut self.zmag.sub {
                     b.marked.clear();
                 }
@@ -453,8 +444,7 @@ impl App {
             self.status = Some((false, why));
             return None;
         }
-        let mut r = Request::new(RequestAction::ZmagCopy).ok()?;
-        (r.mag, r.name) = (m.id.clone(), t.id.clone());
+        let r = Request::zmag_copy(&m.id, &t.id).ok()?;
         // The first of a quick burst is the one the line follows.
         self.zmag.watch.get_or_insert(CopyWatch { mag_id: m.id.clone(), zmag_id: t.id.clone() });
         self.zmag_submit(r)

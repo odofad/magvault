@@ -41,6 +41,7 @@ use store::{Kind, Project};
 
 mod action;
 mod apply;
+mod build;
 mod checks;
 pub mod jobcard;
 pub mod pullback;

@@ -11,7 +11,7 @@
 //!
 //! Files: this one (the state, its keys and the work the loop does for it), `view`.
 
-use super::{Action, App, Request, RequestAction, Screen};
+use super::{Action, App, Request, Screen};
 use crate::config::Config;
 use crate::keys::handover::{self, Drive, PrivateKey, KEY_FILE};
 use crate::keys::{self, ClientKey};
@@ -118,8 +118,7 @@ impl KeyScreen {
     fn discard(&mut self) -> Option<Request> {
         let h = self.hand.take()?;
         self.note = Some((false, handover::discarded_note(&h.label)));
-        let mut r = Request::new(RequestAction::KeyRevoke).ok()?;
-        r.name = h.label;
+        let r = Request::key_revoke(&h.label).ok()?;
         Some(r)
     }
 }
@@ -157,8 +156,7 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
         KeyAct::Load => load(cfg, k),
         KeyAct::Generate(label) => match handover::generate(&label) {
             Ok(g) => {
-                let mut r = Request::new(RequestAction::KeyAdd).ok()?;
-                (r.name, r.public_key) = (label.clone(), g.public.clone());
+                let r = Request::key_add(&label, &g.public).ok()?;
                 let fingerprint = keys::parse_public(&g.public).map(|(_, b)| keys::fingerprint(&b)).unwrap_or_default();
                 k.hand = Some(Hand { label, fingerprint, private: g.private });
                 k.flow = Flow::Shown;
@@ -305,8 +303,7 @@ impl App {
                         return None;
                     }
                 };
-                let mut r = Request::new(RequestAction::KeyAdd).ok()?;
-                (r.name, r.public_key) = (l.clone(), pk);
+                let r = Request::key_add(&l, &pk).ok()?;
                 s.note = Some((true, format!("adding {l} ({fp}): sent to serve")));
                 s.flow = Flow::List;
                 return Some(Action::Submit(vec![r]));
@@ -399,8 +396,7 @@ impl App {
             return None;
         }
         let label = s.selected()?.label.clone();
-        let mut r = Request::new(RequestAction::KeyRevoke).ok()?;
-        r.name = label.clone();
+        let r = Request::key_revoke(&label).ok()?;
         s.note = Some((true, format!("revoking {label}: sent to serve")));
         Some(Action::Submit(vec![r]))
     }
@@ -428,6 +424,7 @@ pub(super) mod fixtures {
 mod tests {
     use super::fixtures::screen_on;
     use super::*;
+    use crate::projects::RequestAction;
     use crate::tui::server::tests::{app, ch, key, press};
     use std::os::unix::fs::PermissionsExt;
 

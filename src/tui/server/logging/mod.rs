@@ -177,9 +177,7 @@ impl Logbook {
 
     /// A request about the selected mag.
     pub fn mag_request(&self, action: RequestAction) -> Option<Request> {
-        let mut r = Request::new(action).ok()?;
-        r.mag = self.mag()?.mag.id.clone();
-        Some(r)
+        Request::on_mag(action, &self.mag()?.mag.id).ok()
     }
 
     /// The typed text goes into the field (trimmed); the field is left.
@@ -198,8 +196,7 @@ impl Logbook {
         if row.saved == self.draft {
             return None;
         }
-        let mut r = Request::new(RequestAction::LogClip).ok()?;
-        (r.clip, r.log) = (row.id.clone(), self.draft.clone());
+        let r = Request::log_clip(&row.id, self.draft.clone()).ok()?;
         self.clips[i].saved = self.draft.clone();
         let logged = self.clips.iter().filter(|c| c.saved.is_logged()).count() as i64;
         if let Some(m) = self.data.mags.get_mut(self.msel) {

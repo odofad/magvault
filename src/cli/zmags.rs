@@ -44,7 +44,7 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
 /// The requests of a changing action, each checked first.
 fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Request>> {
     let each = |action, ms: &[String]| -> Result<Vec<Request>> {
-        ms.iter().map(|m| mag_request(action, &bin_mag(d, m)?.id)).collect()
+        ms.iter().map(|m| Request::on_mag(action, &bin_mag(d, m)?.id)).collect()
     };
     Ok(match (sub, args) {
         ("copy", [m, z]) => vec![copy_request(d, m, z)?],
@@ -61,9 +61,7 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
             vec![r]
         }
         ("auto", [w]) if w == "on" || w == "off" => {
-            let mut r = Request::new(RequestAction::ZmagAuto)?;
-            r.name = w.clone();
-            vec![r]
+            vec![Request::zmag_auto(if w == "on" { crate::zmag::Auto::On } else { crate::zmag::Auto::Off })?]
         }
         ("list" | "mags" | "show" | "bin" | "copy" | "evict" | "unevict" | "purge" | "forget" | "auto", _) => {
             bail!("zmags {sub}: wrong arguments (see `magvault zmags --help`)")
@@ -118,12 +116,6 @@ fn bin_mag<'a>(d: &'a ZData, key: &str) -> Result<&'a MagSize> {
     Ok(m)
 }
 
-fn mag_request(action: RequestAction, id: &str) -> Result<Request> {
-    let mut r = Request::new(action)?;
-    r.mag = id.to_string();
-    Ok(r)
-}
-
 /// `c`: a copy of an online mag to a zmag plugged in and mounted here, not there yet.
 fn copy_request(d: &ZData, key: &str, zmag: &str) -> Result<Request> {
     let m = mag(d, key)?;
@@ -140,9 +132,7 @@ fn copy_request(d: &ZData, key: &str, zmag: &str) -> Result<Request> {
     if d.copies(&m.id).contains(&t.id.as_str()) {
         bail!("{} is already on {}", m.folder, t.id);
     }
-    let mut r = mag_request(RequestAction::ZmagCopy, &m.id)?;
-    r.name = t.id.clone();
-    Ok(r)
+    Request::zmag_copy(&m.id, &t.id)
 }
 
 /// `e`: evict an online mag that has verified copies on two different zmags.
@@ -152,7 +142,7 @@ fn evict_request(d: &ZData, key: &str) -> Result<Request> {
     if copies.len() < 2 {
         bail!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len());
     }
-    mag_request(RequestAction::MagEvict, &m.id)
+    Request::on_mag(RequestAction::MagEvict, &m.id)
 }
 
 /// `x` on a zmag known here but not plugged in.
@@ -161,9 +151,7 @@ fn forget_request(d: &ZData, zmag: &str) -> Result<Request> {
     if !t.unplugged() {
         bail!("only a zmag that is not plugged in can be forgotten ({} is {})", t.id, place(t));
     }
-    let mut r = Request::new(RequestAction::ZmagForget)?;
-    r.name = t.id.clone();
-    Ok(r)
+    Request::zmag_forget(&t.id)
 }
 
 /// Where a zmag is, in words.

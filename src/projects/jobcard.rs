@@ -141,9 +141,7 @@ pub fn gate_jobcard(
     req: Requirements,
     timeout: Duration,
 ) -> Result<Outcome> {
-    let mut r = Request::new(RequestAction::Requirements)?;
-    r.project = project.into();
-    r.requirements = Some(req);
+    let r = Request::requirements(project, req)?;
     gate_request(spool_mine, results, client, r, JOBCARD_DIR, timeout)
 }
 

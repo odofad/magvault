@@ -157,7 +157,7 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
     };
     let db = || db::Db::open_readonly(&cfg.paths.db_file());
     let sub = cli.positional.first().cloned();
-    let mut req = match sub.as_deref() {
+    let action = match sub.as_deref() {
         None => {
             cli.reject_unknown(&["--all"])?;
             let db = db()?;
@@ -170,8 +170,8 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
             return Ok(());
         }
         Some("show") => return project_show(&db()?, cli),
-        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| a.group() != projects::Group::Encoder) => {
-            projects::Request::new(a.parse()?)?
+        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| a.group() == projects::Group::Project) => {
+            a.parse::<projects::RequestAction>()?
         }
         Some(other) => {
             bail!(
@@ -186,38 +186,39 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
     if pos.len() > 2 {
         bail!("projects {}: too many arguments (quote names with spaces)", pos[0]);
     }
-    use projects::RequestAction as A;
-    match req.action {
+    use projects::{Request, RequestAction as A};
+    let req = match action {
         A::Create => {
-            req.name = arg(1, "a name")?;
-            req.requirements = reqs(cli, Default::default())?;
-            req.notes = cli.take("--notes").unwrap_or_default();
+            let notes = cli.take("--notes").unwrap_or_default();
+            Request::create(&arg(1, "a name")?, reqs(cli, Default::default())?, &notes)?
         }
         A::Merge => {
             let db = db()?;
-            req.project = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
+            let temp = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
             let into =
                 cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
-            req.target = projects::store::find(&db, &into)?.id;
+            Request::merge(&temp, &projects::store::find(&db, &into)?.id)?
         }
         A::Approve => {
-            req.project = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
-            req.name = cli.take("--name").unwrap_or_default();
+            let temp = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
+            Request::named(A::Approve, &temp, &cli.take("--name").unwrap_or_default())?
         }
         A::Rename => {
-            req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id;
-            req.name =
+            let p = projects::store::find(&db()?, &arg(1, "the project")?)?.id;
+            let name =
                 cli.take("--name").ok_or_else(|| Error::new("projects rename needs --name <new name>".into()))?;
+            Request::named(A::Rename, &p, &name)?
         }
         A::Requirements => {
             let p = projects::store::find(&db()?, &arg(1, "the project")?)?;
-            req.project = p.id;
-            req.requirements = Some(reqs(cli, p.requirements)?.ok_or_else(|| {
+            let req = reqs(cli, p.requirements)?.ok_or_else(|| {
                 Error::new("projects requirements needs --require-fps, --require-resolution or --require-gop".into())
-            })?);
+            })?;
+            Request::requirements(&p.id, req)?
         }
-        _ => req.project = projects::store::find(&db()?, &arg(1, "the project")?)?.id, // close, reopen
-    }
+        // close, reopen
+        a => Request::on_project(a, &projects::store::find(&db()?, &arg(1, "the project")?)?.id)?,
+    };
     cli.reject_unknown(&[])?;
     let o = projects::run(cfg, &req, std::time::Duration::from_secs(wait))?;
     println!("{}", util::esc(&o.message));
