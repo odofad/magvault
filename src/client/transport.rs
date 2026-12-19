@@ -33,6 +33,9 @@ pub struct Transport {
     link: ServerLink,
     /// The run's issue queue (lines for the server log), if it has one.
     issues: Option<Issues>,
+    /// The shared SSH connection's socket (`state::ssh_control`); none when its path would
+    /// be too long.
+    control: Option<PathBuf>,
 }
 
 /// What `ping` found when the gate answered.
@@ -50,11 +53,43 @@ pub const COMMITTER_DOWN: &str = "server up, committer down";
 /// longest answer (a Job card change waits up to 30 s for serve).
 const GATE_TIMEOUT: Duration = Duration::from_secs(120);
 
-const SSH_OPTS: &[&str] = &["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes"];
+/// Every ssh the client runs: no questions, a bounded connect, and a link that went quiet
+/// noticed within 30 s (a shared connection over a dropped WAN link would otherwise hang).
+const SSH_OPTS: &[&str] = &[
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=10",
+    "-o",
+    "StrictHostKeyChecking=yes",
+    "-o",
+    "ServerAliveInterval=10",
+    "-o",
+    "ServerAliveCountMax=3",
+];
+
+/// How long the shared connection stays open after its last call (audit 2026-12-19, B13:
+/// a TUI refresh was five handshakes).
+const SSH_PERSIST: &str = "ControlPersist=60";
+
+/// ssh's options, the key and the shared connection, without the destination.
+fn ssh_args(key: &Option<PathBuf>, control: &Option<PathBuf>) -> Vec<String> {
+    let mut v: Vec<String> = SSH_OPTS.iter().map(|s| s.to_string()).collect();
+    if let Some(c) = control {
+        let path = format!("ControlPath={}", c.display());
+        v.extend(["-o".into(), "ControlMaster=auto".into(), "-o".into(), path, "-o".into(), SSH_PERSIST.into()]);
+    }
+    if let Some(k) = key {
+        v.push("-i".into());
+        v.push(k.display().to_string());
+    }
+    v
+}
 
 impl Transport {
     pub fn new(cc: &ClientConfig) -> Option<Transport> {
-        cc.server.clone().map(|link| Transport { link, issues: cc.issues.clone() })
+        let control = super::state::ssh_control(cc);
+        cc.server.clone().map(|link| Transport { link, issues: cc.issues.clone(), control })
     }
 
     /// Queue a line for the server log in the run's queue.
@@ -71,12 +106,8 @@ impl Transport {
         }
     }
 
-    fn ssh_base(user: &str, host: &str, key: &Option<PathBuf>) -> Vec<String> {
-        let mut v: Vec<String> = SSH_OPTS.iter().map(|s| s.to_string()).collect();
-        if let Some(k) = key {
-            v.push("-i".into());
-            v.push(k.display().to_string());
-        }
+    fn ssh_base(&self, user: &str, host: &str, key: &Option<PathBuf>) -> Vec<String> {
+        let mut v = ssh_args(key, &self.control);
         v.push(format!("{user}@{host}"));
         v
     }
@@ -89,7 +120,7 @@ impl Transport {
     /// Run one gate command with `input` on its stdin (the `log` verb).
     pub fn call_input(&self, cmd: &str, input: Option<&str>) -> Result<String> {
         let tool = match &self.link {
-            ServerLink::Ssh { user, host, key } => Cmd::new("ssh").args(Self::ssh_base(user, host, key)).arg(cmd),
+            ServerLink::Ssh { user, host, key } => Cmd::new("ssh").args(self.ssh_base(user, host, key)).arg(cmd),
             ServerLink::Local { spool, results, label, config } => {
                 let exe = Cmd::new(std::env::current_exe().ctx("cannot find the magvault binary")?);
                 let exe = match config {
@@ -237,7 +268,7 @@ impl Transport {
     pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path, ui: &dyn Ui) -> Result<()> {
         match &self.link {
             ServerLink::Ssh { user, host, key } => {
-                let e = rsync_shell(key)?;
+                let e = rsync_shell(key, &self.control)?;
                 ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e], ui)
             }
             ServerLink::Local { spool, label, .. } => {
@@ -378,7 +409,7 @@ impl Transport {
         std::fs::write(&list, bytes).ctx(format!("cannot write {}", list.display()))?;
         let (src, extra) = match &self.link {
             ServerLink::Ssh { user, host, key } => {
-                (format!("{user}@{host}:{folder}/"), vec!["-e".to_string(), rsync_shell(key)?])
+                (format!("{user}@{host}:{folder}/"), vec!["-e".to_string(), rsync_shell(key, &self.control)?])
             }
             ServerLink::Local { config, .. } => {
                 let Some(dir) = config else { crate::bail!("the local test transport needs local_config for proxies") };
@@ -413,18 +444,25 @@ impl Transport {
 ///
 /// # Errors
 /// A key path with both kinds of quote, which rsync cannot be given.
-fn rsync_shell(key: &Option<PathBuf>) -> Result<String> {
-    let mut e = std::iter::once("ssh").chain(SSH_OPTS.iter().copied()).collect::<Vec<_>>().join(" ");
-    if let Some(k) = key {
-        let k = k.display().to_string();
-        let quoted = match (k.contains('\''), k.contains('"')) {
-            (false, _) => format!("'{k}'"),
-            (true, false) => format!("\"{k}\""),
-            (true, true) => crate::bail!("the key path {k:?} has both kinds of quote; rsync cannot be given it"),
-        };
-        e.push_str(&format!(" -i {quoted}"));
+fn rsync_shell(key: &Option<PathBuf>, control: &Option<PathBuf>) -> Result<String> {
+    let mut e = String::from("ssh");
+    for a in ssh_args(key, control) {
+        e.push(' ');
+        e.push_str(&shell_word(&a)?);
     }
     Ok(e)
+}
+
+/// One word of rsync's `-e` string: rsync splits it at spaces and honours quotes.
+fn shell_word(a: &str) -> Result<String> {
+    if !a.contains([' ', '\'', '"']) {
+        return Ok(a.to_string());
+    }
+    Ok(match (a.contains('\''), a.contains('"')) {
+        (false, _) => format!("'{a}'"),
+        (true, false) => format!("\"{a}\""),
+        (true, true) => crate::bail!("the path in {a:?} has both kinds of quote; rsync cannot be given it"),
+    })
 }
 
 /// The rsync the proxy pull runs. Unit tests on a machine without rsync use the test
@@ -485,12 +523,27 @@ mod tests {
     #[test]
     fn the_rsync_shell_quotes_the_key_path() {
         let opts = SSH_OPTS.join(" ");
-        assert_eq!(rsync_shell(&None).unwrap(), format!("ssh {opts}"));
-        let e = rsync_shell(&Some(PathBuf::from("/home/dit/my keys/id_ed25519"))).unwrap();
+        assert_eq!(rsync_shell(&None, &None).unwrap(), format!("ssh {opts}"));
+        let e = rsync_shell(&Some(PathBuf::from("/home/dit/my keys/id_ed25519")), &None).unwrap();
         assert_eq!(e, format!("ssh {opts} -i '/home/dit/my keys/id_ed25519'"));
-        let e = rsync_shell(&Some(PathBuf::from("/home/dit/o'neil/key"))).unwrap();
+        let e = rsync_shell(&Some(PathBuf::from("/home/dit/o'neil/key")), &None).unwrap();
         assert!(e.ends_with(" -i \"/home/dit/o'neil/key\""), "{e}");
-        assert!(rsync_shell(&Some(PathBuf::from("/k'\"x"))).is_err());
+        assert!(rsync_shell(&Some(PathBuf::from("/k'\"x")), &None).is_err());
+    }
+
+    #[test]
+    fn every_ssh_shares_one_connection_through_the_socket_in_the_client_folder() {
+        let control = Some(PathBuf::from("/home/dit/my config/ssh-%C"));
+        let args = ssh_args(&None, &control);
+        let shared =
+            ["-o", "ControlMaster=auto", "-o", "ControlPath=/home/dit/my config/ssh-%C", "-o", "ControlPersist=60"];
+        assert!(args.windows(shared.len()).any(|w| w == shared), "{args:?}");
+        let e = rsync_shell(&None, &control).unwrap();
+        assert!(
+            e.contains(" -o ControlMaster=auto -o 'ControlPath=/home/dit/my config/ssh-%C' -o ControlPersist=60"),
+            "{e}"
+        );
+        assert!(!ssh_args(&None, &None).iter().any(|a| a.starts_with("Control")), "no socket: no sharing");
     }
 
     #[test]
@@ -522,6 +575,7 @@ mod tests {
                 config: Some(s.cfg.dir.clone()),
             },
             issues: None,
+            control: None,
         };
         t.pull_proxies(folder, &["A/C1.MP4.mp4".into()], &cache).unwrap();
         let got = cache.join("db").join(folder).join("A");

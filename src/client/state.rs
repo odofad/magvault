@@ -63,6 +63,19 @@ pub fn synced(staging: &Path) -> PathBuf {
     staging.join(STAGING_DIR).join(SYNCED)
 }
 
+/// The socket of the shared SSH connection to the server (OpenSSH's `ControlPath`; `%C` is
+/// a 40-character hash of the host, port and user). It lives only while a connection does.
+pub const SSH_CONTROL: &str = "ssh-%C";
+
+/// Where the shared SSH connection's socket goes, or `None` when the folder's path is too
+/// long for one: a Unix socket path holds about 104 bytes, and ssh adds a 17-character
+/// suffix while it makes the socket. Without it, each call opens its own connection.
+pub fn ssh_control(cc: &ClientConfig) -> Option<PathBuf> {
+    let path = cc.dir.join(SSH_CONTROL);
+    let expanded = path.as_os_str().len() - "%C".len() + 40;
+    (expanded + 17 <= 100).then_some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,5 +98,13 @@ mod tests {
         );
         assert!(FILES.iter().all(|f| !f.what.is_empty()));
         assert_eq!(synced(Path::new("/stage")), Path::new("/stage/.magvault/synced"));
+    }
+
+    #[test]
+    fn the_ssh_socket_is_in_the_client_folder_unless_its_path_is_too_long() {
+        let mut cc = ClientConfig::for_tests(Path::new("/home/dit/.config/magvault"));
+        assert_eq!(ssh_control(&cc), Some(PathBuf::from("/home/dit/.config/magvault/ssh-%C")));
+        cc.dir = PathBuf::from(format!("/home/{}/magvault", "d".repeat(40)));
+        assert_eq!(ssh_control(&cc), None, "too long for a socket: each call connects on its own");
     }
 }
