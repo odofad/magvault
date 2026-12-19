@@ -9,7 +9,7 @@ use crate::config::Config;
 use crate::error::{Error, Result};
 use crate::layout::PRODUCER_ANSWERS;
 use crate::textfile::{parse_config, version_line, versioned};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 /// The lines every request file has, whatever its action.
@@ -255,21 +255,6 @@ fn last_seq(text: &str) -> Option<u64> {
     }
 }
 
-/// D2: the order serve applies a spool's requests in. Those with a `seq:` first, lowest
-/// first; then those without one (written before D2, or unreadable, which are answered as
-/// such) in the spool's own order `key`, which also breaks ties between equal numbers.
-pub(super) fn in_seq_order<K: Ord>(reqs: Vec<(K, PathBuf)>) -> Vec<PathBuf> {
-    let mut keyed: Vec<_> = reqs
-        .into_iter()
-        .map(|(key, path)| {
-            let seq = std::fs::read_to_string(&path).ok().and_then(|t| Request::parse(&t).ok()).and_then(|r| r.seq);
-            (seq.is_none(), seq.unwrap_or(0), key, path)
-        })
-        .collect();
-    keyed.sort();
-    keyed.into_iter().map(|(_, _, _, path)| path).collect()
-}
-
 /// Write the request into the spool, with the spool's next sequence number unless it has
 /// one (refused, with nothing written, when serve is down: a request that waits for a later
 /// start would surprise the producer).
@@ -335,7 +320,7 @@ mod tests {
     use crate::cardinfo::Requirements;
     use crate::cliplog::{ClipLog, ShotType};
 
-    fn temp_spool(name: &str) -> PathBuf {
+    fn temp_spool(name: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("mv-seq-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -371,33 +356,6 @@ mod tests {
         let mut all: Vec<u64> = writers.into_iter().flat_map(|w| w.join().unwrap()).collect();
         all.sort_unstable();
         assert_eq!(all, (1..=200).collect::<Vec<u64>>());
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    #[test]
-    fn a_spool_is_applied_by_seq_then_the_requests_without_one_in_its_own_order() {
-        let d = temp_spool("order");
-        let write = |name: &str, seq: Option<u64>| {
-            let mut r = Request::new(RequestAction::EncoderPause).unwrap();
-            r.seq = seq;
-            let p = d.join(format!("{name}.req"));
-            std::fs::write(&p, r.render()).unwrap();
-            p
-        };
-        // (the spool's own key, the file): the key alone would give a, b, c, d, e.
-        let reqs = vec![
-            (1, write("a", None)),
-            (2, write("b", Some(3))),
-            (3, write("c", Some(1))),
-            (4, write("d", Some(1))),
-            (5, write("e", Some(2))),
-        ];
-        std::fs::write(d.join("f.req"), "not a request\n").unwrap();
-        let mut with_bad = reqs.clone();
-        with_bad.push((0, d.join("f.req")));
-        let names: Vec<String> =
-            in_seq_order(with_bad).iter().map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).collect();
-        assert_eq!(names, ["c", "d", "e", "b", "f", "a"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 

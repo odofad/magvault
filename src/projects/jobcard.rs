@@ -2,16 +2,14 @@
 //! keys are producer keys, the list the gate reads, serve's pass over the Job card requests,
 //! and the gate's side (queue one, wait for serve's answer).
 
-use super::action::RequestAction;
-use super::apply;
-use super::request::{parse_outcome, render_outcome, Outcome, Request};
+use super::request::{parse_outcome, Outcome, Request};
 use crate::cardinfo::Requirements;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
-use crate::textfile::{atomic_write_mode, parse_config};
-use std::path::{Path, PathBuf};
+use crate::textfile::parse_config;
+use std::path::Path;
 use std::time::Duration;
 
 /// The client log line for a Job card change, the same from the CLI and the TUI:
@@ -56,73 +54,12 @@ pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
     crate::textfile::publish(results, crate::layout::List::Producers.file_name(), &text)
 }
 
-/// `serve`: Job card requests from clients (`<spool>/<label>/jobcard/<id>.req`, written by
-/// the gate). Only `requirements` on an open project, only from a producer key; applied
-/// like a Project manager request and logged with the key's label. The answer goes to
-/// `<results>/<label>/jobcard-<id>.result`, where the gate waits for it.
+/// serve: the Job card requests clients sent through the gate (PLAN.md "Producer key",
+/// "Job card"), each client key's in order (the one spool pass, `spool.rs`). Only
+/// `requirements`, only from a producer key; logged with the key's label. The answer goes
+/// to `<results>/<label>/jobcard-<id>.result`, where the gate waits for it.
 pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
-    let producers = producer_keys(cfg);
-    let mut n = 0;
-    for c in clients.flatten() {
-        let label = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::valid_client(&label) {
-            continue;
-        }
-        for path in queued(&c.path().join(crate::layout::JOBCARD)) {
-            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            let by = format!("client key {label}");
-            let outcome = match Request::parse(&text) {
-                Err(e) => Outcome { ok: false, message: format!("bad request: {e}"), project: String::new() },
-                Ok(r) if r.id != stem => Outcome {
-                    ok: false,
-                    message: "request_id does not match the file name".into(),
-                    project: String::new(),
-                },
-                Ok(r) if r.action != RequestAction::Requirements => Outcome {
-                    ok: false,
-                    message: "the Job card only changes requirements".into(),
-                    project: r.project_id().to_string(),
-                },
-                Ok(r) if !producers.contains(&label) => {
-                    log.warn("project", &format!("Job card by {by} refused: not a producer key"));
-                    Outcome {
-                        ok: false,
-                        message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
-                        project: r.project_id().to_string(),
-                    }
-                }
-                Ok(r) => match apply(cfg, db, log, &r, &by) {
-                    Ok((message, project)) => {
-                        log.info("project", &format!("Job card by {by}: {message}"));
-                        Outcome { ok: true, message, project }
-                    }
-                    Err(e) => {
-                        log.warn("project", &format!("Job card by {by} refused: {}", e.msg()));
-                        Outcome { ok: false, message: e.into_msg(), project: r.project_id().to_string() }
-                    }
-                },
-            };
-            answer_client(results, &label, crate::layout::JOBCARD, &stem, &outcome);
-            let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
-            n += 1;
-        }
-    }
-    n
-}
-
-/// A client key's Job card requests, in the order serve applies them: by `seq:` (D2), then
-/// by file name. None when the folder cannot be read.
-pub(crate) fn queued(dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
-    let reqs: Vec<(PathBuf, PathBuf)> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "req"))
-        .map(|p| (p.clone(), p))
-        .collect();
-    super::request::in_seq_order(reqs)
+    super::spool::apply_clients(cfg, db, log, spool, results, super::spool::Queue::JobCard)
 }
 
 /// Gate side: queue a Job card request for this client and wait for serve's answer.
@@ -170,18 +107,6 @@ pub fn gate_request(
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-}
-
-/// serve's answer to a client's request, where the gate waits for it.
-pub fn answer_client(results: &Path, label: &str, sub: &str, stem: &str, outcome: &Outcome) {
-    if !crate::util::uuid_ok(stem) {
-        return;
-    }
-    let dir = results.join(label);
-    let _ = std::fs::create_dir_all(&dir); // A failure shows as the answer not written below.
-    let out = dir.join(format!("{sub}-{stem}.result"));
-    // A failure shows as the gate's time-out; the one spool pass logs it (C2, to come).
-    let _ = atomic_write_mode(&out, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE);
 }
 
 #[cfg(test)]

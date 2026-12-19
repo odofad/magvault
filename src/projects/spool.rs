@@ -1,0 +1,359 @@
+//! One spool pass for every queue serve reads: the admin's, the producers', and each client
+//! key's Job card and Library folders (maintainability audit 2026-12-19, C2, C12).
+//!
+//! Each request file is read safely (a plain file with one link: [`read_request`]), ordered
+//! by its `seq:` (D2), checked against what its queue lets its sender ask ([`allowed`]),
+//! applied, logged with its [`Sender`], answered, and removed. A failed answer is logged.
+//!
+//! Who sent a request comes from the queue it was in, and for a local account from the
+//! file's owner; never from the request's content (PLAN D42).
+
+use super::action::{Group, RequestAction};
+use super::request::{render_outcome, Outcome, Request};
+use super::{is_admin, own_uid, user_name};
+use crate::config::Config;
+use crate::db::Db;
+use crate::log::Log;
+use crate::textfile::atomic_write_mode;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
+/// Who sent a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sender {
+    /// The account serve runs as, from its own spool.
+    Admin { uid: u32, name: String },
+    /// Any other local account (or the admin's, from the producers' spool).
+    Producer { uid: u32, name: String },
+    /// A client key, from its folder in the client spool.
+    Client { label: String },
+}
+
+impl Sender {
+    /// A stable id, for comparing senders (D41's claims): `uid:<n>` or `key:<label>`. An
+    /// account renamed, or missing from `/etc/passwd`, keeps its id.
+    pub fn id(&self) -> String {
+        match self {
+            Sender::Admin { uid, .. } | Sender::Producer { uid, .. } => format!("uid:{uid}"),
+            Sender::Client { label } => format!("key:{label}"),
+        }
+    }
+}
+
+/// As the log and the database's `created_by` show it: the account's name (`uid <n>` when
+/// it has none), or `client key <label>`.
+impl std::fmt::Display for Sender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Sender::Admin { name, .. } | Sender::Producer { name, .. } => f.write_str(name),
+            Sender::Client { label } => write!(f, "client key {label}"),
+        }
+    }
+}
+
+/// A queue serve reads, which decides what its sender may ask and where the answer goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Queue {
+    Admin,
+    Producer,
+    /// A client key's Job card requests: `requirements`, from a producer key.
+    JobCard,
+    /// A client key's Library requests: the Library's actions only.
+    Library,
+}
+
+impl Queue {
+    /// The log module of a request that cannot even be read.
+    fn module(self) -> &'static str {
+        match self {
+            Queue::Library => "library",
+            Queue::Admin | Queue::Producer | Queue::JobCard => "project",
+        }
+    }
+}
+
+/// A request turned away before it is applied: what its sender reads, and the WARN line.
+struct Refusal {
+    message: String,
+    log: Option<String>,
+}
+
+/// What a queue lets its sender ask: the rules as data, one place (the admin's actions from
+/// the admin's own spool only, S2; the Job card's requirements from a producer key; a
+/// client's Library queue the Library's actions).
+fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> Result<(), Refusal> {
+    match queue {
+        Queue::Admin | Queue::Producer if r.action.is_admin_only() && !matches!(sender, Sender::Admin { .. }) => {
+            let why = super::apply::not_admin(r.action);
+            Err(Refusal { message: why.into(), log: Some(format!("{} by {sender} refused: {why}", r.action)) })
+        }
+        Queue::Admin | Queue::Producer => Ok(()),
+        Queue::JobCard if r.action != RequestAction::Requirements => {
+            Err(Refusal { message: "the Job card only changes requirements".into(), log: None })
+        }
+        Queue::JobCard => match sender {
+            Sender::Client { label } if producers.contains(label) => Ok(()),
+            Sender::Client { label } => Err(Refusal {
+                message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
+                log: Some(format!("Job card by {sender} refused: not a producer key")),
+            }),
+            Sender::Admin { .. } | Sender::Producer { .. } => {
+                Err(Refusal { message: "the Job card comes from a client key".into(), log: None })
+            }
+        },
+        Queue::Library if r.action.group() != Group::Library => {
+            Err(Refusal { message: "a client's Library queue takes export requests only".into(), log: None })
+        }
+        Queue::Library => Ok(()),
+    }
+}
+
+/// Where a queue's answers go: `<answers>/<id>.result` for the admin and the producers,
+/// `<answers>/<label>/<sub>-<id>.result` for a client key, where the gate waits.
+enum Answers<'a> {
+    Local(&'a Path),
+    Client { results: &'a Path, label: &'a str, sub: &'static str },
+}
+
+impl Answers<'_> {
+    fn write(&self, stem: &str, outcome: &Outcome, log: &Log) {
+        if !crate::util::uuid_ok(stem) {
+            return;
+        }
+        let path = match self {
+            Answers::Local(dir) => dir.join(format!("{stem}.result")),
+            Answers::Client { results, label, sub } => {
+                let dir = results.join(label);
+                if let Err(e) = std::fs::create_dir_all(&dir) {
+                    log.error("project", &format!("cannot make {} for the answer to {stem}: {e}", dir.display()), &[]);
+                    return;
+                }
+                dir.join(format!("{sub}-{stem}.result"))
+            }
+        };
+        if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE) {
+            log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
+        }
+    }
+}
+
+/// A request file read safely: a plain file with one link (not a symlink, not a hard link
+/// to someone else's file), its owner from the file that was opened. The reason is kept
+/// when it cannot be read (it was "not a magvault-request/1 file" in the client queues).
+fn read_request(path: &Path) -> std::result::Result<(u32, String), String> {
+    use std::io::Read;
+    let named = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if !named.file_type().is_file() {
+        return Err("not a plain request file (a link or a folder); refused".into());
+    }
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let open = f.metadata().map_err(|e| e.to_string())?;
+    let same = (named.dev(), named.ino()) == (open.dev(), open.ino());
+    if !same || open.nlink() != 1 {
+        return Err("not a plain request file (a link); refused".into());
+    }
+    let mut text = String::new();
+    f.read_to_string(&mut text).map_err(|e| format!("cannot read it: {e}"))?;
+    Ok((open.uid(), text))
+}
+
+/// One request file, read once.
+struct Queued {
+    path: PathBuf,
+    stem: String,
+    read: std::result::Result<(u32, String), String>,
+    /// Its `seq:` (D2), when it has one and can be read.
+    seq: Option<u64>,
+    mtime: i64,
+}
+
+/// A queue's request files, each read once, in the order serve applies them: by `seq:`
+/// (D2), then those without one, oldest first, then by name.
+fn queued(dir: &Path) -> Vec<Queued> {
+    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<Queued> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "req"))
+        .map(|path| {
+            let read = read_request(&path);
+            let seq = read.as_ref().ok().and_then(|(_, t)| Request::parse(t).ok()).and_then(|r| r.seq);
+            let mtime = std::fs::symlink_metadata(&path).map(|m| m.mtime()).unwrap_or(i64::MAX);
+            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            Queued { path, stem, read, seq, mtime }
+        })
+        .collect();
+    out.sort_by(|a, b| (a.seq.is_none(), a.seq, a.mtime, &a.path).cmp(&(b.seq.is_none(), b.seq, b.mtime, &b.path)));
+    out
+}
+
+/// What one pass needs.
+struct Pass<'a> {
+    cfg: &'a Config,
+    db: &'a Db,
+    log: &'a Log,
+    /// The producer keys (`producer_keys` in magvault.conf), for the Job card.
+    producers: Vec<String>,
+}
+
+impl Pass<'_> {
+    /// Every request of one queue: read, checked, applied, logged, answered, removed.
+    fn run(&self, dir: &Path, queue: Queue, client: Option<&str>, answers: &Answers) -> usize {
+        let mut n = 0;
+        for q in queued(dir) {
+            let outcome = self.one(&q, queue, client);
+            answers.write(&q.stem, &outcome, self.log);
+            // Answered; a leftover is answered again, the same. A folder in its place goes too.
+            let _ = std::fs::remove_file(&q.path).or_else(|_| std::fs::remove_dir(&q.path));
+            n += 1;
+        }
+        n
+    }
+
+    fn one(&self, q: &Queued, queue: Queue, client: Option<&str>) -> Outcome {
+        let refused = |message: String, project: &str| Outcome { ok: false, message, project: project.into() };
+        let text = match &q.read {
+            Ok((_, text)) => text,
+            Err(why) => {
+                self.log.warn(queue.module(), &format!("request {} refused: {why}", q.stem));
+                return refused(why.clone(), "");
+            }
+        };
+        let r = match Request::parse(text) {
+            Err(e) => return refused(format!("bad request: {e}"), ""),
+            Ok(r) if r.id != q.stem => return refused("request_id does not match the file name".into(), ""),
+            Ok(r) => r,
+        };
+        let owner = q.read.as_ref().map(|(uid, _)| *uid).unwrap_or(u32::MAX);
+        let sender = match (queue, client) {
+            (Queue::JobCard | Queue::Library, Some(label)) => Sender::Client { label: label.into() },
+            (Queue::Admin, _) if is_admin(owner, own_uid()) => Sender::Admin { uid: owner, name: user_name(owner) },
+            _ => Sender::Producer { uid: owner, name: user_name(owner) },
+        };
+        if let Err(no) = allowed(queue, &sender, &r, &self.producers) {
+            if let Some(line) = &no.log {
+                self.log.warn(r.action.module(), line);
+            }
+            return refused(no.message, r.project_id());
+        }
+        // The Job card says so in its lines; the others name their action.
+        let head = if queue == Queue::JobCard { "Job card".to_string() } else { r.action.to_string() };
+        match super::apply(self.cfg, self.db, self.log, &r, &sender.to_string()) {
+            Ok((message, project)) => {
+                let line = format!("{head} by {sender}: {message}");
+                // A clip's autosave comes at every field the operator leaves: debug only.
+                if r.action == RequestAction::LogClip {
+                    self.log.debug(r.action.module(), &line);
+                } else {
+                    self.log.info(r.action.module(), &line);
+                }
+                Outcome { ok: true, message, project }
+            }
+            Err(e) => {
+                self.log.warn(r.action.module(), &format!("{head} by {sender} refused: {}", e.msg()));
+                refused(e.into_msg(), r.project_id())
+            }
+        }
+    }
+}
+
+/// `serve`: the admin's spool, then the producers', each in order. Returns how many were
+/// handled.
+pub fn apply_local(cfg: &Config, db: &Db, log: &Log) -> usize {
+    use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
+    let pass = Pass { cfg, db, log, producers: Vec::new() };
+    let answers = PRODUCER_ANSWERS.at(cfg);
+    let answers = Answers::Local(&answers);
+    pass.run(&ADMIN_SPOOL.at(cfg), Queue::Admin, None, &answers)
+        + pass.run(&PRODUCER_SPOOL.at(cfg), Queue::Producer, None, &answers)
+}
+
+/// `serve`: every client key's queue of this kind (`Queue::JobCard` or `Queue::Library`)
+/// in the client spool `spool`, answered in `results`.
+pub fn apply_clients(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, queue: Queue) -> usize {
+    let sub = match queue {
+        Queue::JobCard => crate::layout::JOBCARD,
+        Queue::Library => crate::layout::LIBRARY,
+        Queue::Admin | Queue::Producer => return 0,
+    };
+    let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
+    let producers = if queue == Queue::JobCard { super::producer_keys(cfg) } else { Vec::new() };
+    let pass = Pass { cfg, db, log, producers };
+    let mut n = 0;
+    for c in clients.flatten() {
+        let label = c.file_name().to_string_lossy().into_owned();
+        if !crate::gate::valid_client(&label) {
+            continue;
+        }
+        let answers = Answers::Client { results, label: &label, sub };
+        n += pass.run(&c.path().join(sub), queue, Some(&label), &answers);
+    }
+    n
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sender_shows_its_name_and_compares_by_a_stable_id() {
+        let a = Sender::Producer { uid: 1001, name: "naledi".into() };
+        let renamed = Sender::Producer { uid: 1001, name: "uid 1001".into() };
+        assert_eq!((a.to_string(), a.id()), ("naledi".to_string(), "uid:1001".to_string()));
+        assert_eq!(a.id(), renamed.id(), "the same account, renamed or not in /etc/passwd");
+        let k = Sender::Client { label: "dit-a".into() };
+        assert_eq!((k.to_string(), k.id()), ("client key dit-a".to_string(), "key:dit-a".to_string()));
+    }
+
+    #[test]
+    fn requests_are_ordered_by_seq_then_age_then_name_reading_each_once() {
+        let d = crate::testkit::scratch("spool-order");
+        let write = |name: &str, seq: Option<u64>| {
+            let mut r = Request::new(RequestAction::EncoderPause).unwrap();
+            r.seq = seq;
+            std::fs::write(d.join(format!("{name}.req")), r.render()).unwrap();
+        };
+        write("a", None);
+        write("b", Some(3));
+        write("c", Some(1));
+        write("d", Some(1));
+        write("e", Some(2));
+        std::fs::write(d.join("f.req"), "not a request\n").unwrap();
+        let names: Vec<String> = queued(&d).into_iter().map(|q| q.stem).collect();
+        assert_eq!(&names[..4], ["c", "d", "e", "b"]);
+        let mut rest = names[4..].to_vec();
+        rest.sort();
+        assert_eq!(rest, ["a", "f"], "then those without a seq");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered() {
+        let s = crate::testkit::server("spool-client-links");
+        let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
+        let lib = spool.join("dit-a").join(crate::layout::LIBRARY);
+        std::fs::create_dir_all(&lib).unwrap();
+        let outside = s.root.join("secret.txt");
+        std::fs::write(&outside, "format: magvault-request/1\n").unwrap();
+        let (a, b) = ("cce28b9f-0000-4000-8000-0000000000f1", "cce28b9f-0000-4000-8000-0000000000f2");
+        std::os::unix::fs::symlink(&outside, lib.join(format!("{a}.req"))).unwrap();
+        std::fs::create_dir(lib.join(format!("{b}.req"))).unwrap();
+        let logs = s.root.join("logs");
+        let log = Log::new(&logs);
+        assert_eq!(apply_clients(&s.cfg, &s.db, &log, &spool, &results, Queue::Library), 2);
+        for id in [a, b] {
+            let answer = std::fs::read_to_string(results.join("dit-a").join(format!("library-{id}.result"))).unwrap();
+            assert!(answer.contains("status: refused") && answer.contains("not a plain request file"), "{answer}");
+        }
+        assert!(std::fs::read_dir(&lib).unwrap().next().is_none(), "both removed");
+        assert!(outside.exists(), "the link's target is left alone");
+        let text: String =
+            std::fs::read_dir(&logs).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+        assert_eq!(
+            text.lines().filter(|l| l.contains("  WARN   library ") && l.contains("refused")).count(),
+            2,
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+}

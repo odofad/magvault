@@ -26,8 +26,8 @@
 //! merge is recorded in `project_log` ("Merged into <name> [<uuid>] …"); a later upload that
 //! names the merged temp goes to the real project.
 //!
-//! Files: `request` (the request and answer files, the TUI/CLI round trip), `apply` (serve's
-//! spool pass and each action), `jobcard` (client producer keys), `store` (the project
+//! Files: `request` (the request and answer files, the TUI/CLI round trip), `spool` (serve's
+//! one pass over every request queue, `Sender`), `apply` (each action), `jobcard` (client producer keys), `store` (the project
 //! tables), `pullback` (the client side of assignments); the spool paths, the accounts and
 //! the assignments export are here.
 
@@ -46,16 +46,15 @@ mod checks;
 pub mod jobcard;
 pub mod pullback;
 mod request;
+pub mod spool;
 pub mod store;
 
 pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub use apply::{Applied, ApplyCtx};
 pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
-pub(crate) use jobcard::queued;
 pub use jobcard::{
-    answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,
-    PRODUCERS_FORMAT,
+    apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys, PRODUCERS_FORMAT,
 };
 pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, SEQ_FILE, SEQ_FORMAT};
 

@@ -9,7 +9,7 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
 use crate::mag::store::{self as mags, MagStatus};
-use crate::projects::{Applied, ApplyCtx, Outcome, Request, RequestAction};
+use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
 use std::path::{Path, PathBuf};
 
 /// serve: the Library requests clients sent through the gate (PLAN.md "Library module",
@@ -17,46 +17,7 @@ use std::path::{Path, PathBuf};
 /// Library's actions; applied as the server's own, logged with the key's label. The answer
 /// goes to `<results>/<label>/library-<id>.result`, where the gate waits for it.
 pub fn apply_client_requests(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
-    let mut n = 0;
-    for c in clients.flatten() {
-        let label = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::valid_client(&label) {
-            continue;
-        }
-        for path in crate::projects::queued(&c.path().join(crate::layout::LIBRARY)) {
-            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let outcome =
-                client_request(cfg, db, log, &label, &stem, &std::fs::read_to_string(&path).unwrap_or_default());
-            crate::projects::answer_client(results, &label, crate::layout::LIBRARY, &stem, &outcome);
-            let _ = std::fs::remove_file(&path); // Answered; a leftover is answered again, the same.
-            n += 1;
-        }
-    }
-    n
-}
-
-fn client_request(cfg: &Config, db: &Db, log: &Log, label: &str, stem: &str, text: &str) -> Outcome {
-    let by = format!("client key {label}");
-    let refused = |message: String| Outcome { ok: false, message, project: String::new() };
-    let r = match Request::parse(text) {
-        Err(e) => return refused(format!("bad request: {e}")),
-        Ok(r) if r.id != stem => return refused("request_id does not match the file name".into()),
-        Ok(r) if r.action.group() != crate::projects::Group::Library => {
-            return refused("a client's Library queue takes export requests only".into())
-        }
-        Ok(r) => r,
-    };
-    match crate::projects::apply(cfg, db, log, &r, &by) {
-        Ok((message, project)) => {
-            log.info("library", &format!("{} by {by}: {message}", r.action));
-            Outcome { ok: true, message, project }
-        }
-        Err(e) => {
-            log.warn("library", &format!("{} by {by} refused: {}", r.action, e.msg()));
-            Outcome { ok: false, message: e.into_msg(), project: String::new() }
-        }
-    }
+    crate::projects::spool::apply_clients(cfg, db, log, spool, results, crate::projects::spool::Queue::Library)
 }
 
 /// Apply a Library request: (serve's answer, the project it concerns).
