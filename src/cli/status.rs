@@ -108,7 +108,7 @@ pub(super) fn server_status(cfg: &config::Config) -> Result<()> {
         .filter(|j| j.status == encoder::queue::JobStatus::Running)
         .map(|j| format!("{} {}%", j.folder, j.progress))
         .collect();
-    for line in server_lines(&serve, &counts, &Queue { paused: encoder::paused(&db), running }) {
+    for line in server_lines(&serve, &counts, &Queue { paused: encoder::paused(&db)?, running }) {
         println!("{line}");
     }
     Ok(())

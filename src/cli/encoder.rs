@@ -34,7 +34,7 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         "status" => {
             cli.reject_unknown(&[])?;
             let db = db()?;
-            let paused = encoder::paused(&db);
+            let paused = encoder::paused(&db)?;
             // What the running serve uses (not the caller's reading of the config).
             let live = encoder::live(cfg, &db);
             if live.from_serve {

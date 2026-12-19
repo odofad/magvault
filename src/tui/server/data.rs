@@ -16,7 +16,7 @@ pub fn gather(cfg: &Config) -> Data {
             d.logs.insert(p.id.clone(), projects::store::log_lines(&db, &p.id, 8)?);
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
-        d.paused = crate::encoder::paused(&db);
+        d.paused = crate::encoder::paused(&db)?;
         // Online mags with clips, of real projects (the ad-hoc job's first step).
         let real: std::collections::BTreeMap<&str, &Project> =
             d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();

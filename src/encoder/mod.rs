@@ -63,8 +63,13 @@ pub fn short(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
 }
 
-pub fn paused(db: &Db) -> bool {
-    db.encoder_paused().unwrap_or(false)
+/// Is the encoder queue paused?
+///
+/// # Errors
+/// The database cannot be read: never "not paused", or the worker would start a job the
+/// admin paused (maintainability audit 2026-12-19, C5).
+pub fn paused(db: &Db) -> Result<bool> {
+    db.encoder_paused()
 }
 
 // ---- admin requests (applied by serve) --------------------------------------------------------
@@ -75,14 +80,14 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, n
     match r.action {
         A::EncoderOpen => Ok("the Encoder is open to the admin".into()),
         A::EncoderPause => {
-            if paused(db) {
+            if paused(db)? {
                 crate::bail!("the encoder queue is already paused");
             }
             db.pause_encoder()?;
             Ok("encoder queue paused (a running job finishes; no new job starts)".into())
         }
         A::EncoderResume => {
-            if !paused(db) {
+            if !paused(db)? {
                 crate::bail!("the encoder queue is not paused");
             }
             db.resume_encoder()?;

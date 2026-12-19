@@ -86,9 +86,9 @@ fn pause_and_resume_refuse_a_change_that_changes_nothing() {
     assert!(!apply(&s, &request(A::EncoderResume, |_| ())).ok, "not paused");
     assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok);
     assert!(!apply(&s, &request(A::EncoderPause, |_| ())).ok, "already paused");
-    assert!(magvault::encoder::paused(&s.db));
+    assert!(magvault::encoder::paused(&s.db).unwrap());
     assert!(apply(&s, &request(A::EncoderResume, |_| ())).ok);
-    assert!(!magvault::encoder::paused(&s.db));
+    assert!(!magvault::encoder::paused(&s.db).unwrap());
 }
 
 #[test]

@@ -241,7 +241,7 @@ fn requests_are_applied_oldest_first() {
 fn encoder_requests_are_applied_only_for_the_account_serve_runs_as() {
     let s = server("pm-admin");
     assert!(apply(&s, &request(A::EncoderPause, |_| ())).ok, "the account serve runs as is the admin");
-    assert!(magvault::encoder::paused(&s.db));
+    assert!(magvault::encoder::paused(&s.db).unwrap());
     let me = std::fs::metadata("/proc/self").unwrap().uid();
     if me != 0 {
         eprintln!("note: the other-account half needs root (to give a request another owner); skipped");
@@ -256,7 +256,7 @@ fn encoder_requests_are_applied_only_for_the_account_serve_runs_as() {
     };
     let o = other(&request(A::EncoderResume, |_| ()));
     assert!(!o.ok, "{o:?}");
-    assert!(magvault::encoder::paused(&s.db), "still paused");
+    assert!(magvault::encoder::paused(&s.db).unwrap(), "still paused");
     assert_eq!(log_lines(&s, "WARN", "encoder").len(), 1, "the refusal is logged");
     let o = other(&request(A::Create, named("Night", Some(25))));
     assert!(o.ok, "the producer still has the Project manager: {o:?}");

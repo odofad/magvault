@@ -66,6 +66,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let mut live_at = Some(Instant::now());
     let mut said_missing = false;
     let mut said_cpu = false;
+    let mut unreadable = Unreadable::default();
     let mut no_gpu_decode = std::collections::BTreeSet::new();
     while !stop.load(Ordering::SeqCst) {
         let ffmpeg_found = ffmpeg_path();
@@ -91,14 +92,20 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             continue;
         };
         said_missing = false;
-        if paused(&db) {
-            sleep_unless(&stop, Duration::from_secs(1));
-            continue;
-        }
-        let next = queue::next_queued(&db).ok().flatten();
-        let Some(job) = next else {
-            sleep_unless(&stop, Duration::from_secs(1));
-            continue;
+        // A read that fails waits and is said once: never "not paused", "nothing queued" or
+        // "no clips left" (maintainability audit 2026-12-19, C5).
+        let next = paused(&db).and_then(|p| if p { Ok(None) } else { queue::next_queued(&db) });
+        let job = match next {
+            Ok(Some(job)) => job,
+            Ok(None) => {
+                sleep_unless(&stop, Duration::from_secs(1));
+                continue;
+            }
+            Err(e) => {
+                unreadable.say(&log, &e);
+                sleep_unless(&stop, Duration::from_secs(5));
+                continue;
+            }
         };
         let be = match backend(&cfg) {
             Ok(b) => b,
@@ -114,7 +121,28 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
             said_cpu = true;
         }
         let tools = Tools { ffmpeg: &ffmpeg, stop: &stop, no_gpu_decode: &mut no_gpu_decode };
-        run_job(&cfg, &db, &log, &be, &job, tools);
+        match run_job(&cfg, &db, &log, &be, &job, tools) {
+            Ok(()) => unreadable = Unreadable::default(),
+            Err(e) => {
+                unreadable.say(&log, &e);
+                sleep_unless(&stop, Duration::from_secs(5));
+            }
+        }
+    }
+}
+
+/// A WARN the first time the queue cannot be read; quiet until a read works again.
+#[derive(Default)]
+struct Unreadable {
+    said: bool,
+}
+
+impl Unreadable {
+    fn say(&mut self, log: &Log, e: &crate::error::Error) {
+        if !self.said {
+            log.warn("encoder", &format!("cannot read the encoder queue, trying again: {}", e.msg()));
+        }
+        self.said = true;
     }
 }
 
@@ -147,22 +175,27 @@ struct Tools<'a> {
     no_gpu_decode: &'a mut std::collections::BTreeSet<String>,
 }
 
-fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Tools<'_>) {
-    let Ok(Some(j)) = queue::job_to_run(db, job) else {
-        return;
+/// Run one queued job to its end.
+///
+/// # Errors
+/// The job or its clips cannot be read: the job stays queued and is tried again. Never
+/// "no clips left", which would mark it done with no proxies made (audit 2026-12-19, C5).
+fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Tools<'_>) -> crate::error::Result<()> {
+    let Some(j) = queue::job_to_run(db, job)? else {
+        return Ok(());
     };
     if j.cancel_requested {
         logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled(db, job, &now()));
-        return;
+        return Ok(());
     }
+    let clips = queue::clips_to_do(db, job)?;
     let Some((profile, gpu_first)) = job_profile(cfg, db, log, be, job, &j) else {
-        return;
+        return Ok(());
     };
     let (kind, output_root, folder) = (j.kind, j.output_root, j.folder);
     let Some((out_dir, keep)) = output_dirs(cfg, db, log, job, &output_root) else {
-        return;
+        return Ok(());
     };
-    let clips = queue::clips_to_do(db, job).unwrap_or_default();
     let total = j.clips_total.max(1);
     let done_before = total - clips.len() as i64;
     logged(
@@ -200,12 +233,11 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Too
         done: done_before,
         failed: Vec::new(),
     };
-    for c in &clips {
-        if run.clip(c).is_break() {
-            return;
-        }
+    // A clip that stops the job (cancel, stop, a failed device) ends it here.
+    if clips.iter().all(|c| run.clip(c).is_continue()) {
+        run.finish(started);
     }
-    run.finish(started);
+    Ok(())
 }
 
 fn now() -> String {
@@ -674,6 +706,42 @@ mod tests {
              -metadata 'title=a b' .00000.MTS.mp4.partial"
         );
         assert!(!line.contains("/srv/"), "no server path");
+    }
+
+    #[test]
+    fn a_job_whose_clips_cannot_be_read_stays_queued_and_is_not_done() {
+        use crate::projects::store::Kind;
+        let s = crate::testkit::server("enc-unreadable");
+        crate::testkit::project(&s.db, "p1", "Bamba", Kind::Real, None);
+        crate::testkit::mag(&s.db, "m1", "p1", &[("C1.MP4", b"one"), ("C2.MP4", b"two")]);
+        let clips: Vec<String> = crate::mag::store::clips_of(&s.db, "m1").unwrap().into_iter().map(|c| c.id).collect();
+        let folder = crate::testkit::folder("m1");
+        let job =
+            queue::create_proxy_job(&s.db, "m1", &folder, "default-320p", "t", "2026-12-01T10:00:00Z", &clips).unwrap();
+        // The clip list of the job cannot be read (a busy or broken database, in a test).
+        s.db.exec("ALTER TABLE encoder_job_clips RENAME TO hidden").unwrap();
+        let be = crate::encoder::settings::backend(&s.cfg).unwrap();
+        let log = Log::new(&s.cfg.paths.logs);
+        let (stop, mut no_gpu) = (AtomicBool::new(false), std::collections::BTreeSet::new());
+        let tools = Tools { ffmpeg: Path::new("/nonexistent/ffmpeg"), stop: &stop, no_gpu_decode: &mut no_gpu };
+        assert!(run_job(&s.cfg, &s.db, &log, &be, &job, tools).is_err(), "an error, not \"no clips left\"");
+        s.db.exec("ALTER TABLE hidden RENAME TO encoder_job_clips").unwrap();
+        let j = queue::job(&s.db, &job).unwrap().unwrap();
+        assert_eq!(j.status, queue::JobStatus::Queued, "not marked done or running");
+        let text = crate::testkit::log_text(&s.cfg.paths.logs);
+        assert!(!text.contains(" done"), "no done line: {text}");
+        // The loop says it once, then stays quiet while reads keep failing.
+        let e = crate::error::Error::new("database is locked".into());
+        let mut quiet = Unreadable::default();
+        quiet.say(&log, &e);
+        quiet.say(&log, &e);
+        let text = crate::testkit::log_text(&s.cfg.paths.logs);
+        assert_eq!(
+            text.matches("cannot read the encoder queue, trying again: database is locked").count(),
+            1,
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]
