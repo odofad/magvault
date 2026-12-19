@@ -61,6 +61,8 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - Document error conditions (`# Errors`) on the domain modules' public API, or on what `lib.rs` exports once it exists. In this binary crate, `pub` mostly means visible to other modules; do not require docs on every `pub` item.
 - Never panic on operator error, missing files, permission problems, or external tool failures.
 - Never match errors by their message text.
+- A read that fails is never an answer. Only a missing file (`NotFound`) may mean "empty", "off" or "not there"; any other error is passed on or said, never turned into a default with `unwrap_or_default()`, `unwrap_or(…)` or `.ok()`. The 2026-12-19 audit found about twenty of these, three of which changed data. `read_errors_as_defaults` counts the reads whose error becomes a default in the same statement, and the count may only go down. A deliberate default (a root check that fails closed, a best-effort label) keeps a comment saying why.
+- A file that is read and written back whole is changed with `textfile::rewrite` (locked; never written over when it cannot be read, or is in a newer version).
 
 ## 5. Ownership & Borrowing
 

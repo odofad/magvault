@@ -132,6 +132,27 @@ def grep_raw(rx, files):
     return hits
 
 
+READS = re.compile(r"\b(read_to_string|read_dir|metadata|symlink_metadata|read_link|File::open|canonicalize)\(")
+SWALLOWED = re.compile(r"\.(unwrap_or_default\(\)|unwrap_or\(|unwrap_or_else\(|ok\(\))")
+
+
+def read_errors_as_defaults():
+    """A file read whose error becomes a default value in the same statement: "cannot
+    read" turned into "empty", "off" or "not there" (maintainability audit 2026-12-19).
+    Statements are followed across lines, as rustfmt splits the chains."""
+    hits = []
+    for p in rust_files():
+        code, raw = production(p)
+        text = "\n".join(blank_strings(l) for l in code)
+        for m in READS.finditer(text):
+            end = text.find(";", m.end())
+            stmt = text[m.end(): end if end != -1 else len(text)][:400]
+            if SWALLOWED.search(stmt):
+                line = text.count("\n", 0, m.start())
+                hits.append(f"{p}:{line + 1}: {raw[line].strip()}")
+    return hits
+
+
 FN = re.compile(r"^(\s*)(pub(\([^)]*\))?\s+)?(const\s+)?(unsafe\s+)?(extern\s+\"C\"\s+)?fn\s+(\w+)")
 
 
@@ -251,6 +272,8 @@ MEASURES = {
     "ignored_results": ("§15/§4", "`let _ =` without a comment saying why (same or previous line)", lambda: uncommented_ignores()),
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
+    "read_errors_as_defaults": ("§4", "a file read whose error becomes a default (empty, off, not there)",
+                                read_errors_as_defaults),
     "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",
                                lambda: grep(r"\.(0|msg\(\))\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
     "prints_in_core": ("§9", "println!/print!/eprintln!/eprint! outside the CLI, help and output modules",
