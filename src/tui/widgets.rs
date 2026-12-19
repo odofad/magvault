@@ -186,27 +186,9 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
     out
 }
 
-/// A string cut to `w` characters.
-/// The end of a text that does not fit, `…` in front: a path keeps its file name
-/// (`…STREAM/00000.MTS`).
-pub fn cut_left(s: &str, w: usize) -> String {
-    let n = s.chars().count();
-    if n <= w {
-        return s.to_string();
-    }
-    let keep: String = s.chars().skip(n + 1 - w.max(1)).collect();
-    format!("…{keep}")
-}
-
-pub fn cut(s: &str, w: usize) -> String {
-    if s.chars().count() <= w {
-        s.to_string()
-    } else {
-        let mut t: String = s.chars().take(w.saturating_sub(1)).collect();
-        t.push('…');
-        t
-    }
-}
+// The text helpers `cut` and `cut_left` live in `util`, so the command line uses them without
+// the TUI; the screens keep reaching them here.
+pub use crate::util::{cut, cut_left};
 
 #[cfg(test)]
 mod tests {
@@ -251,7 +233,6 @@ mod tests {
         assert_eq!(wrap("✖ not writable by this account", 16), ["✖ not writable", "by this account"]);
         assert_eq!(wrap("/a/very/long/path", 8), ["/a/very…"]);
         assert!(wrap("", 10).is_empty());
-        assert_eq!(cut("abcdef", 4), "abc…");
     }
 
     #[test]

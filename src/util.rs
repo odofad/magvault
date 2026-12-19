@@ -137,9 +137,37 @@ pub fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().expect("a thread panicked while holding this lock")
 }
 
+/// `s` cut to `w` characters, `…` at the end when it did not fit.
+pub fn cut(s: &str, w: usize) -> String {
+    if s.chars().count() <= w {
+        s.to_string()
+    } else {
+        let mut t: String = s.chars().take(w.saturating_sub(1)).collect();
+        t.push('…');
+        t
+    }
+}
+
+/// The end of a text that does not fit, `…` in front: a path keeps its file name
+/// (`…STREAM/00000.MTS`).
+pub fn cut_left(s: &str, w: usize) -> String {
+    let n = s.chars().count();
+    if n <= w {
+        return s.to_string();
+    }
+    let keep: String = s.chars().skip(n + 1 - w.max(1)).collect();
+    format!("…{keep}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_is_cut_at_its_end_or_its_start() {
+        assert_eq!((cut("abcdef", 4), cut("abc", 4)), ("abc…".to_string(), "abc".to_string()));
+        assert_eq!(cut_left("PRIVATE/STREAM/00000.MTS", 12), "…M/00000.MTS");
+    }
 
     #[test]
     fn uuid_format() {

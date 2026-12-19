@@ -50,7 +50,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
         out.push(format!(
             "{:<nw$}{:<20}{:<12}{status:<9}{counts}",
             util::esc(&b.name),
-            util::esc(&crate::tui::widgets::cut(project, 19)),
+            util::esc(&util::cut(project, 19)),
             b.date()
         ));
     }

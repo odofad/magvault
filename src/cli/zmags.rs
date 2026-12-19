@@ -243,12 +243,7 @@ fn mag_lines(d: &ZData, project: Option<&str>) -> Vec<String> {
         let name = d.projects.iter().find(|(id, _)| *id == m.project_id).map(|(_, n)| n.as_str()).unwrap_or("");
         let copies = d.copies(&m.id);
         let copies = if copies.is_empty() { "none".to_string() } else { copies.join(" ") };
-        out.push(format!(
-            "{:<46}{:<20}{:<10}{copies}",
-            m.folder,
-            util::esc(&crate::tui::widgets::cut(name, 19)),
-            util::human(m.size)
-        ));
+        out.push(format!("{:<46}{:<20}{:<10}{copies}", m.folder, util::esc(&util::cut(name, 19)), util::human(m.size)));
     }
     if out.len() == 1 {
         out.push("no online mags".into());

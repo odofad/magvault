@@ -102,7 +102,7 @@ fn list_lines(mags: &[MagRow]) -> Vec<String> {
     let mut out = vec![format!("{:<46}{:<26}{:<10}complete", "mag", "project", "logged")];
     for m in mags {
         let done = if m.mag.complete { "yes" } else { "" };
-        let project = util::esc(&crate::tui::widgets::cut(&m.project, 25));
+        let project = util::esc(&util::cut(&m.project, 25));
         out.push(format!("{:<46}{project:<26}{:<10}{done}", m.mag.folder, format!("{}/{}", m.mag.logged, m.mag.clips)));
     }
     if mags.is_empty() {
