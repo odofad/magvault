@@ -4,8 +4,8 @@
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::Line;
-use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use ratatui::Frame;
 
 /// A help popup with the line every help has: `a` opens the About page. It goes above a
@@ -79,19 +79,91 @@ pub fn bar(pct: i64, w: usize) -> String {
     format!("{}{}", "█".repeat(n), "░".repeat(w - n))
 }
 
-/// The rows `lines` take inside a box `w` wide (border included), once wrapped.
+/// The rows `lines` take inside a box `w` wide (border included), once wrapped at words.
 pub fn wrapped_height(lines: &[Line], w: u16) -> u16 {
-    let inner = (w as usize).saturating_sub(2).max(1);
-    lines.iter().map(|l| l.width().max(1).div_ceil(inner) as u16).sum()
+    let inner = (w as usize).saturating_sub(2);
+    lines.iter().map(|l| wrap_line(l, inner).len() as u16).sum()
 }
 
 /// A popup in the middle of `area`: `width` wide (at most the area), as high as its
-/// wrapped lines plus the border.
+/// wrapped lines plus the border. The lines are wrapped here, at words, and drawn as they
+/// are, so the box is exactly as high as what it shows. Counting characters instead was
+/// short when words did not pack, and the last lines (the button, the cancel hint) fell
+/// out of the box (Phase 2 audit D3; again in the maintainability audit 2026-12-19, A1).
 pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, width: u16) {
     let w = width.min(area.width);
-    let r = centered(area, w, wrapped_height(&lines, w) + 2);
+    let inner = (w as usize).saturating_sub(2);
+    let lines: Vec<Line> = lines.iter().flat_map(|l| wrap_line(l, inner)).collect();
+    let r = centered(area, w, lines.len() as u16 + 2);
     f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(pane(title, true)), r);
+    f.render_widget(Paragraph::new(lines).block(pane(title, true)), r);
+}
+
+/// `line` word-wrapped to `width` cells, each piece keeping its span's style. A word longer
+/// than the width is broken; a continuation line drops the spaces it would start with.
+pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
+    let width = width.max(1);
+    let mut rows: Vec<Vec<Span<'static>>> = vec![Vec::new()];
+    let mut used = 0;
+    for span in &line.spans {
+        for run in runs(&span.content) {
+            let w = Span::raw(run).width();
+            let space = run.starts_with(char::is_whitespace);
+            if space && used == 0 && rows.len() > 1 {
+                continue;
+            }
+            if used + w > width && used > 0 {
+                rows.push(Vec::new());
+                used = 0;
+                if space {
+                    continue;
+                }
+            }
+            for ch in run.chars() {
+                let cw = Span::raw(ch.to_string()).width();
+                if used + cw > width && used > 0 {
+                    rows.push(Vec::new());
+                    used = 0;
+                }
+                push_text(rows.last_mut().expect("rows is never empty"), ch, span.style);
+                used += cw;
+            }
+        }
+    }
+    rows.into_iter()
+        .map(|spans| {
+            let mut l = Line::from(spans).style(line.style);
+            l.alignment = line.alignment;
+            l
+        })
+        .collect()
+}
+
+/// `text` cut into runs of spaces and runs of other characters, in order.
+fn runs(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut prev: Option<bool> = None;
+    for (i, ch) in text.char_indices() {
+        let space = ch.is_whitespace();
+        if prev.is_some_and(|p| p != space) {
+            out.push(&text[start..i]);
+            start = i;
+        }
+        prev = Some(space);
+    }
+    if start < text.len() {
+        out.push(&text[start..]);
+    }
+    out
+}
+
+/// Add `ch` to a row, to its last span when the style is the same.
+fn push_text(row: &mut Vec<Span<'static>>, ch: char, style: Style) {
+    match row.last_mut() {
+        Some(last) if last.style == style => last.content.to_mut().push(ch),
+        _ => row.push(Span::styled(ch.to_string(), style)),
+    }
 }
 
 /// `text` word-wrapped to lines of at most `width` characters (a longer word is cut).
@@ -139,6 +211,40 @@ pub fn cut(s: &str, w: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_popup_of_words_that_do_not_pack_shows_its_last_lines() {
+        // A1 of the 2026-12-19 audit: six 30-character words in a 60-wide box. Counting
+        // characters gave 8 rows; wrapped at words they take 11, and the button and the
+        // cancel hint fell out.
+        use ratatui::backend::TestBackend;
+        let word = "abcdefghijklmnopqrstuvwxyz0123";
+        let text = [word; 6].join(" ");
+        let lines = vec![
+            Line::raw(text.clone()),
+            Line::raw(text),
+            Line::raw(""),
+            Line::styled("[ y  Send to serve ]", good()),
+            Line::styled("Esc / n cancels", dim()),
+        ];
+        let mut t = ratatui::Terminal::new(TestBackend::new(80, 30)).unwrap();
+        t.draw(|f| popup_frame(f, f.area(), "Confirm", lines.clone(), 60)).unwrap();
+        let shown: String = t.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+        assert!(shown.contains("[ y  Send to serve ]") && shown.contains("Esc / n cancels"), "cut off");
+        assert_eq!(wrapped_height(&lines, 60), 6 + 6 + 1 + 1 + 1, "two words a row: 3 rows a line");
+    }
+
+    #[test]
+    fn wrapping_keeps_styles_breaks_long_words_and_drops_leading_spaces() {
+        let l = Line::from(vec![Span::raw("  key "), Span::styled("value that wraps", good())]);
+        let rows = wrap_line(&l, 12);
+        let text: Vec<String> = rows.iter().map(|r| r.to_string()).collect();
+        assert_eq!(text, ["  key value ", "that wraps"]);
+        assert_eq!(rows[1].spans[0].style, good(), "the style goes with the words");
+        let long = wrap_line(&Line::raw("abcdefghij"), 4);
+        assert_eq!(long.iter().map(|r| r.to_string()).collect::<Vec<_>>(), ["abcd", "efgh", "ij"]);
+        assert_eq!(wrap_line(&Line::raw(""), 10).len(), 1, "an empty line keeps its row");
+    }
 
     #[test]
     fn text_wraps_at_words_and_a_long_word_is_cut() {
