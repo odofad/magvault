@@ -75,7 +75,7 @@ flowchart LR
 | `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots). Checks every argument itself. |
 | `src/shared/` | Rules compiled into both binaries (`rules.rs` for USB, `zmag_rules.rs` for zmags), so the helper never refuses what the program offers. |
 | `src/cli/` | Argument parsing, help text, one file per command group. |
-| `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), shared `widgets`, `input`, `library`, `settings`. |
+| `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `project_manager`, `encoder`, `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`; the module table `MODULES` in `app.rs`), shared `widgets`, `input`, `library`, `settings`. |
 | `tests/` | `run.sh fast` / `run.sh full`, integration tests (`*.rs`), the e2e scripts, `fake-bin/` test doubles (rsync, ssh-keygen), the recorded contract and the compliance measures. |
 | `docs/` | `formats.md`, `tui-cli-parity.md`, rulebooks, phase notes, `mockups/` (screen design per module), `tests/` (hardware reports). |
 | `PLAN.md` | Locked behaviour for every module; the source of truth when code and docs disagree. |
@@ -199,6 +199,11 @@ flowchart LR
 - A table is read and written only by its store module (`mag/store`, `projects/store`,
   `library/store`, `encoder/queue`, `zmag/store`, `events` for `event_outbox`).
 - External tools only through `cmd.rs`; libc only through `sys.rs`; root only through the helper.
-- A TUI screen has its state and keys in `mod.rs`, drawing in `view.rs`, data loading in `data.rs`;
-  the loop's work is an `Action` handled in `run.rs`.
+- A TUI screen has its state and keys in `mod.rs`, drawing in `view.rs` (with `screen()`, its
+  frame and keys line, and `help()`, its F1 text), data loading in `data.rs`; the loop's work
+  is an `Action` handled in `run.rs`. A screen's data comes from a library module
+  (`cliplog::view`, `zmag::view`), so the CLI never reads through the TUI.
+- The shared keys (F1, `d`, and from Phase 8 the rest of D8) are handled once, in
+  `tui/server/keys.rs`, before the screen's own keys, unless the screen is taking text.
+  A new module is a row in `MODULES` (its dashboard letter, name and who may open it).
 - Anything a TUI does has a CLI path or a recorded gap in `docs/tui-cli-parity.md`.

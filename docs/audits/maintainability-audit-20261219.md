@@ -10,6 +10,12 @@ Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 rete
 
 Batch 2, step 1 is done too, `eb236e3` to `12284db`: the command line takes nothing from the TUI but the two calls that start one (D2, and B4's moves). `zmag::view`, `cliplog::view`, `library::gate::{request_words, proxy_of, ClipProxy}`, `projects::jobcard::log_line` and `util::{cut, cut_left}` are where the CLI's shared reads and words now live, and the `cli_uses_tui` measure stays at 0.
 
+Batch 2, step 2 is done, `7dd3a60` to `a51ba03`, with no change in behaviour but one (below):
+- A5: one `MODULES` table gives the dashboard menu, its letters, its keys line and the admin rule; `open_module` refuses an admin module to the producer in one place.
+- A7: the Project manager and the Encoder have their own folders, and every screen's frame and F1 help are in its folder. The core `keys.rs` is 219 lines (was 674), `view.rs` 335 (was 776).
+- A6: F1 and `d` are handled once, before the screen's keys, unless the screen is taking text or asking; `input::cycle_in` replaces the six copies of Tab over the panes. A test checks both keys on every screen. On the Zmag manager F1 no longer clears the status line.
+- Not done: A6's per-screen key tables that would render the keys line and the F1 help. They change the text of every screen, so they come with D8 in Phase 8, when those lines change anyway.
+
 The rest of batches 2–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):

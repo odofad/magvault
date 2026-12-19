@@ -1,5 +1,6 @@
-//! Keys of the server TUI: the dashboard, the Project manager and its popups. A key changes
-//! the screen state or returns an [`Action`]. The Encoder's are in `encoder`.
+//! Keys of the server TUI: the shared keys, the dashboard and the shared popups; then each
+//! screen's own keys, in its folder. A key changes the screen state or returns an
+//! [`Action`].
 
 use super::*;
 
