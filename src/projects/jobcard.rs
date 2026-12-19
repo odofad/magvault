@@ -2,7 +2,8 @@
 //! keys are producer keys, the list the gate reads, serve's pass over the Job card requests,
 //! and the gate's side (queue one, wait for serve's answer).
 
-use super::request::{parse_outcome, render_outcome, Outcome, Request, RequestAction};
+use super::action::RequestAction;
+use super::request::{parse_outcome, render_outcome, Outcome, Request};
 use super::{apply, set_mode};
 use crate::cardinfo::Requirements;
 use crate::config::Config;

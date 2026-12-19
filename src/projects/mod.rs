@@ -39,6 +39,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use store::{Kind, Project};
 
+mod action;
 mod apply;
 mod checks;
 pub mod jobcard;
@@ -46,6 +47,7 @@ pub mod pullback;
 mod request;
 pub mod store;
 
+pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS};
 pub use apply::{Applied, ApplyCtx};
 pub(crate) use jobcard::queued;
@@ -53,9 +55,7 @@ pub use jobcard::{
     answer_client, apply_jobcards, export_producers, gate_jobcard, gate_request, parse_producers, producer_keys,
     JOBCARD_DIR, PRODUCERS_FILE, PRODUCERS_FORMAT,
 };
-pub use request::{
-    next_seq, result, run, serve_alive, submit, wait, Group, Outcome, Request, RequestAction, SEQ_FILE, SEQ_FORMAT,
-};
+pub use request::{next_seq, result, run, serve_alive, submit, wait, Outcome, Request, SEQ_FILE, SEQ_FORMAT};
 
 /// What the server's dashboard and `magvault status` count.
 #[derive(Debug, Clone, Default, PartialEq)]

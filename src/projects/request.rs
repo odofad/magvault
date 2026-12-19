@@ -2,6 +2,7 @@
 //! serve's answer (`<results>/<id>.result`), and the round trip from the TUI or the CLI
 //! (submit, then wait for the answer).
 
+use super::action::{Group, RequestAction};
 use super::{results_dir, set_mode};
 use crate::cardinfo::Requirements;
 use crate::cliplog::{ClipLog, ShotType};
@@ -11,121 +12,8 @@ use crate::textfile::{check_card_field, parse_config, version_line, versioned};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-crate::text_enum! {
-    /// A request's `action:`. The Project manager's actions (a Job card change is
-    /// `requirements` too), then the admin's Encoder actions; serve applies both. A request
-    /// built in code starts as `create` (`Request::default()`).
-    #[derive(Default)]
-    pub enum RequestAction {
-        #[default]
-        Create = "create",
-        Merge = "merge",
-        Approve = "approve",
-        Rename = "rename",
-        Requirements = "requirements",
-        Close = "close",
-        Reopen = "reopen",
-        EncoderOpen = "encoder-open",
-        EncoderPause = "encoder-pause",
-        EncoderResume = "encoder-resume",
-        JobRetry = "job-retry",
-        JobCancel = "job-cancel",
-        JobRequeue = "job-requeue",
-        JobPriority = "job-priority",
-        JobNew = "job-new",
-        LogClip = "log-clip",
-        LogCard = "log-card",
-        LogComplete = "log-complete",
-        LogReopen = "log-reopen",
-        LogRevert = "log-revert",
-        ExportCreate = "export-create",
-        ExportAdd = "export-add",
-        ExportStart = "export-start",
-        SettingsSave = "settings-save",
-        KeyAdd = "key-add",
-        KeyRevoke = "key-revoke",
-        ZmagCopy = "zmag-copy",
-        ZmagAuto = "zmag-auto",
-        MagEvict = "mag-evict",
-        MagUnevict = "mag-unevict",
-        MagPurge = "mag-purge",
-        ZmagForget = "zmag-forget",
-        DriveFailing = "drive-failing",
-    }
-}
-
-/// The module a request belongs to: who applies it, which log module it goes under, and
-/// who may send it. Every action has exactly one ([`RequestAction::group`]), so a new action
-/// does not compile until it has one, and a new group not until it is dispatched.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Group {
-    /// The Project manager (and a Job card change).
-    Project,
-    /// The Encoder (admin only).
-    Encoder,
-    /// Logging (PLAN.md "Logging module"): any account that may send requests.
-    Logging,
-    /// The Library (PLAN.md "Library module"): an export and its card.
-    Library,
-    /// Settings (admin only): new `path.conf` roots.
-    Settings,
-    /// The Key module (admin only): a client key added or revoked.
-    Keys,
-    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget,
-    /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
-    /// helper said in `notes`).
-    Zmag,
-}
-
-impl Group {
-    /// The module serve logs the request under.
-    pub fn module(self) -> &'static str {
-        match self {
-            Group::Project => "project",
-            Group::Encoder => "encoder",
-            Group::Logging => "logging",
-            Group::Library => "library",
-            Group::Settings => "settings",
-            Group::Keys => "keys",
-            Group::Zmag => "zmag",
-        }
-    }
-
-    /// The admin's only (the account serve runs as).
-    pub fn admin_only(self) -> bool {
-        match self {
-            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => true,
-            Group::Project | Group::Logging | Group::Library => false,
-        }
-    }
-}
-
-impl RequestAction {
-    pub fn group(self) -> Group {
-        use RequestAction::*;
-        match self {
-            Create | Merge | Approve | Rename | Requirements | Close | Reopen => Group::Project,
-            EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobPriority | JobNew => {
-                Group::Encoder
-            }
-            LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
-            ExportCreate | ExportAdd | ExportStart => Group::Library,
-            SettingsSave => Group::Settings,
-            KeyAdd | KeyRevoke => Group::Keys,
-            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
-        }
-    }
-
-    /// The admin's only: the Encoder, Settings, keys, zmags.
-    pub fn is_admin_only(self) -> bool {
-        self.group().admin_only()
-    }
-
-    /// The module serve logs the request under.
-    pub fn module(self) -> &'static str {
-        self.group().module()
-    }
-}
+/// The lines every request file has, whatever its action.
+const HEAD_WORDS: [&str; 4] = ["format", "seq", "request_id", "action"];
 
 /// One request to serve, of any module (its action says which).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -262,9 +150,23 @@ impl Request {
         check_card_field("mag", &r.mag)?;
         check_card_field("profile", &r.profile)?;
         r.action = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
+        only_its_keys(r.action, &kv)?;
         check_fields(&r)?;
         Ok(r)
     }
+}
+
+/// A request file carries only its action's fields (a `job-retry` with a `public_key:`
+/// line was taken without a word).
+fn only_its_keys(action: RequestAction, kv: &[(String, String)]) -> Result<()> {
+    let keys = action.keys();
+    for (k, _) in kv {
+        if HEAD_WORDS.contains(&k.as_str()) || keys.iter().any(|slot| slot.words().contains(&k.as_str())) {
+            continue;
+        }
+        crate::bail!("{action} does not take a {k:?} field");
+    }
+    Ok(())
 }
 
 /// A request's fields as its action needs them (after the action is known).
@@ -490,6 +392,7 @@ pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::action::Slot;
     use super::*;
 
     fn temp_spool(name: &str) -> PathBuf {
@@ -748,29 +651,56 @@ mod tests {
         assert!(!newer.ok && newer.message.contains("magvault-outcome/2"));
     }
 
-    #[test]
-    fn every_action_is_in_one_group_with_its_log_module_and_admin_rule() {
-        let mut by_group: Vec<(&str, bool, usize)> = Vec::new();
-        for a in RequestAction::ALL {
-            let g = a.group();
-            assert_eq!((a.module(), a.is_admin_only()), (g.module(), g.admin_only()), "{a}");
-            match by_group.iter_mut().find(|(m, _, _)| *m == g.module()) {
-                Some(row) => row.2 += 1,
-                None => by_group.push((g.module(), g.admin_only(), 1)),
+    /// A request of `action` with every field it carries set to a value its checks take.
+    fn full(action: RequestAction) -> Request {
+        const U: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+        let mut r = Request::new(action).unwrap();
+        r.seq = Some(7);
+        let name = match action {
+            RequestAction::KeyAdd | RequestAction::KeyRevoke => "cart-p",
+            RequestAction::ZmagCopy | RequestAction::ZmagForget => "zmag-01",
+            RequestAction::ZmagAuto => "on",
+            RequestAction::DriveFailing => "Z1Z91EMK",
+            RequestAction::ExportCreate => "night-select",
+            _ => "Night",
+        };
+        for slot in action.keys() {
+            match slot {
+                Slot::Project => r.project = U.into(),
+                Slot::Target => r.target = "cce28b9f-0000-4000-8000-0000000000a2".into(),
+                Slot::Name => r.name = name.into(),
+                Slot::Notes => r.notes = "smart: FAILING_NOW".into(),
+                Slot::Requirements => r.requirements = Some(Requirements::parse("fps=25")),
+                Slot::Job => r.job = U.into(),
+                Slot::Priority => r.priority = Some(2),
+                Slot::Mag => r.mag = U.into(),
+                Slot::Profile => r.profile = "320p".into(),
+                Slot::File => r.files = vec!["A/C1.MP4".into(), "A/C2.MP4".into()],
+                Slot::Export => r.export = U.into(),
+                Slot::Setting => r.settings = vec![("bins".into(), "/srv/bins".into())],
+                Slot::PublicKey => r.public_key = crate::keys::fixtures::ED_B.into(),
+                Slot::Clip => r.clip = U.into(),
+                Slot::Log => {
+                    r.log = ClipLog { rating: Some(3), tags: vec!["Lion".into()], ..ClipLog::default() };
+                }
             }
         }
-        by_group.sort();
-        assert_eq!(
-            by_group,
-            [
-                ("encoder", true, 8),
-                ("keys", true, 2),
-                ("library", false, 3),
-                ("logging", false, 5),
-                ("project", false, 7),
-                ("settings", true, 1),
-                ("zmag", true, 7),
-            ]
-        );
+        r
+    }
+
+    #[test]
+    fn every_action_round_trips_with_its_fields_and_refuses_another() {
+        for &action in RequestAction::ALL {
+            let r = full(action);
+            let back = Request::parse(&r.render()).unwrap_or_else(|e| panic!("{action}: {}", e.msg()));
+            assert_eq!(back, r, "{action}");
+        }
+        // A field of another action: refused, not ignored.
+        let mut stray = Request::new(RequestAction::JobRetry).unwrap();
+        stray.job = "cce28b9f-0000-4000-8000-0000000000a1".into();
+        let text = format!("{}public_key: {}\n", stray.render(), crate::keys::fixtures::ED_B);
+        assert_eq!(Request::parse(&text).unwrap_err().msg(), "job-retry does not take a \"public_key\" field");
+        let text = format!("{}tag: Lion\n", full(RequestAction::LogCard).render());
+        assert!(Request::parse(&text).unwrap_err().msg().contains("log-card does not take a \"tag\" field"));
     }
 }

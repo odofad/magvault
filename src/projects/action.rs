@@ -1,0 +1,237 @@
+//! A request's action (`action:`): the words, the module each belongs to ([`Group`]: who
+//! applies it, its log module, who may send it) and the fields it carries ([`Slot`]). Every
+//! one is an exhaustive match, so a new action does not compile until it has its group and
+//! its fields (maintainability audit 2026-12-19, C1).
+
+crate::text_enum! {
+    /// A request's `action:`. The Project manager's actions (a Job card change is
+    /// `requirements` too), then the admin's Encoder actions; serve applies both. A request
+    /// built in code starts as `create` (`Request::default()`).
+    #[derive(Default)]
+    pub enum RequestAction {
+        #[default]
+        Create = "create",
+        Merge = "merge",
+        Approve = "approve",
+        Rename = "rename",
+        Requirements = "requirements",
+        Close = "close",
+        Reopen = "reopen",
+        EncoderOpen = "encoder-open",
+        EncoderPause = "encoder-pause",
+        EncoderResume = "encoder-resume",
+        JobRetry = "job-retry",
+        JobCancel = "job-cancel",
+        JobRequeue = "job-requeue",
+        JobPriority = "job-priority",
+        JobNew = "job-new",
+        LogClip = "log-clip",
+        LogCard = "log-card",
+        LogComplete = "log-complete",
+        LogReopen = "log-reopen",
+        LogRevert = "log-revert",
+        ExportCreate = "export-create",
+        ExportAdd = "export-add",
+        ExportStart = "export-start",
+        SettingsSave = "settings-save",
+        KeyAdd = "key-add",
+        KeyRevoke = "key-revoke",
+        ZmagCopy = "zmag-copy",
+        ZmagAuto = "zmag-auto",
+        MagEvict = "mag-evict",
+        MagUnevict = "mag-unevict",
+        MagPurge = "mag-purge",
+        ZmagForget = "zmag-forget",
+        DriveFailing = "drive-failing",
+    }
+}
+
+/// The module a request belongs to: who applies it, which log module it goes under, and
+/// who may send it. Every action has exactly one ([`RequestAction::group`]), so a new action
+/// does not compile until it has one, and a new group not until it is dispatched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    /// The Project manager (and a Job card change).
+    Project,
+    /// The Encoder (admin only).
+    Encoder,
+    /// Logging (PLAN.md "Logging module"): any account that may send requests.
+    Logging,
+    /// The Library (PLAN.md "Library module"): an export and its card.
+    Library,
+    /// Settings (admin only): new `path.conf` roots.
+    Settings,
+    /// The Key module (admin only): a client key added or revoked.
+    Keys,
+    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget,
+    /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
+    /// helper said in `notes`).
+    Zmag,
+}
+
+impl Group {
+    /// The module serve logs the request under.
+    pub fn module(self) -> &'static str {
+        match self {
+            Group::Project => "project",
+            Group::Encoder => "encoder",
+            Group::Logging => "logging",
+            Group::Library => "library",
+            Group::Settings => "settings",
+            Group::Keys => "keys",
+            Group::Zmag => "zmag",
+        }
+    }
+
+    /// The admin's only (the account serve runs as).
+    pub fn admin_only(self) -> bool {
+        match self {
+            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => true,
+            Group::Project | Group::Logging | Group::Library => false,
+        }
+    }
+}
+
+impl RequestAction {
+    /// The fields this action carries (some optional: approve's `name`); a request file of
+    /// this action with any other is refused (maintainability audit 2026-12-19, C1).
+    pub fn keys(self) -> &'static [Slot] {
+        use RequestAction::*;
+        use Slot as K;
+        match self {
+            Create => &[K::Name, K::Requirements, K::Notes],
+            Merge => &[K::Project, K::Target],
+            Approve | Rename => &[K::Project, K::Name],
+            Requirements => &[K::Project, K::Requirements],
+            Close | Reopen => &[K::Project],
+            EncoderOpen | EncoderPause | EncoderResume => &[],
+            JobRetry | JobCancel | JobRequeue => &[K::Job],
+            JobPriority => &[K::Job, K::Priority],
+            JobNew => &[K::Mag, K::Profile, K::File, K::Priority],
+            LogClip => &[K::Clip, K::Log],
+            LogCard | LogComplete | LogReopen | LogRevert => &[K::Mag],
+            ExportCreate => &[K::Export, K::Project, K::Name],
+            ExportAdd => &[K::Export, K::Clip],
+            ExportStart => &[K::Export],
+            SettingsSave => &[K::Setting],
+            KeyAdd => &[K::Name, K::PublicKey],
+            KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
+            ZmagCopy => &[K::Mag, K::Name],
+            MagEvict | MagUnevict | MagPurge => &[K::Mag],
+            DriveFailing => &[K::Name, K::Notes],
+        }
+    }
+
+    pub fn group(self) -> Group {
+        use RequestAction::*;
+        match self {
+            Create | Merge | Approve | Rename | Requirements | Close | Reopen => Group::Project,
+            EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobPriority | JobNew => {
+                Group::Encoder
+            }
+            LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
+            ExportCreate | ExportAdd | ExportStart => Group::Library,
+            SettingsSave => Group::Settings,
+            KeyAdd | KeyRevoke => Group::Keys,
+            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
+        }
+    }
+
+    /// The admin's only: the Encoder, Settings, keys, zmags.
+    pub fn is_admin_only(self) -> bool {
+        self.group().admin_only()
+    }
+
+    /// The module serve logs the request under.
+    pub fn module(self) -> &'static str {
+        self.group().module()
+    }
+}
+
+/// A field of a request file, after `action:`. Each action carries only its own
+/// ([`RequestAction::keys`]); a file with another is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Slot {
+    Project,
+    Target,
+    Name,
+    Notes,
+    Requirements,
+    Job,
+    Priority,
+    Mag,
+    Profile,
+    /// `file:`, repeatable.
+    File,
+    Export,
+    /// `setting: <key> <value>`, repeatable.
+    Setting,
+    PublicKey,
+    Clip,
+    /// A clip's whole logging (`log-clip`): its fields' lines.
+    Log,
+}
+
+impl Slot {
+    /// The words of its lines in the file.
+    pub fn words(self) -> &'static [&'static str] {
+        match self {
+            Slot::Project => &["project"],
+            Slot::Target => &["target"],
+            Slot::Name => &["name"],
+            Slot::Notes => &["notes"],
+            // §14 allowed: the request file's `requirements:` key, not the action.
+            Slot::Requirements => &["requirements"],
+            Slot::Job => &["job"],
+            Slot::Priority => &["priority"],
+            Slot::Mag => &["mag"],
+            Slot::Profile => &["profile"],
+            Slot::File => &["file"],
+            Slot::Export => &["export"],
+            Slot::Setting => &["setting"],
+            Slot::PublicKey => &["public_key"],
+            Slot::Clip => &["clip"],
+            Slot::Log => &[
+                "description",
+                "technical_note",
+                "rating",
+                "slow_motion",
+                "shot_type",
+                "tag",
+                "camera_operator",
+                "director_producer",
+            ],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_action_is_in_one_group_with_its_log_module_and_admin_rule() {
+        let mut by_group: Vec<(&str, bool, usize)> = Vec::new();
+        for a in RequestAction::ALL {
+            let g = a.group();
+            assert_eq!((a.module(), a.is_admin_only()), (g.module(), g.admin_only()), "{a}");
+            match by_group.iter_mut().find(|(m, _, _)| *m == g.module()) {
+                Some(row) => row.2 += 1,
+                None => by_group.push((g.module(), g.admin_only(), 1)),
+            }
+        }
+        by_group.sort();
+        assert_eq!(
+            by_group,
+            [
+                ("encoder", true, 8),
+                ("keys", true, 2),
+                ("library", false, 3),
+                ("logging", false, 5),
+                ("project", false, 7),
+                ("settings", true, 1),
+                ("zmag", true, 7),
+            ]
+        );
+    }
+}

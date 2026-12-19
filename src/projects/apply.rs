@@ -2,7 +2,8 @@
 //! for Encoder actions, one answer per request) and each action in one transaction, with its
 //! project log lines, 320p jobs, requirement re-checks and rewritten magcards.
 
-use super::request::{render_outcome, Group, Outcome, Request, RequestAction};
+use super::action::{Group, RequestAction};
+use super::request::{render_outcome, Outcome, Request};
 use super::store::{self, Kind, Project, ProjectStatus};
 use super::{admin_spool_dir, is_admin, own_uid, results_dir, set_mode, spool_dir, user_name};
 use crate::cardinfo::{self, Requirements};

@@ -1,7 +1,7 @@
 //! The per-module checks of a request's fields (after its action is known): Logging,
 //! Library, Settings, Key module and Zmag manager requests.
 
-use super::request::{Request, RequestAction};
+use super::{action::RequestAction, request::Request};
 use crate::error::{Error, Result};
 use crate::textfile::check_card_field;
 
