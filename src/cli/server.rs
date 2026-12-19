@@ -2,74 +2,64 @@
 //! the encoder queue, a project's log and the TUI.
 
 use super::args::{base_args, scan_roots, source_or_card, Cli};
+use super::commands::Command;
 use super::warn_unknown_keys;
 use crate::error::{Error, ErrorKind, Result};
 use crate::*;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-pub(super) fn server_command(cmd: &str, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
+/// A command run with a server config directory: the config, the log and its warnings, then
+/// the command's server side ([`super::commands::COMMANDS`]); a client-only command is refused.
+pub(super) fn server_command(c: &Command, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cfg = config::load(dir)?;
     let debug = cli.debug || config::debug_setting(cfg.settings.debug.as_deref(), &cfg.dir.join("magvault.conf"))?;
     log::configure(&cfg.paths.logs, debug);
     warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
-    match cmd {
-        "ingest" => server_ingest(&cfg, &mut cli),
-        "status" if cli.flag(&["--check"]) => {
-            cli.reject_unknown(&["--check"])?;
-            Ok(super::status::server_check())
-        }
-        "status" => {
-            cli.reject_unknown(&[])?;
-            super::status::server_status(&cfg)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "reconcile" => reconcile_cmd(&cfg, &mut cli),
-        "authorized-keys" => {
-            // sshd's AuthorizedKeysCommand: only key lines on stdout.
-            cli.reject_unknown(&[])?;
-            let [user] = cli.positional.as_slice() else { bail!("authorized-keys needs the user name (sshd: %u)") };
-            let exe =
-                std::env::current_exe().map_err(|e| Error::new(format!("cannot find the magvault binary: {e}")))?;
-            print!("{}", keys::authorized_lines(&cfg, &exe, user)?);
-            Ok(ExitCode::SUCCESS)
-        }
-        "serve" => {
-            cli.reject_unknown(&["--once"])?;
-            serve::run(&cfg, cli.flag(&["--once"]))?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "projects" => super::projects::server_projects(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "encoder" => super::encoder::server_encoder(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "bins" => super::bins::server_bins(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "logging" => super::logging::server_logging(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "mags" | "exports" => super::library::server(cmd, &cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "profiles" => super::profiles::server_profiles(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "keys" => super::keys::server_keys(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "zmags" => super::zmags::server_zmags(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "settings" => super::settings::server_settings(&cfg, &mut cli).map(|()| ExitCode::SUCCESS),
-        "logs" => super::logs::logs(&cfg.paths.logs, &mut cli).map(|()| ExitCode::SUCCESS),
-        "project-log" => project_log(&cfg, &mut cli),
-        "ui" => {
-            cli.reject_unknown(&[])?;
-            if !(std::io::IsTerminal::is_terminal(&std::io::stdin())
-                && std::io::IsTerminal::is_terminal(&std::io::stdout()))
-            {
-                bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
-            }
-            tui::server::run(&cfg)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "sync" | "usb" | "staging" | "jobcard" => {
-            bail!("`{cmd}` is a client command; this config directory is a server (no `mode: client`)")
-        }
-        other => bail!("unknown command {other:?} (see `magvault --help`)"),
+    match c.server() {
+        Some(run) => run(&cfg, &mut cli),
+        None => Err(Error::new(c.wrong_side(config::Mode::Server))),
     }
+}
+
+/// `magvault status` on the server; `--check` reads the health file.
+pub(super) fn status(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    if cli.flag(&["--check"]) {
+        cli.reject_unknown(&["--check"])?;
+        return Ok(super::status::server_check());
+    }
+    cli.reject_unknown(&[])?;
+    super::status::server_status(cfg)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `magvault authorized-keys <user>`: sshd's AuthorizedKeysCommand; only key lines on stdout.
+pub(super) fn authorized_keys(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&[])?;
+    let [user] = cli.positional.as_slice() else { bail!("authorized-keys needs the user name (sshd: %u)") };
+    let exe = std::env::current_exe().map_err(|e| Error::new(format!("cannot find the magvault binary: {e}")))?;
+    print!("{}", keys::authorized_lines(cfg, &exe, user)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `magvault serve [--once]`.
+pub(super) fn serve(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&["--once"])?;
+    serve::run(cfg, cli.flag(&["--once"]))?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `magvault ui` on the server: the TUI, on a terminal only.
+pub(super) fn ui(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&[])?;
+    super::need_terminal()?;
+    tui::server::run(cfg)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 /// `magvault reconcile`: each mag's card against the database; exit 1 on an integrity
 /// problem.
-fn reconcile_cmd(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+pub(super) fn reconcile(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     cli.reject_unknown(&["--all", "--verify-hashes"])?;
     let all = cli.flag(&["--all"]);
     if !all && cli.positional.is_empty() {
@@ -100,7 +90,7 @@ fn reconcile_cmd(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
 }
 
 /// `magvault project-log <project>`: what was logged to a project.
-fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+pub(super) fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     cli.reject_unknown(&[])?;
     let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
     let db = db::Db::open_readonly(&cfg.paths.db_file())?;
@@ -118,7 +108,7 @@ fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
 }
 
 /// `magvault ingest` on the server: the verified copy, then what it made.
-fn server_ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
+pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     let mut a = base_args(cli)?;
     let roots = scan_roots(cli);
     cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
@@ -168,12 +158,14 @@ mod tests {
     fn client_commands_are_refused_on_a_server_and_a_projects_log_is_read() {
         let s = crate::testkit::server("cli-server");
         let dir = s.root.join("config");
-        for cmd in ["sync", "usb", "staging", "jobcard", "no-such-command"] {
-            assert!(server_command(cmd, cli(&[cmd]), &dir).is_err(), "{cmd}");
+        let run = |words: &[&str]| server_command(super::super::commands::find(words[0]).unwrap(), cli(words), &dir);
+        for cmd in ["sync", "usb", "staging", "jobcard"] {
+            let e = run(&[cmd]).unwrap_err();
+            assert!(e.msg().contains("is a client command"), "{cmd}: {}", e.msg());
         }
         crate::testkit::project(&s.db, "cce28b9f-0000-4000-8000-000000000001", "Night", ingest::Kind::Real, Some(25));
-        assert!(server_command("project-log", cli(&["project-log", "Night"]), &dir).is_ok());
-        assert!(server_command("project-log", cli(&["project-log", "Day"]), &dir).is_err(), "no such project");
+        assert!(run(&["project-log", "Night"]).is_ok());
+        assert!(run(&["project-log", "Day"]).is_err(), "no such project");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

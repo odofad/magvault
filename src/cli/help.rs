@@ -49,7 +49,7 @@ GLOBAL
   --version        print the version · --help, -h  this text
 ";
 
-const INIT: &str = "\
+pub(super) const INIT: &str = "\
 magvault init — create a config directory
 
 Creates path.conf, the data roots, starter profiles and (server) the database. Running it
@@ -65,7 +65,7 @@ EXAMPLE
   magvault --config /srv/magvault/config init --root /srv/magvault --write-pointer
 ";
 
-const INGEST: &str = "\
+pub(super) const INGEST: &str = "\
 magvault ingest — verified copy of a camera card
 
 Probes the card (the path given, or the one detected card), shows the guesses, asks before
@@ -115,7 +115,7 @@ EXAMPLE
   magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025
 ";
 
-const RECONCILE: &str = "\
+pub(super) const RECONCILE: &str = "\
 magvault reconcile — compare magcards with the database
 
 The database wins for metadata: a differing magcard is backed up and rewritten. Manifest,
@@ -132,7 +132,7 @@ EXAMPLE
   magvault reconcile --all --verify-hashes
 ";
 
-const SERVE: &str = "\
+pub(super) const SERVE: &str = "\
 magvault serve — commit mags uploaded by clients
 
 Watches the client spool (mags/.incoming/.clients), verifies each upload against the
@@ -160,7 +160,7 @@ EXAMPLE
   magvault --config /srv/magvault/config serve
 ";
 
-const GATE: &str = "\
+pub(super) const GATE: &str = "\
 magvault gate — forced command for a client's SSH key
 
 Reads SSH_ORIGINAL_COMMAND and allows only: upload into this client's spool (rrsync -wo),
@@ -181,7 +181,7 @@ EXAMPLE
   restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client dit-a\" ssh-ed25519 AAAA… dit-a
 ";
 
-const ABOUT: &str = "\
+pub(super) const ABOUT: &str = "\
 magvault about — the About page: version, licence, third-party software
 
 The rhino, the version and the commit it is built from, copyright and licence (Apache 2.0),
@@ -194,7 +194,7 @@ EXAMPLE
   magvault --version        just the version and the commit: magvault 0.1.0 (4a9d61a)
 ";
 
-const CARDS: &str = "\
+pub(super) const CARDS: &str = "\
 magvault cards — list detected camera cards
 
 Checks mounted filesystems under /media, /run/media and /mnt for camera layouts and shows
@@ -210,7 +210,7 @@ EXAMPLE
   magvault cards --details
 ";
 
-const STATUS: &str = "\
+pub(super) const STATUS: &str = "\
 magvault status — the dashboard as text (read-only)
 
 CLIENT: the server (ready, committer down, offline or none configured, with the reason),
@@ -233,7 +233,7 @@ EXAMPLE
   magvault status --check
 ";
 
-const SYNC: &str = "\
+pub(super) const SYNC: &str = "\
 magvault sync — send pending mags to the server (client)
 
 Checks each pending mag's camera values against the server's profiles (nothing is
@@ -251,7 +251,7 @@ EXAMPLE
   magvault sync
 ";
 
-const USB: &str = "\
+pub(super) const USB: &str = "\
 magvault usb — field backup sets (client)
 
 A set is one master and one slave USB drive. Prepare formats the whole drive as ext4
@@ -279,7 +279,7 @@ EXAMPLE
   magvault usb prepare-master --device /dev/sdb --label FIELD-A
 ";
 
-const UI: &str = "\
+pub(super) const UI: &str = "\
 magvault ui — the terminal UI
 
 Server (no `mode: client`): a read-only dashboard and the Project manager (m). The
@@ -322,7 +322,7 @@ EXAMPLE
   magvault ui
 ";
 
-const PROJECTS: &str = "\
+pub(super) const PROJECTS: &str = "\
 magvault projects — projects and requirements; the Project manager on the command line
 
 SERVER (read-only database; every change is a request that serve applies and logs with
@@ -363,7 +363,7 @@ EXAMPLE
   magvault projects new \"Night unit\" --require-fps 25 --require-resolution HD
 ";
 
-const AUTHORIZED_KEYS: &str = "\
+pub(super) const AUTHORIZED_KEYS: &str = "\
 magvault authorized-keys — client keys for sshd (server)
 
 Prints the client keys the Key module manages (<config>/client-keys.txt), one
@@ -388,7 +388,7 @@ EXAMPLE
   magvault --config /srv/magvault/config authorized-keys magvaultclient
 ";
 
-const PROJECT_LOG: &str = "\
+pub(super) const PROJECT_LOG: &str = "\
 magvault project-log — notes logged to a project (server)
 
 Shows a project's log: \"Camera footage does not meet project requirements.\" for every mag
@@ -401,7 +401,7 @@ EXAMPLE
   magvault project-log ACME_Campaign_2025
 ";
 
-const STAGING: &str = "\
+pub(super) const STAGING: &str = "\
 magvault staging — local staging (client)
 
 Lists the mags in local staging: pending (waiting for the server; staging is the only
@@ -422,7 +422,7 @@ EXAMPLE
   magvault staging clean
 ";
 
-const JOBCARD: &str = "\
+pub(super) const JOBCARD: &str = "\
 magvault jobcard — the Job card: what the producer requires of a project (client)
 
 Shows the requirements (frame rate, resolution, GOP) of the open projects this client
@@ -441,7 +441,7 @@ EXAMPLE
   magvault jobcard \"Night unit\" --require-fps 50
 ";
 
-const ENCODER: &str = "\
+pub(super) const ENCODER: &str = "\
 magvault encoder — the encoder queue (server, admin)
 
 serve runs one job at a time: highest priority first, then oldest. Every change is a
@@ -470,7 +470,7 @@ EXAMPLE
   magvault encoder new 20261203_4bfb9afb --profile hevc-hq --file A001/C001.MP4
 ";
 
-const BINS: &str = "\
+pub(super) const BINS: &str = "\
 magvault bins — the exports under bins/ (server, read-only)
 
 What the Export bins browser shows. Exports are made and changed in the Library; nothing
@@ -485,7 +485,7 @@ EXAMPLE
   magvault bins show Bamba-cuts
 ";
 
-const ZMAGS: &str = "\
+pub(super) const ZMAGS: &str = "\
 magvault zmags — the Zmag manager (server, admin)
 
 Each change is a request that serve checks again, applies and logs; it is for the admin
@@ -532,7 +532,7 @@ EXAMPLE
   magvault zmags copy 20261203_4bfb9afb zmag-02
 ";
 
-const KEYS: &str = "\
+pub(super) const KEYS: &str = "\
 magvault keys — the client keys (server, admin)
 
 The keys sshd serves through `magvault authorized-keys`. Each change is a request that serve
@@ -556,7 +556,7 @@ EXAMPLE
   magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
 ";
 
-const LOGGING: &str = "\
+pub(super) const LOGGING: &str = "\
 magvault logging — clip logging (server)
 
 What the Logging screen does. Each change is a request that serve applies and logs, and the
@@ -582,7 +582,7 @@ EXAMPLE
   magvault logging set 20261203_4bfb9afb A001/C001.MP4 rating=4 \"tags=dusk; crowd\"
 ";
 
-const MAGS: &str = "\
+pub(super) const MAGS: &str = "\
 magvault mags — the Library's mags (server or client)
 
 The Library's Projects, Mags and Clips panes. A client asks the server through the gate and
@@ -598,7 +598,7 @@ EXAMPLE
   magvault mags show 20261203_4bfb9afb
 ";
 
-const EXPORTS: &str = "\
+pub(super) const EXPORTS: &str = "\
 magvault exports — export lists (server or client)
 
 The Library's export list. Each change is a request to serve (from a client through the
@@ -619,7 +619,7 @@ EXAMPLE
   magvault exports add Bamba-cuts 20261203_4bfb9afb A001/C001.MP4 A001/C002.MP4
 ";
 
-const PROFILES: &str = "\
+pub(super) const PROFILES: &str = "\
 magvault profiles — camera and encoder profiles (server, admin)
 
 What the Profile Editor does: the .cam and .enc files in the cameras and encoders folders
@@ -644,7 +644,7 @@ EXAMPLE
   magvault profiles set sony-a7siii \"gamma=S-Log3, HLG, Rec.709\" default_gamma=HLG
 ";
 
-const LOGS: &str = "\
+pub(super) const LOGS: &str = "\
 magvault logs — the daily log (server or client)
 
 What the Logs viewer shows: the entries of logs/YYYY-MM-DD.log, newest first. Each machine
@@ -663,7 +663,7 @@ EXAMPLE
   magvault logs --module zmag --level ERROR --context
 ";
 
-const SETTINGS: &str = "\
+pub(super) const SETTINGS: &str = "\
 magvault settings — path.conf as the Settings screen edits it
 
 Server (admin): the eight roots, each checked (ok, created by the save, or the problem). `set`
@@ -683,35 +683,7 @@ EXAMPLE
 
 /// Help for one command, `None` for an unknown command.
 pub fn command(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "init" => INIT,
-        "bins" => BINS,
-        "logs" => LOGS,
-        "keys" => KEYS,
-        "profiles" => PROFILES,
-        "logging" => LOGGING,
-        "mags" => MAGS,
-        "exports" => EXPORTS,
-        "zmags" => ZMAGS,
-        "settings" => SETTINGS,
-        "ingest" => INGEST,
-        "reconcile" => RECONCILE,
-        "serve" => SERVE,
-        "gate" => GATE,
-        "authorized-keys" => AUTHORIZED_KEYS,
-        "cards" => CARDS,
-        "about" => ABOUT,
-        "status" => STATUS,
-        "sync" => SYNC,
-        "usb" => USB,
-        "projects" => PROJECTS,
-        "project-log" => PROJECT_LOG,
-        "staging" => STAGING,
-        "ui" => UI,
-        "jobcard" => JOBCARD,
-        "encoder" => ENCODER,
-        _ => return None,
-    })
+    super::commands::find(name).map(|c| c.help)
 }
 
 #[cfg(test)]
@@ -720,36 +692,7 @@ mod tests {
 
     #[test]
     fn top_level_lists_commands_without_flags() {
-        for c in [
-            "init",
-            "ingest",
-            "reconcile",
-            "serve",
-            "gate",
-            "authorized-keys",
-            "cards",
-            "about",
-            "status",
-            "sync",
-            "usb",
-            "projects",
-            "project-log",
-            "staging",
-            "ui",
-            "encoder",
-            "bins",
-            "logs",
-            "settings",
-            "zmags",
-            "keys",
-            "logging",
-            "mags",
-            "exports",
-            "profiles",
-        ] {
-            assert!(TOP.lines().any(|l| l.trim_start().starts_with(&format!("{c} "))), "{c} missing");
-            assert!(command(c).is_some(), "no help for {c}");
-        }
+        // Every command and its help: commands::tests, against the table.
         for flag in ["--project", "--camera", "--via", "--device", "--spool", "--verify-hashes", "--once"] {
             assert!(!TOP.contains(flag), "top-level help shows {flag}");
         }
@@ -757,37 +700,6 @@ mod tests {
 
     #[test]
     fn command_help_has_purpose_and_example() {
-        for c in [
-            "init",
-            "ingest",
-            "reconcile",
-            "serve",
-            "gate",
-            "authorized-keys",
-            "cards",
-            "about",
-            "status",
-            "sync",
-            "usb",
-            "projects",
-            "project-log",
-            "staging",
-            "ui",
-            "encoder",
-            "bins",
-            "logs",
-            "settings",
-            "zmags",
-            "keys",
-            "logging",
-            "mags",
-            "exports",
-            "profiles",
-        ] {
-            let h = command(c).unwrap();
-            assert!(h.starts_with(&format!("magvault {c} — ")), "{c}");
-            assert!(h.contains("\nEXAMPLE\n"), "{c}");
-        }
         assert!(command("ingest").unwrap().contains("--camera"));
         assert!(!command("ingest").unwrap().contains("--device"));
         assert!(command("nope").is_none());

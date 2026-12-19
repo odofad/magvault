@@ -170,7 +170,7 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| `magvault` / `magvault --help` | `src/main.rs` → `cli::run` → `cli/mod.rs` dispatch (server or client group by config mode). |
+| `magvault` / `magvault --help` | `src/main.rs` → `cli::run` → `cli/mod.rs` dispatch, which finds the command in `cli/commands.rs` (`COMMANDS`) and runs its free, server or client side. |
 | `magvault serve` | `serve.rs`: the daemon (systemd `magvault-serve` on the server). |
 | `magvault gate` | `gate.rs`: run by sshd as each client key's forced command, never by hand. |
 | `magvault authorized-keys <user>` | `keys/`: sshd's `AuthorizedKeysCommand`. |
@@ -223,6 +223,7 @@ compliance baseline name the same measures.
 | Shared keys (F1, `d`; the rest of D8 from Phase 8) | `tui/server/keys.rs`, `tui/client/keys.rs` | Nothing: a screen never handles them | measure `shared_keys_in_screens`, test `the_shared_keys_mean_the_same_on_every_screen_at_rest` |
 | A server screen's parts | Its folder: `mod.rs` (state, keys), `view.rs` (`screen()` frame and keys line, `help()` text) | `draw()` and `screen_help()` hand over to it | test `every_help_offers_the_about_page_and_a_opens_it`; review only for the layout |
 | A popup's closing line and the help's About line | `tui::widgets::{closes, help_popup}` | Them; a help text has no closing line of its own | test `every_help_offers_the_about_page_and_a_opens_it` |
+| Commands of the command line (name, help, which side runs them) | `COMMANDS` in `cli/commands.rs` | `dispatch`, `help::command`; a new command is a row, its help text and its line in `help::TOP` | test `the_top_help_lists_every_command_in_the_table_and_no_other`, test `every_command_has_its_help_and_runs_somewhere` |
 | Reads and words the CLI shares with a TUI | Library modules: `cliplog::view`, `zmag::view`, `library::gate`, `util::cut` | Them; the CLI never reads through `tui::` | measure `cli_uses_tui` |
 | External programs | `cmd.rs` (`Cmd`) | `Cmd::new(…)` | measure `commands_outside_cmd` |
 | libc and `unsafe` | `sys.rs`, `db/` | Their safe functions | measure `unsafe_outside_sys_db`, measure `extern_c_outside_sys_db` |

@@ -1,12 +1,15 @@
-//! The command line (see `magvault --help`). `src/main.rs` calls [`run`]; `dispatch` sends
-//! each command to its group: `args` (the parser), `init`, `cards`, `server` (a server config
-//! directory, and the gate), `client` (a client config directory), and one file per command
-//! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`, `settings`, `zmags`, `keys`, `logging`, `library` for `mags` and `exports`, `profiles`); `help` holds the help texts.
+//! The command line (see `magvault --help`). `src/main.rs` calls [`run`]; `dispatch` finds
+//! the command in `commands::COMMANDS` and runs it: with no config, or with the server or
+//! client config directory (`server`, `client`), which refuse a command of the other side.
+//! `args` is the parser, `help` holds the help texts, and the rest is one file per command
+//! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`, `settings`, `zmags`,
+//! `keys`, `logging`, `library` for `mags` and `exports`, `profiles`, `init`, `cards`).
 
 mod args;
 mod bins;
 mod cards;
 mod client;
+mod commands;
 mod encoder;
 pub mod help;
 mod init;
@@ -46,8 +49,10 @@ fn dispatch() -> Result<ExitCode> {
             .ok()
             .and_then(|d| config::read_mode(&d).ok().map(|m| (d, m)))
             .filter(|(_, m)| *m == config::Mode::Client);
-        if let (false, true, Some((dir, _))) = (cli.flag(&["--help", "-h"]), tty, client) {
-            return self::client::client_command("ui", cli, &dir);
+        if let (false, true, Some((dir, _)), Some(ui)) =
+            (cli.flag(&["--help", "-h"]), tty, client, commands::find("ui"))
+        {
+            return self::client::client_command(ui, cli, &dir);
         }
         print!("{}", help::TOP);
         return Ok(if cli.flag(&["--help", "-h"]) { ExitCode::SUCCESS } else { ExitCode::from(2) });
@@ -70,25 +75,26 @@ fn dispatch() -> Result<ExitCode> {
         }
         return Ok(ExitCode::SUCCESS);
     }
-    match cmd.as_str() {
-        "init" => {
-            self::init::run(&mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "gate" => self::server::gate(&mut cli),
-        "cards" => {
-            self::cards::run(&mut cli)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        "about" => print_about(&mut cli),
-        _ => {
+    let Some(c) = commands::find(&cmd) else { bail!("unknown command {cmd:?} (see `magvault --help`)") };
+    match c.run {
+        commands::Run::Free(run) => run(&mut cli),
+        commands::Run::Config { .. } => {
             let dir = config::resolve_dir(cli.config.as_deref())?;
             match config::read_mode(&dir)? {
-                config::Mode::Server => self::server::server_command(&cmd, cli, &dir),
-                config::Mode::Client => self::client::client_command(&cmd, cli, &dir),
+                config::Mode::Server => self::server::server_command(c, cli, &dir),
+                config::Mode::Client => self::client::client_command(c, cli, &dir),
             }
         }
     }
+}
+
+/// The TUIs need a terminal; a script uses the commands.
+fn need_terminal() -> Result<()> {
+    use std::io::IsTerminal;
+    if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
+        bail!("the TUI needs a terminal; scripts use the commands (see `magvault --help`)");
+    }
+    Ok(())
 }
 
 /// `magvault about`: needs no config.

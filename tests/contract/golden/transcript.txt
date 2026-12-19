@@ -962,7 +962,7 @@ error: unknown command "bogus" (see `magvault --help`)
 $ magvault --config <W>/none bogus
 --- stdout
 --- stderr
-error: cannot read <W>/none/path.conf: No such file or directory (os error 2)
+error: unknown command "bogus" (see `magvault --help`)
 --- exit 1
 
 ### server init
