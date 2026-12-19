@@ -447,6 +447,7 @@ impl JobRun<'_> {
             Ok(a) => a,
             Err(e) => return ClipEnd::Failed(e.into_msg()),
         };
+        log.debug("encoder", &args_line(short(job), &self.folder, clip, &tmp, decode, &args));
         let progress_failed = std::cell::Cell::new(false);
         let progress = |f: f64| -> bool {
             let pct = (((self.done as f64) + f) * 100.0 / self.total as f64) as i64;
@@ -612,9 +613,68 @@ impl JobRun<'_> {
     }
 }
 
+/// The DEBUG line before each ffmpeg run (`debug: on`): the arguments as run, with the
+/// source as `<mag folder>/<clip>` and the output by its file name. A test reads the filters
+/// here instead of racing `ps` for a clip that takes a few seconds (Phase 5 hardware test,
+/// finding 6).
+fn args_line(job: &str, folder: &str, clip: &ClipRun, tmp: &Path, decode: Decode, args: &[String]) -> String {
+    let (src, out) = (clip.src.to_string_lossy(), tmp.to_string_lossy());
+    let out_name = tmp.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let shown: Vec<String> = args
+        .iter()
+        .map(|a| match a.as_str() {
+            a if a == src => format!("{folder}/{}", clip.rel),
+            a if a == out => out_name.clone(),
+            a => a.to_string(),
+        })
+        .map(|a| if a.contains(' ') { format!("'{a}'") } else { a })
+        .collect();
+    let decoded = match decode {
+        Decode::Gpu => "GPU",
+        Decode::Cpu => "CPU",
+    };
+    format!("job {job} {folder}/{} ({decoded} decode): ffmpeg {}", clip.rel, shown.join(" "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_debug_line_shows_the_arguments_with_short_paths() {
+        let clip = ClipRun {
+            rel: "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into(),
+            src: "/srv/magvault/mags/20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into(),
+            out: "/srv/magvault/proxies/db/20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4".into(),
+            wh: Some((1920, 1080)),
+            dur: Some(5),
+            format: "h264 High".into(),
+            scan: Scan::Interlaced,
+        };
+        let tmp = clip.out.with_file_name(".00000.MTS.mp4.partial");
+        let args: Vec<String> = [
+            "-hwaccel",
+            "vaapi",
+            "-i",
+            &clip.src.to_string_lossy(),
+            "-vf",
+            "deinterlace_vaapi=mode=bob:rate=frame",
+            "-metadata",
+            "title=a b",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .chain([tmp.to_string_lossy().into_owned()])
+        .collect();
+        let line = args_line("dcc437a0", "20150101_x", &clip, &tmp, Decode::Gpu, &args);
+        assert_eq!(
+            line,
+            "job dcc437a0 20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS (GPU decode): ffmpeg -hwaccel vaapi \
+             -i 20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS -vf deinterlace_vaapi=mode=bob:rate=frame \
+             -metadata 'title=a b' .00000.MTS.mp4.partial"
+        );
+        assert!(!line.contains("/srv/"), "no server path");
+    }
 
     #[test]
     fn prune_removes_only_empty_folders_below_keep() {

@@ -171,7 +171,8 @@ DEBUG lines go into the same daily log files. Covered: gate verbs (the gate queu
 line per verb; serve writes them only when its debug is on), gate calls on the client,
 serve accept / commit / reject, rsync start and end (destination, file count, status,
 duration), hash at ingest, every verify (start / end, ok or MISMATCH), the rename from
-incoming into place, helper calls (arguments and result; never the sudo password). On a
+incoming into place, helper calls (arguments and result; never the sudo password), and
+each ffmpeg run of the encoder (its arguments, the source as `<mag>/<clip>`). On a
 client, DEBUG lines are also sent to the server log through the client-issues path.
 
 ## Camera identification (fixes from docs/audits/camera-identification-findings.md)
