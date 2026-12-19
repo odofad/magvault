@@ -12,6 +12,7 @@ pub mod apply;
 pub mod bins;
 pub mod card;
 pub mod gate;
+pub mod source;
 pub mod store;
 
 /// An export as the Library screens show it: its header, its clips and its cold pulls.

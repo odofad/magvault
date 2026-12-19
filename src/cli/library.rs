@@ -10,20 +10,18 @@
 
 use super::args::Cli;
 use crate::error::{Error, Result};
-use crate::library::gate::{self as lg, LibClip, LibMag};
-use crate::library::{ExportName, ExportView};
+use crate::library::gate::{LibClip, LibMag};
+use crate::library::source::{Database, Source};
+use crate::library::ExportName;
 use crate::projects::store::Project;
 use crate::projects::Request;
 use crate::*;
 use std::time::Duration;
 
-/// What the Library reads and sends: the server's database and serve, or the gate.
+/// What the Library sends, on top of what it reads (`library::source`): serve, or the gate.
 trait Lib {
-    fn projects(&self) -> Result<Vec<Project>>;
-    fn mags(&self, project: &str) -> Result<Vec<LibMag>>;
-    fn clips(&self, mag: &str) -> Result<Vec<LibClip>>;
-    fn exports(&self) -> Result<Vec<ExportName>>;
-    fn export(&self, id: &str) -> Result<Option<ExportView>>;
+    /// Where it reads from.
+    fn read(&self) -> &dyn Source;
     /// Send a request; serve's answer.
     fn send(&self, r: &Request) -> Result<String>;
     /// The client's proxy cache (none on the server).
@@ -34,25 +32,13 @@ trait Lib {
 
 struct Server<'a> {
     cfg: &'a config::Config,
-    db: db::Db,
+    src: Database<'a>,
     wait: Duration,
 }
 
 impl Lib for Server<'_> {
-    fn projects(&self) -> Result<Vec<Project>> {
-        Ok(lg::parse_projects(&lg::projects_text(&self.db)?))
-    }
-    fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
-        Ok(lg::parse_mags(&lg::mags_text(&self.db, &self.cfg.paths.mags, project)?))
-    }
-    fn clips(&self, mag: &str) -> Result<Vec<LibClip>> {
-        Ok(lg::parse_clips(&lg::clips_text(&self.db, &self.cfg.paths.proxies, mag)?))
-    }
-    fn exports(&self) -> Result<Vec<ExportName>> {
-        Ok(lg::parse_exports(&lg::exports_text(&self.db)?))
-    }
-    fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        Ok(lg::parse_export(&lg::export_text(self.cfg, &self.db, id)?))
+    fn read(&self) -> &dyn Source {
+        &self.src
     }
     fn send(&self, r: &Request) -> Result<String> {
         Ok(projects::run(self.cfg, r, self.wait)?.message)
@@ -71,20 +57,8 @@ struct Client<'a> {
 }
 
 impl Lib for Client<'_> {
-    fn projects(&self) -> Result<Vec<Project>> {
-        self.t.library_projects()
-    }
-    fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
-        self.t.library_mags(project)
-    }
-    fn clips(&self, mag: &str) -> Result<Vec<LibClip>> {
-        self.t.library_clips(mag)
-    }
-    fn exports(&self) -> Result<Vec<ExportName>> {
-        self.t.library_exports()
-    }
-    fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        self.t.library_export(id)
+    fn read(&self) -> &dyn Source {
+        &self.t
     }
     /// Through the gate, logged in the client's log as the client's Library logs it.
     fn send(&self, r: &Request) -> Result<String> {
@@ -116,7 +90,7 @@ impl Lib for Client<'_> {
 /// Server `magvault mags …` / `magvault exports …`.
 pub(super) fn server(cmd: &str, cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let wait = cli.wait()?;
-    let lib = Server { cfg, db: db::Db::open_readonly(&cfg.paths.db_file())?, wait };
+    let lib = Server { cfg, src: Database::open(cfg)?, wait };
     run(cmd, &lib, cli)
 }
 
@@ -172,8 +146,8 @@ fn project(list: &[Project], key: &str) -> Result<Project> {
 /// A mag by its folder or UUID, in any project.
 fn find_mag(lib: &dyn Lib, key: &str) -> Result<(Project, LibMag)> {
     let key = key.trim_end_matches('/');
-    for p in lib.projects()? {
-        if let Some(m) = lib.mags(&p.id)?.into_iter().find(|m| m.mag.folder == key || m.mag.id == key) {
+    for p in lib.read().projects()? {
+        if let Some(m) = lib.read().mags(&p.id)?.into_iter().find(|m| m.mag.folder == key || m.mag.id == key) {
             return Ok((p, m));
         }
     }
@@ -192,14 +166,16 @@ fn state(m: &LibMag) -> String {
 
 /// The projects' mags (one project with `--project`): folder, state, project.
 fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
-    let all = lib.projects()?;
+    let all = lib.read().projects()?;
     let chosen = match only {
         Some(k) => vec![project(&all, k)?],
         None => all,
     };
     let mut out = vec![format!("{:<46}{:<12}project", "mag", "state")];
     for p in &chosen {
-        out.extend(lib.mags(&p.id)?.iter().map(|m| format!("{:<46}{:<12}{}", m.mag.folder, state(m), p.label())));
+        out.extend(
+            lib.read().mags(&p.id)?.iter().map(|m| format!("{:<46}{:<12}{}", m.mag.folder, state(m), p.label())),
+        );
     }
     if out.len() == 1 {
         out.push("no mags".into());
@@ -217,7 +193,7 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
         String::new(),
     ];
     let none = std::collections::BTreeSet::new();
-    for c in lib.clips(&m.mag.id)? {
+    for c in lib.read().clips(&m.mag.id)? {
         let here = lib
             .cache()
             .map(|cache| format!("  here: {}", crate::library::gate::proxy_of(cache, &m.mag.folder, &c, &none).word()));
@@ -232,6 +208,7 @@ fn mag_pull(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let (_, m) = find_mag(lib, key)?;
     let none = std::collections::BTreeSet::new();
     let rels: Vec<String> = lib
+        .read()
         .clips(&m.mag.id)?
         .iter()
         .filter(|c| {
@@ -248,9 +225,9 @@ fn mag_pull(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
 
 /// Every export: name and project.
 fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
-    let projects = lib.projects()?;
+    let projects = lib.read().projects()?;
     let mut out = vec![format!("{:<40}project", "export")];
-    for e in lib.exports()? {
+    for e in lib.read().exports()? {
         let p = projects.iter().find(|p| p.id == e.project_id).map(Project::label).unwrap_or_else(|| "—".into());
         out.push(format!("{:<40}{p}", e.name));
     }
@@ -262,7 +239,8 @@ fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
 
 /// An export by its name.
 fn find_export(lib: &dyn Lib, name: &str) -> Result<ExportName> {
-    lib.exports()?
+    lib.read()
+        .exports()?
         .into_iter()
         .find(|e| e.name == name)
         .ok_or_else(|| Error::new(format!("no export {name:?} (see `magvault exports`)")))
@@ -271,7 +249,7 @@ fn find_export(lib: &dyn Lib, name: &str) -> Result<ExportName> {
 /// The export list as the screen shows it: its clips with their mag's state, and the cold
 /// pulls of a started export.
 fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
-    let v = lib.export(&e.id)?.ok_or_else(|| Error::new(format!("the server has no export {:?}", e.name)))?;
+    let v = lib.read().export(&e.id)?.ok_or_else(|| Error::new(format!("the server has no export {:?}", e.name)))?;
     let started = if v.started.is_empty() { "not started (`exports start`)".to_string() } else { v.started.clone() };
     let mut out = vec![format!("export   {}", v.name), format!("started  {started}"), String::new()];
     out.push(format!("clips ({})", v.clips.len()));
@@ -286,10 +264,10 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
 /// `exports new <name> --project <p>`: a name the bins can take, not used yet.
 fn export_new(lib: &dyn Lib, name: &str, key: &str) -> Result<String> {
     crate::library::check_name(name).map_err(Error::new)?;
-    if lib.exports()?.iter().any(|e| e.name == name) {
+    if lib.read().exports()?.iter().any(|e| e.name == name) {
         bail!("there is an export named {name} already (`exports add` adds to it)");
     }
-    let p = project(&lib.projects()?, key)?;
+    let p = project(&lib.read().projects()?, key)?;
     lib.send(&Request::export_create(&util::uuid_v4()?, &p.id, name)?)
 }
 
@@ -297,7 +275,7 @@ fn export_new(lib: &dyn Lib, name: &str, key: &str) -> Result<String> {
 fn export_add(lib: &dyn Lib, export: &str, mag: &str, clips: &[String]) -> Result<Vec<String>> {
     let e = find_export(lib, export)?;
     let (_, m) = find_mag(lib, mag)?;
-    let all = lib.clips(&m.mag.id)?;
+    let all = lib.read().clips(&m.mag.id)?;
     let mut reqs = Vec::new();
     for k in clips {
         let c = all
@@ -312,6 +290,7 @@ fn export_add(lib: &dyn Lib, export: &str, mag: &str, clips: &[String]) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::{ExportName, ExportView};
     use crate::mag::store::{MagState, MagStatus, ProxyStatus};
     use crate::projects::RequestAction;
     use std::cell::RefCell;
@@ -326,7 +305,7 @@ mod tests {
         sent: RefCell<Vec<Request>>,
     }
 
-    impl Lib for Fake {
+    impl Source for Fake {
         fn projects(&self) -> Result<Vec<Project>> {
             Ok(vec![Project {
                 id: P.into(),
@@ -358,6 +337,12 @@ mod tests {
         }
         fn export(&self, _: &str) -> Result<Option<ExportView>> {
             Ok(Some(ExportView { id: X.into(), name: "Cuts".into(), ..Default::default() }))
+        }
+    }
+
+    impl Lib for Fake {
+        fn read(&self) -> &dyn Source {
+            self
         }
         fn send(&self, r: &Request) -> Result<String> {
             self.sent.borrow_mut().push(r.clone());

@@ -1,63 +1,20 @@
-//! What the Library screen reads (database opened read-only): every project, the selected
-//! project's mags with their state, the selected mag's clips, and the export being built.
+//! What the server's Library screen reads: the shared screen's one read
+//! (`tui::library::load`) from the database, opened read-only, the way the gate answers a
+//! client. Its clips have no proxy column.
 
-use super::{ClipRow, Library, Selected};
+use super::{ClipRow, Library};
 use crate::config::Config;
-use crate::db::Db;
-use crate::error::Result;
-use crate::library::card::ExportCard;
-use crate::library::store as exports;
-use crate::library::ExportView;
-use crate::mag::store as mags;
-use crate::tui::library::at;
+use crate::library::source::Database;
 
 /// Read the lists again, keeping the selection on the same project, mag and clip.
 pub fn load(cfg: &Config, lib: &mut Library) {
-    let keep = lib.keep();
-    if let Err(e) = read(cfg, lib, &keep) {
-        lib.error = Some(e.into_msg());
-    }
-}
-
-fn read(cfg: &Config, lib: &mut Library, keep: &Selected) -> Result<()> {
-    let db = Db::open_readonly(&cfg.paths.db_file())?;
-    lib.error = None;
-    lib.projects = crate::projects::store::list(&db)?;
-    lib.psel = at(lib.projects.iter().map(|p| &p.id), &keep.project, lib.psel);
-    let project = lib.project().map(|p| p.id.clone()).unwrap_or_default();
-    lib.mags = mags::states_of_project(&db, &project)?;
-    lib.hot = Default::default();
-    for m in lib.mags.iter().filter(|m| m.status == mags::MagStatus::Cold) {
-        if crate::mag::on_server(&cfg.paths.mags, &m.folder)? {
-            lib.hot.insert(m.id.clone());
+    let ask = lib.load_ask(0);
+    match Database::open(cfg).and_then(|src| crate::tui::library::load(&src, &ask)) {
+        Ok(l) => {
+            lib.clips = lib.take(l).into_iter().map(|c| ClipRow { id: c.id, rel: c.rel, proxy: None }).collect();
         }
+        Err(e) => lib.error = Some(e.into_msg()),
     }
-    lib.msel = at(lib.mags.iter().map(|m| &m.id), &keep.mag, 0);
-    let mag = lib.mag().map(|m| m.id.clone()).unwrap_or_default();
-    lib.clips = mags::clips_of(&db, &mag)?
-        .into_iter()
-        .map(|c| ClipRow { id: c.id, rel: c.relative_path, proxy: None })
-        .collect();
-    lib.csel = at(lib.clips.iter().map(|c| &c.id), &keep.clip, 0);
-    lib.exports = exports::names(&db)?;
-    // None until serve has created it (or when it refused the name: the next `a` asks again).
-    lib.export = export(cfg, &db, &lib.export_id)?;
-    Ok(())
-}
-
-fn export(cfg: &Config, db: &Db, id: &str) -> Result<Option<ExportView>> {
-    let Some(e) = exports::get(db, id)? else { return Ok(None) };
-    let card = ExportCard::load(&cfg.paths.bins.join(&e.name))
-        .map_err(|err| crate::error::Error::new(format!("cannot read the export card of {}: {err}", e.name)))?;
-    let started = card.map(|c| c.started).unwrap_or_default();
-    Ok(Some(ExportView {
-        clips: exports::clips(db, &e.id)?,
-        pulls: exports::pulls_of(db, &e.id)?,
-        id: e.id,
-        name: e.name,
-        project_id: e.project_id,
-        started,
-    }))
 }
 
 #[cfg(test)]

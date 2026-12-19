@@ -7,11 +7,8 @@
 
 use super::app::{Action, App, Screen};
 use crate::library::gate::{proxy_of, ClipProxy, LibClip};
-use crate::library::ExportView;
-use crate::mag::store::MagState;
-use crate::projects::store::Project;
 use crate::projects::Request;
-use crate::tui::library::{at, ClipRow, Library, Selected, Side, Waiting};
+use crate::tui::library::{ClipRow, Library, LoadAsk, Loaded, Side, Waiting};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -47,54 +44,6 @@ impl Default for ClientLib {
     }
 }
 
-/// What to read: the selection to keep, and the export being built.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LoadAsk {
-    pub gen: u64,
-    pub keep: Selected,
-    pub psel: usize,
-    pub export_id: String,
-}
-
-/// One read from the server.
-#[derive(Debug, Clone, Default)]
-pub struct Loaded {
-    pub projects: Vec<Project>,
-    pub psel: usize,
-    pub mags: Vec<MagState>,
-    /// Cold mags still on the server ("hot & cold"), by id.
-    pub hot: BTreeSet<String>,
-    pub msel: usize,
-    pub clips: Vec<LibClip>,
-    pub csel: usize,
-    pub export: Option<ExportView>,
-    pub exports: Vec<crate::library::ExportName>,
-}
-
-/// Read every project, the selected project's mags, the selected mag's clips, every
-/// export's name and the export being built through the gate (five calls), keeping the
-/// selection.
-pub fn load(t: &crate::client::Transport, ask: &LoadAsk) -> crate::error::Result<Loaded> {
-    let mut l = Loaded { projects: t.library_projects()?, ..Loaded::default() };
-    l.psel = at(l.projects.iter().map(|p| &p.id), &ask.keep.project, ask.psel);
-    if let Some(p) = l.projects.get(l.psel) {
-        let mags = t.library_mags(&p.id)?;
-        let hot = mags.iter().filter(|m| m.on_server && m.mag.status == crate::mag::store::MagStatus::Cold);
-        l.hot = hot.map(|m| m.mag.id.clone()).collect();
-        l.mags = mags.into_iter().map(|m| m.mag).collect();
-    }
-    l.msel = at(l.mags.iter().map(|m| &m.id), &ask.keep.mag, 0);
-    if let Some(m) = l.mags.get(l.msel) {
-        l.clips = t.library_clips(&m.id)?;
-    }
-    l.csel = at(l.clips.iter().map(|c| &c.id), &ask.keep.clip, 0);
-    l.exports = t.library_exports()?;
-    if !ask.export_id.is_empty() {
-        l.export = t.library_export(&ask.export_id)?;
-    }
-    Ok(l)
-}
-
 impl ClientLib {
     /// The Clips pane's rows from the server's list and the cache.
     fn rows(&mut self) {
@@ -114,7 +63,7 @@ impl ClientLib {
             self.src.clear();
             self.folder.clear();
         }
-        LoadAsk { gen: self.gen, keep: self.lib.keep(), psel: self.lib.psel, export_id: self.lib.export_id.clone() }
+        self.lib.load_ask(self.gen)
     }
 
     /// The answer of read `gen`.
@@ -127,11 +76,8 @@ impl ClientLib {
         match r {
             Err(e) => l.error = Some(e),
             Ok(n) => {
-                l.error = None;
-                (l.projects, l.psel, l.mags, l.msel, l.csel) = (n.projects, n.psel, n.mags, n.msel, n.csel);
-                (l.export, l.exports, l.hot) = (n.export, n.exports, n.hot);
+                self.src = l.take(n);
                 self.folder = l.mag().map(|m| m.folder.clone()).unwrap_or_default();
-                self.src = n.clips;
                 self.rows();
             }
         }

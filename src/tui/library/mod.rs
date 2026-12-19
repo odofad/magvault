@@ -4,9 +4,9 @@
 //! `a` asks for the export's name, and serve creates it), `e` starts the export (serve asks
 //! the Zmag manager to pull its cold mags). Every change is a request to serve.
 //!
-//! This module holds the state and its keys' effects, and draws the panes ([`view`]). The
-//! server reads its database (`tui::server::library`); the client asks the gate, and shows
-//! where each clip's 320p proxy is (`tui::client::library`).
+//! This module holds the state and its keys' effects, reads it from a `library::source`
+//! ([`load`]: the server's database or the gate), and draws the panes ([`view`]). The
+//! client also shows where each clip's 320p proxy is (`tui::client::library`).
 
 use crate::library::gate::ClipProxy;
 use crate::library::ExportView;
@@ -16,7 +16,9 @@ use crate::projects::Request;
 use crate::tui::input::TextInput;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
+mod load;
 pub mod view;
+pub use load::{load, LoadAsk, Loaded};
 pub use view::draw;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

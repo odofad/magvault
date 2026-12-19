@@ -18,7 +18,7 @@ enum Bg {
     /// serve's answer to a Job card change (project label, answer).
     JobCard(String, std::result::Result<String, String>),
     /// A Library read (its number, what the gate answered).
-    Library(u64, std::result::Result<super::library::Loaded, String>),
+    Library(u64, std::result::Result<crate::tui::library::Loaded, String>),
     /// serve's answers to export requests (the last one's, or the refusal).
     LibAnswer(std::result::Result<String, String>),
     /// A proxy pull ended (the mag folder, how many proxies).
@@ -242,7 +242,7 @@ impl Session<'_> {
         std::thread::spawn(move || {
             let r = match client::Transport::new(&cc) {
                 None => Err("no server configured: the Library reads from the server".to_string()),
-                Some(t) => super::library::load(&t, &ask).map_err(|e| e.into_msg()),
+                Some(t) => crate::tui::library::load(&t, &ask).map_err(|e| e.into_msg()),
             };
             // The TUI has quit: nobody is waiting for this result.
             let _ = tx.send(Bg::Library(ask.gen, r));
