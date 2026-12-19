@@ -9,6 +9,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour and safety ru
 - The formatting and Clippy rules start after one formatting-only commit. Until then, `cargo fmt` would change hundreds of places.
 - After that commit, run `cargo fmt` and `cargo clippy --all-targets -- -D warnings` before every commit.
 - CI (when present) must fail on formatting or Clippy warnings.
+- `tests/hooks/pre-push` runs the quick checks (formatting, Clippy, the unit tests, `tests/compliance.sh`) before every push. Install it once per clone: `git config core.hooksPath tests/hooks`.
 - Prefer `#[expect(...)]` with a short comment over `#[allow(...)]` when suppressing a lint. `#[expect]` needs Rust 1.81.
 - Use a `rustfmt.toml` with `max_width = 120` and `use_small_heuristics = "Max"` so existing long lines are not needlessly reflowed.
 - Set `rust-version = "1.89"` in `Cargo.toml`: the code uses `File::lock` (stable in 1.89), and ratatui 0.30 itself needs 1.88. (Corrected in rework wave 0; an earlier draft said 1.82.) Clippy's `incompatible_msrv` lint checks it. Document the edition and MSRV in the README.
@@ -34,6 +35,11 @@ src/
 - TUI code is thin: it renders state and sends events. Business rules do not live in view functions.
 - The command line does not use TUI code, other than starting a TUI. What both show (the zmag, Logging and Library reads, wire words, log lines) lives in the domain module (`zmag::view`, `cliplog::view`, `library::gate`, `projects::jobcard`), and both front ends import it from there. `cli_uses_tui` counts the exceptions, and stays at 0.
 - When you would write the second copy of a helper, extract it instead. The server TUI already showed why copying is worse.
+- Every thing with one owner is a row of the **Owners table** in `docs/architecture.md` ("Owners: where each thing lives"): the thing, the one module that owns it, what everyone else uses, and the check that fails when someone goes around the owner.
+  - Read the table before adding code that touches one of its things. Go through the owner; never write a second way around it.
+  - A change that adds such a thing (a table, a wire word, a shared screen part, a vocabulary) adds its row in the same commit, with a compliance measure or a test when one can be written, else "review only".
+  - A change that moves an owner updates its row in the same commit.
+  - A new compliance measure gets its row (or a place under "Checks with no single owner") in the same commit. `tests/compliance/owners.py`, run by `tests/compliance.sh`, fails when the table and the baseline do not name the same measures, or when the table names a test that no longer exists.
 - Do not create a multi-crate workspace until there is a clear reason (compilation time, ownership boundary, or reuse outside the binary).
 - The root helper is an exception. It stays standalone and does not depend on the library. It compiles five files of the main tree into itself (`#[path]`): the rules `shared/rules.rs` and `shared/zmag_rules.rs`, and `cmd.rs`, `error.rs` and `sys.rs`. Each of these says at its top that it runs as root too; a change there is a change to the root binary.
 
@@ -62,6 +68,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - Document error conditions (`# Errors`) on the domain modules' public API, or on what `lib.rs` exports once it exists. In this binary crate, `pub` mostly means visible to other modules; do not require docs on every `pub` item.
 - Never panic on operator error, missing files, permission problems, or external tool failures.
 - Never match errors by their message text.
+- Never decide by our own words either: a status line, a refusal, a title or a progress label is for people. What the code needs to know travels as a type (an enum, an id, a field). `text_decisions` counts the comparisons that remain, and may only go down.
 - A read that fails is never an answer. Only a missing file (`NotFound`) may mean "empty", "off" or "not there"; any other error is passed on or said, never turned into a default with `unwrap_or_default()`, `unwrap_or(…)` or `.ok()`. The 2026-12-19 audit found about twenty of these, three of which changed data. `read_errors_as_defaults` counts the reads whose error becomes a default in the same statement, and the count may only go down. A deliberate default (a root check that fails closed, a best-effort label) keeps a comment saying why.
 - A file that is read and written back whole is changed with `textfile::rewrite` (locked; never written over when it cannot be read, or is in a newer version).
 
@@ -184,6 +191,9 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - One shared set of widgets.
 - Popups sized from wrapped lines.
 - Every TUI action has a CLI equivalent.
+- The shared keys (F1, `d`, and D8's set from Phase 8) are handled once, in the shared key layer, never in a screen (`shared_keys_in_screens`, 0).
+- The server TUI sends requests to serve only through its tracker; a key that would send while a batch waits is refused with the one message (`requests_outside_tracker`, 0).
+- A help text has no closing line of its own; the popup adds it.
 
 ## 21. Checklist Before Merging
 
@@ -196,6 +206,8 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - [ ] Domain logic is testable without the TUI
 - [ ] Relevant `PLAN.md` or phase docs updated if observable behaviour changed
 - [ ] When a second copy of a helper would be written, it was extracted instead
+- [ ] `tests/compliance.sh` passes (no count rose; a lowered count is lowered in the baseline)
+- [ ] Nothing goes around an owner in the Owners table; a new owned thing, or a moved one, has its row
 
 ---
 

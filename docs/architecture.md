@@ -194,23 +194,52 @@ flowchart LR
 | State (client) | Staging, the caches of server data (`*.cache`), the proxy cache, `issues.pending`, field sets on their drives. |
 | Secrets | A client's SSH private key lives only on that client; the server keeps public keys only (`<config>/client-keys.txt`). A key generated on the server is shown once and written to a file or USB drive, never stored. sudo passwords are typed each time and never stored or logged. There are no other secrets. |
 
-## Rules that tell you where to look
+## Owners: where each thing lives
 
-- A table is read and written only by its store module (`mag/store`, `projects/store`,
-  `library/store`, `encoder/queue`, `zmag/store`, `events` for `event_outbox`).
-- External tools only through `cmd.rs`; libc only through `sys.rs`; root only through the helper.
-- A TUI screen has its state and keys in `mod.rs`, drawing in `view.rs` (with `screen()`, its
-  frame and keys line, and `help()`, its F1 text), data loading in `data.rs`; the loop's work
-  is an `Action` handled in `run.rs`. A screen's data comes from a library module
-  (`cliplog::view`, `zmag::view`), so the CLI never reads through the TUI.
-- The shared keys (F1, `d`, and from Phase 8 the rest of D8) are handled once, in
-  `tui/server/keys.rs`, before the screen's own keys, unless the screen is taking text.
-  A new module is a row in `MODULES` (its dashboard letter, name and who may open it).
-- The server TUI sends requests to serve through one tracker (`tui/server/requests.rs`): a
-  batch waits, one at a time; a screen may keep a request for the next batch or send one
-  without waiting. While a batch waits, a key that would send is refused with one message.
-- A logging field is a `cliplog::Field` with its kind; the screen, the command and the card
-  read and write it through `ClipLog`. A new field is added there first.
-- serve's state is `gate::ServeState`; its wire words (`serve alive`, `serve down: …`,
-  `serve state unknown: …`) are written and read only there.
-- Anything a TUI does has a CLI path or a recorded gap in `docs/tui-cli-parity.md`.
+Each thing below has one owner. Everyone else goes through what the "Others use" column
+names, and never around it. The "Check" column says what fails when someone does: a
+compliance measure (`tests/compliance.sh --list <measure>` shows the places), a test, or
+"review only" where nothing can count it yet.
+
+A change that adds a thing with one owner (a table, a wire word, a shared screen part) adds
+its row here in the same commit, and a measure or test when one can be written. The rule is
+in the coding rulebook (§2); `tests/compliance/owners.py` checks that this table and the
+compliance baseline name the same measures.
+
+| Thing | Owner | Others use | Check |
+|---|---|---|---|
+| A database table | Its store module: `mag/store`, `projects/store`, `library/store`, `encoder/queue`, `zmag/store`; `events` for `event_outbox` | The store's functions | measure `sql_in_tui_or_cli`, measure `positional_row_reads`; review only for SQL outside the store |
+| Transactions | `db::Db::transaction` | `db.transaction(\|tx\| …)` | measure `hand_written_transactions`, measure `ignored_db_writes`, test `transaction_commits_on_success_and_rolls_back_on_error` |
+| Meta keys and the schema | `db/meta.rs`, `db/schema.rs` | `Db`'s typed meta functions (`encoder_paused`, `next_seq`, …) | measure `meta_key_literals`, test `typed_vocabulary_matches_the_schema_checks` |
+| Stored words: states, kinds, request actions | The `text_enum!` of each (`JobStatus`, `Kind`, `RequestAction`, …) | `as_str()` and `parse()` | measure `state_literals`, measure `kind_literals`, measure `action_literals`, test `text_enum_round_trips_and_refuses_unknown_text` |
+| Server writes | serve, applying spool requests (`projects::apply`, `cliplog::apply`, `library::apply`, `zmag::apply`) | A `Request`, sent with `projects::submit` | review only (rulebook §13) |
+| Requests from the server TUI | `tui/server/requests.rs`, asked by `tui/server/run.rs` | `Action::Submit`; `App::busy` before a change starts | measure `requests_outside_tracker`, test `a_batch_ends_when_every_answer_is_in_with_the_refusal_before_it` |
+| serve's state and its wire words | `gate.rs` (`ServeState`) | `serve_state()`, `is_alive()`, `alive()`, `ServeState::parse` | measure `serve_words_outside_gate`, test `serve_states_are_the_words_clients_already_read` |
+| Client verbs and the gate's replies | `gate.rs`; the library verbs in `library/gate.rs` | `client::Transport` on the client | test `commit_answers_are_the_words_clients_already_read`; the contract golden files (`tests/contract/`) |
+| A text file rewritten in place (cards, lists, counters) | `textfile::rewrite` (lock, version line, newer-version refusal) | `textfile::rewrite` | test `rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file`; review only for a rewrite that skips it |
+| The mag card's format | `magcard.rs` | Its parse and write functions | review only |
+| Logging fields | `cliplog::Field` (with `kind()`) and `ClipLog` | `ClipLog::{text, names, set_from}`, `card_value`, `set_field` | test `every_field_is_read_written_and_put_back_by_its_kind` |
+| Server TUI modules (menu, letters, admin rule) | `MODULES` in `tui/server/app.rs` | `open_module` | test `one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule` |
+| Shared keys (F1, `d`; the rest of D8 from Phase 8) | `tui/server/keys.rs`, `tui/client/keys.rs` | Nothing: a screen never handles them | measure `shared_keys_in_screens`, test `the_shared_keys_mean_the_same_on_every_screen_at_rest` |
+| A server screen's parts | Its folder: `mod.rs` (state, keys), `view.rs` (`screen()` frame and keys line, `help()` text) | `draw()` and `screen_help()` hand over to it | test `every_help_offers_the_about_page_and_a_opens_it`; review only for the layout |
+| A popup's closing line and the help's About line | `tui::widgets::{closes, help_popup}` | Them; a help text has no closing line of its own | test `every_help_offers_the_about_page_and_a_opens_it` |
+| Reads and words the CLI shares with a TUI | Library modules: `cliplog::view`, `zmag::view`, `library::gate`, `util::cut` | Them; the CLI never reads through `tui::` | measure `cli_uses_tui` |
+| External programs | `cmd.rs` (`Cmd`) | `Cmd::new(…)` | measure `commands_outside_cmd` |
+| libc and `unsafe` | `sys.rs`, `db/` | Their safe functions | measure `unsafe_outside_sys_db`, measure `extern_c_outside_sys_db` |
+| Root actions | The root helper (`magvault-helper`), started by `zmag::helper` | `zmag::helper::run_logged` | review only |
+| Operator output | `out.rs` (`say!`, `out!`) and the CLI | Them | measure `prints_in_core` |
+| Log lines | `log.rs` (`Log`) | `log.info/warn/error/debug` | review only |
+| Control characters on screen and in the log | `util::esc` | It | test `escapes_controls` |
+| Errors and their kinds | `error.rs` (`Error`, `ErrorKind`) | `bail!`, `Error::with`; decide by kind, never by wording | measure `errors_matched_by_text`, measure `text_decisions`, measure `unwrap_calls`, measure `ignored_results`, measure `read_errors_as_defaults` |
+| Global state | The documented statics (output sink, log, tool paths, signal flag) | Them | measure `global_statics` |
+| The health file | `health.rs` (serve writes it) | `health::read` | review only |
+| Events for outside scripts | `events.rs` | `events::record`, `events::problem` | test `an_event_file_reads_back_with_its_fields_on_one_line_each` |
+| Configuration and paths | `config/` | `cfg.paths`, `cfg.settings` | review only |
+| What the TUI does that the CLI does not | `docs/tui-cli-parity.md` | A CLI path, or a recorded gap there | review only |
+
+### Checks with no single owner
+
+These keep the code small and readable everywhere, so no one module owns them:
+measure `rework_markers`, measure `functions_over_100_lines`, measure `functions_over_60_lines`,
+measure `files_over_800_lines`, measure `dated_comments`, measure `modules_without_doc`,
+measure `modules_without_unit_tests`, measure `e2e_fixed_sleeps`, measure `bool_parameters`.

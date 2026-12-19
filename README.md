@@ -116,7 +116,7 @@ Full plan, decisions and current placement of remaining features: `PLAN.md`.
 ## Documentation
 
 - [PLAN.md](PLAN.md) — locked behaviour and rules for every module.
-- [docs/architecture.md](docs/architecture.md) — the module map: layout, what each module does, how data flows, where config and state live.
+- [docs/architecture.md](docs/architecture.md) — the module map: layout, what each module does, how data flows, where config and state live, and the Owners table (the one module that owns each thing, and the check that holds it).
 - [docs/coding-rulebook.md](docs/coding-rulebook.md) — coding standards for maintainable, readable Rust.
 - [docs/compliance-rework-plan.md](docs/compliance-rework-plan.md) — the rework to the rulebook (status at the top); `tests/run.sh fast|full` runs every check.
 - [docs/formats.md](docs/formats.md) — every file format Magvault writes.

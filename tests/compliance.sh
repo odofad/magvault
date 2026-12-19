@@ -8,6 +8,9 @@
 #   tests/compliance.sh --update   write the current counts; refused if any count rose
 #   tests/compliance.sh --list <measure>    the places behind one count
 #   tests/compliance.sh --explain           what each measure counts (rule)
+#
+# It also runs tests/compliance/owners.py: the Owners table and the baseline must name the
+# same measures, and every test the table names must exist.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 MEASURE="$REPO/tests/compliance/measure.py"
@@ -15,6 +18,8 @@ BASE="$REPO/tests/compliance-baseline.txt"
 case "${1:-}" in
   --list|--explain) exec python3 -I "$MEASURE" "$@" ;;
 esac
+# The Owners table in docs/architecture.md names every measure, and only those (rulebook §2).
+python3 -I "$REPO/tests/compliance/owners.py"
 NOW=$(python3 -I "$MEASURE")
 worse=() better=()
 while read -r name count; do
