@@ -38,21 +38,18 @@ pub use settings::{
 };
 pub use worker::{start, Worker};
 
-/// Encoder actions (admin only), applied by serve.
-/// `encoder-open`: sent by the server TUI when the producer presses `t`, so that serve refuses
-/// and logs it like any other encoder action from the producer (hardware test 2026-12-03).
-/// serve's answer to an encoder request that is not the admin's.
+/// serve's answer to an encoder request that is not the admin's. Encoder actions are the
+/// admin's only; `encoder-open` is sent by the server TUI when the producer presses `t`, so
+/// that serve refuses and logs it like any other encoder action from the producer.
 pub const NOT_ADMIN: &str =
     "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only";
 /// The gate's and the client's answer: client keys never reach the Encoder.
 pub const NOT_CLIENT: &str = "the Encoder is on the server, for the admin; client keys (producer or not) cannot use it";
 
-/// A failed write of the encoder's state (jobs, job clips, proxy status, serve's live values)
-/// is logged as an ERROR naming the change, never ignored (D4: an ignored failure could
-/// leave a job "running" with no log line until serve restarted). What the running serve's
-/// worker records: its backend line, whether it finds ffmpeg, and the
-/// settings it read at start (hardware test 2026-12-03: `encoder status` worked the backend
-/// out from the config file, as the caller, so it could differ from serve).
+/// A failed write of the encoder's state (jobs, job clips, proxy status, serve's live values:
+/// its backend line, whether it finds ffmpeg, the settings it read at start) is logged as an
+/// ERROR naming the change, never ignored: an ignored failure could leave a job "running"
+/// with no log line until serve restarted.
 pub(super) fn logged(log: &Log, what: &str, r: Result<()>) {
     if let Err(e) = r {
         log.error("encoder", &format!("could not record {what}: {}", e.msg()), &[]);

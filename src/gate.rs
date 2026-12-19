@@ -1,7 +1,8 @@
 //! `magvault gate` — the forced command for client SSH keys (PLAN.md Implementation
 //! defaults: "forced-command gate", "per-client incoming spool via rrsync -wo", "clients
-//! never write directly to mags/"). Runs as `magvaultclient` on the server. The key line
-//! (served by AuthorizedKeysCommand later, hand-written in Phase 1):
+//! never write directly to mags/"). Runs as `magvaultclient` on the server. The key line,
+//! served by `magvault authorized-keys` from the Key module (docs/sop/client-gate.md; the
+//! server config is added with `--config`):
 //!
 //!   restrict,command="/usr/local/bin/magvault gate --spool /magvault/mags/.incoming/.clients \
 //!     --results /magvault/mags/.incoming/.results --client dit-a" ssh-ed25519 AAAA… dit-a

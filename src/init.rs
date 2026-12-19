@@ -164,7 +164,7 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
          # confirms, then removed. Never /tmp.\n\
          staging: {}\n\
          logs: {}\n\
-         # Copies of the server's camera profiles (served by the server in a later phase).\n\
+         # Starter camera profiles; the server's own list is fetched and cached by the client.\n\
          cameras: cameras\n\
          # The Library's local copies of the server's 320p proxies (`p` pulls them).\n\
          proxy_cache: {}\n\
@@ -254,7 +254,7 @@ mod tests {
         in_share.sort();
         let mut shipped: Vec<String> = STARTER_CAMERAS.iter().map(|(n, _)| n.to_string()).collect();
         shipped.sort();
-        assert_eq!(shipped, in_share, "add new share/cameras/*.cam files to STARTER_CAMERAS");
+        assert_eq!(shipped, in_share, "build.rs lists share/cameras/*.cam into STARTER_CAMERAS");
         for (name, text) in STARTER_CAMERAS {
             assert_eq!(&std::fs::read_to_string(dir.join(name)).unwrap(), text);
             crate::profiles::parse_camera(Path::new(name), text).unwrap_or_else(|e| panic!("{name}: {e}"));

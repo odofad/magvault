@@ -8,7 +8,10 @@
 //!
 //! Spool `<incoming>/.producer/<id>.req` (written as `.tmp`, then renamed), results
 //! `<incoming>/.producer-results/<id>.result`. Who may write the spool is decided by its
-//! permissions (group `magvault-producer`, mode 2770; docs/phase2.md "Server setup").
+//! permissions (group `magvault-producer`, mode 3770: sticky, so no account renames another's
+//! request; docs/phase2.md "Server setup"); the admin has a spool of its own (0700).
+//! [`apply`] dispatches every request action, the other modules' included (Encoder,
+//! Logging, Library, Keys, Zmags, Settings); the Project manager's own are these.
 //!
 //! Actions:
 //! - `create`       a real project: name, requirements (FPS required), notes

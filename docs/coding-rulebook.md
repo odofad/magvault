@@ -34,7 +34,7 @@ src/
 - TUI code is thin: it renders state and sends events. Business rules do not live in view functions.
 - When you would write the second copy of a helper, extract it instead. The server TUI already showed why copying is worse.
 - Do not create a multi-crate workspace until there is a clear reason (compilation time, ownership boundary, or reuse outside the binary).
-- The root helper is an exception. It stays standalone, does not depend on the library, and shares its validation rules through one included file.
+- The root helper is an exception. It stays standalone and does not depend on the library. It compiles five files of the main tree into itself (`#[path]`): the rules `shared/rules.rs` and `shared/zmag_rules.rs`, and `cmd.rs`, `error.rs` and `sys.rs`. Each of these says at its top that it runs as root too; a change there is a change to the root binary.
 
 ## 3. Naming & Style
 

@@ -307,7 +307,7 @@ KEYS
   Esc back to the dashboard (closes a popup)   q quit (dashboard only)
   ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
   dashboard: i Ingest, j Job card, g Logging, l Library, h server dashboard,
-             s Settings (later phases), r refresh
+             s Settings, r refresh
   job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):

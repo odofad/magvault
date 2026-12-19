@@ -521,7 +521,7 @@ mode: client
 # confirms, then removed. Never /tmp.
 staging: <W>/cli/staging
 logs: <W>/cli/logs
-# Copies of the server's camera profiles (served by the server in a later phase).
+# Starter camera profiles; the server's own list is fetched and cached by the client.
 cameras: cameras
 # The Library's local copies of the server's 320p proxies (`p` pulls them).
 proxy_cache: <W>/cli/client-proxies

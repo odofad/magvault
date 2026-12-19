@@ -1,4 +1,4 @@
-//! A Project manager request: the action words, the request file (`<spool>/<id>.req`) and
+//! A request to serve (every module's, not only the Project manager's): the action words, the request file (`<spool>/<id>.req`) and
 //! serve's answer (`<results>/<id>.result`), and the round trip from the TUI or the CLI
 //! (submit, then wait for the answer).
 
@@ -141,7 +141,7 @@ impl RequestAction {
     }
 }
 
-/// One Project manager request.
+/// One request to serve, of any module (its action says which).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Request {
     pub id: String,

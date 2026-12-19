@@ -1,3 +1,6 @@
+//! **Compiled into the root helper too** (`src/bin/magvault-helper/main.rs`, `#[path]`): a
+//! change here changes the binary that runs as root.
+//!
 //! The one way to run an external tool (rulebook §10): no shell, the arguments passed as
 //! a list, `LC_ALL=C` when the output is parsed, its own process group so a timeout or a
 //! cancel stops everything it started, a timeout, and the tool's own error in the error.

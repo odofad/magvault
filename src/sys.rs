@@ -2,8 +2,10 @@
 //! safe function with its safety invariant stated next to the `unsafe` block.
 //!
 //! Callers never write `unsafe` or `extern "C"` themselves. The SQLite binding (`db.rs`)
-//! is separate: a coherent binding of its own. The root helper is a separate binary and
-//! keeps its single `geteuid` call (rulebook §2: it stays standalone).
+//! is separate: a coherent binding of its own.
+//!
+//! **Compiled into the root helper too** (`src/bin/magvault-helper/main.rs`, `#[path]`): a
+//! change here changes the binary that runs as root.
 
 use std::ffi::{c_char, c_int, c_long};
 

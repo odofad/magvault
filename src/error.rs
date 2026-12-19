@@ -1,3 +1,6 @@
+//! **Compiled into the root helper too** (`src/bin/magvault-helper/main.rs`, `#[path]`): a
+//! change here changes the binary that runs as root.
+//!
 //! Single error type for the whole program: a message for the operator and a kind that
 //! callers can match on (rulebook §4: never match an error by its wording).
 //!

@@ -13,9 +13,10 @@ use crate::textfile::{atomic_write, parse_config};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Gate keys marked as producer keys (PLAN.md "Producer key"). Until the Key manager
-/// (slice 6) keeps the flag in the managed keys file, it is the server setting
+/// Gate keys marked as producer keys (PLAN.md "Producer key"): the server setting
 /// `producer_keys: <label>, <label>` in magvault.conf, read fresh each time (no restart).
+/// The Key module does not keep this flag (yet); the audit of 2026-12-19 (C16) asks for one
+/// typed reading of magvault.conf.
 pub fn producer_keys(cfg: &Config) -> Vec<String> {
     let text = std::fs::read_to_string(cfg.dir.join("magvault.conf")).unwrap_or_default();
     parse_config(&text)

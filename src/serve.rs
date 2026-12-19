@@ -1,10 +1,12 @@
-//! `magvault serve` — runs on the server as `magvault` and commits mags that clients have
-//! uploaded into their spool (`<incoming>/.clients/<client>/<folder>/`) after the gate's
-//! `commit <folder>` request. This is the first piece of `magvaultd` (PLAN.md
-//! Implementation defaults); in Phase 1 it only handles client commits and publishes the
-//! open-project list for clients.
+//! `magvault serve` — runs on the server as `magvault`, the one writer of the archive
+//! (rulebook §13). Each pass it applies the request spools (the admin's, the producer's,
+//! the clients' Job cards and Library requests), commits the mags clients uploaded into
+//! their spool (`<incoming>/.clients/<client>/<folder>/`) after the gate's `commit
+//! <folder>`, publishes the lists clients read, and writes the event files and the health
+//! file. It also runs the encoder and zmag workers, each on its own thread. Its start line
+//! still reads "serve started (client commits)": log lines are a contract (§9).
 //!
-//! For each request: the uploaded folder must be exactly the files listed in its
+//! For each client commit: the uploaded folder must be exactly the files listed in its
 //! `magcard.txt` manifest (plus `magcard.txt` and `ascmhl/`), every file must match its
 //! stored SHA-256, the camera values must exist in the server's camera profile, the
 //! project must be open (or unknown: a new temp project). Then the same database transaction
