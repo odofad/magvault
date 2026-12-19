@@ -8,13 +8,16 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use ratatui::Frame;
 
-/// A help popup with the line every help has: `a` opens the About page. It goes above a
-/// closing "any key closes".
-pub fn with_about_hint<T>((title, mut lines, w): (T, Vec<Line<'static>>, u16)) -> (T, Vec<Line<'static>>, u16) {
-    let hint = Line::styled("  a  About Magvault: version, licence, third-party software", dim());
-    let closes = lines.last().is_some_and(|l| l.to_string().contains("any key closes"));
-    let at = if closes { lines.len() - 1 } else { lines.len() };
-    lines.insert(at, hint);
+/// The last line of every popup that any key closes.
+pub fn closes() -> Line<'static> {
+    Line::styled("  any key closes", dim())
+}
+
+/// A help popup: the screen's help text, then the two lines every help has, `a` for the
+/// About page and [`closes`]. A screen's help text has no closing line of its own.
+pub fn help_popup<T>((title, mut lines, w): (T, Vec<Line<'static>>, u16)) -> (T, Vec<Line<'static>>, u16) {
+    lines.push(Line::styled("  a  About Magvault: version, licence, third-party software", dim()));
+    lines.push(closes());
     (title, lines, w)
 }
 
@@ -28,7 +31,7 @@ pub fn about_panel() -> (String, Vec<Line<'static>>, u16) {
         l.push(Line::styled(format!("  {s}"), style));
     }
     l.push(Line::raw(""));
-    l.push(Line::styled("  any key closes", dim()));
+    l.push(closes());
     ("About Magvault".into(), l, 100)
 }
 

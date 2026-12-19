@@ -67,7 +67,7 @@ pub const HELP: &[&str] = &[
     "  itself) · t SMART self-test · m read SMART. Each asks for the sudo password.",
     "  Local pools only: a remote station's zmag is not managed here.",
     "",
-    "  Tab pane · ↑↓ move · Esc back to the zmag manager · any key closes",
+    "  Tab pane · ↑↓ move · Esc back to the zmag manager",
 ];
 
 pub fn keys_line() -> &'static str {

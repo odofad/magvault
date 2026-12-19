@@ -54,7 +54,7 @@ pub const HELP: &[&str] = &[
     "  Held snapshots cannot be destroyed until released. Both ask for the sudo password.",
     "  Remote stations' zmags are status only here.",
     "",
-    "  Tab pane · Esc back to the zmag manager · any key closes",
+    "  Tab pane · Esc back to the zmag manager",
 ];
 
 pub fn keys_line() -> &'static str {

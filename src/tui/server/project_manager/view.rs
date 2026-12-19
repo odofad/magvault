@@ -168,7 +168,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      or approved, not closed",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
         "",
-        "  any key closes",
     ];
     ("Help · Project manager".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }

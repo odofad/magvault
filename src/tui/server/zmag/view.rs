@@ -443,7 +443,6 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "  s snapshots · p pool health · n new zmag (four raw drives) · r read again",
             "  Pool and drive actions ask for the sudo password every time.",
             "",
-            "  any key closes",
         ],
         Sub::Snaps(_) => super::snaps::HELP,
         Sub::Bin(_) => super::bin::HELP,

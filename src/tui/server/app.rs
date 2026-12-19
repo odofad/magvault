@@ -113,6 +113,8 @@ pub enum Popup {
     Message(Vec<String>),
     /// A message with its own title.
     Notice(String, Vec<String>),
+    /// A notice of an action that did not run: its reason (the last line) in amber.
+    Failed(String, Vec<String>),
     Help,
     /// The About page (from the help: `a`).
     About,

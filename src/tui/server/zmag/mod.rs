@@ -542,7 +542,7 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
             // The notice holds the whole reason; the status line only says where to look, so
             // it is never cut off at 120 columns (78837b2 screen review, finding 4).
             app.status = Some((false, format!("{} did not run: the reason is in the notice and the log", op.what())));
-            app.popup = Some(Popup::Notice(format!("{} did not run", op.what()), notice_lines(f.lines, f.msg)));
+            app.popup = Some(Popup::Failed(format!("{} did not run", op.what()), notice_lines(f.lines, f.msg)));
         }
     }
 }
@@ -640,7 +640,7 @@ mod tests {
         // The notice wraps its reason inside the popup, whole at both sizes.
         let mut n = zmag_app();
         let long = format!("the helper refused: {why}");
-        n.popup = Some(Popup::Notice("Create zmag-11 (primary) from dm-1 sdi sdk dm-2 did not run".into(), vec![long]));
+        n.popup = Some(Popup::Failed("Create zmag-11 (primary) from dm-1 sdi sdk dm-2 did not run".into(), vec![long]));
         for (w, h) in [(150, 42), (120, 36)] {
             let sc = screen(&n, w, h);
             assert!(
@@ -710,7 +710,7 @@ mod tests {
         assert!(sc.contains("queued  20261201_cce28b → zmag-07 (waits until it is mounted)"), "{sc}");
         // The helper is not installed here: it did not run; said on screen and in the log.
         perform(&s.cfg, &mut a, ZAct::Helper(Op::Scrub("zmag-07".into()), Some(Pw("pw".into()))));
-        assert!(matches!(&a.popup, Some(Popup::Notice(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);
+        assert!(matches!(&a.popup, Some(Popup::Failed(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);
         assert!(!a.status.as_ref().unwrap().0);
         let log = std::fs::read_to_string(
             s.cfg.paths.logs.join(format!("{}.log", crate::time::utc_date(crate::time::now_secs()))),

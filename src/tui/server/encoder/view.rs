@@ -204,7 +204,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  e   Profile Editor (the encoder profiles) · d details · Esc dashboard",
         "      (the queue refreshes every 2 s)",
         "",
-        "  any key closes",
     ];
     ("Help · Encoder".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }

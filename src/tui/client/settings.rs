@@ -58,7 +58,11 @@ impl App {
             Step::Stay => None,
             Step::Save(changes) => Some(Action::SetSave(changes)),
             Step::Refused(why) => {
-                self.settings.note = Some((why.starts_with("nothing"), why));
+                self.settings.note = Some((false, why));
+                None
+            }
+            Step::Unchanged => {
+                self.settings.note = Some((true, crate::tui::settings::UNCHANGED.into()));
                 None
             }
             Step::Reload => Some(Action::SetLoad),

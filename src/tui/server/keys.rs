@@ -148,7 +148,7 @@ impl App {
                 self.popup = Some(Popup::About);
                 None
             }
-            Popup::Message(_) | Popup::Notice(..) | Popup::Help | Popup::About => None,
+            Popup::Message(_) | Popup::Notice(..) | Popup::Failed(..) | Popup::Help | Popup::About => None,
             Popup::Confirm { reqs, text } => match k.code {
                 KeyCode::Char('y') => Some(Action::Submit(reqs)),
                 KeyCode::Esc | KeyCode::Char('n') => None,

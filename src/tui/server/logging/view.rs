@@ -366,7 +366,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  ] [ next / previous unlogged clip · c mark the mag complete (or open)",
         "  v revert the mag to its card backup · r refresh · Esc dashboard",
         "",
-        "  any key closes",
     ];
     ("Help · Logging".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }

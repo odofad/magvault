@@ -162,7 +162,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
         "  magvault.conf has no settings yet.",
         "",
-        "  any key closes",
     ];
     ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }

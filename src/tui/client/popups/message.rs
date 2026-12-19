@@ -8,7 +8,6 @@ pub(super) fn help_panel(screen: Screen) -> Panel {
     let mut l: Vec<Line> = vec![Line::raw("")];
     l.extend(h.into_iter().map(Line::raw));
     l.push(Line::raw(""));
-    l.push(Line::styled("  any key closes", dim()));
     (t, l, 96)
 }
 
@@ -20,7 +19,7 @@ pub(super) fn log_panel(app: &App) -> Panel {
     }
     l.extend(app.log.iter().rev().take(24).rev().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
     l.push(Line::raw(""));
-    l.push(Line::styled("  any key closes", dim()));
+    l.push(crate::tui::widgets::closes());
     ("Ingest log".into(), l, 110)
 }
 
@@ -29,7 +28,7 @@ pub(super) fn message_panel(app: &App, m: &[String]) -> Panel {
     let mut l: Vec<Line> = vec![Line::raw("")];
     l.extend(m.iter().map(|s| Line::raw(format!("  {}", scrub(s, tech)))));
     l.push(Line::raw(""));
-    l.push(Line::styled("  any key closes", dim()));
+    l.push(crate::tui::widgets::closes());
     ("Magvault".into(), l, 84)
 }
 

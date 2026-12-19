@@ -44,7 +44,11 @@ impl App {
                 Some(Action::Submit(vec![r]))
             }
             Step::Refused(why) => {
-                self.status = Some((why.starts_with("nothing"), why));
+                self.status = Some((false, why));
+                None
+            }
+            Step::Unchanged => {
+                self.status = Some((true, crate::tui::settings::UNCHANGED.into()));
                 None
             }
             Step::Reload => Some(Action::SetLoad),
@@ -149,7 +153,7 @@ mod tests {
         assert!(!ok && line.contains("not saved: mags a path is required"), "{line}");
         let mut a = settings_app();
         assert!(press(&mut a, &[ctrl_s()]).is_empty());
-        assert!(a.status.as_ref().unwrap().1.starts_with("nothing to save"));
+        assert_eq!(a.status, Some((true, "nothing to save: the file is as shown".into())), "not amber");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

@@ -32,7 +32,7 @@ pub const HELP: &[&str] = &[
     "  its files (they belong to the client account). x deletes what still waits, if the",
     "  password was not given then. The zmag copies stay; a cold pull brings a mag back.",
     "",
-    "  Esc back to the zmag manager · any key closes",
+    "  Esc back to the zmag manager",
 ];
 
 pub fn keys_line() -> &'static str {

@@ -173,23 +173,23 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             let mut l = vec![Line::raw("")];
             l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
+            l.push(crate::tui::widgets::closes());
             (if app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
         }
-        Popup::Notice(title, m) => {
+        Popup::Notice(title, m) | Popup::Failed(title, m) => {
             // Wrapped inside the popup's margin; an action that did not run has its reason
             // (the last line) in amber, as the footer.
-            let failed = title.ends_with("did not run");
+            let failed = matches!(p, Popup::Failed(..));
             let mut l = vec![Line::raw("")];
             for (i, s) in m.iter().enumerate() {
                 let style = if failed && i + 1 == m.len() { warn() } else { Style::default() };
                 l.extend(crate::tui::widgets::wrap(s, 88).into_iter().map(|t| Line::styled(format!("  {t}"), style)));
             }
             l.push(Line::raw(""));
-            l.push(Line::styled("  any key closes", dim()));
+            l.push(crate::tui::widgets::closes());
             (title.clone(), l, 96)
         }
-        Popup::Help => crate::tui::widgets::with_about_hint(screen_help(app)),
+        Popup::Help => crate::tui::widgets::help_popup(screen_help(app)),
         Popup::About => crate::tui::widgets::about_panel(),
         Popup::Confirm { text, .. } => {
             let mut l = vec![Line::raw("")];
@@ -223,7 +223,7 @@ pub(super) type Panel = (String, Vec<Line<'static>>, u16);
 
 /// F1: the keys and rules of the screen it was opened on.
 /// The help of the screen on show (F1).
-fn screen_help(app: &App) -> Panel {
+pub(super) fn screen_help(app: &App) -> Panel {
     match app.screen {
         Screen::Logging => super::logging::view::help(),
         Screen::Library => super::library::view::help(),

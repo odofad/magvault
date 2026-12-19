@@ -39,7 +39,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",
         "",
-        "  any key closes",
     ];
     ("Help · Library".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }

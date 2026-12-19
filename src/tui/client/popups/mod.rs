@@ -49,7 +49,7 @@ impl App {
 
 pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let (title, lines, w) = match p {
-        Popup::Help(screen) => crate::tui::widgets::with_about_hint(message::help_panel(*screen)),
+        Popup::Help(screen) => crate::tui::widgets::help_popup(message::help_panel(*screen)),
         Popup::About => crate::tui::widgets::about_panel(),
         Popup::Log => message::log_panel(app),
         Popup::ProjectForm(fm) => project::form_panel(fm),

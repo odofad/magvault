@@ -181,7 +181,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "          warm = every mag online, nothing copied yet",
         "  The media copy comes in a later pass. d details · r read again · Esc dashboard",
         "",
-        "  any key closes",
     ];
     ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
 }

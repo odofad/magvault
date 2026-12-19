@@ -259,7 +259,6 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "  Esc dashboard (asks when there are unsaved changes). Saves and deletes are",
         "  logged (profiles). magvault profiles does the same from the command line.",
         "",
-        "  any key closes",
     ];
     ("Help · Profile Editor".into(), lines.iter().map(|l| Line::raw(*l)).collect(), 86)
 }

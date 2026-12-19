@@ -47,6 +47,9 @@ pub enum Discard {
     Reload,
 }
 
+/// What `Unchanged` says.
+pub const UNCHANGED: &str = "nothing to save: the file is as shown";
+
 /// What a key asks of the TUI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -55,6 +58,8 @@ pub enum Step {
     Save(Vec<(String, String)>),
     /// Not saved: why.
     Refused(String),
+    /// Nothing to save: the file is as shown (not a refusal).
+    Unchanged,
     Reload,
     Leave,
     Help,
@@ -194,7 +199,7 @@ impl Settings {
         let changes: Vec<(String, String)> =
             self.rows.iter().filter(|r| r.changed()).map(|r| (r.key.clone(), r.value.trim().to_string())).collect();
         if changes.is_empty() {
-            return Step::Refused("nothing to save: the file is as shown".into());
+            return Step::Unchanged;
         }
         Step::Save(changes)
     }
@@ -222,10 +227,7 @@ mod tests {
     fn a_value_is_typed_checked_and_saved_and_a_fixed_one_is_not_edited() {
         let dir = crate::testkit::scratch("tui-settings-form");
         let mut s = form(&dir);
-        assert_eq!(
-            s.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)),
-            Step::Refused("nothing to save: the file is as shown".into())
-        );
+        assert_eq!(s.key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)), Step::Unchanged);
         s.key(key(KeyCode::Down));
         s.key(key(KeyCode::Enter));
         s.editing.as_mut().unwrap().set("Bad User");

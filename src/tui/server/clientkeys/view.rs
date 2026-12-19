@@ -67,7 +67,6 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "  Keys live in client-keys.txt in the config folder; sshd reads them through",
         "  `magvault authorized-keys` (see its --help). authorized_keys is not edited.",
         "",
-        "  any key closes",
     ];
     ("Help · Key module".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 86)
 }

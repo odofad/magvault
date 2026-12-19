@@ -183,6 +183,11 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
         a.popup = Some(Popup::Help);
         let txt = screen(&a, 120, 36);
         assert!(txt.contains("a  About Magvault: version, licence, third-party software"), "{s:?}\n{txt}");
+        // One closing line, last, from the popup (a help text has none of its own).
+        let (_, lines, _) = crate::tui::widgets::help_popup(super::view::screen_help(&a));
+        let words: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        assert_eq!(words.iter().filter(|l| l.contains("any key closes")).count(), 1, "{s:?}: {words:?}");
+        assert_eq!(words.last().map(String::as_str), Some("  any key closes"), "{s:?}");
     }
     a.screen = Screen::Dashboard;
     a.popup = Some(Popup::Help);

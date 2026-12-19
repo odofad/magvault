@@ -165,7 +165,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  Old day files are removed per log_retention_days in magvault.conf (shown only;",
         "  changed in magvault.conf, not here).",
         "",
-        "  any key closes",
     ];
     ("Help · Logs".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 84)
 }

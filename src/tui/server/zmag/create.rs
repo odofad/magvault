@@ -61,7 +61,7 @@ pub const HELP: &[&str] = &[
     "  by the helper. A drive with an empty partition table is not listed (named below the",
     "  list): wipe it first. The serial tells two drives of one model apart.",
     "",
-    "  Tab pane · Esc back to the zmag manager · any key closes",
+    "  Tab pane · Esc back to the zmag manager",
 ];
 
 pub fn keys_line() -> &'static str {
