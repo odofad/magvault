@@ -266,12 +266,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         if once || interrupt::requested() {
             break;
         }
-        for _ in 0..20 {
-            if interrupt::requested() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        wait_for_work(cfg, &spool);
     }
     if let Some(w) = worker {
         w.stop();
@@ -349,6 +344,47 @@ fn export_cameras(cfg: &Config, results: &Path) -> Result<()> {
         profiles::load_cameras(&cfg.paths.cameras).profiles.iter().map(published::ServerCamera::from).collect();
     let text = published::render_cameras(&cams);
     crate::textfile::publish(results, List::Cameras.file_name(), &text)
+}
+
+/// How long serve rests between full passes.
+const PASS_EVERY: Duration = Duration::from_secs(2);
+/// How often it looks for a new request while it rests (maintainability audit 2026-12-19,
+/// D11: a request waited up to 2 s, about 1 s on average, in the TUIs and the tests alike).
+const LOOK_EVERY: Duration = Duration::from_millis(150);
+
+/// Rest until the next pass: [`PASS_EVERY`], or sooner when a request or commit marker
+/// arrives that was not there when the rest began. One left in place (a request waiting
+/// for a busy database) does not end the rest.
+fn wait_for_work(cfg: &Config, spool: &Path) {
+    let seen = arrivals(cfg, spool);
+    let until = std::time::Instant::now() + PASS_EVERY;
+    while std::time::Instant::now() < until && !interrupt::requested() {
+        std::thread::sleep(LOOK_EVERY);
+        if arrivals(cfg, spool).difference(&seen).next().is_some() {
+            return;
+        }
+    }
+}
+
+/// Every request file and commit marker waiting for serve: the admin's and the producers'
+/// requests, each client key's Job card and Library requests and its `.ready` markers.
+fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
+    use crate::layout::{ADMIN_SPOOL, JOBCARD, LIBRARY, PRODUCER_SPOOL};
+    let requests = |dir: &Path| -> Vec<PathBuf> {
+        let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+        rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect()
+    };
+    let mut out: std::collections::BTreeSet<PathBuf> =
+        [ADMIN_SPOOL.at(cfg), PRODUCER_SPOOL.at(cfg)].iter().flat_map(|d| requests(d)).collect();
+    for (client, folder) in ready_requests(spool) {
+        out.insert(spool.join(&client).join(format!(".{folder}.ready")));
+    }
+    let Ok(clients) = std::fs::read_dir(spool) else { return out };
+    for c in clients.flatten().filter(|c| crate::gate::valid_client(&c.file_name().to_string_lossy())) {
+        out.extend(requests(&c.path().join(JOBCARD)));
+        out.extend(requests(&c.path().join(LIBRARY)));
+    }
+    out
 }
 
 fn ready_requests(spool: &Path) -> Vec<(String, String)> {
@@ -650,5 +686,27 @@ mod tests {
         assert_eq!(rates["rafiki"].dropped, 20);
         assert!(!spool.join("rafiki").join(crate::layout::CLIENT_LOG).exists(), "drained");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_new_request_ends_the_rest_and_one_left_in_place_does_not() {
+        let s = crate::testkit::server("serve-wake");
+        let spool = s.root.join("clients");
+        let admin = crate::layout::ADMIN_SPOOL.at(&s.cfg);
+        std::fs::create_dir_all(&admin).unwrap();
+        std::fs::write(admin.join("left.req"), "waiting for the database").unwrap();
+        let t = std::time::Instant::now();
+        wait_for_work(&s.cfg, &spool);
+        assert!(t.elapsed() >= PASS_EVERY, "a file already there does not wake serve");
+        let new = admin.join("new.req");
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            std::fs::write(new, "a request").unwrap();
+        });
+        let t = std::time::Instant::now();
+        wait_for_work(&s.cfg, &spool);
+        writer.join().unwrap();
+        assert!(t.elapsed() < Duration::from_millis(1500), "woken by the new request: {:?}", t.elapsed());
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }
