@@ -9,7 +9,9 @@ use crate::fieldset::{Disk, Sudo};
 use std::ops::ControlFlow;
 
 enum Bg {
-    Snapshot(Snapshot),
+    /// What the screens show; with the set label Prepare master just prepared, its slave
+    /// step is chosen once the cards are read again.
+    Snapshot(Snapshot, Option<String>),
     Preview(PathBuf, std::result::Result<Preview, String>),
     /// A step ended; for Prepare master, the set label it prepared.
     Done(std::result::Result<String, String>, Option<String>),
@@ -23,11 +25,14 @@ enum Bg {
     LibPulled(String, std::result::Result<usize, String>),
 }
 
-fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf]) {
+/// Read everything again on a worker thread: the gate calls (up to two minutes each) and
+/// the walk of every mounted card never stop the screen (maintainability audit 2026-12-19,
+/// B5). `then`: the set label Prepare master prepared.
+fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], then: Option<String>) {
     let (tx, cc, roots) = (tx.clone(), cc.clone(), roots.to_vec());
     std::thread::spawn(move || {
         // The TUI has quit: nobody is waiting for this result.
-        let _ = tx.send(Bg::Snapshot(data::gather(&cc, &roots)));
+        let _ = tx.send(Bg::Snapshot(data::gather(&cc, &roots), then));
     });
 }
 
@@ -84,7 +89,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     out::set_sink(Some(otx.clone()));
     interrupt::install();
     let s = Session { cc, scan_roots, log, tx, otx, orx };
-    spawn_refresh(&s.tx, cc, &s.scan_roots);
+    spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let mut terminal = ratatui::init();
     let res = (|| -> Result<()> {
         loop {
@@ -116,13 +121,18 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
 impl Session<'_> {
     fn refresh(&self, app: &mut App) {
         app.refreshing = true;
-        spawn_refresh(&self.tx, self.cc, &self.scan_roots);
+        spawn_refresh(&self.tx, self.cc, &self.scan_roots, None);
     }
 
     /// A background result arrived.
     fn background(&self, app: &mut App, m: Bg) {
         match m {
-            Bg::Snapshot(s) => app.set_snapshot(s),
+            Bg::Snapshot(s, then) => {
+                app.set_snapshot(s);
+                if let Some(label) = then {
+                    app.master_prepared(&label);
+                }
+            }
             Bg::JobCard(label, r) => {
                 match &r {
                     Ok(m) => self.log.info("project", &jobcard_log_line(&label, Ok(m))),
@@ -151,8 +161,8 @@ impl Session<'_> {
                 let cancelled = app.job.as_ref().is_some_and(|j| j.cancelling);
                 app.job_done(r);
                 if let Some(label) = prepared {
-                    app.set_snapshot(data::gather(self.cc, &self.scan_roots));
-                    app.master_prepared(&label);
+                    app.refreshing = true;
+                    spawn_refresh(&self.tx, self.cc, &self.scan_roots, Some(label));
                 } else {
                     if !cancelled {
                         app.source = app.source.take().filter(|_| app.popup.is_some());
