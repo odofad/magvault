@@ -31,10 +31,11 @@ Batch 2, step 5 is done, `aab5d0a` to `1f5c0a3`, and with it batch 2:
 
 Also on 19 December, after batch 2 step 4: the Owners table in `docs/architecture.md`, checked against the compliance baseline (`tests/compliance/owners.py`); four new measures (`serve_words_outside_gate`, `shared_keys_in_screens`, `requests_outside_tracker`, `text_decisions`, the last being D13's wider measure, brought forward); the pre-push hook `tests/hooks/pre-push`; and a `CLAUDE.md` for Magvault.
 
-Batch 3, step 1 is under way, `523dc7c` to `39c60ac`:
+Batch 3, step 1 is done, `523dc7c` to `d0519f2`:
 - C1: `RequestAction::group()` (one exhaustive match) drives the log module, the admin rule, the checks and the dispatch. Every module's apply takes an `ApplyCtx` and returns one `Applied`. `RequestAction::keys()` declares each action's fields, and parse refuses a field the action does not carry (behaviour change: such a file was applied with the field ignored).
 - A11, D8: one typed constructor per action (`projects/build.rs`); no writer fills a request's fields, and `requests_built_by_hand` stays at 0.
-- Open: the reader side. The appliers still read the flat struct, where `name` means a project, a key label, a zmag, on/off or a serial. The body enum (one variant per group with named fields) is next.
+- The reader side, `3948bf8` to `d0519f2`: a request holds a typed `Body` per group (`projects/body.rs`), each field named for its meaning (a key `label`; a `zmag`, an `auto` switch or a drive `serial` where one `name` served all). Every applier and check reads its group's body through an accessor. The `/1` files are pinned byte for byte (`testdata/request-v1.txt`) and did not change.
+- With that, batch 3 step 1 is done but for `/2`, below.
 - `magvault-request/2` (D42) is not a refactor: its fields (types, people, species and location ids, `item:` lines) come with D39–D41's data in Phase 8. It is written then, on the typed body.
 
 The rest of batches 3–5 and the five decisions in section 6 are open.
