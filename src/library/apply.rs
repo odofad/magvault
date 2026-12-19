@@ -45,7 +45,7 @@ fn client_request(cfg: &Config, db: &Db, log: &Log, label: &str, stem: &str, tex
     let r = match Request::parse(text) {
         Err(e) => return refused(format!("bad request: {e}")),
         Ok(r) if r.id != stem => return refused("request_id does not match the file name".into()),
-        Ok(r) if !r.action.is_library() => {
+        Ok(r) if r.action.group() != crate::projects::Group::Library => {
             return refused("a client's Library queue takes export requests only".into())
         }
         Ok(r) => r,

@@ -53,7 +53,7 @@ pub use jobcard::{
     JOBCARD_DIR, PRODUCERS_FILE, PRODUCERS_FORMAT,
 };
 pub use request::{
-    next_seq, result, run, serve_alive, submit, wait, Outcome, Request, RequestAction, SEQ_FILE, SEQ_FORMAT,
+    next_seq, result, run, serve_alive, submit, wait, Group, Outcome, Request, RequestAction, SEQ_FILE, SEQ_FORMAT,
 };
 
 /// What the server's dashboard and `magvault status` count.

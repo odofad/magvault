@@ -58,7 +58,7 @@ pub fn gate_verb(
     if let Ok(v) = first.parse::<LibraryVerb>() {
         return Some(cfg().and_then(|cfg| read_verb(&cfg, v, args)));
     }
-    let action = first.parse::<RequestAction>().ok().filter(|a| a.is_library())?;
+    let action = first.parse::<RequestAction>().ok().filter(|a| a.group() == crate::projects::Group::Library)?;
     Some(request_verb(action, args, mine, results, client))
 }
 

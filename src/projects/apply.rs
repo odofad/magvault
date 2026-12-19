@@ -2,7 +2,7 @@
 //! for Encoder actions, one answer per request) and each action in one transaction, with its
 //! project log lines, 320p jobs, requirement re-checks and rewritten magcards.
 
-use super::request::{render_outcome, Outcome, Request, RequestAction};
+use super::request::{render_outcome, Group, Outcome, Request, RequestAction};
 use super::store::{self, Kind, Project, ProjectStatus};
 use super::{admin_spool_dir, is_admin, own_uid, results_dir, set_mode, spool_dir, user_name};
 use crate::cardinfo::{self, Requirements};
@@ -123,14 +123,12 @@ fn answer(results: &std::path::Path, stem: &str, outcome: &Outcome, log: &Log) {
 
 /// Why another account may not ask for an admin-only action.
 fn not_admin(a: RequestAction) -> &'static str {
-    if a.is_settings() {
-        NOT_ADMIN_SETTINGS
-    } else if a.is_keys() {
-        NOT_ADMIN_KEYS
-    } else if a.is_zmag() {
-        crate::zmag::apply::NOT_ADMIN
-    } else {
-        crate::encoder::NOT_ADMIN
+    match a.group() {
+        Group::Settings => NOT_ADMIN_SETTINGS,
+        Group::Keys => NOT_ADMIN_KEYS,
+        Group::Zmag => crate::zmag::apply::NOT_ADMIN,
+        // Never asked: these are open to any account that may send requests.
+        Group::Encoder | Group::Project | Group::Logging | Group::Library => crate::encoder::NOT_ADMIN,
     }
 }
 
@@ -285,13 +283,12 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
 /// The file work of a request, once its transaction has committed (audit 2026-12-19, C3).
 /// A failure is logged as an ERROR and added to the answer: the change itself is done.
 fn after_commit(cfg: &Config, db: &Db, log: &Log, r: &Request, now: &str, msg: String) -> String {
-    let (module, done) = if r.action.is_library() {
-        ("library", crate::library::apply::after(cfg, db, r, now))
-    } else if r.action.is_logging() {
-        ("logging", crate::cliplog::apply::after(cfg, db, r))
-    } else {
-        return msg;
+    let done = match r.action.group() {
+        Group::Library => crate::library::apply::after(cfg, db, r, now),
+        Group::Logging => crate::cliplog::apply::after(cfg, db, r),
+        Group::Project | Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => return msg,
     };
+    let module = r.action.module();
     match done {
         Ok(()) => msg,
         Err(e) => {
@@ -306,24 +303,17 @@ type Applied = (String, String, Vec<(String, String)>);
 /// The actions of the other modules (Encoder, Logging, Library, Settings); `None` for the
 /// Project manager's own.
 fn module_apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Option<Result<Applied>> {
-    let a = r.action;
-    Some(if a.is_encoder() {
-        crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()))
-    } else if a.is_logging() {
-        crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
-    } else if a.is_library() {
-        crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new()))
-    } else if a.is_keys() {
-        key_apply(cfg, r).map(|m| (m, String::new(), Vec::new()))
-    } else if a.is_zmag() {
-        crate::zmag::apply::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new()))
-    } else if a.is_settings() {
-        crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
+    Some(match r.action.group() {
+        Group::Encoder => crate::encoder::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new())),
+        Group::Logging => crate::cliplog::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new())),
+        Group::Library => crate::library::apply::apply_tx(cfg, db, r, by, now).map(|(m, p)| (m, p, Vec::new())),
+        Group::Keys => key_apply(cfg, r).map(|m| (m, String::new(), Vec::new())),
+        Group::Zmag => crate::zmag::apply::apply_tx(cfg, db, r, by, now).map(|m| (m, String::new(), Vec::new())),
+        Group::Settings => crate::config::roots::save(&cfg.dir, &r.settings).map(|said| {
             let msg = format!("path.conf saved ({}); restart serve to use the new roots", said.join("; "));
             (msg, String::new(), Vec::new())
-        })
-    } else {
-        return None;
+        }),
+        Group::Project => return None,
     })
 }
 

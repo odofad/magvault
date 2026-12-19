@@ -54,90 +54,76 @@ crate::text_enum! {
     }
 }
 
+/// The module a request belongs to: who applies it, which log module it goes under, and
+/// who may send it. Every action has exactly one ([`RequestAction::group`]), so a new action
+/// does not compile until it has one, and a new group not until it is dispatched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    /// The Project manager (and a Job card change).
+    Project,
+    /// The Encoder (admin only).
+    Encoder,
+    /// Logging (PLAN.md "Logging module"): any account that may send requests.
+    Logging,
+    /// The Library (PLAN.md "Library module"): an export and its card.
+    Library,
+    /// Settings (admin only): new `path.conf` roots.
+    Settings,
+    /// The Key module (admin only): a client key added or revoked.
+    Keys,
+    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget,
+    /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
+    /// helper said in `notes`).
+    Zmag,
+}
+
+impl Group {
+    /// The module serve logs the request under.
+    pub fn module(self) -> &'static str {
+        match self {
+            Group::Project => "project",
+            Group::Encoder => "encoder",
+            Group::Logging => "logging",
+            Group::Library => "library",
+            Group::Settings => "settings",
+            Group::Keys => "keys",
+            Group::Zmag => "zmag",
+        }
+    }
+
+    /// The admin's only (the account serve runs as).
+    pub fn admin_only(self) -> bool {
+        match self {
+            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => true,
+            Group::Project | Group::Logging | Group::Library => false,
+        }
+    }
+}
+
 impl RequestAction {
-    /// A Logging action (PLAN.md "Logging module"): any account that may send requests.
-    pub fn is_logging(self) -> bool {
-        matches!(
-            self,
-            RequestAction::LogClip
-                | RequestAction::LogCard
-                | RequestAction::LogComplete
-                | RequestAction::LogReopen
-                | RequestAction::LogRevert
-        )
+    pub fn group(self) -> Group {
+        use RequestAction::*;
+        match self {
+            Create | Merge | Approve | Rename | Requirements | Close | Reopen => Group::Project,
+            EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobPriority | JobNew => {
+                Group::Encoder
+            }
+            LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
+            ExportCreate | ExportAdd | ExportStart => Group::Library,
+            SettingsSave => Group::Settings,
+            KeyAdd | KeyRevoke => Group::Keys,
+            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
+        }
     }
 
-    /// A Library action (PLAN.md "Library module"): an export and its card.
-    pub fn is_library(self) -> bool {
-        matches!(self, RequestAction::ExportCreate | RequestAction::ExportAdd | RequestAction::ExportStart)
-    }
-
-    /// A Settings action (PLAN.md "Settings module", admin only): new `path.conf` roots.
-    pub fn is_settings(self) -> bool {
-        self == RequestAction::SettingsSave
-    }
-
-    /// A Key module action (PLAN.md "Key module", admin only): a client key added or
-    /// revoked in the managed keys file.
-    pub fn is_keys(self) -> bool {
-        matches!(self, RequestAction::KeyAdd | RequestAction::KeyRevoke)
-    }
-
-    /// A Zmag manager action (PLAN.md "Zmag manager", the server's admin): a whole-mag
-    /// copy to a zmag, auto-backup on or off, evicting a mag to cold, undoing that,
-    /// clearing a cold mag's working copy (the recycle bin), forgetting a zmag, and
-    /// remembering a drive SMART calls failing (`drive-failing`: its serial in `name`,
-    /// what the helper said in `notes`).
-    pub fn is_zmag(self) -> bool {
-        matches!(
-            self,
-            RequestAction::ZmagCopy
-                | RequestAction::ZmagAuto
-                | RequestAction::MagEvict
-                | RequestAction::MagUnevict
-                | RequestAction::MagPurge
-                | RequestAction::ZmagForget
-                | RequestAction::DriveFailing
-        )
-    }
-
-    /// The admin's only (the account serve runs as): the Encoder, Settings, keys, zmags.
+    /// The admin's only: the Encoder, Settings, keys, zmags.
     pub fn is_admin_only(self) -> bool {
-        self.is_encoder() || self.is_settings() || self.is_keys() || self.is_zmag()
+        self.group().admin_only()
     }
 
     /// The module serve logs the request under.
     pub fn module(self) -> &'static str {
-        if self.is_settings() {
-            "settings"
-        } else if self.is_keys() {
-            "keys"
-        } else if self.is_zmag() {
-            "zmag"
-        } else if self.is_encoder() {
-            "encoder"
-        } else if self.is_logging() {
-            "logging"
-        } else if self.is_library() {
-            "library"
-        } else {
-            "project"
-        }
-    }
-
-    /// An Encoder action (admin only).
-    pub fn is_encoder(self) -> bool {
-        matches!(
-            self,
-            RequestAction::EncoderOpen
-                | RequestAction::EncoderPause
-                | RequestAction::EncoderResume
-                | RequestAction::JobRetry
-                | RequestAction::JobCancel
-                | RequestAction::JobRequeue
-                | RequestAction::JobPriority
-                | RequestAction::JobNew
-        )
+        self.group().module()
     }
 }
 
@@ -291,22 +277,14 @@ fn check_fields(r: &Request) -> Result<()> {
     check_card_field("project name", &r.name)?;
     check_card_field("project notes", &r.notes)?;
     use super::checks::*;
-    if r.action.is_logging() {
-        check_logging(r)?;
+    match r.action.group() {
+        Group::Logging => check_logging(r),
+        Group::Library => check_library(r),
+        Group::Settings => check_settings(r),
+        Group::Keys => check_keys(r),
+        Group::Zmag => check_zmag(r),
+        Group::Project | Group::Encoder => Ok(()),
     }
-    if r.action.is_library() {
-        check_library(r)?;
-    }
-    if r.action.is_settings() {
-        check_settings(r)?;
-    }
-    if r.action.is_keys() {
-        check_keys(r)?;
-    }
-    if r.action.is_zmag() {
-        check_zmag(r)?;
-    }
-    Ok(())
 }
 
 /// `setting: <key> <value>` lines.
@@ -675,7 +653,8 @@ mod tests {
                 "drive-failing"
             ]
         );
-        let encoder: Vec<&str> = RequestAction::ALL.iter().filter(|a| a.is_encoder()).map(|a| a.as_str()).collect();
+        let encoder: Vec<&str> =
+            RequestAction::ALL.iter().filter(|a| a.group() == Group::Encoder).map(|a| a.as_str()).collect();
         assert_eq!(encoder.len(), 8);
         assert!(encoder.iter().all(|a| a.starts_with("encoder-") || a.starts_with("job-")));
     }
@@ -767,5 +746,31 @@ mod tests {
             render_outcome(&Outcome { ok: true, message: String::new(), project: String::new() })
         ));
         assert!(!newer.ok && newer.message.contains("magvault-outcome/2"));
+    }
+
+    #[test]
+    fn every_action_is_in_one_group_with_its_log_module_and_admin_rule() {
+        let mut by_group: Vec<(&str, bool, usize)> = Vec::new();
+        for a in RequestAction::ALL {
+            let g = a.group();
+            assert_eq!((a.module(), a.is_admin_only()), (g.module(), g.admin_only()), "{a}");
+            match by_group.iter_mut().find(|(m, _, _)| *m == g.module()) {
+                Some(row) => row.2 += 1,
+                None => by_group.push((g.module(), g.admin_only(), 1)),
+            }
+        }
+        by_group.sort();
+        assert_eq!(
+            by_group,
+            [
+                ("encoder", true, 8),
+                ("keys", true, 2),
+                ("library", false, 3),
+                ("logging", false, 5),
+                ("project", false, 7),
+                ("settings", true, 1),
+                ("zmag", true, 7),
+            ]
+        );
     }
 }

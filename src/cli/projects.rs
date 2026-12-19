@@ -170,7 +170,7 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
             return Ok(());
         }
         Some("show") => return project_show(&db()?, cli),
-        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| !a.is_encoder()) => {
+        Some(a) if a.parse::<projects::RequestAction>().is_ok_and(|a| a.group() != projects::Group::Encoder) => {
             projects::Request::new(a.parse()?)?
         }
         Some(other) => {
