@@ -13,10 +13,14 @@ use super::request::{render_outcome, Outcome, Request};
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
 use crate::db::Db;
+use crate::error::ErrorKind;
 use crate::log::Log;
 use crate::textfile::atomic_write_mode;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// Who sent a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,6 +161,48 @@ fn read_request(path: &Path) -> std::result::Result<(u32, String), String> {
     Ok((open.uid(), text))
 }
 
+/// How long a request waits in its spool for a busy database before it is answered.
+pub const HOLD_AT_MOST: Duration = Duration::from_secs(600);
+
+/// What to do with a request the database was too busy to apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wait {
+    /// Held for the first time: leave it, and say so once.
+    First,
+    /// Held before, within [`HOLD_AT_MOST`]: leave it, quietly.
+    Again,
+    /// Busy for longer than that: answer it.
+    GiveUp,
+}
+
+/// The requests left in their spool because the database was busy, with when each was
+/// first held (audit 2026-12-19, C8). A busy database is not the sender's fault: the
+/// request waits, in its place, rather than being refused and lost. serve keeps one from
+/// one pass to the next.
+#[derive(Debug, Default)]
+pub struct Held(BTreeMap<PathBuf, Instant>);
+
+impl Held {
+    fn busy(&mut self, path: &Path, now: Instant, limit: Duration) -> Wait {
+        match self.0.get(path) {
+            None => {
+                self.0.insert(path.to_path_buf(), now);
+                Wait::First
+            }
+            Some(first) if now.duration_since(*first) < limit => Wait::Again,
+            Some(_) => {
+                self.0.remove(path);
+                Wait::GiveUp
+            }
+        }
+    }
+
+    /// The request was answered: it waits no longer.
+    fn done(&mut self, path: &Path) {
+        self.0.remove(path);
+    }
+}
+
 /// One request file, read once.
 struct Queued {
     path: PathBuf,
@@ -194,14 +240,29 @@ struct Pass<'a> {
     log: &'a Log,
     /// The producer keys (`producer_keys` in magvault.conf), for the Job card.
     producers: Vec<String>,
+    /// A request waits for a busy database: the rest of this pass waits too, in order.
+    busy: Cell<bool>,
+    held: RefCell<&'a mut Held>,
 }
 
 impl Pass<'_> {
-    /// Every request of one queue: read, checked, applied, logged, answered, removed.
+    fn new<'a>(cfg: &'a Config, db: &'a Db, log: &'a Log, producers: Vec<String>, held: &'a mut Held) -> Pass<'a> {
+        Pass { cfg, db, log, producers, busy: Cell::new(false), held: RefCell::new(held) }
+    }
+
+    /// Every request of one queue: read, checked, applied, logged, answered, removed. One
+    /// that waits for a busy database stays, and so do the ones after it (D2's order).
     fn run(&self, dir: &Path, queue: Queue, client: Option<&str>, answers: &Answers) -> usize {
         let mut n = 0;
         for q in queued(dir) {
-            let outcome = self.one(&q, queue, client);
+            if self.busy.get() {
+                break;
+            }
+            let Some(outcome) = self.one(&q, queue, client) else {
+                self.busy.set(true);
+                break;
+            };
+            self.held.borrow_mut().done(&q.path);
             answers.write(&q.stem, &outcome, self.log);
             // Answered; a leftover is answered again, the same. A folder in its place goes too.
             let _ = std::fs::remove_file(&q.path).or_else(|_| std::fs::remove_dir(&q.path));
@@ -210,18 +271,23 @@ impl Pass<'_> {
         n
     }
 
-    fn one(&self, q: &Queued, queue: Queue, client: Option<&str>) -> Outcome {
+    /// The answer to one request; `None` while it waits for a busy database.
+    fn one(&self, q: &Queued, queue: Queue, client: Option<&str>) -> Option<Outcome> {
+        self.decide(q, queue, client, Instant::now(), HOLD_AT_MOST)
+    }
+
+    fn decide(&self, q: &Queued, queue: Queue, client: Option<&str>, now: Instant, limit: Duration) -> Option<Outcome> {
         let refused = |message: String, project: &str| Outcome { ok: false, message, project: project.into() };
         let text = match &q.read {
             Ok((_, text)) => text,
             Err(why) => {
                 self.log.warn(queue.module(), &format!("request {} refused: {why}", q.stem));
-                return refused(why.clone(), "");
+                return Some(refused(why.clone(), ""));
             }
         };
         let r = match Request::parse(text) {
-            Err(e) => return refused(format!("bad request: {e}"), ""),
-            Ok(r) if r.id != q.stem => return refused("request_id does not match the file name".into(), ""),
+            Err(e) => return Some(refused(format!("bad request: {e}"), "")),
+            Ok(r) if r.id != q.stem => return Some(refused("request_id does not match the file name".into(), "")),
             Ok(r) => r,
         };
         let owner = q.read.as_ref().map(|(uid, _)| *uid).unwrap_or(u32::MAX);
@@ -234,7 +300,7 @@ impl Pass<'_> {
             if let Some(line) = &no.log {
                 self.log.warn(r.action.module(), line);
             }
-            return refused(no.message, r.project_id());
+            return Some(refused(no.message, r.project_id()));
         }
         // The Job card says so in its lines; the others name their action.
         let head = if queue == Queue::JobCard { "Job card".to_string() } else { r.action.to_string() };
@@ -247,11 +313,44 @@ impl Pass<'_> {
                 } else {
                     self.log.info(r.action.module(), &line);
                 }
-                Outcome { ok: true, message, project }
+                Some(Outcome { ok: true, message, project })
+            }
+            Err(e) if e.kind() == ErrorKind::Busy => {
+                self.wait(&q.path, &r, &format!("{head} by {sender}"), &e, now, limit)
             }
             Err(e) => {
                 self.log.warn(r.action.module(), &format!("{head} by {sender} refused: {}", e.msg()));
-                refused(e.into_msg(), r.project_id())
+                Some(refused(e.into_msg(), r.project_id()))
+            }
+        }
+    }
+
+    /// A request the database was too busy for: `None` while it waits (one WARN, the
+    /// first time), its answer once it has waited `limit`.
+    fn wait(
+        &self,
+        path: &Path,
+        r: &Request,
+        who: &str,
+        e: &crate::error::Error,
+        now: Instant,
+        limit: Duration,
+    ) -> Option<Outcome> {
+        let module = r.action.module();
+        match self.held.borrow_mut().busy(path, now, limit) {
+            Wait::First => {
+                self.log.warn(module, &format!("{who} waits: {}; it is tried again on the next pass", e.msg()));
+                None
+            }
+            Wait::Again => None,
+            Wait::GiveUp => {
+                let mins = limit.as_secs() / 60;
+                let why = format!(
+                    "{}; the database stayed busy for {mins} minutes, nothing was changed; send it again",
+                    e.msg()
+                );
+                self.log.warn(module, &format!("{who} refused: {why}"));
+                Some(Outcome { ok: false, message: why, project: r.project_id().into() })
             }
         }
     }
@@ -259,9 +358,9 @@ impl Pass<'_> {
 
 /// `serve`: the admin's spool, then the producers', each in order. Returns how many were
 /// handled.
-pub fn apply_local(cfg: &Config, db: &Db, log: &Log) -> usize {
+pub fn apply_local(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
     use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
-    let pass = Pass { cfg, db, log, producers: Vec::new() };
+    let pass = Pass::new(cfg, db, log, Vec::new(), held);
     let answers = PRODUCER_ANSWERS.at(cfg);
     let answers = Answers::Local(&answers);
     pass.run(&ADMIN_SPOOL.at(cfg), Queue::Admin, None, &answers)
@@ -270,7 +369,14 @@ pub fn apply_local(cfg: &Config, db: &Db, log: &Log) -> usize {
 
 /// `serve`: every client key's queue of this kind (`Queue::JobCard` or `Queue::Library`)
 /// in the client spool `spool`, answered in `results`.
-pub fn apply_clients(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, queue: Queue) -> usize {
+pub fn apply_clients(
+    cfg: &Config,
+    db: &Db,
+    log: &Log,
+    (spool, results): (&Path, &Path),
+    queue: Queue,
+    held: &mut Held,
+) -> usize {
     let sub = match queue {
         Queue::JobCard => crate::layout::JOBCARD,
         Queue::Library => crate::layout::LIBRARY,
@@ -278,7 +384,7 @@ pub fn apply_clients(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &P
     };
     let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
     let producers = if queue == Queue::JobCard { super::producer_keys(cfg) } else { Vec::new() };
-    let pass = Pass { cfg, db, log, producers };
+    let pass = Pass::new(cfg, db, log, producers, held);
     let mut n = 0;
     for c in clients.flatten() {
         let label = c.file_name().to_string_lossy().into_owned();
@@ -287,6 +393,9 @@ pub fn apply_clients(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &P
         }
         let answers = Answers::Client { results, label: &label, sub };
         n += pass.run(&c.path().join(sub), queue, Some(&label), &answers);
+        if pass.busy.get() {
+            break;
+        }
     }
     n
 }
@@ -340,20 +449,71 @@ mod tests {
         std::fs::create_dir(lib.join(format!("{b}.req"))).unwrap();
         let logs = s.root.join("logs");
         let log = Log::new(&logs);
-        assert_eq!(apply_clients(&s.cfg, &s.db, &log, &spool, &results, Queue::Library), 2);
+        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::Library, &mut Held::default()), 2);
         for id in [a, b] {
             let answer = std::fs::read_to_string(results.join("dit-a").join(format!("library-{id}.result"))).unwrap();
             assert!(answer.contains("status: refused") && answer.contains("not a plain request file"), "{answer}");
         }
         assert!(std::fs::read_dir(&lib).unwrap().next().is_none(), "both removed");
         assert!(outside.exists(), "the link's target is left alone");
-        let text: String =
-            std::fs::read_dir(&logs).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+        let text = crate::testkit::log_text(&logs);
         assert_eq!(
             text.lines().filter(|l| l.contains("  WARN   library ") && l.contains("refused")).count(),
             2,
             "{text}"
         );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_held_request_waits_quietly_until_the_limit_then_is_answered() {
+        let mut held = Held::default();
+        let (a, b) = (Path::new("/s/a.req"), Path::new("/s/b.req"));
+        let t = Instant::now();
+        let limit = Duration::from_secs(600);
+        assert_eq!(held.busy(a, t, limit), Wait::First);
+        assert_eq!(held.busy(a, t + Duration::from_secs(599), limit), Wait::Again);
+        assert_eq!(held.busy(b, t + Duration::from_secs(599), limit), Wait::First, "each request its own clock");
+        assert_eq!(held.busy(a, t + limit, limit), Wait::GiveUp);
+        assert_eq!(held.busy(a, t + limit, limit), Wait::First, "given up: a new start");
+        held.done(b);
+        assert_eq!(held.busy(b, t + limit, limit), Wait::First, "answered: forgotten");
+    }
+
+    #[test]
+    fn a_busy_database_leaves_the_request_and_those_after_it_in_the_spool() {
+        let s = crate::testkit::server("spool-busy");
+        let logs = s.root.join("logs");
+        let log = Log::new(&logs);
+        let spool = crate::layout::ADMIN_SPOOL.at(&s.cfg);
+        std::fs::create_dir_all(&spool).unwrap();
+        let ids = ["cce28b9f-0000-4000-8000-0000000000b1", "cce28b9f-0000-4000-8000-0000000000b2"];
+        for (n, (id, action)) in ids.iter().zip([RequestAction::EncoderPause, RequestAction::EncoderResume]).enumerate()
+        {
+            let mut r = Request::new(action).unwrap();
+            (r.id, r.seq) = ((*id).into(), Some(n as u64 + 1));
+            std::fs::write(spool.join(format!("{id}.req")), r.render()).unwrap();
+        }
+        // Another connection holds the write lock past the busy timeout.
+        let other = Db::open(&s.cfg.paths.db_file()).unwrap();
+        other.exec("BEGIN IMMEDIATE;").unwrap();
+        let mut held = Held::default();
+        assert_eq!(apply_local(&s.cfg, &s.db, &log, &mut held), 0, "nothing answered");
+        let answers = crate::layout::PRODUCER_ANSWERS.at(&s.cfg);
+        std::fs::create_dir_all(&answers).unwrap();
+        for id in ids {
+            assert!(spool.join(format!("{id}.req")).is_file(), "{id} still queued");
+            assert!(!answers.join(format!("{id}.result")).exists(), "{id} not answered");
+        }
+        let text = crate::testkit::log_text(&logs);
+        assert_eq!(text.lines().filter(|l| l.contains("waits: ")).count(), 1, "one WARN, for the first: {text}");
+        other.exec("ROLLBACK;").unwrap();
+        assert_eq!(apply_local(&s.cfg, &s.db, &log, &mut held), 2, "both applied once the database is free");
+        assert!(held.0.is_empty(), "answered: no longer held");
+        for id in ids {
+            let answer = std::fs::read_to_string(answers.join(format!("{id}.result"))).unwrap();
+            assert!(answer.contains("status: ok"), "{answer}");
+        }
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

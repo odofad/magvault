@@ -142,7 +142,9 @@ flowchart LR
   by the gate). `serve` applies each in order inside a transaction and answers
   `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are taken only from
   `.admin/`; a request that is a link or has more than one link is refused, in every spool
-  (one pass, `projects/spool.rs`). Every outcome is logged, and a failed answer too.
+  (one pass, `projects/spool.rs`). A request the database is too busy for waits in its spool,
+  with the ones after it, and is tried again on the next pass (one WARN); after 10 minutes it is
+  answered. Every outcome is logged, and a failed answer too.
 - **Magcard and database.** `magcard.txt` travels with the mag; its manifest is fixed at ingest.
   The database is the authority for metadata: Logging and reconcile rewrite the magcard from
   the database (keeping one `.backup`), never the other way round.
@@ -217,7 +219,7 @@ compliance baseline name the same measures.
 | A request's fields in memory, and the `/1` file | `Body` in `projects/body.rs`: one struct per group, each field named for what it means (a key `label`, a `zmag`, an `auto` switch, a drive `serial`) | A reader asks its group's accessor (`r.zmag()?`, `r.library()?`, …); `render` and `parse` | test `version_1_files_stay_byte_for_byte`, test `the_zmag_bodys_one_name_line_is_its_actions_own_meaning` |
 | Building a request | One constructor per action in `projects/build.rs` (`Request::zmag_copy`, `Request::on_mag`, …) | Them; a writer never fills a request's fields | measure `requests_built_by_hand`, test `each_constructor_fills_only_its_actions_fields` |
 | Server writes | serve, applying spool requests: `projects::apply` dispatches by group to each module's `apply_tx(&ApplyCtx, &Request) -> Result<Applied>` and, after the commit, its `after` (file work) | A `Request`, sent with `projects::submit` | review only (rulebook §13) |
-| Reading a spool: the order, the link refusal, who sent it, what each queue may ask, the answer and its logging | `projects/spool.rs`: one pass for every queue (`Queue::{Admin, Producer, JobCard, Library}`, the rules in `allowed`), `Sender` for who sent it (`Display` as the log and `created_by` show it, `id()` to compare) | `apply_spool`, `apply_jobcards`, `library::apply::apply_client_requests` (thin entry points) | test `a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered`, test `requests_are_ordered_by_seq_then_age_then_name_reading_each_once`; review only for a second pass |
+| Reading a spool: the order, the link refusal, who sent it, what each queue may ask, the answer and its logging | `projects/spool.rs`: one pass for every queue (`Queue::{Admin, Producer, JobCard, Library}`, the rules in `allowed`), `Sender` for who sent it (`Display` as the log and `created_by` show it, `id()` to compare), `Held` for the requests that wait for a busy database (serve keeps one) | `apply_spool`, `apply_jobcards`, `library::apply::apply_client_requests` (thin entry points) | test `a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered`, test `requests_are_ordered_by_seq_then_age_then_name_reading_each_once`, test `a_busy_database_leaves_the_request_and_those_after_it_in_the_spool`; review only for a second pass |
 | Requests from the server TUI | `tui/server/requests.rs`, asked by `tui/server/run.rs` | `Action::Submit`; `App::busy` before a change starts | measure `requests_outside_tracker`, test `a_batch_ends_when_every_answer_is_in_with_the_refusal_before_it` |
 | serve's state and its wire words | `gate.rs` (`ServeState`) | `serve_state()`, `is_alive()`, `alive()`, `ServeState::parse` | measure `serve_words_outside_gate`, test `serve_states_are_the_words_clients_already_read` |
 | Client verbs and the gate's replies | `gate.rs`; the library verbs in `library/gate.rs` | `client::Transport` on the client | test `commit_answers_are_the_words_clients_already_read`; the contract golden files (`tests/contract/`) |

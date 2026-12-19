@@ -59,7 +59,8 @@ pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
 /// `requirements`, only from a producer key; logged with the key's label. The answer goes
 /// to `<results>/<label>/jobcard-<id>.result`, where the gate waits for it.
 pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    super::spool::apply_clients(cfg, db, log, spool, results, super::spool::Queue::JobCard)
+    use super::spool::{apply_clients, Held, Queue};
+    apply_clients(cfg, db, log, (spool, results), Queue::JobCard, &mut Held::default())
 }
 
 /// Gate side: queue a Job card request for this client and wait for serve's answer.

@@ -14,10 +14,12 @@ use crate::log::{Level, Log};
 use crate::textfile::check_card_field;
 use crate::time;
 
-/// `serve`: apply every queued request of the admin's spool, then the producers' (the one
-/// spool pass, `spool.rs`). Returns how many were handled.
+/// Apply every queued request of the admin's spool, then the producers' (the one spool
+/// pass, `spool.rs`), once: a request the database is busy for waits in its spool. serve
+/// calls `spool::apply_local` with the requests it holds from pass to pass. Returns how
+/// many were answered.
 pub fn apply_spool(cfg: &Config, db: &Db, log: &Log) -> usize {
-    super::spool::apply_local(cfg, db, log)
+    super::spool::apply_local(cfg, db, log, &mut super::spool::Held::default())
 }
 
 /// Why another account may not ask for an admin-only action.

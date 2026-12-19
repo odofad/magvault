@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 /// Library's actions; applied as the server's own, logged with the key's label. The answer
 /// goes to `<results>/<label>/library-<id>.result`, where the gate waits for it.
 pub fn apply_client_requests(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    crate::projects::spool::apply_clients(cfg, db, log, spool, results, crate::projects::spool::Queue::Library)
+    use crate::projects::spool::{apply_clients, Held, Queue};
+    apply_clients(cfg, db, log, (spool, results), Queue::Library, &mut Held::default())
 }
 
 /// Apply a Library request: (serve's answer, the project it concerns).

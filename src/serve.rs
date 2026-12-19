@@ -26,6 +26,7 @@ use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::probe;
 use crate::profiles;
+use crate::projects::spool::{apply_clients, apply_local, Held, Queue};
 use crate::textfile::{atomic_write, version_line};
 use crate::time;
 use crate::util::{esc, human};
@@ -195,6 +196,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let retention = || crate::logretention::run(&cfg.paths.logs, cfg.settings.log_retention_days.as_deref(), &log);
     retention();
     let mut retained = std::time::Instant::now();
+    let mut held = Held::default();
     let db = Db::open(&cfg.paths.db_file())?;
     db::ensure_schema(&db)?;
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
@@ -237,13 +239,11 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
             retention();
             retained = std::time::Instant::now();
         }
-        if crate::projects::apply_spool(cfg, &db, &log) > 0 {
-            beat.set("idle");
-        }
-        if crate::projects::apply_jobcards(cfg, &db, &log, &spool, &results) > 0 {
-            beat.set("idle");
-        }
-        if crate::library::apply::apply_client_requests(cfg, &db, &log, &spool, &results) > 0 {
+        // The one spool pass; a request the database is busy for waits in `held`.
+        let answered = apply_local(cfg, &db, &log, &mut held)
+            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::JobCard, &mut held)
+            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::Library, &mut held);
+        if answered > 0 {
             beat.set("idle");
         }
         say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
