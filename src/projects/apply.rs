@@ -279,7 +279,26 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
     // the transaction and every later request failed until serve restarted).
     let (msg, project, cards) = db.transaction(|db| apply_tx(cfg, db, log, r, by, now))?;
     rewrite_cards(cfg, db, log, &cards);
-    Ok((msg, project))
+    Ok((after_commit(cfg, db, log, r, now, msg), project))
+}
+
+/// The file work of a request, once its transaction has committed (audit 2026-12-19, C3).
+/// A failure is logged as an ERROR and added to the answer: the change itself is done.
+fn after_commit(cfg: &Config, db: &Db, log: &Log, r: &Request, now: &str, msg: String) -> String {
+    let (module, done) = if r.action.is_library() {
+        ("library", crate::library::apply::after(cfg, db, r, now))
+    } else if r.action.is_logging() {
+        ("logging", crate::cliplog::apply::after(cfg, db, r))
+    } else {
+        return msg;
+    };
+    match done {
+        Ok(()) => msg,
+        Err(e) => {
+            log.error(module, &format!("{}: done, but its files were not written: {}", r.action, e.msg()), &[]);
+            format!("{msg}; but its files were not written: {}", e.msg())
+        }
+    }
 }
 
 type Applied = (String, String, Vec<(String, String)>);

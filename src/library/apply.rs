@@ -70,7 +70,7 @@ fn client_request(cfg: &Config, db: &Db, log: &Log, label: &str, stem: &str, tex
 pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     match r.action {
         RequestAction::ExportCreate => create(cfg, db, r, by, now),
-        RequestAction::ExportAdd => add(cfg, db, r, now),
+        RequestAction::ExportAdd => add(db, r, now),
         RequestAction::ExportStart => start(cfg, db, r, by, now),
         other => crate::bail!("{other} is not a Library request"),
     }
@@ -105,13 +105,44 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
         crate::bail!("{} already exists in the bins", dir.display());
     }
     store::create(db, &e)?;
-    std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
-    write_card(cfg, db, &e, None)?;
+    // The folder and its card are made once the database has committed ([`after`]).
     Ok((format!("export {} created for {}", e.name, p.label()), p.id))
 }
 
+/// A Library request as serve applies it, in tests: the transaction, then [`after`].
+///
+/// # Errors
+/// As [`apply_tx`] and [`after`].
+#[cfg(test)]
+pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+    let out = db.transaction(|db| apply_tx(cfg, db, r, by, now))?;
+    after(cfg, db, r, now)?;
+    Ok(out)
+}
+
+/// The file work of a Library request, run by serve once its transaction has committed:
+/// a new export's folder, and the card rewritten from the database. A failed COMMIT
+/// therefore never leaves a folder or card behind (a retried create would then be refused
+/// for good; maintainability audit 2026-12-19, C3).
+///
+/// # Errors
+/// The folder or card cannot be written: serve logs it and says so in its answer.
+pub fn after(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
+    let started = match r.action {
+        RequestAction::ExportCreate | RequestAction::ExportAdd => None,
+        RequestAction::ExportStart => Some(now),
+        _ => return Ok(()),
+    };
+    let e = export(db, &r.export)?;
+    if r.action == RequestAction::ExportCreate {
+        let dir = folder(cfg, &e);
+        std::fs::create_dir_all(&dir).map_err(|err| Error::new(format!("cannot create {}: {err}", dir.display())))?;
+    }
+    write_card(cfg, db, &e, started)
+}
+
 /// A clip onto the export: of the export's project, once.
-fn add(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
+fn add(db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
     let e = export(db, &r.export)?;
     let place = mags::clip_place(db, &r.clip)?.ok_or_else(|| Error::new(format!("no clip {}", r.clip)))?;
     let m = mags::get(db, &place.mag)?.ok_or_else(|| Error::new(format!("no mag {}", place.mag)))?;
@@ -123,7 +154,6 @@ fn add(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<(String, String)
         crate::bail!("{} is on {} already", place.rel, e.name);
     }
     store::add_clip(db, &e.id, &r.clip, now)?;
-    write_card(cfg, db, &e, None)?;
     let n = store::clips(db, &e.id)?.len();
     Ok((format!("{} added to {} ({n} clip(s))", place.rel, e.name), e.project_id))
 }
@@ -147,7 +177,6 @@ fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
         asked += 1;
     }
     store::touch(db, &e.id, now)?;
-    write_card(cfg, db, &e, Some(now))?;
     // For outside scripts, committed with the start (PLAN.md D29).
     let f = [
         ("export", e.name.clone()),
@@ -234,7 +263,10 @@ mod tests {
         let mut r = Request::new(action).unwrap();
         r.export = X.into();
         fill(&mut r);
-        apply_tx(&s.cfg, &s.db, &r, "odofad", "2026-12-08T20:00:00Z")
+        let now = "2026-12-08T20:00:00Z";
+        let out = s.db.transaction(|db| apply_tx(&s.cfg, db, &r, "odofad", now))?;
+        after(&s.cfg, &s.db, &r, now)?;
+        Ok(out)
     }
 
     fn create(s: &Server) {
@@ -283,6 +315,33 @@ mod tests {
         std::fs::create_dir(&card_file).unwrap();
         let e = add(&s, testkit::clip_id(WARM, 0)).unwrap_err().into_msg();
         assert!(e.starts_with("cannot read the export card of Bamba-Cutaways: "), "{e}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_create_that_does_not_commit_leaves_no_folder_and_can_be_sent_again() {
+        let s = install("lib-apply-rollback");
+        let mut r = Request::new(RequestAction::ExportCreate).unwrap();
+        (r.export, r.name, r.project) = (X.into(), "Bamba-Cutaways".into(), P.into());
+        // The request applies, then the COMMIT fails (a busy database, in a test).
+        let failed: Result<()> = s.db.transaction(|db| {
+            apply_tx(&s.cfg, db, &r, "odofad", "t")?;
+            crate::bail!("database is locked")
+        });
+        assert!(failed.is_err());
+        assert!(!s.cfg.paths.bins.join("Bamba-Cutaways").exists(), "no folder without the row");
+        apply_for_test(&s.cfg, &s.db, &r, "odofad", "t").unwrap();
+        assert!(card(&s).clips.is_empty(), "sent again: created, with its card");
+        // When the files cannot be written after the commit, serve says so in its answer.
+        let log = crate::log::Log::new(&s.cfg.paths.logs);
+        let mut add = Request::new(RequestAction::ExportAdd).unwrap();
+        (add.export, add.clip) = (X.into(), testkit::clip_id(WARM, 0));
+        let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
+        std::fs::remove_file(&card_file).unwrap();
+        std::fs::create_dir(&card_file).unwrap();
+        let (msg, _) = crate::projects::apply(&s.cfg, &s.db, &log, &add, "odofad").unwrap();
+        assert!(msg.contains("added to Bamba-Cutaways (1 clip(s)); but its files were not written: "), "{msg}");
+        assert!(testkit::log_text(&s.cfg.paths.logs).contains("ERROR  library   export-add: done, but its files"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

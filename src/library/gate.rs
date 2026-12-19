@@ -368,7 +368,7 @@ mod tests {
             let mut r = Request::new(action).unwrap();
             r.export = X.into();
             fill(&mut r);
-            super::super::apply::apply_tx(&s.cfg, &s.db, &r, "op", "t").unwrap();
+            super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         };
         apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
         apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(M, 1));
@@ -408,7 +408,7 @@ mod tests {
         assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | A/C1.MP4"), "no proxy yet");
         let mut r = Request::new(RequestAction::ExportCreate).unwrap();
         (r.export, r.name, r.project) = (X.into(), "Cuts".into(), P.into());
-        super::super::apply::apply_tx(&s.cfg, &s.db, &r, "op", "t").unwrap();
+        super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         let card = s.cfg.paths.bins.join("Cuts").join(super::super::card::FILE_NAME);
         std::fs::remove_file(&card).unwrap();
         assert!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).is_some(), "no card: not started");

@@ -88,7 +88,7 @@ mod tests {
             let mut r = Request::new(action).unwrap();
             r.export = X.into();
             fill(&mut r);
-            crate::library::apply::apply_tx(&s.cfg, &s.db, &r, "op", "t").unwrap();
+            crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         };
         apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
         apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(M, 1));

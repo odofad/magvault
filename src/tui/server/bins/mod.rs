@@ -361,7 +361,7 @@ mod tests {
             let mut r = Request::new(action).unwrap();
             r.export = X.into();
             fill(&mut r);
-            crate::library::apply::apply_tx(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
+            crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
         let mut a = app();
         press(&mut a, &[ch('e')]);

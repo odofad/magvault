@@ -287,7 +287,7 @@ mod tests {
             let mut r = Request::new(action).unwrap();
             r.export = X.into();
             fill(&mut r);
-            super::super::apply::apply_tx(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
+            super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         };
         apply(RequestAction::ExportCreate, &|r| (r.name, r.project) = ("Cuts".into(), P.into()));
         apply(RequestAction::ExportAdd, &|r| r.clip = testkit::clip_id(WARM, 0));

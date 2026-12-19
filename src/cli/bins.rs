@@ -127,7 +127,7 @@ mod tests {
         for action in [RequestAction::ExportCreate, RequestAction::ExportAdd] {
             let mut r = Request::new(action).unwrap();
             (r.export, r.name, r.project, r.clip) = (X.into(), "Cuts".into(), P.into(), testkit::clip_id(M, 0));
-            crate::library::apply::apply_tx(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
+            crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();
         let list = bins::scan(&s.cfg, &s.db).unwrap();

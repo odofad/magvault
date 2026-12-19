@@ -52,6 +52,20 @@ pub fn apply_tx(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Resu
     }
 }
 
+/// The file work of a Logging request, run by serve once its transaction has committed: a
+/// revert's card, written from the reverted database (so the card reverted from becomes
+/// the backup). A failed COMMIT never leaves the card changed (audit 2026-12-19, C3).
+/// `log-card` writes the card and nothing else, so it stays in the request itself.
+///
+/// # Errors
+/// The card cannot be written: serve logs it and says so; `magvault reconcile` repairs it.
+pub fn after(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
+    if r.action != RequestAction::LogRevert {
+        return Ok(());
+    }
+    write_card(cfg, db, &mag(db, &r.mag)?)
+}
+
 fn mag(db: &Db, id: &str) -> Result<store::Mag> {
     store::get(db, id)?.ok_or_else(|| Error::new(format!("no mag {id}")))
 }
@@ -106,7 +120,7 @@ fn revert(cfg: &Config, db: &Db, mag_id: &str, by: &str, now: &str) -> Result<(S
             changed += 1;
         }
     }
-    write_card(cfg, db, &m)?;
+    // The card is written from the reverted database once it has committed ([`after`]).
     let stamp = backup
         .file_name()
         .map(|n| n.to_string_lossy().trim_start_matches("magcard.").trim_end_matches(".backup").to_string())
@@ -123,6 +137,13 @@ mod tests {
     use crate::cliplog::ShotType;
     use crate::ingest::Kind;
     use crate::testkit::{self, Server};
+
+    /// As serve applies it: the transaction, then [`after`].
+    fn run(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
+        let out = db.transaction(|db| apply_tx(cfg, db, r, by, now))?;
+        after(cfg, db, r)?;
+        Ok(out)
+    }
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000d1";
     const M: &str = "cce28b9f-0000-4000-8000-0000000000d2";
@@ -145,7 +166,7 @@ mod tests {
     fn log_clip(s: &Server, clip: &str, log: ClipLog) -> Result<(String, String)> {
         let mut r = req(RequestAction::LogClip);
         (r.clip, r.log) = (clip.into(), log);
-        apply_tx(&s.cfg, &s.db, &r, "op", "2026-12-08T10:00:00Z")
+        run(&s.cfg, &s.db, &r, "op", "2026-12-08T10:00:00Z")
     }
 
     fn card(dir: &Path) -> MagCard {
@@ -177,7 +198,7 @@ mod tests {
     fn the_card_gets_the_logging_and_keeps_one_backup() {
         let (s, dir, clips) = install("log-apply-card");
         log_clip(&s, &clips[1], stars(3)).unwrap();
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogCard), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogCard), "op", "t").unwrap();
         assert_eq!(card(&dir).logging, vec![stars(3).to_row("A/C2.MP4")]);
         assert!(card_backup(&dir).is_some(), "the card before it is the backup");
         let _ = std::fs::remove_dir_all(&s.root);
@@ -186,21 +207,21 @@ mod tests {
     #[test]
     fn revert_brings_back_the_card_backup_and_a_second_revert_undoes_it() {
         let (s, dir, clips) = install("log-apply-revert");
-        let none = apply_tx(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap_err();
+        let none = run(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap_err();
         assert!(none.msg().contains("no mag card backup"), "{}", none.msg());
-        let card_now = |s: &Server| apply_tx(&s.cfg, &s.db, &req(RequestAction::LogCard), "op", "t").unwrap();
+        let card_now = |s: &Server| run(&s.cfg, &s.db, &req(RequestAction::LogCard), "op", "t").unwrap();
         // First state on the card; then a second one on top (the first becomes the backup).
         log_clip(&s, &clips[0], stars(2)).unwrap();
         card_now(&s);
         log_clip(&s, &clips[0], stars(5)).unwrap();
         log_clip(&s, &clips[1], stars(1)).unwrap();
         card_now(&s);
-        let (msg, _) = apply_tx(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap();
+        let (msg, _) = run(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap();
         assert!(msg.contains("2 clip(s) changed"), "{msg}");
         assert_eq!(store::clip_log(&s.db, &clips[0]).unwrap(), Some(stars(2)));
         assert_eq!(store::clip_log(&s.db, &clips[1]).unwrap(), Some(ClipLog::default()), "not on the backup");
         assert_eq!(card(&dir).logging, vec![stars(2).to_row("A/C1.MP4")]);
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogRevert), "op", "t").unwrap();
         assert_eq!(store::clip_log(&s.db, &clips[0]).unwrap(), Some(stars(5)));
         assert_eq!(store::clip_log(&s.db, &clips[1]).unwrap(), Some(stars(1)));
         let _ = std::fs::remove_dir_all(&s.root);
@@ -209,8 +230,8 @@ mod tests {
     #[test]
     fn a_complete_sign_off_is_an_event_file_for_outside_scripts() {
         let (s, dir, _) = install("log-apply-event");
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
         let mut cfg = s.cfg.clone();
         let log = crate::log::Log::new(&cfg.paths.logs);
         let mut publisher = crate::events::Publisher::default();
@@ -218,7 +239,7 @@ mod tests {
         cfg.paths.events = None;
         assert_eq!(publisher.publish(&cfg, &s.db, &log), 0);
         assert!(s.db.query("SELECT seq FROM event_outbox", &[]).unwrap().is_empty());
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
         let events = s.root.join("events");
         std::fs::create_dir_all(&events).unwrap();
         cfg.paths.events = Some(events.clone());
@@ -241,15 +262,15 @@ mod tests {
     #[test]
     fn a_mag_is_marked_complete_and_opened_again() {
         let (s, _, _) = install("log-apply-complete");
-        let (msg, _) = apply_tx(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
+        let (msg, _) = run(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
         assert!(msg.ends_with("marked complete"), "{msg}");
         assert!(store::log_mags(&s.db).unwrap()[0].complete);
-        apply_tx(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
+        run(&s.cfg, &s.db, &req(RequestAction::LogReopen), "op", "t").unwrap();
         assert!(!store::log_mags(&s.db).unwrap()[0].complete);
         let mut other = req(RequestAction::LogComplete);
         other.mag = "cce28b9f-0000-4000-8000-0000000000ee".into();
-        assert!(apply_tx(&s.cfg, &s.db, &other, "op", "t").unwrap_err().msg().contains("no mag"));
-        assert!(apply_tx(&s.cfg, &s.db, &req(RequestAction::Close), "op", "t").is_err());
+        assert!(run(&s.cfg, &s.db, &other, "op", "t").unwrap_err().msg().contains("no mag"));
+        assert!(run(&s.cfg, &s.db, &req(RequestAction::Close), "op", "t").is_err());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }
