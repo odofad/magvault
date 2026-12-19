@@ -39,8 +39,9 @@
 //! The Library verbs and the proxy download read the server's database (read-only) and
 //! paths, so the gate loads the server config named on the key's command line
 //! (`magvault --config <dir> gate …`; never looked up, so a key without it gets a refusal
-//! naming the option). The gate's user needs read access to the database file and its
-//! folder, `bins/` and `proxies/db/`. The other verbs need no config.
+//! naming the option). The gate's user needs read access to the config's `path.conf` and
+//! `magvault.conf`, the database file and its folder, `bins/` and `proxies/db/`: the list and
+//! the grants are in `docs/sop/client-gate.md`. The other verbs need no config.
 //!
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
