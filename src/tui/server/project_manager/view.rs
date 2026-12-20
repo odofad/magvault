@@ -33,10 +33,7 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             sel_line = l.len();
         }
         let mark = if i == app.sel { "▶ " } else { "  " };
-        // The mag count before the requirements: where the line is cut, the requirements go
-        // (the details pane has them).
-        let mags = if p.mags > 0 { format!("  · {} mag(s)", p.mags) } else { String::new() };
-        l.push(Line::raw(format!(" {mark}{}{mags}  · requires {}", p.label(), p.requirements.display())));
+        l.push(Line::raw(project_line(p, mark, list.width.saturating_sub(2) as usize)));
     }
     if app.data.projects.is_empty() {
         l.push(Line::styled("  No projects yet. n creates a real project.", dim()));
@@ -132,6 +129,23 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
             d.push(Line::styled(format!("{text}  {}", m.state), dim()));
         }
     }
+}
+
+/// A project in the list, fitted to `width`: the name and the mag count (`0 mag(s)` too)
+/// always; then as many whole requirement items as fit (the details pane has them all),
+/// never one cut in the middle.
+fn project_line(p: &Project, mark: &str, width: usize) -> String {
+    let head = format!(" {mark}{}  · {} mag(s)", p.label(), p.mags);
+    let req = p.requirements.display();
+    let items: Vec<&str> = req.split(" · ").collect();
+    for n in (1..=items.len()).rev() {
+        let more = if n < items.len() { " …" } else { "" };
+        let line = format!("{head}  · requires {}{more}", items[..n].join(" · "));
+        if line.chars().count() <= width {
+            return line;
+        }
+    }
+    head
 }
 
 /// The project form: create, edit or approve.
@@ -254,6 +268,13 @@ mod tests {
         );
         assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
         assert!(!s.contains("z to a zmag"), "the producer's keys line");
+        // A project with no mags says so; requirements that do not fit go whole, not mid-item.
+        let mut p = a.data.projects[0].clone();
+        p.mags = 0;
+        p.requirements = crate::cardinfo::Requirements::parse("fps=25 res=HD gop=intra");
+        assert_eq!(super::project_line(&p, "  ", 80), "   ACME  · 0 mag(s)  · requires 25 fps · HD · intra");
+        assert_eq!(super::project_line(&p, "  ", 40), "   ACME  · 0 mag(s)  · requires 25 fps …");
+        assert_eq!(super::project_line(&p, "  ", 22), "   ACME  · 0 mag(s)");
         let mut admin = super::super::super::tests::admin();
         admin.data.projects = a.data.projects.clone();
         press(&mut admin, &[ch('m')]);
