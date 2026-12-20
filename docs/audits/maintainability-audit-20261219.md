@@ -82,9 +82,10 @@ Batch 5 (tidy), 20 December, done unattended overnight, `3098bce` to `3b232a8`:
 - B9, part `469846d`: `ProjectChoice`'s status is a `ProjectStatus`; `From<store::Project>`.
 - C8, part `8af5063`: I/O failures on serve's apply path have the Io kind, so they are answered `failed`.
 - A9, part `725c1f3`: `tui::input::typed_key` on `TextInput` for the Zmag manager's typed confirmations.
-- Left, each for a reason: C11 (a schema migration, the owner's go); B9's one `choose_project` (the letter-case rule is a behaviour choice); typed `Settings` fields (C16: where a bad value is reported changes); the forms' name and notes rows on `TextInput` (A8: a visible change); A9's Question widget (the two y/n questions are already small, Logging's is three-way); about 70 comments with history inside a sentence; B18's and A13's remaining tuples; D12's argument check and job-ID rule; the zmag `Tab` builders (D14); B3 (Phase 8, D42).
+- Done after the owner's decisions of 20 December 2026 (PLAN.md D48–D51): C11, schema 6 with `projects.merged_into`, `30dab2c`; B9's letter-case rule, `projects::same_name` everywhere, `db3a9e8`; C16, typed `Settings` checked whole at load, `990a114`; C15, `profile-save` and `profile-delete` requests serve applies, `92efbb1`.
+- Left, each for a reason: the forms' name and notes rows on `TextInput` (A8: a visible change); A9's Question widget (the two y/n questions are already small, Logging's is three-way); about 70 comments with history inside a sentence; B18's and A13's remaining tuples; D12's argument check and job-ID rule; the zmag `Tab` builders (D14); B3 (Phase 8, D42).
 
-The rest of batches 3–5 and the five decisions in section 6 are open.
+The five decisions in section 6 are made: 1 (main), 2 (D51, built), 3 (D52, Phase 9), 4 (D46, built), 5 (no objection; built in batch 4).
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
 - A: the server TUI;
