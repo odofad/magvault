@@ -151,11 +151,11 @@ impl App {
             KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
             KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(f.rows() - 1),
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
-                let fwd = k.code == KeyCode::Right;
+                let by = if k.code == KeyCode::Right { 1 } else { -1 };
                 match f.row {
-                    1 => f.req.fps = cycle_some(&FPS_LIST, f.req.fps, fwd),
-                    2 => f.req.res = cycle(&Res::ALL, f.req.res, fwd),
-                    _ => f.req.gop = cycle(&Gop::ALL, f.req.gop, fwd),
+                    1 => f.req.fps = crate::tui::input::step_some(&FPS_LIST, f.req.fps, by),
+                    2 => f.req.res = crate::tui::input::step_or_none(&Res::ALL, f.req.res, by),
+                    _ => f.req.gop = crate::tui::input::step_or_none(&Gop::ALL, f.req.gop, by),
                 }
             }
             KeyCode::Backspace if f.text_row() => {
@@ -195,7 +195,7 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
     match (f.mode, &f.project) {
         (FormMode::Create, _) => {
             if f.req.fps.is_none() {
-                return Err("a frame rate is required (24, 25, 30, 50 or 60)".into());
+                return Err(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
             }
             Ok(vec![made(Request::create(&name, Some(f.req), f.notes.trim()))?])
         }
@@ -206,7 +206,7 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
         }
         (FormMode::Edit, Some(p)) => {
             if f.req.fps.is_none() {
-                return Err("a frame rate is required (24, 25, 30, 50 or 60)".into());
+                return Err(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
             }
             let mut v = Vec::new();
             if name != p.name {
@@ -221,27 +221,6 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
             Ok(v)
         }
         _ => Err("no project".into()),
-    }
-}
-
-fn cycle_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    match cur.and_then(|c| list.iter().position(|x| *x == c)) {
-        None => Some(if fwd { list[0] } else { list[list.len() - 1] }),
-        Some(i) => Some(list[if fwd { (i + 1) % list.len() } else { (i + list.len() - 1) % list.len() }]),
-    }
-}
-
-fn cycle<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    let n = list.len() + 1;
-    let i = match cur {
-        None => 0,
-        Some(c) => list.iter().position(|x| *x == c).map(|p| p + 1).unwrap_or(0),
-    };
-    let j = if fwd { (i + 1) % n } else { (i + n - 1) % n };
-    if j == 0 {
-        None
-    } else {
-        Some(list[j - 1])
     }
 }
 

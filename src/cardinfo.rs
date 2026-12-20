@@ -13,6 +13,15 @@ use std::collections::BTreeMap;
 pub const WARNING: &str = "Camera footage does not meet project requirements.";
 pub const FPS_LIST: [u32; 5] = [24, 25, 30, 50, 60];
 
+/// The frame rates a project may require, as messages say them: `24, 25, 30, 50 or 60`.
+pub fn fps_choices() -> String {
+    let all: Vec<String> = FPS_LIST.iter().map(u32::to_string).collect();
+    match all.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => all.join(""),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Res {
     K4,

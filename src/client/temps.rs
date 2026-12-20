@@ -234,7 +234,10 @@ pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, excep
     check_card_field("project name", name)?;
     check_card_field("project notes", notes)?;
     if req.fps.is_none() {
-        return Err(Error::with(ErrorKind::Missing, "a temp project needs a frame rate (24, 25, 30, 50 or 60)"));
+        return Err(Error::with(
+            ErrorKind::Missing,
+            format!("a temp project needs a frame rate ({})", crate::cardinfo::fps_choices()),
+        ));
     }
     if let Some(k) =
         known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase())

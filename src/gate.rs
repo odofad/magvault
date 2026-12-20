@@ -368,7 +368,7 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     }
     let req = crate::cardinfo::Requirements::parse(&req.join(" "));
     if req.fps.is_none() {
-        return refuse("a frame rate is required (fps=24, 25, 30, 50 or 60)".into());
+        return refuse(format!("a frame rate is required (fps={})", crate::cardinfo::fps_choices()));
     }
     if let Err(st) = serve_state(results).alive() {
         return refuse(format!("{st}; nothing was sent"));

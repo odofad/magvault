@@ -17,11 +17,11 @@ impl App {
             KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
             KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(FORM_ROWS - 1),
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
-                let fwd = k.code == KeyCode::Right;
+                let by = if k.code == KeyCode::Right { 1 } else { -1 };
                 match f.row {
-                    1 => f.req.fps = cycle_some(&FPS_LIST, f.req.fps, fwd),
-                    2 => f.req.res = cycle(&Res::ALL, f.req.res, fwd),
-                    _ => f.req.gop = cycle(&Gop::ALL, f.req.gop, fwd),
+                    1 => f.req.fps = crate::tui::input::step_some(&FPS_LIST, f.req.fps, by),
+                    2 => f.req.res = crate::tui::input::step_or_none(&Res::ALL, f.req.res, by),
+                    _ => f.req.gop = crate::tui::input::step_or_none(&Gop::ALL, f.req.gop, by),
                 }
             }
             KeyCode::Backspace if f.text_row() => {

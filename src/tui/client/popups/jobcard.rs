@@ -19,17 +19,17 @@ impl App {
             KeyCode::Up | KeyCode::BackTab => row = row.saturating_sub(1),
             KeyCode::Down | KeyCode::Tab => row = (row + 1).min(2),
             KeyCode::Left | KeyCode::Right => {
-                let fwd = k.code == KeyCode::Right;
+                let by = if k.code == KeyCode::Right { 1 } else { -1 };
                 match row {
-                    0 => req.fps = cycle_some(&FPS_LIST, req.fps, fwd),
-                    1 => req.res = cycle(&Res::ALL, req.res, fwd),
-                    _ => req.gop = cycle(&Gop::ALL, req.gop, fwd),
+                    0 => req.fps = crate::tui::input::step_some(&FPS_LIST, req.fps, by),
+                    1 => req.res = crate::tui::input::step_or_none(&Res::ALL, req.res, by),
+                    _ => req.gop = crate::tui::input::step_or_none(&Gop::ALL, req.gop, by),
                 }
             }
             KeyCode::Enter => {
                 let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
                 if req.fps.is_none() {
-                    error = Some("a frame rate is required (24, 25, 30, 50 or 60)".to_string());
+                    error = Some(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
                 } else if req == cur {
                     error = Some("nothing changed".to_string());
                 } else {

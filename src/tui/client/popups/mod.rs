@@ -68,26 +68,6 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
 }
 
 /// Next / previous value of a fixed list with no "none" (FPS is required).
-fn cycle_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    match cur.and_then(|c| list.iter().position(|x| *x == c)) {
-        None => Some(if fwd { list[0] } else { list[list.len() - 1] }),
-        Some(i) => Some(list[if fwd { (i + 1) % list.len() } else { (i + list.len() - 1) % list.len() }]),
-    }
-}
-
-/// Next / previous value of a fixed list, with "none" before the first.
-fn cycle<T: Copy + PartialEq>(list: &[T], cur: Option<T>, fwd: bool) -> Option<T> {
-    let pos = cur.and_then(|c| list.iter().position(|x| *x == c));
-    let n = list.len() + 1; // slot 0 = none
-    let i = pos.map(|p| p + 1).unwrap_or(0);
-    let j = if fwd { (i + 1) % n } else { (i + n - 1) % n };
-    if j == 0 {
-        None
-    } else {
-        Some(list[j - 1])
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

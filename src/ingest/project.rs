@@ -61,8 +61,13 @@ pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> 
     }
 }
 
-pub const FPS_NEEDED: &str =
-    "a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)";
+/// Said when a new temp project has no frame rate.
+pub fn fps_needed() -> String {
+    format!(
+        "a new temp project needs a frame rate: --require-fps {} (resolution and GOP are optional)",
+        crate::cardinfo::fps_choices()
+    )
+}
 
 /// `--require-*` flags: they set a new temp project's requirements (FPS required). An
 /// existing project keeps its own; different flags are refused rather than ignored.
@@ -71,8 +76,8 @@ pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> 
         (ProjectChoice::New { id, name, notes, .. }, Some(r)) if r.fps.is_some() => {
             Ok(ProjectChoice::New { id, name, req: *r, notes })
         }
-        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::with(ErrorKind::Missing, FPS_NEEDED)),
-        (ProjectChoice::New { .. }, Some(_)) => Err(Error::with(ErrorKind::Missing, FPS_NEEDED)),
+        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::with(ErrorKind::Missing, fps_needed())),
+        (ProjectChoice::New { .. }, Some(_)) => Err(Error::with(ErrorKind::Missing, fps_needed())),
         (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error::new(format!(
             "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
             p.name(),
@@ -193,7 +198,7 @@ mod tests {
         assert!(matches!(p, ProjectChoice::New { req, .. } if req == fps(25)));
         for (flags, why) in [(None, "no flags"), (Some(none), "flags without a frame rate")] {
             let e = with_requirements(new(), &with_flags(flags), &none).unwrap_err();
-            assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, FPS_NEEDED), "{why}");
+            assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, fps_needed().as_str()), "{why}");
         }
     }
 

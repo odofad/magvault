@@ -48,8 +48,8 @@ pub use copy::{parse_progress2, rsync_copy, rsync_to};
 pub use guard::{warn_stale_incoming, Staged};
 pub use naming::{is_mag_folder, new_folder_name};
 pub use project::{
-    choose_project, log_to_project, pick_project, project_name_arg, project_requirements, with_requirements, Known,
-    FPS_NEEDED,
+    choose_project, fps_needed, log_to_project, pick_project, project_name_arg, project_requirements,
+    with_requirements, Known,
 };
 pub use verify::{expected_of, file_entries, hash_source, verify_tree};
 

@@ -173,7 +173,7 @@ pub fn choose_project(
             let req = a.requirements.unwrap_or_default();
             // A missing frame rate is said with the CLI's flag.
             let name = temps::check(known, &name, &req, "", None).map_err(|e| match e.kind() {
-                ErrorKind::Missing => Error::with(ErrorKind::Missing, ingest::FPS_NEEDED),
+                ErrorKind::Missing => Error::with(ErrorKind::Missing, ingest::fps_needed()),
                 _ => e,
             })?;
             return Ok(ingest::ProjectChoice::New { id: crate::util::uuid_v4()?, name, req, notes: String::new() });
@@ -307,7 +307,11 @@ mod tests {
         }
         // A new name: a new temp, FPS required; a name in another case is in use.
         let e = pick(&args("Dusk", None)).unwrap_err();
-        assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, ingest::FPS_NEEDED), "said with the CLI's flag");
+        assert_eq!(
+            (e.kind(), e.msg()),
+            (ErrorKind::Missing, ingest::fps_needed().as_str()),
+            "said with the CLI's flag"
+        );
         assert!(
             matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
         );

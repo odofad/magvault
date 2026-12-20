@@ -86,7 +86,10 @@ fn check_name(name: &str) -> Result<String> {
 fn need_fps(r: &Option<Requirements>) -> Result<Requirements> {
     match r {
         Some(r) if r.fps.is_some() => Ok(*r),
-        _ => Err(Error::new("a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional".into())),
+        _ => Err(Error::new(format!(
+            "a frame rate is required ({}); resolution and GOP are optional",
+            crate::cardinfo::fps_choices()
+        ))),
     }
 }
 

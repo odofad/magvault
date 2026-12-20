@@ -296,7 +296,7 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
                 gop: given.gop.or(cur.gop),
             };
             if new.fps.is_none() {
-                bail!("a frame rate is required (--require-fps 24, 25, 30, 50 or 60)");
+                bail!("a frame rate is required (--require-fps {})", crate::cardinfo::fps_choices());
             }
             let t = t.ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
             let log = log::Log::new(&cc.logs);

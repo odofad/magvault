@@ -119,9 +119,40 @@ pub fn cycle_in<T: Copy + PartialEq>(list: &[T], at: T, by: i32) -> T {
     list[(i + by).rem_euclid(list.len() as i32) as usize]
 }
 
+/// A choice that must be made (a required frame rate): the next or previous of `list`
+/// (`by` +1 or -1); from none, the first or the last.
+pub fn step_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, by: i32) -> Option<T> {
+    match cur.and_then(|c| list.iter().position(|x| *x == c)) {
+        None if by >= 0 => list.first().copied(),
+        None => list.last().copied(),
+        Some(i) => Some(list[(i as i32 + by).rem_euclid(list.len() as i32) as usize]),
+    }
+}
+
+/// A choice that may stay unset (resolution, GOP): `list` with "none" before its first
+/// item, stepped by `by` (+1 or -1).
+pub fn step_or_none<T: Copy + PartialEq>(list: &[T], cur: Option<T>, by: i32) -> Option<T> {
+    let n = list.len() as i32 + 1;
+    let i = cur.and_then(|c| list.iter().position(|x| *x == c)).map_or(0, |p| p as i32 + 1);
+    match (i + by).rem_euclid(n) {
+        0 => None,
+        j => Some(list[j as usize - 1]),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_choice_steps_round_and_an_optional_one_passes_through_none() {
+        let l = [24, 25, 30];
+        assert_eq!((step_some(&l, None, 1), step_some(&l, None, -1)), (Some(24), Some(30)));
+        assert_eq!((step_some(&l, Some(30), 1), step_some(&l, Some(24), -1)), (Some(24), Some(30)));
+        assert_eq!((step_or_none(&l, None, 1), step_or_none(&l, None, -1)), (Some(24), Some(30)));
+        assert_eq!((step_or_none(&l, Some(30), 1), step_or_none(&l, Some(24), -1)), (None, None));
+        assert_eq!(crate::cardinfo::fps_choices(), "24, 25, 30, 50 or 60");
+    }
 
     fn press(t: &mut TextInput, keys: &[KeyCode]) {
         for k in keys {

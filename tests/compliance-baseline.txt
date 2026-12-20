@@ -31,4 +31,4 @@ shared_keys_in_screens 0
 requests_outside_tracker 0
 requests_built_by_hand 0
 text_decisions 6
-bool_parameters 36
+bool_parameters 32
