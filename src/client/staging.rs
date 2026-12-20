@@ -85,8 +85,7 @@ fn write_synced(staging: &Path, set: &BTreeSet<String>) -> Result<()> {
 }
 
 /// Change the `synced` list, locked, and only when it can be read in this version. The
-/// list is changed as written, so a staging folder that cannot be listed loses nothing
-/// (maintainability audit 2026-12-19, B2).
+/// list is changed as written, so a staging folder that cannot be listed loses nothing.
 fn change_synced(staging: &Path, f: impl FnOnce(&mut BTreeSet<String>)) -> Result<()> {
     crate::textfile::rewrite(&synced_path(staging), SYNCED_FORMAT, |text| {
         let text = crate::textfile::versioned(text.unwrap_or_default(), SYNCED_FORMAT).unwrap_or_default();
@@ -262,7 +261,7 @@ fn save_dumps(cc: &ClientConfig, v: &[Dump]) -> Result<()> {
 }
 
 /// Change the ledger, locked, and only when it can be read in this version: a ledger that
-/// cannot be read is left as it is, never rebuilt from nothing (audit 2026-12-19, B2).
+/// cannot be read is left as it is, never rebuilt from nothing.
 fn change_dumps(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Dump>)) -> Result<()> {
     crate::textfile::rewrite(&dumps_path(cc), DUMPS_FORMAT, |text| {
         let mut v = parse_dumps(text.unwrap_or_default());

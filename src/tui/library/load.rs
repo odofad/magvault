@@ -1,5 +1,5 @@
 //! One read of the Library screen, from any [`Source`] (the server's database or the gate):
-//! both TUIs read the same way (maintainability audit 2026-12-19, B4).
+//! both TUIs read the same way.
 
 use super::{at, Library, Selected};
 use crate::library::gate::LibClip;

@@ -1,8 +1,7 @@
 //! One constructor per request action, so a writer (the TUI, the CLI, the gate, serve's
 //! own helpers) names what it means: `Request::zmag_copy(mag_id, zmag)`, not
 //! `r.mag = …; r.name = …`. Each fills only the fields its action carries
-//! ([`RequestAction::keys`]); a field meant for another action no longer compiles
-//! (maintainability audit 2026-12-19, A11, D8).
+//! ([`RequestAction::keys`]); a field meant for another action no longer compiles.
 //!
 //! Each returns `Err` only when no request id can be made (no random source).
 

@@ -86,7 +86,7 @@ mod tests {
         );
         assert!(!shown.contains("c Clean ]"), "{shown}");
         to_targets_row(&mut app, 2);
-        // The refusal is shown and handed to the runtime for the log (Wave 1 retest).
+        // The refusal is shown and handed to the runtime for the log.
         let acts = press(&mut app, &[ch('c')]);
         assert!(
             matches!(acts.as_slice(), [Action::Refused(l)] if l == "Clean of TESTSET1 refused: 1 mag(s) on TESTSET1 are pending server sync; Clean is only offered when every mag is synced"),

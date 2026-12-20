@@ -176,7 +176,7 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
 
 /// What every module's apply gets: the config, the database (inside the request's
 /// transaction, or after it for the file work), the log, the account that sent the request,
-/// and the time it is applied (maintainability audit 2026-12-19, C1).
+/// and the time it is applied.
 #[derive(Clone, Copy)]
 pub struct ApplyCtx<'a> {
     pub cfg: &'a Config,
@@ -220,7 +220,7 @@ pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<
     Ok((after_commit(&ApplyCtx { cfg, db, log, by, now }, r, applied.message), applied.project))
 }
 
-/// The file work of a request, once its transaction has committed (audit 2026-12-19, C3).
+/// The file work of a request, once its transaction has committed.
 /// A failure is logged as an ERROR and added to the answer: the change itself is done.
 fn after_commit(cx: &ApplyCtx, r: &Request, msg: String) -> String {
     let done = match r.action.group() {

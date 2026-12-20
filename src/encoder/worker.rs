@@ -31,7 +31,7 @@ impl Worker {
 
 /// A worker that goes out of scope stops cleanly, also when serve returns early with an
 /// error: a running encode is stopped and its clip queued again, never cut off by the
-/// process exit (maintainability audit 2026-12-19, C14).
+/// process exit.
 impl Drop for Worker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
@@ -102,7 +102,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
         };
         said_missing = false;
         // A read that fails waits and is said once: never "not paused", "nothing queued" or
-        // "no clips left" (maintainability audit 2026-12-19, C5).
+        // "no clips left".
         let next = paused(&db).and_then(|p| if p { Ok(None) } else { queue::next_queued(&db) });
         let job = match next {
             Ok(Some(job)) => job,
@@ -188,7 +188,7 @@ struct Tools<'a> {
 ///
 /// # Errors
 /// The job or its clips cannot be read: the job stays queued and is tried again. Never
-/// "no clips left", which would mark it done with no proxies made (audit 2026-12-19, C5).
+/// "no clips left", which would mark it done with no proxies made.
 fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Tools<'_>) -> crate::error::Result<()> {
     let Some(j) = queue::job_to_run(db, job)? else {
         return Ok(());

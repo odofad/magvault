@@ -708,7 +708,7 @@ mod tests {
     #[test]
     fn the_ui_help_names_every_menu_entry_of_both_dashboards() {
         // The TUIs' menus are the tables; this help copies them in prose, so a renamed or new
-        // module fails here, not on a reader (maintainability audit 2026-12-19, D5).
+        // module fails here, not on a reader.
         let ui = UI.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
         for (key, name) in crate::tui::client::app::MENU {
             let want = format!("{key} {}", name.to_lowercase());

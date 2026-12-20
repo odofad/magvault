@@ -1,7 +1,7 @@
 //! A request's action (`action:`): the words, the module each belongs to ([`Group`]: who
 //! applies it, its log module, who may send it) and the fields it carries ([`Slot`]). Every
 //! one is an exhaustive match, so a new action does not compile until it has its group and
-//! its fields (maintainability audit 2026-12-19, C1).
+//! its fields.
 
 crate::text_enum! {
     /// A request's `action:`. The Project manager's actions (a Job card change is
@@ -94,7 +94,7 @@ impl Group {
 
 impl RequestAction {
     /// The fields this action carries (some optional: approve's `name`); a request file of
-    /// this action with any other is refused (maintainability audit 2026-12-19, C1).
+    /// this action with any other is refused.
     pub fn keys(self) -> &'static [Slot] {
         use RequestAction::*;
         use Slot as K;

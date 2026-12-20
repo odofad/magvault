@@ -162,7 +162,7 @@ pub enum Popup {
     Password {
         op: SudoOp,
         /// Typed straight into a Secret: hidden from Debug and wiped when dropped, Esc
-        /// included, as the server's zmag password is (maintainability audit 2026-12-19, B11).
+        /// included, as the server's zmag password is.
         text: Secret,
     },
     /// F1: keys and rules of the screen it was opened on.

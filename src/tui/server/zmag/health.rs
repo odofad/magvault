@@ -90,7 +90,7 @@ impl Health {
             },
             _ => (None, None),
         };
-        // A failed list says so: never "no raw drives" (maintainability audit 2026-12-19, A2).
+        // A failed list says so: never "no raw drives".
         let found = crate::zmag::drives::list().unwrap_or_else(|e| {
             self.error.get_or_insert_with(|| format!("drives not read: {}", e.msg()));
             crate::zmag::drives::Found::default()

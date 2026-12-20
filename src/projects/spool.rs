@@ -1,5 +1,5 @@
 //! One spool pass for every queue serve reads: the admin's, the producers', and each client
-//! key's Job card and Library folders (maintainability audit 2026-12-19, C2, C12).
+//! key's Job card and Library folders.
 //!
 //! Each request file is read safely (a plain file with one link: [`read_request`]), ordered
 //! by its `seq:` (D2), checked against what its queue lets its sender ask ([`allowed`]),
@@ -176,7 +176,7 @@ enum Wait {
 }
 
 /// The requests left in their spool because the database was busy, with when each was
-/// first held (audit 2026-12-19, C8). A busy database is not the sender's fault: the
+/// first held. A busy database is not the sender's fault: the
 /// request waits, in its place, rather than being refused and lost. serve keeps one from
 /// one pass to the next.
 #[derive(Debug, Default)]

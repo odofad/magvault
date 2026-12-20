@@ -98,8 +98,7 @@ impl Issues {
         };
         let sending = path.with_extension("sending");
         // A sending file left by a flush that did not finish goes back in front of the queue;
-        // the next flush would otherwise rename the queue over it and lose its lines
-        // (maintainability audit 2026-12-19, B16).
+        // the next flush would otherwise rename the queue over it and lose its lines.
         if !put_back(&path, &sending) {
             return;
         }

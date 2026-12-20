@@ -147,7 +147,7 @@ impl Publisher {
             // No events folder: recorded events have nowhere to go; the health file still
             // hears of the problems.
             // A read that fails deletes nothing: the problems would be lost for the health
-            // file too (maintainability audit 2026-12-19, C9).
+            // file too.
             let sql = "SELECT seq, at, event, body FROM event_outbox WHERE event = ?1 ORDER BY seq";
             match db.query_as::<Pending>(sql, &[Event::Problem.as_str().into()]) {
                 Ok(rows) => self.problems.extend(rows.into_iter().map(|p| (p.at, p.body))),
@@ -172,7 +172,7 @@ impl Publisher {
             if let Err(e) = done {
                 return self.said(log, format!("event {seq} not written to {}: {}", dir.display(), e.msg()));
             }
-            // A trace of every event in the daily log (serval retest 5a74744, finding 8).
+            // A trace of every event in the daily log.
             log.info("events", &format!("event {seq} {event} written: {name}"));
             if event == Event::Problem.as_str() {
                 self.problems.push((at, body));

@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn recent_activity_reads_daily_logs_only_and_keeps_context_with_its_entry() {
-        // Wave 2 item H (Wave 1 retest): a non-Magvault *.log in the logs folder sorted after the
+        // Wave 2 item H: a non-Magvault *.log in the logs folder sorted after the
         // dated logs and was shown raw (df output, "…img: OK"); context lines showed on their own.
         let dir = std::env::temp_dir().join(format!("magvault-h-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

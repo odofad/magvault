@@ -60,7 +60,7 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
 
 /// The file work of a Logging request, run by serve once its transaction has committed: a
 /// revert's card, written from the reverted database (so the card reverted from becomes
-/// the backup). A failed COMMIT never leaves the card changed (audit 2026-12-19, C3).
+/// the backup). A failed COMMIT never leaves the card changed.
 /// `log-card` writes the card and nothing else, so it stays in the request itself.
 ///
 /// # Errors

@@ -631,7 +631,7 @@ pub fn put_on_set(
     })();
     sm.finish(r.is_ok());
     ss.finish(r.is_ok());
-    // A set drive keeps no empty incoming/ folder (Wave 1 retest).
+    // A set drive keeps no empty incoming/ folder.
     crate::util::remove_if_empty(&m.join(".incoming"));
     crate::util::remove_if_empty(&s.join(".incoming"));
     r

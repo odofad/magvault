@@ -447,7 +447,7 @@ fn is_producer(results: &Path, client: &str) -> Result<bool> {
 /// A list serve publishes in the results folder: empty when serve has not written it yet;
 /// a refusal naming the file when it is there but cannot be read. An empty answer would
 /// look like "no projects" to the client, which would then cache it and make a temp
-/// project of a real project's name (maintainability audit 2026-12-19, B1).
+/// project of a real project's name.
 fn published(results: &Path, name: &str) -> Result<String> {
     match std::fs::read_to_string(results.join(name)) {
         Ok(text) => Ok(text),

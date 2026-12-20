@@ -1,4 +1,4 @@
-//! Where the Library reads from (maintainability audit 2026-12-19, B4): the server's
+//! Where the Library reads from: the server's
 //! database, or the gate. The CLI (`magvault mags`, `exports`) and both Library screens
 //! read through a [`Source`]; Phase 8 adds the client's catalogue copy (D41) as a third.
 //!

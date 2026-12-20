@@ -173,7 +173,7 @@ fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
 ///
 /// # Errors
 /// The old card is there but cannot be read: refused, never rewritten without its
-/// `started` and `notes` lines (maintainability audit 2026-12-19, A2).
+/// `started` and `notes` lines.
 fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Result<()> {
     let dir = folder(cfg, e);
     let old = ExportCard::load(&dir)

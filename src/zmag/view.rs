@@ -195,7 +195,7 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
 ///
 /// # Errors
 /// The mags folder cannot be listed: never "nothing waiting", which would hide the step
-/// that deletes them (maintainability audit 2026-12-19, A2).
+/// that deletes them.
 pub fn waiting(mags: &std::path::Path) -> Result<Vec<String>> {
     let d = std::fs::read_dir(mags)
         .map_err(|e| crate::error::Error::new(format!("cannot list the mags folder {}: {e}", mags.display())))?;

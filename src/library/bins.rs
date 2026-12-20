@@ -180,8 +180,7 @@ pub fn on_disk(b: &Bin) -> Vec<DiskLine> {
     let line = |depth, name: String, note: &str| DiskLine { depth, name, note: note.into() };
     let mut out = vec![line(0, format!("bins/{}/", b.name), "")];
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    // A folder that is there but cannot be read says so: never an empty export folder
-    // (maintainability audit 2026-12-19, A2).
+    // A folder that is there but cannot be read says so: never an empty export folder.
     let entries = match std::fs::read_dir(&b.dir) {
         Ok(d) => Some(d),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,

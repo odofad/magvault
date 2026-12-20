@@ -34,8 +34,7 @@ impl Worker {
     }
 }
 
-/// As the encoder's: stopped cleanly when it goes out of scope, also on an early return
-/// (maintainability audit 2026-12-19, C14).
+/// As the encoder's: stopped cleanly when it goes out of scope, also on an early return.
 impl Drop for Worker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
@@ -113,7 +112,7 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
 ///
 /// # Errors
 /// The auto-backup setting or the copy queue could not be read. The rest of the pass still
-/// runs; the caller says it once (maintainability audit 2026-12-19, D1).
+/// runs; the caller says it once.
 pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::Result<()> {
     let now = time::iso_utc(time::now_secs());
     for p in pools {

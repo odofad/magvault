@@ -46,7 +46,7 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
         }
     }
-    // A deep camera path keeps its file name at 120x36 (serval retest 5a74744, finding 6).
+    // A deep camera path keeps its file name at 120x36.
     a.lib.clips[2].rel = "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into();
     let s = screen(&a, 120, 36);
     assert!(s.contains("STREAM/00000.MTS") && s.contains('…'), "{s}");

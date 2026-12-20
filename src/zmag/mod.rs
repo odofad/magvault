@@ -77,7 +77,7 @@ impl Auto {
 ///
 /// # Errors
 /// magvault.conf is there but cannot be read: not "off", which would stop auto-backup
-/// without a word (maintainability audit 2026-12-19, D1).
+/// without a word.
 pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
     let text = crate::config::read_conf(config_dir)?;
     Ok(crate::textfile::parse_config(&text)
@@ -92,7 +92,7 @@ pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
 ///
 /// # Errors
 /// magvault.conf cannot be read or written. A file that cannot be read is never written
-/// over: that would leave it holding this one setting (audit 2026-12-19, D1).
+/// over: that would leave it holding this one setting.
 pub fn set_auto_backup(config_dir: &std::path::Path, a: Auto) -> crate::error::Result<()> {
     let path = config_dir.join(crate::config::CONF_FILE);
     let text = crate::config::read_conf(config_dir)?;
@@ -118,7 +118,7 @@ pub fn manifest_text(id: &str, role: Role, created: &str, mags: &[String]) -> St
 
 /// Where a zmag program is for the main program's read-only queries (`zmag/zfs.rs`): on
 /// PATH first, as ffprobe and ffmpeg are found, so the contract's stand-ins answer on a
-/// machine with ZFS too (maintainability audit 2026-12-19, D12); then `/usr/sbin` and the
+/// machine with ZFS too; then `/usr/sbin` and the
 /// other system folders (Ubuntu's, not always on a user's PATH). The root helper, which
 /// changes pools, looks only in its fixed folders.
 pub fn tool(name: &str) -> std::path::PathBuf {

@@ -261,7 +261,7 @@ impl App {
 
     fn start_add(&mut self, mode: AddMode) -> Option<Action> {
         // A generated key is added only after it is handed over: never start one while a
-        // request waits, or its key-add could not be sent (audit 2026-12-19, A4).
+        // request waits, or its key-add could not be sent.
         if self.busy() {
             return None;
         }

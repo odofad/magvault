@@ -73,7 +73,7 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
             format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
             Style::default().add_modifier(Modifier::BOLD),
         ));
-        // One line each, cut with … rather than wrapped mid-UUID (serval retest 5a74744).
+        // One line each, cut with … rather than wrapped mid-UUID.
         let w = right.width.saturating_sub(13) as usize;
         d.push(Line::raw(format!("  Mag      {}", crate::tui::widgets::cut(&j.folder, w))));
         d.push(Line::raw(format!("  Project  {}", crate::tui::widgets::cut(&j.project, w))));

@@ -1,7 +1,7 @@
 //! Every folder and published file Magvault keeps under the incoming root, with its mode:
 //! the spools requests arrive in, the folders serve answers in, and the files clients read.
 //! serve makes the folders ([`FOLDERS`]); serve, the gate, the CLI and the TUIs find them
-//! here (maintainability audit 2026-12-19, C4).
+//! here.
 //!
 //! PLAN D42 moves the spools and answers into `event_folder/inbox|answers` with MagStudio's
 //! layout; that is a change here. Phase 9's install checks read [`FOLDERS`].

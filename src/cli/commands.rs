@@ -1,7 +1,7 @@
 //! Every command of the command line, in one table ([`COMMANDS`]): its name, its help text
 //! and how it runs, with no config or on a server, a client or both. `dispatch` sends a
 //! command through it, the wrong side is refused from it, `magvault help <command>` reads it,
-//! and the tests check the top-level help against it (maintainability audit 2026-12-19, D4).
+//! and the tests check the top-level help against it.
 //!
 //! A new command is a row here, its help text in `help.rs` and its line in `help::TOP`; the
 //! tests name what is missing.

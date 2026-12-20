@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl App {
     /// A key. The status line belongs to the screen it was said on: it goes when the key
-    /// leaves that screen (serval retest 5a74744, finding 7).
+    /// leaves that screen.
     pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
         let before = self.screen;
         let action = self.screen_key(k);
@@ -135,7 +135,7 @@ impl App {
     }
 
     /// A batch waits for serve: the key is refused with the one message, [`WAITING`], on
-    /// the status line, as `submit` refuses (maintainability audit 2026-12-19, A4).
+    /// the status line, as `submit` refuses.
     pub(super) fn busy(&mut self) -> bool {
         if self.requests.waiting() {
             self.status = Some(Note::warn(WAITING.into()));

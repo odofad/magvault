@@ -1,7 +1,6 @@
 //! A request's fields, held by the group its action belongs to ([`Body`]), each named for
 //! what it means: a Key module request has a `label`, a Zmag manager request a `zmag`, an
-//! `auto` switch or a drive `serial`, where the flat request had one `name` for all of them
-//! (maintainability audit 2026-12-19, C1, D8).
+//! `auto` switch or a drive `serial`, where the flat request had one `name` for all of them.
 //!
 //! The file is unchanged (`magvault-request/1`): each body writes and reads the lines its
 //! actions carried before, in the same order (`testdata/request-v1.txt` pins every action).

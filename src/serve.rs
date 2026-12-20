@@ -315,7 +315,7 @@ fn publish_lists(cfg: &Config, db: &Db, results: &Path) -> Result<()> {
 
 /// A list not published this pass is a WARN, said once until the reason changes, and
 /// tried again next pass: it never stops serve, which skipped stopping the workers and cut
-/// off a running encode or copy (maintainability audit 2026-12-19, C14).
+/// off a running encode or copy.
 fn say_once(log: &Log, said: &mut Option<String>, r: Result<()>) {
     let failed = r.err().map(|e| e.into_msg());
     if let Some(why) = failed.as_ref().filter(|w| Some(*w) != said.as_ref()) {

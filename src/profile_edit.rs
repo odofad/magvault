@@ -333,8 +333,7 @@ pub fn in_use(cfg: &Config, kind: ProfileKind, id: &str) -> Vec<Check> {
         return out;
     }
     let warn = |t: String| Check { mark: Mark::Warn, text: t };
-    // The queue that cannot be read is a warning of its own: never "not in use"
-    // (maintainability audit 2026-12-19, A2).
+    // The queue that cannot be read is a warning of its own: never "not in use".
     match crate::db::Db::open_readonly(&cfg.paths.db_file()).and_then(|db| crate::encoder::queue::jobs(&db, 1000)) {
         Ok(jobs) => {
             use crate::encoder::queue::JobStatus;

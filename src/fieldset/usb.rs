@@ -62,7 +62,7 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     if scan_roots.is_empty() {
         for c in fieldset::candidates().unwrap_or_default() {
             match &c.disk {
-                // d.line() already ends with the state ("not valid"): said once (Wave 1 retest).
+                // d.line() already ends with the state ("not valid"): said once.
                 Ok(d) if d.backup.is_none() => crate::out!("USB drive {}  ·  [usb prepare]", d.line()),
                 Ok(_) => {}
                 Err(why) => crate::out!("USB drive {why}"),
@@ -364,7 +364,7 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
         fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()], sudo),
     )?;
     fieldset::save_list(&set, &[])?;
-    // An empty incoming/ folder left by earlier ingests goes too (Wave 1 retest).
+    // An empty incoming/ folder left by earlier ingests goes too.
     for r in [m, s] {
         util::remove_if_empty(&r.join(".incoming"));
     }

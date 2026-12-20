@@ -1,5 +1,4 @@
-//! The requests the server TUI sent to serve and waits for: one tracker for every screen
-//! (maintainability audit 2026-12-19, A4).
+//! The requests the server TUI sent to serve and waits for: one tracker for every screen.
 //!
 //! - A **batch** waits: one at a time. A new one while it waits is refused, with
 //!   [`WAITING`], never written over.

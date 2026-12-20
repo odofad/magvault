@@ -64,7 +64,7 @@ pub fn short(id: &str) -> &str {
 ///
 /// # Errors
 /// The database cannot be read: never "not paused", or the worker would start a job the
-/// admin paused (maintainability audit 2026-12-19, C5).
+/// admin paused.
 pub fn paused(db: &Db) -> Result<bool> {
     db.encoder_paused()
 }

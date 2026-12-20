@@ -56,7 +56,7 @@ pub(super) fn client_status(cc: &config::ClientConfig, scan_roots: &[PathBuf]) -
     for line in client_lines(&server, &role, staging, &sets) {
         println!("{line}");
     }
-    // A fresh client often has none (serval retest 5a74744, finding 9).
+    // A fresh client often has none.
     if !crate::probe::ffprobe_available() {
         println!("ffprobe  missing: {}", crate::probe::FFPROBE_MISSING);
     }

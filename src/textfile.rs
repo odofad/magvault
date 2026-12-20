@@ -86,8 +86,7 @@ pub fn check_card_field(what: &str, v: &str) -> Result<()> {
 /// line): `change` runs holding an exclusive lock on `.<name>.lock` beside it, so two
 /// processes (the TUI and a command) never write over each other's change, and only when
 /// the file is missing or readable in this version. A file that cannot be read, or that a
-/// newer build wrote, is never rewritten from an empty read: the error says why
-/// (maintainability audit 2026-12-19, B2).
+/// newer build wrote, is never rewritten from an empty read: the error says why.
 ///
 /// `change` gets the file's text, `None` when there is no file.
 ///

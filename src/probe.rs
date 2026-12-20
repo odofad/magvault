@@ -108,7 +108,7 @@ pub struct MediaInfo {
     pub codec: Option<String>,
     pub profile: Option<String>,
     /// Interlaced video (ffprobe `field_order` tt, bb, tb or bt): `fps` is then the frame
-    /// rate with an `i` (`25/1i`), never the field rate (serval retest 5a74744, finding 2).
+    /// rate with an `i` (`25/1i`), never the field rate.
     pub interlaced: bool,
     pub probe_error: Option<String>,
 }
@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn interlaced_video_is_its_frame_rate_with_an_i() {
-        // 1080i25 AVCHD as ffprobe prints it (serval retest 5a74744): 50/1 is the field rate.
+        // 1080i25 AVCHD as ffprobe prints it: 50/1 is the field rate.
         let t = "streams.stream.0.codec_type=\"video\"\nstreams.stream.0.r_frame_rate=\"50/1\"\n\
 streams.stream.0.avg_frame_rate=\"25/1\"\nstreams.stream.0.field_order=\"tt\"\n";
         let i = parse_flat(t);

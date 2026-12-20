@@ -134,7 +134,7 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         };
         let pad = w.saturating_sub(p.word().len() + 1);
         lines.push(Line::from(vec![
-            // A deep path keeps its file name: `…STREAM/00000.MTS` (serval retest 5a74744).
+            // A deep path keeps its file name: `…STREAM/00000.MTS`.
             ratatui::text::Span::raw(format!("{}{mark}{:<pad$} ", sel(i == l.csel), cut_left(&c.rel, pad))),
             ratatui::text::Span::styled(p.word(), style),
         ]));
