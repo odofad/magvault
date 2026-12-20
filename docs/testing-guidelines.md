@@ -88,6 +88,14 @@ A hardware retest on elever (and rafiki when client paths are involved) is requi
 
 The retest covers the real paths named in `docs/test-checklist.md` and the phase docs. Machine-only tests are not a substitute.
 
+### Where hardware tests run (from 20 December 2026, until the owner says otherwise)
+
+- **A Claude bot on claude_vm runs every step itself** and checks it directly. The goofy LLM runner is not used, and a test plan has no step that converts it for the runner.
+- **claude_vm is the client**, in place of the magvault-client VM on dora; dora is out of the test path. **serval is the server**, reached with `ssh serval` (passwordless sudo for the `serval` user). Its setup, disks and reset rules are in `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm: a plan points there rather than repeating them, and the bot reads it first.
+- **Only claude_vm and serval.** elever, wildraid, dora and the production hosts are out of bounds.
+- **Real camera cards.** Every step that ingests or reads a card uses the SD card images in `/home/ubuntu` on claude_vm, picked for the layout the step needs: `Panasonic-AG-CX350.img`, `Sony-FDR-AX3.img`, `Sony-FX6-ACAE-E116.img`, `Sony-FX6-PMHOME.img`, `Sony-ILCE-7M3.img`, `Sony-NEX-VG20.img`, `Sony-PXW-FS5.img`, `Sony-PXW-FS7.img`. They are opened read-only (`losetup -r`, `mount -o ro`) and never written. Made-up folders only where no image has the layout. The originals stay on elever under `/wildraid/camtest`; testers do not touch them, and the owner copies over anything else needed.
+- The rules of section 10 hold as written; where a password is not needed (passwordless sudo on serval), none is typed, and a password magvault's own popup asks for is entered only there.
+
 ## 10. How a hardware test is run
 
 These rules apply to every hardware test, whoever runs it (a person or a bot). The test prompt names the steps; these rules hold whether or not the prompt repeats them.

@@ -104,9 +104,9 @@ serve's answers and log lines still name folders: that is expected (a later step
 In the client VM:
 1. `magvault mags --project <a real project>` through the gate lists mags by name.
 2. Ingest a small test card into that real project (`--no-sync`). The staged card in local staging has `format: magvault-magcard/2` and a `# projects` line with an **empty** number and a name ending in `_MagNew`.
-3. `magvault sync`. On serval the mag is committed. Its server card has the next number in that project and the name ends in `_MagNN`. A 320p job is queued (paused queue).
-4. `magvault sync` again. The staged card now has the same number and name as the server's. The client log has `Mag <folder>: magcard now names it <name> (local staging; previous card backed up)`. The sync output does **not** list the mag as `assigned`.
-5. `magvault sync` a third time: no card is rewritten.
+3. `magvault sync`. On serval the mag is committed. Its server card has the next number in that project and the name ends in `_MagNN`. A 320p job is queued (paused queue). At the end of the same sync (it fetches the assignments after the upload), the staged card gets the same number and name as the server's. The client log has `Mag <folder>: magcard now names it <name> (local staging; previous card backed up)`. The sync output does **not** list the mag as `assigned`. (Corrected after the run at 80f08bb: the plan had this in the second sync.)
+4. `magvault sync` again: no card is rewritten.
+5. `magvault sync` a third time: still none.
 6. `cat <config>/assignments.cache` starts with `format: magvault-assignments/2`, and the new mag's line has its number.
 
 ### P08 A temp mag gets its 320p job at commit
