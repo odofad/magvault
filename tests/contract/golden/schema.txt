@@ -1,7 +1,6 @@
 CREATE INDEX clips_by_mag      ON clips(mag_id);
 CREATE INDEX files_by_clip     ON files(clip_id);
 CREATE INDEX jobs_queue        ON encoder_jobs(status, priority DESC, created_at);
-CREATE INDEX mags_by_project   ON mags(project_id);
 CREATE INDEX placements_by_mag ON placements(mag_id);
 CREATE TABLE clip_field_times (
   clip_id    TEXT NOT NULL REFERENCES clips(id),
@@ -152,7 +151,6 @@ CREATE TABLE mag_projects (
 );
 CREATE TABLE mags (
   id                TEXT PRIMARY KEY,
-  project_id        TEXT NOT NULL REFERENCES projects(id),
   folder            TEXT NOT NULL UNIQUE,
   shoot_date        TEXT NOT NULL,
   camera_profile_id TEXT,
@@ -241,4 +239,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-7
+8

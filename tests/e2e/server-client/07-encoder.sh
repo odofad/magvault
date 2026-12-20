@@ -176,7 +176,7 @@ grep -q "WARN   client    dit-b  Encoder by client key dit-b refused: the Encode
 [ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "a client changed the queue"
 pass "client keys: encoder refused on the client and by the gate, each refusal logged (client log / server log)"
 
-TM=$(sql "select m.folder from mags m join projects p on p.id=m.project_id where p.kind='temp' and m.status='online' and exists (select 1 from clips c where c.mag_id=m.id) limit 1")
+TM=$(sql "select m.folder from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where p.kind='temp' and m.status='online' and exists (select 1 from clips c where c.mag_id=m.id) limit 1")
 if [ -n "$TM" ]; then
   expect_fail "no ad-hoc job on a temp-project mag" "ad-hoc jobs are for mags of real projects" ms encoder new "$TM" --profile default-320p
 else

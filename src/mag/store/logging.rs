@@ -236,7 +236,8 @@ impl FromRow for LogMag {
 /// A database error.
 pub fn log_mags(db: &Db) -> Result<Vec<LogMag>> {
     db.query_as(
-        "SELECT m.id, m.folder, m.project_id, m.logging_complete, COUNT(c.id) AS clips,
+        &format!(
+            "SELECT m.id, m.folder, {}, m.logging_complete, COUNT(c.id) AS clips,
                 SUM(CASE WHEN c.rating IS NOT NULL OR c.slow_motion = 1 OR COALESCE(c.description, '') <> ''
                           OR COALESCE(c.technical_note, '') <> '' OR COALESCE(c.shot_type, '') <> ''
                           OR EXISTS (SELECT 1 FROM clip_tags t WHERE t.clip_id = c.id)
@@ -245,6 +246,8 @@ pub fn log_mags(db: &Db) -> Result<Vec<LogMag>> {
            FROM mags m JOIN clips c ON c.mag_id = m.id
           WHERE m.status = ?1
           GROUP BY m.id ORDER BY m.folder DESC",
+            super::links::FIRST_PROJECT
+        ),
         &[s(MagStatus::Online)],
     )
 }

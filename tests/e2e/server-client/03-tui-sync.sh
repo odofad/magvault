@@ -36,7 +36,7 @@ send q
 exit 0
 TUI
 FAKE_RSYNC_FILE_DELAY=0.6 python3 "$REPO/tests/tui_pty.py" "$W/tui1.script" -- "$MV" --config "$CCFG" ui --scan-root "$ONE" > "$W/tui1.out" 2>&1 || { cat "$W/tui1.out"; fail "TUI pull"; }
-TF=$(sql "select m.folder from mags m join projects p on p.id=m.project_id where p.name='TuiTest'")
+TF=$(sql "select m.folder from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where p.name='TuiTest'")
 [ -n "$TF" ] && [ -d "$SRV/mags/$TF" ] && [ -d "$CLI/staging/$TF" ] || fail "TUI pull did not commit through the client ingest path"
 grep -q "Mag $TF committed on the server" "$CLI"/logs/*.log || fail "TUI pull not in the client log"
 grep -q "re-ingest of an already dumped card (earlier mag .*): forced (--force, or confirmed in the TUI)" "$CLI"/logs/*.log || fail "TUI re-pull not logged"

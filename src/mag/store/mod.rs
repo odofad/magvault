@@ -7,7 +7,10 @@ use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
 use std::collections::BTreeMap;
 
+mod links;
 mod logging;
+pub use links::{link_mag, mag_number, unlink_mag};
+use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
     clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of,
     ClipPlace, LogMag,
@@ -92,13 +95,19 @@ impl FromRow for Mag {
     }
 }
 
-const SELECT_MAG: &str = "SELECT id, folder, project_id, shoot_date, camera_profile_id, file_format, gamma, gamut,
-        source_label, ingested_by, ingested_at, updated_at, notes, status FROM mags";
+/// A mag's columns, its first project as `project_id` (schema 8 keeps a mag's projects in
+/// `mag_projects`, PLAN.md D3).
+fn select_mag() -> String {
+    format!(
+        "SELECT m.id, m.folder, {FIRST_PROJECT}, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
+                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status FROM mags m"
+    )
+}
 
 /// # Errors
 /// A database error.
 pub fn get(db: &Db, id: &str) -> Result<Option<Mag>> {
-    db.query_one_as(&format!("{SELECT_MAG} WHERE id = ?1"), &[id.into()])
+    db.query_one_as(&format!("{} WHERE m.id = ?1", select_mag()), &[id.into()])
 }
 
 /// A mag by full UUID or folder name.
@@ -106,7 +115,7 @@ pub fn get(db: &Db, id: &str) -> Result<Option<Mag>> {
 /// # Errors
 /// A database error.
 pub fn by_id_or_folder(db: &Db, key: &str) -> Result<Option<Mag>> {
-    db.query_one_as(&format!("{SELECT_MAG} WHERE id = ?1 OR folder = ?1"), &[key.into()])
+    db.query_one_as(&format!("{} WHERE m.id = ?1 OR m.folder = ?1", select_mag()), &[key.into()])
 }
 
 /// The mag (id, folder) of a project, by folder.
@@ -128,7 +137,7 @@ impl FromRow for MagRef {
 /// # Errors
 /// A database error.
 pub fn all(db: &Db) -> Result<Vec<MagRef>> {
-    db.query_as("SELECT id, folder, project_id FROM mags ORDER BY folder", &[])
+    db.query_as(&format!("SELECT m.id, m.folder, {FIRST_PROJECT} FROM mags m ORDER BY m.folder"), &[])
 }
 
 /// The mags in this state, by folder.
@@ -136,7 +145,10 @@ pub fn all(db: &Db) -> Result<Vec<MagRef>> {
 /// # Errors
 /// A database error.
 pub fn with_status(db: &Db, status: MagStatus) -> Result<Vec<MagRef>> {
-    db.query_as("SELECT id, folder, project_id FROM mags WHERE status = ?1 ORDER BY folder", &[s(status)])
+    db.query_as(
+        &format!("SELECT m.id, m.folder, {FIRST_PROJECT} FROM mags m WHERE m.status = ?1 ORDER BY m.folder"),
+        &[s(status)],
+    )
 }
 
 /// A mag of a project with its state (the Library's mag list).
@@ -158,7 +170,10 @@ impl FromRow for MagState {
 /// # Errors
 /// A database error.
 pub fn states_of_project(db: &Db, project: &str) -> Result<Vec<MagState>> {
-    db.query_as("SELECT id, folder, status FROM mags WHERE project_id = ?1 ORDER BY folder DESC", &[project.into()])
+    db.query_as(
+        &format!("SELECT m.id, m.folder, m.status FROM mags m WHERE {IN_PROJECT} ORDER BY m.folder DESC"),
+        &[project.into()],
+    )
 }
 
 /// Every mag's state by its folder (the Export bins browser matches card clips by folder).
@@ -209,7 +224,10 @@ pub fn set_status(db: &Db, mag: &str, status: MagStatus, now: &str) -> Result<()
 /// # Errors
 /// A database error.
 pub fn sizes(db: &Db) -> Result<Vec<MagSize>> {
-    db.query_as("SELECT id, folder, project_id, status, size_bytes FROM mags ORDER BY folder DESC", &[])
+    db.query_as(
+        &format!("SELECT m.id, m.folder, {FIRST_PROJECT}, m.status, m.size_bytes FROM mags m ORDER BY m.folder DESC"),
+        &[],
+    )
 }
 
 /// A project's mags, by folder.
@@ -217,7 +235,10 @@ pub fn sizes(db: &Db) -> Result<Vec<MagSize>> {
 /// # Errors
 /// A database error.
 pub fn of_project(db: &Db, project: &str) -> Result<Vec<MagRef>> {
-    db.query_as("SELECT id, folder, project_id FROM mags WHERE project_id = ?1 ORDER BY folder", &[project.into()])
+    db.query_as(
+        &format!("SELECT m.id, m.folder, {FIRST_PROJECT} FROM mags m WHERE {IN_PROJECT} ORDER BY m.folder"),
+        &[project.into()],
+    )
 }
 
 /// How many mags each project holds (projects without mags are absent).
@@ -234,7 +255,10 @@ pub fn count_by_project(db: &Db) -> Result<BTreeMap<String, i64>> {
             Ok(Count { project: r.text("project_id")?, n: r.int("n")? })
         }
     }
-    let rows: Vec<Count> = db.query_as("SELECT project_id, COUNT(*) AS n FROM mags GROUP BY project_id", &[])?;
+    let rows: Vec<Count> = db.query_as(
+        "SELECT project_id, COUNT(*) AS n FROM mag_projects WHERE removed_at IS NULL GROUP BY project_id",
+        &[],
+    )?;
     Ok(rows.into_iter().map(|c| (c.project, c.n)).collect())
 }
 
@@ -243,8 +267,10 @@ pub fn count_by_project(db: &Db) -> Result<BTreeMap<String, i64>> {
 /// # Errors
 /// A database error.
 pub fn folder_exists(db: &Db, folder: &str) -> Result<bool> {
-    let m: Option<MagRef> =
-        db.query_one_as("SELECT id, folder, project_id FROM mags WHERE folder = ?1", &[folder.into()])?;
+    let m: Option<MagRef> = db.query_one_as(
+        &format!("SELECT m.id, m.folder, {FIRST_PROJECT} FROM mags m WHERE m.folder = ?1"),
+        &[folder.into()],
+    )?;
     Ok(m.is_some())
 }
 
@@ -255,18 +281,18 @@ pub fn folder_exists(db: &Db, folder: &str) -> Result<bool> {
 /// A database error.
 pub fn move_project(db: &Db, from: &str, to: &str, now: &str, by: &str) -> Result<()> {
     let ids: Vec<MagRef> = db.query_as(
-        "SELECT id, folder, project_id FROM mags WHERE project_id = ?1 ORDER BY shoot_date, ingested_at, folder",
+        &format!(
+            "SELECT m.id, m.folder, {FIRST_PROJECT} FROM mags m WHERE {IN_PROJECT}
+             ORDER BY m.shoot_date, m.ingested_at, m.folder"
+        ),
         &[from.into()],
     )?;
     for m in &ids {
-        crate::projects::store::link_mag(db, &m.id, to, now, by)?;
-        crate::projects::store::unlink_mag(db, &m.id, from, now, by)?;
+        link_mag(db, &m.id, to, now, by)?;
+        unlink_mag(db, &m.id, from, now, by)?;
+        db.execute("UPDATE mags SET updated_at = ?2 WHERE id = ?1", &[m.id.as_str().into(), now.into()])?;
     }
-    db.execute(
-        "UPDATE mags SET project_id = ?2, updated_at = ?3 WHERE project_id = ?1",
-        &[from.into(), to.into(), now.into()],
-    )
-    .map(drop)
+    Ok(())
 }
 
 /// A mag to insert (ingest's commit); it is online at once.
@@ -292,13 +318,12 @@ pub struct NewMag<'a> {
 /// A database error.
 pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
-        "INSERT INTO mags(id, project_id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
+        "INSERT INTO mags(id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
                           updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?11, ?12, ?13, ?14, ?15, ?14)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13)",
         &[
             m.id.into(),
-            m.project_id.into(),
             m.folder.into(),
             m.shoot_date.into(),
             Value::from(m.camera_profile_id),
@@ -315,7 +340,7 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
         ],
     )?;
     // Its first project, and its number there (PLAN.md D3).
-    crate::projects::store::link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
+    link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
 }
 
 // ---- clips ------------------------------------------------------------------------------------
@@ -386,8 +411,10 @@ pub fn online_with_clips(db: &Db) -> Result<Vec<(MagRef, i64)>> {
         }
     }
     let rows: Vec<Row> = db.query_as(
-        "SELECT m.id, m.folder, m.project_id, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) AS n
-           FROM mags m WHERE m.status = ?1 AND n > 0 ORDER BY m.folder DESC",
+        &format!(
+            "SELECT m.id, m.folder, {FIRST_PROJECT}, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) AS n
+               FROM mags m WHERE m.status = ?1 AND n > 0 ORDER BY m.folder DESC"
+        ),
         &[s(MagStatus::Online)],
     )?;
     Ok(rows.into_iter().map(|r| (r.mag, r.n)).collect())

@@ -108,8 +108,8 @@ U2=$(awk -F': ' '/^project_uuid:/{print $2}' "$CLI/staging/$N2/magcard.txt")
 pass "two offline ingests reuse the client's own temp project UUID"
 mc sync > "$W/n3.out" 2>&1 || { cat "$W/n3.out"; fail "sync Night"; }
 [ "$(sql "select kind from projects where name='Night' order by kind")" = "$(printf 'real\ntemp')" ] || fail "expected the real Night and a separate temp Night"
-[ "$(sql "select count(*) from mags m where m.project_id='$U1' and m.folder in ('$N1','$N2')")" = 2 ] || fail "Night mags not in the client's temp"
-[ "$(sql "select count(*) from mags where project_id='$NIGHT'")" = 0 ] || fail "mags merged into the real project by name"
+[ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$U1' and m.folder in ('$N1','$N2')")" = 2 ] || fail "Night mags not in the client's temp"
+[ "$(sql "select count(*) from mag_projects where project_id='$NIGHT' and removed_at is null")" = 0 ] || fail "mags merged into the real project by name"
 grep -qx "project_uuid: $U1" "$SRV/mags/$N1/magcard.txt" || fail "magcard project changed"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 0 ] || fail "temp mags encoded"
 grep -q "^ok  *$N1" <<<"$(ms reconcile "$N1")" || fail "reconcile temp mag"
@@ -157,7 +157,7 @@ pass "approve: temp becomes real under a new name, 320p job queued, server magca
 # Merge the client's temp Night into the real Night.
 out=$(ms projects merge "$U1" --into "$NIGHT") || fail "merge"
 grep -q "Night (T) merged into Night: 2 mag(s), 2 320p job(s) queued" <<<"$out" || { echo "$out"; fail "merge message"; }
-[ "$(sql "select count(*) from mags where project_id='$NIGHT' and folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
+[ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$NIGHT' and m.folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
 [ "$(sql "select status, approved_by from projects where id='$U1'")" = "closed|$ME" ] || fail "merged temp not closed"
 sql "select message from project_log where project_id='$U1'" | grep -q "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
 sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s), 2 320p job(s) queued" || fail "merge not in the target's project log"
@@ -189,7 +189,7 @@ grep -qx "project_uuid: $LATE" "$CLI/staging/$L2/magcard.txt" || fail "Late 2 no
 ms projects merge Late --into Field >/dev/null || fail "merge Late"
 FIELD=$(sql "select id from projects where name='Field'")
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync after merge"; }
-[ "$(sql "select project_id from mags where folder='$L2'")" = "$FIELD" ] || fail "upload naming a merged temp not redirected"
+[ "$(sql "select l.project_id from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where m.folder='$L2'")" = "$FIELD" ] || fail "upload naming a merged temp not redirected"
 grep -qx "project_uuid: $FIELD" "$SRV/mags/$L2/magcard.txt" && grep -qx "project_name: Field" "$SRV/mags/$L2/magcard.txt" || fail "server card of the redirected mag"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$L2'")" = 1 ] || fail "redirected mag not queued for 320p"
 grep -q "assigned  $L2  now in project Field  (local staging" <<<"$out" || { echo "$out"; fail "redirected mag not pulled back on the client"; }

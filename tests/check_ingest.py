@@ -136,7 +136,7 @@ p = db.execute("select * from projects where kind <> 'unassigned'").fetchall()  
 assert len(p) == 1 and p[0]["name"] == "ACME_Campaign_2025" and p[0]["status"] == "open" and p[0]["id"] == h["project_uuid"]
 assert p[0]["kind"] == "real"
 mrow = db.execute("select * from mags where id = ?", (mag_uuid,)).fetchone()
-assert mrow["folder"] == folder and mrow["status"] == "online" and mrow["project_id"] == p[0]["id"]
+assert mrow["folder"] == folder and mrow["status"] == "online"  # its project: the link below (schema 8)
 assert mrow["camera_profile_id"] == "sony-a7siii" and mrow["gamma"] == "S-Log3"
 link = db.execute("select project_id, mag_number, removed_at from mag_projects where mag_id = ?", (mag_uuid,)).fetchall()
 assert [tuple(r) for r in link] == [(p[0]["id"], 1, None)], link  # schema 7: linked, mag 1 of its project (D3)

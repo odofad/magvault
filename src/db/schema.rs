@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -34,8 +34,8 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 6] =
-    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7)];
+const STEPS: [(i64, Step); 7] =
+    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7), (7, to_8)];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
 /// warning"). project_log comes from SCHEMA.
@@ -80,42 +80,75 @@ fn to_5(db: &Db) -> Result<()> {
 /// rebuild and checked before the commit (SQLite's own procedure; the pragma cannot change
 /// inside a transaction).
 fn to_7(db: &Db) -> Result<()> {
+    with_foreign_keys_off(db, 7, || {
+        rebuild(
+            db,
+            "projects",
+            "id, name, season_or_year, notes, status, created_at, updated_at, seq, requirements, kind, \
+             approved_at, approved_by, merged_into",
+        )?;
+        // A mags table SCHEMA made after an older upgrade has no mags, and no project_id.
+        if has_column(db, "mags", "project_id")? {
+            db.exec(
+                "INSERT INTO mag_projects(mag_id, project_id, mag_number, added_at, added_by)
+                   SELECT id, project_id,
+                          ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY ingested_at, folder),
+                          ingested_at, ingested_by
+                   FROM mags;
+                 UPDATE projects SET next_mag_number = 1 +
+                   (SELECT COALESCE(MAX(mag_number), 0) FROM mag_projects WHERE project_id = projects.id);",
+            )?;
+        }
+        Ok(())
+    })
+}
+
+/// 7 → 8 (PLAN.md D3): `mags.project_id` goes; a mag's projects are its links. A column
+/// with a foreign key cannot be dropped, so `mags` is rebuilt as `projects` was.
+fn to_8(db: &Db) -> Result<()> {
+    with_foreign_keys_off(db, 8, || {
+        if !has_column(db, "mags", "project_id")? {
+            return Ok(());
+        }
+        rebuild(
+            db,
+            "mags",
+            "id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status, logging_complete, \
+             size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at",
+        )
+    })
+}
+
+/// Run `f` and set `version` in one transaction with foreign keys off, then check every
+/// foreign key before the commit (SQLite's procedure for a table rebuild; the pragma cannot
+/// change inside a transaction). Foreign keys are on again afterwards, whatever happened.
+fn with_foreign_keys_off(db: &Db, version: i64, f: impl FnOnce() -> Result<()>) -> Result<()> {
     db.exec("PRAGMA foreign_keys = OFF;")?;
     let done = migrate(db, || {
-        rebuild_projects(db)?;
-        db.exec(
-            "INSERT INTO mag_projects(mag_id, project_id, mag_number, added_at, added_by)
-               SELECT id, project_id,
-                      ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY ingested_at, folder),
-                      ingested_at, ingested_by
-               FROM mags;
-             UPDATE projects SET next_mag_number = 1 +
-               (SELECT COALESCE(MAX(mag_number), 0) FROM mag_projects WHERE project_id = projects.id);",
-        )?;
+        f()?;
         if let Some(row) = db.query_one("PRAGMA foreign_key_check", &[])? {
-            crate::bail!("schema 7: a foreign key no longer holds after the upgrade ({row:?})");
+            crate::bail!("schema {version}: a foreign key no longer holds after the upgrade ({row:?})");
         }
-        db.set_schema_version(7)
+        db.set_schema_version(version)
     });
     db.exec("PRAGMA foreign_keys = ON;")?;
     done
 }
 
-/// `projects` made again as SCHEMA has it, with every row and column it had.
-fn rebuild_projects(db: &Db) -> Result<()> {
-    const HEAD: &str = "CREATE TABLE IF NOT EXISTS projects (";
-    let at = SCHEMA.find(HEAD).ok_or_else(|| crate::error::Error::new("schema 7: no projects table".into()))?;
+/// `table` made again as SCHEMA has it now, with its rows and the columns `cols` (those the
+/// two have in common).
+fn rebuild(db: &Db, table: &str, cols: &str) -> Result<()> {
+    let head = format!("CREATE TABLE IF NOT EXISTS {table} (");
+    let missing = || crate::error::Error::new(format!("schema: no whole {table} table in SCHEMA"));
+    let at = SCHEMA.find(&head).ok_or_else(missing)?;
     // The table ends at the first `)` on a line of its own (a comment may hold one).
-    let len =
-        SCHEMA[at..].find("\n);").ok_or_else(|| crate::error::Error::new("schema 7: projects not closed".into()))?;
-    let create = SCHEMA[at..at + len + 3].replacen(HEAD, "CREATE TABLE projects_new (", 1);
-    const COLS: &str = "id, name, season_or_year, notes, status, created_at, updated_at, seq, requirements, kind, \
-                        approved_at, approved_by, merged_into";
+    let len = SCHEMA[at..].find("\n);").ok_or_else(missing)?;
+    let create = SCHEMA[at..at + len + 3].replacen(&head, &format!("CREATE TABLE {table}_new ("), 1);
     db.exec(&format!(
         "{create}
-         INSERT INTO projects_new({COLS}) SELECT {COLS} FROM projects;
-         DROP TABLE projects;
-         ALTER TABLE projects_new RENAME TO projects;"
+         INSERT INTO {table}_new({cols}) SELECT {cols} FROM {table};
+         DROP TABLE {table};
+         ALTER TABLE {table}_new RENAME TO {table};"
     ))
 }
 
@@ -218,7 +251,6 @@ CREATE TABLE IF NOT EXISTS project_log (
 
 CREATE TABLE IF NOT EXISTS mags (
   id                TEXT PRIMARY KEY,
-  project_id        TEXT NOT NULL REFERENCES projects(id),
   folder            TEXT NOT NULL UNIQUE,
   shoot_date        TEXT NOT NULL,
   camera_profile_id TEXT,
@@ -438,7 +470,6 @@ CREATE TABLE IF NOT EXISTS copy_jobs (
 
 CREATE INDEX IF NOT EXISTS clips_by_mag      ON clips(mag_id);
 CREATE INDEX IF NOT EXISTS files_by_clip     ON files(clip_id);
-CREATE INDEX IF NOT EXISTS mags_by_project   ON mags(project_id);
 CREATE INDEX IF NOT EXISTS placements_by_mag ON placements(mag_id);
 CREATE INDEX IF NOT EXISTS jobs_queue        ON encoder_jobs(status, priority DESC, created_at);
 "#;
@@ -658,7 +689,7 @@ mod tests {
     }
 
     #[test]
-    fn schema_7_links_each_mag_to_its_project_numbered_the_same_way_every_time() {
+    fn schemas_7_and_8_link_each_mag_to_its_project_numbered_the_same_way_every_time() {
         // PLAN.md D3: one link per mag, numbered per project in ingest order; run on two
         // copies of the same schema-5 database, the numbers must come out the same.
         let dir = std::env::temp_dir().join(format!("mv-db-up7-{}", std::process::id()));
@@ -720,6 +751,15 @@ mod tests {
             );
             assert!(db.execute("UPDATE projects SET kind = 'other' WHERE id = 'pc'", &[]).is_err(), "kind is checked");
             assert!(db.execute("INSERT INTO mag_projects VALUES ('nope','pa',9,'t','x',NULL,NULL)", &[]).is_err());
+            // Schema 8: the links are a mag's projects; mags keeps every other column.
+            let mag_cols: Vec<String> =
+                db.query("SELECT name FROM pragma_table_info('mags')", &[]).unwrap().iter().map(|r| r[0].s()).collect();
+            assert!(!mag_cols.contains(&"project_id".to_string()) && mag_cols.contains(&"ingested_by".to_string()));
+            assert_eq!(
+                db.query_one("SELECT status FROM mags WHERE id = 'm4'", &[]).unwrap().unwrap()[0].s(),
+                "cold",
+                "rows kept by the rebuild"
+            );
             (rows, next)
         };
         let (rows, next) = links(&first);

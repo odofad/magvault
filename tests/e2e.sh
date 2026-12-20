@@ -48,7 +48,7 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
-[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 7 ] || fail "schema version"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 8 ] || fail "schema version"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
 pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
@@ -112,7 +112,7 @@ python3 -I - "$DATA" <<'EOF' || fail "project reuse"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
 assert db.execute("select count(*) from projects where kind <> 'unassigned'").fetchone()[0] == 1
-assert db.execute("select count(distinct project_id) from mags").fetchone()[0] == 1
+assert db.execute("select count(distinct project_id) from mag_projects where removed_at is null").fetchone()[0] == 1
 assert db.execute("select count(*) from encoder_jobs where status='queued'").fetchone()[0] == 2
 for job, mag, total in db.execute("select id, mag_id, clips_total from encoder_jobs").fetchall():
     linked = sorted(r[0] for r in db.execute("select clip_id from encoder_job_clips where job_id=? and status='queued'", (job,)))
@@ -196,7 +196,7 @@ TF=$(awk '/^ingested /{print $2}' <<<"$out")
 python3 -I - "$DATA" "$TF" <<'EOF' || fail "temp project in the database"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
-pid, kind, req, approved = db.execute("select p.id, p.kind, p.requirements, p.approved_at from mags m join projects p on p.id=m.project_id where m.folder=?", (sys.argv[2],)).fetchone()
+pid, kind, req, approved = db.execute("select p.id, p.kind, p.requirements, p.approved_at from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where m.folder=?", (sys.argv[2],)).fetchone()
 assert (kind, req, approved) == ("temp", "fps=25 gop=intra", None), (kind, req, approved)
 assert db.execute("select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder=?", (sys.argv[2],)).fetchone()[0] == 0
 assert db.execute("select count(*) from clips c join mags m on m.id=c.mag_id where m.folder=? and c.proxy_status!='none'", (sys.argv[2],)).fetchone()[0] == 0
