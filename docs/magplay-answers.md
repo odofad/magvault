@@ -139,6 +139,7 @@ To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0be
   - Code under "GPLv2 or later" can be used under GPLv3 to make a combination (FSF license list).
   - So one reading is that MagPlay's packaged binary is distributable as a whole under GPLv3, while MagPlay's own source stays Apache-2.0. **That is a reading to put to an adviser, not advice.**
 - **Who should advise:** one adviser for both projects, asked once, with the PPA as the scope: Magvault's separate programs and vendored crates, and MagPlay's linking. Options we know of are a lawyer who works with open-source licences, or the Software Freedom Law Center, which the Apache Software Foundation points developers to for practical advice. Debian's `debian-legal` list gives a community view, not advice. Launchpad does not review a PPA's licences.
+- **Settled on MagPlay's side (19 December 2026, MagPlay PLAN §10, option A of its licence review):** MagPlay's source stays Apache-2.0; its binary package, linked against Ubuntu's GPL-2+ FFmpeg, is offered as a whole under GPL version 3 or later. A lawyer answers the review's open questions before the first public PPA upload. Magvault ships none of FFmpeg and only runs it, so nothing changes for Magvault; its own packaging questions (separate programs, vendored crates) go to the same lawyer then. The About page already names Ubuntu's FFmpeg GPL-2.0+ (H6).
 
 ## H. Third round (20 December 2026)
 
