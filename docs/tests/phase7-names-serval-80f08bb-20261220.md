@@ -1,9 +1,9 @@
 # Phase 7 steps 2–6 at `80f08bb` on **serval**, 2026-12-20
 
-- **Status:** **PASS with findings. No blocking FAIL.** Three non-blocking FAILs, all display or command output: P06.2, P06.6 and P10.1. Three sub-steps SKIPPED: P04.5, P09.2 and P11.3. P10.2 could not be tested.
-- **Still owed:** P04.5 (elever's database, needed for D3).
+- **Status:** **PASS with findings. No blocking FAIL.** Three non-blocking FAILs, all display or command output: P06.2, P06.6 and P10.1. Two sub-steps SKIPPED: P09.2 and P11.3. P10.2 could not be tested.
+- **P04.5** used serval's pre-test database instead of elever's, at Wium's request (elever is no longer part of this test). D3's run on elever's own data is therefore not done.
 - **Machines:** server serval; client claude_vm, in place of the magvault-client VM on dora.
-- **Date:** 2026-12-20, 18:38–19:02 UTC; P11.7 and P11.8 at 19:12–19:20 UTC (SAST is UTC+2). All times below are UTC.
+- **Date:** 2026-12-20, 18:38–19:02 UTC; P11.7 and P11.8 at 19:12–19:20 UTC; P04.5 at 20:47 UTC (SAST is UTC+2). All times below are UTC.
 - **Tester:** Claude on claude_vm, for Wium. Each step was run and checked directly; there was no LLM runner.
 - **Commit:** `80f08bb869a1ebbde6b46280f73d3fcc89e35561` (head of `main`; its code is `b0a65ae`, the difference is only the plan). Before: `caa16e6`, schema 5.
 - **Plan:** `docs/tests/plans/phase7-names-serval-20261220.md`. **Captures:** `docs/tests/assets/phase7-names-serval-80f08bb-20261220/` (see its `index.md`).
@@ -19,6 +19,7 @@
 - zmag-02's serials and WWNs were checked again before the eject (19:12:34) and before the import (19:15:55).
 - **Slip 1.** In the Encoder screen I pressed `r`, meaning refresh. There it is *retry*, so the old cancelled job `81a37d42` was queued again. The queue was paused and nothing ran. I cancelled it at 18:48:39. Its finished time changed from 18 December 22:19:56 to that time.
 - **Slip 2.** While capturing the eject popup I pressed `y`, expecting a question. The popup was already the password field, so `y` became one dot in it. Esc cancelled it, and nothing was run.
+- **Slip 4.** P04.5's scratch configs kept the live `telemetry_live: /dev/shm/magvault-telemetry.json`, against P04.1's rule; my substitution only replaced `/srv/magvault`. No effect: only the config parser reads that key, and the file does not exist on serval (checked 20:48:07).
 - **Slip 3.** Some keys meant for the Zmag manager went to the Dashboard and the Profile Editor. Nothing was saved: no profile or config file has a new modification time. The captures were taken again.
 
 ## Result
@@ -29,7 +30,7 @@
 | P01 Start state | **Done** |
 | P02 Build and install | **PASS** |
 | P03 The upgrade | **PASS** (schema 5 to 9) |
-| P04 `db-migrate` by hand | **PASS** 1–4. **SKIPPED** 5: no copy of elever's database was handed over |
+| P04 `db-migrate` by hand | **PASS** 1–5 (5 on serval's pre-test database, not elever's) |
 | P05 Mag cards | **PASS.** The camera part of a name is the profile id (finding 1) |
 | P06 Names on every screen | **PASS** 1, 3, 4, 5. **FAIL (non-blocking)** 2 (findings 3, 4) and 6 (finding 2) |
 | P07 The client | **PASS.** The number came back one sync earlier than the plan says |
@@ -64,6 +65,12 @@
 ### P04 `db-migrate` by hand
 - The two separate migrations and the live database have the same content (sha256 `5ca28934…`). No scratch config named a live path.
 - `reconcile` on the scratch copies gave rc 1, for missing mag folders only. The scratch folders are deleted.
+
+**P04.5 (20:47:58).** At Wium's request, steps 1–4 were run on serval's database in place of elever's, from two new copies (`mig-c`, `mig-d`) of the P00 backup (sha256 `75938698…`, checked first). The live database and the snapshot were not used.
+- Each: schema 5 before, 9 after, `integrity_check` `ok`, `foreign_key_check` empty, `reconcile --all` rc 1 with missing mag folders only.
+- Counts in both: 6 mags, 17 clips, 3 projects (ServalTest, CliTest_20261220, Unassigned), 8 encoder jobs, 6 active links.
+- `mag_projects` of mig-c, mig-d and the live database (its first six mags) are identical, sha256 `5ca28934…`, as in P04.3.
+- Both folders deleted. This repeats P04.1–4 on the same data, so it adds no check against a second data set.
 
 ### P05 Mag cards
 - Run 1 at 18:45:00 rewrote all six cards (`format, projects`). Run 2 said `ok` for all six.
