@@ -146,6 +146,10 @@ Text from `tmux capture-pane -p`; the two "colour" files are `-e` (ANSI). `magva
 | cap-zmag-replace-none-150x42.txt | zmag-health | replace refused: no raw drive | 150x42 |
 | cap-zmag-snaps-120x36.txt | zmag-snaps | list | 120x36 |
 | cap-zmag-snaps-150x42.txt | zmag-snaps | list | 150x42 |
+| cap-p11-ejected-150x42.txt | zmag | zmag-02 ejected: not plugged in | 150x42 |
+| cap-p11-imported-150x42.txt | zmag | zmag-02 imported again | 150x42 |
+| cap-p11-z-no-zmag-150x42.txt | projects | z with no zmag mounted | 150x42 |
+| cap-p11-z-no-zmag-120x36.txt | projects | z with no zmag mounted | 120x36 |
 
 ## States of the tour not captured
 
@@ -162,5 +166,5 @@ Text from `tmux capture-pane -p`; the two "colour" files are `-e` (ANSI). `magva
 | zmag-health | DEGRADED; multipath; SMART panel; replace popup | needs a faulted drive, a second path, the sudo password or a raw drive |
 | zmag-create | every state with a raw drive | no raw drive in serval |
 | zmag-bin | hot & cold mags; clear; delete | no cold mag |
-| sudo | a wrong password refused | no password was typed in this test |
+| sudo | a wrong password refused | not provoked |
 | settings, logs, keys, profiles, about, client TUI | all | not screens that P13 names; the client was driven by command |

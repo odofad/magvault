@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                server running
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║                                                            ║│                                                                                      │
+║ project all projects ▾   (f)                               ║│   zmag-01   [zmag-02]                                                                │
+║                                                            ║│                                                                                      │
+║   mag               size       copies  02                  ║│ zmag-02  primary · not plugged in · last seen 2026-12-20                             │
+║ ▶ 2026_12_20…Mag01  674.4 KB     1     ●                   ║│ 1.9 TB · 8 mags                                                                      │
+║   2026_12_20…Mag01  8.6 MB       0     ·                   ║│                                                                                      │
+║   2026_12_20…Mag07  8.6 MB       1     ●                   ║│ mag                 size                                                             │
+║   2026_11_27…Mag02  726.3 MB     1     ●                   ║│   2026_12_20…Mag01  674.4 KB                                                         │
+║   2026_11_27…Mag01  97.6 MB      1     ●                   ║│   2026_12_20…Mag07  8.6 MB                                                           │
+║   2015_01_01…Mag05  232.0 MB     1     ●                   ║│   2026_11_27…Mag02  726.3 MB                                                         │
+║   2015_01_01…Mag04  232.0 MB     1     ●                   ║│   2026_11_27…Mag01  97.6 MB                                                          │
+║   2015_01_01…Mag03  232.0 MB     1     ●                   ║│   2015_01_01…Mag05  232.0 MB                                                         │
+║   2011_05_01…Mag06  97.6 MB      1     ●                   ║│   2015_01_01…Mag04  232.0 MB                                                         │
+║                                                            ║│   2015_01_01…Mag03  232.0 MB                                                         │
+║ copies = placements across zmags. 0 or 1 shown in amber.   ║│   2011_05_01…Mag06  97.6 MB                                                          │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ c copy to selected zmag (whole mag)                        ║│ ← → switch zmag                                                                      │
+║ s snapshots   p pool health   n new zmag                   ║│                                                                                      │
+╚════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                                                   │
+│ No copy running.                                                                                                                                   │
+│ last: 2026_12_20…Mag01 → zmag-02 done                                                                                                              │
+│ queued  nothing                                                                                                                                    │
+│ Cold pull requests  none                                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ zmag-02 ejected; its drives can be removed

@@ -1,9 +1,9 @@
 # Phase 7 steps 2–6 at `80f08bb` on **serval**, 2026-12-20
 
-- **Status:** **PASS with findings. No blocking FAIL.** Three non-blocking FAILs, all display or command output: P06.2, P06.6 and P10.1. Five sub-steps SKIPPED: P04.5, P09.2, P11.3, P11.7 and P11.8. P10.2 could not be tested.
-- **Still owed:** P04.5 (elever's database, needed for D3), and P11.7–P11.8 (eject and import zmag-02, which need the `magvault` account's sudo password).
+- **Status:** **PASS with findings. No blocking FAIL.** Three non-blocking FAILs, all display or command output: P06.2, P06.6 and P10.1. Three sub-steps SKIPPED: P04.5, P09.2 and P11.3. P10.2 could not be tested.
+- **Still owed:** P04.5 (elever's database, needed for D3).
 - **Machines:** server serval; client claude_vm, in place of the magvault-client VM on dora.
-- **Date:** 2026-12-20, 18:38–19:02 UTC (SAST is UTC+2). All times below are UTC.
+- **Date:** 2026-12-20, 18:38–19:02 UTC; P11.7 and P11.8 at 19:12–19:20 UTC (SAST is UTC+2). All times below are UTC.
 - **Tester:** Claude on claude_vm, for Wium. Each step was run and checked directly; there was no LLM runner.
 - **Commit:** `80f08bb869a1ebbde6b46280f73d3fcc89e35561` (head of `main`; its code is `b0a65ae`, the difference is only the plan). Before: `caa16e6`, schema 5.
 - **Plan:** `docs/tests/plans/phase7-names-serval-20261220.md`. **Captures:** `docs/tests/assets/phase7-names-serval-80f08bb-20261220/` (see its `index.md`).
@@ -15,7 +15,8 @@
 - No `zpool import`/`export`, `zfs destroy`, `rollback` or `receive -F` was typed. The only `zfs` command was P00's snapshot.
 - zmag-02's drives were checked by serial and WWN at 18:51:11, before anything was written to it.
 - No code, `path.conf` root or `magvault.conf` was changed on serval. On the client only, `server_key` in the test config points to this machine's key.
-- No password was typed anywhere. serval's `serval` account has passwordless sudo.
+- The `magvault` account's sudo password was typed twice, by Wium, into magvault's own popup in tmux (the eject and the import). The tester never had it, sent no keys and read no screen between opening each popup and Wium's word that it was done. Nothing logged the tmux session. serval's `serval` account has passwordless sudo.
+- zmag-02's serials and WWNs were checked again before the eject (19:12:34) and before the import (19:15:55).
 - **Slip 1.** In the Encoder screen I pressed `r`, meaning refresh. There it is *retry*, so the old cancelled job `81a37d42` was queued again. The queue was paused and nothing ran. I cancelled it at 18:48:39. Its finished time changed from 18 December 22:19:56 to that time.
 - **Slip 2.** While capturing the eject popup I pressed `y`, expecting a question. The popup was already the password field, so `y` became one dot in it. Esc cancelled it, and nothing was run.
 - **Slip 3.** Some keys meant for the Zmag manager went to the Dashboard and the Profile Editor. Nothing was saved: no profile or config file has a new modification time. The captures were taken again.
@@ -35,7 +36,7 @@
 | P08 Temp mag's 320p job | **PASS** |
 | P09 Merge queues nothing new | **PASS** 1, 3, 4. **SKIPPED** 2: no old temp mag without a job |
 | P10 Project manager's right pane | **FAIL (non-blocking)** 1 (findings 5, 6). **PASS** 3, 4. 2 **not testable**: no cold mag |
-| P11 `z`, a project to a zmag | **PASS** 1, 2, 4, 5, 6. **SKIPPED** 3 (every project fits), 7 and 8 (no sudo password) |
+| P11 `z`, a project to a zmag | **PASS** 1, 2, 4–8. **SKIPPED** 3 (every project fits) |
 | P12 The producer has no `z` | **PASS** |
 | P13 Screen tour | **Done** for what could be reached; the rest is listed in `index.md` |
 | P14 End state | **Done** |
@@ -96,13 +97,14 @@ Order, names, shoot day and logged count are right. **P10.1 FAIL:** frame rates 
 ### P11 `z`
 - Five jobs (1.3 GB) were queued at 18:51:42 and each was `copied to zmag-02 and verified`, the last at 18:52:46. The second `z` says `7 of 7 here` and `Nothing to send`.
 - `zmags project ServalTest zmag-02` gives `error: nothing to send: …`, rc 1. `zmags project CliTest_20261220 zmag-02` sent its one mag, verified at 18:52:57.
-- zmag-02 was never ejected, so it stayed mounted as at the start.
+- **P11.7:** 19:14:32 `Eject zmag-02 by magvault: zmag-02 ejected; its drives can be removed`. `z` then says `No zmag is mounted here. Plug one in and see it in the Zmag manager (z on the dashboard).` `zmags project ServalTest zmag-02` gives `error: zmag-02 is not a zmag mounted here`, rc 1.
+- **P11.8:** 19:19:45 `zmag-02: imported`, after the checks (`magvault:type=zmag`, every dataset under its mount point) and with setuid, devices and exec off. The pool is ONLINE with no errors, all 8 copies are `complete`, and `z`'s line is `7 of 7 here` again. It is mounted, as at the start.
 
 ### P12 The producer
 There is no `z` in the key line, and pressing it does nothing. The pane is the same as the admin's. serve refused the command at 18:50:26: `zmag-copy by magvault-producer refused: zmags are the admin's …`.
 
 ### P13 Screen tour
-142 text captures, all read. Two small `hevc-hq` jobs were made on this test's own mags to show a running and a waiting job (`2458ea38`, `01f1ef01`).
+146 text captures, all read. Two small `hevc-hq` jobs were made on this test's own mags to show a running and a waiting job (`2458ea38`, `01f1ef01`).
 
 ### P14 End state
 - `integrity_check` `ok`, `foreign_key_check` empty, `status --check` rc 0.
@@ -169,4 +171,4 @@ Two things seen but not looked into: the Library's project list does not show Un
 
 **Backup location:** `/home/magvault/backup-20261220-pre80f08bb/` and the snapshot `wildraid/magvault/db@pre-80f08bb`, both on serval.
 
-**Secrets:** the report and all captures were searched for passwords, private keys and tokens; there are none. There was no password to search for with `grep -F -f`, because none was typed or known to the tester.
+**Secrets:** the report and all captures were searched for passwords, private keys and tokens; there are none. The `grep -F -f` search for the sudo password itself was not done, because the tester does not know it. No capture was taken while a popup held input, apart from the one stray dot of slip 2.
