@@ -6,7 +6,7 @@ use super::{Sudo, ZAct, Zmags};
 use crate::library::store::{OpenPull, PullStatus};
 use crate::mag::store::{MagSize, MagStatus};
 use crate::tui::server::{Action, App};
-use crate::zmag::store::{CopyJob, CopyJobStatus, Placement, PlacementStatus};
+use crate::zmag::store::{CopyJob, CopyJobStatus, Placement, PlacementStatus, Station};
 use crate::zmag::view::{Place, Tab, ZData};
 use crate::zmag::{Auto, Role};
 
@@ -113,7 +113,7 @@ pub fn data() -> ZData {
         tabs: vec![
             tab("zmag-01", Role::Primary, Place::Local { mounted: true }, 15, 3500),
             tab("zmag-02", Role::Backup, Place::Local { mounted: true }, 15, 3200),
-            tab("zmag-03", Role::Backup, Place::Away { station: "elever-2".into() }, 15, 0),
+            tab("zmag-03", Role::Backup, Place::Away { station: Station::Remote("elever-2".into()) }, 15, 0),
         ],
         placements,
         jobs,

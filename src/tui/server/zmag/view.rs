@@ -7,6 +7,7 @@ use crate::mag::store::MagSize;
 use crate::tui::input::Focus;
 use crate::tui::widgets::{bar, cut, dim, good, pane, popup_frame, sel, warn};
 use crate::util::human;
+use crate::zmag::store::Station;
 use crate::zmag::store::{CopyJobStatus, PlacementStatus};
 use crate::zmag::Auto;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -194,13 +195,11 @@ pub fn tab_head(t: &Tab, held: usize) -> [Line<'static>; 2] {
     let (place, style) = match &t.place {
         Place::Local { mounted: true } => (format!("local · {}", t.health), health_style(&t.health)),
         Place::Local { mounted: false } => (format!("local · {} · not mounted", t.health), warn()),
-        Place::Away { station } if station == crate::zmag::store::FORGOTTEN => {
-            ("forgotten · its copies do not count".to_string(), dim())
-        }
-        Place::Away { station } if station == crate::zmag::store::LOCAL => {
+        Place::Away { station: Station::Forgotten } => ("forgotten · its copies do not count".to_string(), dim()),
+        Place::Away { station: Station::Local } => {
             (format!("not plugged in · last seen {}", t.last_seen.get(..10).unwrap_or("?")), dim())
         }
-        Place::Away { station } => (format!("remote station {station} · status only"), dim()),
+        Place::Away { station: Station::Remote(name) } => (format!("remote station {name} · status only"), dim()),
     };
     let usage = if t.alloc > 0 {
         format!(" {} used of {} · {held} mags", human(t.alloc), human(t.size))
@@ -496,7 +495,7 @@ mod tests {
         a.zmag.tab = 2;
         assert!(screen(&a, 120, 36).contains("copies  02 03 +1"), "{}", screen(&a, 120, 36));
         a.zmag.tab = 0;
-        a.zmag.data.tabs[1].place = crate::zmag::view::Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
+        a.zmag.data.tabs[1].place = crate::zmag::view::Place::Away { station: crate::zmag::store::Station::Forgotten };
         assert!(screen(&a, 150, 42).contains("copies  01 03 "), "{}", screen(&a, 150, 42));
         // Nine zmags: the tab strip scrolls to the selected one and marks what is cut off.
         let mut a = zmag_app();

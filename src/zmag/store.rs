@@ -35,10 +35,46 @@ crate::text_enum! {
     }
 }
 
-/// Where a zmag is: on this server, or a remote station (status only here).
-pub const LOCAL: &str = "local";
-/// A zmag the admin said is gone for good (destroyed, retired): its copies do not count.
-pub const FORGOTTEN: &str = "forgotten";
+/// The two words `zmags.station` holds besides a remote station's name.
+const LOCAL: &str = "local";
+const FORGOTTEN: &str = "forgotten";
+
+/// Where a zmag is, as `zmags.station` holds it: parsed once, in the row reader, so no
+/// code compares the column's text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Station {
+    /// This server's (plugged in or not).
+    Local,
+    /// The admin said it is gone for good (destroyed, retired): its copies do not count.
+    Forgotten,
+    /// A remote station's, by its name (status only here). A station cannot be named
+    /// `local` or `forgotten`.
+    Remote(String),
+}
+
+impl Station {
+    pub fn parse(s: &str) -> Station {
+        match s {
+            LOCAL => Station::Local,
+            FORGOTTEN => Station::Forgotten,
+            name => Station::Remote(name.to_string()),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Station::Local => LOCAL,
+            Station::Forgotten => FORGOTTEN,
+            Station::Remote(name) => name,
+        }
+    }
+}
+
+impl std::fmt::Display for Station {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
 /// A `zmags` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,8 +82,7 @@ pub struct Zmag {
     pub id: String,
     pub role: Role,
     pub pool_guid: String,
-    /// `local`, or the remote station's name.
-    pub station: String,
+    pub station: Station,
     pub capacity: Option<i64>,
     pub created_at: String,
     pub last_seen_at: String,
@@ -55,11 +90,11 @@ pub struct Zmag {
 
 impl Zmag {
     pub fn is_local(&self) -> bool {
-        self.station == LOCAL
+        self.station == Station::Local
     }
 
     pub fn is_forgotten(&self) -> bool {
-        self.station == FORGOTTEN
+        self.station == Station::Forgotten
     }
 }
 
@@ -79,7 +114,7 @@ impl FromRow for Zmag {
             id: r.text("id")?,
             role: r.parse("role")?,
             pool_guid: r.text("pool_guid")?,
-            station: r.text("station")?,
+            station: Station::parse(&r.text("station")?),
             capacity: r.opt_int("capacity_bytes")?,
             created_at: r.text("created_at")?,
             last_seen_at: r.opt_text("last_seen_at")?.unwrap_or_default(),
@@ -453,6 +488,18 @@ pub fn requeue_interrupted(db: &Db) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_station_is_parsed_once_and_written_back_as_it_was_stored() {
+        for (text, st) in [
+            ("local", Station::Local),
+            ("forgotten", Station::Forgotten),
+            ("elever-2", Station::Remote("elever-2".into())),
+        ] {
+            assert_eq!(Station::parse(text), st);
+            assert_eq!(st.as_str(), text);
+        }
+    }
     use crate::projects::Kind;
     use crate::testkit;
 

@@ -329,7 +329,7 @@ mod tests {
         ZData {
             tabs: vec![
                 t("zmag-01", Place::Local { mounted: true }),
-                t("zmag-02", Place::Away { station: crate::zmag::store::LOCAL.into() }),
+                t("zmag-02", Place::Away { station: crate::zmag::store::Station::Local }),
             ],
             mags_root: "/srv/mags".into(),
             ..ZData::default()

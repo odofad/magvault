@@ -223,7 +223,7 @@ mod tests {
         d.tabs.push(Tab {
             id: "zmag-04".into(),
             role: Some(crate::zmag::Role::Primary),
-            place: Place::Away { station: crate::zmag::store::LOCAL.into() },
+            place: Place::Away { station: crate::zmag::store::Station::Local },
             health: String::new(),
             size: 0,
             alloc: 0,
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!((r[0].action, r[0].zmag().unwrap().zmag.as_str()), (RequestAction::ZmagForget, "zmag-04"));
         // A forgotten zmag's tab says so.
         let mut d = data();
-        d.tabs[2].place = Place::Away { station: crate::zmag::store::FORGOTTEN.into() };
+        d.tabs[2].place = Place::Away { station: crate::zmag::store::Station::Forgotten };
         a.zmag.set_data(d);
         a.zmag.tab = 2;
         assert!(screen(&a, 150, 42).contains("zmag-03  backup · forgotten · its copies do not count"));

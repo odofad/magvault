@@ -17,8 +17,9 @@ use crate::zmag::{Auto, Role};
 pub enum Place {
     /// Imported on this server (`mounted`: its file system is mounted).
     Local { mounted: bool },
-    /// Known from the database only: a remote station's, or a local one not plugged in.
-    Away { station: String },
+    /// Known from the database only: a remote station's, a local one not plugged in, or
+    /// one forgotten.
+    Away { station: store::Station },
 }
 
 /// One zmag tab.
@@ -41,17 +42,17 @@ impl Tab {
     }
 
     pub fn remote(&self) -> bool {
-        matches!(&self.place, Place::Away { station } if station != store::LOCAL && station != store::FORGOTTEN)
+        matches!(&self.place, Place::Away { station: store::Station::Remote(_) })
     }
 
     /// The admin said it is gone for good: its copies do not count.
     pub fn forgotten(&self) -> bool {
-        matches!(&self.place, Place::Away { station } if station == store::FORGOTTEN)
+        matches!(&self.place, Place::Away { station: store::Station::Forgotten })
     }
 
     /// Known here but not plugged in (and not forgotten): it can be forgotten.
     pub fn unplugged(&self) -> bool {
-        matches!(&self.place, Place::Away { station } if station == store::LOCAL)
+        matches!(&self.place, Place::Away { station: store::Station::Local })
     }
 
     /// `01` of `zmag-01` (the copies column heads).
@@ -271,7 +272,7 @@ mod tests {
             id: id.into(),
             role: Role::Backup,
             pool_guid: "g".into(),
-            station: station.into(),
+            station: store::Station::parse(station),
             capacity: Some(20),
             created_at: "t".into(),
             last_seen_at: "t9".into(),

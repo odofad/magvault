@@ -311,7 +311,7 @@ mod tests {
             projects: vec![("p".into(), "Bamba".into())],
             tabs: vec![
                 tab("zmag-01", Place::Local { mounted: true }),
-                tab("zmag-02", Place::Away { station: crate::zmag::store::LOCAL.into() }),
+                tab("zmag-02", Place::Away { station: crate::zmag::store::Station::Local }),
                 tab("zmag-03", Place::Local { mounted: true }),
             ],
             placements: vec![on(A, "zmag-01"), on(B, "zmag-01"), on(B, "zmag-02")],
