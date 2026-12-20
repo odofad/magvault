@@ -30,7 +30,7 @@ New commands are additions and change no existing behaviour.
 | `s` | open Settings | — | see Settings screen (client) |
 | `g` `h` | Logging, Server dashboard | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
 | F1, `q` | help, quit | `--help` | n/a |
-| `a` in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
+| F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
 
 ### Ingest screen
 
@@ -108,7 +108,7 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
-| `a` in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
+| F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
 
 ### Project manager screen
 
@@ -238,7 +238,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | — | queue: active with progress, waiting, failed with reason, latest done; backend; default profiles | `magvault encoder status` | same |
 | — | selected job details: output folder, runs, UUID, not-a-proxy note | `magvault encoder show <job>` | same (G5 closed in wave 5) |
 | `p` | pause / resume | `encoder pause`, `encoder resume` | same |
-| `r` | retry | `encoder retry <job>` | same |
+| `R` | retry (asks first; `r` refreshes) | `encoder retry <job>` | same |
 | `c` | cancel (confirm) | `encoder cancel <job>` | same |
 | `u` | re-queue (confirm) | `encoder requeue <job>` | same |
 | `+` / `-` | priority | `encoder priority <job> <n>` | same |

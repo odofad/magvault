@@ -11,8 +11,6 @@ impl App {
     }
 
     pub(super) fn encoder_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let short =
-            |j: &crate::encoder::queue::Job| format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.name);
         match k.code {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
@@ -51,53 +49,71 @@ impl App {
                 }
                 None
             }
-            KeyCode::Char(c @ ('r' | 'c' | 'u' | '+' | '-')) => {
-                let j = self.selected_job()?.clone();
-                let ok = match c {
-                    'r' => matches!(j.status, JobStatus::Failed | JobStatus::Cancelled),
-                    'c' => matches!(j.status, JobStatus::Queued | JobStatus::Running),
-                    'u' => matches!(j.status, JobStatus::Done | JobStatus::Failed | JobStatus::Cancelled),
-                    _ => matches!(j.status, JobStatus::Queued | JobStatus::Running),
-                };
-                if !ok {
-                    let what = match c {
-                        'r' => "retry is for a failed or cancelled job",
-                        'c' => "cancel is for a waiting or running job",
-                        'u' => "re-queue is for a done, failed or cancelled job",
-                        _ => "priority is for a waiting or running job",
-                    };
-                    self.popup = Some(Popup::Message(vec![format!("{} is {}: {what}.", short(&j), j.status)]));
-                    return None;
-                }
-                match c {
-                    'r' => Some(Action::Submit(vec![self.job_request(RequestAction::JobRetry)?])),
-                    'c' => {
-                        self.popup = Some(Popup::Confirm {
-                            text: vec![
-                                format!("Cancel {}?", short(&j)),
-                                "A running clip stops; clips already done stay.".into(),
-                            ],
-                            reqs: vec![self.job_request(RequestAction::JobCancel)?],
-                        });
-                        None
-                    }
-                    'u' => {
-                        self.popup = Some(Popup::Confirm {
-                            text: vec![
-                                format!("Re-queue {}?", short(&j)),
-                                format!("All {} clip(s) are encoded again; the old output is replaced.", j.clips_total),
-                            ],
-                            reqs: vec![self.job_request(RequestAction::JobRequeue)?],
-                        });
-                        None
-                    }
-                    _ => {
-                        let p = (j.priority + if c == '+' { 1 } else { -1 }).clamp(-9, 9);
-                        Some(Action::Submit(vec![Request::job_priority(&j.id, p).ok()?]))
-                    }
-                }
-            }
+            // `r` refreshes, as on every screen; retry is `R` and asks first (owner, 21
+            // December 2026: `r` here once re-queued a job a tester meant to refresh).
+            KeyCode::Char('r') => Some(Action::Refresh),
+            KeyCode::Char(c @ ('R' | 'c' | 'u' | '+' | '-')) => self.job_key(c),
             _ => None,
+        }
+    }
+
+    /// A key on the selected job: `R` retry, `c` cancel, `u` re-queue (each asks first), `+`
+    /// / `-` priority; refused, with why, for a job in a state it is not for.
+    fn job_key(&mut self, c: char) -> Option<Action> {
+        let short =
+            |j: &crate::encoder::queue::Job| format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.name);
+        let j = self.selected_job()?.clone();
+        let ok = match c {
+            'R' => matches!(j.status, JobStatus::Failed | JobStatus::Cancelled),
+            'c' => matches!(j.status, JobStatus::Queued | JobStatus::Running),
+            'u' => matches!(j.status, JobStatus::Done | JobStatus::Failed | JobStatus::Cancelled),
+            _ => matches!(j.status, JobStatus::Queued | JobStatus::Running),
+        };
+        if !ok {
+            let what = match c {
+                'R' => "retry is for a failed or cancelled job",
+                'c' => "cancel is for a waiting or running job",
+                'u' => "re-queue is for a done, failed or cancelled job",
+                _ => "priority is for a waiting or running job",
+            };
+            self.popup = Some(Popup::Message(vec![format!("{} is {}: {what}.", short(&j), j.status)]));
+            return None;
+        }
+        match c {
+            'R' => {
+                self.popup = Some(Popup::Confirm {
+                    text: vec![
+                        format!("Retry {}?", short(&j)),
+                        "It is queued again; clips already done are kept.".into(),
+                    ],
+                    reqs: vec![self.job_request(RequestAction::JobRetry)?],
+                });
+                None
+            }
+            'c' => {
+                self.popup = Some(Popup::Confirm {
+                    text: vec![
+                        format!("Cancel {}?", short(&j)),
+                        "A running clip stops; clips already done stay.".into(),
+                    ],
+                    reqs: vec![self.job_request(RequestAction::JobCancel)?],
+                });
+                None
+            }
+            'u' => {
+                self.popup = Some(Popup::Confirm {
+                    text: vec![
+                        format!("Re-queue {}?", short(&j)),
+                        format!("All {} clip(s) are encoded again; the old output is replaced.", j.clips_total),
+                    ],
+                    reqs: vec![self.job_request(RequestAction::JobRequeue)?],
+                });
+                None
+            }
+            _ => {
+                let p = (j.priority + if c == '+' { 1 } else { -1 }).clamp(-9, 9);
+                Some(Action::Submit(vec![Request::job_priority(&j.id, p).ok()?]))
+            }
         }
     }
 

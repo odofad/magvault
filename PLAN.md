@@ -2369,7 +2369,7 @@ The owner asked on 19 December 2026 for an About page with the licence and the u
 - **What it shows:** the rhino and the name; the version and the commit it is built from, with the commit's date; copyright (Painted Dog TV (Pty) Ltd) and the licence (Apache 2.0, the `LICENSE` file); the source; the sister projects; the Rust crates it is built from, with their licences; SQLite (public domain, linked from the system); the tools it runs but does not contain (rsync, FFmpeg, OpenZFS, OpenSSH, smartmontools, util-linux, sudo, and git at build time) and their licences.
 - **Where:**
   - `magvault about` prints all of it, each crate on its own line. It needs no config.
-  - In both TUIs, every help (F1) has the line `a  About Magvault`; `a` opens the About popup. It counts the crates by licence and points to `magvault about` for the list.
+  - In both TUIs, every help (F1) has the line `F2 About Magvault`; F2 opens the About popup (was `a` until 21 December 2026, when the owner moved it: `a` is a screen key, approve, that the Project manager's help describes). It counts the crates by licence and points to `magvault about` for the list.
   - `magvault --version` prints the version and the commit: `magvault 0.1.0 (4a9d61a)`.
 - **The commit** comes from `build.rs` (`git describe --always --dirty`; `-dirty` when built from uncommitted changes). A package build without a git checkout sets `MAGVAULT_COMMIT` and `MAGVAULT_COMMIT_DATE`; without either it says `unknown`.
 - **The crate list** is `share/third-party.txt` (`format: magvault-third-party/1`), written from Cargo.lock by `tests/third-party.sh --update`. `tests/run.sh` checks it is current, so a dependency change without a new list fails the suite.

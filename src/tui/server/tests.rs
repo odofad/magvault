@@ -113,7 +113,8 @@ fn encoder_queue_and_actions() {
         assert!(s.contains(want), "encoder misses {want:?}\n{s}");
     }
     // Retry is refused on a running job; priority goes up on it.
-    press(&mut a, &[ch('r')]);
+    assert_eq!(press(&mut a, &[ch('r')]), [Action::Refresh], "r refreshes, as on every screen");
+    press(&mut a, &[ch('R')]);
     assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("retry is for a failed or cancelled job")));
     press(&mut a, &[key(KeyCode::Esc)]);
     let acts = press(&mut a, &[ch('+')]);
@@ -130,7 +131,9 @@ fn encoder_queue_and_actions() {
     );
     // Retry the failed one; re-queue the done one.
     a.requests = Default::default();
-    let acts = press(&mut a, &[key(KeyCode::Down), ch('r')]);
+    assert!(press(&mut a, &[key(KeyCode::Down), ch('R')]).is_empty(), "retry asks first");
+    assert!(matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[0].starts_with("Retry ")));
+    let acts = press(&mut a, &[ch('y')]);
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRetry));
     a.requests = Default::default();
     press(&mut a, &[key(KeyCode::Down), ch('u')]);
@@ -150,7 +153,7 @@ fn encoder_queue_and_actions() {
 }
 
 #[test]
-fn every_help_offers_the_about_page_and_a_opens_it() {
+fn every_help_offers_the_about_page_and_f2_opens_it() {
     let mut a = admin();
     for s in [
         Screen::Dashboard,
@@ -168,7 +171,7 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
         a.screen = s;
         a.popup = Some(Popup::Help);
         let txt = screen(&a, 120, 36);
-        assert!(txt.contains("a  About Magvault: version, licence, third-party software"), "{s:?}\n{txt}");
+        assert!(txt.contains("F2 About Magvault: version, licence, third-party software"), "{s:?}\n{txt}");
         // One closing line, last, from the popup (a help text has none of its own).
         let (_, lines, _) = crate::tui::widgets::help_popup(super::view::screen_help(&a));
         let words: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
@@ -177,7 +180,7 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
     }
     a.screen = Screen::Dashboard;
     a.popup = Some(Popup::Help);
-    assert!(press(&mut a, &[ch('a')]).is_empty());
+    assert!(press(&mut a, &[key(KeyCode::F(2))]).is_empty());
     assert!(matches!(a.popup, Some(Popup::About)));
     for (w, h) in [(150, 42), (120, 36)] {
         let txt = screen(&a, w, h);

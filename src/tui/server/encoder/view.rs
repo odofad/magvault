@@ -187,7 +187,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     encoder_screen(f, body, app);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc",
+            " ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc",
             dim(),
         )),
         keys,
@@ -204,7 +204,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  is redone on CPU (WARN in the log). Every key is a request to serve.",
         "",
         "  p   pause / resume the queue (a running clip finishes first)",
-        "  r   retry a failed or cancelled job (clips already done are kept)",
+        "  R   retry a failed or cancelled job (asks first; clips already done",
+        "      are kept) · r refresh",
         "  c   cancel a waiting or running job",
         "  u   re-queue a finished job: every clip is encoded again",
         "  +/- priority of a waiting or running job (-9 … 9)",

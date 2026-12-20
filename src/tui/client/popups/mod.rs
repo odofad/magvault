@@ -28,7 +28,7 @@ impl App {
     pub(in crate::tui::client) fn popup_key(&mut self, k: KeyEvent) -> Option<Action> {
         let popup = self.popup.take().expect("popup");
         match popup {
-            Popup::Help(_) if k.code == ratatui::crossterm::event::KeyCode::Char('a') => {
+            Popup::Help(_) if k.code == ratatui::crossterm::event::KeyCode::F(2) => {
                 self.popup = Some(Popup::About);
                 None
             }
@@ -88,14 +88,14 @@ mod tests {
     }
 
     #[test]
-    fn a_in_the_help_opens_the_about_page_and_any_key_closes_it() {
+    fn f2_in_the_help_opens_the_about_page_and_any_key_closes_it() {
         let mut app = in_ingest_with_card();
         app.popup = Some(Popup::Help(Screen::Ingest));
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&app, w, h, "help-about-hint");
-            assert!(s.contains("a  About Magvault: version, licence, third-party software"), "{w}x{h}\n{s}");
+            assert!(s.contains("F2 About Magvault: version, licence, third-party software"), "{w}x{h}\n{s}");
         }
-        assert!(press(&mut app, &[ch('a')]).is_empty());
+        assert!(press(&mut app, &[key(KeyCode::F(2))]).is_empty());
         assert!(matches!(app.popup, Some(Popup::About)));
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&app, w, h, "about");

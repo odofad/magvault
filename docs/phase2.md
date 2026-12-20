@@ -886,7 +886,7 @@ vaapi_device: /dev/dri/renderD128
 | Action | CLI | TUI | Rule |
 |---|---|---|---|
 | Pause / resume | `encoder pause` / `resume` | `p` | |
-| Retry | `encoder retry <job>` | `r` | A failed or cancelled job. Clips already done are kept. |
+| Retry | `encoder retry <job>` | `R` (asks first; was `r` until 21 December 2026) | A failed or cancelled job. Clips already done are kept. |
 | Cancel | `encoder cancel <job>` | `c` (confirm `y`) | Waiting: cancelled at once. Running: the running clip's ffmpeg is stopped within about a second; done clips stay. |
 | Re-queue | `encoder requeue <job>` | `u` (confirm `y`) | A done, failed or cancelled job. Every clip is encoded again. |
 | Priority | `encoder priority <job> <n>` | `+` / `-` | -9 to 9 (0 normal), a waiting or running job. |

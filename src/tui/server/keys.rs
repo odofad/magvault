@@ -147,7 +147,8 @@ impl App {
     pub(super) fn popup_key(&mut self, p: Popup, k: KeyEvent) -> Option<Action> {
         match p {
             Popup::NewJob(nj) => self.newjob_key(nj, k),
-            Popup::Help if k.code == KeyCode::Char('a') => {
+            // F2, not `a`: `a` is a screen key (approve) the help itself describes.
+            Popup::Help if k.code == KeyCode::F(2) => {
                 self.popup = Some(Popup::About);
                 None
             }
@@ -188,7 +189,7 @@ mod tests {
         a.popup = Some(Popup::Confirm { text: Vec::new(), reqs: Vec::new() });
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty() && a.popup.is_none(), "Esc cancels");
         a.popup = Some(Popup::Help);
-        press(&mut a, &[ch('a')]);
+        press(&mut a, &[key(KeyCode::F(2))]);
         assert!(matches!(a.popup, Some(Popup::About)));
         press(&mut a, &[ch('z')]);
         assert!(a.popup.is_none(), "any key closes it");
