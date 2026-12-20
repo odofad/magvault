@@ -433,13 +433,20 @@ impl App {
     }
 }
 
+/// What two joined answers may take on the status line, which is cut at the screen's width
+/// (120 at the least) after its own words.
+const STATUS_ROOM: usize = 100;
+
 /// serve's answers on one line: each when there are one or two, else how many, with the
 /// first refusal or failure, or the last answer (each answer is in the log).
 fn summary(answers: &[Outcome]) -> (bool, String) {
     let ok = answers.iter().all(Outcome::ok);
     let said = Outcome::said;
-    if answers.len() <= 2 {
-        return (ok, answers.iter().map(said).collect::<Vec<_>>().join(" · "));
+    // One answer, or two that fit the status line (a rename and its requirements); else the
+    // count with the first refusal or the last answer, so nothing is cut off the line.
+    let both = answers.iter().map(said).collect::<Vec<_>>().join(" · ");
+    if answers.len() <= 1 || (answers.len() == 2 && both.chars().count() <= STATUS_ROOM) {
+        return (ok, both);
     }
     let n = answers.len();
     let refused: Vec<&Outcome> = answers.iter().filter(|o| !o.ok()).collect();
@@ -523,6 +530,12 @@ mod tests {
         mixed[2] = o(false, "mag 3 is already on zmag-11");
         assert_eq!(summary(&mixed), (false, "1 of 6 refused: mag 3 is already on zmag-11 (each in the log)".into()));
         assert_eq!(summary(&six[..2]).1, "copy of mag 1 to zmag-11 queued · copy of mag 2 to zmag-11 queued");
+        // Two long answers (copies named by their folders) would not fit: the count instead.
+        let long = |i: u8| {
+            Outcome { message: format!("copy of 20261127_18915ef1-0000-4000-8000-00000000000{i} to zmag-02 queued; it runs when serve's copy worker is free"), ..six[0].clone() }
+        };
+        let two = summary(&[long(1), long(2)]).1;
+        assert!(two.starts_with("2 accepted by serve; the last: copy of 20261127_18915ef1"), "{two}");
         a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }
