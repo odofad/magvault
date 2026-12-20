@@ -27,7 +27,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The version line (rulebook §17) of `dumps.txt`, its first line. The reader also accepts
-/// the file without it (written before Wave 6).
+/// the file without it (written by an older build).
 pub const DUMPS_FORMAT: &str = "magvault-dumps/1";
 
 // ---- staged mags ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ fn synced_path(staging: &Path) -> PathBuf {
 }
 
 /// The version line (rulebook §17) of `<staging>/.magvault/synced`, its first line. The
-/// reader also accepts the file without it (written before Wave 6).
+/// reader also accepts the file without it (written by an older build).
 pub const SYNCED_FORMAT: &str = "magvault-synced/1";
 
 /// Staged mags the server has confirmed (only those still in staging). A list in another
@@ -448,7 +448,7 @@ mod tests {
         mark_synced(&d, F1).unwrap();
         assert_eq!(pending(&d), vec![F2.to_string()]);
         assert!(synced(&d).contains(F1));
-        // Written with its version line first; read the same without it (before Wave 6).
+        // Written with its version line first; read the same without it (from an older build).
         let with = std::fs::read_to_string(synced_path(&d)).unwrap();
         assert_eq!(with, format!("format: {SYNCED_FORMAT}\n{F1}\n"));
         std::fs::write(synced_path(&d), format!("{F1}\n")).unwrap();

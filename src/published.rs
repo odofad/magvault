@@ -4,7 +4,7 @@
 //! text as its cache (`client::state`).
 //!
 //! Each starts with its version line (rulebook §17). Readers also accept a list without it
-//! (written before Wave 6); a list in another version reads as empty, as does a line that is
+//! (written by an older build); a list in another version reads as empty, as does a line that is
 //! not one of its rows.
 
 use crate::cardinfo::Requirements;

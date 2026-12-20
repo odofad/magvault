@@ -470,7 +470,7 @@ pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
 /// copy's result once it has finished (serval close-out a6e31e8, finding 11). The copy is the
 /// newest job of that mag to that zmag: serve made it before it answered, so it is listed by
 /// now. Other copies, an auto-backup's for one, do not hold the line back or take its place
-/// (Phase 5 hardware test, finding 5). A refusal, or a line a key has cleared, ends the watch.
+///. A refusal, or a line a key has cleared, ends the watch.
 fn settle_copy_status(app: &mut App) {
     use crate::zmag::store::CopyJobStatus;
     let Some(w) = &app.zmag.watch else { return };

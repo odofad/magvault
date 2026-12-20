@@ -8,7 +8,7 @@
 //! observable contract. The kind is for code: a caller that must react to one failure
 //! (the committer is down, the caller is not the admin, …) checks [`Error::kind`].
 //! Errors made with [`Error::new`], `bail!` or `.ctx()` are [`ErrorKind::Other`] until
-//! their call site is given a kind (compliance rework, wave 5).
+//! their call site is given a kind.
 
 use std::fmt;
 

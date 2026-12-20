@@ -142,7 +142,7 @@ pub struct LibMag {
 ///
 /// # Errors
 /// A database error, or a mag folder that cannot be looked at (not a missing one): a
-/// wrong answer ("no") would hide a missing permission (Phase 5 hardware test, finding 3).
+/// wrong answer ("no") would hide a missing permission.
 pub fn mags_text(db: &Db, mags_dir: &Path, project: &str) -> Result<String> {
     let mut out = version_line(MAGS_FORMAT);
     for m in mags::states_of_project(db, project)? {

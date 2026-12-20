@@ -187,7 +187,7 @@ mod tests {
         assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
         assert!(sudo_refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
         assert!(sudo_refused("sudo: no password was provided\n"));
-        // sudo-rs 0.2.14 (rafiki, Wave 2 hardware retest): the TUI showed the long "did not
+        // sudo-rs 0.2.14: the TUI showed the long "did not
         // run" message. Each line on its own and together, as sudo-rs prints them.
         assert!(sudo_refused("sudo: Authentication failed, try again.\n"));
         assert!(sudo_refused("sudo: Authentication required but not attempted\n"));

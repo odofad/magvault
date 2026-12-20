@@ -98,7 +98,7 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
 }
 
 /// `role.cache`: its version line (rulebook §17), then one word. The reader also accepts the
-/// file without the line (written before Wave 6).
+/// file without the line (written by an older build).
 pub const ROLE_FORMAT: &str = "magvault-role/1";
 const PRODUCER_ROLE: &str = "format: magvault-role/1\nproducer\n";
 const OPERATOR_ROLE: &str = "format: magvault-role/1\noperator\n";
@@ -231,7 +231,7 @@ mod tests {
     }
 
     /// The text as written, which starts with its version line, and the same text without
-    /// it (as written before Wave 6): both read the same.
+    /// it (as an older build wrote it): both read the same.
     fn both_forms(text: &str, format: &str) -> [String; 2] {
         let line = crate::textfile::version_line(format);
         assert!(text.starts_with(&line), "{text}");

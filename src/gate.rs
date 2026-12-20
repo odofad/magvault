@@ -349,7 +349,7 @@ fn log_lines(mine: &Path) -> Result<()> {
 fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str]) -> Result<()> {
     // A refusal here (normal key, no frame rate, serve down) never reaches serve:
     // queue it for the server log with the key label, as serve logs its own
-    // refusals (hardware test 2026-12-02: a normal key's attempt was not logged).
+    // refusals.
     let refuse = |why: String| -> Result<()> {
         let name = std::fs::read_to_string(results.join(List::Projects.file_name()))
             .ok()
@@ -395,7 +395,7 @@ fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()>
 
 /// The version line (rulebook §17) of a commit result, `<results>/<client>/<folder>.result`:
 /// the line, then the answer (a [`CommitAnswer`] or `error: <reason>`). A result without
-/// the line (written before Wave 6) is read too.
+/// the line (written by an older build) is read too.
 pub const COMMIT_RESULT_FORMAT: &str = "magvault-commit-result/1";
 
 /// The answer line of a commit result; a result in another format version is an error line.

@@ -338,7 +338,7 @@ mod tests {
 
     #[test]
     fn a_popup_with_wrapped_lines_keeps_its_last_lines_in_view() {
-        // Regression (D3, Slice 4 report): the popup was as high as its line count, so long
+        // Regression: the popup was as high as its line count, so long
         // lines that wrap pushed "Send to serve" and the cancel hint out of view.
         let mut a = app();
         let long = "a confirmation line long enough to wrap twice in a hundred-wide popup ".repeat(3);

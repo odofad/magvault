@@ -179,7 +179,7 @@ fn check_fields(r: &Request) -> Result<()> {
 crate::text_enum! {
     /// serve's answer, its `status:` line: done; refused by a rule (the sender can change
     /// the request); or failed for a reason that is not the sender's (a disk, a tool, a
-    /// database busy for minutes). `failed` was added on 2026-12-19 (audit C8); a reader
+    /// database busy for minutes). `failed` was added on 2026-12-19; a reader
     /// from before takes any word but `ok` as not done.
     pub enum Status {
         Ok = "ok",
@@ -245,7 +245,7 @@ pub(super) fn render_outcome(o: &Outcome) -> String {
 }
 
 /// The version line (rulebook §17) of serve's answers, `<id>.result` (Project manager) and
-/// `jobcard-<id>.result`, their first line. Answers without it (before Wave 6) are read too.
+/// `jobcard-<id>.result`, their first line. Answers without it (from an older build) are read too.
 pub const OUTCOME_FORMAT: &str = "magvault-outcome/1";
 
 /// serve's answer; one in another format version is a refusal that says so.
@@ -577,7 +577,7 @@ mod tests {
         let o = Outcome::refused("x\ny".into(), "p".into());
         let back = parse_outcome(&render_outcome(&o));
         assert_eq!((back.ok(), back.message.as_str(), back.project.as_str()), (false, "x y", "p"));
-        // As written (the version line first), and without the line (before Wave 6).
+        // As written (the version line first), and without the line (from an older build).
         for o in [o, Outcome::done("requirements changed".into(), "Night".into())] {
             let text = render_outcome(&o);
             let line = format!("format: {OUTCOME_FORMAT}\n");

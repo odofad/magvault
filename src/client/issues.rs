@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The version line (rulebook §17) of `issues.pending`, its first line; a queue without it
-/// (written before Wave 6) is read too. The gate's `log` verb gets the queued lines only.
+/// (written by an older build) is read too. The gate's `log` verb gets the queued lines only.
 pub const ISSUES_FORMAT: &str = "magvault-issues/1";
 const ISSUES_MAX_LINES: usize = 200;
 const SAME_LINE_SECONDS: u64 = 60;
@@ -231,7 +231,7 @@ mod tests {
         let a = "WARN [2026-12-08T10:00:00Z] one\n";
         let b = "ERROR [2026-12-08T10:01:00Z] two\n";
         let with = |t: &str| format!("format: {ISSUES_FORMAT}\n{t}");
-        // With and without the version line (a queue from before Wave 6), the same lines.
+        // With and without the version line (a queue from an older build), the same lines.
         assert_eq!(to_send(&with(a), 0), a);
         assert_eq!(to_send(a, 0), a);
         assert_eq!(to_send(&with(a), 2), format!("{a}WARN 2 more client line(s) dropped (client queue full)\n"));

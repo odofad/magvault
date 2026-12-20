@@ -1,6 +1,6 @@
 //! What the Zmag manager and `magvault zmags` show, read from the pools (`zfs`, no root) and
 //! the database (read-only), kept out of the TUI so the command line does not depend on it
-//! (maintainability audit 2026-12-19, batch 2, D2): the online mags and their copies, a tab per zmag (local pools and remote
+//!: the online mags and their copies, a tab per zmag (local pools and remote
 //! stations), the copies running and queued, the open cold-pull requests.
 
 use crate::config::Config;

@@ -1,7 +1,7 @@
 //! What Logging reads (database opened read-only), for the server TUI's Logging screen and
 //! `magvault logging`: the mags with their logged counts and project labels, the type-ahead
 //! lists, and a mag's clips with their logging. Kept out of the TUI so the command line does
-//! not depend on it (maintainability audit 2026-12-19, batch 2, D2).
+//! not depend on it.
 
 use super::ClipLog;
 use crate::config::Config;

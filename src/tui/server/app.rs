@@ -325,7 +325,7 @@ impl App {
         // Keep the selection on the same project when it is still listed.
         let id = self.selected().map(|p| p.id.clone());
         // The same for the selected encoder job: a priority change re-sorts the queue, and the
-        // cursor must stay on that job, not on its old row (hardware test 2026-12-03).
+        // cursor must stay on that job, not on its old row.
         let job = self.selected_job().map(|j| j.id.clone());
         self.data = d;
         self.sel = id

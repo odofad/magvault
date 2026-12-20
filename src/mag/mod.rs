@@ -10,7 +10,7 @@ use std::path::Path;
 ///
 /// # Errors
 /// The folder cannot be looked at (not a missing one): "no" would hide a missing
-/// permission (maintainability audit 2026-12-19, A2; Phase 5 hardware test, finding 3).
+/// permission.
 pub fn on_server(mags: &Path, folder: &str) -> crate::error::Result<bool> {
     match std::fs::metadata(mags.join(folder)) {
         Ok(meta) => Ok(meta.is_dir()),

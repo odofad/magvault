@@ -373,7 +373,7 @@ mod tests {
         };
         assert_eq!(p(&app), "Will use 64.0 GB to match master. Rest unused.");
         // Esc on the slave confirmation (the master is already written): back to the list, and
-        // logged (hardware test 2026-12-02: nothing was logged).
+        // logged.
         let acts = press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Esc)]);
         assert!(
             matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare slave of FIELD-A cancelled at the confirmation; master already prepared, slave not written"),

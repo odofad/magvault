@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The cache of the gate's answer: its version line first, also when the server sent none
-/// (written before Wave 6). An answer in another version is kept as it came.
+/// (written by an older build). An answer in another version is kept as it came.
 fn cache_text(answer: &str) -> String {
     match crate::textfile::versioned(answer, ASSIGNMENTS_FORMAT) {
         Ok(body) => format!("{}{body}", crate::textfile::version_line(ASSIGNMENTS_FORMAT)),

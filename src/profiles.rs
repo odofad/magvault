@@ -297,7 +297,7 @@ mod tests {
     fn shipped_profiles_read_with_and_without_a_version_line() {
         let share = Path::new(env!("CARGO_MANIFEST_DIR")).join("share");
         let mut n = 0;
-        // As shipped (the version line first), and without the line (before Wave 6).
+        // As shipped (the version line first), and without the line (from an older build).
         for f in files_with_ext(&share.join("cameras"), "cam") {
             let with = std::fs::read_to_string(&f).unwrap();
             let now = with.strip_prefix(&crate::textfile::version_line(CAMERA_FORMAT)).unwrap().to_string();

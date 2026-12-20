@@ -90,7 +90,7 @@ fn path(cc: &ClientConfig) -> PathBuf {
 }
 
 /// The version line (rulebook §17) of `temp-projects.txt`, its first line, above the `#`
-/// header line. The reader also accepts the file without it (written before Wave 6).
+/// header line. The reader also accepts the file without it (written by an older build).
 pub const FORMAT: &str = "magvault-temp-projects/1";
 
 /// The temps in `temp-projects.txt`. A file in another format version reads as empty.
@@ -172,7 +172,7 @@ pub fn save(cc: &ClientConfig, temps: &[Temp]) -> Result<()> {
 }
 
 /// Read, change and write back the temps, locked, and only when the file can be read in
-/// this version (textfile::rewrite; maintainability audit 2026-12-19, B2).
+/// this version (textfile::rewrite).
 fn change<T>(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Temp>) -> Result<Option<T>>) -> Result<Option<T>> {
     crate::textfile::rewrite(&path(cc), FORMAT, |text| {
         // No file yet: load() also brings in the Phase 1 files once.
