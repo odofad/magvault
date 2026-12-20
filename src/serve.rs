@@ -200,6 +200,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut held = Held::default();
     let db = Db::open(&cfg.paths.db_file())?;
     db::ensure_schema(&db)?;
+    // Installed profiles from before short names get the shipped ones (each save is logged).
+    crate::profile_edit::add_shipped_short_names(cfg);
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     let results = crate::layout::CLIENT_ANSWERS.at(cfg);
     mkdir_mode(&spool, crate::layout::CLIENT_SPOOL.mode)?;

@@ -392,6 +392,30 @@ fn delete(cfg: &Config, kind: ProfileKind, path: &Path, by: &str) -> Result<Stri
     Ok(line)
 }
 
+/// serve at start: an installed camera profile with no `short_name:` line gets the shipped
+/// profile's, when one of the same file ships with this build (PLAN.md D2, the owner's choice
+/// of 20 December 2026: the server's names win, so its profiles need their short names). A
+/// profile the admin made, or one with a short name already, is left alone. Each change is
+/// a normal save, logged under `profiles`. Returns the log lines.
+pub fn add_shipped_short_names(cfg: &Config) -> Vec<String> {
+    let mut out = Vec::new();
+    for e in list(ProfileKind::Camera, &cfg.paths.cameras) {
+        let Some(file) = e.path.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        let Some(shipped) = crate::init::starter_camera(&file) else { continue };
+        let Ok(mut d) = Draft::open(ProfileKind::Camera, &e.path) else { continue };
+        let has_line = parse_config(&d.original).iter().any(|(k, _)| k == "short_name");
+        let short = crate::profiles::parse_camera(&e.path, shipped).map(|c| c.short_name).unwrap_or_default();
+        if has_line || short.is_empty() || short == d.id() || d.set("short_name", &short).is_err() {
+            continue;
+        }
+        match save(cfg, &d, "serve (shipped short name)") {
+            Ok(line) => out.push(line),
+            Err(e) => out.push(format!("camera profile {}: short_name not added: {}", d.id(), e.msg())),
+        }
+    }
+    out
+}
+
 /// Why another account may not change a profile.
 pub const NOT_ADMIN: &str =
     "camera and encoder profiles are the admin's (the account serve runs as); this account cannot change them";
@@ -437,6 +461,26 @@ pub fn apply_tx(cx: &crate::projects::ApplyCtx, r: &crate::projects::Request) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shipped_profile_without_a_short_name_gets_the_shipped_one() {
+        let s = crate::testkit::server("prof-short-names");
+        let fx6 = s.cfg.paths.cameras.join("sony-ilme-fx6.cam");
+        let text = std::fs::read_to_string(&fx6).unwrap();
+        let old: String = text.lines().filter(|l| !l.starts_with("short_name:")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&fx6, &old).unwrap();
+        // The admin's own profile, with no short name: left alone.
+        let own = s.cfg.paths.cameras.join("my-cam.cam");
+        std::fs::write(&own, old.replace("id: sony-ilme-fx6", "id: my-cam")).unwrap();
+        let said = add_shipped_short_names(&s.cfg);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("camera profile sony-ilme-fx6 saved (short_name) by serve"), "{said:?}");
+        let now = crate::profiles::parse_camera(&fx6, &std::fs::read_to_string(&fx6).unwrap()).unwrap();
+        assert_eq!(now.short_name, "FX6");
+        assert!(!std::fs::read_to_string(&own).unwrap().contains("short_name:"));
+        assert!(add_shipped_short_names(&s.cfg).is_empty(), "nothing the second time");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     const CAM: &str = "format: magvault-camera/1\n# a comment\nname: Sony A7S III\nid: sony-a7siii\nvendor: Sony\nfile_formats: XAVC S\ndefault_format: XAVC S\ngamma: S-Log3, Rec.709  # the gammas\ndefault_gamma: S-Log3\ngamut: S-Gamut3\ndefault_gamut: S-Gamut3\nmystery: kept\n";
 

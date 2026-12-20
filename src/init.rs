@@ -148,6 +148,11 @@ fn pointer_to(dir: &Path) -> Result<std::path::PathBuf> {
     Ok(p)
 }
 
+/// The shipped camera profile with this file name (`sony-ilme-fx6.cam`), as text.
+pub fn starter_camera(file: &str) -> Option<&'static str> {
+    STARTER_CAMERAS.iter().find(|(n, _)| *n == file).map(|(_, t)| *t)
+}
+
 pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done> {
     let (dir, mut created) = config_files(dir, root, &path_conf, MAGVAULT_CONF)?;
 
