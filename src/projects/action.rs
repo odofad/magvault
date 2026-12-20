@@ -43,6 +43,8 @@ crate::text_enum! {
         MagPurge = "mag-purge",
         ZmagForget = "zmag-forget",
         DriveFailing = "drive-failing",
+        ProfileSave = "profile-save",
+        ProfileDelete = "profile-delete",
     }
 }
 
@@ -67,6 +69,9 @@ pub enum Group {
     /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
     /// helper said in `notes`).
     Zmag,
+    /// The Profile Editor (admin only, PLAN.md D51): a camera or encoder profile saved or
+    /// deleted.
+    Profiles,
 }
 
 impl Group {
@@ -80,13 +85,14 @@ impl Group {
             Group::Settings => "settings",
             Group::Keys => "keys",
             Group::Zmag => "zmag",
+            Group::Profiles => "profiles",
         }
     }
 
     /// The admin's only (the account serve runs as).
     pub fn admin_only(self) -> bool {
         match self {
-            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => true,
+            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles => true,
             Group::Project | Group::Logging | Group::Library => false,
         }
     }
@@ -119,6 +125,8 @@ impl RequestAction {
             ZmagCopy => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
             DriveFailing => &[K::Name, K::Notes],
+            ProfileSave => &[K::Kind, K::Profile, K::New, K::From, K::Value],
+            ProfileDelete => &[K::Kind, K::Profile],
         }
     }
 
@@ -134,10 +142,11 @@ impl RequestAction {
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
+            ProfileSave | ProfileDelete => Group::Profiles,
         }
     }
 
-    /// The admin's only: the Encoder, Settings, keys, zmags.
+    /// The admin's only: the Encoder, Settings, keys, zmags, profiles.
     pub fn is_admin_only(self) -> bool {
         self.group().admin_only()
     }
@@ -170,6 +179,14 @@ pub enum Slot {
     Clip,
     /// A clip's whole logging (`log-clip`): its fields' lines.
     Log,
+    /// A profile's type, `camera` or `encoder` (`profile-save`, `profile-delete`).
+    Kind,
+    /// `new: yes`: the profile is made, never written over one that is there.
+    New,
+    /// The profile a new one is copied from.
+    From,
+    /// `value: <key> <value>`, repeatable: a profile's fields as the editor has them.
+    Value,
 }
 
 impl Slot {
@@ -191,6 +208,10 @@ impl Slot {
             Slot::Setting => &["setting"],
             Slot::PublicKey => &["public_key"],
             Slot::Clip => &["clip"],
+            Slot::Kind => &["kind"],
+            Slot::New => &["new"],
+            Slot::From => &["from"],
+            Slot::Value => &["value"],
             Slot::Log => &[
                 "description",
                 "technical_note",
@@ -228,6 +249,7 @@ mod tests {
                 ("keys", true, 2),
                 ("library", false, 3),
                 ("logging", false, 5),
+                ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),
                 ("zmag", true, 7),

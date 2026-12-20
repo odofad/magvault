@@ -3,7 +3,7 @@
 //! (submit, then wait for the answer).
 
 use super::action::{Group, RequestAction};
-use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
+use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody};
 use super::set_mode;
 use crate::config::Config;
 use crate::error::{Error, ErrorKind, Result};
@@ -93,6 +93,13 @@ impl Request {
         }
     }
 
+    pub fn profile(&self) -> Result<&ProfileBody> {
+        match &self.body {
+            Body::Profiles(b) => Ok(b),
+            _ => Err(not_of(self, "Profile Editor")),
+        }
+    }
+
     pub fn keys(&self) -> Result<&KeyBody> {
         match &self.body {
             Body::Keys(b) => Ok(b),
@@ -172,6 +179,7 @@ fn check_fields(r: &Request) -> Result<()> {
         Group::Settings => check_settings(r),
         Group::Keys => check_keys(r),
         Group::Zmag => check_zmag(r),
+        Group::Profiles => check_profile(r),
         Group::Project | Group::Encoder => Ok(()),
     }
 }
@@ -499,7 +507,9 @@ mod tests {
                 "mag-unevict",
                 "mag-purge",
                 "zmag-forget",
-                "drive-failing"
+                "drive-failing",
+                "profile-save",
+                "profile-delete"
             ]
         );
         let encoder: Vec<&str> =
@@ -639,6 +649,10 @@ mod tests {
                 Slot::PublicKey => format!("public_key: {}", crate::keys::fixtures::ED_B),
                 Slot::Clip => format!("clip: {U}"),
                 Slot::Log => "rating: 3\ntag: Lion".into(),
+                Slot::Kind => "kind: encoder".into(),
+                Slot::New => "new: yes".into(),
+                Slot::From => "from: default-320p".into(),
+                Slot::Value => "value: name Review 540\nvalue: height 540".into(),
             };
             text.push_str(&lines);
             text.push('\n');

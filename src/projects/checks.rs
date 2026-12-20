@@ -38,6 +38,31 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
 }
 
 /// A Settings request changes known roots, each to a one-line path.
+/// A Profile Editor request: a profile id (it is the file name, so never a path), only the
+/// type's own fields, a copy only of a new profile (PLAN.md D51).
+pub(super) fn check_profile(r: &Request) -> Result<()> {
+    let b = r.profile()?;
+    for id in std::iter::once(&b.id).chain((!b.from.is_empty()).then_some(&b.from)) {
+        if !crate::profiles::valid_id(id) {
+            crate::bail!("{id:?} is not a profile id");
+        }
+    }
+    if !b.from.is_empty() && !b.new {
+        crate::bail!("only a new profile is copied from another");
+    }
+    let keys = b.kind.keys();
+    for (k, v) in &b.values {
+        if !keys.contains(&k.as_str()) {
+            crate::bail!("{k:?} is not a field of {} profiles", b.kind);
+        }
+        check_card_field(k, v)?;
+    }
+    if r.action == RequestAction::ProfileSave && b.values.is_empty() {
+        crate::bail!("a profile-save request carries the profile's fields");
+    }
+    Ok(())
+}
+
 pub(super) fn check_settings(r: &Request) -> Result<()> {
     let b = r.settings()?;
     if b.roots.is_empty() {
@@ -91,5 +116,34 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
         }
         RequestAction::ZmagCopy => mag_ok().and_then(|()| zmag_ok()),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profile_edit::ProfileKind;
+
+    #[test]
+    fn a_profile_request_names_a_profile_id_and_only_its_types_fields() {
+        let save = |id: &str, new: bool, from: &str, values: &[(&str, &str)]| {
+            let mut r = Request::profile_delete(ProfileKind::Encoder, id).unwrap();
+            r.action = RequestAction::ProfileSave;
+            if let super::super::Body::Profiles(b) = &mut r.body {
+                b.new = new;
+                b.from = from.into();
+                b.values = values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            }
+            check_profile(&r).map_err(|e| e.into_msg())
+        };
+        assert!(save("review-540", true, "default-320p", &[("height", "540")]).is_ok());
+        assert!(save("../x", false, "", &[("height", "540")]).unwrap_err().contains("is not a profile id"));
+        assert!(save("a", true, "../b", &[("height", "540")]).unwrap_err().contains("is not a profile id"));
+        assert!(save("a", false, "b", &[("height", "540")]).unwrap_err().contains("only a new profile is copied"));
+        assert!(save("a", false, "", &[("gamma", "x")])
+            .unwrap_err()
+            .contains("\"gamma\" is not a field of encoder profiles"));
+        assert!(save("a", false, "", &[]).unwrap_err().contains("carries the profile's fields"));
+        assert!(check_profile(&Request::profile_delete(ProfileKind::Camera, "sony-fx6").unwrap()).is_ok());
     }
 }

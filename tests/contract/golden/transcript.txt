@@ -616,7 +616,8 @@ magvault profiles — camera and encoder profiles (server, admin)
 
 What the Profile Editor does: the .cam and .enc files in the cameras and encoders folders
 (path.conf), the source of truth. A save is checked as every reader checks it (refused with
-each problem while one fails) and changes only the changed lines; it is logged (profiles).
+each problem while one fails) and changes only the changed lines. set, new, copy and delete
+are requests serve applies and logs (profiles), so serve must be running.
 The id is the file name. Encoders: frame rate, aspect and audio channels are always the
 source's (not stored). A warning names queued jobs or magvault.conf using an encoder.
 
@@ -631,6 +632,7 @@ USAGE
   magvault profiles copy <from id> <new id> [<field>=<value>...]
   magvault profiles delete <id> [--yes]   (asks)
   --type camera|encoder   when both types have the id
+  --wait <seconds>        how long to wait for serve's answer (default 30)
 
 EXAMPLE
   magvault profiles set sony-a7siii "gamma=S-Log3, HLG, Rec.709" default_gamma=HLG

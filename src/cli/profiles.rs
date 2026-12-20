@@ -1,12 +1,13 @@
 //! `magvault profiles …` on the server (PLAN.md "Profile Editor module"), admin only: the
-//! Profile Editor from the command line, through the same `profile_edit` (the same checks,
-//! the same in-place save, the same log lines under `profiles`). A profile is named by its
-//! id (its file name); `--type camera|encoder` when both types have that id.
+//! Profile Editor from the command line, through the same `profile_edit` (the same checks
+//! and warnings), and the same `profile-save` / `profile-delete` requests serve applies and
+//! logs under `profiles` (PLAN.md D51). A profile is named by its id (its file name);
+//! `--type camera|encoder` when both types have that id.
 
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::profile_edit::{self as pe, Draft, Mark, ProfileKind, Row, LOCKED};
-use crate::{config, util};
+use crate::{config, projects, util};
 
 /// Server `magvault profiles …`.
 pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
@@ -15,9 +16,9 @@ pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()>
         None => None,
     };
     let yes = cli.yes();
+    let wait = cli.wait()?;
     cli.reject_unknown(&["--yes", "-y"])?;
-    let by =
-        super::common::require_admin(cfg, "camera and encoder profiles are the admin's (the account serve runs as)")?;
+    super::common::require_admin(cfg, crate::profile_edit::NOT_ADMIN)?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
     let args = &pos[pos.len().min(1)..];
@@ -27,25 +28,25 @@ pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()>
         ("set", [id, fields @ ..]) if !fields.is_empty() => {
             let mut d = open(cfg, kind, id)?;
             fill(&mut d, fields)?;
-            save(cfg, &d, &by)?
+            save(cfg, &d, wait)?
         }
         ("new", [id, fields @ ..]) => {
             let k = kind.ok_or_else(|| Error::new("profiles new needs --type camera|encoder".into()))?;
             let mut d = Draft::create(k, &k.dir(cfg), id, None)?;
             fill(&mut d, fields)?;
-            save(cfg, &d, &by)?
+            save(cfg, &d, wait)?
         }
         ("copy", [from, id, fields @ ..]) => {
             let src = open(cfg, kind, from)?;
             let mut d = Draft::create(src.kind, &src.kind.dir(cfg), id, Some(&src))?;
             fill(&mut d, fields)?;
-            save(cfg, &d, &by)?
+            save(cfg, &d, wait)?
         }
         ("delete", [id]) => {
             let d = open(cfg, kind, id)?;
             warn_in_use(cfg, &d);
             confirmed(yes, &format!("delete {}", d.path.display()))?;
-            vec![pe::delete(cfg, d.kind, &d.path, &by)?]
+            vec![send(cfg, &projects::Request::profile_delete(d.kind, &d.id())?, wait)?]
         }
         ("list" | "show" | "set" | "new" | "copy" | "delete", _) => {
             bail!("profiles {sub}: wrong arguments (see `magvault profiles --help`)")
@@ -87,14 +88,23 @@ fn fill(d: &mut Draft, fields: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// Save as the screen's Ctrl+S: refused, with every ✖, while a check fails.
-fn save(cfg: &config::Config, d: &Draft, by: &str) -> Result<Vec<String>> {
+/// Save as the screen's Ctrl+S: refused, with every ✖, while a check fails; else a
+/// `profile-save` request, which serve checks again and applies.
+fn save(cfg: &config::Config, d: &Draft, wait: std::time::Duration) -> Result<Vec<String>> {
     let bad: Vec<String> = d.checks().into_iter().filter(|c| c.mark == Mark::Bad).map(|c| c.text).collect();
     if !bad.is_empty() {
         bail!("not saved:\n  ✖ {}", bad.join("\n  ✖ "));
     }
+    if !d.dirty() {
+        bail!("nothing to save: no value changed");
+    }
     warn_in_use(cfg, d);
-    Ok(vec![pe::save(cfg, d, by)?])
+    Ok(vec![send(cfg, &projects::Request::profile_save(d)?, wait)?])
+}
+
+/// Send `r` to serve and wait for its answer.
+fn send(cfg: &config::Config, r: &projects::Request, wait: std::time::Duration) -> Result<String> {
+    Ok(projects::run(cfg, r, wait)?.message)
 }
 
 fn warn_in_use(cfg: &config::Config, d: &Draft) {
@@ -169,11 +179,12 @@ mod tests {
         );
         let mut d = open(cfg, Some(ProfileKind::Camera), "sony-a7siii").unwrap();
         fill(&mut d, &s(&["default_gamma=HLG"])).unwrap();
-        let e = save(cfg, &d, "op").unwrap_err().msg().to_string();
+        let now = std::time::Duration::ZERO;
+        let e = save(cfg, &d, now).unwrap_err().msg().to_string();
         assert!(e.starts_with("not saved:\n  ✖ default_gamma must be one of gamma"), "{e}");
         assert!(fill(&mut d, &s(&["id=x"])).is_err() && fill(&mut d, &s(&["nope"])).is_err());
         let mut n = Draft::create(ProfileKind::Camera, &cfg.paths.cameras, "test-cam", None).unwrap();
-        assert!(save(cfg, &n, "op").is_err(), "a new camera needs its lists");
+        assert!(save(cfg, &n, now).is_err(), "a new camera needs its lists");
         fill(
             &mut n,
             &s(&[
@@ -186,7 +197,10 @@ mod tests {
             ]),
         )
         .unwrap();
-        assert!(save(cfg, &n, "op").unwrap()[0].starts_with("camera profile test-cam created by op"));
+        // Valid: what it sends is applied as serve applies it (PLAN.md D51).
+        let r = projects::Request::profile_save(&n).unwrap();
+        let (said, _) = projects::apply(cfg, &srv.db, &srv.log, &r, "op").unwrap();
+        assert!(said.starts_with("camera profile test-cam created by op"), "{said}");
         assert!(open(cfg, None, "nope").is_err());
         let _ = std::fs::remove_dir_all(&srv.root);
     }

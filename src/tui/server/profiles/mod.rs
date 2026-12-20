@@ -3,8 +3,8 @@
 //! (one row per schema field; the encoder's encode-time rules as "source (locked)"), 4 the
 //! file as it would be written and its checks. `n` new, `c` duplicate, `x` delete (asks),
 //! `r` reload, Ctrl+S save (blocked while a check fails), Esc back (asks when unsaved).
-//! The work on files is `profile_edit`'s, shared with `magvault profiles`; the loop does
-//! it ([`perform`]), so a key only changes the state.
+//! A save or delete is a request serve applies (PLAN.md D51), as `magvault profiles` sends;
+//! reading files is the loop's ([`perform`]), so a key only changes the state.
 //!
 //! Files: this one (the state, its keys and the work), `view`.
 
@@ -60,8 +60,10 @@ pub enum ProfAct {
         id: String,
         copy: bool,
     },
-    Save,
-    Delete,
+    /// serve answered the save or delete sent for [`Profiles::pending`].
+    Answered {
+        ok: bool,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -80,6 +82,8 @@ pub struct Profiles {
     pub in_use: Vec<Check>,
     /// The last thing that happened: (fine, text).
     pub note: Option<Note>,
+    /// The profile a save or delete was sent for, until serve answers.
+    pub pending: Option<String>,
 }
 
 impl Profiles {
@@ -132,9 +136,9 @@ fn open(cfg: &Config, p: &mut Profiles) {
     p.in_use = p.draft.as_ref().map(|d| pe::in_use(cfg, p.kind, &d.id())).unwrap_or_default();
 }
 
-/// The loop's work: read, create, save, delete (each logged by `profile_edit`).
+/// The loop's work: read, create, and the files again once serve has answered.
 pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
-    let by = app.user.clone();
+    let said = app.status.clone();
     let p = &mut app.profiles;
     match act {
         ProfAct::Load => load(cfg, p),
@@ -151,28 +155,16 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
                 Err(e) => p.note = Some(Note::warn(e.into_msg())),
             }
         }
-        ProfAct::Save => {
-            let Some(d) = &p.draft else { return };
-            let id = d.id();
-            match pe::save(cfg, d, &by) {
-                Ok(line) => {
-                    p.note = Some(Note::good(line));
-                    p.files = pe::list(p.kind, &p.kind.dir(cfg));
-                    p.fsel = p.files.iter().position(|e| e.id == id).unwrap_or(0);
-                    open(cfg, p);
-                }
-                Err(e) => p.note = Some(Note::warn(e.into_msg())),
-            }
-        }
-        ProfAct::Delete => {
-            let Some(e) = p.files.get(p.fsel).cloned() else { return };
-            match pe::delete(cfg, p.kind, &e.path, &by) {
-                Ok(line) => {
-                    p.note = Some(Note::good(line));
-                    p.draft = None;
-                    load(cfg, p);
-                }
-                Err(err) => p.note = Some(Note::warn(err.into_msg())),
+        ProfAct::Answered { ok } => {
+            let id = p.pending.take();
+            p.note = said;
+            if ok {
+                // Saved or deleted: the file as serve wrote it (or the next one) is opened.
+                p.draft = None;
+                p.files = pe::list(p.kind, &p.kind.dir(cfg));
+                p.fsel = id.and_then(|id| p.files.iter().position(|e| e.id == id)).unwrap_or(p.fsel);
+                p.fsel = p.fsel.min(p.files.len().saturating_sub(1));
+                open(cfg, p);
             }
         }
     }
@@ -307,7 +299,7 @@ impl App {
         }
     }
 
-    /// Ctrl+S: blocked while a check fails (said), else the loop saves.
+    /// Ctrl+S: blocked while a check fails (said), else a `profile-save` request to serve.
     fn profiles_save(&mut self) -> Option<Action> {
         let p = &mut self.profiles;
         let d = p.draft.as_ref()?;
@@ -319,7 +311,9 @@ impl App {
             p.note = Some(Note::good("nothing to save".into()));
             return None;
         }
-        Some(Action::Profiles(ProfAct::Save))
+        let r = crate::projects::Request::profile_save(d).ok()?;
+        p.pending = Some(d.id());
+        Some(Action::Submit(vec![r]))
     }
 
     /// The answer to a question.
@@ -342,7 +336,13 @@ impl App {
                     None
                 }
             },
-            Ask::Delete => (k.code == KeyCode::Char('y')).then_some(Action::Profiles(ProfAct::Delete)),
+            Ask::Delete if k.code == KeyCode::Char('y') => {
+                let id = p.files.get(p.fsel)?.id.clone();
+                let r = crate::projects::Request::profile_delete(p.kind, &id).ok()?;
+                p.pending = Some(id);
+                Some(Action::Submit(vec![r]))
+            }
+            Ask::Delete => None,
             Ask::Discard(t) => match k.code {
                 KeyCode::Char('y') => self.profiles_then(t),
                 _ => None,

@@ -59,7 +59,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D48 | Schema 6: projects.merged_into; the unused seq columns dropped | built 20 December |
 | D49 | Project names match without letter case, everywhere | built 20 December |
 | D50 | magvault.conf is checked whole when it is loaded | built 20 December |
-| D51 | Profile changes are requests serve applies | decided 20 December; to build |
+| D51 | Profile changes are requests serve applies | built 20 December |
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
 | D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
 | D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
@@ -520,7 +520,7 @@ Single admin-only module that owns creation, editing, duplication and deletion o
 - Encoder / proxy profiles (ffmpeg presets)
 - Any future profile type
 
-Files on disk remain the source of truth. The module reloads the relevant folders and the server serves the updated lists. Normal operators never see the Profile Editor.
+Files on disk remain the source of truth. The module reloads the relevant folders and the server serves the updated lists. Normal operators never see the Profile Editor. A save or delete is a request serve applies (D51).
 
 Built in Phase 5 (16 December 2026), with `magvault profiles`:
 - A save is checked by the same parse every reader uses (so a saved file is a file serve and ingest load), and is blocked while a check fails. Camera: every `default_*` must be in its list.
@@ -2424,7 +2424,8 @@ The owner decided on 20 December 2026, from the maintainability audit (C15), tha
 
 - **`profile-save` and `profile-delete`** are requests in the admin's spool, applied and logged by serve like every other change to server data. serve stays the one writer.
 - **Admin only**, as the editor is today (D5).
-- **One path** for the server TUI's editor now and for any later client or CLI editor.
+- **One path** for the server TUI's editor, `magvault profiles`, and any later client editor.
+- **Built 20 December 2026.** The request carries `kind:`, `profile:`, `new: yes` for a new profile, `from:` for a copy, and one `value: <key> <value>` line per field (`docs/formats.md`). serve starts from the file on disk, sets the fields, checks and writes it in `profile_edit::apply_tx`; the editor's and the CLI's checks and in-use warnings stay as they were. The editor and `magvault profiles` now need serve running, as Settings does.
 
 ### D52. The root helper refuses the other side's verbs (decided 2026-12-20)
 

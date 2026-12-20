@@ -15,11 +15,25 @@ fn editor(name: &str, kind: ProfileKind) -> (crate::testkit::Server, App) {
     (s, a)
 }
 
-/// Run the loop's work for the keys pressed.
+/// Run the loop's work for the keys pressed; a request is applied as serve applies it
+/// (PLAN.md D51), and its answer handed back as the loop does.
 fn run(s: &crate::testkit::Server, a: &mut App, keys: &[KeyEvent]) {
     for act in press(a, keys) {
-        if let Action::Profiles(p) = act {
-            perform(&s.cfg, a, p);
+        match act {
+            Action::Profiles(p) => perform(&s.cfg, a, p),
+            Action::Submit(reqs) => {
+                let answers = reqs
+                    .iter()
+                    .map(|r| match crate::projects::apply(&s.cfg, &s.db, &s.log, r, "magvault") {
+                        Ok((said, p)) => crate::projects::Outcome::done(said, p),
+                        Err(e) => crate::projects::Outcome::not_done(&e, String::new()),
+                    })
+                    .collect();
+                if let Action::Profiles(p) = a.answered(answers, None) {
+                    perform(&s.cfg, a, p);
+                }
+            }
+            _ => {}
         }
     }
 }

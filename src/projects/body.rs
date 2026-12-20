@@ -100,6 +100,21 @@ impl ZmagBody {
     }
 }
 
+/// The Profile Editor (admin only, PLAN.md D51): a camera or encoder profile.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProfileBody {
+    /// `camera` or `encoder` (file: `kind:`).
+    pub kind: crate::profile_edit::ProfileKind,
+    /// The profile's id, its file name (file: `profile:`).
+    pub id: String,
+    /// `profile-save`: the profile is made, never written over one that is there.
+    pub new: bool,
+    /// `profile-save` of a new profile: the profile it is a copy of; empty: the template.
+    pub from: String,
+    /// `profile-save`: every field as the editor has it, (key, value), in the type's order.
+    pub values: Vec<(String, String)>,
+}
+
 /// A request's fields, by its action's group.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Body {
@@ -110,6 +125,7 @@ pub enum Body {
     Settings(SettingsBody),
     Keys(KeyBody),
     Zmag(ZmagBody),
+    Profiles(ProfileBody),
 }
 
 impl Default for Body {
@@ -129,6 +145,7 @@ impl Body {
             Group::Settings => Body::Settings(SettingsBody::default()),
             Group::Keys => Body::Keys(KeyBody::default()),
             Group::Zmag => Body::Zmag(ZmagBody::default()),
+            Group::Profiles => Body::Profiles(ProfileBody::default()),
         }
     }
 
@@ -187,6 +204,7 @@ impl Body {
                 line("notes", &b.said);
                 line("mag", &b.mag);
             }
+            Body::Profiles(b) => s.push_str(&render_profile(b)),
         }
     }
 
@@ -215,6 +233,7 @@ impl Body {
                 Body::Keys(b)
             }
             Group::Zmag => Body::Zmag(parse_zmag(action, kv)?),
+            Group::Profiles => Body::Profiles(parse_profile(kv)?),
         })
     }
 }
@@ -283,6 +302,45 @@ fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody
         _ => b.zmag = name,
     }
     Ok(b)
+}
+
+/// A Profile Editor request's lines after `action:`.
+fn render_profile(b: &ProfileBody) -> String {
+    let mut s = format!("kind: {}\nprofile: {}\n", b.kind, b.id);
+    if b.new {
+        s.push_str("new: yes\n");
+    }
+    if !b.from.is_empty() {
+        s.push_str(&format!("from: {}\n", b.from));
+    }
+    for (k, v) in &b.values {
+        s.push_str(&format!("value: {k} {v}\n"));
+    }
+    s
+}
+
+/// A Profile Editor request's lines; `value:` lines as `setting:` lines are split.
+fn parse_profile(kv: &[(String, String)]) -> Result<ProfileBody> {
+    let kind = value(kv, "kind");
+    let new = match value(kv, "new").as_str() {
+        "" => false,
+        "yes" => true,
+        other => crate::bail!("new must be yes, not {other:?}"),
+    };
+    Ok(ProfileBody {
+        kind: kind.parse().map_err(|_| Error::new(format!("kind {kind:?}: camera or encoder")))?,
+        id: value(kv, "profile"),
+        new,
+        from: value(kv, "from"),
+        values: kv
+            .iter()
+            .filter(|(k, _)| k == "value")
+            .map(|(_, v)| {
+                let (k, v) = v.split_once(' ').unwrap_or((v, ""));
+                (k.to_string(), v.trim().to_string())
+            })
+            .collect(),
+    })
 }
 
 /// `setting: <key> <value>` lines.

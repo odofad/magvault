@@ -28,6 +28,7 @@ pub(super) fn not_admin(a: RequestAction) -> &'static str {
         Group::Settings => NOT_ADMIN_SETTINGS,
         Group::Keys => NOT_ADMIN_KEYS,
         Group::Zmag => crate::zmag::apply::NOT_ADMIN,
+        Group::Profiles => crate::profile_edit::NOT_ADMIN,
         // Never asked: these are open to any account that may send requests.
         Group::Encoder | Group::Project | Group::Logging | Group::Library => crate::encoder::NOT_ADMIN,
     }
@@ -226,7 +227,7 @@ fn after_commit(cx: &ApplyCtx, r: &Request, msg: String) -> String {
     let done = match r.action.group() {
         Group::Library => crate::library::apply::after(cx, r),
         Group::Logging => crate::cliplog::apply::after(cx, r),
-        Group::Project | Group::Encoder | Group::Settings | Group::Keys | Group::Zmag => return msg,
+        Group::Project | Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles => return msg,
     };
     let module = r.action.module();
     match done {
@@ -250,6 +251,7 @@ fn module_apply(cx: &ApplyCtx, r: &Request) -> Option<Result<Applied>> {
         Group::Library => crate::library::apply::apply_tx(cx, r),
         Group::Keys => key_apply(cx.cfg, r).map(Applied::said),
         Group::Zmag => crate::zmag::apply::apply_tx(cx, r),
+        Group::Profiles => crate::profile_edit::apply_tx(cx, r),
         Group::Settings => r.settings().and_then(|b| crate::config::roots::save(&cx.cfg.dir, &b.roots)).map(|said| {
             Applied::said(format!("path.conf saved ({}); restart serve to use the new roots", said.join("; ")))
         }),

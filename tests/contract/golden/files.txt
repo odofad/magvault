@@ -1051,13 +1051,13 @@ by: root
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
-29
+31
 
 === <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
 format: magvault-seq/1
 1
 
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (29 file(s))
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (31 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1097,6 +1097,16 @@ format: magvault-outcome/1
 status: ok
 project: 
 message: custom job <ID8> for 20250520_<UUID>: priority 3
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
 --- next copy
 format: magvault-outcome/1
 status: ok

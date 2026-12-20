@@ -159,6 +159,15 @@ still on disk, clear its working copy from the server); `zmag-forget` carries th
 line, at most 300 bytes): serve remembers the drive as SMART failing (`failing_drives`,
 schema 4).
 
+**Profile requests** (PLAN.md D51). `profile-save` and `profile-delete` (admin only, from
+the Profile Editor and `magvault profiles`) carry `kind:` (`camera` or `encoder`) and
+`profile:` (the id, which is the file name). A save adds `new: yes` for a profile that is
+made (never written over one that is there), `from:` the profile a new one copies, and one
+`value: <key> <value>` line per field of the type (the value the rest of the line). serve
+starts from the file on disk (a new one: from the copied profile, or the template), sets
+the fields, checks it as every reader does, writes only the changed lines and answers with
+the `profiles` log line.
+
 **Settings requests.** `settings-save` (admin only, from the server's Settings screen)
 carries one `setting: <key> <value>` line per changed `path.conf` root (at least one; the
 key is one of the eight roots, the value the rest of the line, spaces included). serve

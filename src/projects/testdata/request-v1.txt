@@ -216,3 +216,21 @@ action: drive-failing
 name: Z1Z91EMK
 notes: smart: FAILING_NOW
 ---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: profile-save
+kind: encoder
+profile: 320p
+new: yes
+from: default-320p
+value: name Review 540
+value: height 540
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: profile-delete
+kind: encoder
+profile: 320p
+---

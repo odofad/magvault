@@ -6,7 +6,7 @@
 //! Each returns `Err` only when no request id can be made (no random source).
 
 use super::action::{Group, RequestAction, Slot};
-use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProjectBody, SettingsBody, ZmagBody};
+use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody};
 use super::request::Request;
 use crate::cardinfo::Requirements;
 use crate::cliplog::ClipLog;
@@ -131,6 +131,26 @@ impl Request {
     // ---- Settings, keys, zmags ---------------------------------------------------------
 
     /// `settings-save`: the changed `path.conf` roots, (key, value).
+    /// `profile-save`: the draft's fields, as the Profile Editor has them (PLAN.md D51).
+    pub fn profile_save(d: &crate::profile_edit::Draft) -> Result<Request> {
+        let b = ProfileBody {
+            kind: d.kind,
+            id: d.id(),
+            new: d.new,
+            from: d.from.clone().unwrap_or_default(),
+            values: d.values.clone(),
+        };
+        with(RequestAction::ProfileSave, Body::Profiles(b))
+    }
+
+    /// `profile-delete`: the profile `id` of type `kind`.
+    pub fn profile_delete(kind: crate::profile_edit::ProfileKind, id: &str) -> Result<Request> {
+        with(
+            RequestAction::ProfileDelete,
+            Body::Profiles(ProfileBody { kind, id: id.into(), ..ProfileBody::default() }),
+        )
+    }
+
     pub fn settings_save(changes: Vec<(String, String)>) -> Result<Request> {
         with(RequestAction::SettingsSave, Body::Settings(SettingsBody { roots: changes }))
     }

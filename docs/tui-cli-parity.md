@@ -210,7 +210,8 @@ through sudo (the password asked every time) and are logged as the screen logs t
 ### Profile Editor screen (admin)
 
 Camera and encoder profiles (PLAN.md "Profile Editor module"; Phase 5). `magvault profiles`
-does every action through the same `profile_edit` checks, save and log lines.
+does every action through the same `profile_edit` checks and the same `profile-save` /
+`profile-delete` requests, which serve applies and logs (D51).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|

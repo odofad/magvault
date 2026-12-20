@@ -50,6 +50,8 @@ srv: INFO   logging   log-card by <USER>: the logging of 20250523_<UUID> is on i
 srv: INFO   logging   log-revert by <USER>: logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 srv: INFO   profiles  encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   profiles  encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
+srv: INFO   profiles  profile-delete by <USER>: encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
+srv: INFO   profiles  profile-save by <USER>: encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD · long-GOP
 srv: INFO   project   close by <USER>: Spare2 closed (hidden from ingest)
 srv: INFO   project   create by <USER>: real project Field created (requires 25 fps · HD)

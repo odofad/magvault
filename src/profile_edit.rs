@@ -188,6 +188,8 @@ pub struct Draft {
     /// The file's text as read; a new profile's template until it is saved.
     pub original: String,
     pub new: bool,
+    /// A new profile copied from another: that profile's id.
+    pub from: Option<String>,
     /// One value per schema key, in [`ProfileKind::keys`] order.
     pub values: Vec<(String, String)>,
 }
@@ -207,7 +209,7 @@ impl Draft {
         let kv = parse_config(&text);
         let get = |k: &str| kv.iter().rev().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_default();
         let values = kind.keys().into_iter().map(|k| (k.to_string(), get(k))).collect();
-        Draft { kind, path: path.to_path_buf(), original: text, new: false, values }
+        Draft { kind, path: path.to_path_buf(), original: text, new: false, from: None, values }
     }
 
     /// A new profile `id` in `dir`, from the template; or a duplicate of `from` under it.
@@ -227,7 +229,7 @@ impl Draft {
             None => kind.template(id),
             Some(src) => set_keys(&src.text(), &[("id".to_string(), id.to_string())]),
         };
-        Ok(Draft { new: true, ..Draft::from_text(kind, &path, original) })
+        Ok(Draft { new: true, from: from.map(Draft::id), ..Draft::from_text(kind, &path, original) })
     }
 
     pub fn id(&self) -> String {
@@ -360,7 +362,7 @@ pub fn in_use(cfg: &Config, kind: ProfileKind, id: &str) -> Vec<Check> {
 ///
 /// # Errors
 /// A check fails, or the file cannot be written.
-pub fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
+fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
     if let Some(c) = d.checks().iter().find(|c| c.mark == Mark::Bad) {
         crate::bail!("not saved: {}", c.text);
     }
@@ -381,12 +383,54 @@ pub fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
 ///
 /// # Errors
 /// It cannot be removed.
-pub fn delete(cfg: &Config, kind: ProfileKind, path: &Path, by: &str) -> Result<String> {
+fn delete(cfg: &Config, kind: ProfileKind, path: &Path, by: &str) -> Result<String> {
     std::fs::remove_file(path).map_err(|e| Error::new(format!("cannot delete {}: {e}", path.display())))?;
     let id = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let line = format!("{kind} profile {id} deleted by {by}: {}", path.display());
     crate::log::Log::new(&cfg.paths.logs).info("profiles", &line);
     Ok(line)
+}
+
+/// Why another account may not change a profile.
+pub const NOT_ADMIN: &str =
+    "camera and encoder profiles are the admin's (the account serve runs as); this account cannot change them";
+
+/// serve applies a `profile-save` or `profile-delete` (PLAN.md D51): the one writer of the
+/// profile files. A save starts from the file on disk (a new profile: from the profile it
+/// copies, or the template), sets the request's fields and writes it when every check
+/// passes, as the editor's Ctrl+S did; logged under `profiles` with who asked.
+///
+/// # Errors
+/// No such profile, a new one that is there already, a check that fails, or a file that
+/// cannot be read, written or removed.
+pub fn apply_tx(cx: &crate::projects::ApplyCtx, r: &crate::projects::Request) -> Result<crate::projects::Applied> {
+    use crate::projects::{Applied, RequestAction};
+    let b = r.profile()?;
+    let dir = b.kind.dir(cx.cfg);
+    let path = dir.join(format!("{}.{}", b.id, b.kind.ext()));
+    let said = match r.action {
+        RequestAction::ProfileDelete if !path.is_file() => crate::bail!("no {} profile {}", b.kind, b.id),
+        RequestAction::ProfileDelete => delete(cx.cfg, b.kind, &path, cx.by)?,
+        _ => {
+            let mut d = if b.new {
+                let from = match b.from.as_str() {
+                    "" => None,
+                    id => Some(Draft::open(b.kind, &dir.join(format!("{id}.{}", b.kind.ext())))?),
+                };
+                Draft::create(b.kind, &dir, &b.id, from.as_ref())?
+            } else if path.is_file() {
+                Draft::open(b.kind, &path)?
+            } else {
+                crate::bail!("no {} profile {}", b.kind, b.id)
+            };
+            // The id is the file name: carried as it is, never changed by a save.
+            for (k, v) in b.values.iter().filter(|(k, v)| !(k == "id" && *v == b.id)) {
+                d.set(k, v).map_err(Error::new)?;
+            }
+            save(cx.cfg, &d, cx.by)?
+        }
+    };
+    Ok(Applied::said(said))
 }
 
 #[cfg(test)]
@@ -460,6 +504,39 @@ mod tests {
         assert!(log.contains("encoder profile review-720 deleted by op"), "{log}");
         let entries = list(ProfileKind::Encoder, &dir);
         assert!(entries.iter().any(|e| e.id == "review-540" && e.problem.is_none()));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn serve_applies_profile_requests_from_the_file_on_disk() {
+        // PLAN.md D51: the editor and the CLI send requests; serve writes the files.
+        use crate::projects::{apply, Request};
+        let s = crate::testkit::server("profile-edit-requests");
+        let dir = ProfileKind::Encoder.dir(&s.cfg);
+        let send = |r: &Request| apply(&s.cfg, &s.db, &s.log, r, "wium").map(|(said, _)| said);
+        // A copy: from the source file, with the request's fields.
+        let src = Draft::open(ProfileKind::Encoder, &dir.join("default-320p.enc")).unwrap();
+        let mut d = Draft::create(ProfileKind::Encoder, &dir, "review-540", Some(&src)).unwrap();
+        d.set("height", "540").unwrap();
+        let said = send(&Request::profile_save(&d).unwrap()).unwrap();
+        assert!(said.starts_with("encoder profile review-540 created by wium"), "{said}");
+        let text = std::fs::read_to_string(dir.join("review-540.enc")).unwrap();
+        assert!(text.contains("height: 540") && text.contains("id: review-540"), "{text}");
+        // New again: refused, never written over.
+        assert!(send(&Request::profile_save(&d).unwrap()).unwrap_err().msg().contains("exists already"));
+        // An edit: from the file as it is now; a check that fails is refused.
+        let mut e = Draft::open(ProfileKind::Encoder, &dir.join("review-540.enc")).unwrap();
+        e.set("height", "720").unwrap();
+        assert!(send(&Request::profile_save(&e).unwrap()).unwrap().contains("saved (height)"));
+        e.set("codec", "h264_vaapi").unwrap();
+        assert!(send(&Request::profile_save(&e).unwrap()).unwrap_err().msg().starts_with("not saved: "));
+        // Delete; a missing one is said.
+        assert!(send(&Request::profile_delete(ProfileKind::Encoder, "review-540").unwrap())
+            .unwrap()
+            .contains("deleted"));
+        assert!(!dir.join("review-540.enc").exists());
+        let gone = send(&Request::profile_delete(ProfileKind::Encoder, "review-540").unwrap()).unwrap_err();
+        assert_eq!(gone.msg(), "no encoder profile review-540");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

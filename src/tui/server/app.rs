@@ -355,11 +355,17 @@ impl App {
             None if ok => Note::good(text),
             None => Note::warn(text),
         });
+        if self.profiles.pending.is_some() {
+            return Action::Profiles(super::profiles::ProfAct::Answered { ok });
+        }
         Action::Refresh
     }
 
     /// Nothing was sent (serve down, spool not writable), or no answer in time.
     pub fn not_sent(&mut self, why: String) {
+        if self.profiles.pending.take().is_some() {
+            self.profiles.note = Some(Note::warn(why.clone()));
+        }
         self.status = Some(Note::warn(why));
     }
 
