@@ -438,7 +438,9 @@ fn summary(answers: &[Outcome]) -> (bool, String) {
         (Some(first), _) => {
             (false, format!("{} of {n} not done; the first {} (each in the log)", refused.len(), first.said()))
         }
-        (None, Some(last)) => (true, format!("{n} done (each in the log); the last: {}", last.message)),
+        // Accepted, not done: a copy or a job serve accepted is queued. What it says comes
+        // first, since the line may be cut.
+        (None, Some(last)) => (true, format!("{n} accepted by serve; the last: {} (each in the log)", last.message)),
         (None, None) => (true, String::new()),
     }
 }
@@ -501,7 +503,10 @@ mod tests {
             }
         };
         let six: Vec<Outcome> = (1..=6).map(|i| o(true, &format!("copy of mag {i} to zmag-11 queued"))).collect();
-        assert_eq!(summary(&six), (true, "6 done (each in the log); the last: copy of mag 6 to zmag-11 queued".into()));
+        assert_eq!(
+            summary(&six),
+            (true, "6 accepted by serve; the last: copy of mag 6 to zmag-11 queued (each in the log)".into())
+        );
         let mut mixed = six.clone();
         mixed[2] = o(false, "mag 3 is already on zmag-11");
         assert_eq!(summary(&mixed), (false, "1 of 6 refused: mag 3 is already on zmag-11 (each in the log)".into()));
