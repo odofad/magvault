@@ -80,7 +80,7 @@ pub(super) fn ingest(cc: &config::ClientConfig, cli: &mut Cli) -> Result<ExitCod
     let roots = scan_roots(cli);
     let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
     let set_label = cli.take("--set");
-    cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--force"])?;
+    cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--allow-empty", "--force"])?;
     let cams = profiles::load_cameras(&cc.cameras).profiles;
     base.source = source_or_card(&cli.positional, &cams, &roots, base.yes)?;
     let a = client_ingest::ClientArgs {

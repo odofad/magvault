@@ -39,8 +39,8 @@ mod project;
 mod verify;
 pub use cards::{build_record, write_cards, CardExtras};
 pub use check::{
-    check_requirements, check_source, check_space, choose_details, confirm_mixed, load_cameras_logged, print_summary,
-    probe_source, require_tool, requirement_lines,
+    check_requirements, check_source, check_space, choose_details, confirm_clips, confirm_mixed, load_cameras_logged,
+    print_summary, probe_source, require_tool, requirement_lines,
 };
 use commit::resolve_320p_profile;
 pub use commit::{commit_db, proxy_profile_id};
@@ -98,6 +98,8 @@ pub struct Args {
     pub mixed_ok: bool,
     /// `--force`: ingest a card this client already dumped again (a new mag).
     pub force: bool,
+    /// `--allow-empty`: ingest a card with no clips (its files only).
+    pub allow_empty: bool,
 }
 
 /// The project kind (owned by the projects store; named here as before).
@@ -274,6 +276,7 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     }
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, a, &d, &project, &extra, ui);
+    confirm_clips(a, &probe, ui)?;
     confirm_mixed(a, &d, ui)?;
     if !a.yes && !ui.confirm("Pull (verified copy) with these values?")? {
         crate::bail!("cancelled; nothing was written");

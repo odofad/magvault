@@ -97,6 +97,8 @@ FLAGS
                          ingested with a warning; the mismatch is logged to the project)
   --mixed-ok             accept a card whose clips name more than one camera (otherwise
                          ingest asks, and --yes refuses)
+  --allow-empty          ingest a card with no clips, its files only (otherwise ingest
+                         asks, and --yes refuses)
   --force                (client) ingest a card this client already dumped again, as a new
                          mag (otherwise ingest warns \"already dumped\" and asks; --yes
                          refuses)

@@ -137,6 +137,7 @@ No project folders on disk. All project relationships live in the database.
 
 - One physical card = one mag, unless explicitly split later.
 - One camera only. No mixing sources, cameras, or formats inside a mag. A card whose live media names more than one camera is never ingested silently: ingest warns and asks; `--yes` refuses unless `--mixed-ok` is given, and the mag card then records every model (`mixed_cameras`).
+- A card with no clips (licence files, a card the camera only formatted) is never ingested silently either (owner, 21 December 2026, after the FX6 PMHOME image in the retest at ec03615): the summary says only its files would be kept, ingest asks, and `--yes` refuses unless `--allow-empty` is given. The client TUI asks the same before a pull. Photo-only cards count as media from Phase 8b (D30).
 - Folder name: `<YYYYMMDD>_<mag-uuid>`. Date is the **shoot day** (guessed from camera date-modified or earliest media date, confirmed by operator). Never renamed after creation. From Phase 7 the name also carries the shoot location, the camera and the kind: `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<mag-uuid>` (D37, D40).
 - Contents: exact verified copy of the card (original filenames + matching sidecars). If it was not on the SD card, it is not in the mag folder — except `magcard.txt`, the ASC MHL inventory, and the hidden `.magvault/` backups of the card.
 - No junk filter. Files that were on the card are copied, including `SALVAGE.TMP`, sidecars, and other non-media. Magvault does not drop them.

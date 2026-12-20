@@ -123,6 +123,31 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
 /// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than
 /// one camera is never ingested silently: the operator is warned and asked; `--yes`
 /// refuses unless `--mixed-ok` is given.
+/// A card with no clips (licence files, a card the camera only formatted): its files are kept
+/// as a mag only after a deliberate yes, or with `--allow-empty`; `--yes` alone refuses
+/// (owner, 21 December 2026). Before anything is copied.
+///
+/// # Errors
+/// Refused, or the operator said no.
+pub fn confirm_clips(a: &Args, probe: &Probe, ui: &dyn Ui) -> Result<()> {
+    if !probe.clips.is_empty() {
+        return Ok(());
+    }
+    let msg = "no clips on this card: only its files would be kept (no 320p proxies, nothing to log)";
+    if a.allow_empty {
+        ui.say(&format!("WARNING: {msg} (accepted with --allow-empty)"));
+        return Ok(());
+    }
+    if a.yes {
+        crate::bail!("{msg}. Nothing copied. Pass --allow-empty to ingest its files anyway.");
+    }
+    ui.say(&format!("WARNING: {msg}."));
+    if !ui.confirm("Ingest its files as a mag anyway?")? {
+        crate::bail!("cancelled (no clips); nothing was written");
+    }
+    Ok(())
+}
+
 pub fn confirm_mixed(a: &Args, d: &Details, ui: &dyn Ui) -> Result<()> {
     if d.mixed.is_empty() {
         return Ok(());
@@ -338,6 +363,30 @@ mod tests {
         }
         assert!(choose_details(&base, &probe, &[], &card).is_err(), "no camera profiles at all");
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_with_no_clips_is_asked_about_and_refused_with_yes_alone() {
+        let dir = testkit::scratch("ingest-no-clips");
+        let card = dir.join("CARD/PMBP");
+        std::fs::create_dir_all(&card).unwrap();
+        std::fs::write(card.join("LICENSE.TXT"), b"licence").unwrap();
+        let empty = probe::probe(&dir.join("CARD"), false).unwrap();
+        assert!(empty.clips.is_empty());
+        let yes = Args { yes: true, ..Default::default() };
+        let e = confirm_clips(&yes, &empty, &Recorder::default()).unwrap_err().into_msg();
+        assert!(
+            e.starts_with("no clips on this card") && e.ends_with("Pass --allow-empty to ingest its files anyway.")
+        );
+        assert!(confirm_clips(&Args { allow_empty: true, ..yes.clone() }, &empty, &Recorder::default()).is_ok());
+        for (answer, ok) in [(true, true), (false, false)] {
+            let ui = Recorder { answer: Some(answer), ..Default::default() };
+            assert_eq!(confirm_clips(&Args::default(), &empty, &ui).is_ok(), ok, "answered {answer}");
+            assert_eq!(ui.questions.lock().unwrap()[0], "Ingest its files as a mag anyway?");
+        }
+        let with_clips = probe::probe(&super::super::tests::card(&dir), false).unwrap();
+        assert!(confirm_clips(&yes, &with_clips, &Recorder::default()).is_ok(), "a card with clips: nothing asked");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

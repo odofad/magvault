@@ -111,7 +111,7 @@ pub(super) fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCod
 pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     let mut a = base_args(cli)?;
     let roots = scan_roots(cli);
-    cli.reject_unknown(&["--yes", "-y", "--mixed-ok"])?;
+    cli.reject_unknown(&["--yes", "-y", "--mixed-ok", "--allow-empty"])?;
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
     a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
     let out = ingest::run(cfg, a, &super::ui::Terminal)?;

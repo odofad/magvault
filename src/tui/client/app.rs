@@ -185,6 +185,10 @@ pub enum Popup {
         row: usize,
         error: Option<String>,
     },
+    /// The card has no clips: pull its files only after a deliberate yes.
+    Empty {
+        args: Box<ClientArgs>,
+    },
     /// The card's clips name more than one camera: pull only after a deliberate yes.
     Mixed {
         args: Box<ClientArgs>,
@@ -683,6 +687,7 @@ impl App {
                 yes: true,
                 mixed_ok: false,
                 force: false,
+                allow_empty: false,
                 requirements,
             },
             via,

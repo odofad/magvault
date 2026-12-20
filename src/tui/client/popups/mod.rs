@@ -36,6 +36,7 @@ impl App {
             Popup::Password { .. } => None,                                         // handled in password_key
             Popup::Redump { args, text } => self.redump_key(args, text, k),
             Popup::Mixed { args, models } => self.mixed_key(args, models, k),
+            Popup::Empty { args } => self.empty_key(args, k),
             Popup::ProjectForm(f) => self.project_form_key(f, k),
             Popup::JobCard { project, req, row, .. } => self.jobcard_popup_key(project, req, row, k),
             Popup::DeleteTemp { id, label } => self.delete_temp_key(id, &label, k),
@@ -57,6 +58,7 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
         Popup::DeleteTemp { label, .. } => project::delete_panel(label),
         Popup::Redump { text, .. } => confirm::redump_panel(text),
         Popup::Mixed { models, args } => confirm::mixed_panel(models, args),
+        Popup::Empty { .. } => confirm::empty_panel(),
         Popup::Message(m) => message::message_panel(app, m),
         Popup::Password { op, text } => password::panel(op, &text.0),
         Popup::Input { kind, text } => pickers::input_panel(*kind, text),

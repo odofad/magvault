@@ -188,6 +188,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     extra.extend(ingest::requirement_lines(&req, &summary, &check));
     extra.extend(cam_note);
     ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, ui);
+    ingest::confirm_clips(&a.base, &probe, ui)?;
     ingest::confirm_mixed(&a.base, &d, ui)?;
     let fingerprint = crate::probe::card_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
