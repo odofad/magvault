@@ -1,0 +1,9 @@
+# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-FX6-ACAE-E116
+ 3  <scratch>/cards/Sony-FX6-ACAE-E116  ·  Sony XDCAM (XDROOT)  ·  Sony ILME-FX6 [sony-ilme-fx6] (model hint: ILME-FX6V (clip sidecar XML))  ·  12 files · 726.3 MB  ·  - directory
+    dump: not dumped [red]
+    shoot date  27/11/2026  16:12 – 16:12
+    clips       2
+    total size  726.3 MB
+    frame rate  50 fps
+    resolution  4K
+    GOP         intra  mixed

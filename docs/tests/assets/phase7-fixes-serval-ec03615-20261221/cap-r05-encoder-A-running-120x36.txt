@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 1 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Active                                                                     ║│                                        │
+║ ▶ custom ServalTest_A7III_Mag01  hevc-hq                                   ║│  custom job ebc558a4                   │
+║     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   0%  0/1 clip(s)             ║│  Mag      ServalTest_A7III_Mag01       │
+║                                                                            ║│  Folder   20261127_ace0c607-94df-4398-…│
+║ Waiting                                                                    ║│  Project  ServalTest                   │
+║   custom ServalTest_A7III_Mag07  hevc-hq  · prio +0 · 2 clip(s)            ║│  Profile  hevc-hq                      │
+║                                                                            ║│  Clips    0 of 1                       │
+║ Finished (latest)                                                          ║│  Status   running                      │
+║   320p   ServalTest_FS7_Mag09  default-320p-gpu  · done 22:19              ║│  Priority +0                           │
+║   custom ServalTest_VG20_Mag06  hevc-hq  · cancelled 19:00                 ║│  Output   …8-af41-b57cb3505087/hevc-hq/│
+║   custom ServalTest_A7III_Mag07  hevc-hq  · done 18:59                     ║│  Not a Magvault proxy; not logged      │
+║   320p   P7-TempS_A7III_Mag01  default-320p-gpu  · done 18:51              ║│  as an asset.                          │
+║   320p   S╔ Encoder ═════════════════════════════════════════════════════════════════════════════════════╗           │
+║   320p   S║                                                                                              ║           │
+║   custom C║  custom job ebc558a4 for 2026_11_27_ServalTest_A7III_Mag01 is running: retry is for a failed ║ev/dri/ren…│
+║   custom S║  or cancelled job.                                                                           ║           │
+║           ║                                                                                              ║           │
+║           ║  any key closes                                                                              ║ps,        │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+

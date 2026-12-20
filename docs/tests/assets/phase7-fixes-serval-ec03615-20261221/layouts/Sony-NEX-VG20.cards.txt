@@ -1,0 +1,9 @@
+# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-NEX-VG20
+ 5  <scratch>/cards/Sony-NEX-VG20  ·  Sony MPEG (MP_ROOT) + AVCHD (PRIVATE/AVCHD)  ·  Sony NEX-VG20 [sony-vg20] (model hint: NEX-VG20E (MPEG MVI_DATA))  ·  12 files · 97.6 MB  ·  - directory
+    dump: files match an ingested mag [yellow] (mag 20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd, from another volume)
+    shoot date  01/05/2011  04:48 – 04:48
+    clips       2
+    total size  97.6 MB
+    frame rate  25i  mixed
+    resolution  HD  mixed
+    GOP         long-GOP

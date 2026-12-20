@@ -1,0 +1,42 @@
+probing /tmp/fs7 …
+
+  source      /tmp/fs7
+  files       12 (3 clips, 6 sidecars, 3 other) · 519.3 MB
+  camera      Sony PXW-FS7 [sony-pxw-fs7]
+  model hint  PXW-FS7 (clip sidecar XML)  — confirm, or pass --model <name>
+  format      XAVC  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2026-11-27  (guessed: earliest file modification time)
+  project     ServalTest [c3699b90-d699-46ea-80d3-a64f47f102be]
+  card        50 fps  mixed · 4K  mixed · long-GOP  mixed
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to
+ the project.
+  proxy       320p job queued: default-320p-gpu (GPU), else default-320p
+  destination /srv/magvault/mags/20261127_<new uuid>/
+
+Pull (verified copy) with these values? [y/N]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

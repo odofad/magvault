@@ -1,0 +1,9 @@
+# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-PXW-FS7
+ 7  <scratch>/cards/Sony-PXW-FS7  ·  Sony XDCAM (XDROOT)  ·  Sony PXW-FS7 [sony-pxw-fs7] (model hint: PXW-FS7 (clip sidecar XML))  ·  12 files · 519.3 MB  ·  - directory
+    dump: not dumped [red]
+    shoot date  27/11/2026  16:07 – 16:07
+    clips       3
+    total size  519.3 MB
+    frame rate  50 fps  mixed
+    resolution  4K  mixed
+    GOP         long-GOP  mixed

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                                                          server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║   Unassigned  · requires none                                    ║│  ServalTest                                                                    │
+║                                                                  ║│  Kind       real · open                                                        │
+║ Open real projects                                               ║│  Requires   25 fps                                                             │
+║ ▶ ServalTest  · 9 mag(s)  · requires 25 fps                      ║│  Mags       9                                                                  │
+║                                                                  ║│  Notes      serval first test 2026-12-13                                       │
+║ Temp projects (T): waiting for a producer                        ║│  Created    2026-12-13T00:53:08Z                                               │
+║   P7-TempS (T)  · 1 mag(s)  · requires 25 fps                    ║│  Approved   2026-12-13T00:53:08Z by magvault                                   │
+║                                                                  ║│                                                                                │
+║ Closed                                                           ║│  e edit name / requirements · c close                                          │
+║   CliTest_20261220  · 1 mag(s)  · requires 25 fps · HD           ║│                                                                                │
+║   P7-Temp (T)  · requires 25 fps                                 ║│  Mags (9)                                                                      │
+║                                                                  ║│  ServalTest_A7III_Mag01         A7III     50 fps      2026-11-27  0/1          │
+║                                                                  ║│  ServalTest_FX6_Mag02           FX6       50 fps      2026-11-27  0/2          │
+║                                                                  ║│  ServalTest_FS5_Mag03           FS5       25/50 fps   2015-01-01  0/4          │
+║                        ╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗015-01-01  0/4          │
+║                        ║                                                                                                  ║015-01-01  0/4          │
+║                        ║  Copy 2 mag(s) of ServalTest to zmag-02 (520.1 MB)?                                              ║011-05-01  0/2          │
+║                        ║  7 are there already. Each copy is a job; the Zmag manager shows them.                           ║026-12-20  0/2          │
+║                        ║                                                                                                  ║024-07-17  0/0          │
+║                        ║  [ y  Send to serve ]                                                                            ║026-11-27  0/3          │
+║                        ║  Esc / n cancels                                                                                 ║                        │
+║                        ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝                        │
+║                                                                  ║│  2026-12-13T00:53  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│20261127_ace0c607-94df-4398-af41-b57cb3505087: frame rate 50 fps (project       │
+║                                                                  ║│requires 25 fps)                                                                │
+║                                                                  ║│  2026-12-13T00:56  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│20261127_f695903c-12dc-4b78-bdad-6d8043aa8891: frame rate 50 fps (project       │
+║                                                                  ║│requires 25 fps)                                                                │
+║                                                                  ║│  2026-12-13T00:59  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│20150101_3687d233-62b8-49d2-8180-e01d11ba6647: frame rate mixed: 25 fps, 50 fps │
+║                                                                  ║│(project requires 25 fps)                                                       │
+║                                                                  ║│  2026-12-13T16:36  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a: frame rate mixed: 25 fps, 50 fps │
+║                                                                  ║│(project requires 25 fps)                                                       │
+║                                                                  ║│  2026-12-16T00:14  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│20150101_80148198-e85e-4c12-aff6-963fe351f86e: frame rate mixed: 25 fps, 50 fps,│
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · r refresh · Esc · F1
+

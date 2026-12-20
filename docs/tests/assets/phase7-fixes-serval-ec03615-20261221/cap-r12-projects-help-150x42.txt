@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                                                          server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║   Unassigned  · requires none                                    ║│  P7-TempS (T)                                                                  │
+║                                                                  ║│  Kind       temp (T) · open · waiting to be merged or approved                 │
+║ Open real projects                                               ║│  Requires   25 fps                                                             │
+║   ServalTest  · 9 mag(s)  · requires 25 fps                      ║│  Mags       1                                                                  │
+║                                  ╔ Help · Project manager ══════════════════════════════════════════════════════╗                                  │
+║ Temp projects (T): waiting for a ║                                                                              ║                                  │
+║ ▶ P7-TempS (T)  · 1 mag(s)  · req║  Real projects are made here only. Ingest creates temp projects (T).         ║ange)                             │
+║                                  ║  The right pane lists the selected project's mags, read only: name,          ║se (empty only)                   │
+║ Closed                           ║  camera, frame rate, shoot day and logged clips. Sorting mags into           ║                                  │
+║   CliTest_20261220  · 1 mag(s)  ·║  projects is the Library's.                                                  ║                                  │
+║   P7-Temp (T)  · requires 25 fps ║  Every change is a request that serve checks and applies; the answer         ║fps      2026-12-20  0/2          │
+║                                  ║  shows at the bottom. serve logs it with your account.                       ║                                  │
+║                                  ║                                                                              ║                                  │
+║                                  ║  n   new real project: name and frame rate required; resolution,             ║ with mag                         │
+║                                  ║      GOP and notes optional                                                  ║(by magvault@serval)              │
+║                                  ║  e   edit an open project's name or requirements (later ingests              ║                                  │
+║                                  ║      only; old mags are not rewritten)                                       ║                                  │
+║                                  ║  a   approve a temp: it becomes a real project (the name can change);        ║                                  │
+║                                  ║      its mags' cards are rewritten (every mag has its 320p job               ║                                  │
+║                                  ║      from its commit)                                                        ║                                  │
+║                                  ║  m   merge a temp into an open real project: its mags move there and         ║                                  │
+║                                  ║      their cards are rewritten; the temp is closed                           ║                                  │
+║                                  ║  c   close (hidden from ingest) or reopen; a temp with mags is merged        ║                                  │
+║                                  ║      or approved, not closed                                                 ║                                  │
+║                                  ║  z   (admin) send the project to a zmag mounted here: its mags               ║                                  │
+║                                  ║      not there yet are copied, after a free-space check; cold mags           ║                                  │
+║                                  ║      are skipped                                                             ║                                  │
+║                                  ║  d   details (UUIDs) · r refresh · Esc dashboard                             ║                                  │
+║                                  ║                                                                              ║                                  │
+║                                  ║  a  About Magvault: version, licence, third-party software                   ║                                  │
+║                                  ║  any key closes                                                              ║                                  │
+║                                  ╚══════════════════════════════════════════════════════════════════════════════╝                                  │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · r refresh · Esc · F1
+

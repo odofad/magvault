@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                                                  server running
+╔ Queue · running · depth 0 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                                                        ║│                                        │
+║   custom 2026_12_20_ServalTest_A7III_Mag07  hevc-hq  · cancelled 22:23                                   ║│  custom job ebc558a4                   │
+║ ▶ custom 2026_11_27_ServalTest_A7III_Mag01  hevc-hq  · cancelled 22:23                                   ║│  Mag      ServalTest_A7III_Mag01       │
+║   custom 2026_12_20_ServalTest_A7III_Mag07  hevc-hq  · cancelled 22:23                                   ║│  Folder   20261127_ace0c607-94df-4398-…│
+║   320p   2026_11_27_ServalTest_FS7_Mag09  default-320p-gpu  · done 22:19                                 ║│  Project  ServalTest                   │
+║   custom 2011_05_01_ServalTest_VG20_Mag06  hevc-hq  · cancelled 19:00                                    ║│  Profile  hevc-hq                      │
+║   custom 2026_12_20_ServalTest_A7III_Mag07  hevc-hq  · done 18:59                                        ║│  Clips    0 of 1                       │
+║   320p   2026_12_20_P7-TempS_A7III_Mag01  default-320p-gpu  · done 18:51                                 ║│  Status   cancelled                    │
+║   320p   2026_12_20_ServalTest_A7III_Mag07  default-320p-gpu  · done 18:50                               ║│  Priority +0                           │
+║                                                                                                          ║│  Output   …8-af41-b57cb3505087/hevc-hq/│
+║                                                                                                          ║│  Not a Magvault proxy; not logged      │
+║                                                                                                          ║│  as an asset.                          │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│  Encoder                               │
+║                        ╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗320p-gpu · /dev/dri/ren…│
+║                        ║                                                                                                  ║ult-320p                │
+║                        ║  New job: 2 clip(s) of 2026_12_20_CliTest_20261220_A7SIII_Mag01, profile hevc-hq (libx265 ·      ║ult-320p-gpu            │
+║                        ║  source size · 40Mb/s · mp4).                                                                    ║kept, exact fps,        │
+║                        ║  Destination (fixed): custom_encode/20261220_e7b51eda-d3ad-4f8f-b185-04409240ce22/hevc-hq/       ║ix.                     │
+║                        ║  Pure encoder output: not a proxy, not linked, not logged as an asset.                           ║                        │
+║                        ║                                                                                                  ║                        │
+║                        ║  [ y  Send to serve ]                                                                            ║                        │
+║                        ║  Esc / n cancels                                                                                 ║                        │
+║                        ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+

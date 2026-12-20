@@ -1,0 +1,9 @@
+# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Panasonic-AG-CX350
+ 1  <scratch>/cards/Panasonic-AG-CX350  ·  Panasonic P2 (CONTENTS) + Panasonic (PRIVATE/PANA_GRP) + AVCHD (PRIVATE/AVCHD)  ·  Panasonic AG-CX350 [panasonic-ag-cx350] (model hint: AG-CX350 (XML inside the clip))  ·  18 files · 176.6 MB  ·  - directory
+    dump: not dumped [red]
+    shoot date  27/11/2026  19:07 – 19:09
+    clips       4
+    total size  176.6 MB
+    frame rate  50 fps  mixed
+    resolution  4K  mixed
+    GOP         long-GOP
