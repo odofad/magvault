@@ -132,6 +132,7 @@ FLAGS
 
 EXAMPLE
   magvault reconcile --all --verify-hashes
+  magvault reconcile 2026_12_03_Bamba_FX6_Mag04
 ";
 
 pub(super) const SERVE: &str = "\
@@ -491,7 +492,8 @@ pub(super) const ZMAGS: &str = "\
 magvault zmags — the Zmag manager (server, admin)
 
 Each change is a request that serve checks again, applies and logs; it is for the admin
-(the account serve runs as). A mag is named by its folder or UUID, a zmag by its name.
+(the account serve runs as). A mag is named by its display name, folder or UUID, a zmag
+by its name.
 
 USAGE
   magvault zmags [list]               each zmag: role, where, health, used / size, copies;
@@ -566,8 +568,8 @@ pub(super) const LOGGING: &str = "\
 magvault logging — clip logging (server)
 
 What the Logging screen does. Each change is a request that serve applies and logs, and the
-mag card is written with it. A mag is named by its folder or UUID, a clip by its path in the
-mag. Phase 8 adds the new fields (D9) and `logging picks|species|values` (D10a).
+mag card is written with it. A mag is named by its display name, folder or UUID, a clip by
+its path in the mag. Phase 8 adds the new fields (D9) and `logging picks|species|values` (D10a).
 
 USAGE
   magvault logging [list]                 mags: project, clips logged, complete
@@ -592,7 +594,8 @@ pub(super) const MAGS: &str = "\
 magvault mags — the Library's mags (server or client)
 
 The Library's Projects, Mags and Clips panes. A client asks the server through the gate and
-sees where each 320p proxy is in its cache. A mag is named by its folder or UUID. Phase 8
+sees where each 320p proxy is in its cache. A mag is named by its display name, folder or
+UUID. Phase 8
 adds `mags move|copy|remove|push` (D10a).
 
 USAGE
