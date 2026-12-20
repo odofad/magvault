@@ -133,7 +133,8 @@ impl ExportCard {
     /// Write the card into `dir`; the card there before is kept as the backup.
     ///
     /// # Errors
-    /// A field that cannot go on the card, or the files cannot be written.
+    /// A field that cannot go on the card, a card there of a newer version, or the files
+    /// cannot be written.
     pub fn write(&self, dir: &Path) -> Result<()> {
         let text = self.render()?;
         let path = dir.join(FILE_NAME);
@@ -141,6 +142,10 @@ impl ExportCard {
             let old = std::fs::read(&path).map_err(|e| {
                 crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", path.display()))
             })?;
+            // The version guard (PLAN.md D3): a newer card is never written over.
+            if let Some(named) = crate::textfile::newer_version(&String::from_utf8_lossy(&old), FORMAT) {
+                crate::bail!("{}", crate::textfile::newer_refusal(&path.display().to_string(), &named, FORMAT));
+            }
             atomic_write(&dir.join(BACKUP_NAME), &old)?;
         }
         atomic_write(&path, text.as_bytes())
@@ -224,6 +229,11 @@ mod tests {
         c.write(&dir).unwrap();
         let backup = ExportCard::parse(&std::fs::read_to_string(dir.join(BACKUP_NAME)).unwrap()).unwrap();
         assert_eq!((backup.clips.len(), backup.started.as_str()), (2, ""), "one previous version only");
+        // The version guard (PLAN.md D3): a newer card is never written over.
+        let newer = "format: magvault-exportcard/2\nname: Cuts\nlater: kept\n";
+        std::fs::write(dir.join(FILE_NAME), newer).unwrap();
+        assert!(c.write(&dir).unwrap_err().msg().contains("magvault-exportcard/2, newer than this build"));
+        assert_eq!(std::fs::read_to_string(dir.join(FILE_NAME)).unwrap(), newer);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

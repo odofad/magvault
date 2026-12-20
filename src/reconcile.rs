@@ -163,21 +163,17 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
     // Card vs database.
     let card_path = dir.join(magcard::FILE_NAME);
     let expected = card_from_record(rec, camera_model);
-    let existing = match std::fs::read_to_string(&card_path) {
-        Ok(text) => match MagCard::parse(&text) {
-            Ok(c) => Some(c),
-            Err(e) => {
-                rep.notes.push(format!("magcard.txt cannot be parsed ({e}); it is replaced from the database"));
-                if !rep.integrity.is_empty() {
-                    return Ok(rep);
-                }
+    let existing = match read_card(&card_path, &mut rep)? {
+        Card::Read(c) => Some(c),
+        Card::Missing => None,
+        Card::Unreadable => {
+            if rep.integrity.is_empty() {
                 write_card(&dir, &card_path, rec, camera_model, None, true)?;
                 rep.rewritten.push("unreadable card".into());
-                return Ok(rep);
             }
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => crate::bail!("cannot read {}: {e}", card_path.display()),
+            return Ok(rep);
+        }
+        Card::Newer => return Ok(rep),
     };
     let Some(card) = existing else {
         if rep.integrity.is_empty() {
@@ -222,13 +218,49 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
     Ok(rep)
 }
 
+/// What [`check_one`] found where the card should be.
+enum Card {
+    Read(MagCard),
+    Missing,
+    /// It does not parse: replaced from the database (said in the report's notes).
+    Unreadable,
+    /// A newer version: never replaced (said in the report as a problem).
+    Newer,
+}
+
+/// The mag card at `card_path`, with what is to be said about it added to `rep`.
+fn read_card(card_path: &Path, rep: &mut Report) -> Result<Card> {
+    let text = match std::fs::read_to_string(card_path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Card::Missing),
+        Err(e) => crate::bail!("cannot read {}: {e}", card_path.display()),
+    };
+    Ok(match MagCard::parse(&text) {
+        Ok(c) => Card::Read(c),
+        // The version guard (PLAN.md D3): never replaced, so nothing a newer build wrote is
+        // lost; said, as a problem, until this machine runs that build.
+        Err(e) if magcard::newer(&text).is_some() => {
+            rep.integrity.push(e);
+            Card::Newer
+        }
+        Err(e) => {
+            rep.notes.push(format!("magcard.txt cannot be parsed ({e}); it is replaced from the database"));
+            Card::Unreadable
+        }
+    })
+}
+
 /// After a Project manager change (merge, approve, rename): rewrite the mag's card from the
 /// database (PLAN.md "Assignment pull-back": previous card backed up, folder unchanged).
 /// Keys the database does not manage are kept, except the new-temp keys
 /// (`project_requirements`, `project_notes`) once the project is real.
 pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
     let card_path = dir.join(magcard::FILE_NAME);
-    let mut old = std::fs::read_to_string(&card_path).ok().and_then(|t| MagCard::parse(&t).ok());
+    let text = std::fs::read_to_string(&card_path).ok();
+    if let Some(named) = text.as_deref().and_then(magcard::newer) {
+        crate::bail!("{}", crate::textfile::newer_refusal(&card_path.display().to_string(), &named, magcard::FORMAT));
+    }
+    let mut old = text.and_then(|t| MagCard::parse(&t).ok());
     if crate::projects::Kind::parse(&rec.project_kind) == Some(crate::projects::Kind::Real) {
         if let Some(o) = old.as_mut() {
             o.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
@@ -397,6 +429,25 @@ mod tests {
         assert_eq!((rep.rewritten.len(), rep.notes.len()), (1, 1));
         assert_eq!(card_of(&dir).get("mag_uuid"), Some(M));
         assert_eq!(backups(&dir), 1, "the unreadable card is kept as the backup");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_newer_card_is_said_and_never_replaced_or_rewritten() {
+        // The version guard (PLAN.md D3): a /2 card an updated machine wrote is kept as it is.
+        let (s, dir, rec) = install("rec-newer");
+        let newer = std::fs::read_to_string(dir.join(magcard::FILE_NAME))
+            .unwrap()
+            .replace("format: magvault-magcard/1", "format: magvault-magcard/2")
+            + "\n# projects\nx | y | 1 | z\n";
+        std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert!(rep.rewritten.is_empty(), "{rep:?}");
+        assert!(rep.integrity.iter().any(|p| p.contains("magvault-magcard/2, newer than this build")), "{rep:?}");
+        let e = rewrite_from_db(&dir, &rec).unwrap_err();
+        assert!(e.msg().contains("update Magvault on this machine"), "{}", e.msg());
+        assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
+        assert_eq!(backups(&dir), 0);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

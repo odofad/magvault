@@ -75,6 +75,24 @@ pub fn versioned<'a>(text: &'a str, format: &str) -> std::result::Result<&'a str
     }
 }
 
+/// The version line's format when it names a **newer** version of `format`'s own family
+/// (`magvault-magcard/2` for `magvault-magcard/1`), else `None`. A program that rewrites a
+/// card refuses such a file: it would drop what the newer version added (PLAN.md D3, the
+/// version guard).
+pub fn newer_version(text: &str, format: &str) -> Option<String> {
+    let first = text.lines().next()?.trim_end_matches('\r').strip_prefix("format:")?.trim();
+    let (family, have) = format.rsplit_once('/')?;
+    let (named_family, named) = first.rsplit_once('/')?;
+    let newer = named_family == family && named.parse::<u32>().ok()? > have.parse::<u32>().ok()?;
+    newer.then(|| first.to_string())
+}
+
+/// What a program says when it will not rewrite a newer card: `<what> is <named>, newer than
+/// this build writes (<format>): not changed; update Magvault on this machine`.
+pub fn newer_refusal(what: &str, named: &str, format: &str) -> String {
+    format!("{what} is {named}, newer than this build writes ({format}): not changed; update Magvault on this machine")
+}
+
 /// A value that will be written into a card (header value or list-section field).
 /// Pipes and control characters are refused (PLAN.md Implementation defaults).
 pub fn check_card_field(what: &str, v: &str) -> Result<()> {
@@ -276,6 +294,20 @@ mod tests {
         assert_eq!(kv[2], ("telemetry_live".into(), "/dev/shm/x.json".into()));
         assert_eq!(kv[3], ("notes".into(), "Shot#3 stays".into()));
         assert_eq!(kv.len(), 4);
+    }
+
+    #[test]
+    fn a_newer_version_of_the_same_format_is_told_apart() {
+        let f = "magvault-magcard/1";
+        assert_eq!(
+            newer_version("format: magvault-magcard/2\nmag_uuid: x\n", f).as_deref(),
+            Some("magvault-magcard/2")
+        );
+        assert_eq!(newer_version("format: magvault-magcard/10\r\n", f).as_deref(), Some("magvault-magcard/10"));
+        for same_or_other in ["format: magvault-magcard/1\n", "format: magvault-exportcard/2\n", "mag_uuid: x\n", ""] {
+            assert_eq!(newer_version(same_or_other, f), None, "{same_or_other:?}");
+        }
+        assert!(newer_refusal("magcard.txt", "magvault-magcard/2", f).contains("update Magvault"));
     }
 
     #[test]

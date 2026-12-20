@@ -54,7 +54,13 @@ pub struct Rewritten {
 fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<String>> {
     let path = dir.join(magcard::FILE_NAME);
     let Ok(text) = std::fs::read_to_string(&path) else { return Ok(None) };
-    let Ok(mut card) = MagCard::parse(&text) else { return Ok(None) };
+    // A newer card is said and left as it is (the version guard, PLAN.md D3); a card that
+    // does not parse otherwise is left to reconcile.
+    let mut card = match MagCard::parse(&text) {
+        Ok(c) => c,
+        Err(e) if magcard::newer(&text).is_some() => crate::bail!("{e}"),
+        Err(_) => return Ok(None),
+    };
     let Some(a) = card.get("mag_uuid").and_then(|m| map.get(m)) else { return Ok(None) };
     let same = card.get("project_uuid") == Some(a.project.as_str())
         && card.get("project_name") == Some(a.name.as_str())
@@ -183,6 +189,11 @@ mod tests {
         assert_eq!(backups.len(), 1);
         assert!(std::fs::read_to_string(backups[0].path()).unwrap().contains(TEMP));
         assert_eq!(apply_one(&dir, &map).unwrap(), None, "nothing to do the second time");
+        // The version guard (PLAN.md D3): a newer card is said and left as it is.
+        let newer = format!("format: magvault-magcard/2\nmag_uuid: {MAG}\n\n# projects\n{TEMP} | Night | 1 | x\n");
+        std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
+        assert!(apply_one(&dir, &map).unwrap_err().msg().contains("newer than this build"));
+        assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -36,6 +36,11 @@ pub const HEADER_KEYS: &[&str] = &[
     "notes",
 ];
 
+/// The card's format when it is newer than this build's ([`FORMAT`]).
+pub fn newer(text: &str) -> Option<String> {
+    crate::textfile::newer_version(text, FORMAT)
+}
+
 pub const MANIFEST_COLUMNS: &str = "relative_path | size | sha256 | mtime";
 pub const LOGGING_COLUMNS: &str =
     "relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note";
@@ -136,7 +141,13 @@ impl MagCard {
         Ok(out)
     }
 
+    /// The card in `text`. A card of a newer version is refused, so no program of this build
+    /// rewrites it and drops what that version added (PLAN.md D3, the version guard); see
+    /// [`newer`].
     pub fn parse(text: &str) -> std::result::Result<MagCard, String> {
+        if let Some(named) = newer(text) {
+            return Err(crate::textfile::newer_refusal("the card", &named, FORMAT));
+        }
         #[derive(PartialEq)]
         enum Sec {
             Header,
@@ -205,6 +216,14 @@ impl MagCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_newer_card_is_refused_and_an_older_unversioned_one_read() {
+        let e = MagCard::parse("format: magvault-magcard/2\nmag_uuid: x\n\n# projects\na | b | 1 | c\n").unwrap_err();
+        assert!(e.starts_with("the card is magvault-magcard/2, newer than this build writes"), "{e}");
+        assert!(MagCard::parse("format: magvault-magcard/1\nmag_uuid: x\n").is_ok());
+        assert!(MagCard::parse("mag_uuid: x\n").is_ok(), "a card without the line");
+    }
 
     #[test]
     fn roundtrip() {
