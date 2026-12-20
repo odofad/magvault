@@ -49,7 +49,7 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         let kind = match (p.kind, p.open) {
             (Kind::Real, true) => "real · open",
             (Kind::Real, false) => "real · closed",
-            (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
+            (Kind::Temp, true) => "temp (T) · open · waiting to be merged or approved",
             (Kind::Temp, false) => "temp (T) · closed",
             (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
         };
@@ -106,7 +106,7 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
     }
     let (title, intro) = match (fm.mode, &fm.project) {
-        (FormMode::Create, _) => ("New real project".to_string(), "A real project: its mags are encoded.".to_string()),
+        (FormMode::Create, _) => ("New real project".to_string(), "A real project, offered at ingest.".to_string()),
         (FormMode::Edit, Some(p)) => (
             format!("Edit {}", p.label()),
             "Requirements apply to later ingests; old mags are not rewritten.".to_string(),
@@ -114,7 +114,7 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         (FormMode::Approve, Some(p)) => (
             format!("Approve {}", p.label()),
             format!(
-                "It becomes a real project with {} mag(s); their 320p jobs are queued. Keep or change the name.",
+                "It becomes a real project with {} mag(s); their cards are rewritten. Keep or change the name.",
                 p.mags
             ),
         ),
@@ -162,9 +162,10 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  e   edit an open project's name or requirements (later ingests",
         "      only; old mags are not rewritten)",
         "  a   approve a temp: it becomes a real project (the name can change);",
-        "      its mags get their 320p jobs and their cards are rewritten",
+        "      its mags' cards are rewritten (every mag has its 320p job",
+        "      from its commit)",
         "  m   merge a temp into an open real project: its mags move there and",
-        "      get their 320p jobs; the temp is closed",
+        "      their cards are rewritten; the temp is closed",
         "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
         "      or approved, not closed",
         "  d   details (UUIDs) · r refresh · Esc dashboard",

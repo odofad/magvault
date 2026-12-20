@@ -110,7 +110,18 @@ fn mags_of(db: &Db, project: &str) -> Result<Vec<(String, String)>> {
     Ok(crate::mag::store::of_project(db, project)?.into_iter().map(|m| (m.id, m.folder)).collect())
 }
 
-/// Assign mags to a real project: queue a 320p job for each mag with clips that has none yet.
+/// The jobs [`queue_jobs`] queued, as said after a merge or approve: nothing when none (every
+/// mag committed since D5 has its job).
+fn jobs_said(n: usize) -> String {
+    if n == 0 {
+        String::new()
+    } else {
+        format!(", {n} 320p job(s) queued")
+    }
+}
+
+/// Assign mags to a real project: queue a 320p job for each mag with clips that has none yet
+/// (a mag committed before PLAN.md D5, when temp mags were not encoded).
 /// Returns how many jobs were queued. Inside the caller's transaction.
 fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &str) -> Result<usize> {
     let mut n = 0;
@@ -368,30 +379,22 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
     }
     let mags = mags_of(db, &t.id)?;
     crate::mag::store::move_project(db, &t.id, &target.id, now, by)?;
-    let jobs = queue_jobs(cfg, db, &mags, by, now)?;
+    let jobs = jobs_said(queue_jobs(cfg, db, &mags, by, now)?);
     let warned = recheck(db, log, &target, &mags, now)?;
     store::close_merged(db, &t.id, &target.id, now, by)?;
     let n = mags.len();
     info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
-    info_log(
-        db,
-        &target.id,
-        &format!("Temp {} [{}] merged in by {by}: {n} mag(s), {jobs} 320p job(s) queued", t.name, t.id),
-        now,
-    )?;
+    info_log(db, &target.id, &format!("Temp {} [{}] merged in by {by}: {n} mag(s){jobs}", t.name, t.id), now)?;
     let warn = if warned > 0 {
         format!("; {warned} mag(s) do not meet its requirements (project log)")
     } else {
         String::new()
     };
-    Ok((
-        format!("{} merged into {}: {n} mag(s), {jobs} 320p job(s) queued{warn}", t.label(), target.name),
-        target.id,
-        mags,
-    ))
+    Ok((format!("{} merged into {}: {n} mag(s){jobs}{warn}", t.label(), target.name), target.id, mags))
 }
 
-/// A temp becomes a real project (optionally renamed); its 320p jobs are queued.
+/// A temp becomes a real project (optionally renamed). Its mags have their 320p jobs from
+/// their commit (PLAN.md D5); a mag committed before D5 gets its job here.
 fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
     let b = r.project_body()?;
     let t = open_project(db, &b.project)?;
@@ -405,23 +408,10 @@ fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Do
     real_name_free(db, &name, &t.id)?;
     store::approve(db, &t.id, &name, now, by)?;
     let mags = mags_of(db, &t.id)?;
-    let jobs = queue_jobs(cfg, db, &mags, by, now)?;
+    let jobs = jobs_said(queue_jobs(cfg, db, &mags, by, now)?);
     let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
-    info_log(
-        db,
-        &t.id,
-        &format!("Approved as a real project by {by}{renamed}: {} mag(s), {jobs} 320p job(s) queued", mags.len()),
-        now,
-    )?;
-    Ok((
-        format!(
-            "{} approved as real project {name}{renamed}: {} mag(s), {jobs} 320p job(s) queued",
-            t.label(),
-            mags.len()
-        ),
-        t.id,
-        mags,
-    ))
+    info_log(db, &t.id, &format!("Approved as a real project by {by}{renamed}: {} mag(s){jobs}", mags.len()), now)?;
+    Ok((format!("{} approved as real project {name}{renamed}: {} mag(s){jobs}", t.label(), mags.len()), t.id, mags))
 }
 
 /// Reopen a closed project (not a merged temp; a real project's name must be free).

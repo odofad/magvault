@@ -194,17 +194,17 @@ expect_fail "closed project" "is closed" bash -c "python3 -I -c \"import sqlite3
 pass "no new mags, no leftovers in incoming/"
 grep -q "ERROR  ingest" "$DATA"/logs/*.log && pass "failures logged as ERROR" || true
 
-echo "== temp projects: ingest never creates a real project; temp mags are not encoded"
+echo "== temp projects: ingest never creates a real project; temp mags get their 320p job too (D5)"
 out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-fps 25 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
-grep -q "Night shoot (T)  NEW temp project (requires 25 fps · intra); not encoded until a producer assigns it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
+grep -q "Night shoot (T)  NEW temp project (requires 25 fps · intra), until a producer merges or approves it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
 TF=$(awk '/^ingested /{print $2}' <<<"$out")
 python3 -I - "$DATA" "$TF" <<'EOF' || fail "temp project in the database"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
 pid, kind, req, approved = db.execute("select p.id, p.kind, p.requirements, p.approved_at from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where m.folder=?", (sys.argv[2],)).fetchone()
 assert (kind, req, approved) == ("temp", "fps=25 gop=intra", None), (kind, req, approved)
-assert db.execute("select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder=?", (sys.argv[2],)).fetchone()[0] == 0
-assert db.execute("select count(*) from clips c join mags m on m.id=c.mag_id where m.folder=? and c.proxy_status!='none'", (sys.argv[2],)).fetchone()[0] == 0
+assert db.execute("select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder=? and j.type='320p'", (sys.argv[2],)).fetchone()[0] == 1
+assert db.execute("select count(*) from clips c join mags m on m.id=c.mag_id where m.folder=? and c.proxy_status='none'", (sys.argv[2],)).fetchone()[0] == 0
 msg = db.execute("select level, message from project_log where project_id=?", (pid,)).fetchall()
 assert msg[0][0] == "INFO" and msg[0][1].startswith(f"Temp project created with mag {sys.argv[2]} (by "), msg
 assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-GOP: requirement warning
@@ -215,8 +215,8 @@ out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-da
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
 [ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select count(*) from projects where name='Night shoot'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 1 ] || fail "temp duplicated"
 grep -q "^ok  *$TF" <<<"$(mv_ reconcile "$TF")" || fail "reconcile of a temp mag"
-grep -q "proxy   none (temp project: encoded once a producer assigns it)" <<<"$out" || { echo "$out"; fail "temp ingest output"; }
-grep -q "320p proxy job queued for $TF" "$DATA"/logs/*.log && fail "the log says a 320p job was queued for a temp mag (hardware test 2026-12-02)"
+grep -q "proxy   320p job queued" <<<"$out" || { echo "$out"; fail "temp ingest output"; }
+grep -q "320p proxy job queued for $TF" "$DATA"/logs/*.log || fail "the log does not say the temp mag's 320p job was queued"
 # Every "320p proxy job queued for <folder>" line has a job row, and every job row its line.
 python3 -I - "$DATA" <<'EOF' || fail "320p log lines and encoder_jobs rows disagree"
 import glob, re, sqlite3, sys

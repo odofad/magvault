@@ -120,8 +120,6 @@ pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
     if out.proxy_queued {
         println!("  proxy   320p job queued");
-    } else if out.clips > 0 {
-        println!("  proxy   none (temp project: encoded once a producer assigns it)");
     }
     Ok(ExitCode::SUCCESS)
 }

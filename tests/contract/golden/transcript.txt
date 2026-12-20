@@ -425,8 +425,8 @@ magvault ingest — verified copy of a camera card
 
 Probes the card (the path given, or the one detected card), shows the guesses, asks before
 copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ with
-magcard.txt, ASC MHL and database rows (a queued 320p job only for a real project; temp
-projects are not encoded until a producer assigns them). Client: to local staging (or the
+magcard.txt, ASC MHL and database rows (a queued 320p job for every mag with clips, in
+any project). Client: to local staging (or the
 field set), then to the server, which verifies again and commits.
 
 USAGE
@@ -1464,7 +1464,7 @@ probing <W>/cards/vol/A7SIII_128 …
   gamma       S-Log3  (guessed)
   gamut       S-Gamut3.Cine  (guessed)
   shoot day   2025-05-22
-  project     Dusk (T)  NEW temp project (requires 25 fps); not encoded until a producer assigns it
+  project     Dusk (T)  NEW temp project (requires 25 fps), until a producer merges or approves it
   route       card → local staging <W>/cli/staging → server
   server      local test gate (dit-a) (not contacted: --no-sync; mag stays pending)
   backup      none: keep the card until the server confirms
@@ -1675,7 +1675,7 @@ $ ms projects
 ### projects merge Dusk into Field
 $ ms projects merge Dusk --into Field
 --- stdout
-Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
+Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
 --- stderr
 --- exit 0
 
@@ -1693,8 +1693,8 @@ encoder  CPU · default-320p
 queue    PAUSED (p resumes)
 <ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
 <ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
 <ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
 
@@ -1802,8 +1802,8 @@ queue    PAUSED (p resumes)
 <ID8>  custom 2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +3  1 clip(s)
 <ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
 <ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
 <ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
 
@@ -2229,7 +2229,7 @@ encoder profile default-320p  (<W>/server/encoders/default-320p.enc)
   frame rate          source (locked)
   aspect              source (locked)
   audio channels      source (locked)
-  notes               Library proxy. Queued only after assignment to a real project.
+  notes               Library proxy. Queued for every committed mag, whatever its project (PLAN.md D5).
 
 checks
   ✓ required fields present

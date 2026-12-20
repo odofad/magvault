@@ -87,7 +87,7 @@ expect_fail "a temp with a mag is locked (delete)" "locked: 1 mag(s) assigned he
   && grep -qx "project_requirements: fps=25" "$CLI/staging/$DF/magcard.txt" && grep -qx "project_notes: Night unit" "$CLI/staging/$DF/magcard.txt" || fail "temp keys on the staged magcard"
 mc sync > "$W/t3.out" 2>&1 || { cat "$W/t3.out"; fail "sync Dusk"; }
 [ "$(sql "select id, kind, requirements, notes from projects where name='Dusk'")" = "$DUSK|temp|fps=25|Night unit" ] || fail "server temp Dusk from the magcard"
-[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF'")" = 0 ] || fail "temp mag encoded"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF'")" = 1 ] || fail "temp mag without its 320p job (D5)"
 wait_for 10 grep -q "$DUSK" "$SRV/mags/.incoming/.results/projects.txt" || true
 expect_fail "after sync the temp is server-owned" "on the server: the producer renames or merges it in the Project manager" mc projects edit Dusk --require-fps 50
 grep -q "$DUSK" "$CCFG/temp-projects.txt" && fail "local entry kept after the server listed the temp"
@@ -112,12 +112,12 @@ mc sync > "$W/n3.out" 2>&1 || { cat "$W/n3.out"; fail "sync Night"; }
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$U1' and m.folder in ('$N1','$N2')")" = 2 ] || fail "Night mags not in the client's temp"
 [ "$(sql "select count(*) from mag_projects where project_id='$NIGHT' and removed_at is null")" = 0 ] || fail "mags merged into the real project by name"
 card_project "$SRV/mags/$N1/magcard.txt" | grep -qE "^$U1 [|] Night [|] [12] [|] 2026_11_20_Night_A7SIII_Mag0[12]$" || fail "server card: project and number after commit"
-[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 0 ] || fail "temp mags encoded"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 2 ] || fail "temp mags without their 320p jobs (D5)"
 grep -q "^ok  *$N1" <<<"$(ms reconcile "$N1")" || fail "reconcile temp mag"
 wait_for 10 client_lists "  Night (T)  requires 25 fps" || true
 lst=$(mc projects)
 grep -q "  Night  requires" <<<"$lst" && grep -q "  Night (T)  requires 25 fps" <<<"$lst" || { echo "$lst"; fail "client lists both Night and Night (T)"; }
-pass "no auto-merge: the temp is created on the server under the client's UUID beside the real Night (producer merges later); temp mags not encoded"
+pass "no auto-merge: the temp is created on the server under the client's UUID beside the real Night (producer merges later); temp mags get their 320p jobs"
 
 echo "== Project manager (server): every write is a request that serve applies"
 expect_fail "a real project needs a frame rate (refused by serve)" "refused by serve: a frame rate is required" ms projects create NoFps
@@ -144,30 +144,31 @@ ms projects reopen Spare >/dev/null || fail "reopen"
 expect_fail "a temp with mags is merged or approved, not closed" "a temp with mags is merged or approved" ms projects close ReqNew
 pass "create (FPS required, name free, logged with the account), requirements, close / reopen, refusals come from serve"
 
-# Approve a temp under a new name: it becomes real, its mag gets its 320p job and its card.
+# Approve a temp under a new name: it becomes real and its card follows; its mag has had its
+# 320p job since its commit (D5), so none is queued.
 out=$(ms projects approve Dusk --name "Dusk Final") || fail "approve Dusk"
-grep -q "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag(s), 1 320p job(s) queued" <<<"$out" || { echo "$out"; fail "approve message"; }
+grep -qx "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag(s)" <<<"$out" || { echo "$out"; fail "approve message"; }
 [ "$(sql "select kind, name, approved_by from projects where id='$DUSK'")" = "real|Dusk Final|$ME" ] || fail "approved row"
-[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF' and j.status='queued'")" = 1 ] || fail "no 320p job after approve"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF' and j.status='queued'")" = 1 ] || fail "not one 320p job after approve"
 [ "$(sql "select count(*) from clips c join mags m on m.id=c.mag_id where m.folder='$DF' and c.proxy_status!='pending'")" = 0 ] || fail "clips not pending"
 [ "$(card_pname "$SRV/mags/$DF/magcard.txt")" = "Dusk Final" ] \
   && ! grep -q "^project_requirements:" "$SRV/mags/$DF/magcard.txt" && ls "$SRV/mags/$DF/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "server card after approve"
 grep -q "^ok  *$DF" <<<"$(ms reconcile "$DF")" || fail "reconcile after approve"
-pass "approve: temp becomes real under a new name, 320p job queued, server magcard rewritten (backup kept), reconciles"
+pass "approve: temp becomes real under a new name, its one 320p job kept, server magcard rewritten (backup kept), reconciles"
 
 # Merge the client's temp Night into the real Night.
 out=$(ms projects merge "$U1" --into "$NIGHT") || fail "merge"
-grep -q "Night (T) merged into Night: 2 mag(s), 2 320p job(s) queued" <<<"$out" || { echo "$out"; fail "merge message"; }
+grep -qx "Night (T) merged into Night: 2 mag(s)" <<<"$out" || { echo "$out"; fail "merge message"; }
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$NIGHT' and m.folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
 [ "$(sql "select status, approved_by from projects where id='$U1'")" = "closed|$ME" ] || fail "merged temp not closed"
 sql "select message from project_log where project_id='$U1'" | grep -q "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
-sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s), 2 320p job(s) queued" || fail "merge not in the target's project log"
+sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s)$" || fail "merge not in the target's project log"
 for f in "$N1" "$N2"; do
   [ "$(card_puuid "$SRV/mags/$f/magcard.txt")" = "$NIGHT" ] || fail "server card of $f after merge"
   grep -q "^ok  *$f" <<<"$(ms reconcile "$f")" || fail "reconcile $f after merge"
 done
 expect_fail "a merged temp is not reopened" "was merged into $NIGHT" ms projects reopen "$U1"
-pass "merge: mags move to the real project with 320p jobs, temp closed, recorded in both project logs, cards rewritten"
+pass "merge: mags move to the real project with their 320p jobs, temp closed, recorded in both project logs, cards rewritten"
 
 # Pull-back: the client's staged cards follow on the next sync.
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync for pull-back"; }

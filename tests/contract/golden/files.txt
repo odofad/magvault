@@ -961,7 +961,7 @@ audio_bitrate: 128k
 # Container
 container: mp4
 
-notes: Library proxy. Queued only after assignment to a real project.
+notes: Library proxy. Queued for every committed mag, whatever its project (PLAN.md D5).
 
 **HQ example**
 
@@ -1209,7 +1209,7 @@ message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve 
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
+message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
 --- next copy
 format: magvault-outcome/1
 status: ok

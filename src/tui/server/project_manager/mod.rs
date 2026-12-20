@@ -126,7 +126,7 @@ impl App {
                 let mut text = vec![
                     format!("Merge {} into {}?", temp.label(), target.name),
                     format!(
-                        "Its {} mag(s) move to {}; their 320p jobs are queued; the temp is closed.",
+                        "Its {} mag(s) move to {}; their cards are rewritten; the temp is closed.",
                         temp.mags, target.name
                     ),
                 ];

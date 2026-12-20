@@ -143,10 +143,7 @@ fn server_lines(serve: &gate::ServeState, c: &projects::Counts, q: &Queue) -> Ve
         format!("projects  {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed),
     ];
     if c.temps > 0 {
-        l.push(format!(
-            "waiting   {} mag(s) in temp projects: not encoded until a producer merges or approves them",
-            c.temp_mags
-        ));
+        l.push(format!("waiting   {} mag(s) in temp projects, for a producer to merge or approve them", c.temp_mags));
     }
     l.push(format!(
         "encoder   {} job(s) queued{}{}",
@@ -198,7 +195,7 @@ mod tests {
             [
                 "serve     serve alive",
                 "projects  2 open real · 1 temp (T) · 4 closed",
-                "waiting   3 mag(s) in temp projects: not encoded until a producer merges or approves them",
+                "waiting   3 mag(s) in temp projects, for a producer to merge or approve them",
                 "encoder   5 job(s) queued · PAUSED · running 20261201_a 40%",
             ]
         );

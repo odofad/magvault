@@ -133,10 +133,10 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     ];
     if c.temps > 0 {
         l.push(Line::styled(
-            format!("  Waiting      {} mag(s) in temp projects: not encoded until a producer", c.temp_mags),
+            format!("  Waiting      {} mag(s) in temp projects, for a producer to", c.temp_mags),
             warn(),
         ));
-        l.push(Line::styled("               merges or approves them (m Project manager)", warn()));
+        l.push(Line::styled("               merge or approve them (m Project manager)", warn()));
     }
     let running = app
         .data

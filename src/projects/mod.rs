@@ -21,8 +21,9 @@
 //! - `requirements` change an open project's requirements (later ingests only)
 //! - `close` / `reopen`
 //!
-//! Merge and approve assign mags to a real project: their 320p jobs are queued then (PLAN.md
-//! "Phase 2 decisions"), and their magcards are rewritten (previous card backed up). A merged
+//! Merge and approve assign mags to a real project: their magcards are rewritten (previous
+//! card backed up). Every mag has had its 320p job since its commit (PLAN.md D5); a mag
+//! committed before D5 gets it here. A merged
 //! temp keeps the project it went into (`projects.merged_into`, D48) and a line in
 //! `project_log` ("Merged into <name> [<uuid>] …"); a later upload that names the merged temp
 //! goes to the real project.
@@ -66,7 +67,7 @@ pub use store::Kind;
 pub struct Counts {
     pub open_real: usize,
     pub temps: usize,
-    /// Mags in open temp projects: not encoded until a producer merges or approves them.
+    /// Mags in open temp projects, waiting for a producer to merge or approve them.
     pub temp_mags: i64,
     pub closed: usize,
     pub queued_jobs: i64,

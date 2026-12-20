@@ -5,8 +5,8 @@
 use super::*;
 
 /// One database transaction for a new mag: project (if new: a temp project), mag, clips,
-/// files, and a queued 320p job when the project is real (PLAN.md "Phase 2 decisions": temp
-/// mags are not encoded; the job is created when a producer assigns the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
+/// files, and a queued 320p job for a mag with clips, whatever its project (PLAN.md D5: a
+/// proxy belongs to the mag). `staging` is renamed to `final_dir` inside the transaction; the transaction is
 /// committed only after the rename succeeded, and the rename is undone if the commit fails.
 #[allow(clippy::too_many_arguments)]
 pub fn commit_db(
@@ -29,7 +29,7 @@ pub fn commit_db(
         }
         insert_mag(db, rec, entries)?;
         number_card(db, rec, staging)?;
-        let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
+        let queue_proxy = !clips.is_empty();
         let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy)?;
         if queue_proxy {
             crate::encoder::queue::create_proxy_job(

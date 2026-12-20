@@ -164,19 +164,22 @@ fn a_verified_copy_is_committed_as_one_mag_of_a_real_project_with_its_320p_job()
 }
 
 #[test]
-fn a_card_for_a_new_temp_project_creates_the_temp_and_queues_no_job() {
-    // Hardware test of 0faf4bb: a temp mag logged a queued 320p job that was never created.
+fn a_card_for_a_new_temp_project_creates_the_temp_and_queues_its_320p_job() {
+    // A proxy belongs to the mag (PLAN.md D5): a temp mag gets its job at commit too. What
+    // commit_db reports is what was created (hardware test of 0faf4bb: a temp mag once
+    // logged a queued job that was never created).
     let s = server("ic-temp");
     let i = ingest_card(&s, &new_temp(), fake_rsync, into_mags(&s));
-    assert!(!i.result.unwrap(), "commit_db reports no job: the caller logs none");
+    assert!(i.result.unwrap(), "commit_db reports the job it queued");
     let p = store::get(&s.db, &uuid(2)).unwrap();
     assert_eq!(
         (p.kind, p.name.as_str(), p.requirements, p.notes.as_str()),
         (Kind::Temp, "B cam", fps(25), "second unit")
     );
     assert_eq!(store::all_log_lines(&s.db, &uuid(2)).unwrap().len(), 1, "created with this mag");
-    assert!(queue::jobs(&s.db, 10).unwrap().is_empty());
-    assert_eq!(mags::clips_of(&s.db, &i.mag_uuid).unwrap().len(), 2, "the clips are recorded all the same");
+    assert!(queue::has_job(&s.db, &i.mag_uuid, JobType::P320).unwrap());
+    assert_eq!(queue::jobs(&s.db, 10).unwrap().len(), 1);
+    assert_eq!(mags::clips_of(&s.db, &i.mag_uuid).unwrap().len(), 2);
 }
 
 #[test]

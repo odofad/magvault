@@ -156,13 +156,13 @@ impl ProjectChoice {
         match self {
             ProjectChoice::Existing { name, id, kind: Kind::Real, .. } => format!("{name} [{id}]"),
             ProjectChoice::Existing { name, id, kind: Kind::Temp, .. } => {
-                format!("{name} (T) [{id}]  temp project: not encoded until a producer assigns it")
+                format!("{name} (T) [{id}]  temp project, until a producer merges or approves it")
             }
             ProjectChoice::Existing { name, id, kind: Kind::Unassigned, .. } => {
-                format!("{name} [{id}]  not sorted into a project yet: not encoded until it is")
+                format!("{name} [{id}]  not sorted into a project yet")
             }
             ProjectChoice::New { name, req, .. } => format!(
-                "{name} (T)  NEW temp project (requires {}); not encoded until a producer assigns it",
+                "{name} (T)  NEW temp project (requires {}), until a producer merges or approves it",
                 req.display()
             ),
         }
@@ -268,13 +268,10 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     let req = project_requirements(db, &project)?;
     let (summary, check) = check_requirements(&req, &probe);
     let mut extra = requirement_lines(&req, &summary, &check);
-    extra.push(match project.kind() {
-        Kind::Real => format!("proxy       320p job queued with profile {}", proxy_profile.id),
-        Kind::Temp => {
-            "proxy       none: temp project, encoded once a producer assigns it to a real project".to_string()
-        }
-        Kind::Unassigned => "proxy       none: Unassigned, encoded once it is sorted into a real project".to_string(),
-    });
+    // Every mag with clips, in any project (PLAN.md D5).
+    if !probe.clips.is_empty() {
+        extra.push(format!("proxy       320p job queued with profile {}", proxy_profile.id));
+    }
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, a, &d, &project, &extra, ui);
     confirm_mixed(a, &d, ui)?;

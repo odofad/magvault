@@ -1599,6 +1599,7 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - Every mag gets its 320p proxy job when serve commits it: real, temp or Unassigned. A proxy belongs to the mag, so it is made once, whatever project the mag ends up in.
 - Joining or leaving a project queues nothing.
 - This replaces "a 320p job is created only when a mag is assigned to a real project; temp mags are not encoded" (edited below in "Ingest flow", "Proxies", "Phase 2 decisions" and the shipped encoder profile note).
+- **Built 20 December 2026** (Phase 7, step 5): the commit queues the 320p job for every mag with clips, server ingest and upload alike, in any project. A merge or approve queues a job only for a mag that has none: a mag committed before D5, when temp mags were not encoded. Its message names the jobs only when it queued some (`Night (T) merged into Night: 2 mag(s)`). The texts that said temp mags are not encoded now say they wait for a producer to merge or approve them. The shipped `default-320p.enc` note and the glossary say so; an installed copy keeps its old note until it is replaced.
 
 ### D6. Project manager (server)
 

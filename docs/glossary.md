@@ -77,7 +77,7 @@ The on-disk folder for an export (`bins/<name>/`). The export drop folder is the
 ## Proxies and encoding
 
 **320p proxy**  
-The default low-resolution library proxy. Aspect ratio, frame rate and audio channels are always taken from the source. Queued after a mag is assigned to a real project.
+The default low-resolution library proxy. Aspect ratio, frame rate and audio channels are always taken from the source. Queued for every mag when serve commits it, whatever its project (PLAN.md D5).
 
 **GPU decoding**  
 On a VAAPI server each clip is decoded, scaled and encoded on the graphics card. A format the card cannot decode is decoded on the CPU and still encoded on the card; only a clip the card cannot take at all runs on the CPU profile (PLAN.md "Encoder backend").
@@ -137,7 +137,7 @@ How every change on the server is asked for: a request file (`magvault-request/1
 A folder of requests or uploads waiting for serve: `.producer/` for local accounts, `.clients/<label>/` for each client key (uploads, Job card and Library requests).
 
 **Temp project**  
-A project a client creates offline (or ingest creates for an unknown name) until it is assigned to a real project. Its mags get their 320p proxies once assigned.
+A project a client creates offline (or ingest creates for an unknown name) until it is assigned to a real project. Its mags get their 320p proxies when serve commits them, like every mag (PLAN.md D5).
 
 **Job card**  
 A project's requirements as a client sees them; a producer key may change them.

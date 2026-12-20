@@ -41,8 +41,8 @@ TF=$(sql "select m.folder from mags m join mag_projects l on l.mag_id=m.id and l
 grep -q "Mag $TF committed on the server" "$CLI"/logs/*.log || fail "TUI pull not in the client log"
 grep -q "re-ingest of an already dumped card (earlier mag .*): forced (--force, or confirmed in the TUI)" "$CLI"/logs/*.log || fail "TUI re-pull not logged"
 [ "$(sql "select kind, requirements from projects where name='TuiTest'")" = "temp|fps=24" ] || fail "TUI temp project on the server"
-[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$TF'")" = 0 ] || fail "TUI temp mag encoded"
-pass "TUI: card picked with Enter, card summary (no file list), n new temp project (name + FPS), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp, not encoded, staging kept), Esc, q"
+[ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$TF'")" = 1 ] || fail "TUI temp mag without its 320p job (D5)"
+pass "TUI: card picked with Enter, card summary (no file list), n new temp project (name + FPS), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
 cat > "$W/tui2.script" <<'TUI'
 wait 1 Modules
 send i

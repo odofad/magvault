@@ -154,11 +154,8 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
         ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
     ];
     let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
-    let mut l = vec![
-        Line::raw(""),
-        Line::raw(format!("  {title} (T): not encoded until a producer assigns it")),
-        Line::raw(""),
-    ];
+    let mut l =
+        vec![Line::raw(""), Line::raw(format!("  {title} (T): until a producer merges or approves it")), Line::raw("")];
     for (i, (label, val, _)) in rows.iter().enumerate() {
         l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
     }
@@ -328,7 +325,7 @@ mod tests {
         }
         let sc = screen(&app, 150, 42, "temp-project-form");
         for want in [
-            "New temp project (T): not encoded until a producer assigns it",
+            "New temp project (T): until a producer merges or approves it",
             "Name        Night",
             "Frame rate  ◀ 25 fps ▶",
             "Resolution  ◀ SD ▶",

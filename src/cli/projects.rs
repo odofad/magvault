@@ -111,7 +111,7 @@ fn project_lines(p: &projects::store::Project, mags: &[String], log: &[projects:
     let kind = match (p.kind, p.open) {
         (Kind::Real, true) => "real · open",
         (Kind::Real, false) => "real · closed",
-        (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
+        (Kind::Temp, true) => "temp (T) · open · waiting to be merged or approved",
         (Kind::Temp, false) => "temp (T) · closed",
         (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
     };
@@ -356,7 +356,7 @@ mod tests {
             project_lines(&p, &["20261201_a".into()], &log),
             [
                 "Dusk (T)",
-                "  kind       temp (T) · open · not encoded until merged or approved",
+                "  kind       temp (T) · open · waiting to be merged or approved",
                 "  requires   25 fps",
                 "  notes      Night unit",
                 "  created    2026-12-01T10:00:00Z",

@@ -70,8 +70,8 @@ magvault ingest — verified copy of a camera card
 
 Probes the card (the path given, or the one detected card), shows the guesses, asks before
 copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ with
-magcard.txt, ASC MHL and database rows (a queued 320p job only for a real project; temp
-projects are not encoded until a producer assigns them). Client: to local staging (or the
+magcard.txt, ASC MHL and database rows (a queued 320p job for every mag with clips, in
+any project). Client: to local staging (or the
 field set), then to the server, which verifies again and commits.
 
 USAGE

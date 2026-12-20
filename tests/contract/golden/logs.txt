@@ -60,7 +60,7 @@ srv: INFO   project   Job card by client key dit-a: Field now requires 25 fps ·
 srv: INFO   project   close by <USER>: Spare2 closed (hidden from ingest)
 srv: INFO   project   create by <USER>: real project Field created (requires 25 fps · HD)
 srv: INFO   project   create by <USER>: real project Spare created (requires 50 fps)
-srv: INFO   project   merge by <USER>: Dusk (T) merged into Field: 1 mag(s), 1 320p job(s) queued; 1 mag(s) do not meet its requirements (project log)
+srv: INFO   project   merge by <USER>: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
 srv: INFO   project   rename by <USER>: Spare renamed to Spare2
 srv: INFO   project   reopen by <USER>: Spare2 reopened
 srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long-GOP
