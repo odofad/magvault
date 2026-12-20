@@ -144,11 +144,12 @@ fn project(list: &[LibProject], key: &str) -> Result<LibProject> {
     }
 }
 
-/// A mag by its folder or UUID, in any project.
+/// A mag by its folder, UUID or display name (PLAN.md D3), in any project.
 fn find_mag(lib: &dyn Lib, key: &str) -> Result<(LibProject, LibMag)> {
     let key = key.trim_end_matches('/');
     for p in lib.read().projects()? {
-        if let Some(m) = lib.read().mags(&p.id)?.into_iter().find(|m| m.mag.folder == key || m.mag.id == key) {
+        let hit = |m: &LibMag| m.mag.folder == key || m.mag.id == key || m.name == key;
+        if let Some(m) = lib.read().mags(&p.id)?.into_iter().find(hit) {
             return Ok((p, m));
         }
     }
@@ -165,7 +166,7 @@ fn state(m: &LibMag) -> String {
     }
 }
 
-/// The projects' mags (one project with `--project`): folder, state, project.
+/// The projects' mags (one project with `--project`): name, state, project.
 fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
     let all = lib.read().projects()?;
     let chosen = match only {
@@ -174,9 +175,7 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
     };
     let mut out = vec![format!("{:<46}{:<12}project", "mag", "state")];
     for p in &chosen {
-        out.extend(
-            lib.read().mags(&p.id)?.iter().map(|m| format!("{:<46}{:<12}{}", m.mag.folder, state(m), p.label())),
-        );
+        out.extend(lib.read().mags(&p.id)?.iter().map(|m| format!("{:<46}{:<12}{}", m.name, state(m), p.label())));
     }
     if out.len() == 1 {
         out.push("no mags".into());
@@ -188,7 +187,8 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
 fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let (p, m) = find_mag(lib, key)?;
     let mut out = vec![
-        format!("mag      {}", m.mag.folder),
+        format!("mag      {}", m.name),
+        format!("folder   {}", m.mag.folder),
         format!("project  {}", p.label()),
         format!("state    {}", state(&m)),
         String::new(),
@@ -317,7 +317,7 @@ mod tests {
         }
         fn mags(&self, _: &str) -> Result<Vec<LibMag>> {
             let mag = MagState { id: M.into(), folder: "20261201_a".into(), status: MagStatus::Cold };
-            Ok(vec![LibMag { mag, on_server: true }])
+            Ok(vec![LibMag { mag, name: "2026_12_01_Bamba_FX6_Mag01".into(), on_server: true }])
         }
         fn clips(&self, _: &str) -> Result<Vec<LibClip>> {
             Ok(vec![LibClip {
@@ -359,9 +359,11 @@ mod tests {
     fn the_library_reads_as_the_screen_shows_it() {
         let f = fake();
         let l = mag_list(&f, Some("Bamba")).unwrap();
-        assert!(l[1].starts_with("20261201_a") && l[1].contains("hot & cold"), "{l:?}");
+        assert!(l[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && l[1].contains("hot & cold"), "{l:?}");
         assert!(mag_list(&f, Some("Nope")).is_err());
         let s = mag_show(&f, "20261201_a/").unwrap().join("\n");
+        assert!(s.starts_with("mag      2026_12_01_Bamba_FX6_Mag01\nfolder   20261201_a\n"), "{s}");
+        assert!(mag_show(&f, "2026_12_01_Bamba_FX6_Mag01").is_ok(), "found by its name too (D3)");
         assert!(s.contains("A/C1.MP4") && s.contains("320p ready") && !s.contains("here:"), "{s}");
         assert!(mag_pull(&f, M).unwrap_err().msg().contains("for a client"));
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));

@@ -21,7 +21,9 @@ use std::path::Path;
 use std::time::Duration;
 
 pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
-pub const MAGS_FORMAT: &str = "magvault-library-mags/2";
+pub const MAGS_FORMAT: &str = "magvault-library-mags/3";
+/// The answer before mags had display names (read too: an older server's).
+const MAGS_FORMAT_2: &str = "magvault-library-mags/2";
 pub const CLIPS_FORMAT: &str = "magvault-library-clips/1";
 pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
 pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
@@ -70,7 +72,7 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
     };
     match v {
         LibraryVerb::Projects => projects_text(&db),
-        LibraryVerb::Mags => mags_text(&db, &cfg.paths.mags, &id(args)?),
+        LibraryVerb::Mags => mags_text(&db, cfg, &id(args)?),
         LibraryVerb::Clips => clips_text(&db, &cfg.paths.proxies, &id(args)?),
         LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
         LibraryVerb::Exports => exports_text(&db),
@@ -145,31 +147,45 @@ pub fn parse_projects(text: &str) -> Vec<LibProject> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibMag {
     pub mag: MagState,
+    /// Its display name in the project asked about (PLAN.md D1, D2); its folder in an
+    /// answer from before names (`/2`).
+    pub name: String,
     pub on_server: bool,
 }
 
-/// `uuid | state | on server (yes/no) | folder`, newest folder first.
+/// `uuid | state | on server (yes/no) | name | folder`, newest folder first; the name is the
+/// mag's in `project` (D1: the project in context).
 ///
 /// # Errors
 /// A database error, or a mag folder that cannot be looked at (not a missing one): a
 /// wrong answer ("no") would hide a missing permission.
-pub fn mags_text(db: &Db, mags_dir: &Path, project: &str) -> Result<String> {
+pub fn mags_text(db: &Db, cfg: &crate::config::Config, project: &str) -> Result<String> {
+    let names = crate::mag::names::Names::load(db, &crate::profiles::load_cameras(&cfg.paths.cameras).profiles)?;
     let mut out = version_line(MAGS_FORMAT);
     for m in mags::states_of_project(db, project)? {
-        let here = if crate::mag::on_server(mags_dir, &m.folder)? { "yes" } else { "no" };
-        out.push_str(&format!("{}{SEP}{}{SEP}{here}{SEP}{}\n", m.id, m.status, m.folder));
+        let here = if crate::mag::on_server(&cfg.paths.mags, &m.folder)? { "yes" } else { "no" };
+        let name = names.or_folder(&m.id, &m.folder, Some(project));
+        out.push_str(&format!("{}{SEP}{}{SEP}{here}{SEP}{name}{SEP}{}\n", m.id, m.status, m.folder));
     }
     Ok(out)
 }
 
+/// The mags of a `/3` answer, or of a `/2` one (no names: each named by its folder).
 pub fn parse_mags(text: &str) -> Vec<LibMag> {
-    let Ok(text) = versioned(text, MAGS_FORMAT) else { return Vec::new() };
+    let (text, named) = match (versioned(text, MAGS_FORMAT), versioned(text, MAGS_FORMAT_2)) {
+        (Ok(t), _) => (t, true),
+        (_, Ok(t)) => (t, false),
+        _ => return Vec::new(),
+    };
     text.lines()
         .filter_map(|l| {
-            let mut f = l.splitn(4, SEP);
-            let (id, status, here, folder) = (f.next()?, f.next()?, f.next()?, f.next()?);
+            let mut f = l.splitn(if named { 5 } else { 4 }, SEP);
+            let (id, status, here) = (f.next()?, f.next()?, f.next()?);
+            let name = if named { f.next()? } else { "" };
+            let folder = f.next()?;
             let mag = MagState { id: id.into(), status: status.parse().ok()?, folder: folder.into() };
-            Some(LibMag { mag, on_server: here == "yes" })
+            let name = if named { name.to_string() } else { folder.to_string() };
+            Some(LibMag { mag, name, on_server: here == "yes" })
         })
         .collect()
 }
@@ -405,11 +421,15 @@ mod tests {
             (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].status, ps[0].kind),
             (P, "Bamba Cuts", ProjectStatus::Open, Kind::Real)
         );
-        let ms = parse_mags(&mags_text(&s.db, &s.cfg.paths.mags, P).unwrap());
+        let ms = parse_mags(&mags_text(&s.db, &s.cfg, P).unwrap());
         assert_eq!((ms[0].mag.id.as_str(), ms[0].mag.status, ms[0].on_server), (M, MagStatus::Cold, false));
+        assert_eq!(ms[0].name, "2026_12_01_Bamba_Cuts_FS5_Mag01", "its name in the project asked about (D1)");
+        // An older server's answer (/2) still reads, each mag named by its folder.
+        let old = format!("format: magvault-library-mags/2\n{M} | cold | no | {}\n", ms[0].mag.folder);
+        assert_eq!(parse_mags(&old)[0].name, ms[0].mag.folder);
         let folder = mags::get(&s.db, M).unwrap().unwrap().folder;
         std::fs::create_dir_all(s.cfg.paths.mags.join(&folder)).unwrap();
-        assert!(parse_mags(&mags_text(&s.db, &s.cfg.paths.mags, P).unwrap())[0].on_server, "hot & cold");
+        assert!(parse_mags(&mags_text(&s.db, &s.cfg, P).unwrap())[0].on_server, "hot & cold");
         let px = s.cfg.paths.proxies.join("db").join(&folder).join("A");
         std::fs::create_dir_all(&px).unwrap();
         std::fs::write(px.join("C1.MP4.mp4"), b"p").unwrap();
@@ -457,7 +477,9 @@ mod tests {
         // run as root, who reads everything): the error is not "not found".
         let mags_file = s.root.join("mags-file");
         std::fs::write(&mags_file, b"x").unwrap();
-        let e = mags_text(&s.db, &mags_file, P).unwrap_err().to_string();
+        let mut cfg = s.cfg.clone();
+        cfg.paths.mags = mags_file;
+        let e = mags_text(&s.db, &cfg, P).unwrap_err().to_string();
         assert!(e.starts_with(&format!("cannot read the mag folder {folder} in mags: ")), "{e}");
         let px = s.cfg.paths.proxies.join("db").join(&folder);
         std::fs::create_dir_all(&px).unwrap();

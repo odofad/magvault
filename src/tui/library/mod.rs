@@ -56,6 +56,8 @@ pub struct Library {
     pub mags: Vec<MagState>,
     /// Cold mags whose folder is still on the server ("hot & cold"), by id.
     pub hot: std::collections::BTreeSet<String>,
+    /// Each mag's display name in the project (PLAN.md D1, D2), by id; the folder without one.
+    pub names: std::collections::BTreeMap<String, String>,
     pub msel: usize,
     pub clips: Vec<ClipRow>,
     pub csel: usize,

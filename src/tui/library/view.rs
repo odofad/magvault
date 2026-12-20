@@ -101,7 +101,8 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library) {
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
-        let name = cut(&m.folder, w.saturating_sub(word.len() + 3));
+        let name = l.names.get(&m.id).unwrap_or(&m.folder);
+        let name = crate::tui::widgets::cut_name(name, w.saturating_sub(word.len() + 3));
         let pad = w.saturating_sub(word.len() + 3);
         lines.push(Line::from(vec![
             ratatui::text::Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))),

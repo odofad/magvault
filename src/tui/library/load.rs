@@ -27,6 +27,8 @@ pub struct Loaded {
     pub mags: Vec<MagState>,
     /// Cold mags still on the server ("hot & cold"), by id.
     pub hot: BTreeSet<String>,
+    /// Each mag's display name in the project (PLAN.md D1, D2), by id.
+    pub names: std::collections::BTreeMap<String, String>,
     pub msel: usize,
     pub clips: Vec<LibClip>,
     pub csel: usize,
@@ -43,6 +45,7 @@ pub fn load(src: &dyn Source, ask: &LoadAsk) -> crate::error::Result<Loaded> {
         let mags = src.mags(&p.id)?;
         let hot = mags.iter().filter(|m| m.on_server && m.mag.status == MagStatus::Cold);
         l.hot = hot.map(|m| m.mag.id.clone()).collect();
+        l.names = mags.iter().map(|m| (m.mag.id.clone(), m.name.clone())).collect();
         l.mags = mags.into_iter().map(|m| m.mag).collect();
     }
     l.msel = at(l.mags.iter().map(|m| &m.id), &ask.keep.mag, 0);
@@ -67,7 +70,7 @@ impl Library {
     pub fn take(&mut self, l: Loaded) -> Vec<LibClip> {
         self.error = None;
         (self.projects, self.psel, self.mags, self.msel, self.csel) = (l.projects, l.psel, l.mags, l.msel, l.csel);
-        (self.export, self.exports, self.hot) = (l.export, l.exports, l.hot);
+        (self.export, self.exports, self.hot, self.names) = (l.export, l.exports, l.hot, l.names);
         l.clips
     }
 }

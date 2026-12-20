@@ -45,7 +45,7 @@ impl Source for Database<'_> {
         Ok(lg::parse_projects(&lg::projects_text(&self.db)?))
     }
     fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
-        Ok(lg::parse_mags(&lg::mags_text(&self.db, &self.cfg.paths.mags, project)?))
+        Ok(lg::parse_mags(&lg::mags_text(&self.db, self.cfg, project)?))
     }
     fn clips(&self, mag: &str) -> Result<Vec<LibClip>> {
         Ok(lg::parse_clips(&lg::clips_text(&self.db, &self.cfg.paths.proxies, mag)?))

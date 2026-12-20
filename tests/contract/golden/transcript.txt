@@ -2093,17 +2093,18 @@ logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip
 $ ms mags --project Field
 --- stdout
 mag                                           state       project
-20250523_<UUID> warm        Field
-20250522_<UUID> warm        Field
-20250521_<UUID> warm        Field
-20250520_<UUID> warm        Field
+2025_05_23_Field_A7SIII_Mag03                 warm        Field
+2025_05_22_Field_A7SIII_Mag04                 warm        Field
+2025_05_21_Field_A7SIII_Mag02                 warm        Field
+2025_05_20_Field_A7SIII_Mag01                 warm        Field
 --- stderr
 --- exit 0
 
 ### mags show
 $ ms mags show 20250523_<UUID>
 --- stdout
-mag      20250523_<UUID>
+mag      2025_05_23_Field_A7SIII_Mag03
+folder   20250523_<UUID>
 project  Field
 state    warm
 
@@ -2176,7 +2177,8 @@ error: `logging` is a server command; this config directory is a client (`mode: 
 ### client mags show (through the gate)
 $ mc mags show 20250523_<UUID>
 --- stdout
-mag      20250523_<UUID>
+mag      2025_05_23_Field_A7SIII_Mag03
+folder   20250523_<UUID>
 project  Field
 state    warm
 
