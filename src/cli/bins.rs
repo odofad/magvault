@@ -89,7 +89,7 @@ fn show_lines(b: &Bin) -> Vec<String> {
     for k in &b.clips {
         out.push(format!(
             "  {}  {}  {}  {}  {}",
-            k.mag_folder,
+            k.mag_name,
             util::esc(&k.original_filename),
             dot(&k.in_point),
             dot(&k.out_point),
@@ -143,6 +143,10 @@ mod tests {
         let shown = show_lines(find(&list, "Cuts").unwrap()).join("\n");
         assert!(shown.contains(&format!("in db    {X}")) && shown.contains("started  not started"), "{shown}");
         assert!(shown.contains("  C1.MP4  ·  ·  warm") && shown.contains("on disk\n  bins/Cuts/"), "{shown}");
+        assert!(
+            shown.contains("  2026_12_01_Bamba_FS5_Mag01  C1.MP4"),
+            "the mag by its name, as the screen (D1)\n{shown}"
+        );
         assert!(show_lines(find(&list, "Loose").unwrap()).join("\n").contains("PROBLEM  no exportcard.txt"));
         assert!(find(&list, "Nope").is_err());
         let _ = std::fs::remove_dir_all(&s.root);
