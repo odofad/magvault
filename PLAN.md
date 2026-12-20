@@ -59,6 +59,9 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D48 | Schema 6: projects.merged_into; the unused seq columns dropped | decided 20 December; to build |
 | D49 | Project names match without letter case, everywhere | decided 20 December; to build |
 | D50 | magvault.conf is checked whole when it is loaded | decided 20 December; to build |
+| D51 | Profile changes are requests serve applies | decided 20 December; to build |
+| D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
+| D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
 
 ## Goal
 
@@ -2407,3 +2410,26 @@ The owner decided on 20 December 2026, from the maintainability audit (C16), tha
 - **A bad value stops every command at once**, naming the key and its line, before anything is done. Until now only the command that used the value stopped (a bad `encoder:` stopped serve, while `magvault init` and the rest accepted the file).
 - **The way to fix it stays open:** `magvault settings` and the Settings screen still open with a bad value, so it can be corrected.
 - **Settings are typed**, parsed once into `Settings`; the settings read fresh without a restart (producer keys, zmag auto-backup) are checked the same way each time they are read.
+
+### D51. Profile changes are requests serve applies (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (C15), that the Profile Editor no longer writes camera and encoder profile files itself.
+
+- **`profile-save` and `profile-delete`** are requests in the admin's spool, applied and logged by serve like every other change to server data. serve stays the one writer.
+- **Admin only**, as the editor is today (D5).
+- **One path** for the server TUI's editor now and for any later client or CLI editor.
+
+### D52. The root helper refuses the other side's verbs (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (D6), how the root helper's verbs are limited.
+
+- **`/etc/magvault/role`**, owned by root, says `server` or `client`. The helper refuses the verbs of the other side: a client's helper no zpool verbs, a server's no field-set verbs.
+- **One sudoers line stays.**
+- **When:** Phase 9, with the packaging that installs the helper and the file.
+
+### D53. One command and key requeue every 320p job (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from MagPlay's Q20, that re-encoding every 320p proxy is one action, not one per job.
+
+- **`magvault encoder requeue --all-320p`** and a key on the Encoder screen requeue every 320p job, admin only, after a confirmation that names how many jobs and clips.
+- **When:** with Phase 8's changes to the 320p proxies (a keyframe each second, colour tags, and the audio rule of Q20), which every existing proxy needs once.
