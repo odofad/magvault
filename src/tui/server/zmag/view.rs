@@ -16,11 +16,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-/// `20250520_a3f9c2`: the shoot date and the first six characters of the UUID.
-pub fn short_folder(folder: &str) -> String {
-    folder.chars().take(15).collect()
-}
-
 /// A mag as the lists show it: its display name (PLAN.md D1), cut in the middle to 16.
 pub fn short(names: &std::collections::BTreeMap<String, String>, folder: &str) -> String {
     crate::tui::widgets::cut_name(names.get(folder).map_or(folder, String::as_str), 16)

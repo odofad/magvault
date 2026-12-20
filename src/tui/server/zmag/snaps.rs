@@ -20,7 +20,7 @@ use ratatui::Frame;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
     Zmag(String),
-    /// The zmags holding this mag (id, folder): their snapshots taken since its copy.
+    /// The zmags holding this mag (id, display name): their snapshots taken since its copy.
     Mag(String, String),
 }
 
@@ -79,7 +79,7 @@ impl Snaps {
     pub fn title(&self) -> String {
         match &self.scope {
             Scope::Zmag(z) => z.clone(),
-            Scope::Mag(_, folder) => super::view::short_folder(folder),
+            Scope::Mag(_, name) => crate::util::cut_name(name, 24),
         }
     }
 }
@@ -118,7 +118,7 @@ impl App {
             self.status = Some(Note::warn("no zmag to show snapshots of".into()));
             return None;
         };
-        let mag = z.mag().map(|m| (m.id.clone(), m.folder.clone()));
+        let mag = z.mag().map(|m| (m.id.clone(), z.data.name(&m.folder).to_string()));
         let s = Snaps {
             scope: Scope::Zmag(t.id.clone()),
             zsel: z.tab,
@@ -153,11 +153,11 @@ impl App {
                 return Some(Action::Zmag(ZAct::Load));
             }
             KeyCode::Char('m') => {
-                let Some((id, folder)) = s.mag.clone() else {
+                let Some((id, name)) = s.mag.clone() else {
                     self.status = Some(Note::warn("no mag selected in the main view".into()));
                     return None;
                 };
-                (s.scope, s.sel, s.pane) = (Scope::Mag(id, folder), 0, Pane::List);
+                (s.scope, s.sel, s.pane) = (Scope::Mag(id, name), 0, Pane::List);
                 return Some(Action::Zmag(ZAct::Load));
             }
             KeyCode::Char('h') => {
@@ -206,7 +206,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Snaps, d: &ZData) {
     }
     l.push(Line::raw(""));
     l.push(Line::raw(" selected mag"));
-    l.push(Line::raw(format!(" {}", s.mag.as_ref().map_or("none".into(), |(_, f)| super::view::short_folder(f)))));
+    l.push(Line::raw(format!(" {}", s.mag.as_ref().map_or("none".into(), |(_, n)| crate::util::cut_name(n, 16)))));
     l.push(Line::raw(""));
     l.push(Line::raw(" m mag snapshots"));
     l.push(Line::raw(" z zmag snapshots"));
@@ -284,7 +284,7 @@ mod tests {
                 "remote",
                 "zmag-01   here",
                 "selected mag",
-                "20250520_a3f9c2",
+                "Bamba_FX6_Mag01",
                 "Held snapshots cannot be destroyed until released.",
                 "Esc back to zmag manager",
             ] {
@@ -328,7 +328,7 @@ mod tests {
         // m: the selected mag's snapshots; Esc back to the main view.
         assert_eq!(one(&mut a, ch('m')), Some(Action::Zmag(ZAct::Load)));
         assert!(
-            matches!(&a.zmag.sub, Sub::Snaps(s) if matches!(&s.scope, snaps::Scope::Mag(_, f) if f.starts_with("20250520_a3f9c2")))
+            matches!(&a.zmag.sub, Sub::Snaps(s) if matches!(&s.scope, snaps::Scope::Mag(_, n) if n == "2025_05_20_Bamba_FX6_Mag01"))
         );
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!((a.screen, &a.zmag.sub), (Screen::Zmag, &Sub::Main));
