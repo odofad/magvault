@@ -171,9 +171,11 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Project manager", app);
     project_screen(f, body, app);
+    // `z` is the admin's (D6): the producer's keys line does not show it.
+    let z = if app.producer { "" } else { " · z to a zmag" };
     f.render_widget(
         Paragraph::new(Line::styled(
-            " ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1",
+            format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r refresh · Esc · F1"),
             dim(),
         )),
         keys,
@@ -202,6 +204,9 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      their cards are rewritten; the temp is closed",
         "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
         "      or approved, not closed",
+        "  z   (admin) send the project to a zmag mounted here: its mags",
+        "      not there yet are copied, after a free-space check; cold mags",
+        "      are skipped",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
         "",
     ];
@@ -225,6 +230,11 @@ mod tests {
                 && crate::tui::testing::row_has(&s, "Kind       real · open")
         );
         assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
+        assert!(!s.contains("z to a zmag"), "the producer's keys line");
+        let mut admin = super::super::super::tests::admin();
+        admin.data.projects = a.data.projects.clone();
+        press(&mut admin, &[ch('m')]);
+        assert!(screen(&admin, 160, 42).contains("z to a zmag"));
     }
 
     #[test]

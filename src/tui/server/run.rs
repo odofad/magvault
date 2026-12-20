@@ -74,6 +74,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                     }
                 },
                 Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
+                Action::PmZmags(project) => app.zmag_popup_open(&project, &crate::zmag::view::load(cfg)),
                 Action::Zmag(z) => {
                     // A root action can take a while (zpool create): "running" shows first.
                     if matches!(z, zmag::ZAct::Helper(..)) {

@@ -161,6 +161,7 @@ impl App {
                 }
             },
             Popup::Merge { temp, into, sel } => self.merge_key(temp, into, sel, k),
+            Popup::ToZmag(t) => self.zmag_popup_key(t, k),
             Popup::Form(f) => self.form_key(f, k),
         }
     }

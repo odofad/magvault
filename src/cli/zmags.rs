@@ -1,7 +1,8 @@
 //! `magvault zmags …` on the server (PLAN.md "Zmag manager"; parity gap G13): what the Zmag
 //! manager shows (each zmag with its copies, the online mags with theirs, the copies and
 //! pulls under way, the recycle bin) and its requests to serve (copy, evict, back online,
-//! clear, forget, auto-backup), each checked first as the screen checks it. The root actions
+//! clear, forget, auto-backup), each checked first as the screen checks it; and the Project
+//! manager's `z`, a project sent to a zmag (`zmags project`, PLAN.md D6). The root actions
 //! (import, eject, scrub, …) are in `zmags_root`. Admin only: serve refuses another account.
 
 use super::args::{confirmed, Cli, Yes};
@@ -30,6 +31,9 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let d = data::load(cfg);
     if let Some(e) = &d.error {
         eprintln!("WARNING: {}", util::esc(e));
+    }
+    if sub == "project" {
+        return send_project(cfg, &d, args, wait);
     }
     let lines = match (sub, args) {
         ("list", []) => list_lines(&d),
@@ -68,6 +72,65 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
         }
         (other, _) => bail!("unknown zmags action {other:?} (see `magvault zmags --help`)"),
     })
+}
+
+/// `zmags project <project>`: the zmags mounted here, with how many of the project's mags are
+/// on each; `zmags project <project> <zmag>`: copy the missing ones there, after the
+/// free-space check of the whole set (the Project manager's `z`; cold mags are skipped).
+fn send_project(cfg: &config::Config, d: &ZData, args: &[String], wait: std::time::Duration) -> Result<()> {
+    let db = crate::db::Db::open_readonly(&cfg.paths.db_file())?;
+    let key = args.first().ok_or_else(|| Error::new("zmags project: name the project".into()))?;
+    let p = crate::projects::store::find(&db, key)?;
+    let ids: Vec<String> = crate::mag::store::project_mags(&db, &p.id)?.into_iter().map(|m| m.id).collect();
+    let rows = data::on_zmags(d, &ids);
+    match args {
+        [_] => print(project_lines(&p.label(), ids.len(), &rows)),
+        [_, z] => {
+            let row = rows
+                .iter()
+                .find(|r| &r.zmag == z)
+                .ok_or_else(|| Error::new(format!("{} is not a zmag mounted here", util::esc(z))))?;
+            send(cfg, &project_requests(&p.label(), row)?, wait)
+        }
+        _ => bail!("zmags project: wrong arguments (see `magvault zmags --help`)"),
+    }
+}
+
+/// Each mounted zmag for a project, as the Project manager's popup shows it.
+fn project_lines(label: &str, total: usize, rows: &[data::OnZmag]) -> Vec<String> {
+    let mut out = vec![format!("{label}: {total} mag(s)")];
+    if rows.is_empty() {
+        out.push("no zmag is mounted here".into());
+    }
+    for r in rows {
+        let cold = if r.cold > 0 { format!(" · {} cold, skipped", r.cold) } else { String::new() };
+        out.push(format!(
+            "{:<10}{:>9} free  {} of {total} here · {} to send ({}){cold}",
+            r.zmag,
+            util::human(r.free),
+            r.here,
+            r.missing.len(),
+            util::human(r.needs())
+        ));
+    }
+    out
+}
+
+/// The copies of a project's missing mags to one zmag, once the whole set fits.
+fn project_requests(label: &str, r: &data::OnZmag) -> Result<Vec<Request>> {
+    if r.missing.is_empty() {
+        bail!("nothing to send: {label}'s mags on the server are on {} or on their way", r.zmag);
+    }
+    if !r.fits() {
+        bail!(
+            "{} missing mag(s) of {label} take {}; {} has {} free: nothing was queued",
+            r.missing.len(),
+            util::human(r.needs()),
+            r.zmag,
+            util::human(r.free)
+        );
+    }
+    r.missing.iter().map(|(m, _)| Request::zmag_copy(m, &r.zmag)).collect()
 }
 
 /// Send each request to serve and say its answer.
@@ -358,5 +421,26 @@ mod tests {
         let s = show_lines(&d, &d.tabs[0]).join("\n");
         assert!(s.contains("mags (2)") && s.contains("20261202_b") && s.contains("hot & cold"), "{s}");
         assert!(bin_lines(&d).join("\n").contains("20261202_b"));
+    }
+
+    #[test]
+    fn a_project_is_listed_on_each_mounted_zmag_and_sent_once_it_fits() {
+        let ids: Vec<String> = ["m1", "m2", "m3", "m4"].map(String::from).to_vec();
+        let rows = data::on_zmags(&data::fixture::project_zmags(), &ids);
+        let l = project_lines("ACME", 4, &rows);
+        assert_eq!(l[0], "ACME: 4 mag(s)");
+        assert!(
+            l[1].starts_with("zmag-01")
+                && l[1].contains("0 of 4 here · 3 to send")
+                && l[1].ends_with("1 cold, skipped")
+        );
+        assert!(l[2].starts_with("zmag-02") && l[2].contains("1 of 4 here · 1 to send"), "{l:?}");
+        assert!(project_lines("ACME", 4, &[])[1] == "no zmag is mounted here");
+        let e = project_requests("ACME", &rows[0]).unwrap_err().into_msg();
+        assert!(e.ends_with("nothing was queued"), "{e}");
+        let r = project_requests("ACME", &rows[1]).unwrap();
+        assert_eq!((r.len(), r[0].action, r[0].zmag().unwrap().mag.as_str()), (1, RequestAction::ZmagCopy, "m2"));
+        let none = data::OnZmag { missing: Vec::new(), ..rows[1].clone() };
+        assert!(project_requests("ACME", &none).unwrap_err().into_msg().starts_with("nothing to send"));
     }
 }

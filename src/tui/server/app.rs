@@ -153,6 +153,8 @@ pub enum Popup {
     About,
     /// New ad-hoc job: 0 mag, 1 files, 2 profile.
     NewJob(NewJob),
+    /// Project manager `z`: send the project to a mounted zmag (PLAN.md D6).
+    ToZmag(super::project_manager::tozmag::ToZmag),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -174,6 +176,8 @@ pub enum Action {
     Refresh,
     /// Read the clips of a mag (id) for the new-job screen.
     LoadClips(String),
+    /// Project manager `z`: read the zmags for this project (id).
+    PmZmags(String),
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
     /// Library: read the lists and the export again.

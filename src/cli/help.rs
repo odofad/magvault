@@ -498,6 +498,10 @@ USAGE
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
   magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here (rsync, then the
                                       SHA-256 check)
+  magvault zmags project <project> [<zmag>]
+                                      a project on each zmag mounted here (how many of its
+                                      mags are there); with a zmag, copy the missing ones
+                                      there once the whole set fits (cold mags skipped)
   magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
                                       stays (hot & cold) in the recycle bin until cleared
   magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted

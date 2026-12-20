@@ -8,7 +8,7 @@ use crate::db::Db;
 use crate::error::Result;
 use crate::library::store::OpenPull;
 use crate::mag::store::{MagSize, MagStatus};
-use crate::zmag::store::{self, CopyJob, Placement, PlacementStatus};
+use crate::zmag::store::{self, CopyJob, CopyJobStatus, Placement, PlacementStatus};
 use crate::zmag::zfs::Pool;
 use crate::zmag::{Auto, Role};
 
@@ -144,6 +144,69 @@ impl ZData {
     }
 }
 
+/// A zmag mounted here, for one project (PLAN.md D6: the Project manager's `z`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnZmag {
+    pub zmag: String,
+    pub free: u64,
+    /// The project's mags with a complete copy there.
+    pub here: usize,
+    /// The project's mags on the server's disk with no copy there yet (id, size): the ones
+    /// to send.
+    pub missing: Vec<(String, u64)>,
+    /// The project's mags with no copy there that are not on the server's disk: skipped.
+    pub cold: usize,
+}
+
+impl OnZmag {
+    /// What the missing mags take.
+    pub fn needs(&self) -> u64 {
+        self.missing.iter().map(|m| m.1).sum()
+    }
+
+    /// The whole set fits in the free space (checked before anything is queued).
+    pub fn fits(&self) -> bool {
+        self.needs() <= self.free
+    }
+}
+
+/// Each zmag mounted here, for a project's `mags` (ids). A copy queued or running there
+/// counts as neither here nor missing: it is on its way.
+pub fn on_zmags(z: &ZData, mags: &[String]) -> Vec<OnZmag> {
+    let open = |m: &str, t: &str| {
+        z.jobs.iter().any(|j| {
+            j.mag_id == m && j.zmag_id == t && matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running)
+        })
+    };
+    z.tabs
+        .iter()
+        .filter(|t| t.usable())
+        .map(|t| {
+            let mut row = OnZmag {
+                zmag: t.id.clone(),
+                free: t.size.saturating_sub(t.alloc),
+                here: 0,
+                missing: Vec::new(),
+                cold: 0,
+            };
+            for m in mags {
+                let placed = z.placement(m, &t.id).map(|p| p.status);
+                if placed == Some(PlacementStatus::Complete) {
+                    row.here += 1;
+                } else if placed == Some(PlacementStatus::Copying) || open(m, &t.id) {
+                    continue;
+                } else {
+                    match z.all_mags.iter().find(|x| &x.id == m) {
+                        Some(x) if x.status == MagStatus::Online => row.missing.push((m.clone(), x.size)),
+                        _ => row.cold += 1,
+                    }
+                }
+            }
+            row
+        })
+        .collect()
+}
+
 /// Read everything the main view shows.
 pub fn load(cfg: &Config) -> ZData {
     let mut d = ZData::default();
@@ -252,6 +315,69 @@ pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
     t
 }
 
+/// Zmags and mags for the tests of a project sent to a zmag (here and in the Project manager).
+#[cfg(test)]
+pub(crate) mod fixture {
+    use super::*;
+
+    /// A local zmag tab; `place` says whether it is mounted.
+    pub fn tab(id: &str, size: u64, alloc: u64, place: Place) -> Tab {
+        Tab {
+            id: id.into(),
+            role: Some(Role::Primary),
+            place,
+            health: "ONLINE".into(),
+            size,
+            alloc,
+            last_seen: String::new(),
+        }
+    }
+
+    fn mag(id: &str, status: MagStatus, size: u64) -> MagSize {
+        MagSize { id: id.into(), folder: format!("20261201_{id}"), project_id: "p".into(), status, size }
+    }
+
+    /// A project's mags m1–m4 (m3 cold; m1 on zmag-02, m4 queued there) and three zmags:
+    /// zmag-01 nearly full, zmag-02 roomy, zmag-03 not mounted.
+    pub fn project_zmags() -> ZData {
+        let placed = |m: &str, z: &str, status| Placement {
+            mag_id: m.into(),
+            zmag_id: z.into(),
+            status,
+            copy_number: None,
+            copied_at: String::new(),
+            error: String::new(),
+        };
+        ZData {
+            tabs: vec![
+                tab("zmag-01", 1000, 900, Place::Local { mounted: true }),
+                tab("zmag-02", 5000, 1000, Place::Local { mounted: true }),
+                tab("zmag-03", 9000, 0, Place::Local { mounted: false }),
+            ],
+            all_mags: vec![
+                mag("m1", MagStatus::Online, 300),
+                mag("m2", MagStatus::Online, 200),
+                mag("m3", MagStatus::Cold, 400),
+                mag("m4", MagStatus::Online, 100),
+            ],
+            placements: vec![placed("m1", "zmag-02", PlacementStatus::Complete)],
+            jobs: vec![CopyJob {
+                id: "j1".into(),
+                mag_id: "m4".into(),
+                folder: "20261201_m4".into(),
+                zmag_id: "zmag-02".into(),
+                status: CopyJobStatus::Queued,
+                bytes_total: 100,
+                bytes_done: 0,
+                requested_by: "magvault".into(),
+                created_at: String::new(),
+                error: String::new(),
+            }],
+            ..Default::default()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +422,15 @@ mod tests {
         assert!(t[1].usable() && !t[0].usable(), "zmag-01 is imported but not mounted");
         assert!(t[2].remote() && !t[3].remote(), "zmag-04 is local but not plugged in");
         assert_eq!((t[2].role, t[2].size, t[2].short()), (Some(Role::Backup), 20, "03"));
+    }
+
+    #[test]
+    fn each_mounted_zmag_counts_the_projects_mags_there_missing_and_cold() {
+        let ids: Vec<String> = ["m1", "m2", "m3", "m4"].map(String::from).to_vec();
+        let r = on_zmags(&fixture::project_zmags(), &ids);
+        assert_eq!(r.iter().map(|r| r.zmag.as_str()).collect::<Vec<_>>(), ["zmag-01", "zmag-02"], "mounted only");
+        assert_eq!((r[0].free, r[0].here, r[0].needs(), r[0].cold, r[0].fits()), (100, 0, 600, 1, false));
+        assert_eq!((r[1].free, r[1].here, r[1].cold, r[1].fits()), (4000, 1, 1, true));
+        assert_eq!(r[1].missing, [("m2".to_string(), 200)], "m4's copy is on its way");
     }
 }

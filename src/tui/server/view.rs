@@ -221,6 +221,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             ("Merge temp project".into(), l, 90)
         }
         Popup::Form(fm) => super::project_manager::view::form_panel(fm),
+        Popup::ToZmag(t) => super::project_manager::tozmag::panel(t),
     };
     popup_frame(f, area, &title, lines, w);
 }

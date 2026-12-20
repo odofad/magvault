@@ -4,6 +4,7 @@
 use super::*;
 use crate::tui::forms::ReqField;
 
+pub mod tozmag;
 pub mod view;
 
 impl App {
@@ -23,6 +24,7 @@ impl App {
                 None
             }
             KeyCode::Char('r') => Some(Action::Refresh),
+            KeyCode::Char('z') => self.send_to_zmag(),
             KeyCode::Char('n') => {
                 if !self.busy() {
                     self.popup = Some(Popup::Form(Form {
