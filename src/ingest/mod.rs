@@ -285,9 +285,15 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
 /// The summary's 320p line: the profile serve will encode with. With the GPU set, serve uses
 /// the GPU profile and falls back to the CPU one; both are named.
 fn proxy_line(cfg: &Config, cpu: &str) -> String {
+    format!("proxy       320p job queued: {}", proxy_profiles(cfg, cpu))
+}
+
+/// The 320p profiles serve encodes with: `default-320p-gpu (GPU), else default-320p` with
+/// the GPU set, else the CPU one. The summary and the log line say the same.
+fn proxy_profiles(cfg: &Config, cpu: &str) -> String {
     match crate::encoder::settings(cfg) {
-        Ok(s) if s.gpu => format!("proxy       320p job queued: {} (GPU), else {cpu}", s.gpu_profile),
-        _ => format!("proxy       320p job queued: {cpu}"),
+        Ok(s) if s.gpu => format!("{} (GPU), else {cpu}", s.gpu_profile),
+        _ => cpu.to_string(),
     }
 }
 
@@ -377,7 +383,8 @@ fn finish(
                     "encoder",
                     &format!(
                         "320p proxy job queued for {folder} ({} clips, profile {})",
-                        media_count, plan.proxy_profile
+                        media_count,
+                        proxy_profiles(cfg, &plan.proxy_profile)
                     ),
                 );
             }
