@@ -357,15 +357,18 @@ mod tests {
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
         assert!(a.status.as_ref().unwrap().text.contains("mark 2 to 12 drives (1 marked)"));
         let s = screen(&a, 150, 42);
-        assert!(s.contains("layout        2 to 12 drives · 1 marked") && !s.contains("usable"), "{s}");
+        assert!(
+            crate::tui::testing::row_has(&s, "layout        2 to 12 drives · 1 marked") && !s.contains("usable"),
+            "{s}"
+        );
         // Two: a mirror, the only layout offered.
         press(&mut a, &[key(KeyCode::Down), ch(' ')]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("layout        [mirror]") && !s.contains("l chooses"), "{s}");
+        assert!(crate::tui::testing::row_has(&s, "layout        [mirror]") && !s.contains("l chooses"), "{s}");
         assert!(s.contains("2 drives · 1 may fail · about 3.9 TB usable"), "{s}");
         // Three: raidz1 first, a 3-way mirror with `l`.
         press(&mut a, &[key(KeyCode::Down), ch(' ')]);
-        assert!(screen(&a, 150, 42).contains("[raidz1]  mirror    l chooses"));
+        assert!(crate::tui::testing::row_has(&screen(&a, 150, 42), "[raidz1]  mirror    l chooses"));
         press(&mut a, &[ch('l')]);
         assert!(screen(&a, 150, 42).contains("3 drives · 2 may fail · about 3.9 TB usable"));
         // Twelve at most.
@@ -424,7 +427,7 @@ mod tests {
                 "[!] Drives ZC2sdi (sdi), ZC2sdj (sdj),",
                 "Enter  CREATE ZMAG      Esc  cancel",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
         }
         // The role is chosen here (fixed once created).
@@ -489,7 +492,7 @@ mod tests {
                 "about 3.9 TB usable",
                 "mixed sizes: each drive used at 2.0 TB",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
             assert!(!s.contains("[ ] sdo") && !s.contains("[x] sdo"), "{s}");
         }

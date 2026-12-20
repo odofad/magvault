@@ -265,7 +265,7 @@ mod tests {
             "2 mag(s) in temp projects",
             "3 job(s) queued",
         ] {
-            assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "dashboard misses {want:?}\n{s}");
         }
         assert!(!s.contains("read-only"), "the producer's changes go to serve: not read-only");
         assert_eq!(press(&mut a, &[ch('m')]), vec![Action::Refresh]);
@@ -278,7 +278,7 @@ mod tests {
             "Closed",
             "Kind       real · open",
         ] {
-            assert!(s.contains(want), "projects misses {want:?}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "projects misses {want:?}\n{s}");
         }
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
         assert_eq!(a.screen, Screen::Dashboard);
@@ -319,11 +319,11 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in ["Health       2 problem(s)", "zmag-02 pool DEGRADED", "encode of 20261201_a failed"] {
-                assert!(s.contains(want), "{w}x{h} misses {want:?}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h} misses {want:?}\n{s}");
             }
         }
         a.data.health = Some(Check::Ok);
-        assert!(screen(&a, 120, 36).contains("Health       ok"));
+        assert!(crate::tui::testing::row_has(&screen(&a, 120, 36), "Health       ok"));
     }
 
     #[test]

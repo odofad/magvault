@@ -307,9 +307,12 @@ mod tests {
             "Not a hard stop. Logged to the project.",
             "Resolution   4K  (project requires HD)",
         ] {
-            assert!(sc.contains(want), "misses {want:?}\n{sc}");
+            assert!(crate::tui::testing::row_has(&sc, want), "misses {want:?}\n{sc}");
         }
-        assert!(sc.contains("Frame rate   25 fps") && !sc.contains("project requires 25 fps"), "{sc}");
+        assert!(
+            crate::tui::testing::row_has(&sc, "Frame rate   25 fps") && !sc.contains("project requires 25 fps"),
+            "{sc}"
+        );
         assert!(app.missing().is_empty(), "not a hard stop");
         assert!(screen(&app, 120, 36, "requirements-warning-small").contains("Camera footage does not meet"));
         // A new temp project: requirements from the fixed lists (frame rate 24, 25 …; then
@@ -335,7 +338,7 @@ mod tests {
             "GOP         ◀ none ▶",
             "Notes       B unit",
         ] {
-            assert!(sc.contains(want), "form misses {want:?}\n{sc}");
+            assert!(crate::tui::testing::row_has(&sc, want), "form misses {want:?}\n{sc}");
         }
         let acts = press(&mut app, &[key(KeyCode::Enter)]);
         let [Action::SaveTemp { id: None, req, notes, .. }] = acts.as_slice() else { panic!("{acts:?}") };
@@ -343,6 +346,10 @@ mod tests {
         app.temp_saved(Ok(saved("Night", *req, "B unit")), false);
         assert_eq!(app.requirements().render(), "fps=25 res=SD");
         let sc = screen(&app, 150, 42, "temp-project-chosen");
-        assert!(sc.contains("Project    Night (T)") && sc.contains("Temp · local · e edit · Del delete"), "{sc}");
+        assert!(
+            crate::tui::testing::row_has(&sc, "Project    Night (T)")
+                && sc.contains("Temp · local · e edit · Del delete"),
+            "{sc}"
+        );
     }
 }

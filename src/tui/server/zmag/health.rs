@@ -406,7 +406,7 @@ mod tests {
                 "3 SMART · selected drive sde",
                 "b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART",
             ] {
-                assert!(s.contains(want), "{w}x{hh}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{hh}: {want}\n{s}");
             }
         }
         // A path down: amber beside the drive and a line under the drives.
@@ -439,7 +439,7 @@ mod tests {
         press(&mut a, &[ch('r')]);
         let s = screen(&a, 120, 36);
         for want in ["Replace sdg with:", "sdm     WD40EFAX         WD-A1", "WD-B2", "Nothing chosen yet"] {
-            assert!(s.contains(want), "{want}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
         }
         assert!(!s.contains("▶ sdm") && !s.contains("▶ sdq"), "not preselected\n{s}");
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);

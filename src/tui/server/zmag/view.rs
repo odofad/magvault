@@ -477,9 +477,9 @@ mod tests {
                 "Cold pull requests  1 pending: 20250412_55d0aa → Bamba_Cutaways (zmag-03 remote, dock needed)",
                 "zmag-03 is a remote station (SSH): status only",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
-            assert!(s.contains("▶ 20250520_a3f9c2   84.0 GB      0"), "{w}x{h}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, "▶ 20250520_a3f9c2   84.0 GB      0"), "{w}x{h}\n{s}");
         }
         // A column per zmag where there is room: three at 150, two at 120 (and how many more).
         assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
@@ -489,7 +489,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);
         assert!(narrow.contains("copies  01 02 +1"), "{narrow}");
-        assert!(narrow.contains("20250518_7be410   96.0 GB      2     ●  ●"), "{narrow}");
+        assert!(crate::tui::testing::row_has(&narrow, "20250518_7be410   96.0 GB      2     ●  ●"), "{narrow}");
         // The columns follow the selected zmag; a forgotten one has none unless selected.
         let mut a = zmag_app();
         a.zmag.tab = 2;
@@ -505,7 +505,10 @@ mod tests {
         a.zmag.tab = 8;
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("[zmag-09]") && s.contains(" ‹ ") && !s.contains("zmag-01   "), "{w}x{h}\n{s}");
+            assert!(
+                s.contains("[zmag-09]") && s.contains(" ‹ ") && !crate::tui::testing::row_has(&s, "zmag-01   "),
+                "{w}x{h}\n{s}"
+            );
         }
         a.zmag.tab = 0;
         let s = screen(&a, 150, 42);

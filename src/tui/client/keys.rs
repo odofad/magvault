@@ -500,7 +500,7 @@ mod tests {
             "GOP          long-GOP",
             "Dump status  ● not dumped",
         ] {
-            assert!(s.contains(want), "card summary misses {want:?}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "card summary misses {want:?}\n{s}");
         }
         assert!(!s.contains("C0001.MP4"), "no file list\n{s}");
         assert!(!s.contains("/media/op/"), "mount paths only with d\n{s}");

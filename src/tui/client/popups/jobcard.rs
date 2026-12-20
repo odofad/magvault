@@ -113,7 +113,7 @@ mod tests {
             "GOP          any",
             "This key: read-only",
         ] {
-            assert!(sc.contains(want), "job card misses {want:?}\n{sc}");
+            assert!(crate::tui::testing::row_has(&sc, want), "job card misses {want:?}\n{sc}");
         }
         // A normal key: read-only; the attempt is logged (nothing is sent).
         let acts = press(&mut app, &[ch('e')]);

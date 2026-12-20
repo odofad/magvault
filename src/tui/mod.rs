@@ -8,5 +8,7 @@ pub mod input;
 pub mod library;
 pub mod server;
 pub mod settings;
+#[cfg(test)]
+pub mod testing;
 pub mod ui;
 pub mod widgets;

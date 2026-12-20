@@ -3,40 +3,13 @@
 
 use super::*;
 use crate::projects::Counts;
-use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyModifiers;
-use ratatui::Terminal;
 
-pub(super) fn key(c: KeyCode) -> KeyEvent {
-    KeyEvent::new(c, KeyModifiers::NONE)
-}
-pub(super) fn ch(c: char) -> KeyEvent {
-    key(KeyCode::Char(c))
-}
+pub(super) use crate::tui::testing::{ch, key};
 pub(super) fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
     keys.iter().filter_map(|k| app.on_key(*k)).collect()
 }
 pub(super) fn screen(app: &App, w: u16, h: u16) -> String {
-    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-    t.draw(|f| draw(f, app)).unwrap();
-    let buf = t.backend().buffer();
-    let mut out = String::new();
-    for y in 0..h {
-        for x in 0..w {
-            out.push_str(buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
-        }
-        out.push('\n');
-    }
-    if let Ok(dir) = std::env::var("MAGVAULT_TUI_DUMP") {
-        let _ = std::fs::create_dir_all(&dir);
-        let name = format!(
-            "server-{}-{w}x{h}-{}.txt",
-            std::thread::current().name().unwrap_or("t").replace("::", "-"),
-            out.len() % 9973
-        );
-        let _ = std::fs::write(std::path::Path::new(&dir).join(name), &out);
-    }
-    out
+    crate::tui::testing::render(w, h, "server", |f| draw(f, app))
 }
 pub(super) fn project(id: u8, name: &str, kind: Kind, open: bool, fps: Option<u32>, mags: i64) -> Project {
     Project {
@@ -201,7 +174,7 @@ fn every_help_offers_the_about_page_and_a_opens_it() {
         let txt = screen(&a, w, h);
         for want in ["<     o", "M A G V A U L T", "Copyright  © 2026 Painted Dog TV", "Rust crates", "any key closes"]
         {
-            assert!(txt.contains(want), "{w}x{h} misses {want:?}\n{txt}");
+            assert!(crate::tui::testing::row_has(&txt, want), "{w}x{h} misses {want:?}\n{txt}");
         }
     }
     assert!(press(&mut a, &[ch('q')]).is_empty(), "q closes the page, it does not quit");

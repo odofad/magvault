@@ -298,7 +298,7 @@ mod tests {
                 "(mpv on the local 320p proxy)",
                 "Export list   warm 1   cold 1   pulling 0      Proxies   local 1   missing 0   pulling 1",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
         }
         started(&mut l);

@@ -128,7 +128,7 @@ mod tests {
             "file      client path.conf",
         ] {
             let s = screen(&a, 120, 36, "client-settings");
-            assert!(s.contains(want), "{want}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
         }
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
         a.settings.editing.as_mut().unwrap().set("-oProxyCommand=x");

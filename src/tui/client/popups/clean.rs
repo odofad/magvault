@@ -78,7 +78,10 @@ mod tests {
         press(&mut app, &[ch('i')]);
         let shown = screen(&app, 150, 42, "clean-pending");
         assert!(
-            shown.contains("USB set         TESTSET1  master + slave 320.0 GB · valid · 1 pending sync"),
+            crate::tui::testing::row_has(
+                &shown,
+                "USB set         TESTSET1  master + slave 320.0 GB · valid · 1 pending sync"
+            ),
             "{shown}"
         );
         assert!(!shown.contains("c Clean ]"), "{shown}");

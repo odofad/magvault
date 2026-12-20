@@ -184,6 +184,9 @@ mod tests {
         let at = |t: &str| s.find(t).unwrap_or_else(|| panic!("misses {t:?}\n{s}"));
         assert!(at("Open real projects") < at("Temp projects (T): waiting for a producer"));
         assert!(at("Temp projects (T): waiting for a producer") < at("Closed"));
-        assert!(s.contains("▶ ACME  · requires 25 fps  · 3 mag(s)") && s.contains("Kind       real · open"));
+        assert!(
+            s.contains("▶ ACME  · requires 25 fps  · 3 mag(s)")
+                && crate::tui::testing::row_has(&s, "Kind       real · open")
+        );
     }
 }

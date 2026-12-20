@@ -202,7 +202,7 @@ mod tests {
                 "magvault.conf (nothing yet)",
                 "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
         }
         press(&mut a, &[key(KeyCode::Esc)]);

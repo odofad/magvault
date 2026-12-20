@@ -196,7 +196,10 @@ mod tests {
         assert!(!d.contains("reachable") && !d.contains("● server ready"), "{d}");
         press(&mut app, &[ch('i')]);
         let i = screen(&app, 150, 42, "ingest-committer-down");
-        assert!(i.contains("Server          server up, committer down — the mag waits locally"), "{i}");
+        assert!(
+            crate::tui::testing::row_has(&i, "Server          server up, committer down — the mag waits locally"),
+            "{i}"
+        );
         assert!(i.contains("[!] No backup and server sync not confirmed"), "{i}");
         assert!(!i.contains("reachable"), "{i}");
         press(&mut app, &[ch('d')]);

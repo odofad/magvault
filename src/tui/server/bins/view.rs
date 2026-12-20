@@ -220,7 +220,7 @@ mod tests {
                 "e / l  open in Library for editing",
                 "Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
         }
     }

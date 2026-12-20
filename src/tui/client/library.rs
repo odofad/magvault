@@ -241,7 +241,7 @@ mod tests {
         assert_eq!(a.lib.lib.proxy_strip(), Some((1, 1, 0)));
         let s = screen(&a, 150, 42, "client-library");
         for want in ["MAGVAULT  ·  Library", "3 Clips", "missing", "not made", "p pull proxies", "Proxies   local 1"] {
-            assert!(s.contains(want), "{want}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
         }
         let _ = std::fs::remove_dir_all(cache);
     }

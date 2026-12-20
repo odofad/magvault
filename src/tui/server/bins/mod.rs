@@ -283,7 +283,10 @@ mod tests {
         assert_eq!(a.bins.list.len(), 1);
         assert_eq!(a.status, Some(Note::good("refreshed · 1 export(s)".to_string())));
         let log = crate::testkit::log_text(&s.cfg.paths.logs);
-        assert!(log.contains("INFO   bins      export bins refreshed: read 1 export(s) from "), "{log}");
+        assert!(
+            crate::tui::testing::row_has(&log, "INFO   bins      export bins refreshed: read 1 export(s) from "),
+            "{log}"
+        );
         // An account that may not write the log: refreshed all the same, and it says so.
         let mut cfg = s.cfg.clone();
         cfg.paths.logs = s.root.join("not-a-folder");

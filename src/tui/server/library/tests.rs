@@ -43,7 +43,7 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "Export list   warm 1   cold 1   pulling 0",
             "a add to list · e export",
         ] {
-            assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
         }
     }
     // A deep camera path keeps its file name at 120x36 (serval retest 5a74744, finding 6).

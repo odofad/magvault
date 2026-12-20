@@ -118,7 +118,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&app, w, h, "about");
             for want in ["<     o", "M A G V A U L T", "Apache License 2.0", "Rust crates", "any key closes"] {
-                assert!(s.contains(want), "{w}x{h} misses {want:?}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h} misses {want:?}\n{s}");
             }
         }
         assert!(press(&mut app, &[ch('x')]).is_empty());

@@ -12,42 +12,20 @@ use crate::discover::{Card, Volume};
 use crate::fieldset::{Candidate, Disk, FieldSet, MagEntry, MagState, SetStatus};
 use crate::profiles::parse_camera;
 use crate::projects::Kind;
-use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::Terminal;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 
 pub(super) const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 pub(super) const GB: u64 = 1_000_000_000;
 
-pub(super) fn key(c: KeyCode) -> KeyEvent {
-    KeyEvent::new(c, KeyModifiers::NONE)
-}
-
-pub(super) fn ch(c: char) -> KeyEvent {
-    key(KeyCode::Char(c))
-}
+pub(super) use crate::tui::testing::{ch, key};
 
 pub(super) fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
     keys.iter().filter_map(|k| app.on_key(*k)).collect()
 }
 
 pub(super) fn screen(app: &App, w: u16, h: u16, name: &str) -> String {
-    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-    t.draw(|f| view::draw(f, app)).unwrap();
-    let buf = t.backend().buffer();
-    let mut out = String::new();
-    for y in 0..h {
-        for x in 0..w {
-            out.push_str(buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
-        }
-        out.push('\n');
-    }
-    if let Ok(dir) = std::env::var("MAGVAULT_TUI_DUMP") {
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(Path::new(&dir).join(format!("{name}-{w}x{h}.txt")), &out);
-    }
-    out
+    crate::tui::testing::render(w, h, name, |f| view::draw(f, app))
 }
 
 pub(super) fn camera() -> crate::profiles::CameraProfile {

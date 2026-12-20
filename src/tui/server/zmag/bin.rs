@@ -270,7 +270,7 @@ mod tests {
                 "[ ] 20250518_7be410  96.0 GB     zmag-01, zmag-02",
                 "d deletes only the server's working copy; the zmag copies stay.",
             ] {
-                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
         }
         // u on the selected one: back online.

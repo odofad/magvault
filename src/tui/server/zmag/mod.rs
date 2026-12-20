@@ -708,7 +708,7 @@ mod tests {
             s.cfg.paths.logs.join(format!("{}.log", crate::time::utc_date(crate::time::now_secs()))),
         )
         .unwrap();
-        assert!(log.contains("WARN   zmag      Scrub zmag-07 by magvault failed:"), "{log}");
+        assert!(crate::tui::testing::row_has(&log, "WARN   zmag      Scrub zmag-07 by magvault failed:"), "{log}");
         assert!(!log.contains("pw"), "the password is never logged");
         let _ = std::fs::remove_dir_all(&s.root);
     }

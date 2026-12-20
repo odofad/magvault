@@ -288,7 +288,7 @@ mod tests {
                 "Held snapshots cannot be destroyed until released.",
                 "Esc back to zmag manager",
             ] {
-                assert!(sc.contains(want), "{w}x{h}: {want}\n{sc}");
+                assert!(crate::tui::testing::row_has(&sc, want), "{w}x{h}: {want}\n{sc}");
             }
         }
         // h: hold, after the sudo password (dots on screen, handed to the helper once).
@@ -309,7 +309,7 @@ mod tests {
             "Frees about 3.8 GB. This cannot be undone.",
             "y confirm   n cancel",
         ] {
-            assert!(sc.contains(want), "{want}\n{sc}");
+            assert!(crate::tui::testing::row_has(&sc, want), "{want}\n{sc}");
         }
         assert_eq!(one(&mut a, ch('n')), None);
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.ends_with("cancelled"));

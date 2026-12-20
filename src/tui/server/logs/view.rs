@@ -203,7 +203,7 @@ mod tests {
                 "log_retention_days: 30",
                 "Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard",
             ] {
-                assert!(t.contains(want), "{w}x{h}: {want}\n{t}");
+                assert!(crate::tui::testing::row_has(&t, want), "{w}x{h}: {want}\n{t}");
             }
         }
         let _ = std::fs::remove_dir_all(&s.root);
@@ -218,7 +218,7 @@ mod tests {
             let t = screen(&a, w, h);
             for want in ["Logs  ·  follow: ON", "▶ 21:15:40  INFO   encoder   Proxy done for A001_C004.mov", "(none)"]
             {
-                assert!(t.contains(want), "{w}x{h}: {want}\n{t}");
+                assert!(crate::tui::testing::row_has(&t, want), "{w}x{h}: {want}\n{t}");
             }
             assert!(!t.contains("zmag-02 degraded"), "filtered out");
         }

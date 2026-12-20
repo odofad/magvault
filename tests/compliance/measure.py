@@ -8,8 +8,8 @@ Usage:
   measure.py --explain        what each measure counts and which rule it belongs to
 
 Production code only, unless a measure says otherwise: a Rust file is cut at its
-`#[cfg(test)]` module (clippy keeps test modules last), and `tests.rs` files and the test
-kit `src/testkit.rs` are skipped.
+`#[cfg(test)]` module (clippy keeps test modules last), and `tests.rs` files and the test-only
+files in TEST_ONLY_FILES are skipped.
 Comments are removed before matching, so a rule quoted in a comment does not count.
 """
 import os
@@ -68,6 +68,8 @@ def strip_comments(text):
 
 
 _cache = {}
+# Files compiled only for tests: the fixture kit, and the TUI tests' helpers.
+TEST_ONLY_FILES = ("src/testkit.rs", "src/tui/testing.rs")
 
 
 def production(path):
@@ -78,7 +80,7 @@ def production(path):
         raw = f.read()
     # Test-only files: `tests.rs`, and the fixture kit (compiled only for tests and the
     # `testkit` feature the integration tests turn on; never in a release build).
-    if os.path.basename(path) == "tests.rs" or path == "src/testkit.rs":
+    if os.path.basename(path) == "tests.rs" or path in TEST_ONLY_FILES:
         code = ""
     else:
         # An inline test module (`#[cfg(test)] mod tests { … }`), not `mod tests;`.

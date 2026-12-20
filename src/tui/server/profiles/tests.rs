@@ -108,7 +108,7 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
     a.profiles.row = at;
     run(&s, &mut a, &[key(KeyCode::Enter)]);
     assert!(a.profiles.editing.is_none());
-    assert!(screen(&a, 150, 42).contains("frame rate          source (locked)"));
+    assert!(crate::tui::testing::row_has(&screen(&a, 150, 42), "frame rate          source (locked)"));
     let _ = std::fs::remove_dir_all(&s.root);
 }
 
