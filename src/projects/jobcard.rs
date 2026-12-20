@@ -24,21 +24,23 @@ pub fn log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
 
 /// Gate keys marked as producer keys (PLAN.md "Producer key"): the server setting
 /// `producer_keys: <label>, <label>` in magvault.conf, read fresh each time (no restart).
-/// The Key module does not keep this flag (yet); the audit of 2026-12-19 (C16) asks for one
-/// typed reading of magvault.conf.
-pub fn producer_keys(cfg: &Config) -> Vec<String> {
-    let text = std::fs::read_to_string(cfg.dir.join("magvault.conf")).unwrap_or_default();
-    parse_config(&text)
+///
+/// # Errors
+/// magvault.conf is there but cannot be read: not "no producer keys", which would turn every
+/// producer into an operator without a word.
+pub fn producer_keys(cfg: &Config) -> Result<Vec<String>> {
+    let text = crate::config::read_conf(&cfg.dir)?;
+    Ok(parse_config(&text)
         .into_iter()
         .filter(|(k, _)| k == "producer_keys")
         .flat_map(|(_, v)| crate::textfile::split_list(&v))
         .filter(|l| crate::gate::valid_client(l))
-        .collect()
+        .collect())
 }
 
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
 pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
-    let text = crate::published::render_producers(&producer_keys(cfg));
+    let text = crate::published::render_producers(&producer_keys(cfg)?);
     crate::textfile::publish(results, crate::layout::List::Producers.file_name(), &text)
 }
 
@@ -105,13 +107,17 @@ mod tests {
     #[test]
     fn producer_keys_are_the_valid_labels_of_every_producer_keys_line_read_fresh() {
         let s = crate::testkit::server("jobcard-keys");
-        assert!(producer_keys(&s.cfg).is_empty(), "none by default");
+        assert!(producer_keys(&s.cfg).unwrap().is_empty(), "none by default");
         let conf = s.cfg.dir.join("magvault.conf");
         let text = std::fs::read_to_string(&conf).unwrap();
         std::fs::write(&conf, format!("{text}producer_keys: dit-a,  dit-b ,Not Valid\nproducer_keys: dit-c\n"))
             .unwrap();
-        assert_eq!(producer_keys(&s.cfg), ["dit-a", "dit-b", "dit-c"], "no restart needed");
-        let _ = std::fs::remove_dir_all(&s.root);
+        assert_eq!(producer_keys(&s.cfg).unwrap(), ["dit-a", "dit-b", "dit-c"], "no restart needed");
+        // There but unreadable (a folder in its place: the tests may run as root): an error,
+        // never "no producer keys".
+        std::fs::remove_file(&conf).unwrap();
+        std::fs::create_dir(&conf).unwrap();
+        assert!(producer_keys(&s.cfg).unwrap_err().msg().contains("cannot read"));
     }
 
     #[test]

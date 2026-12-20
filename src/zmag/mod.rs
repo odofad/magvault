@@ -79,7 +79,7 @@ impl Auto {
 /// magvault.conf is there but cannot be read: not "off", which would stop auto-backup
 /// without a word (maintainability audit 2026-12-19, D1).
 pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
-    let text = read_conf(&config_dir.join("magvault.conf"))?;
+    let text = crate::config::read_conf(config_dir)?;
     Ok(crate::textfile::parse_config(&text)
         .into_iter()
         .filter(|(k, _)| k == AUTO_KEY)
@@ -88,23 +88,14 @@ pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
         .unwrap_or_default())
 }
 
-/// The text of `path`: empty when there is no file; an error for any other failure.
-fn read_conf(path: &std::path::Path) -> crate::error::Result<String> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(e) => Err(crate::error::Error::new(format!("cannot read {}: {e}", path.display()))),
-    }
-}
-
 /// Turn auto-backup on or off in magvault.conf (serve, on a `zmag-auto` request).
 ///
 /// # Errors
 /// magvault.conf cannot be read or written. A file that cannot be read is never written
 /// over: that would leave it holding this one setting (audit 2026-12-19, D1).
 pub fn set_auto_backup(config_dir: &std::path::Path, a: Auto) -> crate::error::Result<()> {
-    let path = config_dir.join("magvault.conf");
-    let text = read_conf(&path)?;
+    let path = config_dir.join(crate::config::CONF_FILE);
+    let text = crate::config::read_conf(config_dir)?;
     let changed = crate::textfile::set_keys(&text, &[(AUTO_KEY.to_string(), a.word().to_string())]);
     crate::textfile::atomic_write(&path, changed.as_bytes())
 }

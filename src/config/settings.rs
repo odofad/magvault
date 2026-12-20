@@ -36,8 +36,8 @@ pub fn unknown_keys(file: &Path, text: &str, known: &[&str]) -> Vec<String> {
     seen.into_iter().map(|k| format!("{}: unknown key {k:?} ignored (check the spelling)", file.display())).collect()
 }
 
-/// The server's `magvault.conf`, one field per key of [`SERVER_SETTINGS_KEYS`] (`format`
-/// aside). A value is kept as written and checked where it is used, as before: a bad
+/// The server's `magvault.conf`, one field per key of [`SERVER_SETTINGS_KEYS`] (`format`,
+/// `producer_keys` and `zmag_auto_backup` aside: those are read fresh where they are used). A value is kept as written and checked where it is used, as before: a bad
 /// `encoder:` stops serve and `encoder status`, a bad `debug:` every server command, but
 /// neither `magvault init` nor `magvault cards`. An empty value is unset; a key given twice
 /// takes its last value.
@@ -59,12 +59,6 @@ pub struct Settings {
     pub ffprobe: Option<String>,
     /// Where ffmpeg is, when it is not on PATH.
     pub ffmpeg: Option<String>,
-    /// Client keys that are producer keys. Job cards read the file again each time (no
-    /// restart), so this field is what was set when the config was loaded.
-    pub producer_keys: Option<String>,
-    /// Zmag auto-backup, `on` or `off` (default). serve reads the file again on each pass
-    /// (`zmag::auto_backup`), so this field is what was set when the config was loaded.
-    pub zmag_auto_backup: Option<String>,
 }
 
 impl Settings {
@@ -82,8 +76,8 @@ impl Settings {
                 "debug" => &mut s.debug,
                 "ffprobe" => &mut s.ffprobe,
                 "ffmpeg" => &mut s.ffmpeg,
-                "producer_keys" => &mut s.producer_keys,
-                "zmag_auto_backup" => &mut s.zmag_auto_backup,
+                // Read fresh where they are used, without a restart: projects::producer_keys,
+                // zmag::auto_backup (both through config::read_conf).
                 _ => continue,
             };
             *field = value;
@@ -180,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn every_server_settings_key_is_a_field_and_an_empty_value_is_unset() {
+    fn every_server_settings_key_read_at_load_is_a_field_and_an_empty_value_is_unset() {
         let text: String = SERVER_SETTINGS_KEYS.iter().map(|k| format!("{k}: v-{k}\n")).collect();
         let s = Settings::parse(&text);
         let fields = [
@@ -192,10 +186,9 @@ mod tests {
             &s.debug,
             &s.ffprobe,
             &s.ffmpeg,
-            &s.producer_keys,
-            &s.zmag_auto_backup,
         ];
-        assert_eq!(fields.len(), SERVER_SETTINGS_KEYS.len() - 1, "every key but format");
+        // Every key but format, and the two read fresh where they are used.
+        assert_eq!(fields.len(), SERVER_SETTINGS_KEYS.len() - 3);
         assert!(fields.iter().all(|f| f.as_deref().is_some_and(|v| v.starts_with("v-"))));
         assert_eq!(Settings::parse("encoder: cpu\nencoder:\n").encoder, None, "the last value, empty: unset");
         assert_eq!(Settings::parse("encoder: gpu\nencoder: cpu\n").encoder.as_deref(), Some("cpu"));

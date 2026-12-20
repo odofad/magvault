@@ -238,15 +238,22 @@ struct Pass<'a> {
     cfg: &'a Config,
     db: &'a Db,
     log: &'a Log,
-    /// The producer keys (`producer_keys` in magvault.conf), for the Job card.
-    producers: Vec<String>,
+    /// The producer keys (`producer_keys` in magvault.conf), for the Job card; why not, when
+    /// magvault.conf cannot be read.
+    producers: crate::error::Result<Vec<String>>,
     /// A request waits for a busy database: the rest of this pass waits too, in order.
     busy: Cell<bool>,
     held: RefCell<&'a mut Held>,
 }
 
 impl Pass<'_> {
-    fn new<'a>(cfg: &'a Config, db: &'a Db, log: &'a Log, producers: Vec<String>, held: &'a mut Held) -> Pass<'a> {
+    fn new<'a>(
+        cfg: &'a Config,
+        db: &'a Db,
+        log: &'a Log,
+        producers: crate::error::Result<Vec<String>>,
+        held: &'a mut Held,
+    ) -> Pass<'a> {
         Pass { cfg, db, log, producers, busy: Cell::new(false), held: RefCell::new(held) }
     }
 
@@ -296,7 +303,11 @@ impl Pass<'_> {
             (Queue::Admin, _) if is_admin(owner, own_uid()) => Sender::Admin { uid: owner, name: user_name(owner) },
             _ => Sender::Producer { uid: owner, name: user_name(owner) },
         };
-        if let Err(no) = allowed(queue, &sender, &r, &self.producers) {
+        let producers = match self.producers(queue, &sender, &r) {
+            Ok(p) => p,
+            Err(failed) => return Some(failed),
+        };
+        if let Err(no) = allowed(queue, &sender, &r, producers) {
             if let Some(line) = &no.log {
                 self.log.warn(r.action.module(), line);
             }
@@ -329,6 +340,20 @@ impl Pass<'_> {
                 }
                 Some(o)
             }
+        }
+    }
+
+    /// The producer keys, for the Job card's rule. When magvault.conf cannot be read, a Job
+    /// card request is answered as failed (not the sender's fault; it can be sent again).
+    fn producers(&self, queue: Queue, sender: &Sender, r: &Request) -> std::result::Result<&[String], Outcome> {
+        match (&self.producers, queue) {
+            (Ok(p), _) => Ok(p.as_slice()),
+            (Err(e), Queue::JobCard) => {
+                let why = format!("the producer keys cannot be read: {}", e.msg());
+                self.log.error(r.action.module(), &format!("Job card by {sender} failed: {why}"), &[]);
+                Err(Outcome { status: Status::Failed, message: why, project: r.project_id().into() })
+            }
+            (Err(_), _) => Ok(&[]),
         }
     }
 
@@ -367,7 +392,7 @@ impl Pass<'_> {
 /// handled.
 pub fn apply_local(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
     use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
-    let pass = Pass::new(cfg, db, log, Vec::new(), held);
+    let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
     let answers = PRODUCER_ANSWERS.at(cfg);
     let answers = Answers::Local(&answers);
     pass.run(&ADMIN_SPOOL.at(cfg), Queue::Admin, None, &answers)
@@ -390,7 +415,7 @@ pub fn apply_clients(
         Queue::Admin | Queue::Producer => return 0,
     };
     let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
-    let producers = if queue == Queue::JobCard { super::producer_keys(cfg) } else { Vec::new() };
+    let producers = if queue == Queue::JobCard { super::producer_keys(cfg) } else { Ok(Vec::new()) };
     let pass = Pass::new(cfg, db, log, producers, held);
     let mut n = 0;
     for c in clients.flatten() {
@@ -493,7 +518,7 @@ mod tests {
         let logs = s.root.join("logs");
         let log = Log::new(&logs);
         let mut held = Held::default();
-        let pass = Pass::new(&s.cfg, &s.db, &log, Vec::new(), &mut held);
+        let pass = Pass::new(&s.cfg, &s.db, &log, Ok(Vec::new()), &mut held);
         let r = Request::new(RequestAction::EncoderPause).unwrap();
         let e = crate::error::Error::with(ErrorKind::Busy, "database is locked");
         let (path, t) = (Path::new("/s/a.req"), Instant::now());
@@ -504,6 +529,26 @@ mod tests {
         let text = crate::testkit::log_text(&logs);
         assert!(text.contains("  ERROR  encoder   encoder-pause by odofad failed: database is locked"), "{text}");
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_job_card_is_answered_failed_while_the_producer_keys_cannot_be_read() {
+        let s = crate::testkit::server("spool-no-conf");
+        let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
+        let jobcards = spool.join("dit-a").join(crate::layout::JOBCARD);
+        std::fs::create_dir_all(&jobcards).unwrap();
+        let req = crate::cardinfo::Requirements { fps: Some(25), ..Default::default() };
+        let r = Request::requirements("cce28b9f-0000-4000-8000-0000000000a1", req).unwrap();
+        std::fs::write(jobcards.join(format!("{}.req", r.id)), r.render()).unwrap();
+        let conf = s.cfg.dir.join(crate::config::CONF_FILE);
+        std::fs::remove_file(&conf).unwrap();
+        std::fs::create_dir(&conf).unwrap();
+        let mut held = Held::default();
+        assert_eq!(apply_clients(&s.cfg, &s.db, &s.log, (&spool, &results), Queue::JobCard, &mut held), 1);
+        let answer = std::fs::read_to_string(results.join("dit-a").join(format!("jobcard-{}.result", r.id))).unwrap();
+        assert!(answer.contains("status: failed") && answer.contains("the producer keys cannot be read"), "{answer}");
+        assert!(crate::testkit::log_text(&s.cfg.paths.logs)
+            .contains("ERROR  project   Job card by client key dit-a failed"));
     }
 
     #[test]

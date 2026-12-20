@@ -130,7 +130,7 @@ fn config_files(
         atomic_write(&pc, path_conf(&root).as_bytes())?;
         created.push(pc);
     }
-    let mc = dir.join("magvault.conf");
+    let mc = dir.join(config::CONF_FILE);
     if !mc.exists() {
         atomic_write(&mc, conf.as_bytes())?;
         created.push(mc);

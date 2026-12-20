@@ -117,7 +117,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         }
     };
     let server = server_link(&get, &dir, &path_conf)?;
-    let mv_conf = dir.join("magvault.conf");
+    let mv_conf = dir.join(super::CONF_FILE);
     let mut text = String::new();
     if mv_conf.exists() {
         text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;

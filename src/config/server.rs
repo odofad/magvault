@@ -102,7 +102,7 @@ pub fn load(dir: &Path) -> Result<Config> {
     };
 
     let mut settings = Settings::default();
-    let mv_conf = dir.join("magvault.conf");
+    let mv_conf = dir.join(super::CONF_FILE);
     if mv_conf.exists() {
         let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         settings = Settings::parse(&text);

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 /// the command's server side ([`super::commands::COMMANDS`]); a client-only command is refused.
 pub(super) fn server_command(c: &Command, mut cli: Cli, dir: &std::path::Path) -> Result<ExitCode> {
     let cfg = config::load(dir)?;
-    let debug = cli.debug || config::debug_setting(cfg.settings.debug.as_deref(), &cfg.dir.join("magvault.conf"))?;
+    let debug = cli.debug || config::debug_setting(cfg.settings.debug.as_deref(), &cfg.dir.join(config::CONF_FILE))?;
     log::configure(&cfg.paths.logs, debug);
     warn_unknown_keys(&cfg.paths.logs, &cfg.unknown_keys);
     match c.server() {

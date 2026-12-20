@@ -35,6 +35,26 @@ pub fn home_pointer() -> Option<PathBuf> {
 
 pub const SYSTEM_POINTER: &str = "/etc/magvault/config-dir";
 
+/// The settings file in a config folder, server's or client's.
+pub const CONF_FILE: &str = "magvault.conf";
+
+/// The text of `<dir>/magvault.conf` now (some settings are read fresh, without a restart):
+/// empty when there is no file.
+///
+/// # Errors
+/// The file is there but cannot be read: never taken as "unset", which would quietly turn a
+/// setting off.
+pub fn read_conf(dir: &Path) -> Result<String> {
+    let path = dir.join(CONF_FILE);
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => {
+            Err(crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", path.display())))
+        }
+    }
+}
+
 pub fn resolve_dir(arg: Option<&str>) -> Result<PathBuf> {
     if let Some(a) = arg {
         return Ok(PathBuf::from(a));
