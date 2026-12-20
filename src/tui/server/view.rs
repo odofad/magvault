@@ -312,7 +312,7 @@ mod tests {
         let s = screen(&a, 150, 42);
         for want in [
             "Open real projects",
-            "▶ ACME  · requires 25 fps  · 3 mag(s)",
+            "▶ ACME  · 3 mag(s)  · requires 25 fps",
             "Temp projects (T): waiting for a producer",
             "Night (T)  · requires 25 fps",
             "Closed",

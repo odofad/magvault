@@ -33,8 +33,10 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             sel_line = l.len();
         }
         let mark = if i == app.sel { "▶ " } else { "  " };
+        // The mag count before the requirements: where the line is cut, the requirements go
+        // (the details pane has them).
         let mags = if p.mags > 0 { format!("  · {} mag(s)", p.mags) } else { String::new() };
-        l.push(Line::raw(format!(" {mark}{}  · requires {}{mags}", p.label(), p.requirements.display())));
+        l.push(Line::raw(format!(" {mark}{}{mags}  · requires {}", p.label(), p.requirements.display())));
     }
     if app.data.projects.is_empty() {
         l.push(Line::styled("  No projects yet. n creates a real project.", dim()));
@@ -247,7 +249,7 @@ mod tests {
         assert!(at("Open real projects") < at("Temp projects (T): waiting for a producer"));
         assert!(at("Temp projects (T): waiting for a producer") < at("Closed"));
         assert!(
-            s.contains("▶ ACME  · requires 25 fps  · 3 mag(s)")
+            s.contains("▶ ACME  · 3 mag(s)  · requires 25 fps")
                 && crate::tui::testing::row_has(&s, "Kind       real · open")
         );
         assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
