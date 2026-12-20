@@ -2,8 +2,9 @@
 //! to the server through the gate; serve answers.
 
 use super::*;
-use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
+use crate::cardinfo::Requirements;
 use crate::client::temps::Known;
+use crate::tui::forms::ReqField;
 
 impl App {
     pub(super) fn jobcard_popup_key(
@@ -20,11 +21,7 @@ impl App {
             KeyCode::Down | KeyCode::Tab => row = (row + 1).min(2),
             KeyCode::Left | KeyCode::Right => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
-                match row {
-                    0 => req.fps = crate::tui::input::step_some(&FPS_LIST, req.fps, by),
-                    1 => req.res = crate::tui::input::step_or_none(&Res::ALL, req.res, by),
-                    _ => req.gop = crate::tui::input::step_or_none(&Gop::ALL, req.gop, by),
-                }
+                ReqField::ALL[row.min(2)].step(&mut req, by);
             }
             KeyCode::Enter => {
                 let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
@@ -61,12 +58,7 @@ impl App {
 }
 
 pub(super) fn panel(project: &Known, req: &Requirements, row: usize, error: Option<&str>) -> Panel {
-    let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
-    let rows = [
-        ("Frame rate", v(req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")),
-        ("Resolution", v(req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ any ▶")),
-        ("GOP", v(req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ any ▶")),
-    ];
+    let rows = ReqField::ALL.map(|f| (f.label(), f.value(req, "any")));
     let mut l =
         vec![Line::raw(""), Line::raw(format!("  Job card of {} (producer key)", project.label())), Line::raw("")];
     for (i, (label, val)) in rows.iter().enumerate() {

@@ -4,6 +4,7 @@
 //! through which a step they run reports to the operator (`ui`).
 
 pub mod client;
+pub mod forms;
 pub mod input;
 pub mod library;
 pub mod server;

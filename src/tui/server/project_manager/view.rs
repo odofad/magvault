@@ -4,6 +4,7 @@
 use super::super::view::Panel;
 use super::super::view::{footer, header};
 use super::super::*;
+use crate::tui::forms::ReqField;
 
 fn group(p: &Project) -> &'static str {
     match (p.open, p.kind) {
@@ -94,12 +95,9 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
 
 /// The project form: create, edit or approve.
 pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
-    let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
     let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
     if fm.mode != FormMode::Approve {
-        rows.push(("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶")));
-        rows.push(("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶")));
-        rows.push(("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶")));
+        rows.extend(ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, "none"))));
     }
     if fm.mode == FormMode::Create {
         rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));

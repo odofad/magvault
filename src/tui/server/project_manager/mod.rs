@@ -2,6 +2,7 @@
 //! the create / edit form, and the requests they send. Files: this one, `view`.
 
 use super::*;
+use crate::tui::forms::ReqField;
 
 pub mod view;
 
@@ -152,11 +153,8 @@ impl App {
             KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(f.rows() - 1),
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
-                match f.row {
-                    1 => f.req.fps = crate::tui::input::step_some(&FPS_LIST, f.req.fps, by),
-                    2 => f.req.res = crate::tui::input::step_or_none(&Res::ALL, f.req.res, by),
-                    _ => f.req.gop = crate::tui::input::step_or_none(&Gop::ALL, f.req.gop, by),
-                }
+                // Rows 1-3 are the requirements, after the name.
+                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, by);
             }
             KeyCode::Backspace if f.text_row() => {
                 if f.row == 0 {

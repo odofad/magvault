@@ -29,7 +29,7 @@
 //! (fixtures and the tests that span keys and screens).
 
 use super::widgets::{bar, dim, pane, sel, warn};
-use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
+use crate::cardinfo::Requirements;
 use crate::encoder::queue::{JobStatus, JobType};
 use crate::projects::store::{LogLine, Project};
 use crate::projects::Kind;

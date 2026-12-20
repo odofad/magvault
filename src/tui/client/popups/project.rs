@@ -3,8 +3,8 @@
 //! runtime's answer does to the screen.
 
 use super::*;
-use crate::cardinfo::{Gop, Res, FPS_LIST};
 use crate::client::temps::{Known, Lock};
+use crate::tui::forms::ReqField;
 
 impl App {
     pub(super) fn project_form_key(&mut self, mut f: ProjectForm, k: KeyEvent) -> Option<Action> {
@@ -18,11 +18,8 @@ impl App {
             KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(FORM_ROWS - 1),
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
-                match f.row {
-                    1 => f.req.fps = crate::tui::input::step_some(&FPS_LIST, f.req.fps, by),
-                    2 => f.req.res = crate::tui::input::step_or_none(&Res::ALL, f.req.res, by),
-                    _ => f.req.gop = crate::tui::input::step_or_none(&Gop::ALL, f.req.gop, by),
-                }
+                // Rows 1-3 are the requirements, after the name.
+                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, by);
             }
             KeyCode::Backspace if f.text_row() => {
                 if f.row == 0 {
@@ -148,12 +145,12 @@ impl App {
 }
 
 pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
-    let v = |o: Option<String>, none: &str| o.unwrap_or_else(|| none.into());
+    let [fps, res, gop] = ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, "none"), false));
     let rows = [
         ("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }), true),
-        ("Frame rate", v(fm.req.fps.map(|f| format!("◀ {f} fps ▶")), "◀ required ▶"), false),
-        ("Resolution", v(fm.req.res.map(|r| format!("◀ {} ▶", r.as_str())), "◀ none ▶"), false),
-        ("GOP", v(fm.req.gop.map(|g| format!("◀ {} ▶", g.as_str())), "◀ none ▶"), false),
+        fps,
+        res,
+        gop,
         ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
     ];
     let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
