@@ -82,6 +82,8 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             d.push(Line::styled(*a, dim()));
         }
         d.push(Line::raw(""));
+        mag_lines(&mut d, app.data.project_mags.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
+        d.push(Line::raw(""));
         d.push(Line::styled("  Project log (latest)", Style::default().add_modifier(Modifier::BOLD)));
         match app.data.logs.get(&p.id) {
             Some(lines) if !lines.is_empty() => {
@@ -94,6 +96,35 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         }
     }
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
+}
+
+/// The selected project's mags, read only (PLAN.md D6): name, camera, frame rate, shoot
+/// day, logged count. Sorting them into projects is the Library's.
+fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRow], width: u16) {
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+    d.push(Line::styled(format!("  Mags ({})", mags.len()), bold));
+    if mags.is_empty() {
+        d.push(Line::styled("  (none)", dim()));
+        return;
+    }
+    // Inside the borders (2): indent 2, the name, gap 2, camera 8, frame rate 11, day 12,
+    // logged count 7 and the state 8 (`  cold`): the name gets the rest.
+    let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 8 + 11 + 12 + 7 + 8).clamp(16, 40);
+    for m in mags {
+        let logged = format!("{}/{}", m.logged, m.clips);
+        let text = format!(
+            "  {:<name_w$}  {:<8}{:<11}{:<12}{logged}",
+            crate::util::cut_name(&m.name, name_w),
+            crate::util::cut_name(&m.camera, 7),
+            m.fps,
+            m.shoot_date
+        );
+        if m.state.is_empty() {
+            d.push(Line::raw(text));
+        } else {
+            d.push(Line::styled(format!("{text}  {}", m.state), dim()));
+        }
+    }
 }
 
 /// The project form: create, edit or approve.
@@ -154,6 +185,9 @@ pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
         "  Real projects are made here only. Ingest creates temp projects (T).",
+        "  The right pane lists the selected project's mags, read only: name,",
+        "  camera, frame rate, shoot day and logged clips. Sorting mags into",
+        "  projects is the Library's.",
         "  Every change is a request that serve checks and applies; the answer",
         "  shows at the bottom. serve logs it with your account.",
         "",
@@ -190,5 +224,37 @@ mod tests {
             s.contains("▶ ACME  · requires 25 fps  · 3 mag(s)")
                 && crate::tui::testing::row_has(&s, "Kind       real · open")
         );
+        assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
+    }
+
+    #[test]
+    fn the_right_pane_lists_the_projects_mags_read_only() {
+        use super::super::super::app::ProjectMagRow;
+        let mut a = app();
+        let row = |n: u8, camera: &str, fps: &str, logged, clips, state: &str| ProjectMagRow {
+            id: format!("m{n}"),
+            name: format!("2025_05_20_ACME_{camera}_Mag0{n}"),
+            camera: camera.into(),
+            fps: fps.into(),
+            shoot_date: "2025-05-20".into(),
+            logged,
+            clips,
+            state: state.into(),
+        };
+        let id = a.data.projects[0].id.clone();
+        a.data
+            .project_mags
+            .insert(id, vec![row(1, "FX6", "25 fps", 4, 11, ""), row(2, "Mixed", "25/50 fps", 0, 3, "cold")]);
+        press(&mut a, &[ch('m')]);
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("Mags (2)"), "{s}");
+        assert!(crate::tui::testing::row_has(&s, "2025_05_20_ACME_FX6_Mag01"), "{s}");
+        let line = s.lines().find(|l| l.contains("ACME_FX6_Mag01")).unwrap();
+        assert!(
+            line.contains("FX6") && line.contains("25 fps") && line.contains("2025-05-20") && line.contains("4/11"),
+            "{line}"
+        );
+        let cold = s.lines().find(|l| l.contains("ACME_Mixed_Mag02")).unwrap();
+        assert!(cold.contains("25/50 fps") && cold.contains("0/3") && cold.contains("cold"), "{cold}");
     }
 }

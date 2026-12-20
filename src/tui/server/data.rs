@@ -27,6 +27,7 @@ pub fn gather(cfg: &Config) -> Data {
         let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
         let names = crate::mag::names::Names::load(&db, &cams)?;
         d.paused = crate::encoder::paused(&db)?;
+        d.project_mags = project_mags(&db, &d.projects, &cams, &names)?;
         // Online mags with clips, of real projects (the ad-hoc job's first step).
         let real: std::collections::BTreeMap<&str, &Project> =
             d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
@@ -67,6 +68,43 @@ pub fn gather(cfg: &Config) -> Data {
     d
 }
 
+/// Each project's mags as the Project manager's right pane lists them (PLAN.md D6).
+fn project_mags(
+    db: &Db,
+    projects: &[Project],
+    cams: &[crate::profiles::CameraProfile],
+    names: &crate::mag::names::Names,
+) -> Result<std::collections::BTreeMap<String, Vec<super::app::ProjectMagRow>>> {
+    use crate::mag::names::{camera_part, short_names, Camera};
+    use crate::mag::store::MagStatus;
+    let shorts = short_names(cams);
+    let mut out = std::collections::BTreeMap::new();
+    for p in projects {
+        let rows = crate::mag::store::project_mags(db, &p.id)?
+            .into_iter()
+            .map(|m| {
+                let cam = match m.camera_profile_id.as_deref() {
+                    _ if m.mixed_cameras => Camera::Mixed,
+                    Some(id) => Camera::Profile(id),
+                    None => Camera::Unknown,
+                };
+                super::app::ProjectMagRow {
+                    name: names.or_folder(&m.id, &m.folder, Some(&p.id)).to_string(),
+                    camera: camera_part(cam, &shorts),
+                    fps: if m.fps.is_empty() { String::new() } else { format!("{} fps", m.fps.join("/")) },
+                    state: if m.status == MagStatus::Online { String::new() } else { m.status.as_str().to_string() },
+                    id: m.id,
+                    shoot_date: m.shoot_date,
+                    logged: m.logged,
+                    clips: m.clips,
+                }
+            })
+            .collect();
+        out.insert(p.id.clone(), rows);
+    }
+    Ok(out)
+}
+
 /// The clips (relative paths) of a mag, for the new-job screen.
 ///
 /// # Errors
@@ -74,4 +112,28 @@ pub fn gather(cfg: &Config) -> Data {
 pub fn mag_clips(cfg: &Config, mag_id: &str) -> Result<Vec<String>> {
     let db = Db::open_readonly(&cfg.paths.db_file())?;
     Ok(crate::mag::store::clips_of(&db, mag_id)?.into_iter().map(|c| c.relative_path).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    #[test]
+    fn the_project_manager_reads_each_projects_mags_with_their_names() {
+        let s = testkit::server("tui-data-pm");
+        let (p, m) = ("cce28b9f-0000-4000-8000-0000000000e1", "cce28b9f-0000-4000-8000-0000000000e2");
+        testkit::project(&s.db, p, "Lions At Home", Kind::Real, Some(25));
+        testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+        let d = gather(&s.cfg);
+        assert_eq!(d.error, None);
+        let rows = &d.project_mags[p];
+        assert_eq!(rows.len(), 1);
+        let r = &rows[0];
+        assert_eq!(
+            (r.name.as_str(), r.camera.as_str(), r.shoot_date.as_str(), r.logged, r.clips, r.state.as_str()),
+            ("2026_12_01_Lions_At_Home_FS5_Mag01", "FS5", "2026-12-01", 0, 1, "")
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 }

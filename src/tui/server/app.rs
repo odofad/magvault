@@ -52,6 +52,23 @@ pub struct JobMag {
     pub clips: i64,
 }
 
+/// A mag in the Project manager's right pane (PLAN.md D6), read only.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProjectMagRow {
+    pub id: String,
+    /// Its display name in that project (D2).
+    pub name: String,
+    /// The camera part of its name (`FX6`, `Mixed`, `Unknown`).
+    pub camera: String,
+    /// `25 fps`, `25/50 fps`, or empty for a mag without clips.
+    pub fps: String,
+    pub shoot_date: String,
+    pub logged: i64,
+    pub clips: i64,
+    /// Not on the server's disk: `cold`, `pulling`; empty when online.
+    pub state: String,
+}
+
 /// What a refresh reads.
 #[derive(Debug, Clone, Default)]
 pub struct Data {
@@ -66,6 +83,8 @@ pub struct Data {
     /// Online mags with clips, for a new ad-hoc job.
     pub mags: Vec<JobMag>,
     pub projects: Vec<Project>,
+    /// Each project's mags (id → rows, by number), for the details pane.
+    pub project_mags: std::collections::BTreeMap<String, Vec<ProjectMagRow>>,
     /// Last lines of each project's log (id → lines), for the details pane.
     pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
     pub counts: Counts,

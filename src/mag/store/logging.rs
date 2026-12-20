@@ -230,6 +230,68 @@ impl FromRow for LogMag {
     }
 }
 
+/// A clip `c` with any logging field set (the logged count's rule, in SQL).
+const LOGGED: &str = "c.rating IS NOT NULL OR c.slow_motion = 1 OR COALESCE(c.description, '') <> ''
+     OR COALESCE(c.technical_note, '') <> '' OR COALESCE(c.shot_type, '') <> ''
+     OR EXISTS (SELECT 1 FROM clip_tags t WHERE t.clip_id = c.id)
+     OR EXISTS (SELECT 1 FROM clip_people p WHERE p.clip_id = c.id)";
+
+/// A mag of a project, as the Project manager lists it (PLAN.md D6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectMag {
+    pub id: String,
+    pub folder: String,
+    /// Its number in that project.
+    pub number: i64,
+    pub shoot_date: String,
+    pub camera_profile_id: Option<String>,
+    pub mixed_cameras: bool,
+    pub status: MagStatus,
+    /// The clips' frame rates, each once, in order (`25`, or `25, 50`).
+    pub fps: Vec<String>,
+    /// Clips with any logging field set, and all clips.
+    pub logged: i64,
+    pub clips: i64,
+}
+
+impl FromRow for ProjectMag {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        let mut fps: Vec<String> =
+            r.opt_text("fps")?.unwrap_or_default().split(',').filter(|f| !f.is_empty()).map(str::to_string).collect();
+        fps.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+        Ok(ProjectMag {
+            id: r.text("id")?,
+            folder: r.text("folder")?,
+            number: r.int("mag_number")?,
+            shoot_date: r.text("shoot_date")?,
+            camera_profile_id: r.opt_text("camera_profile_id")?.filter(|s| !s.is_empty()),
+            mixed_cameras: r.int("mixed_cameras")? == 1,
+            status: r.parse("status")?,
+            fps,
+            logged: r.int("logged")?,
+            clips: r.int("clips")?,
+        })
+    }
+}
+
+/// The mags of a project by their number there, each with its frame rates and logged count.
+///
+/// # Errors
+/// A database error.
+pub fn project_mags(db: &Db, project: &str) -> Result<Vec<ProjectMag>> {
+    db.query_as(
+        &format!(
+            "SELECT m.id, m.folder, l.mag_number, m.shoot_date, m.camera_profile_id, m.mixed_cameras, m.status,
+                    COUNT(c.id) AS clips, COALESCE(SUM(CASE WHEN {LOGGED} THEN 1 ELSE 0 END), 0) AS logged,
+                    GROUP_CONCAT(DISTINCT c.fps) AS fps
+               FROM mag_projects l JOIN mags m ON m.id = l.mag_id LEFT JOIN clips c ON c.mag_id = m.id
+              WHERE l.project_id = ?1 AND l.removed_at IS NULL
+              GROUP BY m.id ORDER BY l.mag_number"
+        ),
+        &[project.into()],
+    )
+}
+
 /// Online mags with clips, newest folder first, with how many of their clips are logged.
 ///
 /// # Errors
@@ -238,11 +300,7 @@ pub fn log_mags(db: &Db) -> Result<Vec<LogMag>> {
     db.query_as(
         &format!(
             "SELECT m.id, m.folder, {}, m.logging_complete, COUNT(c.id) AS clips,
-                SUM(CASE WHEN c.rating IS NOT NULL OR c.slow_motion = 1 OR COALESCE(c.description, '') <> ''
-                          OR COALESCE(c.technical_note, '') <> '' OR COALESCE(c.shot_type, '') <> ''
-                          OR EXISTS (SELECT 1 FROM clip_tags t WHERE t.clip_id = c.id)
-                          OR EXISTS (SELECT 1 FROM clip_people p WHERE p.clip_id = c.id)
-                         THEN 1 ELSE 0 END) AS logged
+                SUM(CASE WHEN {LOGGED} THEN 1 ELSE 0 END) AS logged
            FROM mags m JOIN clips c ON c.mag_id = m.id
           WHERE m.status = ?1
           GROUP BY m.id ORDER BY m.folder DESC",
@@ -363,6 +421,13 @@ mod tests {
             logs.iter().map(|(c, l)| (c.id.as_str(), l.is_logged())).collect::<Vec<_>>(),
             [("c1", true), ("c2", true), ("c3", false)]
         );
+        // The Project manager's list: by number, with the frame rates and the logged count.
+        clip(&db, "c5", "m1", "D", Some("50"));
+        clip(&db, "c6", "m1", "E", Some("25"));
+        let pm = project_mags(&db, "p1").unwrap();
+        let rows: Vec<_> = pm.iter().map(|m| (m.id.as_str(), m.number, m.fps.clone(), m.logged, m.clips)).collect();
+        assert_eq!(rows, [("m1", 1, vec!["25".into(), "50".into()], 2, 5), ("m2", 2, vec![], 0, 1)]);
+        assert!(project_mags(&db, "p2").unwrap().is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -1607,6 +1607,7 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - The right pane lists the selected project's mags, read only: display name, camera, FPS, shoot day, logged count (`4/11`). No assigning here; that is the Library.
 - `z` sends the project to a zmag: a popup of **mounted** zmags only, each with free space and how many of the project's mags are already there (`zmag-03  1.8 TB free  3 of 12 here`). Free space is checked for the whole set first. Enter queues the missing mags; cold mags are skipped and counted. With no zmag mounted, it says so and points to the Zmag manager.
 - `z` is **admin only** (the `magvault` login). The producer's login does not show it.
+- **Built 20 December 2026** (Phase 7, step 6a): the right pane lists the selected project's mags by their number there, under its details: display name in that project, camera (the name's camera part), frame rates (`25 fps`, `25/50 fps`), shoot day and logged clips (`4/11`, the Logging screen's rule, `mag::store::project_mags`). A mag not on the server's disk shows its state (`cold`). Nothing is assigned here.
 
 ### D7. Library: sorting and finding
 
