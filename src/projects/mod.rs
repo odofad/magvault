@@ -85,6 +85,12 @@ impl Counts {
     }
 }
 
+/// Whether two project names are the same name: letter case does not count (PLAN.md D49).
+/// Used wherever a project is found or a name is checked as free; names are stored as typed.
+pub fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
 /// Where this account's requests go: the admin's spool for the account serve runs as, the
 /// producer spool for every other.
 pub fn my_spool(cfg: &Config) -> PathBuf {
@@ -157,6 +163,14 @@ pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_names_are_the_same_in_any_letter_case() {
+        assert!(same_name("Night", "night"));
+        assert!(same_name("Night ", "NIGHT"), "surrounding spaces do not count");
+        assert!(same_name("Ödön", "öDÖN"), "beyond ASCII");
+        assert!(!same_name("Night", "Night B"));
+    }
 
     #[test]
     fn the_admin_is_the_account_serve_runs_as() {

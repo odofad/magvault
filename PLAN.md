@@ -57,7 +57,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D46 | The catalogue copy is a full copy; no change counter | decided 20 December; the counter retired |
 | D47 | A widened compliance measure is recounted, then ratcheted | in effect |
 | D48 | Schema 6: projects.merged_into; the unused seq columns dropped | built 20 December |
-| D49 | Project names match without letter case, everywhere | decided 20 December; to build |
+| D49 | Project names match without letter case, everywhere | built 20 December |
 | D50 | magvault.conf is checked whole when it is loaded | decided 20 December; to build |
 | D51 | Profile changes are requests serve applies | decided 20 December; to build |
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
@@ -548,7 +548,7 @@ Magvault has no internal user database. Access is the system user plus SSH keys.
 - On the client it only edits the Job card on an open project. It cannot create a real project. Real project work is done by SSH to the server, not through the gate.
 - The Job card stays read-only for normal keys.
 - The gate checks the key label. Job card edits are logged with that label. Creating a real project is logged with the server account that ran the Project manager.
-- `ingest --project <name>` resolves in order: open real project, then a known temp project (client-created or listed by the server), then a new temp. A new temp needs `--require-fps`. It never creates a real project. `n` refuses a name that already exists (real or temp). Two offline clients can both create a temp with the same name; the producer merges them. The server project list to clients includes open temps, marked as temp.
+- `ingest --project <name>` resolves in order: open real project, then a known temp project (client-created or listed by the server), then a new temp. Names match in any letter case (D49). A new temp needs `--require-fps`. It never creates a real project. `n` refuses a name that already exists (real or temp). Two offline clients can both create a temp with the same name; the producer merges them. The server project list to clients includes open temps, marked as temp.
 - Server admin sets or clears the flag. Normal keys stay the default.
 
 ### Sudo (no root)
@@ -2403,9 +2403,11 @@ The owner decided on 20 December 2026, from the maintainability audit (C11):
 
 The owner decided on 20 December 2026, from the maintainability audit (B9), that one rule holds wherever a project is found or made by name: letter case does not count.
 
-- **Picking by name** (`--project <name>` at server or client ingest, a mag card's project on upload) finds a project whose name differs only in case: `night` finds `Night`. Until now it matched exactly, so the server could make a second temp `night` beside `Night`.
+- **Picking by name** (`--project <name>` at server or client ingest, and naming a project in `magvault projects` and the Library's CLI) finds a project whose name differs only in case: `night` finds `Night`. Until now it matched exactly, so server ingest could make a second temp `night` beside `Night`.
+- **An upload is matched by its project's UUID, never by name** (no auto-merge; PLAN.md "Temp project names"). That does not change.
 - **Making a name** already refused one that differs only in case (client temps, open real projects); that stays.
 - **Names are stored and shown as typed.** Two open projects whose names differ only in case (made before this rule) are told apart with `--project-id`, as two of the same name are.
+- **Built 20 December 2026:** one test of sameness, `projects::same_name` (trimmed, lowercased), used by the project store's lookups by name (`by_name`, `by_id_or_name`, `find`), the client's choice and temp check, the real-name check, ingest's `--project-id` with `--project`, and the CLIs' project keys.
 
 ### D50. magvault.conf is checked whole when it is loaded (decided 2026-12-20)
 

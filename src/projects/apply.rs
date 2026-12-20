@@ -63,7 +63,7 @@ fn info_log(db: &Db, project: &str, msg: &str, now: &str) -> Result<()> {
 fn real_name_free(db: &Db, name: &str, except: &str) -> Result<()> {
     if let Some(p) = store::list(db)?
         .into_iter()
-        .find(|p| p.open && p.kind == Kind::Real && p.id != except && p.name.to_lowercase() == name.to_lowercase())
+        .find(|p| p.open && p.kind == Kind::Real && p.id != except && super::same_name(&p.name, name))
     {
         crate::bail!(
             "an open real project is already named {:?} ({}); pick another name, or merge into it",

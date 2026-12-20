@@ -140,8 +140,8 @@ pub fn remember_project(cc: &ClientConfig, project: &ingest::ProjectChoice) -> R
 
 /// Client project choice (PLAN.md "Producer key"): `--project-id` must be a known open
 /// project; `--project` takes the open real project with that name, then a known temp
-/// project, then a new temp project (needs `--require-fps`; refused when the name is in use
-/// in another letter case). A local temp (not on the server yet) is sent as new: the server
+/// project, then a new temp project (needs `--require-fps`). Names match in any letter case
+/// (D49). A local temp (not on the server yet) is sent as new: the server
 /// creates it from the magcard.
 pub fn choose_project(
     cc: &ClientConfig,
@@ -163,7 +163,7 @@ pub fn choose_project(
         let name = ingest::project_name_arg(a)?;
         let rows: Vec<ingest::Known> = known
             .iter()
-            .filter(|k| k.name == name)
+            .filter(|k| crate::projects::same_name(&k.name, &name))
             .map(|k| ingest::Known { id: k.id.clone(), name: k.name.clone(), open: true, kind: k.kind })
             .collect();
         ingest::pick_project(&name, &rows)?
@@ -310,7 +310,7 @@ mod tests {
             }
             p => panic!("{p:?}"),
         }
-        // A new name: a new temp, FPS required; a name in another case is in use.
+        // A new name: a new temp, FPS required. A name in another case is the same name (D49).
         let e = pick(&args("Dusk", None)).unwrap_err();
         assert_eq!(
             (e.kind(), e.msg()),
@@ -320,7 +320,11 @@ mod tests {
         assert!(
             matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
         );
-        assert!(pick(&args("night", Some("25"))).unwrap_err().msg().contains("already used"));
+        assert!(matches!(
+            pick(&args("nIGHT", None)).unwrap(),
+            ingest::ProjectChoice::Existing { kind: Kind::Real, .. }
+        ));
+        assert!(matches!(pick(&args("day", None)).unwrap(), ingest::ProjectChoice::Existing { kind: Kind::Temp, .. }));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

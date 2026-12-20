@@ -239,9 +239,7 @@ pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, excep
             format!("a temp project needs a frame rate ({})", crate::cardinfo::fps_choices()),
         ));
     }
-    if let Some(k) =
-        known.iter().find(|k| Some(k.id.as_str()) != except && k.name.trim().to_lowercase() == name.to_lowercase())
-    {
+    if let Some(k) = known.iter().find(|k| Some(k.id.as_str()) != except && crate::projects::same_name(&k.name, name)) {
         crate::bail!(
             "the name {:?} is already used by {} on this client; pick another name (no merge by name: the producer merges projects on the server)",
             name,

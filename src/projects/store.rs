@@ -129,13 +129,14 @@ pub fn by_id(db: &Db, id: &str) -> Result<Option<Project>> {
     Ok(with_mags(db, p.into_iter().collect())?.pop())
 }
 
-/// The projects with this exact name, oldest first.
+/// The projects with this name in any letter case (D49), oldest first.
 ///
 /// # Errors
 /// A database error.
 pub fn by_name(db: &Db, name: &str) -> Result<Vec<Project>> {
-    let ps = db.query_as(&format!("{SELECT_PROJECT} WHERE p.name = ?1 ORDER BY p.created_at"), &[name.into()])?;
-    with_mags(db, ps)
+    let mut ps: Vec<Project> = list(db)?.into_iter().filter(|p| super::same_name(&p.name, name)).collect();
+    ps.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    Ok(ps)
 }
 
 /// The projects whose UUID or name is `key` (`project-log`).
@@ -143,8 +144,7 @@ pub fn by_name(db: &Db, name: &str) -> Result<Vec<Project>> {
 /// # Errors
 /// A database error.
 pub fn by_id_or_name(db: &Db, key: &str) -> Result<Vec<Project>> {
-    let ps = db.query_as(&format!("{SELECT_PROJECT} WHERE p.id = ?1 OR p.name = ?1"), &[key.into()])?;
-    with_mags(db, ps)
+    Ok(list(db)?.into_iter().filter(|p| p.id == key || super::same_name(&p.name, key)).collect())
 }
 
 /// # Errors
@@ -153,7 +153,7 @@ pub fn get(db: &Db, id: &str) -> Result<Project> {
     list(db)?.into_iter().find(|p| p.id == id).ok_or_else(|| Error::new(format!("project {id} not found")))
 }
 
-/// A project by UUID or exact name (one match).
+/// A project by UUID or name, in any letter case (one match).
 ///
 /// # Errors
 /// No match, several matches, or a database error.
@@ -162,7 +162,7 @@ pub fn find(db: &Db, key: &str) -> Result<Project> {
     if let Some(p) = all.iter().find(|p| p.id == key) {
         return Ok(p.clone());
     }
-    let named: Vec<&Project> = all.iter().filter(|p| p.name == key).collect();
+    let named: Vec<&Project> = all.iter().filter(|p| super::same_name(&p.name, key)).collect();
     match named.as_slice() {
         [one] => Ok((*one).clone()),
         [] => Err(Error::new(format!("no project {key:?}"))),
@@ -473,6 +473,10 @@ mod tests {
         assert_eq!(r2.requirements, Requirements::parse("fps=50"));
         assert_eq!(by_name(&db, "ACME").unwrap().len(), 1);
         assert_eq!(by_id_or_name(&db, "r2").unwrap().len(), 1);
+        // D49: letter case does not count; the name stays as typed.
+        assert_eq!(by_name(&db, "acme").unwrap()[0].name, "ACME");
+        assert_eq!(by_id_or_name(&db, "yANKEE").unwrap()[0].id, "r2");
+        assert_eq!(find(&db, "night shoot").unwrap().name, "Night Shoot");
         let open: Vec<String> =
             open_by_name(&db).unwrap().into_iter().map(|p| format!("{} {}", p.name, p.kind)).collect();
         assert_eq!(open, ["ACME real", "Night Shoot real"]);

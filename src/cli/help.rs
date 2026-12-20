@@ -340,7 +340,7 @@ the account that sent it; the answer is printed, or the reason it was refused):
                         [--require-gop <g>]          later ingests only; old mags stay
   magvault projects close <project> | reopen <project>
   --wait <seconds>      how long to wait for serve's answer (default 30)
-A project is named by UUID or exact name. serve must be running.
+A project is named by UUID or name (any letter case). serve must be running.
 
 CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
 projects this client created that the server does not have yet.

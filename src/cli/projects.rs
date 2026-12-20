@@ -14,7 +14,7 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
     let known = client::projects(cc, online);
     let reqs = client::requirements(cc, online);
     let pick = |key: &str| -> Result<temps::Known> {
-        let m: Vec<&temps::Known> = known.iter().filter(|k| k.id == key || k.name == key).collect();
+        let m: Vec<&temps::Known> = known.iter().filter(|k| k.id == key || projects::same_name(&k.name, key)).collect();
         match m.as_slice() {
             [one] => Ok((*one).clone()),
             [] => bail!("no project {key:?} known to this client (see `magvault projects`)"),
@@ -267,7 +267,8 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
             Ok(())
         }
         [key] => {
-            let m: Vec<&temps::Known> = known.iter().filter(|k| &k.id == key || &k.name == key).collect();
+            let m: Vec<&temps::Known> =
+                known.iter().filter(|k| &k.id == key || projects::same_name(&k.name, key)).collect();
             let k = match m.as_slice() {
                 [one] => *one,
                 [] => bail!("no open project {key:?} known to this client (see `magvault jobcard`)"),

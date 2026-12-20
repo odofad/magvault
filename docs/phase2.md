@@ -85,8 +85,10 @@ Other rules:
   - The comparison ignores letter case and surrounding spaces, so "Night" and "night " are
     the same. PLAN.md says "refuses a name already in use locally". Ignoring case is the
     safer reading for operators.
-  - Exact-name resolution (above) still decides which project `--project` picks.
-- **Server ingest.** Names are matched exactly, as in Phase 0.
+  - Since 20 December 2026 (PLAN.md D49) `--project` also picks a project in any letter
+    case: `night` finds `Night`.
+- **Server ingest.** Names were matched exactly, as in Phase 0. Since D49 letter case does
+  not count here either, so ingest makes no second temp `night` beside `Night`.
 
 ### Edit and delete (client)
 

@@ -135,7 +135,8 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
 
 /// A project by its name or UUID.
 fn project(list: &[LibProject], key: &str) -> Result<LibProject> {
-    let hits: Vec<&LibProject> = list.iter().filter(|p| p.id == key || p.name == key).collect();
+    let hits: Vec<&LibProject> =
+        list.iter().filter(|p| p.id == key || crate::projects::same_name(&p.name, key)).collect();
     match hits.as_slice() {
         [p] => Ok((*p).clone()),
         [] => bail!("no project {key:?} (see `magvault projects --all`)"),

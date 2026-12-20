@@ -28,7 +28,7 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
             crate::bail!("project {} [{id}] is closed; closed projects do not receive new mags", row.name);
         }
         if let Some(name) = &a.project {
-            if &row.name != name {
+            if !crate::projects::same_name(&row.name, name) {
                 crate::bail!("--project {name:?} does not match the name of project {id} ({:?})", row.name);
             }
         }
@@ -229,11 +229,14 @@ mod tests {
         let p = choose_project(&s.db, &by_id(REAL, None)).unwrap();
         assert_eq!((p.id(), p.kind()), (REAL, Kind::Real));
         assert!(choose_project(&s.db, &by_id(REAL, Some("Night"))).is_ok());
+        assert!(choose_project(&s.db, &by_id(REAL, Some("night"))).is_ok(), "D49: any letter case");
         assert!(choose_project(&s.db, &by_id(REAL, Some("Day"))).is_err(), "the name of another project");
         assert!(choose_project(&s.db, &by_id(CLOSED, None)).is_err(), "closed");
         assert!(choose_project(&s.db, &by_id("cce28b9f-0000-4000-8000-0000000000ff", None)).is_err(), "unknown");
         let p = choose_project(&s.db, &Args { project: Some("Night".into()), ..Default::default() }).unwrap();
         assert_eq!(p.id(), REAL, "by name");
+        let p = choose_project(&s.db, &Args { project: Some("NIGHT".into()), ..Default::default() }).unwrap();
+        assert_eq!((p.id(), p.name()), (REAL, "Night"), "D49: no second temp beside Night; the stored name");
         assert_eq!(project_requirements(&s.db, &p).unwrap(), fps(25), "the stored requirements are checked");
         let _ = std::fs::remove_dir_all(&s.root);
     }
