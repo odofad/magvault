@@ -293,7 +293,7 @@ fn parse_df(text: &str) -> Option<u64> {
 mod tests {
     use super::super::Role;
     use super::*;
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
     use crate::testkit;
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000f1";

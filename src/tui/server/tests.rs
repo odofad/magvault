@@ -2,6 +2,7 @@
 //! the drawn screen as text) and the tests that span keys and screens.
 
 use super::*;
+use crate::projects::Counts;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::Terminal;

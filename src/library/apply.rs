@@ -207,8 +207,8 @@ fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ingest::Kind;
     use crate::library::store::PullStatus;
+    use crate::projects::Kind;
     use crate::testkit::{self, Server};
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";

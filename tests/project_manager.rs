@@ -9,8 +9,8 @@ mod common;
 
 use common::*;
 use magvault::encoder::queue::{self, JobType};
-use magvault::ingest::Kind;
 use magvault::mag::store as mags;
+use magvault::projects::Kind;
 use magvault::projects::{self, store, RequestAction as A};
 use std::os::unix::fs::MetadataExt;
 

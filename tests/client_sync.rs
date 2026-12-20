@@ -12,7 +12,7 @@ mod common;
 
 use common::{project, server, Server};
 use magvault::config::ClientConfig;
-use magvault::ingest::Kind;
+use magvault::projects::Kind;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};

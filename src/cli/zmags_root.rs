@@ -10,7 +10,7 @@ use crate::fieldset::Secret;
 use crate::zmag::helper::Op;
 use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::zmag::{Role, ZLayout};
-use crate::*;
+use crate::{config, time, util};
 // One printer for both files: every line escaped, as zpool's free text needs (rulebook
 // §17; the copy here had lost it, maintainability audit 2026-12-19, D16).
 use super::zmags::print;

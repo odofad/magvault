@@ -12,9 +12,9 @@
 use crate::client::Transport;
 use crate::config::ClientConfig;
 use crate::error::Result;
-use crate::ingest::Kind;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
+use crate::projects::Kind;
 use crate::published::{parse_assignments, Assignment, ASSIGNMENTS_FORMAT};
 use crate::textfile::atomic_write;
 use std::collections::BTreeMap;

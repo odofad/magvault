@@ -2,7 +2,7 @@
 //! several commands share (ingest's details, the card to ingest, scan roots).
 
 use crate::error::{Error, Result};
-use crate::*;
+use crate::{cardinfo, discover, ingest, out, profiles, util};
 use std::path::PathBuf;
 
 pub(super) struct Cli {

@@ -683,7 +683,7 @@ mod tests {
 
     #[test]
     fn the_loop_reads_the_database_and_a_failed_helper_call_is_shown_and_logged() {
-        use crate::ingest::Kind;
+        use crate::projects::Kind;
         let s = crate::testkit::server("tui-zmag-load");
         let m = "cce28b9f-0000-4000-8000-0000000000e9";
         crate::testkit::project(&s.db, ACME, "ACME_Campaign_2025", Kind::Real, Some(25));

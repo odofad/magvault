@@ -6,7 +6,7 @@
 use super::args::{scan_roots, Cli};
 use crate::client::staging;
 use crate::error::Result;
-use crate::*;
+use crate::{camera_meta, cardinfo, config, discover, fieldset, probe, profiles, time, util};
 
 /// `magvault cards [--details] [--scan-root <dir>]`.
 pub(super) fn run(cli: &mut Cli) -> Result<()> {

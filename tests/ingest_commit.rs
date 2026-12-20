@@ -12,9 +12,10 @@ use common::*;
 use magvault::catalog;
 use magvault::encoder::queue::{self, JobType};
 use magvault::error::Result;
-use magvault::ingest::{self, Details, Kind, ProjectChoice, Staged};
+use magvault::ingest::{self, Details, ProjectChoice, Staged};
 use magvault::mag::store as mags;
 use magvault::projects::store;
+use magvault::projects::Kind;
 use std::path::{Path, PathBuf};
 
 /// A small FS5-style card under the test's root: two clips and a sidecar.

@@ -1,6 +1,13 @@
 //! What the server TUI shows, read from the database (read-only) and serve's files.
 
-use super::*;
+use super::Data;
+use crate::config::Config;
+use crate::db::Db;
+use crate::error::Result;
+use crate::projects;
+use crate::projects::store::Project;
+use crate::projects::Counts;
+use crate::projects::Kind;
 
 /// Read everything the screens show (read-only database).
 pub fn gather(cfg: &Config) -> Data {

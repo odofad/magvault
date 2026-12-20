@@ -8,7 +8,7 @@
 mod common;
 
 use common::*;
-use magvault::ingest::Kind;
+use magvault::projects::Kind;
 use magvault::projects::{self, store, Outcome, Request, RequestAction as A};
 use std::path::{Path, PathBuf};
 use std::time::Duration;

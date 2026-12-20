@@ -576,7 +576,7 @@ impl App {
     /// Projects in the dropdown: open real projects, then temps (server and local).
     pub fn projects(&self) -> Vec<Known> {
         let mut v = self.snap.projects.clone();
-        v.sort_by_key(|k| k.kind != ingest::Kind::Real);
+        v.sort_by_key(|k| k.kind != crate::projects::Kind::Real);
         v
     }
 

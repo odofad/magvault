@@ -409,7 +409,7 @@ mod tests {
     fn the_database_names_failing_drives_suspect_copies_and_failed_work_not_tried_again() {
         let s = crate::testkit::server("health_db");
         let db = &s.db;
-        crate::testkit::project(db, "p1", "Lions", crate::ingest::Kind::Real, None);
+        crate::testkit::project(db, "p1", "Lions", crate::projects::Kind::Real, None);
         crate::testkit::mag(db, "aaaa", "p1", &[("C0001.MP4", b"x")]);
         let mag = "aaaa";
         db.exec(&format!(

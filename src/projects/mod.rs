@@ -36,7 +36,7 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use store::{Kind, Project};
+use store::Project;
 
 mod action;
 mod apply;
@@ -57,6 +57,8 @@ pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, gate_request, 
 pub use request::{
     next_request_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT,
 };
+/// A project's kind: real or temp.
+pub use store::Kind;
 
 /// What the server's dashboard and `magvault status` count.
 #[derive(Debug, Clone, Default, PartialEq)]

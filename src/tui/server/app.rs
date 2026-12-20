@@ -1,7 +1,10 @@
 //! The server TUI's state: the screen, what it shows, the popups and forms, the request
 //! waiting for serve's answer, and the actions a key asks of the terminal loop.
 
-use super::*;
+use crate::cardinfo::Requirements;
+use crate::projects::store::{LogLine, Project};
+use crate::projects::Counts;
+use crate::projects::{Outcome, Request, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -34,9 +37,6 @@ impl Screen {
         !matches!(self, Screen::Zmag | Screen::Profiles)
     }
 }
-
-/// What the dashboard counts (read from the database).
-pub use crate::projects::Counts;
 
 /// What a refresh reads.
 #[derive(Debug, Clone, Default)]
@@ -403,6 +403,9 @@ fn summary(answers: &[Outcome]) -> (bool, String) {
 mod tests {
     use super::super::tests::{admin, app, ch, job, key, press, screen};
     use super::*;
+    use crate::projects::RequestAction;
+    use crate::tui::server::WAITING;
+    use ratatui::crossterm::event::KeyCode;
 
     #[test]
     fn the_encoder_selection_follows_the_running_job_until_moved() {

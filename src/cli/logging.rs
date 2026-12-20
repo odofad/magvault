@@ -13,7 +13,7 @@ use crate::cliplog::view::{load, load_clips, ClipRow, MagRow};
 use crate::cliplog::{self, ClipLog};
 use crate::error::{Error, Result};
 use crate::projects::{Request, RequestAction};
-use crate::*;
+use crate::{config, util};
 
 /// Server `magvault logging …`.
 pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> {

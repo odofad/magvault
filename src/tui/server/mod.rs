@@ -28,22 +28,19 @@
 //! `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), `tests`
 //! (fixtures and the tests that span keys and screens).
 
-use super::widgets::{bar, dim, good, pane, popup_frame, sel, warn};
+use super::widgets::{bar, dim, pane, sel, warn};
 use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
-use crate::config::Config;
-use crate::db::Db;
 use crate::encoder::queue::{JobStatus, JobType};
-use crate::error::Result;
-use crate::ingest::Kind;
 use crate::projects::store::{LogLine, Project};
-use crate::projects::{self, Outcome, Request, RequestAction, Status};
-use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
+use crate::projects::Kind;
+use crate::projects::{Outcome, Request, RequestAction};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 mod app;
 pub mod bins;
@@ -61,7 +58,7 @@ mod run;
 pub mod settings;
 mod view;
 pub mod zmag;
-pub use app::{Action, App, Counts, Data, Form, FormMode, Module, ModuleRow, NewJob, Popup, Screen, MODULES};
+pub use app::{Action, App, Data, Form, FormMode, Module, ModuleRow, NewJob, Popup, Screen, MODULES};
 pub use data::{gather, mag_clips};
 pub use requests::{Pending, Requests, WAITING};
 pub use run::run;

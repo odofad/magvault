@@ -8,7 +8,7 @@
 //! not one of its rows.
 
 use crate::cardinfo::Requirements;
-use crate::ingest::Kind;
+use crate::projects::Kind;
 use crate::textfile::{version_line, versioned};
 use std::collections::BTreeMap;
 

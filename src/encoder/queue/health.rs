@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn a_failed_encode_counts_until_a_later_job_of_its_type_is_queued() {
         let s = crate::testkit::server("queue_failed_since");
-        crate::testkit::project(&s.db, "p1", "Lions", crate::ingest::Kind::Real, None);
+        crate::testkit::project(&s.db, "p1", "Lions", crate::projects::Kind::Real, None);
         crate::testkit::mag(&s.db, "m1", "p1", &[("C0001.MP4", b"x")]);
         let add = |id: &str, status: &str, created: &str| {
             s.db.execute(

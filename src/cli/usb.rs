@@ -2,9 +2,9 @@
 //! drive diagnostics and prepare").
 
 use super::args::{scan_roots, Cli};
+use crate::config;
 use crate::error::{Error, Result};
 use crate::fieldset::usb;
-use crate::*;
 
 /// `magvault usb [status|prepare|prepare-master|prepare-slave|clean]`.
 pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {

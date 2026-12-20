@@ -539,7 +539,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
         card.set("project_uuid", project.id());
         card.set("project_name", project.name());
         card.set("project_kind", kind);
-        if project.kind() == ingest::Kind::Real {
+        if project.kind() == crate::projects::Kind::Real {
             card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }
         atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
@@ -580,7 +580,7 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
         Some(p) if p.open => Ok(existing(p)),
         // A temp the producer merged: its mags went into the real project, and so does this
         // one (the merge is recorded in the temp's project log).
-        Some(p) if p.kind == ingest::Kind::Temp => match store::merged_into(db, uuid)? {
+        Some(p) if p.kind == crate::projects::Kind::Temp => match store::merged_into(db, uuid)? {
             Some(target) => match store::by_id(db, &target)? {
                 Some(t) if t.open => Ok(existing(t)),
                 _ => Err(Error::new(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", p.name))),
@@ -621,7 +621,7 @@ mod tests {
 
     #[test]
     fn exports_read_back_with_and_without_a_version_line() {
-        use crate::ingest::Kind;
+        use crate::projects::Kind;
         use crate::published::{parse_cameras, parse_projects, parse_requirements};
         use crate::published::{CAMERAS_FORMAT, PROJECTS_FORMAT, REQUIREMENTS_FORMAT};
         const REAL: &str = "cce28b9f-0000-4000-8000-0000000000c1";

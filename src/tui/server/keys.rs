@@ -2,7 +2,9 @@
 //! screen's own keys, in its folder. A key changes the screen state or returns an
 //! [`Action`].
 
-use super::*;
+use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
+use crate::projects::{Request, RequestAction};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl App {
     /// A key. The status line belongs to the screen it was said on: it goes when the key

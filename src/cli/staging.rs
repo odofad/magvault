@@ -3,7 +3,7 @@
 use super::args::{scan_roots, Cli};
 use crate::client::staging;
 use crate::error::Result;
-use crate::*;
+use crate::{config, fieldset, log, util};
 use std::path::PathBuf;
 
 /// `magvault staging [clean [<mag folder>]]`.

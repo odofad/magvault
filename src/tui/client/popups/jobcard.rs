@@ -88,7 +88,7 @@ mod tests {
     use crate::cardinfo::Requirements;
     use crate::client::temps::{Known, Lock};
 
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
     use crate::tui::client::data::ServerState;
     use crate::tui::client::tests::*;
 

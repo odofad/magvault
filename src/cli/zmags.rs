@@ -10,7 +10,7 @@ use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
 use crate::zmag::store::{CopyJobStatus, PlacementStatus};
 use crate::zmag::view::{self as data, Place, Tab, ZData};
-use crate::*;
+use crate::{config, util};
 
 /// Server `magvault zmags …`.
 pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {

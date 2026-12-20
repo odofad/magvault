@@ -3,7 +3,17 @@
 //! ([`Requests`]); this loop only asks it.
 
 use super::requests::{BatchEnd, UnwaitedEnd};
-use super::*;
+use super::{
+    bins, clientkeys, draw, gather, library, logging, logs, mag_clips, profiles, settings, zmag, Action, App, Screen,
+    ANSWER_WAIT, WAITING,
+};
+use crate::config::Config;
+use crate::error::Result;
+use crate::projects;
+use crate::projects::Request;
+use ratatui::crossterm::event;
+use ratatui::crossterm::event::{Event, KeyEventKind};
+use std::time::{Duration, Instant};
 
 pub fn run(cfg: &Config) -> Result<()> {
     let user = projects::own_uid().map_or_else(|| "unknown account".to_string(), projects::user_name);
@@ -219,8 +229,12 @@ fn log_answers(cfg: &Config, app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
+    use crate::projects::Outcome;
+    use crate::projects::RequestAction;
     use crate::testkit;
+    use ratatui::crossterm::event::KeyCode;
+    use ratatui::crossterm::event::KeyEvent;
     use ratatui::crossterm::event::KeyModifiers;
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000e1";

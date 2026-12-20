@@ -197,23 +197,6 @@ pub fn set_holding<'a>(sets: &'a [FieldSet], folder: &str) -> Option<&'a FieldSe
 
 // ---- dump ledger ---------------------------------------------------------------------------
 
-/// Fingerprint of a card's content: every file's relative path, size and mtime (seconds).
-/// The same card read again gives the same fingerprint; a card with new clips does not.
-pub fn fingerprint(files: &[(String, u64, i64)]) -> String {
-    let mut v: Vec<&(String, u64, i64)> = files.iter().collect();
-    v.sort();
-    let mut h = crate::hash::Sha256::new();
-    for (rel, size, mtime) in v {
-        h.update(format!("{rel}\t{size}\t{mtime}\n").as_bytes());
-    }
-    crate::hash::hex(&h.finalize())
-}
-
-pub fn probe_fingerprint(files: &[crate::probe::ProbedFile]) -> String {
-    let v: Vec<(String, u64, i64)> = files.iter().map(|f| (f.rel.clone(), f.size, f.mtime)).collect();
-    fingerprint(&v)
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dump {
     pub fingerprint: String,
@@ -478,15 +461,6 @@ mod tests {
         assert!(synced(&d).is_empty());
         assert_eq!(mags(&d), vec![F2.to_string()]);
         let _ = std::fs::remove_dir_all(&d);
-    }
-
-    #[test]
-    fn fingerprint_is_order_free_and_content_bound() {
-        let a = vec![("A.MP4".to_string(), 10, 1), ("B.MP4".to_string(), 20, 2)];
-        let b = vec![("B.MP4".to_string(), 20, 2), ("A.MP4".to_string(), 10, 1)];
-        assert_eq!(fingerprint(&a), fingerprint(&b));
-        let c = vec![("A.MP4".to_string(), 10, 1), ("B.MP4".to_string(), 21, 2)];
-        assert_ne!(fingerprint(&a), fingerprint(&c));
     }
 
     #[test]

@@ -11,7 +11,7 @@
 #![allow(clippy::unwrap_used)]
 
 use magvault::cardinfo::Requirements;
-use magvault::ingest::Kind;
+use magvault::projects::Kind;
 use magvault::projects::{self, Outcome, Request, RequestAction};
 use std::path::PathBuf;
 

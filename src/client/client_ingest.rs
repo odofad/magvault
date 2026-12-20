@@ -187,7 +187,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     extra.extend(cam_note);
     ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, ui);
     ingest::confirm_mixed(&a.base, &d, ui)?;
-    let fingerprint = crate::client::staging::probe_fingerprint(&probe.files);
+    let fingerprint = crate::probe::card_fingerprint(&probe.files);
     let identity = crate::discover::identity_of_path(&src, &a.scan_roots);
     let reingest = confirm_not_dumped(cc, &a.base, &fingerprint, &identity, &a.scan_roots, ui)?;
     if !a.base.yes && !ui.confirm("Pull (verified copy) with these values?")? {

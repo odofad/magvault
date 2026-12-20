@@ -324,7 +324,7 @@ pub fn guess_camera<'a>(
     cams: &'a [CameraProfile],
     hints: &[crate::camera_meta::Hint],
 ) -> Result<&'a CameraProfile, String> {
-    if let Some(c) = probe::guess_camera(p, cams, hints) {
+    if let Some(c) = probe::score_camera(p, cams, hints) {
         return Ok(c);
     }
     // The card names its camera but no profile has that model: say so; never fall back
@@ -372,7 +372,7 @@ pub fn find_cards(vols: &[Volume], cams: &[CameraProfile]) -> Vec<Card> {
             Ok(p) => {
                 card.files = p.files.len();
                 card.bytes = p.total_bytes;
-                card.fingerprint = Some(crate::client::staging::probe_fingerprint(&p.files));
+                card.fingerprint = Some(probe::card_fingerprint(&p.files));
                 let hints = crate::camera_meta::read(&p);
                 card.camera = guess_camera(&p, cams, &hints).ok().map(|c| (c.id.clone(), c.name.clone()));
                 card.model_hint = crate::camera_meta::describe(&hints);

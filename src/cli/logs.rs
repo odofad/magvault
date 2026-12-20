@@ -7,7 +7,7 @@ use super::args::Cli;
 use crate::error::{Error, Result};
 use crate::log::Level;
 use crate::logview::{self, Entry};
-use crate::*;
+use crate::util;
 use std::io::Write;
 use std::path::Path;
 use std::time::Duration;

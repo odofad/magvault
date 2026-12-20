@@ -5,7 +5,7 @@ use super::args::{base_args, scan_roots, source_or_card, Cli};
 use super::commands::Command;
 use super::warn_unknown_keys;
 use crate::error::{Error, ErrorKind, Result};
-use crate::*;
+use crate::{config, db, gate, ingest, keys, log, profiles, projects, reconcile, serve, tui, util};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -163,7 +163,13 @@ mod tests {
             let e = run(&[cmd]).unwrap_err();
             assert!(e.msg().contains("is a client command"), "{cmd}: {}", e.msg());
         }
-        crate::testkit::project(&s.db, "cce28b9f-0000-4000-8000-000000000001", "Night", ingest::Kind::Real, Some(25));
+        crate::testkit::project(
+            &s.db,
+            "cce28b9f-0000-4000-8000-000000000001",
+            "Night",
+            crate::projects::Kind::Real,
+            Some(25),
+        );
         assert!(run(&["project-log", "Night"]).is_ok());
         assert!(run(&["project-log", "Day"]).is_err(), "no such project");
         let _ = std::fs::remove_dir_all(&s.root);

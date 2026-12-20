@@ -6,9 +6,9 @@
 mod common;
 use common::*;
 use magvault::cliplog::{ClipLog, ShotType};
-use magvault::ingest::Kind;
 use magvault::mag::store as mags;
 use magvault::magcard::{self, MagCard};
+use magvault::projects::Kind;
 use magvault::projects::{self, RequestAction as A};
 
 const M: u32 = 30;

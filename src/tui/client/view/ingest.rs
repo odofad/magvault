@@ -282,7 +282,7 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
     let mut l = vec![Line::raw(format!("{}Project    {chosen}  ▾", sel(app.pane == Pane::Project)))];
     if let Some(k) = &app.project {
         l.push(Line::raw(format!("  Requires   {}", req.display())));
-        if k.kind == crate::ingest::Kind::Temp {
+        if k.kind == crate::projects::Kind::Temp {
             let state = match k.lock {
                 crate::client::temps::Lock::Free => "  Temp · local · e edit · Del delete",
                 crate::client::temps::Lock::Pending(_) => "  Temp · local · locked (mags assigned)",

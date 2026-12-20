@@ -4,7 +4,7 @@
 use super::args::Cli;
 use crate::client::temps;
 use crate::error::{Error, Result};
-use crate::*;
+use crate::{cardinfo, client, config, db, log, mag, projects, util};
 
 /// Client `magvault projects [new|edit|delete]` (PLAN.md "Offline temp project"): list the
 /// projects this client knows, or create / edit / delete one of its own temp projects.

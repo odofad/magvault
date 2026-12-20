@@ -5,7 +5,6 @@
 use super::*;
 use crate::cardinfo::{Gop, Res, FPS_LIST};
 use crate::client::temps::{Known, Lock};
-use crate::ingest;
 
 impl App {
     pub(super) fn project_form_key(&mut self, mut f: ProjectForm, k: KeyEvent) -> Option<Action> {
@@ -114,7 +113,12 @@ impl App {
                 self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")]))
             }
             Ok(t) => {
-                let k = Known { id: t.id.clone(), name: t.name.clone(), kind: ingest::Kind::Temp, lock: Lock::Free };
+                let k = Known {
+                    id: t.id.clone(),
+                    name: t.name.clone(),
+                    kind: crate::projects::Kind::Temp,
+                    lock: Lock::Free,
+                };
                 self.snap.projects.retain(|p| p.id != t.id);
                 self.snap.projects.push(k.clone());
                 self.snap.requirements.insert(t.id.clone(), t.req);
@@ -191,7 +195,7 @@ mod tests {
     use crate::cardinfo::Requirements;
     use crate::client::temps::{Known, Lock};
 
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
 
     use crate::tui::client::tests::*;
 

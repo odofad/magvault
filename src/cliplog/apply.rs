@@ -142,7 +142,7 @@ fn revert(cfg: &Config, db: &Db, mag_id: &str, by: &str, now: &str) -> Result<(S
 mod tests {
     use super::*;
     use crate::cliplog::ShotType;
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
     use crate::testkit::{self, Server};
 
     /// As serve applies it: the transaction, then [`after`].

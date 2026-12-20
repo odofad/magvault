@@ -29,7 +29,7 @@ mod tests {
         const M: &str = "cce28b9f-0000-4000-8000-0000000000b1";
         const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
         let s = testkit::server("lib-tui-load");
-        testkit::project(&s.db, P, "Bamba", crate::ingest::Kind::Real, Some(25));
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
         let mut lib = Library::default();
         load(&s.cfg, &mut lib);

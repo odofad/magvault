@@ -9,8 +9,8 @@
 use crate::cardinfo::Requirements;
 use crate::config::Config;
 use crate::db::Db;
-use crate::ingest::Kind;
 use crate::log::Log;
+use crate::projects::Kind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

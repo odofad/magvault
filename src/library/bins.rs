@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn the_bins_are_listed_from_their_cards_with_status_and_files() {
         let s = testkit::server("lib-bins-scan");
-        testkit::project(&s.db, P, "Bamba", crate::ingest::Kind::Real, Some(25));
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, WARM, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
         testkit::mag(&s.db, COLD, P, &[("B/C9.MP4", b"nine")]);
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[COLD.into()]).unwrap();

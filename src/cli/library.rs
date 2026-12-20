@@ -15,7 +15,7 @@ use crate::library::source::{Database, Source};
 use crate::library::ExportName;
 use crate::projects::store::Project;
 use crate::projects::Request;
-use crate::*;
+use crate::{client, config, log, projects, util};
 use std::time::Duration;
 
 /// What the Library sends, on top of what it reads (`library::source`): serve, or the gate.
@@ -310,7 +310,7 @@ mod tests {
             Ok(vec![Project {
                 id: P.into(),
                 name: "Bamba".into(),
-                kind: crate::ingest::Kind::Real,
+                kind: crate::projects::Kind::Real,
                 open: true,
                 requirements: Default::default(),
                 notes: String::new(),

@@ -1,7 +1,14 @@
 //! Drawing the server TUI: header and footer, the dashboard, the Project manager, and the
 //! popups. The Encoder's screen and new-job popup are in `encoder/view.rs`.
 
-use super::*;
+use super::{App, Popup, Screen, MIN_H, MIN_W};
+use crate::encoder::queue::JobStatus;
+use crate::tui::widgets::{dim, good, pane, popup_frame, sel, warn};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::Frame;
 
 /// serve's state as the screens say it: "server running", "server not running: …". The
 /// gate keeps sending "serve alive" / "serve down: …" (clients read those words); "serve"
@@ -242,6 +249,7 @@ pub(super) fn screen_help(app: &App) -> Panel {
 mod tests {
     use super::super::tests::{app, ch, key, press, screen};
     use super::*;
+    use crate::tui::server::Action;
     use ratatui::crossterm::event::KeyCode;
 
     #[test]

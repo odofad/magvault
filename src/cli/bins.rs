@@ -5,7 +5,7 @@
 use super::args::Cli;
 use crate::error::Result;
 use crate::library::bins::{self, Bin};
-use crate::*;
+use crate::{config, db, util};
 
 /// Server `magvault bins [list]` / `magvault bins show <export>`.
 pub(super) fn server_bins(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
@@ -122,7 +122,7 @@ mod tests {
             list_lines(&bins::scan(&s.cfg, &s.db).unwrap())[0],
             "no exports in bins/ yet (the Library makes them)"
         );
-        testkit::project(&s.db, P, "Bamba", crate::ingest::Kind::Real, Some(25));
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
         for action in [RequestAction::ExportCreate, RequestAction::ExportAdd] {
             let mut r = Request::new(action).unwrap();

@@ -2,7 +2,7 @@
 
 use super::args::Cli;
 use crate::error::{Error, Result};
-use crate::*;
+use crate::init;
 use std::path::PathBuf;
 
 /// `magvault init --config <dir> [--root <dir>] [--mode server|client] [--server <host>]`.

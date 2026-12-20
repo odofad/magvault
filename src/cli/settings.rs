@@ -8,7 +8,7 @@ use super::args::Cli;
 use crate::config::roots::{self, RootCheck};
 use crate::config::{self, ClientConfig};
 use crate::error::Result;
-use crate::*;
+use crate::{log, projects, util};
 
 /// A row as `show` prints it: the key, the value, and its check.
 fn row(key: &str, value: &str, check: &RootCheck) -> String {

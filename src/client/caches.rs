@@ -206,7 +206,7 @@ pub fn project_requirements(p: &ingest::ProjectChoice, reqs: &BTreeMap<String, R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ingest::Kind;
+    use crate::projects::Kind;
     use std::path::Path;
 
     #[test]

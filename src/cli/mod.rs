@@ -30,7 +30,7 @@ mod zmags;
 mod zmags_root;
 
 use crate::error::Result;
-use crate::*;
+use crate::{about, config, interrupt, log, util};
 use std::process::ExitCode;
 
 use args::parse_cli;

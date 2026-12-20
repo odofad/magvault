@@ -20,7 +20,7 @@
 use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
-use crate::ingest::Kind;
+use crate::projects::Kind;
 use crate::published::ProjectRow;
 use crate::textfile::{atomic_write, check_card_field};
 use std::path::PathBuf;

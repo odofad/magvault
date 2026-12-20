@@ -15,7 +15,7 @@ use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::keys::{self, handover};
 use crate::projects::Request;
-use crate::*;
+use crate::{config, log, out, projects, util};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 

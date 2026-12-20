@@ -8,7 +8,7 @@ mod common;
 
 use common::*;
 use magvault::encoder::queue::{self, JobStatus, JobType};
-use magvault::ingest::Kind;
+use magvault::projects::Kind;
 use magvault::projects::RequestAction as A;
 
 /// An install with a real project holding a mag of two clips, and a temp project holding one.

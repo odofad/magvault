@@ -2,7 +2,7 @@
 
 use super::args::Cli;
 use crate::error::{Error, Result};
-use crate::*;
+use crate::{config, db, encoder, mag, projects, util};
 
 /// One job line for `magvault encoder` (and its status).
 fn job_line(j: &encoder::queue::Job) -> String {

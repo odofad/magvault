@@ -7,7 +7,7 @@ use super::warn_unknown_keys;
 use crate::client::client_ingest;
 use crate::client::sync;
 use crate::error::{Error, Result};
-use crate::*;
+use crate::{client, config, encoder, log, profiles, tui, util};
 use std::process::ExitCode;
 
 /// A command run with a client config directory: the config, the log, the issues sent to the

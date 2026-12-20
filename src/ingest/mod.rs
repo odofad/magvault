@@ -101,7 +101,7 @@ pub struct Args {
 }
 
 /// The project kind (owned by the projects store; named here as before).
-pub use crate::projects::store::Kind;
+use crate::projects::Kind;
 
 #[derive(Debug, Clone)]
 pub enum ProjectChoice {

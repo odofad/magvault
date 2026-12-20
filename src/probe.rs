@@ -297,6 +297,18 @@ pub fn ffprobe_available() -> bool {
 /// Shown on screen and logged when ffprobe cannot be found.
 pub const FFPROBE_MISSING: &str = "ffprobe not found (not on PATH, no `ffprobe:` in magvault.conf, not in /usr/bin, /usr/local/bin, /snap/bin): frame rate, resolution, GOP and clip times are not read; project requirements cannot be checked. Install the ffmpeg package (sudo apt install ffmpeg) or set `ffprobe: <path>` in magvault.conf";
 
+/// Fingerprint of a card's content: every file's relative path, size and mtime (seconds).
+/// The same card read again gives the same fingerprint; a card with new clips does not.
+pub fn card_fingerprint(files: &[ProbedFile]) -> String {
+    let mut v: Vec<(&str, u64, i64)> = files.iter().map(|f| (f.rel.as_str(), f.size, f.mtime)).collect();
+    v.sort();
+    let mut h = crate::hash::Sha256::new();
+    for (rel, size, mtime) in v {
+        h.update(format!("{rel}\t{size}\t{mtime}\n").as_bytes());
+    }
+    crate::hash::hex(&h.finalize())
+}
+
 /// Run ffprobe on one file. Failures are recorded, not fatal (RAW formats may be unknown).
 pub fn ffprobe(path: &Path) -> MediaInfo {
     let Some(bin) = ffprobe_path() else {
@@ -417,7 +429,7 @@ pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
 /// - a generic profile (`vendor: Generic`) is only a fallback when no specific profile
 ///   scores;
 /// - the highest score wins; a tie is no guess.
-pub fn guess_camera<'a>(
+pub fn score_camera<'a>(
     probe: &Probe,
     cams: &'a [CameraProfile],
     hints: &[crate::camera_meta::Hint],
@@ -504,6 +516,22 @@ pub fn guess_shoot_day(probe: &Probe) -> Option<(String, &'static str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_fingerprint_is_order_free_and_bound_to_paths_sizes_and_times() {
+        let f = |rel: &str, size, mtime| ProbedFile {
+            rel: rel.into(),
+            abs: PathBuf::from("/card").join(rel),
+            size,
+            mtime,
+            role: Role::Media,
+            clip: None,
+        };
+        let a = [f("A.MP4", 10, 1), f("B.MP4", 20, 2)];
+        let b = [f("B.MP4", 20, 2), f("A.MP4", 10, 1)];
+        assert_eq!(card_fingerprint(&a), card_fingerprint(&b));
+        assert_ne!(card_fingerprint(&a), card_fingerprint(&[f("A.MP4", 10, 1), f("B.MP4", 21, 2)]));
+    }
 
     #[test]
     fn a_missing_tool_is_looked_up_again_and_a_found_one_is_cached() {

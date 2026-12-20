@@ -5,7 +5,7 @@
 
 use crate::client::{ServerStatus, Transport};
 use crate::error::Result;
-use crate::*;
+use crate::{client, config, db, encoder, fieldset, gate, projects};
 use std::path::PathBuf;
 
 /// This key's role: the server's fresh answer, the last known one, or none.

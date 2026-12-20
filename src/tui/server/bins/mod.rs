@@ -336,8 +336,8 @@ mod tests {
         use crate::projects::{Request, RequestAction};
         let s = crate::testkit::server("tui-bins-jump");
         let other = "cce28b9f-0000-4000-8000-0000000000a0";
-        crate::testkit::project(&s.db, other, "Aardvark", crate::ingest::Kind::Real, Some(25));
-        crate::testkit::project(&s.db, P, "Bamba", crate::ingest::Kind::Real, Some(25));
+        crate::testkit::project(&s.db, other, "Aardvark", crate::projects::Kind::Real, Some(25));
+        crate::testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         let mag = "cce28b9f-0000-4000-8000-0000000000b1";
         crate::testkit::mag(&s.db, mag, P, &[("A/C1.MP4", b"one")]);
         for (action, fill) in [

@@ -6,7 +6,7 @@
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::profile_edit::{self as pe, Draft, Mark, ProfileKind, Row, LOCKED};
-use crate::*;
+use crate::{config, util};
 
 /// Server `magvault profiles …`.
 pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()> {

@@ -6,9 +6,9 @@
 
 mod common;
 use common::*;
-use magvault::ingest::Kind;
 use magvault::library::card::ExportCard;
 use magvault::library::store::{self as exports, PullStatus};
+use magvault::projects::Kind;
 use magvault::projects::{self, RequestAction as A};
 
 #[test]
