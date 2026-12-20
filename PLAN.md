@@ -56,6 +56,9 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D45 | Answers: refused or failed; a busy database waits | built 19 December |
 | D46 | The catalogue copy is a full copy; no change counter | decided 20 December; the counter retired |
 | D47 | A widened compliance measure is recounted, then ratcheted | in effect |
+| D48 | Schema 6: projects.merged_into; the unused seq columns dropped | decided 20 December; to build |
+| D49 | Project names match without letter case, everywhere | decided 20 December; to build |
+| D50 | magvault.conf is checked whole when it is loaded | decided 20 December; to build |
 
 ## Goal
 
@@ -2380,3 +2383,27 @@ The owner decided on 20 December 2026, from the maintainability audit (D13), how
 - **Recount:** the commit that widens a measure sets its baseline by hand to the true count, and names the old and new counts.
 - **Then ratchet:** from that commit on, the count may only go down, as for every measure.
 - **First use:** `bool_parameters` 32 → 36 (signatures split over lines), `e2e_fixed_sleeps` 5 → 11 (every test script, a sleep anywhere on a line), `errors_matched_by_text` 1 → 6 (messages matched or parsed by other names), `dated_comments` 9 → 154 (comments citing an audit, review, retest, wave or slice, not only a hardware-test date).
+
+### D48. Schema 6: where a temp was merged, and the unused seq columns go (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (C11):
+
+- **`projects.merged_into`:** a merged temp project names the project it went into, in its own column. Today that is found by reading back a project-log line. The migration fills the column for temps merged before, from those log lines.
+- **The unused `seq` columns go:** `mags.seq` and `clips.seq`, unused since D46.
+- **One migration, schema 6**, tested on copies of a schema-5 database. serval's database runs it at its first start on the new build, after the open retest.
+
+### D49. Project names match without letter case, everywhere (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (B9), that one rule holds wherever a project is found or made by name: letter case does not count.
+
+- **Picking by name** (`--project <name>` at server or client ingest, a mag card's project on upload) finds a project whose name differs only in case: `night` finds `Night`. Until now it matched exactly, so the server could make a second temp `night` beside `Night`.
+- **Making a name** already refused one that differs only in case (client temps, open real projects); that stays.
+- **Names are stored and shown as typed.** Two open projects whose names differ only in case (made before this rule) are told apart with `--project-id`, as two of the same name are.
+
+### D50. magvault.conf is checked whole when it is loaded (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (C16), that every setting in `magvault.conf` is checked when the config is loaded, not only where it is used.
+
+- **A bad value stops every command at once**, naming the key and its line, before anything is done. Until now only the command that used the value stopped (a bad `encoder:` stopped serve, while `magvault init` and the rest accepted the file).
+- **The way to fix it stays open:** `magvault settings` and the Settings screen still open with a bad value, so it can be corrected.
+- **Settings are typed**, parsed once into `Settings`; the settings read fresh without a restart (producer keys, zmag auto-backup) are checked the same way each time they are read.
