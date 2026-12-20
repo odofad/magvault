@@ -2,7 +2,7 @@
 //! export's folder. Rewritten from the database on every change; the card it replaces is
 //! kept as `exportcard.txt.backup` (one previous version only).
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::textfile::{atomic_write, check_card_field, version_line, versioned};
 use std::path::Path;
 
@@ -138,7 +138,9 @@ impl ExportCard {
         let text = self.render()?;
         let path = dir.join(FILE_NAME);
         if path.is_file() {
-            let old = std::fs::read(&path).map_err(|e| Error::new(format!("cannot read {}: {e}", path.display())))?;
+            let old = std::fs::read(&path).map_err(|e| {
+                crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", path.display()))
+            })?;
             atomic_write(&dir.join(BACKUP_NAME), &old)?;
         }
         atomic_write(&path, text.as_bytes())

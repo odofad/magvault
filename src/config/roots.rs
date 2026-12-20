@@ -8,7 +8,7 @@
 //! serve is restarted to use the new ones.
 
 use super::server::REQUIRED_ROOTS;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::textfile::atomic_write;
 use std::path::{Path, PathBuf};
 
@@ -72,8 +72,9 @@ pub fn check(config: &Path, key: &str, value: &str) -> RootCheck {
 /// `path.conf` cannot be read.
 pub fn read(config: &Path) -> Result<Vec<(String, String)>> {
     let path = config.join("path.conf");
-    let text =
-        std::fs::read_to_string(&path).map_err(|e| Error::new(format!("cannot read {}: {e}", path.display())))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", path.display()))
+    })?;
     let kv = crate::textfile::parse_config(&text);
     Ok(ROOTS
         .iter()
@@ -107,12 +108,15 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
     for (_, v) in changes {
         let p = resolved(config, v);
         if !p.exists() {
-            std::fs::create_dir_all(&p).map_err(|e| Error::new(format!("cannot create {}: {e}", p.display())))?;
+            std::fs::create_dir_all(&p).map_err(|e| {
+                crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot create {}: {e}", p.display()))
+            })?;
         }
     }
     let path = config.join("path.conf");
-    let text =
-        std::fs::read_to_string(&path).map_err(|e| Error::new(format!("cannot read {}: {e}", path.display())))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", path.display()))
+    })?;
     atomic_write(&path, crate::textfile::set_keys(&text, changes).as_bytes())?;
     Ok(said)
 }

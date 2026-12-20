@@ -90,7 +90,7 @@ fn clip(db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
 fn write_card(cfg: &Config, db: &Db, m: &store::Mag) -> Result<()> {
     let rec = catalog::load_record(db, &m.id)?.ok_or_else(|| Error::new(format!("no mag {}", m.id)))?;
     crate::reconcile::rewrite_from_db(&cfg.paths.mags.join(&m.folder), &rec)
-        .map_err(|e| Error::new(format!("the mag card of {} cannot be written: {}", m.folder, e.msg())))
+        .map_err(|e| Error::with(e.kind(), format!("the mag card of {} cannot be written: {}", m.folder, e.msg())))
 }
 
 /// The newest card backup in a mag folder (`.magvault/magcard.<stamp>.backup`).
@@ -113,8 +113,9 @@ fn revert(cfg: &Config, db: &Db, mag_id: &str, by: &str, now: &str) -> Result<(S
     let Some(backup) = card_backup(&cfg.paths.mags.join(&m.folder)) else {
         crate::bail!("{} has no mag card backup to revert to", m.folder);
     };
-    let text =
-        std::fs::read_to_string(&backup).map_err(|e| Error::new(format!("cannot read {}: {e}", backup.display())))?;
+    let text = std::fs::read_to_string(&backup).map_err(|e| {
+        crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot read {}: {e}", backup.display()))
+    })?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("{}: {e}", backup.display())))?;
     let mut from_card: BTreeMap<String, ClipLog> = BTreeMap::new();
     for row in &card.logging {

@@ -105,7 +105,9 @@ fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
     let e = export(db, &b.export)?;
     if r.action == RequestAction::ExportCreate {
         let dir = folder(cfg, &e);
-        std::fs::create_dir_all(&dir).map_err(|err| Error::new(format!("cannot create {}: {err}", dir.display())))?;
+        std::fs::create_dir_all(&dir).map_err(|err| {
+            crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot create {}: {err}", dir.display()))
+        })?;
     }
     write_card(cfg, db, &e, started)
 }
@@ -177,7 +179,12 @@ fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
 fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Result<()> {
     let dir = folder(cfg, e);
     let old = ExportCard::load(&dir)
-        .map_err(|err| Error::new(format!("cannot read the export card of {}: {err}", e.name)))?
+        .map_err(|err| {
+            crate::error::Error::with(
+                crate::error::ErrorKind::Io,
+                format!("cannot read the export card of {}: {err}", e.name),
+            )
+        })?
         .unwrap_or_default();
     let p = crate::projects::store::by_id(db, &e.project_id)?;
     let clips = store::clips(db, &e.id)?

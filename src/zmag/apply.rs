@@ -196,8 +196,12 @@ fn purge(cfg: &Config, db: &Db, mag: &str) -> Result<String> {
     if !dir.is_dir() {
         crate::bail!("{} is not on the server (already cleared)", m.folder);
     }
-    std::fs::rename(&dir, &waiting)
-        .map_err(|e| crate::error::Error::new(format!("{} not cleared (nothing deleted): {e}", dir.display())))?;
+    std::fs::rename(&dir, &waiting).map_err(|e| {
+        crate::error::Error::with(
+            crate::error::ErrorKind::Io,
+            format!("{} not cleared (nothing deleted): {e}", dir.display()),
+        )
+    })?;
     Ok(format!(
         "{} cleared from the server; its {} are deleted next (sudo); its copies stay on {}",
         m.folder,
