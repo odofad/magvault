@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -56,17 +56,77 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
         migrate(db, || db.set_schema_version(5))?;
         v = 5;
     }
+    if v == 5 {
+        migrate(db, || to_6(db))?;
+        v = 6;
+    }
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
     }
     Ok(())
 }
 
-/// The tables. `seq` is a project's place in the order on `projects`
-/// (`projects::store::next_order`). On `mags` and `clips` it is unused since 2026-12-20: it
-/// held a change counter that only ingest raised, and the catalogue is a full copy instead
-/// (PLAN.md D46). It is dropped at the next schema change. (Comments here, not in the SQL,
-/// keep the stored schema text the same for old and new databases.)
+/// 5 → 6 (PLAN.md D48): a merged temp names the project it went into, filled for earlier
+/// merges from their project-log line; the unused `seq` on mags and clips goes.
+fn to_6(db: &Db) -> Result<()> {
+    db.exec("ALTER TABLE projects ADD COLUMN merged_into TEXT REFERENCES projects(id);")?;
+    // Tables made by SCHEMA after an older upgrade never had it.
+    for table in ["mags", "clips"] {
+        if has_column(db, table, "seq")? {
+            db.exec(&format!("ALTER TABLE {table} DROP COLUMN seq;"))?;
+        }
+    }
+    fill_merged_into(db)?;
+    db.set_schema_version(6)
+}
+
+/// Schema 5 → 6: each merged temp's target, read from its newest "Merged into <name>
+/// [<uuid>] by <account>: …" project-log line, until schema 6 the only record of it. A line
+/// whose UUID is not a project is left out, and that temp keeps `merged_into` empty.
+fn fill_merged_into(db: &Db) -> Result<()> {
+    use super::{FromRow, NamedRow};
+    struct Line {
+        project: String,
+        message: String,
+    }
+    impl FromRow for Line {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Line { project: r.text("project_id")?, message: r.text("message")? })
+        }
+    }
+    let lines: Vec<Line> = db.query_as(
+        "SELECT l.project_id, l.message FROM project_log l JOIN projects p ON p.id = l.project_id
+         WHERE p.kind = 'temp' AND l.message LIKE 'Merged into %' ORDER BY l.id",
+        &[],
+    )?;
+    for line in &lines {
+        if let Some(target) = merge_target(&line.message) {
+            db.execute(
+                "UPDATE projects SET merged_into = ?2 WHERE id = ?1 AND EXISTS (SELECT 1 FROM projects WHERE id = ?2)",
+                &[line.project.as_str().into(), target.into()],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether `table` has the column `col` (both written in this file, never taken from input).
+fn has_column(db: &Db, table: &str, col: &str) -> Result<bool> {
+    let found = db.query_one(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"), &[col.into()])?;
+    Ok(found.is_some())
+}
+
+/// The UUID in "Merged into <name> [<uuid>] by <account>: …". It ends at the last "] by "
+/// (a name may hold brackets; an account name does not hold "] by ").
+fn merge_target(line: &str) -> Option<&str> {
+    let end = line.rfind("] by ")?;
+    let id = line.get(end.checked_sub(36)?..end)?;
+    crate::util::uuid_ok(id).then_some(id)
+}
+
+/// The tables. `seq` is a project's place in the order (`projects::store::next_order`).
+/// (Comments here, not in the SQL, keep the stored schema text the same for old and new
+/// databases.)
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
@@ -88,7 +148,8 @@ CREATE TABLE IF NOT EXISTS projects (
   -- real: created in the Project manager. Projects from schema 2 migrate as real.
   kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
   approved_at     TEXT,
-  approved_by     TEXT
+  approved_by     TEXT,
+  merged_into     TEXT REFERENCES projects(id)
 );
 
 CREATE TABLE IF NOT EXISTS project_log (
@@ -117,8 +178,7 @@ CREATE TABLE IF NOT EXISTS mags (
   ingested_by       TEXT NOT NULL,
   ingested_at       TEXT NOT NULL,
   notes             TEXT,
-  updated_at        TEXT NOT NULL,
-  seq               INTEGER NOT NULL DEFAULT 0
+  updated_at        TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS clips (
@@ -143,7 +203,6 @@ CREATE TABLE IF NOT EXISTS clips (
   shot_type         TEXT,
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
-  seq               INTEGER NOT NULL DEFAULT 0,
   UNIQUE (mag_id, relative_path)
 );
 
@@ -397,7 +456,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             db.query_one("SELECT value FROM meta WHERE key='schema_version'", &[]).unwrap().unwrap()[0].s(),
-            "5"
+            SCHEMA_VERSION.to_string()
         );
         db.execute("INSERT INTO failing_drives VALUES ('Z1Z91EMK','x','t','magvault')", &[]).unwrap();
         db.execute("INSERT INTO event_outbox (at, event, body) VALUES ('t','problem','')", &[]).unwrap();
@@ -435,5 +494,92 @@ mod tests {
         assert_eq!(mode, "delete", "rollback journal (producer opens it read-only)");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn schema_5_is_upgraded_to_6() {
+        // D48: merged_into filled from the newest merge line of each temp; seq gone from mags
+        // and clips. A schema-5 database is made by hand, as the tables were then.
+        let dir = std::env::temp_dir().join(format!("mv-db-up6-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.sqlite");
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).unwrap();
+        let (r1, r2, gone) = (
+            "cce28b9f-0000-4000-8000-0000000000a1",
+            "cce28b9f-0000-4000-8000-0000000000a2",
+            "cce28b9f-0000-4000-8000-0000000000ff",
+        );
+        db.exec(&format!(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO meta VALUES ('schema_version','5');
+             CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, season_or_year TEXT, notes TEXT,
+               status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+               seq INTEGER NOT NULL DEFAULT 0, requirements TEXT,
+               kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')), approved_at TEXT, approved_by TEXT);
+             CREATE TABLE project_log (id INTEGER PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+               mag_id TEXT, at TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL);
+             CREATE TABLE mags (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), folder TEXT NOT NULL UNIQUE,
+               shoot_date TEXT NOT NULL, camera_profile_id TEXT, file_format TEXT NOT NULL, gamma TEXT NOT NULL, gamut TEXT NOT NULL,
+               status TEXT NOT NULL, logging_complete INTEGER NOT NULL DEFAULT 0, size_bytes INTEGER NOT NULL,
+               file_count INTEGER NOT NULL, source_label TEXT, ingested_by TEXT NOT NULL, ingested_at TEXT NOT NULL,
+               notes TEXT, updated_at TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE clips (id TEXT PRIMARY KEY, mag_id TEXT NOT NULL REFERENCES mags(id), relative_path TEXT NOT NULL,
+               original_filename TEXT NOT NULL, size INTEGER NOT NULL, checksum TEXT NOT NULL, duration_ms INTEGER, fps TEXT,
+               width INTEGER, height INTEGER, audio_streams INTEGER, audio_channels TEXT,
+               proxy_status TEXT NOT NULL DEFAULT 'none', hq_status TEXT NOT NULL DEFAULT 'none', description TEXT,
+               rating INTEGER, slow_motion INTEGER NOT NULL DEFAULT 0, technical_note TEXT, shot_type TEXT,
+               created_at TEXT NOT NULL, updated_at TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
+               UNIQUE (mag_id, relative_path));
+             INSERT INTO projects(id,name,status,created_at,updated_at,kind) VALUES
+               ('{r1}','Night [B]','open','t','t','real'), ('{r2}','ACME','open','t','t','real'),
+               ('t1','Twice','closed','t','t','temp'), ('t2','Lost','closed','t','t','temp'),
+               ('t3','Open','open','t','t','temp');
+             INSERT INTO project_log(project_id,at,level,message) VALUES
+               ('t1','t','INFO','Merged into Night [B] [{r1}] by wium: 2 mag(s)'),
+               ('t1','t','INFO','Merged into ACME [{r2}] by wium: 1 mag(s)'),
+               ('t2','t','INFO','Merged into Gone [{gone}] by wium: 1 mag(s)'),
+               ('{r1}','t','INFO','Merged into ACME [{r2}] by wium: written on a real project'),
+               ('t3','t','INFO','Temp project created with mag x (by a@b)');
+             INSERT INTO mags(id,project_id,folder,shoot_date,file_format,gamma,gamut,status,size_bytes,file_count,
+               ingested_by,ingested_at,updated_at,seq) VALUES ('m1','{r1}','f','2026-01-01','a','b','c','online',0,0,'x','t','t',7);
+             INSERT INTO clips(id,mag_id,relative_path,original_filename,size,checksum,created_at,updated_at,seq)
+               VALUES ('c1','m1','A.mov','A.mov',1,'h','t','t',3);"
+        ))
+        .unwrap();
+        ensure_schema(&db).unwrap();
+        ensure_schema(&db).unwrap(); // idempotent at 6
+        let into =
+            |id: &str| db.query_one("SELECT merged_into FROM projects WHERE id = ?1", &[id.into()]).unwrap().unwrap();
+        assert_eq!(into("t1")[0].s(), r2, "the newest merge line wins");
+        assert_eq!(into("t2")[0], Value::Null, "a target that is not a project is left out");
+        assert_eq!(into("t3")[0], Value::Null);
+        assert_eq!(into(r1)[0], Value::Null, "only temps are merged");
+        let cols = |t: &str| -> Vec<String> {
+            db.query(&format!("SELECT name FROM pragma_table_info('{t}')"), &[])
+                .unwrap()
+                .iter()
+                .map(|r| r[0].s())
+                .collect()
+        };
+        assert!(!cols("mags").contains(&"seq".to_string()) && !cols("clips").contains(&"seq".to_string()));
+        assert!(cols("projects").contains(&"seq".to_string()), "a project's place in the order stays");
+        assert_eq!(db.query_one("SELECT folder FROM mags WHERE id='m1'", &[]).unwrap().unwrap()[0].s(), "f");
+        assert_eq!(
+            db.query_one("SELECT relative_path FROM clips WHERE id='c1'", &[]).unwrap().unwrap()[0].s(),
+            "A.mov"
+        );
+        assert_eq!(db.schema_version().unwrap(), 6);
+        assert!(db.execute("UPDATE projects SET merged_into = 'nope' WHERE id = 't3'", &[]).is_err(), "a foreign key");
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_merge_line_names_its_target() {
+        let id = "cce28b9f-0000-4000-8000-0000000000d2";
+        assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by wium: 2 mag(s)")), Some(id));
+        assert_eq!(merge_target("Merged into Night [not-a-uuid] by wium: 1 mag(s)"), None);
+        assert_eq!(merge_target("Merged into Night"), None);
     }
 }

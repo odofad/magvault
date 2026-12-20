@@ -56,7 +56,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D45 | Answers: refused or failed; a busy database waits | built 19 December |
 | D46 | The catalogue copy is a full copy; no change counter | decided 20 December; the counter retired |
 | D47 | A widened compliance measure is recounted, then ratcheted | in effect |
-| D48 | Schema 6: projects.merged_into; the unused seq columns dropped | decided 20 December; to build |
+| D48 | Schema 6: projects.merged_into; the unused seq columns dropped | built 20 December |
 | D49 | Project names match without letter case, everywhere | decided 20 December; to build |
 | D50 | magvault.conf is checked whole when it is loaded | decided 20 December; to build |
 | D51 | Profile changes are requests serve applies | decided 20 December; to build |
@@ -183,17 +183,17 @@ Progress is reported from rsync. Verified copies still run the ASC MHL / hash ch
 
 ## SQLite schema
 
-Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 5**, 13 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
+Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 6**, 20 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
 
 Projects, mags and clips are identified by UUID. Names are labels. The database can be rebuilt from the files on disk if it is lost (D23 says what is lost with it).
 
 **Projects**
-- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, created_at, updated_at, seq. Closed projects are hidden from ingest and only shown in the Library.
+- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, merged_into (schema 6: the real project a merged temp went into), created_at, updated_at, seq (the project's place in the order). Closed projects are hidden from ingest and only shown in the Library.
 - `project_log`: the project's log (requirement warnings, merges): project_id, mag_id, at, level (INFO / WARN / ERROR), message.
 
 **Mags and clips**
-- `mags`: id, project_id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at, seq.
-- `clips`: one media file each: id, mag_id, relative_path (unique in the mag), original_filename, size, checksum (SHA-256), duration_ms, fps, width, height (`fps` as ffprobe gives it, `25/1i` for interlaced video), audio_streams, audio_channels, proxy_status and hq_status (none / pending / ready / failed), the logging fields (description, rating 1–5, slow_motion, technical_note, shot_type), created_at, updated_at, seq.
+- `mags`: id, project_id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at.
+- `clips`: one media file each: id, mag_id, relative_path (unique in the mag), original_filename, size, checksum (SHA-256), duration_ms, fps, width, height (`fps` as ffprobe gives it, `25/1i` for interlaced video), audio_streams, audio_channels, proxy_status and hq_status (none / pending / ready / failed), the logging fields (description, rating 1–5, slow_motion, technical_note, shot_type), created_at, updated_at.
 - `files`: every file of the mag as on the card (the manifest): mag_id, relative_path, size, mtime, sha256, role (media / sidecar / other), clip_id.
 - `tags`, `clip_tags`; `people`, `clip_people` (role camera_operator / director_producer): names offered again, case-insensitive.
 - `clip_field_times`: when and by whom each logging field was last changed.
@@ -217,7 +217,7 @@ Projects, mags and clips are identified by UUID. Names are labels. The database 
 - `event_outbox`: seq (only grows; never given out twice), at, event, body (the event file's fields). Recorded in the step's own transaction; serve writes each row out as a file in `events/` and deletes it.
 
 **Other**
-- `meta`: schema_version and the catalog sequence.
+- `meta`: schema_version. (A database from before 20 December 2026 also holds `catalog_seq`, unread since D46.)
 
 ## Soft lock (used on a production)
 
@@ -2396,7 +2396,8 @@ The owner decided on 20 December 2026, from the maintainability audit (C11):
 
 - **`projects.merged_into`:** a merged temp project names the project it went into, in its own column. Today that is found by reading back a project-log line. The migration fills the column for temps merged before, from those log lines.
 - **The unused `seq` columns go:** `mags.seq` and `clips.seq`, unused since D46.
-- **One migration, schema 6**, tested on copies of a schema-5 database. serval's database runs it at its first start on the new build, after the open retest.
+- **One migration, schema 6**, tested on copies of a schema-5 database. serval's database runs it at its first start on the new build (the retest closed on 20 December).
+- **Built 20 December 2026.** `src/db/schema.rs`: the 5 → 6 step adds the column, fills it from each temp's newest merge line (a target that is not a project is left out), and drops `seq` where a table has it (tables made after an older upgrade never did). A merge sets the column (`projects::store::close_merged`) and still writes its log line; `merged_into` reads the column. Test `schema_5_is_upgraded_to_6`.
 
 ### D49. Project names match without letter case, everywhere (decided 2026-12-20)
 

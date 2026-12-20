@@ -359,7 +359,7 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
     crate::mag::store::move_project(db, &t.id, &target.id, now)?;
     let jobs = queue_jobs(cfg, db, &mags, by, now)?;
     let warned = recheck(db, log, &target, &mags, now)?;
-    store::close_merged(db, &t.id, now, by)?;
+    store::close_merged(db, &t.id, &target.id, now, by)?;
     let n = mags.len();
     info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
     info_log(
@@ -434,36 +434,18 @@ fn reopen(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit;
 
     #[test]
-    fn merge_line_names_the_target() {
-        let dir = std::env::temp_dir().join(format!("mv-merged-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("t.sqlite");
-        let _ = std::fs::remove_file(&path);
-        let db = Db::open(&path).unwrap();
-        crate::db::ensure_schema(&db).unwrap();
+    fn a_merged_temp_keeps_its_target_and_is_not_reopened() {
+        let s = testkit::server("apply-merge");
         let (t, r) = ("cce28b9f-0000-4000-8000-0000000000d1", "cce28b9f-0000-4000-8000-0000000000d2");
-        for (id, kind) in [(t, Kind::Temp), (r, Kind::Real)] {
-            let req = Requirements::default();
-            let p = store::NewProject {
-                id,
-                name: "x",
-                kind,
-                notes: "",
-                requirements: &req,
-                order: 1,
-                now: "t",
-                approved_by: None,
-            };
-            store::create(&db, &p).unwrap();
-        }
-        assert_eq!(store::merged_into(&db, t).unwrap(), None);
-        info_log(&db, t, "Temp project created with mag x (by a@b)", "2026-12-02T10:00:00Z").unwrap();
-        assert_eq!(store::merged_into(&db, t).unwrap(), None);
-        info_log(&db, t, &format!("Merged into Night [B] [{r}] by wium: 2 mag(s)"), "2026-12-02T12:00:00Z").unwrap();
-        assert_eq!(store::merged_into(&db, t).unwrap().as_deref(), Some(r), "a name with brackets");
-        drop(db);
-        let _ = std::fs::remove_dir_all(&dir);
+        testkit::project(&s.db, t, "Night", Kind::Temp, Some(25));
+        testkit::project(&s.db, r, "Field", Kind::Real, Some(25));
+        apply(&s.cfg, &s.db, &s.log, &Request::merge(t, r).unwrap(), "wium").unwrap();
+        assert_eq!(store::merged_into(&s.db, t).unwrap().as_deref(), Some(r), "D48: kept in its own column");
+        let err =
+            apply(&s.cfg, &s.db, &s.log, &Request::on_project(RequestAction::Reopen, t).unwrap(), "wium").unwrap_err();
+        assert!(err.msg().contains("a merged temp is not reopened"), "{}", err.msg());
     }
 }

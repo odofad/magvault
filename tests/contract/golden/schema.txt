@@ -43,7 +43,6 @@ CREATE TABLE clips (
   shot_type         TEXT,
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
-  seq               INTEGER NOT NULL DEFAULT 0,
   UNIQUE (mag_id, relative_path)
 );
 CREATE TABLE cold_pull_requests (
@@ -157,8 +156,7 @@ CREATE TABLE mags (
   ingested_by       TEXT NOT NULL,
   ingested_at       TEXT NOT NULL,
   notes             TEXT,
-  updated_at        TEXT NOT NULL,
-  seq               INTEGER NOT NULL DEFAULT 0
+  updated_at        TEXT NOT NULL
 );
 CREATE TABLE meta (
   key   TEXT PRIMARY KEY,
@@ -203,7 +201,8 @@ CREATE TABLE projects (
   -- real: created in the Project manager. Projects from schema 2 migrate as real.
   kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
   approved_at     TEXT,
-  approved_by     TEXT
+  approved_by     TEXT,
+  merged_into     TEXT REFERENCES projects(id)
 );
 CREATE TABLE sqlite_sequence(name,seq);
 CREATE TABLE tags (
@@ -229,4 +228,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-5
+6

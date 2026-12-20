@@ -285,14 +285,14 @@ pub fn create(db: &Db, p: &NewProject) -> Result<()> {
     .map(drop)
 }
 
-/// A merged temp: closed, with who merged it and when.
+/// A merged temp: closed, with the project it went into, who merged it and when.
 ///
 /// # Errors
 /// A database error.
-pub fn close_merged(db: &Db, id: &str, now: &str, by: &str) -> Result<()> {
+pub fn close_merged(db: &Db, id: &str, into: &str, now: &str, by: &str) -> Result<()> {
     db.execute(
-        "UPDATE projects SET status = ?4, approved_at = ?2, approved_by = ?3, updated_at = ?2 WHERE id = ?1",
-        &[id.into(), now.into(), by.into(), s(ProjectStatus::Closed)],
+        "UPDATE projects SET status = ?4, merged_into = ?5, approved_at = ?2, approved_by = ?3, updated_at = ?2 WHERE id = ?1",
+        &[id.into(), now.into(), by.into(), s(ProjectStatus::Closed), into.into()],
     )
     .map(drop)
 }
@@ -404,31 +404,21 @@ pub fn warning_count(db: &Db, id: &str) -> Result<i64> {
     Ok(c.map_or(0, |c| c.n))
 }
 
-/// The real project a merged temp went into (from its `project_log` merge line).
+/// The real project a merged temp went into (`projects.merged_into`, schema 6, PLAN.md D48).
 ///
 /// # Errors
 /// A database error.
 pub fn merged_into(db: &Db, temp: &str) -> Result<Option<String>> {
-    struct Message {
-        text: String,
+    struct Target {
+        id: Option<String>,
     }
-    impl FromRow for Message {
+    impl FromRow for Target {
         fn from_row(r: &NamedRow) -> Result<Self> {
-            Ok(Message { text: r.text("message")? })
+            Ok(Target { id: r.opt_text("merged_into")? })
         }
     }
-    let row: Option<Message> = db.query_one_as(
-        "SELECT message FROM project_log WHERE project_id = ?1 AND message LIKE 'Merged into %' ORDER BY id DESC LIMIT 1",
-        &[temp.into()],
-    )?;
-    Ok(row.and_then(|r| {
-        // "Merged into <name> [<uuid>] by <account>: …": the UUID ends at the last "] by "
-        // (a name may hold brackets; an account name does not hold "] by ").
-        let m = r.text;
-        let end = m.rfind("] by ")?;
-        let id = m.get(end.checked_sub(36)?..end)?.to_string();
-        crate::util::uuid_ok(&id).then_some(id)
-    }))
+    let row: Option<Target> = db.query_one_as("SELECT merged_into FROM projects WHERE id = ?1", &[temp.into()])?;
+    Ok(row.and_then(|r| r.id))
 }
 
 #[cfg(test)]
@@ -487,8 +477,10 @@ mod tests {
             open_by_name(&db).unwrap().into_iter().map(|p| format!("{} {}", p.name, p.kind)).collect();
         assert_eq!(open, ["ACME real", "Night Shoot real"]);
         assert_eq!(open_with_requirements(&db).unwrap().len(), 1, "Night Shoot sets none");
-        close_merged(&db, "t1", "t5", "wium").unwrap();
+        assert_eq!(merged_into(&db, "t1").unwrap(), None);
+        close_merged(&db, "t1", "r1", "t5", "wium").unwrap();
         assert!(!get(&db, "t1").unwrap().open);
+        assert_eq!(merged_into(&db, "t1").unwrap().as_deref(), Some("r1"), "D48: the target is kept");
         assert!(find(&db, "nope").is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -521,10 +513,8 @@ mod tests {
         add_log(&db, "t1", Some("m1"), Level::Warn, "Camera footage does not meet project requirements.", "t2")
             .unwrap();
         assert_eq!(warning_count(&db, "t1").unwrap(), 1);
-        assert_eq!(merged_into(&db, "t1").unwrap(), None);
         let target = "cce28b9f-0000-4000-8000-0000000000d2";
         add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by wium: 1 mag(s)"), "t3").unwrap();
-        assert_eq!(merged_into(&db, "t1").unwrap().as_deref(), Some(target));
         let last = log_lines(&db, "t1", 2).unwrap();
         assert_eq!(last.iter().map(|l| l.at.as_str()).collect::<Vec<_>>(), ["t2", "t3"], "the newest, oldest first");
         assert_eq!(last[0].level, "WARN");

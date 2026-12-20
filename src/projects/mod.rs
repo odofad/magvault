@@ -22,9 +22,10 @@
 //! - `close` / `reopen`
 //!
 //! Merge and approve assign mags to a real project: their 320p jobs are queued then (PLAN.md
-//! "Phase 2 decisions"), and their magcards are rewritten (previous card backed up). The
-//! merge is recorded in `project_log` ("Merged into <name> [<uuid>] …"); a later upload that
-//! names the merged temp goes to the real project.
+//! "Phase 2 decisions"), and their magcards are rewritten (previous card backed up). A merged
+//! temp keeps the project it went into (`projects.merged_into`, D48) and a line in
+//! `project_log` ("Merged into <name> [<uuid>] …"); a later upload that names the merged temp
+//! goes to the real project.
 //!
 //! Files: `request` (the request and answer files, the TUI/CLI round trip), `spool` (serve's
 //! one pass over every request queue, `Sender`), `apply` (each action), `jobcard` (client producer keys), `store` (the project
