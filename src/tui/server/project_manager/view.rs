@@ -172,16 +172,21 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Project manager", app);
     project_screen(f, body, app);
-    // `z` is the admin's (D6): the producer's keys line does not show it.
-    let z = if app.producer { "" } else { " · z to a zmag" };
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r refresh · Esc · F1"),
-            dim(),
-        )),
-        keys,
-    );
+    f.render_widget(Paragraph::new(Line::styled(keys_line(app, keys.width), dim())), keys);
     footer(f, foot, app, "");
+}
+
+/// The keys line: in full where it fits, else in short words, so `F1` is never cut. `z` is
+/// the admin's (D6): the producer's line does not show it.
+fn keys_line(app: &App, width: u16) -> String {
+    let z = if app.producer { "" } else { " · z to a zmag" };
+    let full =
+        format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r refresh · Esc · F1");
+    if full.chars().count() <= width as usize {
+        return full;
+    }
+    let z = if app.producer { "" } else { " · z zmag" };
+    format!(" ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r · Esc · F1")
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -236,6 +241,9 @@ mod tests {
         admin.data.projects = a.data.projects.clone();
         press(&mut admin, &[ch('m')]);
         assert!(screen(&admin, 160, 42).contains("z to a zmag"));
+        let narrow = screen(&admin, 120, 36);
+        assert!(narrow.contains("z zmag · r · Esc · F1"), "F1 kept at 120\n{narrow}");
+        assert!(super::keys_line(&a, 120).ends_with("Esc · F1") && !super::keys_line(&a, 120).contains("zmag"));
     }
 
     #[test]
