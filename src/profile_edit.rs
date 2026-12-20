@@ -373,11 +373,34 @@ fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
     if d.new && d.path.exists() {
         crate::bail!("{} exists already", d.path.display());
     }
+    let before = match std::fs::metadata(&d.path) {
+        Ok(m) => Some(m),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => crate::bail!("cannot read {}: {e}", d.path.display()),
+    };
     atomic_write(&d.path, d.text().as_bytes())?;
+    // The new file keeps the old one's group and mode (a producer group may read profiles).
+    // The save is done either way; a group or mode that could not be kept is said in the log.
+    if let Some(m) = &before {
+        if let Err(e) = keep_owner_and_mode(&d.path, m) {
+            crate::log::Log::new(&cfg.paths.logs).warn("profiles", &e.into_msg());
+        }
+    }
     let what = if d.new { "created".to_string() } else { format!("saved ({})", d.changed().join(", ")) };
     let line = format!("{} profile {} {what} by {by}: {}", d.kind, d.id(), d.path.display());
     crate::log::Log::new(&cfg.paths.logs).info("profiles", &line);
     Ok(line)
+}
+
+/// Give `path` the group and mode of the file it replaced.
+fn keep_owner_and_mode(path: &Path, old: &std::fs::Metadata) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let failed = |e: std::io::Error| Error::new(format!("{}: group or mode not kept: {e}", path.display()));
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(old.mode() & 0o7777)).map_err(failed)?;
+    if std::fs::metadata(path).map_err(failed)?.gid() != old.gid() {
+        std::os::unix::fs::chown(path, None, Some(old.gid())).map_err(failed)?;
+    }
+    Ok(())
 }
 
 /// Delete a profile file; logged (INFO `profiles`).
@@ -403,13 +426,22 @@ pub fn add_shipped_short_names(cfg: &Config) -> Vec<String> {
         let Some(file) = e.path.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
         let Some(shipped) = crate::init::starter_camera(&file) else { continue };
         let Ok(mut d) = Draft::open(ProfileKind::Camera, &e.path) else { continue };
+        // A profile whose time cannot be read is left for the admin, as one that does not load.
+        let Ok(when) = std::fs::metadata(&e.path).and_then(|m| m.modified()) else { continue };
         let has_line = parse_config(&d.original).iter().any(|(k, _)| k == "short_name");
         let short = crate::profiles::parse_camera(&e.path, shipped).map(|c| c.short_name).unwrap_or_default();
         if has_line || short.is_empty() || short == d.id() || d.set("short_name", &short).is_err() {
             continue;
         }
         match save(cfg, &d, "serve (shipped short name)") {
-            Ok(line) => out.push(line),
+            Ok(line) => {
+                // The file's time keeps saying when a person last changed it.
+                if let Err(err) = std::fs::File::options().write(true).open(&e.path).and_then(|f| f.set_modified(when))
+                {
+                    out.push(format!("camera profile {}: its time not kept: {err}", d.id()));
+                }
+                out.push(line)
+            }
             Err(e) => out.push(format!("camera profile {}: short_name not added: {}", d.id(), e.msg())),
         }
     }
@@ -472,11 +504,17 @@ mod tests {
         // The admin's own profile, with no short name: left alone.
         let own = s.cfg.paths.cameras.join("my-cam.cam");
         std::fs::write(&own, old.replace("id: sony-ilme-fx6", "id: my-cam")).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fx6, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let old_time = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_765_000_000);
+        std::fs::File::options().write(true).open(&fx6).unwrap().set_modified(old_time).unwrap();
         let said = add_shipped_short_names(&s.cfg);
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(said[0].contains("camera profile sony-ilme-fx6 saved (short_name) by serve"), "{said:?}");
         let now = crate::profiles::parse_camera(&fx6, &std::fs::read_to_string(&fx6).unwrap()).unwrap();
         assert_eq!(now.short_name, "FX6");
+        let m = std::fs::metadata(&fx6).unwrap();
+        assert_eq!((m.permissions().mode() & 0o777, m.modified().unwrap()), (0o640, old_time), "mode and time kept");
         assert!(!std::fs::read_to_string(&own).unwrap().contains("short_name:"));
         assert!(add_shipped_short_names(&s.cfg).is_empty(), "nothing the second time");
         let _ = std::fs::remove_dir_all(&s.root);
