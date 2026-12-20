@@ -172,7 +172,7 @@ pass "merge: mags move to the real project with 320p jobs, temp closed, recorded
 # Pull-back: the client's staged cards follow on the next sync.
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync for pull-back"; }
 grep -q "assigned  $N1  now in project Night  (local staging; card rewritten)" <<<"$out" && grep -q "assigned  $DF  now in project Dusk Final  (local staging" <<<"$out" || { echo "$out"; fail "pull-back output"; }
-[ "$(card_puuid "$CLI/staging/$N1/magcard.txt")" = "$NIGHT" ] || fail "staged card not pulled back"
+card_project "$CLI/staging/$N1/magcard.txt" | grep -qE "^$NIGHT [|] Night [|] [0-9]+ [|] 2026_11_20_Night_A7SIII_Mag[0-9]{2}$" || fail "staged card not pulled back with its number"
 ls "$CLI/staging/$N1/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "staged card backup"
 grep -q "Mag $N1: magcard now in project Night (local staging; previous card backed up)" "$CLI"/logs/*.log || fail "pull-back not logged"
 out=$(mc sync 2>&1); grep -q "^assigned" <<<"$out" && { echo "$out"; fail "pull-back repeated"; }

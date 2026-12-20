@@ -146,15 +146,22 @@ pub fn user_name(uid: u32) -> String {
         .unwrap_or_else(|| format!("uid {uid}"))
 }
 
-/// Mag → project, for clients (gate `assignments`; PLAN.md "Assignment pull-back"):
-/// `mag_uuid | project_uuid | project_name | kind` for every mag.
+/// Mag → its projects, for clients (gate `assignments`; PLAN.md "Assignment pull-back", D3):
+/// `mag_uuid | project_uuid | mag_number | project_name | kind`, a line for each project of
+/// every mag, in the order it joined them (Unassigned among them, D4).
 pub fn export_assignments(db: &Db, results: &Path) -> Result<()> {
     let projects: std::collections::BTreeMap<String, Project> =
         store::list(db)?.into_iter().map(|p| (p.id.clone(), p)).collect();
     let mut rows = Vec::new();
-    for m in crate::mag::store::all(db)? {
-        let p = projects.get(&m.project_id).ok_or_else(|| Error::new(format!("mag {} has no project", m.id)))?;
-        rows.push((m.id, crate::published::Assignment { project: p.id.clone(), name: p.name.clone(), kind: p.kind }));
+    for l in crate::mag::store::named_links(db)? {
+        let p = projects.get(&l.project_id).ok_or_else(|| Error::new(format!("no project {}", l.project_id)))?;
+        let a = crate::published::Assignment {
+            project: p.id.clone(),
+            name: p.name.clone(),
+            kind: p.kind,
+            number: Some(l.mag_number),
+        };
+        rows.push((l.mag_id, a));
     }
     let text = crate::published::render_assignments(&rows);
     crate::textfile::publish(results, crate::layout::List::Assignments.file_name(), &text)

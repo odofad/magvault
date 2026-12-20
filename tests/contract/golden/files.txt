@@ -5,6 +5,39 @@ format: magvault-synced/1
 20250521_<UUID>
 20250522_<UUID>
 
+=== <W>/cli/staging/20250521_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/2
+mag_uuid: <UUID>
+mag_folder: 20250521_<UUID>
+shoot_date: 2025-05-21
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+
+# projects
+# project_uuid | project_name | mag_number | display_name
+<UUID> | Field |  | 2025_05_21_Field_A7SIII_MagNew
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
 === <W>/cli/staging/20250521_<UUID>/INFO.TXT  (1 file(s))
 card info
 
@@ -89,7 +122,42 @@ requirements_warning: resolution 4K  mixed (project requires HD)
 
 # projects
 # project_uuid | project_name | mag_number | display_name
-<UUID> | Field |  | 2025_05_21_Field_A7SIII_MagNew
+<UUID> | Field | 2 | 2025_05_21_Field_A7SIII_Mag02
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
+=== <W>/cli/staging/20250522_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/2
+mag_uuid: <UUID>
+mag_folder: 20250522_<UUID>
+shoot_date: 2025-05-22
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+project_requirements: fps=25
+project_notes: Night unit
+reingest_of: 20250521_<UUID>
+
+# projects
+# project_uuid | project_name | mag_number | display_name
+<UUID> | Dusk |  | 2025_05_22_Dusk_A7SIII_MagNew
 
 # manifest
 # relative_path | size | sha256 | mtime
@@ -189,7 +257,7 @@ reingest_of: 20250521_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
-<UUID> | Dusk |  | 2025_05_22_Dusk_A7SIII_MagNew
+<UUID> | Dusk | 1 | 2025_05_22_Dusk_A7SIII_Mag01
 
 # manifest
 # relative_path | size | sha256 | mtime
@@ -208,11 +276,11 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 === <W>/client/.temp-projects.txt.lock  (1 file(s))
 
 === <W>/client/assignments.cache  (1 file(s))
-format: magvault-assignments/1
-<UUID> | <UUID> | Dusk | temp
-<UUID> | <UUID> | Field | real
-<UUID> | <UUID> | Field | real
-<UUID> | <UUID> | Field | real
+format: magvault-assignments/2
+<UUID> | <UUID> | 1 | Dusk | temp
+<UUID> | <UUID> | 1 | Field | real
+<UUID> | <UUID> | 2 | Field | real
+<UUID> | <UUID> | 3 | Field | real
 
 === <W>/client/cameras.cache  (1 file(s))
 format: magvault-cameras/1
@@ -1237,11 +1305,11 @@ message: Field is already a real project
 stopped <EPOCH>
 
 === <W>/srv/mags/.incoming/.results/assignments.txt  (1 file(s))
-format: magvault-assignments/1
-<UUID> | <UUID> | Field | real
-<UUID> | <UUID> | Field | real
-<UUID> | <UUID> | Field | real
-<UUID> | <UUID> | Field | real
+format: magvault-assignments/2
+<UUID> | <UUID> | 1 | Field | real
+<UUID> | <UUID> | 2 | Field | real
+<UUID> | <UUID> | 3 | Field | real
+<UUID> | <UUID> | 4 | Field | real
 
 === <W>/srv/mags/.incoming/.results/cameras.txt  (1 file(s))
 format: magvault-cameras/1
@@ -1758,6 +1826,40 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
+=== <W>/usb/FIELD-B_M/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/2
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# projects
+# project_uuid | project_name | mag_number | display_name
+<UUID> | Field |  | 2025_05_23_Field_A7SIII_MagNew
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
 === <W>/usb/FIELD-B_M/20250523_<UUID>/INFO.TXT  (1 file(s))
 card info
 
@@ -1843,7 +1945,7 @@ reingest_of: 20250522_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
-<UUID> | Field |  | 2025_05_23_Field_A7SIII_MagNew
+<UUID> | Field | 3 | 2025_05_23_Field_A7SIII_Mag03
 
 # manifest
 # relative_path | size | sha256 | mtime
@@ -1869,6 +1971,40 @@ host: test
 # mags
 # mag_folder | state | updated
 20250523_<UUID> | synced | <TIME>
+
+=== <W>/usb/FIELD-B_S/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+format: magvault-magcard/2
+mag_uuid: <UUID>
+mag_folder: 20250523_<UUID>
+shoot_date: 2025-05-23
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: 
+requirements_warning: resolution 4K  mixed (project requires HD)
+reingest_of: 20250522_<UUID>
+
+# projects
+# project_uuid | project_name | mag_number | display_name
+<UUID> | Field |  | 2025_05_23_Field_A7SIII_MagNew
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
 === <W>/usb/FIELD-B_S/20250523_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -1955,7 +2091,7 @@ reingest_of: 20250522_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
-<UUID> | Field |  | 2025_05_23_Field_A7SIII_MagNew
+<UUID> | Field | 3 | 2025_05_23_Field_A7SIII_Mag03
 
 # manifest
 # relative_path | size | sha256 | mtime

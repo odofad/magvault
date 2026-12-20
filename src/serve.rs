@@ -647,9 +647,10 @@ mod tests {
         let [now, with] = both("cameras.txt", CAMERAS_FORMAT);
         assert!(!parse_cameras(&now).is_empty());
         assert_eq!(parse_cameras(&with), parse_cameras(&now));
-        let [now, with] = both("assignments.txt", crate::published::ASSIGNMENTS_FORMAT);
-        assert_eq!(crate::published::parse_assignments(&now)[MAG].project, REAL);
-        assert_eq!(crate::published::parse_assignments(&with), crate::published::parse_assignments(&now));
+        // assignments.txt has a version line since /2 (a list without one is /1-shaped).
+        let [_, with] = both("assignments.txt", crate::published::ASSIGNMENTS_FORMAT);
+        let a = &crate::published::parse_assignments(&with)[MAG];
+        assert_eq!((a.len(), a[0].project.as_str(), a[0].number), (1, REAL, Some(1)));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
