@@ -43,10 +43,7 @@ pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result
     let layout = cli.take("--layout");
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
-    let uid = projects::own_uid().unwrap_or(u32::MAX);
-    if !projects::is_admin(uid, projects::serve_uid(cfg)) {
-        bail!("the Zmag manager is the admin's (the account serve runs as)");
-    }
+    let by = super::common::require_admin(cfg, "the Zmag manager is the admin's (the account serve runs as)")?;
     let (sub, args) = (pos[0].as_str(), &pos[1..]);
     if (role.is_some() || layout.is_some()) && sub != "new" {
         bail!("--role and --layout are for `zmags new`");
@@ -70,7 +67,6 @@ pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result
         };
         confirmed(yes, &warn)?;
     }
-    let by = projects::user_name(uid);
     let ran = crate::zmag::helper::run_logged(cfg, &op, &by, password(&op)?).map_err(|f| {
         let mut said: Vec<String> =
             f.lines.iter().map(|l| util::esc(l)).filter(|l| !f.msg.contains(l.as_str())).collect();

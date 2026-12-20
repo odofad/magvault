@@ -10,6 +10,7 @@ mod bins;
 mod cards;
 mod client;
 mod commands;
+mod common;
 mod encoder;
 pub mod help;
 mod init;

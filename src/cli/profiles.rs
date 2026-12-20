@@ -16,14 +16,11 @@ pub(super) fn server_profiles(cfg: &config::Config, cli: &mut Cli) -> Result<()>
     };
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
-    let uid = projects::own_uid().unwrap_or(u32::MAX);
-    if !projects::is_admin(uid, projects::serve_uid(cfg)) {
-        bail!("camera and encoder profiles are the admin's (the account serve runs as)");
-    }
+    let by =
+        super::common::require_admin(cfg, "camera and encoder profiles are the admin's (the account serve runs as)")?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
     let args = &pos[pos.len().min(1)..];
-    let by = projects::user_name(uid);
     let lines = match (sub, args) {
         ("list", []) => list_lines(cfg, kind),
         ("show", [id]) => show_lines(cfg, &open(cfg, kind, id)?),

@@ -6,10 +6,9 @@ use super::requests::{BatchEnd, UnwaitedEnd};
 use super::*;
 
 pub fn run(cfg: &Config) -> Result<()> {
-    let uid = projects::own_uid().unwrap_or(u32::MAX);
-    let user = projects::user_name(uid);
+    let user = projects::own_uid().map_or_else(|| "unknown account".to_string(), projects::user_name);
     // Not the admin (the account serve runs as): the Project manager only, as the producer.
-    let mut app = App::new(&user, !projects::is_admin(uid, projects::serve_uid(cfg)));
+    let mut app = App::new(&user, !projects::running_as_admin(cfg));
     app.set_data(gather(cfg));
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();

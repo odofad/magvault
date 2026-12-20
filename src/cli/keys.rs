@@ -25,10 +25,7 @@ pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let out = cli.take("--out").map(PathBuf::from);
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
-    let uid = projects::own_uid().unwrap_or(u32::MAX);
-    if !projects::is_admin(uid, projects::serve_uid(cfg)) {
-        bail!("{}", projects::NOT_ADMIN_KEYS);
-    }
+    super::common::require_admin(cfg, projects::NOT_ADMIN_KEYS)?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
     let args = &pos[pos.len().min(1)..];
@@ -96,9 +93,7 @@ fn revoke_request(label: &str) -> Result<Request> {
 }
 
 fn send(cfg: &config::Config, r: &Request, wait: Duration) -> Result<()> {
-    let o = projects::run(cfg, r, wait)?;
-    println!("{}", util::esc(&o.message));
-    Ok(())
+    super::common::send_all(cfg, std::slice::from_ref(r), wait)
 }
 
 /// Where `--out` may write: a full path to a file that does not exist yet, in a folder that

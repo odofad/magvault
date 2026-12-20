@@ -14,7 +14,6 @@ use crate::cliplog::{self, ClipLog};
 use crate::error::{Error, Result};
 use crate::projects::{Request, RequestAction};
 use crate::*;
-use std::time::Duration;
 
 /// Server `magvault logging …`.
 pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
@@ -67,27 +66,11 @@ pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     send(cfg, &reqs, wait)
 }
 
-fn print(lines: Vec<String>) -> Result<()> {
-    for l in lines {
-        println!("{}", util::esc(&l));
-    }
-    Ok(())
-}
-
-/// Each request in order (serve applies them in the order sent, D2); the first refusal stops.
-fn send(cfg: &config::Config, reqs: &[Request], wait: Duration) -> Result<()> {
-    for r in reqs {
-        let o = projects::run(cfg, r, wait)?;
-        println!("{}", util::esc(&o.message));
-    }
-    Ok(())
-}
+use super::common::{print_lines as print, send_all as send};
 
 /// A mag by its folder or UUID.
 fn mag<'a>(mags: &'a [MagRow], key: &str) -> Result<&'a MagRow> {
-    let key = key.trim_end_matches('/');
-    mags.iter()
-        .find(|m| m.mag.folder == key || m.mag.id == key)
+    super::common::find_mag(mags, key, |m| (&m.mag.folder, &m.mag.id))
         .ok_or_else(|| Error::new(format!("no mag {:?} to log (see `magvault logging`)", util::esc(key))))
 }
 

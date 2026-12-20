@@ -108,6 +108,12 @@ pub fn is_admin(uid: u32, serve_uid: Option<u32>) -> bool {
     serve_uid == Some(uid)
 }
 
+/// Is this process the admin (the account serve runs as)? An account that cannot be told
+/// (no /proc, no heartbeat or database to compare with) is not.
+pub fn running_as_admin(cfg: &Config) -> bool {
+    own_uid().is_some_and(|uid| is_admin(uid, serve_uid(cfg)))
+}
+
 /// The account serve runs as, seen from another process: the owner of serve's heartbeat
 /// file (serve rewrites it every two seconds), else of the database (serve is its writer).
 pub fn serve_uid(cfg: &Config) -> Option<u32> {

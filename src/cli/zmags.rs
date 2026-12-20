@@ -72,23 +72,14 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
 
 /// Send each request to serve and say its answer.
 fn send(cfg: &config::Config, reqs: &[Request], wait: std::time::Duration) -> Result<()> {
-    for r in reqs {
-        let o = projects::run(cfg, r, wait)?;
-        println!("{}", util::esc(&o.message));
-    }
+    super::common::send_all(cfg, reqs, wait)?;
     if reqs.iter().any(|r| r.action == RequestAction::MagPurge) {
         println!("The files wait in the mags folder: `magvault zmags clear` deletes them (sudo).");
     }
     Ok(())
 }
 
-/// Print lines, each escaped (control characters shown, never sent to the terminal).
-pub(super) fn print(lines: Vec<String>) -> Result<()> {
-    for l in lines {
-        println!("{}", util::esc(&l));
-    }
-    Ok(())
-}
+pub(super) use super::common::print_lines as print;
 
 /// A zmag by its name.
 fn tab<'a>(d: &'a ZData, name: &str) -> Result<&'a Tab> {
@@ -100,10 +91,7 @@ fn tab<'a>(d: &'a ZData, name: &str) -> Result<&'a Tab> {
 
 /// A mag by its folder or UUID, among every mag the server knows.
 fn mag<'a>(d: &'a ZData, key: &str) -> Result<&'a MagSize> {
-    let key = key.trim_end_matches('/');
-    d.all_mags
-        .iter()
-        .find(|m| m.folder == key || m.id == key)
+    super::common::find_mag(&d.all_mags, key, |m| (&m.folder, &m.id))
         .ok_or_else(|| Error::new(format!("no mag {:?} (a mag folder or UUID)", util::esc(key))))
 }
 

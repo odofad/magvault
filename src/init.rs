@@ -109,11 +109,18 @@ time_format: 24h\n\
 # ffprobe when it is not on PATH (non-interactive sessions, services):\n\
 # ffprobe: /usr/bin/ffprobe\n";
 
-pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done> {
+/// The config folder and its two files, each written only when it is missing: `path.conf`
+/// from `path_conf(<root>)` (which needs `--root`), `magvault.conf` as `conf`. Returns the
+/// folder, made absolute, and what was written.
+fn config_files(
+    dir: &Path,
+    root: Option<&Path>,
+    path_conf: &dyn Fn(&Path) -> String,
+    conf: &str,
+) -> Result<(std::path::PathBuf, Vec<std::path::PathBuf>)> {
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
     let mut created = Vec::new();
-
     let pc = dir.join("path.conf");
     if !pc.exists() {
         let Some(root) = root else {
@@ -125,9 +132,24 @@ pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done>
     }
     let mc = dir.join("magvault.conf");
     if !mc.exists() {
-        atomic_write(&mc, MAGVAULT_CONF.as_bytes())?;
+        atomic_write(&mc, conf.as_bytes())?;
         created.push(mc);
     }
+    Ok((dir, created))
+}
+
+/// Write `~/.config/magvault/config-dir`, naming `dir`. Returns its path.
+fn pointer_to(dir: &Path) -> Result<std::path::PathBuf> {
+    let p = config::home_pointer().ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
+    if let Some(parent) = p.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    atomic_write(&p, format!("{}\n", dir.display()).as_bytes())?;
+    Ok(p)
+}
+
+pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done> {
+    let (dir, mut created) = config_files(dir, root, &path_conf, MAGVAULT_CONF)?;
 
     let cfg = config::load(&dir)?;
     config::ensure_roots(&cfg.paths)?;
@@ -143,16 +165,7 @@ pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done>
         created.push(db_file);
     }
 
-    let mut pointer = None;
-    if write_pointer {
-        let p = config::home_pointer().ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
-        if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        atomic_write(&p, format!("{}\n", dir.display()).as_bytes())?;
-        pointer = Some(p);
-    }
-    Ok(Done { created, pointer, notes })
+    Ok(Done { created, pointer: if write_pointer { Some(pointer_to(&dir)?) } else { None }, notes })
 }
 
 fn client_path_conf(root: &Path, server: Option<&str>) -> String {
@@ -184,39 +197,14 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
 
 /// `magvault init --mode client`: client config directory, staging, logs, starter profiles.
 pub fn run_client(dir: &Path, root: Option<&Path>, server: Option<&str>, write_pointer: bool) -> Result<Done> {
-    let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
-    std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
-    let mut created = Vec::new();
-    let pc = dir.join("path.conf");
-    if !pc.exists() {
-        let Some(root) = root else {
-            crate::bail!("{} does not exist yet; pass --root <data directory> so init can write it", pc.display());
-        };
-        let root = if root.is_absolute() { root.to_path_buf() } else { std::env::current_dir()?.join(root) };
-        atomic_write(&pc, client_path_conf(&root, server).as_bytes())?;
-        created.push(pc);
-    }
-    let mc = dir.join("magvault.conf");
-    if !mc.exists() {
-        atomic_write(&mc, CLIENT_MAGVAULT_CONF.as_bytes())?;
-        created.push(mc);
-    }
+    let (dir, mut created) = config_files(dir, root, &|r| client_path_conf(r, server), CLIENT_MAGVAULT_CONF)?;
     let cc = crate::config::load_client(&dir)?;
     crate::config::check_not_tmp("staging", &cc.staging)?;
     std::fs::create_dir_all(&cc.logs).ctx(format!("cannot create {}", cc.logs.display()))?;
     std::fs::create_dir_all(&cc.cameras).ctx(format!("cannot create {}", cc.cameras.display()))?;
     let mut notes = Vec::new();
     install_shipped(&cc.cameras, STARTER_CAMERAS, &mut created, &mut notes)?;
-    let mut pointer = None;
-    if write_pointer {
-        let p = config::home_pointer().ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
-        if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        atomic_write(&p, format!("{}\n", dir.display()).as_bytes())?;
-        pointer = Some(p);
-    }
-    Ok(Done { created, pointer, notes })
+    Ok(Done { created, pointer: if write_pointer { Some(pointer_to(&dir)?) } else { None }, notes })
 }
 
 #[cfg(test)]
