@@ -100,6 +100,9 @@ pub struct Project {
     pub created_at: String,
     pub approved_at: String,
     pub approved_by: String,
+    /// A merged temp: the name of the real project it went into (`approved_at` and
+    /// `approved_by` then say when and by whom it was merged); empty otherwise.
+    pub merged_into: String,
     pub mags: i64,
 }
 
@@ -132,6 +135,7 @@ impl FromRow for Project {
             created_at: text("created_at")?,
             approved_at: text("approved_at")?,
             approved_by: text("approved_by")?,
+            merged_into: text("merged_into")?,
             // Filled in from the mags store by the functions below.
             mags: 0,
         })
@@ -139,7 +143,8 @@ impl FromRow for Project {
 }
 
 const SELECT_PROJECT: &str =
-    "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at, p.approved_by
+    "SELECT p.id, p.name, p.kind, p.status, p.requirements, p.notes, p.created_at, p.approved_at, p.approved_by,
+           (SELECT t.name FROM projects t WHERE t.id = p.merged_into) AS merged_into
    FROM projects p";
 
 /// Each project's mag count, from the mags store.
@@ -540,7 +545,8 @@ mod tests {
         let row = |kind: &str| {
             format!(
                 "SELECT 'p' AS id, 'Night' AS name, {kind} AS kind, 'open' AS status, NULL AS requirements,
-                        NULL AS notes, 't' AS created_at, NULL AS approved_at, NULL AS approved_by"
+                        NULL AS notes, 't' AS created_at, NULL AS approved_at, NULL AS approved_by,
+                        NULL AS merged_into"
             )
         };
         let e = db.query_one_as::<Project>(&row("NULL"), &[]).unwrap_err();

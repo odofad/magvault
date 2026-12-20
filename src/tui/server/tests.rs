@@ -22,6 +22,7 @@ pub(super) fn project(id: u8, name: &str, kind: Kind, open: bool, fps: Option<u3
         created_at: "2026-12-02T10:00:00Z".into(),
         approved_at: String::new(),
         approved_by: String::new(),
+        merged_into: String::new(),
         mags,
     }
 }

@@ -63,7 +63,11 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         }
         d.push(Line::raw(format!("  Created    {}", p.created_at)));
         if !p.approved_by.is_empty() {
-            d.push(Line::raw(format!("  Approved   {} by {}", p.approved_at, p.approved_by)));
+            // A merged temp was merged, not approved.
+            d.push(Line::raw(match p.merged_into.as_str() {
+                "" => format!("  Approved   {} by {}", p.approved_at, p.approved_by),
+                into => format!("  Merged     {} into {into} by {}", p.approved_at, p.approved_by),
+            }));
         }
         if app.show_tech {
             d.push(Line::styled(format!("  UUID       {}", p.id), dim()));

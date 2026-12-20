@@ -70,6 +70,9 @@ fn merging_a_temp_moves_its_mags_queues_their_jobs_closes_it_and_rewrites_their_
     assert_eq!(mags::of_project(&s.db, &real).unwrap().len(), 2);
     assert!(mags::of_project(&s.db, &temp).unwrap().is_empty());
     assert!(!store::get(&s.db, &temp).unwrap().open, "the temp is closed");
+    let merged = store::get(&s.db, &temp).unwrap();
+    assert_eq!(merged.merged_into, store::get(&s.db, &real).unwrap().name, "shown as merged, not approved");
+    assert!(store::get(&s.db, &real).unwrap().merged_into.is_empty());
     assert_eq!(store::merged_into(&s.db, &temp).unwrap(), Some(real.clone()));
     assert!(queue::has_job(&s.db, &with_clips, JobType::P320).unwrap(), "a 320p job for the mag with clips");
     assert!(!queue::has_job(&s.db, &no_clips, JobType::P320).unwrap(), "none for a mag without clips");

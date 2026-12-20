@@ -125,7 +125,10 @@ fn project_lines(p: &projects::store::Project, mags: &[String], log: &[projects:
     }
     l.push(format!("  created    {}", p.created_at));
     if !p.approved_by.is_empty() {
-        l.push(format!("  approved   {} by {}", p.approved_at, p.approved_by));
+        l.push(match p.merged_into.as_str() {
+            "" => format!("  approved   {} by {}", p.approved_at, p.approved_by),
+            into => format!("  merged     {} into {into} by {}", p.approved_at, p.approved_by),
+        });
     }
     l.push(format!("  uuid       {}", p.id));
     l.push(format!("  mags       {}", mags.len()));
@@ -345,6 +348,7 @@ mod tests {
             created_at: "2026-12-01T10:00:00Z".into(),
             approved_at: String::new(),
             approved_by: String::new(),
+            merged_into: String::new(),
             mags: 1,
         };
         let log = [projects::store::LogLine {
