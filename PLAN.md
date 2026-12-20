@@ -63,6 +63,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
 | D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
 | D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
+| D55 | The encoder is split out later, after Phase 8 | decided 20 December; the split's form open |
 
 ## Goal
 
@@ -2445,3 +2446,14 @@ The owner decided on 20 December 2026, from MagPlay's Q20 (lost audio channels),
 - **Why.** Professional cameras record each channel as its own input: MXF (Sony XAVC and XDCAM, Canon, Panasonic P2) stores one mono track per channel, and CH1 and CH2 are usually two different microphones, not a left and right pair. MOV and MP4 recorders (Blackmagic, Atomos) often pack all channels into one stream, which is where channels were lost. One mono stream per channel matches the cameras, keeps MagPlay's flat channel numbers, and works for any count, 12 included.
 - **The cost.** A true stereo pair (a built-in microphone, a consumer camera) arrives as two mono streams. MagPlay can play them together.
 - **When:** with Phase 8's changes to the 320p proxies, and every existing proxy is re-encoded once (D53). The shipped profiles' "audio_channels is always source" becomes "every channel kept, one mono stream per channel".
+
+### D55. The encoder is split out later, after Phase 8 (decided 2026-12-20)
+
+The owner decided on 20 December 2026 that the encoder becomes a standalone module other programs can use, but not now. It is finished inside Magvault first and split out after.
+
+- **Why later.** Phase 8 still changes the encoder (keyframes, colour tags, D53, D54), so an outside interface drawn now would be drawn twice. Nothing outside Magvault uses it yet; its first outside user shapes the interface.
+- **What would move.** "How to encode": the ffmpeg runner (`encoder/ffmpeg.rs`) with the encoder profiles it reads. It depends only on `profiles`, `probe`, `cmd`, `sys` and the error types.
+- **What stays in Magvault.** "What to encode and when": the queue (`encoder/queue`), the worker, the settings and `encoder/mod.rs`. They read and write mags, projects and the database.
+- **The rule until then.** `encoder/ffmpeg.rs`, `profiles.rs` and `probe.rs` import nothing from `mag`, `projects`, `db`, `library` or `zmag`. True today; checked in review.
+- **When:** after Phase 8.
+- **Open (the owner's):** the split's form: a shared Rust library, a separate program others start, or a service that takes requests the way serve does. Decided when the first outside user is known.
