@@ -1118,11 +1118,7 @@ created: ...
 ```
 Identity lives in the manifest and database, not in a UUID name.
 
-**Remote zmag station** (Phase 12, moved from Phase 6 on 16 December 2026)
-- A second server can run the same zmag manager.
-- Connects over SSH (keys only).
-- Reports its zmags, receives copy/restore jobs, performs transfers locally, updates the central database.
-- Appears to the operator as additional zmags.
+**Remote zmag station:** moved out of Magvault to a sister project on 21 December 2026 (owner; `docs/project-scope-features.md` §8 in `odofad/MagStudio` keeps the design). Magvault keeps `zmags.station` and shows a remote station's zmag as status only; copies, imports, ejects and pool actions are local to this server.
 
 **Cold pull**
 - Driven by requests from the library/export side.
@@ -1240,7 +1236,6 @@ Magvault handles original camera media and production metadata. The main risks a
 - Operator on the server (magvault user)
 - Field client (magvaultclient via SSH key)
 - Admin (same as server user for now)
-- Remote zmag station (Phase 12)
 - Outside scripts (an account in `magvault-scripts`; D29, D31)
 - Other apps that read the archive (an account in `magvault-readers`; D36, proposed)
 
@@ -1482,7 +1477,7 @@ Phase 5 is built; its hardware test on serval and its security review close it (
 | Telemetry file (`telemetry_live`, `telemetry_disk`): serve writes the live numbers to RAM and a copy to disk every 30 minutes | "Telemetry" | **Dropped** on 18 December 2026: the dashboard reads live; machine health is Vitalstatistix's |
 | Profile updates (new `.cam` / `.enc` files from the package or a profile repository, local edits kept unless the operator confirms) | "Profile updates" | **Phase 9**, with the PPA (D21) |
 
-### Phases 7–12 – Projects, Library and Logging, pictures, ZFS, users per key, remote stations
+### Phases 7–10 – Projects, Library and Logging, pictures, ZFS, users per key
 
 Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this file. Phase 4 closed on 16 December 2026; Phase 5 carries on alongside; Phase 6 comes last.
 
@@ -1493,13 +1488,13 @@ Locked on 12 December 2026: see "Decisions 2026-12-12" (D26) at the end of this 
 - Phase 9 – ZFS on the server: install, database dataset, system-file copy, dashboard blocks, PPA packaging with profile updates.
 - Phase 10 – One system user per key (D32).
 - Phase 11 – none (workbees and transcripts moved out to sister projects, 18 December 2026).
-- Phase 12 – Remote zmag stations (moved from Phase 6 on 16 December 2026).
+- Phase 12 – none (remote zmag stations moved out to a sister project, 21 December 2026).
 
 ### Phase 6 – Polish
 - Split function.
 - HQ proxy toggle.
 - Docs.
-- Remote zmag stations moved to Phase 12 on 16 December 2026; the desktop client moved out to a sister project on 18 December 2026. (Packaging moved to Phase 9, D21.)
+- Remote zmag stations moved to Phase 12 on 16 December 2026, then out to a sister project on 21 December 2026; the desktop client moved out to a sister project on 18 December 2026. (Packaging moved to Phase 9, D21.)
 
 ## Borrowed ideas
 
@@ -1866,9 +1861,8 @@ Phase 4 closed on 16 December 2026 (its display fixes, its security review and t
 | 8b | Pictures (D30, D40): photo files as media, RAW + JPEG pairs as one photo, one numbering with video, JPEG previews for every committed mag, photo fields with bursts and EXIF, photos shown with ratatui-image, photos exported with their mag (the Library filter moved out, D35). Tested on a real photo card. |
 | 9 | ZFS on the server: the Install screen and `magvault install`, the database dataset and restore mode, system-file copy, adopt, dashboard blocks, packaging and the PPA (D15–D21). Profile updates (placed 16 December 2026). |
 | 10 | One system user per key (D32), after a security review of its design. The Key module's USB export is removed. No per-owner export folders (D35). |
-| 12 | Remote zmag stations (moved from Phase 6 on 16 December 2026). |
 
-Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`docs/project-scope-features.md` in `odofad/MagStudio`); Phase 11 went with them.
+Clients and Connections (D22), workbees (D13), transcripts (D14) and the mouse-first desktop client were moved out to sister projects on 18 December 2026 (`docs/project-scope-features.md` in `odofad/MagStudio`); Phase 11 went with them. Remote zmag stations followed on 21 December 2026 (its §8), and Phase 12 with them.
 
 Added 13 December 2026: event files for outside scripts (D29) were built alongside Phase 5. Imports into Logging (D31) come with or after Phase 8. Pictures (D30) are Phase 8b, their own phase after Phase 8 (decided 16 December 2026).
 
