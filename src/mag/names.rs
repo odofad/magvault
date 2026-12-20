@@ -118,6 +118,12 @@ impl Names {
         in_project.or(names.first()).map(|(_, n)| n.as_str())
     }
 
+    /// The mag with this name in any of its projects (PLAN.md D3: a mag is found by any of
+    /// its names).
+    pub fn find(&self, name: &str) -> Option<&str> {
+        self.by_mag.iter().find(|(_, names)| names.iter().any(|(_, n)| n == name)).map(|(m, _)| m.as_str())
+    }
+
     /// The mag's name as [`Names::get`] has it, or its folder when it has none.
     pub fn or_folder<'a>(&'a self, mag: &str, folder: &'a str, project: Option<&str>) -> &'a str {
         self.get(mag, project).unwrap_or(folder)

@@ -58,7 +58,7 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             return Ok(());
         }
         "show" => return job_show(cfg, &db()?, cli),
-        "clips" => return mag_clips(&db()?, cli),
+        "clips" => return mag_clips(cfg, &db()?, cli),
         "pause" | "resume" => format!("encoder-{sub}").parse()?,
         "retry" | "cancel" | "requeue" | "priority" | "new" => format!("job-{sub}").parse()?,
         other => {
@@ -83,7 +83,8 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             Request::job_priority(&job, p)?
         }
         "new" => {
-            let mag = arg(1, "a mag (folder or UUID)")?;
+            // The request names the folder; the operator may give a display name (D3).
+            let mag = folder_of(cfg, &db()?, &arg(1, "a mag (name, folder or UUID)")?)?;
             let profile = cli.take("--profile").ok_or_else(|| Error::new("encoder new needs --profile <id>".into()))?;
             Request::job_new(&mag, &profile, cli.take_all("--file"), None)?
         }
@@ -168,12 +169,20 @@ fn job_lines(j: &encoder::queue::Job) -> Vec<String> {
 
 /// `magvault encoder clips <mag>`: a mag's clips (relative paths), the ones an ad-hoc job
 /// can name with --file (rulebook §20, parity gap G6).
-fn mag_clips(db: &db::Db, cli: &mut Cli) -> Result<()> {
-    let key = one_arg(cli, "a mag (folder or UUID)")?;
-    for path in clip_paths(db, &key)? {
+fn mag_clips(cfg: &config::Config, db: &db::Db, cli: &mut Cli) -> Result<()> {
+    let key = one_arg(cli, "a mag (name, folder or UUID)")?;
+    for path in clip_paths(db, &folder_of(cfg, db, &key)?)? {
         println!("{}", util::esc(&path));
     }
     Ok(())
+}
+
+/// The folder of a mag named by display name, folder or UUID (PLAN.md D3).
+fn folder_of(cfg: &config::Config, db: &db::Db, key: &str) -> Result<String> {
+    let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+    let id = crate::catalog::find_mag(db, &cams, key)?.ok_or_else(|| Error::new(format!("no mag {key:?}")))?;
+    let m = mag::store::get(db, &id)?.ok_or_else(|| Error::new(format!("no mag {key:?}")))?;
+    Ok(m.folder)
 }
 
 /// The clips of a mag named by folder or UUID.
@@ -259,6 +268,10 @@ mod tests {
         assert_eq!(by_folder, ["A/C0001.MP4", "A/C0002.MP4"], "clips only, not the sidecar");
         assert_eq!(clip_paths(&s.db, id).unwrap().len(), 2, "by UUID too");
         assert_eq!(clip_paths(&s.db, "nope").unwrap_err().msg(), "no mag \"nope\"");
+        // `encoder new` and `encoder clips` take a mag's display name too (D3).
+        assert_eq!(folder_of(&s.cfg, &s.db, "2026_12_01_Night_FS5_Mag01").unwrap(), testkit::folder(id));
+        assert_eq!(folder_of(&s.cfg, &s.db, id).unwrap(), testkit::folder(id));
+        assert!(folder_of(&s.cfg, &s.db, "2026_12_01_Night_FS5_Mag02").is_err());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

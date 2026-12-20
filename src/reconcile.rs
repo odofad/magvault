@@ -46,9 +46,9 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
         }
     }
     for t in targets {
-        match catalog::find_mag_id(&db, t)? {
+        match catalog::find_mag(&db, &cams, t)? {
             Some(id) => ids.push(id),
-            None => crate::bail!("no mag with UUID or folder {t:?} in the database"),
+            None => crate::bail!("no mag with UUID, folder or name {t:?} in the database"),
         }
     }
     let mut reports = Vec::new();

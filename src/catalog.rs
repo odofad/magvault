@@ -127,6 +127,19 @@ pub fn find_mag_id(db: &Db, key: &str) -> Result<Option<String>> {
     Ok(crate::mag::store::by_id_or_folder(db, key)?.map(|m| m.id))
 }
 
+/// Find a mag by UUID, folder (also given as a path) or display name in any of its projects
+/// (PLAN.md D3); `cams` make the names.
+///
+/// # Errors
+/// A database error.
+pub fn find_mag(db: &Db, cams: &[CameraProfile], key: &str) -> Result<Option<String>> {
+    if let Some(id) = find_mag_id(db, key)? {
+        return Ok(Some(id));
+    }
+    let names = crate::mag::names::Names::load(db, cams)?;
+    Ok(names.find(key.trim_end_matches('/')).map(str::to_string))
+}
+
 pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(m) = crate::mag::store::get(db, mag_id)? else {
         return Ok(None);

@@ -122,7 +122,9 @@ The database wins for metadata: a differing magcard is backed up and rewritten. 
 file and orphan-folder differences are reported (exit code 1), never repaired.
 
 USAGE
-  magvault reconcile <mag folder>... | --all [--verify-hashes]
+  magvault reconcile <mag>... | --all [--verify-hashes]
+
+A mag is named by its display name in any of its projects, its folder or its UUID.
 
 FLAGS
   --all              every mag, plus folders in mags/ that have no database record
@@ -467,7 +469,7 @@ USAGE
 A job is named by the first 8 or more characters of its UUID (from status).
 
 EXAMPLE
-  magvault encoder new 20261203_4bfb9afb --profile hevc-hq --file A001/C001.MP4
+  magvault encoder new 2026_12_03_Bamba_FX6_Mag04 --profile hevc-hq --file A001/C001.MP4
 ";
 
 pub(super) const BINS: &str = "\
@@ -533,7 +535,7 @@ terminal, or read as one line on stdin; logged under zmag)
 Without --yes, purge, forget, new, replace and destroy ask on the terminal.
 
 EXAMPLE
-  magvault zmags copy 20261203_4bfb9afb zmag-02
+  magvault zmags copy 2026_12_03_Bamba_FX6_Mag04 zmag-02
 ";
 
 pub(super) const KEYS: &str = "\
@@ -583,7 +585,7 @@ USAGE
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault logging set 20261203_4bfb9afb A001/C001.MP4 rating=4 \"tags=dusk; crowd\"
+  magvault logging set 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 rating=4 \"tags=dusk; crowd\"
 ";
 
 pub(super) const MAGS: &str = "\
@@ -599,7 +601,7 @@ USAGE
   magvault mags pull <mag>                client: the 320p proxies the cache does not have
 
 EXAMPLE
-  magvault mags show 20261203_4bfb9afb
+  magvault mags show 2026_12_03_Bamba_FX6_Mag04
 ";
 
 pub(super) const EXPORTS: &str = "\
@@ -620,7 +622,7 @@ USAGE
   --wait <seconds>      server: how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault exports add Bamba-cuts 20261203_4bfb9afb A001/C001.MP4 A001/C002.MP4
+  magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 A001/C002.MP4
 ";
 
 pub(super) const PROFILES: &str = "\
