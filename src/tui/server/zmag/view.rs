@@ -223,7 +223,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     match z.zmag() {
         None => {
             lines.push(Line::raw(" No zmag here yet."));
-            lines.push(Line::styled(" Plug one in (serve lists it), or n makes one from four raw drives.", dim()));
+            lines.push(Line::styled(" Plug one in (serve lists it), or n makes one from 2 to 12 raw drives.", dim()));
         }
         Some(t) => {
             let rows = z.data.contents(&t.id);
@@ -440,7 +440,7 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "  A cold mag an export asks for comes back by itself when its zmag is docked.",
             "  a turns auto-backup on or off: each mounted zmag receives the mags that",
             "    have no copy on a zmag of its role yet (primary, then backup).",
-            "  s snapshots · p pool health · n new zmag (four raw drives) · r read again",
+            "  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again",
             "  Pool and drive actions ask for the sudo password every time.",
             "",
         ],

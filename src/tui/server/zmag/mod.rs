@@ -2,7 +2,7 @@
 //! only. The main view: 1 Server mags (online, filtered by project, with their copies) beside
 //! 2 Zmag contents (a tab per zmag, remote ones status only), and 3 Operations below (auto-
 //! backup, the copy running, the queue, the cold-pull requests). From there: snapshots
-//! (`s`), pool health (`p`) and a new zmag from four raw drives (`n`).
+//! (`s`), pool health (`p`) and a new zmag from 2 to 12 raw drives (`n`).
 //!
 //! Copies and auto-backup are requests to serve (`zmag-copy`, `zmag-auto`). What needs root
 //! (create, scrub, replace, SMART, snapshot hold / release / destroy) runs the root helper
