@@ -94,7 +94,7 @@ pub fn media_line(c: &Clip) -> String {
 
 /// A frame rate as stored (`25`, `25/1`, `30000/1001`, interlaced `25/1i`), as people say
 /// it (`25`, `29.97`, `25i`).
-fn fps_label(raw: &str) -> Option<String> {
+pub fn fps_label(raw: &str) -> Option<String> {
     let (raw, i) = match raw.trim().strip_suffix('i') {
         Some(r) => (r, "i"),
         None => (raw.trim(), ""),

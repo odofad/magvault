@@ -107,16 +107,17 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
         d.push(Line::styled("  (none)", dim()));
         return;
     }
-    // Inside the borders (2): indent 2, the name, gap 2, camera 8, frame rate 11, day 12,
-    // logged count 7 and the state 8 (`  cold`): the name gets the rest.
-    let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 8 + 11 + 12 + 7 + 8).clamp(16, 40);
+    // Inside the borders (2): indent 2, the name, gap 2, camera 10, frame rate 12, day 12,
+    // logged count 7 and the state 6 (`  cold`): the name gets the rest. Each column is cut
+    // to leave a space before the next.
+    let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 10 + 12 + 12 + 7 + 6).clamp(16, 40);
     for m in mags {
         let logged = format!("{}/{}", m.logged, m.clips);
         let text = format!(
-            "  {:<name_w$}  {:<8}{:<11}{:<12}{logged}",
+            "  {:<name_w$}  {:<10}{:<12}{:<12}{logged}",
             crate::util::cut_name(&m.name, name_w),
-            crate::util::cut_name(&m.camera, 7),
-            m.fps,
+            crate::tui::widgets::cut(&m.camera, 9),
+            crate::tui::widgets::cut(&m.fps, 11),
             m.shoot_date
         );
         if m.state.is_empty() {
@@ -252,12 +253,17 @@ mod tests {
             state: state.into(),
         };
         let id = a.data.projects[0].id.clone();
-        a.data
-            .project_mags
-            .insert(id, vec![row(1, "FX6", "25 fps", 4, 11, ""), row(2, "Mixed", "25/50 fps", 0, 3, "cold")]);
+        a.data.project_mags.insert(
+            id,
+            vec![
+                row(1, "FX6", "25 fps", 4, 11, ""),
+                row(2, "Mixed", "25/50 fps", 0, 3, "cold"),
+                row(3, "sony-ilce-7m3", "25i/25/50 fps", 0, 2, ""),
+            ],
+        );
         press(&mut a, &[ch('m')]);
         let s = screen(&a, 150, 42);
-        assert!(s.contains("Mags (2)"), "{s}");
+        assert!(s.contains("Mags (3)"), "{s}");
         assert!(crate::tui::testing::row_has(&s, "2025_05_20_ACME_FX6_Mag01"), "{s}");
         let line = s.lines().find(|l| l.contains("ACME_FX6_Mag01")).unwrap();
         assert!(
@@ -266,5 +272,8 @@ mod tests {
         );
         let cold = s.lines().find(|l| l.contains("ACME_Mixed_Mag02")).unwrap();
         assert!(cold.contains("25/50 fps") && cold.contains("0/3") && cold.contains("cold"), "{cold}");
+        // A long camera and frame rates are cut with a space left before the next column.
+        let long = s.lines().find(|l| l.contains("Mag03")).unwrap();
+        assert!(long.contains("sony-ilc… ") && long.contains("… 2025-05-20"), "{long}");
     }
 }

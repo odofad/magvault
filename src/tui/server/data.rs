@@ -91,7 +91,7 @@ fn project_mags(
                 super::app::ProjectMagRow {
                     name: names.or_folder(&m.id, &m.folder, Some(&p.id)).to_string(),
                     camera: camera_part(cam, &shorts),
-                    fps: if m.fps.is_empty() { String::new() } else { format!("{} fps", m.fps.join("/")) },
+                    fps: fps_text(&m.fps),
                     state: if m.status == MagStatus::Online { String::new() } else { m.status.as_str().to_string() },
                     id: m.id,
                     shoot_date: m.shoot_date,
@@ -103,6 +103,22 @@ fn project_mags(
         out.insert(p.id.clone(), rows);
     }
     Ok(out)
+}
+
+/// A mag's frame rates as people say them (`25 fps`, `25/50 fps`, `25i`), not as stored
+/// (`25/1i`), each once, slowest first.
+fn fps_text(stored: &[String]) -> String {
+    let mut labels: Vec<String> = stored.iter().filter_map(|f| crate::cliplog::view::fps_label(f)).collect();
+    let rate = |l: &str| l.trim_end_matches('i').parse::<f64>().unwrap_or(0.0);
+    labels.sort_by(|a, b| rate(a).total_cmp(&rate(b)));
+    labels.dedup();
+    if labels.is_empty() {
+        String::new()
+    } else if labels.iter().all(|l| l.ends_with('i')) {
+        labels.join("/")
+    } else {
+        format!("{} fps", labels.join("/"))
+    }
 }
 
 /// The clips (relative paths) of a mag, for the new-job screen.
@@ -118,6 +134,16 @@ pub fn mag_clips(cfg: &Config, mag_id: &str) -> Result<Vec<String>> {
 mod tests {
     use super::*;
     use crate::testkit;
+
+    #[test]
+    fn frame_rates_read_as_people_say_them() {
+        let f = |v: &[&str]| fps_text(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(f(&["25/1i", "25/1", "50/1"]), "25i/25/50 fps");
+        assert_eq!(f(&["50/1", "25/1", "25"]), "25/50 fps");
+        assert_eq!(f(&["30000/1001"]), "29.97 fps");
+        assert_eq!(f(&["25/1i"]), "25i");
+        assert_eq!(f(&[]), "");
+    }
 
     #[test]
     fn the_project_manager_reads_each_projects_mags_with_their_names() {
