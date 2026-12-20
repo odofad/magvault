@@ -57,6 +57,14 @@ Batch 3, step 4, the client: `fbed954` to `3bc849f`, all but B3:
 
 Batch 3, step 5 is done, `5b27a6d`: C10. The owner decided (PLAN.md D46) that the catalogue copy is a full copy, rebuilt after a commit and fetched with rsync, with no change counter. `catalog_seq` is retired; projects take their order from one counter (`next_order`); the unused `seq` on mags and clips goes at the next schema change; the spool counter is `next_request_seq`. With that, batch 3 is done but B3, which waits for Phase 8 (D42).
 
+Batch 4 (tests), `df88501` to `7aff8b9`, all but the e2e split:
+- D11: serve looks for new requests every 150 ms while it rests, so a request no longer waits up to 2 s. D10's fixed sleeps in `e2e-phase1.sh` wait for their result instead. `tests/run.sh full` went from 682–688 s to 473–530 s; the fast suite from about 150 s to 105–130 s. Kept: the contract's `tick` and two 1.1 s sleeps, which separate whole-second times.
+- D12: `zmag::tool` looks on PATH first; the contract has `zpool` and `zfs` stand-ins and records the same on any machine. Not done: checking `zmags` arguments before loading, one rule for job IDs.
+- D14: one fixture kit, `src/testkit.rs`, for unit and integration tests (the `testkit` feature), under `target/tmp`, removed on drop. Not done: the three zmag `Tab` builders, each a small scene of its own.
+- B14: `tests/client_sync.rs` runs the client's sync against a real serve: committer down then back, a refused camera, a failed upload, an unreadable list (B1).
+- D13: four measures widened and recounted (PLAN.md D47). Not done: the helper's machine-readable failing-serial line, which needs a release that ships helper and program together.
+- Not done: D10's split of `e2e-phase1.sh` into `tests/lib.sh` and one file per area.
+
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
