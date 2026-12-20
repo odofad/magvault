@@ -98,8 +98,26 @@ fn sudo_refused(stderr: &str) -> bool {
 
 /// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
 /// for the password on the terminal; `-k` so it is asked every time, PLAN.md "Sudo helper").
-/// Returns the helper's stdout.
+/// Returns the helper's stdout; its messages (stderr) are said, one line each.
 pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
+    let (out, lines) = run_helper_lines(helper, args, sudo);
+    for l in &lines {
+        crate::say!("{l}");
+    }
+    out
+}
+
+/// [`run_helper`], with the helper's messages (stderr, blank lines left out) handed back
+/// instead of said: for a caller that shows them itself (the Zmag manager).
+pub fn run_helper_lines(helper: &Path, args: &[&str], sudo: Sudo) -> (Result<String>, Vec<String>) {
+    match run_inner(helper, args, sudo) {
+        Ok((out, lines)) => (out, lines),
+        Err(e) => (Err(e), Vec::new()),
+    }
+}
+
+/// The helper's result and its message lines; `Err` when it could not be started.
+fn run_inner(helper: &Path, args: &[&str], sudo: Sudo) -> Result<(Result<String>, Vec<String>)> {
     // The helper arguments are device / label / mount paths: fine for the DEBUG log.
     crate::log::dbg(
         "helper",
@@ -125,14 +143,12 @@ pub fn run_helper(helper: &Path, args: &[&str], sudo: Sudo) -> Result<String> {
         .output()
         .map_err(|e| Error::new(format!("cannot run {}: {}", helper.display(), e.msg())))?;
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    for l in stderr.lines().filter(|l| !l.trim().is_empty()) {
-        crate::say!("{l}");
-    }
+    let lines: Vec<String> = stderr.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect();
     crate::log::dbg("helper", &format!("{} → {}", args.first().unwrap_or(&""), out.status));
     if !out.status.success() {
-        return Err(helper_failure(&stderr, helper, args.first().unwrap_or(&"")));
+        return Ok((Err(helper_failure(&stderr, helper, args.first().unwrap_or(&""))), lines));
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok((Ok(String::from_utf8_lossy(&out.stdout).trim().to_string()), lines))
 }
 
 /// The error of a helper call that failed: sudo's refusal of the password (kind `Refused`,

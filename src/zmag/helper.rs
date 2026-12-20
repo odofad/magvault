@@ -3,7 +3,7 @@
 //! time (PLAN.md "Sudo (no root)"). The helper checks every argument again as root.
 
 use crate::error::Result;
-use crate::fieldset::{run_helper, Secret, Sudo};
+use crate::fieldset::{run_helper_lines, Secret, Sudo};
 use std::path::PathBuf;
 
 /// Where the helper is installed (as on the client).
@@ -125,19 +125,14 @@ pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) 
     if password.is_none() && !crate::fieldset::is_root() {
         return (Err(crate::error::Error::new("sudo needs the password; nothing was run".to_string())), Vec::new());
     }
-    let (tx, rx) = std::sync::mpsc::channel();
-    crate::out::set_sink(Some(tx));
+    // The helper's messages come back as lines: the program-wide output sink (a client job's)
+    // is left alone.
     let args = op.args();
-    let out =
-        run_helper(&PathBuf::from(HELPER), &args.iter().map(String::as_str).collect::<Vec<_>>(), Sudo::Given(password));
-    crate::out::set_sink(None);
-    let lines = rx
-        .try_iter()
-        .filter_map(|m| match m {
-            crate::out::Msg::Line { text, .. } => Some(text),
-            crate::out::Msg::Progress { .. } => None,
-        })
-        .collect::<Vec<String>>();
+    let (out, lines) = run_helper_lines(
+        &PathBuf::from(HELPER),
+        &args.iter().map(String::as_str).collect::<Vec<_>>(),
+        Sudo::Given(password),
+    );
     match (out, explain(&lines)) {
         (Err(_), Some(why)) => (Err(crate::error::Error::new(why)), shown(&lines)),
         // sudo refused the password: its own lines ("Authentication required but not
