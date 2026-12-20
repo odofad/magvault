@@ -9,10 +9,12 @@ use crate::db::Db;
 use crate::error::Result;
 use crate::mag::store::{self, Clip, LogMag, ProxyStatus};
 
-/// A mag in the list, with its project's label.
+/// A mag in the list, with its display name and its project's label.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MagRow {
     pub mag: LogMag,
+    /// Its display name (PLAN.md D2), in its first project.
+    pub name: String,
     pub project: String,
 }
 
@@ -44,8 +46,15 @@ pub fn load(cfg: &Config) -> LogData {
         let db = Db::open_readonly(&cfg.paths.db_file())?;
         let projects = crate::projects::store::list(&db)?;
         let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
-        let mags =
-            store::log_mags(&db)?.into_iter().map(|m| MagRow { project: label(&m.project_id), mag: m }).collect();
+        let names = crate::mag::names::Names::load(&db, &crate::profiles::load_cameras(&cfg.paths.cameras).profiles)?;
+        let mags = store::log_mags(&db)?
+            .into_iter()
+            .map(|m| MagRow {
+                project: label(&m.project_id),
+                name: names.or_folder(&m.id, &m.folder, None).to_string(),
+                mag: m,
+            })
+            .collect();
         Ok(LogData { mags, tags: store::tag_names(&db)?, people: store::person_names(&db)?, error: None })
     };
     read().unwrap_or_else(|e| LogData { error: Some(e.into_msg()), ..Default::default() })

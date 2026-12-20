@@ -2036,10 +2036,10 @@ error: --out: write the key to a full path (starting with /)
 $ ms logging
 --- stdout
 mag                                           project                   logged    complete
-20250523_<UUID> Field                     0/2       
-20250522_<UUID> Field                     0/2       
-20250521_<UUID> Field                     0/2       
-20250520_<UUID> Field                     0/2       
+2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
+2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
+2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
+2025_05_20_Field_A7SIII_Mag01                 Field                     0/2       
 --- stderr
 --- exit 0
 
@@ -2061,7 +2061,8 @@ error: "mood" is not a logging field (description, technical_note, rating, slow_
 ### logging show
 $ ms logging show 20250523_<UUID>
 --- stdout
-mag      20250523_<UUID>
+mag      2025_05_23_Field_A7SIII_Mag03
+folder   20250523_<UUID>
 project  Field
 logged   1 of 2 clips
 

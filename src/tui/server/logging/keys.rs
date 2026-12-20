@@ -131,8 +131,8 @@ impl App {
     /// question (a second press no longer undoes the sign-off by itself; serval retest
     /// 5a74744, finding 4).
     fn log_complete(&mut self) -> Option<Action> {
-        let m = &self.log.mag()?.mag;
-        let (complete, folder) = (m.complete, m.folder.clone());
+        let row = self.log.mag()?;
+        let (complete, folder) = (row.mag.complete, row.name.clone());
         let (total, logged) = (self.log.clips.len(), self.log.clips.iter().filter(|c| c.saved.is_logged()).count());
         let mut reqs = self.log.leave_clip();
         if !complete && logged == total {
@@ -166,7 +166,7 @@ impl App {
     /// `v`: revert the mag's logging to the last backup of its card, after a question. The
     /// clip is saved and the card written first, so the backup is the card before that.
     fn log_revert(&mut self) -> Option<Action> {
-        let folder = self.log.mag()?.mag.folder.clone();
+        let folder = self.log.mag()?.name.clone();
         let mut reqs = self.log.leave_clip();
         reqs.extend(self.log.mag_request(RequestAction::LogRevert));
         self.popup = Some(Popup::Confirm {
@@ -414,7 +414,7 @@ mod tests {
         press(&mut a, &[ch('3')]);
         assert!(press(&mut a, &[ch('v')]).is_empty());
         let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
-        assert!(text[0].contains("Revert the logging of 20261201_a3f9c2"));
+        assert!(text[0].contains("Revert the logging of 2026_12_01_ACME_FX6_Mag01"), "by its name (D1): {text:?}");
         assert_eq!(
             reqs.iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::LogCard, RequestAction::LogRevert]
@@ -425,7 +425,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("open logging again"));
         assert!(press(&mut a, &[ch('c')]).is_empty());
         let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
-        assert!(text[0].contains("Open the logging of 20261201_a3f9c2"), "{text:?}");
+        assert!(text[0].contains("Open the logging of 2026_12_01_ACME_FX6_Mag01"), "{text:?}");
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         // Leaving the screen takes its status line with it.
         a.popup = None;

@@ -32,7 +32,7 @@ pub(super) fn logging() -> App {
         complete: false,
     };
     a.log.set_data(LogData {
-        mags: vec![MagRow { mag, project: "ACME".into() }],
+        mags: vec![MagRow { name: "2026_12_01_ACME_FX6_Mag01".into(), mag, project: "ACME".into() }],
         tags: vec!["crowd".into(), "sunrise".into(), "sunset".into()],
         people: vec!["Naledi".into(), "Thabo".into()],
         error: None,

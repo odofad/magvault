@@ -227,7 +227,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 
 // The text helpers `cut` and `cut_left` live in `util`, so the command line uses them without
 // the TUI; the screens keep reaching them here.
-pub use crate::util::{cut, cut_left};
+pub use crate::util::{cut, cut_left, cut_name};
 
 #[cfg(test)]
 mod tests {

@@ -91,7 +91,7 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     for (i, m) in l.data.mags.iter().enumerate().skip(start).take(rows) {
         let done = if m.mag.complete { " ✓ done" } else { "" };
         let count = format!("{}/{}{done}", m.mag.logged, m.mag.clips);
-        let name = cut(&m.mag.folder, w.saturating_sub(count.chars().count() + 3));
+        let name = crate::tui::widgets::cut_name(&m.name, w.saturating_sub(count.chars().count() + 3));
         let row =
             format!("{}{name:<pad$} {count}", sel(i == l.msel), pad = w.saturating_sub(count.chars().count() + 3));
         lines.push(if m.mag.complete { Line::styled(row, good()) } else { Line::raw(row) });
@@ -398,6 +398,7 @@ mod tests {
             let mut m = first.clone();
             (m.mag.id, m.mag.folder) =
                 (format!("cce28b9f-0000-4000-8000-0000000001{n:02}"), format!("20261130_m{n:02}"));
+            m.name = format!("2026_11_30_ACME_FX6_Mag{n:02}");
             m.mag.complete = n == 19;
             a.log.data.mags.push(m);
         }
@@ -408,15 +409,15 @@ mod tests {
         assert_eq!(a.log.msel, 19);
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("▶ 20261130_m19") && s.contains("✓ done"), "{w}x{h}\n{s}");
-            assert!(!s.contains("20261201_a3f9c2"), "the first has scrolled off");
+            assert!(s.contains("_Mag19 2/4 ✓ done"), "{w}x{h}\n{s}");
+            assert!(!s.contains("Mag01 "), "the first has scrolled off");
             assert!(s.contains("c  open logging again"), "the hint stays");
         }
         // Back to the top: the first row again.
         for _ in 0..19 {
             press(&mut a, &[key(KeyCode::Up)]);
         }
-        assert!(screen(&a, 120, 36).contains("▶ 20261201_a3f9c2"));
+        assert!(screen(&a, 120, 36).contains("▶ 2026_12_01_…_FX6_Mag01"), "{}", screen(&a, 120, 36));
     }
 
     #[test]
@@ -428,7 +429,7 @@ mod tests {
         let a = logging();
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            for want in ["Logging  ·  ACME", "1 Mags", "2 Clips", "3 Player", "4 Log clip", "20261201_a3f9c2", "2/4"] {
+            for want in ["Logging  ·  ACME", "1 Mags", "2 Clips", "3 Player", "4 Log clip", "_FX6_Mag01", "2/4"] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
             for want in ["★★★★☆", "SM", "● proxy ready", "2 of 4 logged", "what is happening", "saved ✓"]

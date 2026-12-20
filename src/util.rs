@@ -148,6 +148,20 @@ pub fn cut(s: &str, w: usize) -> String {
     }
 }
 
+/// A mag's display name that does not fit, `…` in the middle (PLAN.md D2): the shoot day at
+/// the front and the camera and number at the end are what tell mags apart.
+pub fn cut_name(s: &str, w: usize) -> String {
+    let n = s.chars().count();
+    if n <= w {
+        return s.to_string();
+    }
+    let keep = w.saturating_sub(1);
+    let tail = (keep / 2).min(10);
+    let front: String = s.chars().take(keep - tail).collect();
+    let back: String = s.chars().skip(n - tail).collect();
+    format!("{front}…{back}")
+}
+
 /// The end of a text that does not fit, `…` in front: a path keeps its file name
 /// (`…STREAM/00000.MTS`).
 pub fn cut_left(s: &str, w: usize) -> String {
@@ -162,6 +176,15 @@ pub fn cut_left(s: &str, w: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_name_keeps_its_day_and_its_number() {
+        let n = "2025_05_20_Lions_At_Home_FX6_Mag03";
+        assert_eq!(cut_name(n, 40), n);
+        assert_eq!(cut_name(n, 22), "2025_05_20_…_FX6_Mag03");
+        assert_eq!(cut_name(n, 22).chars().count(), 22);
+        assert_eq!(cut_name(n, 3), "2…3");
+    }
 
     #[test]
     fn a_text_is_cut_at_its_end_or_its_start() {

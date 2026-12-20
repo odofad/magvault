@@ -265,7 +265,7 @@ run "keys (one)" ms keys list
 run "keys revoke: unknown" ms keys revoke nope --yes
 run "keys revoke" ms keys revoke cart-a --yes
 run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
-LM=$(ms logging | awk 'NR==2 {print $1}')
+LM=$(ms logging show "$(ms logging | awk 'NR==2 {print $1}')" | sed -n 's/^folder   //p')   # the list names it (D2)
 LC=$(ms logging show "$LM" | awk 'NR>4 && /^[^ ]/ && /  \(/ {print $1; exit}')
 [ -n "$LM" ] && [ -n "$LC" ] || die "no mag or clip to log"
 run "logging (list)" ms logging

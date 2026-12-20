@@ -68,19 +68,20 @@ pub(super) fn server_logging(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
 
 use super::common::{print_lines as print, send_all as send};
 
-/// A mag by its folder or UUID.
+/// A mag by its folder, UUID or display name (PLAN.md D3: any of its names).
 fn mag<'a>(mags: &'a [MagRow], key: &str) -> Result<&'a MagRow> {
     super::common::find_mag(mags, key, |m| (&m.mag.folder, &m.mag.id))
+        .or_else(|| mags.iter().find(|m| m.name == key))
         .ok_or_else(|| Error::new(format!("no mag {:?} to log (see `magvault logging`)", util::esc(key))))
 }
 
-/// The mag list: folder, project, logged / clips, complete.
+/// The mag list: name, project, logged / clips, complete.
 fn list_lines(mags: &[MagRow]) -> Vec<String> {
     let mut out = vec![format!("{:<46}{:<26}{:<10}complete", "mag", "project", "logged")];
     for m in mags {
         let done = if m.mag.complete { "yes" } else { "" };
         let project = util::esc(&util::cut(&m.project, 25));
-        out.push(format!("{:<46}{project:<26}{:<10}{done}", m.mag.folder, format!("{}/{}", m.mag.logged, m.mag.clips)));
+        out.push(format!("{:<46}{project:<26}{:<10}{done}", m.name, format!("{}/{}", m.mag.logged, m.mag.clips)));
     }
     if mags.is_empty() {
         out.push("no mags to log yet".into());
@@ -91,7 +92,8 @@ fn list_lines(mags: &[MagRow]) -> Vec<String> {
 /// A mag's clips: path, media line, proxy, then each logging field that is set.
 fn show_lines(m: &MagRow, clips: &[ClipRow]) -> Vec<String> {
     let mut out = vec![
-        format!("mag      {}", m.mag.folder),
+        format!("mag      {}", m.name),
+        format!("folder   {}", m.mag.folder),
         format!("project  {}", util::esc(&m.project)),
         format!(
             "logged   {} of {} clips{}",
@@ -167,6 +169,7 @@ mod tests {
                 clips: 2,
                 complete,
             },
+            name: "2026_12_01_Bamba_FX6_Mag01".into(),
             project: "Bamba".into(),
         }
     }
@@ -208,7 +211,10 @@ mod tests {
         assert!(complete_requests(&row(2, true), Yes::Given).is_err());
         let l = list_lines(&[row(1, true)]);
         assert!(
-            l[1].starts_with("20261201_a") && l[1].contains("Bamba") && l[1].contains("1/2") && l[1].ends_with("yes")
+            l[1].starts_with("2026_12_01_Bamba_FX6_Mag01")
+                && l[1].contains("Bamba")
+                && l[1].contains("1/2")
+                && l[1].ends_with("yes")
         );
         let s = show_lines(&row(1, false), &clips()).join("\n");
         assert!(
@@ -216,6 +222,8 @@ mod tests {
                 && s.contains("  description       sunset"),
             "{s}"
         );
+        assert!(s.contains("mag      2026_12_01_Bamba_FX6_Mag01") && s.contains("folder   20261201_a"), "{s}");
         assert!(mag(&[row(1, false)], "20261201_a/").is_ok() && mag(&[row(1, false)], "x").is_err());
+        assert!(mag(&[row(1, false)], "2026_12_01_Bamba_FX6_Mag01").is_ok(), "by its name too (D3)");
     }
 }

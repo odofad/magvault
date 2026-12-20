@@ -429,7 +429,7 @@ mod state_tests {
             clips: 1,
             complete: true,
         };
-        a.log.data.mags.push(MagRow { mag: other, project: "ACME".into() });
+        a.log.data.mags.push(MagRow { name: "2026_11_30_ACME_FX6_Mag02".into(), mag: other, project: "ACME".into() });
         press(&mut a, &[ch('3')]);
         // Back to the Mags pane; Down picks the next mag.
         a.log.pane = Pane::Mags;
