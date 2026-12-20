@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · PAUSED · depth 0 ══════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                          ║│                                        │
+║   320p   2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  d║│  custom job 81a37d42                   │
+║   custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  ·║│  Mag      2015_01_01_ServalTest_sony-p…│
+║ ▶ custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  ·║│  Folder   20150101_3687d233-62b8-49d2-…│
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  default-320p║│  Project  ServalTest                   │
+║   320p   2026_11_27_ServalTest_sony-ilme-fx6_Mag02  ServalTest  default-320║│  Profile  p5-review                    │
+║   320p   2026_11_27_ServalTest_sony-ilce-7m3_Mag01  ServalTest  default-320║│  Clips    0 of 1                       │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag05  ServalTest  default-320p║│  Status   cancelled                    │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag04  ServalTest  default-320p║│  Priority +0                           │
+║                                                                            ║│  Output   …8180-e01d11ba6647/p5-review/│
+║                                                                            ║│  Not a Magvault proxy; not logged      │
+║                                                                            ║│  as an asset.                          │
+║    ╔ New job · 2 of 3 · files ══════════════════════════════════════════════════════════════════════════════════╗    │
+║    ║                                                                                                            ║    │
+║    ║  ▶ [x] whole mag (2 clip(s))                                                                               ║ren…│
+║    ║    [x] PRIVATE/M4ROOT/CLIP/C0001.MP4                                                                       ║    │
+║    ║    [x] PRIVATE/M4ROOT/CLIP/C0002.MP4                                                                       ║    │
+║    ║                                                                                                            ║    │
+║    ║  ↑↓ move · Space toggle · a all · x none · Enter next · Esc back                                           ║    │
+║    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+

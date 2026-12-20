@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                                                  server running
+╔ Queue · PAUSED · depth 2 ════════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Waiting                                                                                                  ║│                                        │
+║ ▶ custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  · prio +0 · 1 clip(s)          ║│  custom job 81a37d42                   │
+║   custom 2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  default-320p-gpu  · prio +0 · 2║│  Mag      2015_01_01_ServalTest_sony-p…│
+║                                                                                                          ║│  Folder   20150101_3687d233-62b8-49d2-…│
+║ Finished (latest)                                                                                        ║│  Project  ServalTest                   │
+║   320p   2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  default-320p-gpu  · done 00:08 ║│  Profile  p5-review                    │
+║   custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  · done 18/12 22:20             ║│  Clips    0 of 1                       │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  default-320p-gpu  · done 18/12 21:03      ║│  Status   queued                       │
+║   320p   2026_11_27_ServalTest_sony-ilme-fx6_Mag02  ServalTest  default-320p-gpu  · done 16/12 00:24     ║│  Priority +0                           │
+║   320p   2026_11_27_ServalTest_sony-ilce-7m3_Mag01  ServalTest  default-320p-gpu  · done 16/12 00:23     ║│  Output   …8180-e01d11ba6647/p5-review/│
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag05  ServalTest  default-320p-gpu  · done 16/12 00:15      ║│  Not a Magvault proxy; not logged      │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag04  ServalTest  default-320p-gpu  · done 13/12 16:36      ║│  as an asset.                          │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│  Encoder                               │
+║                                                                                                          ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║                                                                                                          ║│  320p CPU  default-320p                │
+║                                                                                                          ║│  320p GPU  default-320p-gpu            │
+║                                                                                                          ║│  Rules: aspect kept, exact fps,        │
+║                                                                                                          ║│  no audio downmix.                     │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+ custom job 81a37d42 for 20150101_3687d233-62b8-49d2-8180-e01d11ba6647 queued again (clips already done are kept)

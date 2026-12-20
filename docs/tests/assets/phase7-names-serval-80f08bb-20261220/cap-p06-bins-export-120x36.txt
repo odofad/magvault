@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Export bins  ·  magvault · admin                                                server running
+╔ 1 Exports (bins/) ═════════════════════════════════╗┌ 2 Export card · P5-cuts ───────────────────────────────────────┐
+║                                                    ║│                                                                │
+║   name             project      date       status  ║│ name          P5-cuts                                          │
+║   CliCuts_20261220 CliTest_202… 2026-12-20 warm    ║│ project_name  ServalTest                                       │
+║ ▶ P5-cuts          ServalTest   2026-12-18 warm    ║│ created       2026-12-18T22:22:48Z by magvault                 │
+║   ServalRetest     ServalTest   2026-12-13 warm    ║│ updated       2026-12-18T23:41:51Z                             │
+║                                                    ║│ notes                                                          │
+║ status: warm · cold · copying · done               ║│                                                                │
+║                                                    ║│ Clips                                                          │
+║                                                    ║│   original_filename in        out       status                 │
+║                                                    ║│ 2015_01_01_ServalTest_sony-pxw-fs5_Mag03                       │
+║                                                    ║│   Clip0003.MXF      ·         ·         warm                   │
+║                                                    ║│ 2026_11_27_ServalTest_sony-ilme-fx6_Mag02                      │
+║                                                    ║│   PDTV-FX6_3985.MXF ·         ·         warm                   │
+║                                                    ║│   PDTV-FX6_3986.MXF ·         ·         warm                   │
+║                                                    ║│ Export status: warm                                            │
+║                                                    ║│ clips: 3 warm                                                  │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║└────────────────────────────────────────────────────────────────┘
+║                                                    ║┌ 3 On disk ─────────────────────────────────────────────────────┐
+║                                                    ║│ bins/P5-cuts/                                                  │
+║                                                    ║│   exportcard.txt                                               │
+║                                                    ║│   exportcard.txt.backup                                        │
+║                                                    ║│   20150101_3687d233-62b8-49d2-8180-e01d11ba6647/  (no files ye…│
+║                                                    ║│   20261127_f695903c-12dc-4b78-bdad-6d8043aa8891/  (no files ye…│
+║ Read-only. No editing and no delete here.          ║│                                                                │
+║ Exports are found by walking bins/ and             ║│                                                                │
+║ reading each exportcard.txt.                       ║│                                                                │
+║                                                    ║│ e / l  open in Library for editing                             │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard
+

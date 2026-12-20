@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · requires none                      ║│  P7-Temp (T)                                                   │
+║                                                    ║│  Kind       temp (T) · closed                                  │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║   ServalTest  · requires 25 fps  · 7 mag(s)        ║│  Mags       0                                                  │
+║                                                    ║│  Created    2026-12-20T18:49:56Z                               │
+║ Temp projects (T): waiting for a producer          ║│  Approved   2026-12-20T18:50:41Z by magvault                   │
+║   P7-TempS (T)  · requires 25 fps  · 1 mag(s)      ║│                                                                │
+║                                                    ║│  c reopen                                                      │
+║ Closed                                             ║│                                                                │
+║   CliTest_20261220  · requires 25 fps · HD  · 1 mag║│  Mags (0)                                                      │
+║ ▶ P7-Temp (T)  · requires 25 fps                   ║│  (none)                                                        │
+║                                                    ║│                                                                │
+║           ╔ Send to a zmag ══════════════════════════════════════════════════════════════════════════════╗           │
+║           ║                                                                                              ║ag         │
+║           ║  P7-Temp (T) has no mags.                                                                    ║           │
+║           ║                                                                                              ║           │
+║           ║  any key closes                                                                              ║           │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝ mag(s)    │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · r refresh · Esc
+

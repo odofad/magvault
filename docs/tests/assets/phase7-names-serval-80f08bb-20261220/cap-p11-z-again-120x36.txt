@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · requires none                      ║│  ServalTest                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · requires 25 fps  · 7 mag(s)        ║│  Mags       7                                                  │
+║                                                    ║│  Notes      serval first test 2026-12-13                       │
+║ Temp projects (T): waiting for a producer          ║│  Created    2026-12-13T00:53:08Z                               │
+║   P7-TempS (T)  · requires 25 fps  · 1 mag(s)      ║│  Approved   2026-12-13T00:53:08Z by magvault                   │
+║                                                    ║│                                                                │
+║ Closed                                             ║│  e edit name / requirements · c close                          │
+║   CliTest_20261220  · requires 25 fps · HD  · 1 mag║│                                                                │
+║   P7-Temp (T)  · requires 25 fps                   ║│  Mags (7)                                                      │
+║                 ╔ Send to a zmag ══════════════════════════════════════════════════════════════════╗27  0/1          │
+║                 ║                                                                                  ║27  0/2          │
+║                 ║  Send ServalTest (7 mag(s)) to a zmag mounted here:                              ║1-01  0/4        │
+║                 ║                                                                                  ║1-01  0/4        │
+║                 ║  ▶ zmag-02      1.9 TB free   7 of 7 here                                        ║2015-01-01  0/4  │
+║                 ║                                                                                  ║05-01  0/2       │
+║                 ║  ↑↓ pick · Enter copy the missing mags (asks first) · Esc cancel                 ║20  0/2          │
+║                 ╚══════════════════════════════════════════════════════════════════════════════════╝                 │
+║                                                    ║│  Project log (latest)                                          │
+║                                                    ║│  2026-12-13T00:53  INFO  Real project created by magvault      │
+║                                                    ║│(requires 25 fps)                                               │
+║                                                    ║│  2026-12-13T00:53  WARN  Camera footage does not meet project  │
+║                                                    ║│requirements. Mag 20261127_ace0c607-94df-4398-af41-b57cb3505087:│
+║                                                    ║│frame rate 50 fps (project requires 25 fps)                     │
+║                                                    ║│  2026-12-13T00:56  WARN  Camera footage does not meet project  │
+║                                                    ║│requirements. Mag 20261127_f695903c-12dc-4b78-bdad-6d8043aa8891:│
+║                                                    ║│frame rate 50 fps (project requires 25 fps)                     │
+║                                                    ║│  2026-12-13T00:59  WARN  Camera footage does not meet project  │
+║                                                    ║│requirements. Mag 20150101_3687d233-62b8-49d2-8180-e01d11ba6647:│
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · r refresh · Esc
+

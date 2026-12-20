@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+╔ 1 Projects ════════════╗┌ 2 Mags ────────────────────┐┌ 3 Clips ─────────────────────────────────┐┌ 4 Player and export list ──────────────────────┐
+║                        ║│                            ││                                          ││                                                │
+║▶ ServalTest            ║│▶ 2026_11_27_Se…Mag02 warm  ││▶  XDROOT/Clip/PDTV-FX6_3985.MXF          ││         Playback comes in a later pass         │
+║  open                  ║│  2026_11_27_Se…Mag01 warm  ││   XDROOT/Clip/PDTV-FX6_3986.MXF          ││            (mpv on the 320p proxy)             │
+║  CliTest_20261220      ║│  2015_01_01_Se…Mag05 warm  ││                                          ││                                                │
+║  closed                ║│  2015_01_01_Se…Mag04 warm  ││                                          ││ ▶  XDROOT/Clip/PDTV-FX6_3985.MXF               │
+║                        ║│  2015_01_01_Se…Mag03 warm  ││                                          ││                                                │
+║                        ║│                            ││                                          ││ ────────────────────────────────────────────── │
+║                        ║│                            ││                                          ││ Export list (exportcard.txt)                   │
+║                        ║│                            ││                                          ││ no export open: a asks for its name            │
+║                        ║│                            ││                                          ││ (2 earlier: its name reopens it)               │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│                            ││                                          ││                                                │
+║                        ║│ warm = online on server    ││                                          ││                                                │
+║                        ║│ cold = on a zmag only      ││ + on the export list                     ││                                                │
+║ open + closed shown    ║│ hot & cold = both          ││ a add to list                            ││                                                │
+╚════════════════════════╝└────────────────────────────┘└──────────────────────────────────────────┘└────────────────────────────────────────────────┘
+ Export list   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+

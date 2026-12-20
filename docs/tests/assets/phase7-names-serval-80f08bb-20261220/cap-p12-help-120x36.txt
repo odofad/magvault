@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · requires none                      ║│  ServalTest                                                    │
+║                   ╔ Help · Project manager ══════════════════════════════════════════════════════╗                   │
+║ Open real projects║                                                                              ║                   │
+║ ▶ ServalTest  · re║  Real projects are made here only. Ingest creates temp projects (T).         ║                   │
+║                   ║  The right pane lists the selected project's mags, read only: name,          ║                   │
+║ Temp projects (T):║  camera, frame rate, shoot day and logged clips. Sorting mags into           ║                   │
+║   P7-Temp (T)  · r║  projects is the Library's.                                                  ║                   │
+║   P7-TempS (T)  · ║  Every change is a request that serve checks and applies; the answer         ║                   │
+║                   ║  shows at the bottom. serve logs it with your account.                       ║                   │
+║ Closed            ║                                                                              ║                   │
+║   CliTest_20261220║  n   new real project: name and frame rate required; resolution,             ║                   │
+║                   ║      GOP and notes optional                                                  ║1-27  0/1          │
+║                   ║  e   edit an open project's name or requirements (later ingests              ║1-27  0/2          │
+║                   ║      only; old mags are not rewritten)                                       ║-01-01  0/4        │
+║                   ║  a   approve a temp: it becomes a real project (the name can change);        ║-01-01  0/4        │
+║                   ║      its mags' cards are rewritten (every mag has its 320p job               ║ps2015-01-01  0/4  │
+║                   ║      from its commit)                                                        ║1-05-01  0/2       │
+║                   ║  m   merge a temp into an open real project: its mags move there and         ║                   │
+║                   ║      their cards are rewritten; the temp is closed                           ║                   │
+║                   ║  c   close (hidden from ingest) or reopen; a temp with mags is merged        ║d by magvault      │
+║                   ║      or approved, not closed                                                 ║                   │
+║                   ║  z   (admin) send the project to a zmag mounted here: its mags               ║ not meet project  │
+║                   ║      not there yet are copied, after a free-space check; cold mags           ║-af41-b57cb3505087:│
+║                   ║      are skipped                                                             ║                   │
+║                   ║  d   details (UUIDs) · r refresh · Esc dashboard                             ║ not meet project  │
+║                   ║                                                                              ║-bdad-6d8043aa8891:│
+║                   ║  a  About Magvault: version, licence, third-party software                   ║                   │
+║                   ║  any key closes                                                              ║ not meet project  │
+║                   ╚══════════════════════════════════════════════════════════════════════════════╝-8180-e01d11ba6647:│
+║                                                    ║│frame rate mixed: 25 fps, 50 fps (project requires 25 fps)      │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1
+

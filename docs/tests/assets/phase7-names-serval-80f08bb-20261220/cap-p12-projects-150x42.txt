@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                                              server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║ ▶ Unassigned  · requires none                                    ║│  Unassigned                                                                    │
+║                                                                  ║│  Kind       Unassigned · mags not sorted into a project yet                    │
+║ Open real projects                                               ║│  Requires   none                                                               │
+║   ServalTest  · requires 25 fps  · 6 mag(s)                      ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-20T18:44:14Z                                               │
+║ Temp projects (T): waiting for a producer                        ║│                                                                                │
+║   P7-Temp (T)  · requires 25 fps  · 1 mag(s)                     ║│  fixed: never renamed, closed, approved or merged                              │
+║   P7-TempS (T)  · requires 25 fps  · 1 mag(s)                    ║│                                                                                │
+║                                                                  ║│  Mags (0)                                                                      │
+║ Closed                                                           ║│  (none)                                                                        │
+║   CliTest_20261220  · requires 25 fps · HD  · 1 mag(s)           ║│                                                                                │
+║                                                                  ║│  Project log (latest)                                                          │
+║                                                                  ║│  (nothing logged)                                                              │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · r refresh · Esc · F1
+

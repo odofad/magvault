@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · PAUSED · depth 0 ══════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                          ║│                                        │
+║ ▶ custom 2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  d║│  custom job dd5937e5                   │
+║   custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  ·║│  Mag      2026_12_20_CliTest_20261220_…│
+║   320p   2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  d║│  Folder   20261220_e7b51eda-d3ad-4f8f-…│
+║   custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  ·║│  Project  CliTest_20261220             │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  default-320p║│  Profile  default-320p-gpu             │
+║   320p   2026_11_27_ServalTest_sony-ilme-fx6_Mag02  ServalTest  default-320║│  Clips    0 of 2                       │
+║   320p   2026_11_27_ServalTest_sony-ilce-7m3_Mag01  ServalTest  default-320║│  Status   cancelled                    │
+║   320p   2015_01_01_ServalTest_sony-pxw-fs5_Mag05  ServalTest  default-320p║│  Priority +0                           │
+║                                                                            ║│  Output   …409240ce22/default-320p-gpu/│
+║                                                                            ║│  Not a Magvault proxy; not logged      │
+║                                                                            ║│  as an asset.                          │
+║                                                                            ║│                                        │
+║                                                                            ║│  Encoder                               │
+║                                                                            ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║                                                                            ║│  320p CPU  default-320p                │
+║                                                                            ║│  320p GPU  default-320p-gpu            │
+║                                                                            ║│  Rules: aspect kept, exact fps,        │
+║                                                                            ║│  no audio downmix.                     │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+ refused: job 81a37d42 is queued; only a failed or cancelled job is retried

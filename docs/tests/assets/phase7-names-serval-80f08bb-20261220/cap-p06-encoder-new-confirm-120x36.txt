@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 0 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                          ║│                                        │
+║ ▶ custom 2011_05_01_ServalTest_sony-vg20_Mag06  ServalTest  hevc-hq  · canc║│  custom job 2458ea38                   │
+║   custom 2026_12_20_ServalTest_sony-ilce-7m3_Mag07  ServalTest  hevc-hq  · ║│  Mag      2011_05_01_ServalTest_sony-v…│
+║   320p   2026_12_20_P7-TempS_sony-ilce-7m3_Mag01  P7-TempS  default-320p-gp║│  Folder   20110501_042abf48-2b02-4c1b-…│
+║   320p   2026_12_20_ServalTest_sony-ilce-7m3_Mag07  ServalTest  default-320║│  Project  ServalTest                   │
+║   320p   2011_05_01_ServalTest_sony-vg20_Mag06  ServalTest  default-320p-gp║│  Profile  hevc-hq                      │
+║   custom 2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  d║│  Clips    0 of 2                       │
+║   custom 2015_01_01_ServalTest_sony-pxw-fs5_Mag03  ServalTest  p5-review  ·║│  Status   cancelled                    │
+║   320p   2026_12_20_CliTest_20261220_sony-a7siii_Mag01  CliTest_20261220  d║│  Priority +0                           │
+║                                                                            ║│  Output   …b-8399-5cdcd6c315dd/hevc-hq/│
+║         ╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗ged      │
+║         ║                                                                                                  ║         │
+║         ║  New job: 2 clip(s) of 2026_12_20_CliTest_20261220_sony-a7siii_Mag01, profile default-320p-gpu   ║         │
+║         ║(h264_vaapi · 320p · qp 26 · mp4).                                                                ║         │
+║         ║  Destination (fixed):                                                                            ║/dri/ren…│
+║         ║custom_encode/20261220_e7b51eda-d3ad-4f8f-b185-04409240ce22/default-320p-gpu/                     ║         │
+║         ║  Pure encoder output: not a proxy, not linked, not logged as an asset.                           ║         │
+║         ║                                                                                                  ║,        │
+║         ║  [ y  Send to serve ]                                                                            ║         │
+║         ║  Esc / n cancels                                                                                 ║         │
+║         ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝         │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · r retry · c cancel · u re-queue · +/- priority · e profiles · Esc
+

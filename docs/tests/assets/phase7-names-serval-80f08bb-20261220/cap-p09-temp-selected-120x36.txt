@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · requires none                      ║│  P7-Temp (T)                                                   │
+║                                                    ║│  Kind       temp (T) · open · waiting to be merged or approved │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║   ServalTest  · requires 25 fps  · 6 mag(s)        ║│  Mags       1                                                  │
+║                                                    ║│  Created    2026-12-20T18:49:56Z                               │
+║ Temp projects (T): waiting for a producer          ║│                                                                │
+║ ▶ P7-Temp (T)  · requires 25 fps  · 1 mag(s)       ║│  a approve as a real project (the name can change)             │
+║   P7-TempS (T)  · requires 25 fps  · 1 mag(s)      ║│  m merge into a real project · e edit · c close (empty only)   │
+║                                                    ║│                                                                │
+║ Closed                                             ║│  Mags (1)                                                      │
+║   CliTest_20261220  · requires 25 fps · HD  · 1 mag║│  2026_12_20…Mag01  son…7m3 25/1 fps   2026-12-20  0/2          │
+║                                                    ║│                                                                │
+║                                                    ║│  Project log (latest)                                          │
+║                                                    ║│  2026-12-20T18:49  INFO  Temp project created with mag         │
+║                                                    ║│20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996 (by               │
+║                                                    ║│ubuntu@claude-vm)                                               │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · r refresh · Esc
+

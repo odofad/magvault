@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                    server running
+┌ 1 Projects ──────────┐┌ 2 Mags ──────────────────┐╔ 3 Clips ═══════════════════╗┌ 4 Player and export list ──────────┐
+│                      ││                          │║                            ║│                                    │
+│▶ ServalTest          ││▶ 2026_12_20_…Mag07 warm  │║▶  …TE/M4ROOT/CLIP/C0001.MP4║│   Playback comes in a later pass   │
+│  open                ││  2026_11_27_…Mag02 warm  │║   …TE/M4ROOT/CLIP/C0002.MP4║│      (mpv on the 320p proxy)       │
+│  P7-TempS (T)        ││  2026_11_27_…Mag01 warm  │║                            ║│                                    │
+│  open                ││  2015_01_01_…Mag05 warm  │║                            ║│ ▶  PRIVATE/M4ROOT/CLIP/C0001.MP4   │
+│  CliTest_20261220    ││  2015_01_01_…Mag04 warm  │║                            ║│                                    │
+│  closed              ││  2015_01_01_…Mag03 warm  │║                            ║│ ────────────────────────────────── │
+│  P7-Temp (T)         ││  2011_05_01_…Mag06 warm  │║                            ║│ Export list (exportcard.txt)       │
+│  closed              ││                          │║                            ║│ no export open: a asks for its name│
+│                      ││     ╔ Export name ═════════════════════════════════════════════╗lier: its name reopens it)   │
+│                      ││     ║                                                          ║                             │
+│                      ││     ║  An export of ServalTest: its folder name in the bins    ║r project's export has that …│
+│                      ││     ║  letters, digits, - _ . (the card goes in bins/<name>/)  ║                             │
+│                      ││     ║  ┌────────────────────────────────────────────────┐      ║                             │
+│                      ││     ║  │ CliCuts_20261220▏                              │      ║                             │
+│                      ││     ║  └────────────────────────────────────────────────┘      ║                             │
+│                      ││     ║  Its exports (type one's name to add the clip to it):    ║                             │
+│                      ││     ║  P5-cuts, ServalRetest                                   ║                             │
+│                      ││     ║  another project's export has that name; pick another    ║                             │
+│                      ││     ║  Enter create or reopen, add the clip · Esc cancel       ║                             │
+│                      ││     ╚══════════════════════════════════════════════════════════╝                             │
+│                      ││                          │║                            ║│                                    │
+│                      ││                          │║                            ║│                                    │
+│                      ││                          │║                            ║│                                    │
+│                      ││                          │║                            ║│                                    │
+│                      ││                          │║                            ║│                                    │
+│                      ││                          │║                            ║│                                    │
+│                      ││ warm = online on server  │║                            ║│                                    │
+│                      ││ cold = on a zmag only    │║ + on the export list       ║│                                    │
+│ open + closed shown  ││ hot & cold = both        │║ a add to list              ║│                                    │
+└──────────────────────┘└──────────────────────────┘╚════════════════════════════╝└────────────────────────────────────┘
+ Export list   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+

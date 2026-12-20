@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Logging  ·  CliTest_20261220  ·  magvault · admin                               server running
+╔ 1 Mags ══════════════════════╗┌ 3 Player ────────────────────────────────┐┌ 4 Log clip ──────────────────────────────┐
+║  mag                logged   ║│                             ● proxy ready││                                          │
+║▶ 2026_12_20_CliTe…Mag01 0/2  ║│                                          ││  Description                             │
+║  2026_11_27_Serva…Mag02 0/2  ║│                                          ││  ┌─────────────────────────────────────┐ │
+║  2026_11_27_Serva…Mag01 0/1  ║│                                          ││  │ what is happening                   │ │
+║  2015_01_0…Mag05 0/4 ✓ done  ║│                                          ││  └─────────────────────────────────────┘ │
+║  2015_01_01_Serva…Mag04 0/4  ║│                                          ││  Tags                                    │
+║  2015_01_01_Serva…Mag03 0/4  ║│                                          ││  none · Enter to add                     │
+║                              ║│                                          ││  Rating    ☆☆☆☆☆    1-5 sets · 0 clears  │
+║  c  mark mag complete        ║│                                          ││  Slow motion   [ ]   m                   │
+╚══════════════════════════════╝│                                          ││  Technical note                          │
+┌ 2 Clips ─────────────────────┐│                                          ││  ┌─────────────────────────────────────┐ │
+│▶ ○ PRIVA╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗       │ │
+│  ○ PRIVA║                                                                                                  ║───────┘ │
+│         ║  Mark the logging of 2026_12_20_CliTest_20261220_sony-a7siii_Mag01 complete with 0 of 2 clips    ║         │
+│         ║logged?                                                                                           ║         │
+│         ║  The unlogged clips stay as they are; c opens it again.                                          ║         │
+│         ║                                                                                                  ║         │
+│         ║  [ y  Send to serve ]                                                                            ║         │
+│         ║  Esc / n cancels                                                                                 ║         │
+│         ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝         │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││ PRIVATE/M4ROOT/CLIP/C0001.MP4            ││                                          │
+│                              ││ 1920x1080 · 25 fps · 0:03                ││                                          │
+│  0 of 2 logged               ││                                          ││  Ctrl+Z undo · v revert from mag card    │
+│  ] next unlogged  [ previous ││                                          ││  saved ✓ on field exit                   │
+└──────────────────────────────┘└──────────────────────────────────────────┘└──────────────────────────────────────────┘
+ Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc
+

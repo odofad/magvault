@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Logging  ·  CliTest_20261220  ·  magvault · admin                                                             server running
+╔ 1 Mags ══════════════════════════╗┌ 3 Player ──────────────────────────────────────────────────┐┌ 4 Log clip ──────────────────────────────────────┐
+║  mag                logged       ║│                                               ● proxy ready││                                                  │
+║▶ 2026_12_20_CliTest_2…Mag01 0/2  ║│                                                            ││  Description                                     │
+║  2026_12_20_P7-TempS_…Mag01 0/2  ║│                                                            ││  ┌─────────────────────────────────────────────┐ │
+║  2026_12_20_ServalTes…Mag07 0/2  ║│                                                            ││  │ what is happening                           │ │
+║  2026_11_27_ServalTes…Mag02 0/2  ║│                                                            ││  └─────────────────────────────────────────────┘ │
+║  2026_11_27_ServalTes…Mag01 0/1  ║│                                                            ││  Tags                                            │
+║  2015_01_01_Se…Mag05 0/4 ✓ done  ║│                                                            ││  none · Enter to add                             │
+║  2015_01_01_ServalTes…Mag04 0/4  ║│                                                            ││  Rating    ☆☆☆☆☆    1-5 sets · 0 clears          │
+║  2015_01_01_ServalTes…Mag03 0/4  ║│                                                            ││  Slow motion   [ ]   m                           │
+║  2011_05_01_ServalTes…Mag06 0/2  ║│                                                            ││  Technical note                                  │
+║                                  ║│                                                            ││  ┌─────────────────────────────────────────────┐ │
+║  c  mark mag complete            ║│                                                            ││  │ audio, focus, exposure…                     │ │
+╚══════════════════════════════════╝│                                                            ││  └─────────────────────────────────────────────┘ │
+┌ 2 Clips ─────────────────────────┐│                                                            ││  Shot type                                       │
+│▶ ○ PRIVATE/M4ROOT/CLIP/C0001.MP4 ││                                                            ││  wide  medium  close  aerial                     │
+│  ○ PRIVATE/M4ROOT/CLIP/C0002.MP4 ││                                                            ││  Camera operator                                 │
+│                                  ││              Playback comes in a later pass:               ││  none · Enter to add                             │
+│                                  ││                   mpv on the 320p proxy.                   ││  Director / Producer                             │
+│                                  ││                                                            ││  none · Enter to add                             │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││                                                            ││                                                  │
+│                                  ││ PRIVATE/M4ROOT/CLIP/C0001.MP4                              ││                                                  │
+│                                  ││ 1920x1080 · 25 fps · 0:03                                  ││                                                  │
+│  0 of 2 logged                   ││                                                            ││  Ctrl+Z undo · v revert from mag card            │
+│  ] next unlogged  [ previous     ││                                                            ││  saved ✓ on field exit                           │
+└──────────────────────────────────┘└────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
+ Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc
+
