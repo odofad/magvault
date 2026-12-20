@@ -158,6 +158,7 @@ pub(super) mod fixtures {
     fn clip(folder: &str, name: &str, status: BinStatus, points: (&str, &str)) -> BinClip {
         BinClip {
             mag_folder: folder.into(),
+            mag_name: folder.into(),
             original_filename: name.into(),
             in_point: points.0.into(),
             out_point: points.1.into(),

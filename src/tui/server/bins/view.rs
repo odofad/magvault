@@ -117,7 +117,7 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
     for k in &x.clips {
         if k.mag_folder != last {
             last = &k.mag_folder;
-            lines.push(Line::raw(cut(&format!(" {}", k.mag_folder), w)));
+            lines.push(Line::raw(cut(&format!(" {}", k.mag_name), w)));
         }
         let head = format!("   {:<18}{:<10}{:<10}", cut(&k.original_filename, 17), dot(&k.in_point), dot(&k.out_point));
         lines.push(Line::from(vec![Span::raw(head), Span::styled(k.status.as_str(), status_style(k.status))]));

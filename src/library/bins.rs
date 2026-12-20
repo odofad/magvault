@@ -34,6 +34,9 @@ crate::text_enum! {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinClip {
     pub mag_folder: String,
+    /// The mag's display name in the export's project (PLAN.md D1, D2); its folder for a mag
+    /// the database does not know.
+    pub mag_name: String,
     pub original_filename: String,
     pub in_point: String,
     pub out_point: String,
@@ -104,6 +107,10 @@ pub fn export_status(clips: &[BinClip]) -> BinStatus {
 /// The database cannot be read. An unreadable `bins/` is an empty list.
 pub fn scan(cfg: &Config, db: &Db) -> Result<Vec<Bin>> {
     let states = mags::states_by_folder(db)?;
+    let named = Named {
+        names: crate::mag::names::Names::load(db, &crate::profiles::load_cameras(&cfg.paths.cameras).profiles)?,
+        ids: mags::all(db)?.into_iter().map(|m| (m.folder, m.id)).collect(),
+    };
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(&cfg.paths.bins)
         .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
         .unwrap_or_default();
@@ -114,13 +121,26 @@ pub fn scan(cfg: &Config, db: &Db) -> Result<Vec<Bin>> {
         if name.starts_with('.') {
             continue;
         }
-        out.push(bin(db, &states, name, dir)?);
+        out.push(bin(db, &states, &named, name, dir)?);
     }
     out.sort_by(|a, b| b.card.is_some().cmp(&a.card.is_some()).then(b.date().cmp(a.date())).then(a.name.cmp(&b.name)));
     Ok(out)
 }
 
-fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, name: String, dir: PathBuf) -> Result<Bin> {
+/// The mags' display names, and their ids by folder (an export card names mags by folder).
+struct Named {
+    names: crate::mag::names::Names,
+    ids: BTreeMap<String, String>,
+}
+
+impl Named {
+    fn name(&self, folder: &str, project: &str) -> String {
+        let id = self.ids.get(folder).map_or("", String::as_str);
+        self.names.or_folder(id, folder, Some(project)).to_string()
+    }
+}
+
+fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: String, dir: PathBuf) -> Result<Bin> {
     let export = exports::by_name(db, &name)?;
     let mut b = Bin {
         name,
@@ -153,6 +173,7 @@ fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, name: String, dir: PathBuf
             let copy = copies.get(&(k.mag_folder.clone(), k.original_filename.clone())).copied();
             BinClip {
                 mag_folder: k.mag_folder.clone(),
+                mag_name: named.name(&k.mag_folder, &c.project_uuid),
                 original_filename: k.original_filename.clone(),
                 in_point: k.in_point.clone(),
                 out_point: k.out_point.clone(),
@@ -244,6 +265,7 @@ mod tests {
     fn clip(status: BinStatus) -> BinClip {
         BinClip {
             mag_folder: "m".into(),
+            mag_name: "m".into(),
             original_filename: "c".into(),
             in_point: String::new(),
             out_point: String::new(),
@@ -303,6 +325,9 @@ mod tests {
         let b = &list[0];
         assert_eq!((b.status(), b.date(), b.export_id.as_deref()), (Some(BinStatus::Warm), "2026-11-22", Some(X)));
         assert_eq!((list[1].status(), list[1].problem.is_some()), (None, true));
+        // Each clip names its mag in the export's project (D1), not by its folder.
+        let k = &b.clips[0];
+        assert!(k.mag_name.contains("_Bamba_") && k.mag_name.ends_with("Mag01") && k.mag_name != k.mag_folder, "{k:?}");
 
         apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(COLD, 0));
         let b = scan(&s.cfg, &s.db).unwrap().remove(0);
