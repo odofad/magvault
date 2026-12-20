@@ -409,15 +409,16 @@ mod tests {
         assert_eq!(a.log.msel, 19);
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("Mag19 2/4 ✓ done"), "{w}x{h}\n{s}");
-            assert!(!s.contains("Mag01 "), "the first has scrolled off");
+            let row = s.lines().find(|l| l.contains("ACME_FX6_Mag19")).unwrap_or_default();
+            assert!(row.contains("2/4 ✓ done"), "{w}x{h}\n{s}");
+            assert!(!s.contains("ACME_FX6_Mag01"), "the first has scrolled off");
             assert!(s.contains("c  open logging again"), "the hint stays");
         }
         // Back to the top: the first row again.
         for _ in 0..19 {
             press(&mut a, &[key(KeyCode::Up)]);
         }
-        assert!(screen(&a, 120, 36).contains("▶ 2026_12_01_ACME_…Mag01"), "{}", screen(&a, 120, 36));
+        assert!(screen(&a, 120, 36).contains("▶ ACME_FX6_Mag01"), "{}", screen(&a, 120, 36));
     }
 
     #[test]

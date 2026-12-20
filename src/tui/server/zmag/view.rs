@@ -477,15 +477,15 @@ mod tests {
                 "zmag-01  primary · local · ONLINE",
                 "3.5 TB used of 15.0 TB · 5 mags",
                 "Auto-backup   ON",
-                "▶ 2025_05_19…Mag02 → zmag-02   rsync · whole mag directory · hash check after copy",
+                "▶ Bamba_FX6_Mag02 → zmag-02   rsync · whole mag directory · hash check after copy",
                 " 41%  87.0 GB / 212.0 GB",
-                "queued  2025_04_10…Mag06 · 2025_04_12…Mag05 → zmag-02",
-                "Cold pull requests  1 pending: 2025_04_12…Mag05 → Bamba_Cutaways (zmag-03 remote, dock needed)",
+                "queued  Bamba_FX6_Mag06 · Bamba_FX6_Mag05 → zmag-02",
+                "Cold pull requests  1 pending: Bamba_FX6_Mag05 → Bamba_Cutaways (zmag-03 remote, dock needed)",
                 "zmag-03 is a remote station (SSH): status only",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
-            assert!(crate::tui::testing::row_has(&s, "▶ 2025_05_20…Mag01  84.0 GB      0"), "{w}x{h}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, "▶ Bamba_FX6_Mag01  84.0 GB      0"), "{w}x{h}\n{s}");
         }
         // A column per zmag where there is room: three at 150, two at 120 (and how many more).
         assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
@@ -495,7 +495,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);
         assert!(narrow.contains("copies  01 02 +1"), "{narrow}");
-        assert!(crate::tui::testing::row_has(&narrow, "2025_05_18…Mag03  96.0 GB      2     ●  ●"), "{narrow}");
+        assert!(crate::tui::testing::row_has(&narrow, "Bamba_FX6_Mag03  96.0 GB      2     ●  ●"), "{narrow}");
         // The columns follow the selected zmag; a forgotten one has none unless selected.
         let mut a = zmag_app();
         a.zmag.tab = 2;

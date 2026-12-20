@@ -268,7 +268,7 @@ mod tests {
                 "Zmag manager  ·  recycle bin",
                 "Recycle bin · hot & cold",
                 "2 mag(s) hot & cold, 236.0 GB on the server",
-                "[ ] 2025_05_18…Mag03  96.0 GB     zmag-01, zmag-02",
+                "[ ] Bamba_FX6_Mag03  96.0 GB     zmag-01, zmag-02",
                 "d deletes only the server's working copy; the zmag copies stay.",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");

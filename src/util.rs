@@ -148,13 +148,18 @@ pub fn cut(s: &str, w: usize) -> String {
     }
 }
 
-/// A mag's display name that does not fit, `…` in the middle (PLAN.md D2): its last part
-/// (`Mag03`) is kept whole and the front (the shoot day first) fills the rest, since those
-/// tell mags apart: `2025_05_20…Mag03`.
+/// A mag's display name that does not fit (PLAN.md D2). A project and the number in it tell
+/// mags apart, the shoot day least, so the day goes first (`Lions_At_Home_FX6_Mag03`); then
+/// `…` in the middle, the last part (`Mag03`) kept whole and the project filling the front:
+/// `Lions_At…Mag03`. Two mags of different projects never look the same while the column
+/// shows the projects' first letters.
 pub fn cut_name(s: &str, w: usize) -> String {
     let n = s.chars().count();
     if n <= w {
         return s.to_string();
+    }
+    if let Some(rest) = without_day(s) {
+        return cut_name(rest, w);
     }
     let keep = w.saturating_sub(1);
     let last = s.rsplit('_').next().map_or(0, |p| p.chars().count());
@@ -162,6 +167,15 @@ pub fn cut_name(s: &str, w: usize) -> String {
     let front: String = s.chars().take(keep - tail).collect();
     let back: String = s.chars().skip(n - tail).collect();
     format!("{front}…{back}")
+}
+
+/// A display name without its leading shoot day (`2025_05_20_`), when it has one.
+fn without_day(s: &str) -> Option<&str> {
+    let b = s.as_bytes();
+    let day = b.len() > 11
+        && [0, 1, 2, 3, 5, 6, 8, 9].iter().all(|&i| b[i].is_ascii_digit())
+        && [4, 7, 10].iter().all(|&i| b[i] == b'_');
+    day.then(|| &s[11..])
 }
 
 /// The end of a text that does not fit, `…` in front: a path keeps its file name
@@ -180,13 +194,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_long_name_keeps_its_day_and_its_number() {
+    fn a_long_name_gives_up_its_day_first_and_keeps_its_project_and_number() {
         let n = "2025_05_20_Lions_At_Home_FX6_Mag03";
         assert_eq!(cut_name(n, 40), n);
-        assert_eq!(cut_name(n, 22), "2025_05_20_Lions…Mag03");
-        assert_eq!(cut_name(n, 16), "2025_05_20…Mag03");
-        assert_eq!(cut_name(n, 22).chars().count(), 22);
-        assert_eq!(cut_name(n, 3), "2…3");
+        assert_eq!(cut_name(n, 23), "Lions_At_Home_FX6_Mag03");
+        assert_eq!(cut_name(n, 16), "Lions_At_H…Mag03");
+        assert_eq!(cut_name(n, 16).chars().count(), 16);
+        assert_eq!(cut_name(n, 3), "L…3");
+        // Two projects' first mags no longer look the same.
+        assert_ne!(cut_name("2026_12_20_ServalTest_VG20_Mag01", 16), cut_name("2026_12_20_P7-TempS_A7III_Mag01", 16));
+        assert_eq!(cut_name("20261201_folder_without_a_day", 10), "202612…day", "not a display name");
     }
 
     #[test]
