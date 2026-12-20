@@ -141,6 +141,7 @@ fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry]) -> Result<()> {
             ingested_by: &rec.ingested_by,
             now: rec.ingested_at.as_str(),
             notes: &rec.notes,
+            mixed_cameras: rec.mixed_cameras,
         },
     )
 }

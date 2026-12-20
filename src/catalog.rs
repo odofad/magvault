@@ -26,6 +26,8 @@ pub struct MagRecord {
     pub updated_at: String,
     pub notes: String,
     pub status: String,
+    /// The card is of several cameras (`mixed_cameras` on it; schema 9 in the database).
+    pub mixed_cameras: bool,
     pub manifest: Vec<ManifestRow>,
     pub logging: Vec<LoggingRow>,
 }
@@ -114,6 +116,7 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         updated_at: m.updated_at,
         notes: m.notes,
         status: m.status.as_str().to_string(),
+        mixed_cameras: m.mixed_cameras,
         manifest,
         logging: load_logging(db, mag_id)?,
     }))
@@ -157,6 +160,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         updated_at: get("updated_at"),
         notes: get("notes"),
         status: "online".into(),
+        mixed_cameras: !get("mixed_cameras").is_empty(),
         manifest: card.manifest.clone(),
         logging: Vec::new(),
     };

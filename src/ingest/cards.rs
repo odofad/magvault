@@ -66,6 +66,7 @@ pub fn build_record(
         updated_at: now_iso,
         notes: d.notes.clone(),
         status: "online".into(),
+        mixed_cameras: !d.mixed.is_empty(),
         manifest: entries
             .iter()
             .map(|e| ManifestRow {

@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -34,8 +34,8 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 7] =
-    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7), (7, to_8)];
+const STEPS: [(i64, Step); 8] =
+    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7), (7, to_8), (8, to_9)];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
 /// warning"). project_log comes from SCHEMA.
@@ -116,6 +116,17 @@ fn to_8(db: &Db) -> Result<()> {
             "id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status, logging_complete, \
              size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at",
         )
+    })
+}
+
+/// 8 → 9 (PLAN.md D2): `mags.mixed_cameras`, a card of several cameras, so a mag's name can
+/// say `Mixed`. A mags table SCHEMA made, or schema 8 rebuilt from SCHEMA, has it already.
+fn to_9(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "mags", "mixed_cameras")? {
+            db.exec("ALTER TABLE mags ADD COLUMN mixed_cameras INTEGER NOT NULL DEFAULT 0;")?;
+        }
+        db.set_schema_version(9)
     })
 }
 
@@ -265,7 +276,9 @@ CREATE TABLE IF NOT EXISTS mags (
   ingested_by       TEXT NOT NULL,
   ingested_at       TEXT NOT NULL,
   notes             TEXT,
-  updated_at        TEXT NOT NULL
+  updated_at        TEXT NOT NULL,
+  -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.
+  mixed_cameras     INTEGER NOT NULL DEFAULT 0
 );
 
 -- Which projects a mag is in, and its number in each (schema 7, PLAN.md D3). A link is

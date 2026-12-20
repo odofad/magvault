@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 mod links;
 mod logging;
-pub use links::{link_mag, mag_number, unlink_mag};
+pub use links::{link_mag, mag_number, named_links, unlink_mag, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
     clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of,
@@ -72,6 +72,8 @@ pub struct Mag {
     pub updated_at: String,
     pub notes: String,
     pub status: MagStatus,
+    /// A card of several cameras the operator accepted (schema 9): `Mixed` in its name (D2).
+    pub mixed_cameras: bool,
 }
 
 impl FromRow for Mag {
@@ -91,6 +93,7 @@ impl FromRow for Mag {
             updated_at: text(r, "updated_at")?,
             notes: text(r, "notes")?,
             status: r.parse("status")?,
+            mixed_cameras: r.int("mixed_cameras")? == 1,
         })
     }
 }
@@ -100,7 +103,8 @@ impl FromRow for Mag {
 fn select_mag() -> String {
     format!(
         "SELECT m.id, m.folder, {FIRST_PROJECT}, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
-                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status FROM mags m"
+                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, m.mixed_cameras
+           FROM mags m"
     )
 }
 
@@ -312,6 +316,8 @@ pub struct NewMag<'a> {
     pub now: &'a str,
     /// Empty notes are stored as NULL.
     pub notes: &'a str,
+    /// A card of several cameras (the magcard's `mixed_cameras`).
+    pub mixed_cameras: bool,
 }
 
 /// # Errors
@@ -320,8 +326,8 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
         "INSERT INTO mags(id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
-                          updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13)",
+                          updated_at, mixed_cameras)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15)",
         &[
             m.id.into(),
             m.folder.into(),
@@ -337,6 +343,7 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
             m.ingested_by.into(),
             m.now.into(),
             Value::from(Some(m.notes).filter(|n| !n.is_empty())),
+            i64::from(m.mixed_cameras).into(),
         ],
     )?;
     // Its first project, and its number there (PLAN.md D3).
@@ -606,6 +613,7 @@ mod tests {
             ingested_by: "op@dit",
             now: "2026-12-03T10:00:00Z",
             notes: "",
+            mixed_cameras: false,
         };
         insert(db, &m).unwrap();
     }

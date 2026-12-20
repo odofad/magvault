@@ -14,6 +14,43 @@ pub const FIRST_PROJECT: &str = "(SELECT l.project_id FROM mag_projects l WHERE 
 pub const IN_PROJECT: &str =
     "EXISTS (SELECT 1 FROM mag_projects l WHERE l.mag_id = m.id AND l.project_id = ?1 AND l.removed_at IS NULL)";
 
+/// A mag's active link with what its name is made of (PLAN.md D2).
+#[derive(Debug, Clone)]
+pub struct NamedLink {
+    pub mag_id: String,
+    pub project_id: String,
+    pub mag_number: i64,
+    pub shoot_date: String,
+    pub camera_profile_id: Option<String>,
+    pub mixed_cameras: bool,
+}
+
+impl FromRow for NamedLink {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(NamedLink {
+            mag_id: r.text("mag_id")?,
+            project_id: r.text("project_id")?,
+            mag_number: r.int("mag_number")?,
+            shoot_date: r.text("shoot_date")?,
+            camera_profile_id: r.opt_text("camera_profile_id")?.filter(|s| !s.is_empty()),
+            mixed_cameras: r.int("mixed_cameras")? == 1,
+        })
+    }
+}
+
+/// Every active link, each mag's in the order it joined its projects.
+///
+/// # Errors
+/// A database error.
+pub fn named_links(db: &Db) -> Result<Vec<NamedLink>> {
+    db.query_as(
+        "SELECT l.mag_id, l.project_id, l.mag_number, m.shoot_date, m.camera_profile_id, m.mixed_cameras
+           FROM mag_projects l JOIN mags m ON m.id = l.mag_id
+          WHERE l.removed_at IS NULL ORDER BY l.mag_id, l.added_at, l.rowid",
+        &[],
+    )
+}
+
 /// A mag's link to one project.
 struct Link {
     number: i64,
@@ -80,4 +117,32 @@ pub fn mag_number(db: &Db, mag: &str, project: &str) -> Result<Option<i64>> {
         &[mag.into(), project.into()],
     )?;
     Ok(link.filter(|l| !l.removed).map(|l| l.number))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_links_are_each_mags_active_links_in_the_order_it_joined() {
+        let s = crate::testkit::server("links-named");
+        let (a, b) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000a2");
+        crate::testkit::project(&s.db, a, "Field", crate::projects::Kind::Real, Some(25));
+        crate::testkit::project(&s.db, b, "Night", crate::projects::Kind::Real, Some(25));
+        let m = "cce28b9f-0000-4000-8000-0000000000c1";
+        crate::testkit::mag(&s.db, m, a, &[]);
+        link_mag(&s.db, m, b, "2026-12-02T10:00:00Z", "op").unwrap();
+        let joined = |db: &Db| -> Vec<(String, i64)> {
+            named_links(db).unwrap().into_iter().map(|l| (l.project_id, l.mag_number)).collect()
+        };
+        assert_eq!(joined(&s.db), [(a.to_string(), 1), (b.to_string(), 1)]);
+        unlink_mag(&s.db, m, a, "2026-12-03T10:00:00Z", "op").unwrap();
+        assert_eq!(joined(&s.db), [(b.to_string(), 1)], "a removed link is not listed");
+        let l = &named_links(&s.db).unwrap()[0];
+        assert_eq!(
+            (l.shoot_date.as_str(), l.camera_profile_id.as_deref(), l.mixed_cameras),
+            ("2026-12-01", Some("sony-pxw-fs5"), false)
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 }

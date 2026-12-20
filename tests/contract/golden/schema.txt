@@ -165,7 +165,9 @@ CREATE TABLE mags (
   ingested_by       TEXT NOT NULL,
   ingested_at       TEXT NOT NULL,
   notes             TEXT,
-  updated_at        TEXT NOT NULL
+  updated_at        TEXT NOT NULL,
+  -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.
+  mixed_cameras     INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE meta (
   key   TEXT PRIMARY KEY,
@@ -239,4 +241,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-8
+9

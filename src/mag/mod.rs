@@ -2,6 +2,7 @@
 //! the catalog (magcards, reconcile), ingest, serve, the encoder, the Project manager and
 //! the TUI read and write them through it.
 
+pub mod names;
 pub mod store;
 
 use std::path::Path;

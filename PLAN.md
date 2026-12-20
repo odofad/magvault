@@ -183,7 +183,7 @@ Progress is reported from rsync. Verified copies still run the ASC MHL / hash ch
 
 ## SQLite schema
 
-Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 8**, 20 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
+Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 9**, 20 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
 
 Projects, mags and clips are identified by UUID. Names are labels. The database can be rebuilt from the files on disk if it is lost (D23 says what is lost with it).
 
@@ -193,7 +193,7 @@ Projects, mags and clips are identified by UUID. Names are labels. The database 
 - `mag_projects` (schema 7, D3): mag_id, project_id (key together), mag_number (unique per project), added_at, added_by, removed_at (null while linked), removed_by. A link is never deleted. A mag's first project is the one it joined earliest (D1).
 
 **Mags and clips**
-- `mags`: id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at.
+- `mags`: id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at, mixed_cameras (schema 9: a card of several cameras, `Mixed` in its name, D2).
 - `clips`: one media file each: id, mag_id, relative_path (unique in the mag), original_filename, size, checksum (SHA-256), duration_ms, fps, width, height (`fps` as ffprobe gives it, `25/1i` for interlaced video), audio_streams, audio_channels, proxy_status and hq_status (none / pending / ready / failed), the logging fields (description, rating 1–5, slow_motion, technical_note, shot_type), created_at, updated_at.
 - `files`: every file of the mag as on the card (the manifest): mag_id, relative_path, size, mtime, sha256, role (media / sidecar / other), clip_id.
 - `tags`, `clip_tags`; `people`, `clip_people` (role camera_operator / director_producer): names offered again, case-insensitive.
@@ -1545,6 +1545,7 @@ See NOTES.md. Main ones in use:
 - **Worked out, not stored.** Only the number is stored (D3). The name is built from its parts each time it is shown, so renaming a project or changing a profile's `short_name:` never leaves a stale name.
 - **The mag card holds a snapshot** of each project's name as it was when the card was written (D3), so a folder still explains itself. The database is the truth.
 - The mag folder stays `<YYYYMMDD>_<mag-uuid>` and is never renamed.
+- **Built 20 December 2026 (Phase 7 step 3b):** `mag::names` works the name out (`display_name`, `word` for D1's rules, `camera_part`), and `Names::load` reads every mag's name in each of its projects for a screen. `mags.mixed_cameras` (schema 9) comes from the card's `mixed_cameras` at commit. A profile no longer installed shows its id.
 
 ### D3. Projects are folders of mags (many-to-many)
 

@@ -119,6 +119,7 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
         ingested_by: "op@host",
         now: NOW,
         notes: "",
+        mixed_cameras: false,
     };
     mags::insert(db, &m).unwrap();
     for (i, (rel, bytes)) in files.iter().enumerate() {
