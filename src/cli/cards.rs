@@ -42,18 +42,14 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
     for (i, c) in cards.iter().enumerate() {
         println!("{:>2}  {}", i + 1, c.line());
         if let Some(d) = dump.as_ref().and_then(|v| v.get(i)) {
-            let colour = match d {
-                staging::DumpStatus::NotDumped => "red",
-                staging::DumpStatus::Safe { .. } => "green",
-                _ => "yellow",
-            };
             let note = match d {
                 staging::DumpStatus::Matches { folder } => {
                     format!(" (mag {folder}, from another volume)")
                 }
                 _ => String::new(),
             };
-            println!("    dump: {} [{colour}]{note}", d.text());
+            // Plain words: the screen colours the state; a command's output carries no colour names.
+            println!("    dump: {}{note}", d.text());
         }
         if details {
             let display = client_cfg.as_ref().map(|cc| cc.display).unwrap_or_default();

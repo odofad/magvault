@@ -15,7 +15,7 @@ grep -q "A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  Sony A7S III \[sony-a7s
 grep -q "C300  ·  Canon XF (CONTENTS/CLIPS001)" <<<"$out" || fail "Canon card"
 grep -q "GENERIC_64  ·  Generic DCIM" <<<"$out" || fail "generic DCIM card"
 grep -q Documents <<<"$out" && fail "a non-card folder was listed"
-[ "$(grep -c "^ *[0-9]  " <<<"$out")" = 3 ] && [ "$(grep -c "    dump: not dumped \[red\]" <<<"$out")" = 3 ] || { echo "$out"; fail "expected 3 cards, each not dumped (red)"; }
+[ "$(grep -c "^ *[0-9]  " <<<"$out")" = 3 ] && [ "$(grep -c "    dump: not dumped$" <<<"$out")" = 3 ] || { echo "$out"; fail "expected 3 cards, each not dumped"; }
 pass "Sony, Canon XF and generic DCIM detected with camera guess; non-card folder ignored"
 expect_fail "several cards and --yes: operator must pick" "pass the path" mc ingest --scan-root "$MNT" --project Field --yes </dev/null
 
@@ -92,14 +92,14 @@ pass "card picked by discovery (no TTY), staged, verified, committed by serve (j
 
 expect_fail "an unknown option at the end is named as unknown" "unknown option --bogus for \`ingest\`" mc ingest "$CARD" "${ING[@]}" --bogus
 echo "== already dumped: --yes refuses, --force re-ingests and logs it; a copy of the card is yellow, never green"
-grep -q "dump: 2 copies · on server \[green\]" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not green"; }
+grep -q "dump: 2 copies · on server$" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not shown as safe"; }
 expect_fail "--yes refuses a card this client already dumped" "already dumped: this card was ingested here as mag $F1 (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force" \
   mc ingest "$CARD" "${ING[@]}"
 expect_fail "already dumped: no TTY, no --yes: asked, not copied" "confirmation needed" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 </dev/null
 [ "$(ls "$CLI/staging" | grep -cE '^[0-9]{8}_')" = 1 ] || fail "a refused re-ingest copied something"
 mkdir -p "$W/copy" && cp -a "$CARD" "$W/copy/A7SIII_COPY"
 cards=$(mc cards --scan-root "$W/copy")
-grep -q "dump: files match an ingested mag \[yellow\] (mag $F1, from another volume)" <<<"$cards" || { echo "$cards"; fail "a copy of the card must be yellow with the note"; }
+grep -q "dump: files match an ingested mag (mag $F1, from another volume)" <<<"$cards" || { echo "$cards"; fail "a copy of the card must say it matches, with the note"; }
 expect_fail "--yes refuses a card whose files match a mag from another volume" "the files on this card match mag $F1, ingested from another volume" \
   mc ingest "$W/copy/A7SIII_COPY" "${ING[@]}"
 # --force without --yes on a non-TTY: refused at the final question, so nothing was forced

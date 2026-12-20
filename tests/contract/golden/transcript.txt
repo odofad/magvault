@@ -1352,7 +1352,7 @@ deleted Dawn2 (T)
 $ mc cards --scan-root <W>/cards/vol
 --- stdout
  1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
-    dump: not dumped [red]
+    dump: not dumped
 --- stderr
 --- exit 0
 
@@ -1360,7 +1360,7 @@ $ mc cards --scan-root <W>/cards/vol
 $ mc cards --details --scan-root <W>/cards/vol
 --- stdout
  1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
-    dump: not dumped [red]
+    dump: not dumped
     shoot date  20/05/2025  14:02 – 15:30
     clips       2
     total size  380.0 KB
