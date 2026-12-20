@@ -172,7 +172,7 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool, su
         &format!("Prepare of {}", disk.path),
         fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()], sudo),
     )?;
-    let root = PathBuf::from(mount.lines().last().unwrap_or(""));
+    let root = mounted_at(&mount)?;
     let b = BackupFile {
         role: Role::Master,
         set_id: util::uuid_v4()?,
@@ -235,7 +235,7 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
         &format!("Prepare of {}", disk.path),
         fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()], sudo),
     )?;
-    let root = PathBuf::from(mount.lines().last().unwrap_or(""));
+    let root = mounted_at(&mount)?;
     let mb = BackupFile::load(mroot)?.ok_or_else(|| Error::new("the master lost its magvault-backup.txt".into()))?;
     let b = BackupFile { role: Role::Slave, created: time::iso_utc(time::now_secs()), host: util::hostname(), ..mb };
     b.save(&root)?;
@@ -378,9 +378,33 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     Ok(())
 }
 
+/// Where the helper mounted the new drive: the last line of its output, which must be an
+/// absolute path to a folder that exists. Anything else is refused, so the backup file is
+/// never written where the program happens to run (rulebook section 10: process output is
+/// untrusted).
+fn mounted_at(out: &str) -> Result<PathBuf> {
+    let last = out.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
+    let p = PathBuf::from(last);
+    if !p.is_absolute() || !p.is_dir() {
+        crate::bail!("the helper did not say where it mounted the drive (it said {:?})", util::esc(last));
+    }
+    Ok(p)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mount_point_must_be_an_existing_absolute_folder() {
+        let dir = crate::testkit::scratch("usb-mounted-at");
+        let said = format!("formatting …\n{}\n\n", dir.display());
+        assert_eq!(mounted_at(&said).unwrap(), dir);
+        for bad in ["", "relative/path", "/no/such/folder/here"] {
+            assert!(mounted_at(bad).unwrap_err().msg().contains("did not say where it mounted"), "{bad:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_refused_sudo_password_is_logged_as_a_refused_clean_or_prepare() {
