@@ -117,7 +117,7 @@ pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
                 cancel_requested, error, created_at, started_at, finished_at, output_root
          FROM encoder_jobs
          ORDER BY CASE status WHEN ?1 THEN 0 WHEN ?2 THEN 1 WHEN ?3 THEN 2 ELSE 3 END,
-                  CASE WHEN status IN (?4, ?5) THEN finished_at END DESC, priority DESC, created_at, id",
+                  CASE WHEN status IN (?4, ?5) THEN finished_at END DESC, priority DESC, created_at, rowid",
         &[
             s(JobStatus::Running),
             s(JobStatus::Queued),
@@ -219,13 +219,14 @@ pub fn has_job(db: &Db, mag_id: &str, kind: JobType) -> Result<bool> {
     Ok(c.is_some_and(|c| c.n > 0))
 }
 
-/// The oldest of the highest-priority queued jobs.
+/// The oldest of the highest-priority queued jobs. Jobs made in the same second (`created_at`
+/// has whole seconds) go in the order they were made (`rowid`), never by their random id.
 ///
 /// # Errors
 /// A database error.
 pub fn next_queued(db: &Db) -> Result<Option<String>> {
     let j: Option<Id> = db.query_one_as(
-        "SELECT id FROM encoder_jobs WHERE status = ?1 ORDER BY priority DESC, created_at, id LIMIT 1",
+        "SELECT id FROM encoder_jobs WHERE status = ?1 ORDER BY priority DESC, created_at, rowid LIMIT 1",
         &[s(JobStatus::Queued)],
     )?;
     Ok(j.map(|j| j.id))
@@ -678,6 +679,22 @@ mod tests {
             clip_ids: &clips,
         };
         create(db, &j).unwrap()
+    }
+
+    #[test]
+    fn jobs_made_in_the_same_second_run_in_the_order_they_were_made() {
+        let (db, dir) = db("same-second");
+        let now = "2026-12-03T10:00:00Z";
+        // Their ids are random: make jobs until a later one sorts before the first.
+        let mut ids = vec![new_job(&db, JobType::Custom, 0, now)];
+        while ids.len() < 64 && ids.last() >= ids.first() {
+            ids.push(new_job(&db, JobType::Custom, 0, now));
+        }
+        assert!(ids.last() < ids.first(), "{ids:?}");
+        assert_eq!(next_queued(&db).unwrap().as_deref(), Some(ids[0].as_str()));
+        let listed: Vec<String> = jobs(&db, 0).unwrap().into_iter().map(|j| j.id).collect();
+        assert_eq!(listed, ids, "the list in the same order");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
