@@ -153,7 +153,12 @@ pub fn choose_project(
         let k = known.iter().find(|k| &k.id == id).ok_or_else(|| {
             Error::new(format!("project {id} is not an open project known to this client (connect once to refresh)"))
         })?;
-        ingest::ProjectChoice::Existing { id: k.id.clone(), name: k.name.clone(), status: "open".into(), kind: k.kind }
+        ingest::ProjectChoice::Existing {
+            id: k.id.clone(),
+            name: k.name.clone(),
+            status: crate::projects::store::ProjectStatus::Open,
+            kind: k.kind,
+        }
     } else {
         let name = ingest::project_name_arg(a)?;
         let rows: Vec<ingest::Known> = known

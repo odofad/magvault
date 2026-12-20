@@ -53,7 +53,7 @@ pub fn build_record(
         folder: folder.into(),
         project_uuid: project.id().into(),
         project_name: project.name().into(),
-        project_status: project.status().into(),
+        project_status: project.status().as_str().into(),
         project_kind: project.kind().as_str().into(),
         shoot_date: d.shoot_date.clone(),
         camera_profile_id: Some(d.cam.id.clone()),

@@ -108,7 +108,7 @@ pub enum ProjectChoice {
     Existing {
         id: String,
         name: String,
-        status: String,
+        status: crate::projects::store::ProjectStatus,
         kind: Kind,
     },
     /// A temp project the server does not have yet: created with this mag (server ingest),
@@ -122,6 +122,13 @@ pub enum ProjectChoice {
     },
 }
 
+/// A project the database has.
+impl From<crate::projects::store::Project> for ProjectChoice {
+    fn from(p: crate::projects::store::Project) -> ProjectChoice {
+        ProjectChoice::Existing { status: p.status(), id: p.id, name: p.name, kind: p.kind }
+    }
+}
+
 impl ProjectChoice {
     pub fn id(&self) -> &str {
         match self {
@@ -133,10 +140,10 @@ impl ProjectChoice {
             ProjectChoice::Existing { name, .. } | ProjectChoice::New { name, .. } => name,
         }
     }
-    pub fn status(&self) -> &str {
+    pub fn status(&self) -> crate::projects::store::ProjectStatus {
         match self {
-            ProjectChoice::Existing { status, .. } => status,
-            ProjectChoice::New { .. } => "open",
+            ProjectChoice::Existing { status, .. } => *status,
+            ProjectChoice::New { .. } => crate::projects::store::ProjectStatus::Open,
         }
     }
     pub fn kind(&self) -> Kind {
@@ -410,7 +417,12 @@ mod tests {
     }
 
     pub(super) fn existing(id: &str, kind: Kind) -> ProjectChoice {
-        ProjectChoice::Existing { id: id.into(), name: "Night".into(), status: "open".into(), kind }
+        ProjectChoice::Existing {
+            id: id.into(),
+            name: "Night".into(),
+            status: crate::projects::store::ProjectStatus::Open,
+            kind,
+        }
     }
 
     /// The confirmed values of an FS5 card (what the operator would accept).

@@ -116,7 +116,12 @@ fn into_mags(s: &Server) -> impl Fn(&str) -> PathBuf + '_ {
 
 fn existing_real(s: &Server) -> ProjectChoice {
     project(s, &uuid(1), "Night", Kind::Real, Some(25));
-    ProjectChoice::Existing { id: uuid(1), name: "Night".into(), status: "open".into(), kind: Kind::Real }
+    ProjectChoice::Existing {
+        id: uuid(1),
+        name: "Night".into(),
+        status: magvault::projects::store::ProjectStatus::Open,
+        kind: Kind::Real,
+    }
 }
 
 fn new_temp() -> ProjectChoice {

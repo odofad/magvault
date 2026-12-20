@@ -570,12 +570,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
 /// producer merges them in the Project manager.
 pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Result<ProjectChoice> {
     use crate::projects::store;
-    let existing = |p: store::Project| ProjectChoice::Existing {
-        status: p.status().as_str().into(),
-        id: p.id,
-        name: p.name,
-        kind: p.kind,
-    };
+    let existing = ProjectChoice::from;
     match store::by_id(db, uuid)? {
         Some(p) if p.open => Ok(existing(p)),
         // A temp the producer merged: its mags went into the real project, and so does this

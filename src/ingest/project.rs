@@ -32,12 +32,7 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
                 crate::bail!("--project {name:?} does not match the name of project {id} ({:?})", row.name);
             }
         }
-        let p = ProjectChoice::Existing {
-            status: row.status().as_str().into(),
-            id: row.id,
-            name: row.name,
-            kind: row.kind,
-        };
+        let p = ProjectChoice::from(row);
         let current = project_requirements(db, &p)?;
         return with_requirements(p, a, &current);
     }
@@ -121,7 +116,7 @@ pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
                 return Ok(ProjectChoice::Existing {
                     id: one.id.clone(),
                     name: one.name.clone(),
-                    status: "open".into(),
+                    status: crate::projects::store::ProjectStatus::Open,
                     kind,
                 })
             }
@@ -157,7 +152,7 @@ mod tests {
     fn an_open_real_project_is_chosen_before_an_open_temp_of_the_same_name() {
         let rows = [known("t", true, Kind::Temp), known("r", true, Kind::Real), known("old", false, Kind::Real)];
         let p = pick_project("Night", &rows).unwrap();
-        assert_eq!((p.id(), p.kind(), p.status()), ("r", Kind::Real, "open"));
+        assert_eq!((p.id(), p.kind(), p.status()), ("r", Kind::Real, crate::projects::store::ProjectStatus::Open));
         let p = pick_project("Night", &rows[..1]).unwrap();
         assert_eq!((p.id(), p.kind()), ("t", Kind::Temp), "the open temp when there is no open real project");
     }
@@ -185,7 +180,7 @@ mod tests {
             }
             other => panic!("expected a new project, got {other:?}"),
         }
-        assert_eq!((p.kind(), p.status()), (Kind::Temp, "open"));
+        assert_eq!((p.kind(), p.status()), (Kind::Temp, crate::projects::store::ProjectStatus::Open));
         assert!(p.summary_line().contains("(T)"), "a temp project is marked (T) in the summary");
         assert!(!existing(REAL, Kind::Real).summary_line().contains("(T)"));
     }
