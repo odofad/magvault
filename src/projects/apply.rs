@@ -168,7 +168,7 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
     for (id, folder) in mags {
         let r = catalog::load_record(db, id)
             .and_then(|rec| rec.ok_or_else(|| Error::new("not in the database".into())))
-            .and_then(|rec| crate::reconcile::rewrite_from_db(&cfg.paths.mags.join(folder), &rec));
+            .and_then(|rec| crate::reconcile::rewrite_from_db(cfg, &cfg.paths.mags.join(folder), &rec));
         if let Err(e) = r {
             log.warn(
                 "project",

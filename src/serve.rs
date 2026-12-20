@@ -530,15 +530,13 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     debug_assert_eq!(expected_of(&entries).len(), rec.manifest.len());
     let mut rec = rec;
     let kind = project.kind().as_str();
-    if rec.project_uuid != project.id() || rec.project_name != project.name() || rec.project_kind != kind {
+    if rec.project_uuid != project.id() || rec.project_name != project.name() || card.projects.len() != 1 {
         // The server's values win: a temp the producer renamed, approved or merged (the
-        // UUID then is the real project's), or a card from before Phase 2 without
-        // `project_kind`. Rewrite the uploaded magcard before it moves into mags/
-        // (magcard.txt is an MHL ignore pattern, so the ASC MHL history stays valid).
+        // UUID then is the real project's). Rewrite the uploaded magcard before it moves
+        // into mags/ (magcard.txt is an MHL ignore pattern, so the ASC MHL history stays
+        // valid). The commit puts the mag's number on it.
         let mut card = card;
-        card.set("project_uuid", project.id());
-        card.set("project_name", project.name());
-        card.set("project_kind", kind);
+        card.projects = catalog::one_project(project.id(), project.name());
         if project.kind() == crate::projects::Kind::Real {
             card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }
@@ -546,6 +544,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     }
     rec.project_uuid = project.id().to_string();
     rec.project_name = project.name().to_string();
+    rec.projects = catalog::one_project(project.id(), project.name());
     rec.project_kind = kind.to_string();
     // The server's own requirements check (authoritative; the client showed the warning).
     let req = ingest::project_requirements(db, &project)?;

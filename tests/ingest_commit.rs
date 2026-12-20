@@ -95,7 +95,7 @@ fn ingest_card(
         let rec = ingest::build_record(&folder, &mag_uuid, project, &d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
         let check = magvault::cardinfo::Check::default();
-        ingest::write_cards(&st.dir, &rec, &d.cam.name, &ingest::CardExtras::new(&d, project, &check), &entries, &c4s)?;
+        ingest::write_cards(&st.dir, &rec, &d.cam, &ingest::CardExtras::new(&d, project, &check), &entries, &c4s)?;
         ingest::commit_db(&s.db, &rec, &entries, &probe.clips, "default-320p", project, &st.dir, &final_dir(&folder))
     })();
     st.finish(result.is_ok());
@@ -155,8 +155,12 @@ fn a_verified_copy_is_committed_as_one_mag_of_a_real_project_with_its_320p_job()
     assert_eq!((job.kind, job.clips_total), (JobType::P320, 2), "every clip of the mag");
     // The committed mag is what reconcile expects: files, card and database agree.
     let rec = catalog::load_record(&s.db, &i.mag_uuid).unwrap().unwrap();
-    let rep = magvault::reconcile::check_one(&s.cfg, &rec, Some("Sony PXW-FS5"), true).unwrap();
+    let rep = magvault::reconcile::check_one(&s.cfg, &rec, Some(&details(&s).cam), true).unwrap();
     assert!(rep.integrity.is_empty() && rep.rewritten.is_empty(), "{rep:?}");
+    // The card in mags/ has the mag's number in its project (PLAN.md D2), from the commit.
+    let card = magvault::magcard::MagCard::parse(&std::fs::read_to_string(dir.join("magcard.txt")).unwrap()).unwrap();
+    let p = card.first_project().unwrap();
+    assert_eq!((p.number, p.display_name.ends_with("_FS5_Mag01")), (Some(1), true), "{p:?}");
 }
 
 #[test]

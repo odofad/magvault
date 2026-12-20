@@ -35,6 +35,11 @@ mkreal() { # <config dir> <data dir> <name> <fps>
 CFG="$W/config"
 DATA="$W/data"
 mv_() { "$MV" --config "$CFG" "$@"; }
+# The first line of a magcard's `# projects` section (uuid | name | number | display name),
+# and its uuid and name (magvault-magcard/2, PLAN.md D3).
+card_project() { awk '/^# projects$/{p=1;next} p&&/^# /{next} p&&/^$/{exit} p{print;exit}' "$1"; }
+card_puuid() { card_project "$1" | awk -F' [|] ' '{print $1}'; }
+card_pname() { card_project "$1" | awk -F' [|] ' '{print $2}'; }
 # What an ingest leaves in incoming/ (serve's own spool folders do not count).
 inc_left() { ls -A "$1" | grep -vxE '\.(clients|results|producer|producer-results|admin)' || true; }
 
@@ -139,7 +144,7 @@ cp "$DATA/mags/$FOLDER/magcard.txt" "$W/card-before.txt"
 out=$(mv_ reconcile "$FOLDER"); echo "$out"
 grep -q "rewritten $FOLDER" <<<"$out" || fail "card not rewritten"
 CARDF="$DATA/mags/$FOLDER/magcard.txt"
-grep -q '^notes: Corrected in database$' "$CARDF" && grep -q '^gamma: S-Log2$' "$CARDF" && grep -q '^project_name: ACME Campaign 2025$' "$CARDF" || fail "card not from DB"
+grep -q '^notes: Corrected in database$' "$CARDF" && grep -q '^gamma: S-Log2$' "$CARDF" && [ "$(card_pname "$CARDF")" = "ACME Campaign 2025" ] || fail "card not from DB"
 grep -q '^PRIVATE/M4ROOT/CLIP/A001_C001.mov | 4 | 0 |  | sunset |  |  | Sun setting behind the stage | $' "$CARDF" || { sed -n '/# logging/,$p' "$CARDF"; fail "logging section"; }
 BK=( "$DATA/mags/$FOLDER/.magvault/"magcard.*.backup )
 [ "${#BK[@]}" = 1 ] && cmp -s "${BK[0]}" "$W/card-before.txt" || fail "backup"
@@ -204,7 +209,7 @@ msg = db.execute("select level, message from project_log where project_id=?", (p
 assert msg[0][0] == "INFO" and msg[0][1].startswith(f"Temp project created with mag {sys.argv[2]} (by "), msg
 assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-GOP: requirement warning
 EOF
-grep -qx "project_kind: temp" "$DATA/mags/$TF/magcard.txt" && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
+card_project "$DATA/mags/$TF/magcard.txt" | grep -qE ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
 grep -q "Night shoot (T)  requires 25 fps · intra  · 1 warning(s) in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
 out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 mod links;
 mod logging;
-pub use links::{link_mag, mag_number, named_links, unlink_mag, NamedLink};
+pub use links::{link_mag, mag_number, named_links, projects_of, unlink_mag, MagProject, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
     clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, save_clip_log, tag_names, tags_of,

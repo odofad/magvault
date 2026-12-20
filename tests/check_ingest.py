@@ -65,18 +65,24 @@ ok(f"{len(src)} files copied byte-identical with mtimes, .DS_Store and ._ files 
 
 # ---- magcard -------------------------------------------------------------------------
 text = open(os.path.join(mag, "magcard.txt"), encoding="utf-8").read()
-header, rest = text.split("\n# manifest\n", 1)
+header, rest = text.split("\n# projects\n", 1)
+projects_part, rest = rest.split("\n# manifest\n", 1)
 manifest_part, logging_part = rest.split("\n# logging\n", 1)
 h = dict(line.split(": ", 1) if ": " in line else (line.rstrip(":"), "") for line in header.strip().splitlines())
-for k in ["format", "mag_uuid", "mag_folder", "project_uuid", "project_name", "project_status", "shoot_date",
+for k in ["format", "mag_uuid", "mag_folder", "shoot_date",
           "camera_profile_id", "camera_model", "file_format", "gamma", "gamut", "source_label", "ingested_by",
           "ingested_at", "updated_at", "notes"]:
     assert k in h, k
-assert h["format"] == "magvault-magcard/1"
+assert h["format"] == "magvault-magcard/2"
+assert not any(k.startswith("project_") for k in h), h  # /1's project lines are the # projects section (D3)
+prows = [l for l in projects_part.splitlines() if l and not l.startswith("#")]
+assert len(prows) == 1, prows
+project_uuid, project_name, mag_number, display_name = prows[0].split(" | ")
 assert h["mag_uuid"] == mag_uuid and h["mag_folder"] == folder
 assert h["camera_profile_id"] == "sony-a7siii" and h["camera_model"] == "Sony A7S III"
 assert (h["file_format"], h["gamma"], h["gamut"]) == ("ProRes RAW", "S-Log3", "S-Gamut3.Cine")
-assert h["project_name"] == "ACME_Campaign_2025" and h["project_status"] == "open" and h["project_kind"] == "real"
+assert project_name == "ACME_Campaign_2025" and mag_number == "1"
+assert display_name == f"{folder[0:4]}_{folder[4:6]}_{folder[6:8]}_ACME_Campaign_2025_A7SIII_Mag01", display_name
 assert h["notes"] == "Second unit, stage left"
 assert h["shoot_date"] == f"{folder[0:4]}-{folder[4:6]}-{folder[6:8]}"
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", h["ingested_at"])
@@ -95,7 +101,7 @@ for rel, (size, sha, mtime) in manifest.items():
     assert sha == hashlib.sha256(b).hexdigest(), rel
 assert " note with spaces .txt" in "".join(manifest), "leading/trailing spaces preserved"
 assert [l for l in logging_part.splitlines() if l and not l.startswith("#")] == []
-ok("magcard.txt: header complete, manifest = relative paths + correct SHA-256, empty logging section")
+ok("magcard.txt: header complete, the project with the mag's number and name, manifest = relative paths + correct SHA-256, empty logging section")
 
 # ---- ASC MHL -------------------------------------------------------------------------
 names = sorted(os.listdir(os.path.join(mag, "ascmhl")))
@@ -133,7 +139,7 @@ db = sqlite3.connect(os.path.join(data, "db", "magvault.sqlite"))
 db.row_factory = sqlite3.Row
 assert db.execute("pragma journal_mode").fetchone()[0] == "delete"  # rollback journal (producer reads it)
 p = db.execute("select * from projects where kind <> 'unassigned'").fetchall()  # the fixed Unassigned aside (D4)
-assert len(p) == 1 and p[0]["name"] == "ACME_Campaign_2025" and p[0]["status"] == "open" and p[0]["id"] == h["project_uuid"]
+assert len(p) == 1 and p[0]["name"] == "ACME_Campaign_2025" and p[0]["status"] == "open" and p[0]["id"] == project_uuid
 assert p[0]["kind"] == "real"
 mrow = db.execute("select * from mags where id = ?", (mag_uuid,)).fetchone()
 assert mrow["folder"] == folder and mrow["status"] == "online"  # its project: the link below (schema 8)

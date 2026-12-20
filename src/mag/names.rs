@@ -29,6 +29,12 @@ pub fn display_name(p: &Parts) -> String {
     format!("{date}_{}_{}_Mag{number}", word(p.project), word(p.camera))
 }
 
+/// A name made before the mag had a number (`…_MagNew`) with its number `n`.
+pub fn numbered(name: &str, n: i64) -> String {
+    let base = name.strip_suffix("MagNew").unwrap_or(name);
+    format!("{base}Mag{n:02}")
+}
+
 /// A part of a name (D1): no spaces; anything but letters, digits, `_` and `-` becomes `_`;
 /// runs of `_` collapse, and none is left at either end.
 pub fn word(s: &str) -> String {
@@ -128,6 +134,8 @@ mod tests {
         assert_eq!(p("Lions At Home", "FX6", Some(3)), "2025_05_20_Lions_At_Home_FX6_Mag03");
         assert_eq!(p("Unassigned", "A7SIII", Some(100)), "2025_05_20_Unassigned_A7SIII_Mag100");
         assert_eq!(p("Night", "FS5", None), "2025_05_20_Night_FS5_MagNew", "before serve has committed it");
+        assert_eq!(numbered(&p("Night", "FS5", None), 7), p("Night", "FS5", Some(7)));
+        assert_eq!(numbered(&p("Night", "FS5", None), 123), p("Night", "FS5", Some(123)));
         assert_eq!(word("  Lions: at home / B-unit!! "), "Lions_at_home_B-unit");
         assert_eq!(word("Ödön (2026)"), "Ödön_2026", "letters beyond ASCII stay");
         let shorts = BTreeMap::from([("sony-ilme-fx6".to_string(), "FX6".to_string())]);

@@ -312,7 +312,7 @@ fn copy_and_commit(
     interrupt::check()?;
     let rec = build_record(&folder, &mag_uuid, project, d, &entries);
     let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();
-    write_cards(&st.dir, &rec, &d.cam.name, &plan.extras, &entries, &c4s)?;
+    write_cards(&st.dir, &rec, &d.cam, &plan.extras, &entries, &c4s)?;
     // Last point where a stop signal is honoured. From here the rename into mags/ and the
     // database commit run to the end; a signal arriving now is held off (PLAN.md Threat model).
     interrupt::check()?;

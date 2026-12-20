@@ -23,6 +23,11 @@ EOF
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
 # Conditions serve's next pass makes true, for wait_for (tests/lib.sh).
+# The first line of a magcard's `# projects` section (uuid | name | number | display name),
+# and its uuid and name (magvault-magcard/2, PLAN.md D3).
+card_project() { awk '/^# projects$/{p=1;next} p&&/^# /{next} p&&/^$/{exit} p{print;exit}' "$1"; }
+card_puuid() { card_project "$1" | awk -F' [|] ' '{print $1}'; }
+card_pname() { card_project "$1" | awk -F' [|] ' '{print $2}'; }
 server_log_has() { grep -q "$1" "$SRV"/logs/*.log; }
 client_lists() { mc projects | grep -q "$1"; }
 # serve writes its heartbeat into two folders: the clients' (.results, read by the gate) and

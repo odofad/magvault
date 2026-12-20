@@ -371,7 +371,7 @@ impl Ingest<'_> {
         let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
         ingest::rsync_copy(&probe.root, &rels, dir, list, self.ui)?;
         ingest::verify_tree(dir, &ingest::expected_of(&m.entries), "verifying", self.ui)?;
-        ingest::write_cards(dir, &m.rec, &self.d.cam.name, self.extras, &m.entries, &m.c4s)
+        ingest::write_cards(dir, &m.rec, &self.d.cam, self.extras, &m.entries, &m.c4s)
     }
 
     /// The local copies the route asks for: local staging (and the field set when
@@ -419,7 +419,7 @@ impl Ingest<'_> {
         if let Some(t) = self.server {
             let sent = match local {
                 Some(dir) => sync::send(t, cc, dir, folder, ui),
-                None => send_direct(t, cc, self.probe, m, &self.d.cam.name, self.extras, ui),
+                None => send_direct(t, cc, self.probe, m, &self.d.cam, self.extras, ui),
             };
             match sent {
                 Ok(()) => {
@@ -644,7 +644,7 @@ fn send_direct(
     cc: &ClientConfig,
     probe: &Probe,
     m: &NewMag,
-    cam_name: &str,
+    cam: &crate::profiles::CameraProfile,
     extras: &ingest::CardExtras,
     ui: &dyn Ui,
 ) -> Result<()> {
@@ -652,7 +652,7 @@ fn send_direct(
     let st = Staged::create(&cc.staging.join(".incoming"), folder)?;
     let r = (|| -> Result<()> {
         std::fs::create_dir(&st.dir).ctx(format!("cannot create {}", st.dir.display()))?;
-        ingest::write_cards(&st.dir, rec, cam_name, extras, entries, c4s)?;
+        ingest::write_cards(&st.dir, rec, cam, extras, entries, c4s)?;
         let rels: Vec<&str> = probe.files.iter().map(|f| f.rel.as_str()).collect();
         t.upload(&probe.root, &rels, folder, &st.list, ui)?;
         let meta = internal_files(&st.dir)?;

@@ -1,7 +1,7 @@
 //! Conflict handling (PLAN.md "Conflict handling", tech spec §9.3):
 //!
 //! - Database is authoritative for metadata. If `magcard.txt` differs from the database
-//!   (header fields or `# logging` section), the old card is copied to
+//!   (header fields, `# projects` or `# logging` section), the old card is copied to
 //!   `.magvault/magcard.YYYYMMDD-HHMMSS.backup` (UTC) and a fresh card is written from
 //!   the database. Only the newest backup is kept ("single .magvault/magcard.*.backup",
 //!   PLAN.md "Logging on the mag card").
@@ -17,7 +17,7 @@ use crate::log::Log;
 use crate::magcard::{self, MagCard, HEADER_KEYS};
 use crate::mhl;
 use crate::probe;
-use crate::profiles;
+use crate::profiles::{self, CameraProfile};
 use crate::textfile::atomic_write;
 use crate::time;
 use std::collections::BTreeMap;
@@ -54,9 +54,7 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
     let mut reports = Vec::new();
     for id in ids {
         let rec = catalog::load_record(&db, &id)?.expect("id came from the database");
-        let model =
-            rec.camera_profile_id.as_ref().and_then(|p| cams.iter().find(|c| &c.id == p)).map(|c| c.name.clone());
-        let rep = check_one(cfg, &rec, model.as_deref(), verify_hashes)?;
+        let rep = check_one(cfg, &rec, camera_of(&rec, &cams), verify_hashes)?;
         if !rep.integrity.is_empty() {
             log.error("system", &format!("Integrity problem in mag {}", rep.folder), &rep.integrity);
             integrity_event(&db, &log, cfg, &rep, &format!("integrity problem in mag {}", rep.folder));
@@ -121,7 +119,14 @@ fn internal(rel: &str) -> bool {
         || rel.starts_with(&format!("{BACKUP_DIR}/"))
 }
 
-pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, verify_hashes: bool) -> Result<Report> {
+/// The mag's camera profile, when it is installed.
+pub fn camera_of<'a>(rec: &MagRecord, cams: &'a [CameraProfile]) -> Option<&'a CameraProfile> {
+    rec.camera_profile_id.as_ref().and_then(|p| cams.iter().find(|c| &c.id == p))
+}
+
+/// Check one mag against the database. `camera` is its installed camera profile; without
+/// one the card's camera model and the camera in its names are not compared.
+pub fn check_one(cfg: &Config, rec: &MagRecord, camera: Option<&CameraProfile>, verify_hashes: bool) -> Result<Report> {
     let mut rep = Report { folder: rec.folder.clone(), ..Default::default() };
     let dir = cfg.paths.mags.join(&rec.folder);
     if !dir.is_dir() {
@@ -162,13 +167,13 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
 
     // Card vs database.
     let card_path = dir.join(magcard::FILE_NAME);
-    let expected = card_from_record(rec, camera_model);
+    let expected = card_from_record(rec, camera);
     let existing = match read_card(&card_path, &mut rep)? {
         Card::Read(c) => Some(c),
         Card::Missing => None,
         Card::Unreadable => {
             if rep.integrity.is_empty() {
-                write_card(&dir, &card_path, rec, camera_model, None, true)?;
+                write_card(&dir, &card_path, rec, camera, None, true)?;
                 rep.rewritten.push("unreadable card".into());
             }
             return Ok(rep);
@@ -177,7 +182,7 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
     };
     let Some(card) = existing else {
         if rep.integrity.is_empty() {
-            write_card(&dir, &card_path, rec, camera_model, None, false)?;
+            write_card(&dir, &card_path, rec, camera, None, false)?;
             rep.rewritten.push("card was missing".into());
         }
         return Ok(rep);
@@ -195,10 +200,13 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
         .filter(|k| card.get(k).unwrap_or("") != expected.get(k).unwrap_or(""))
         .map(|k| k.to_string())
         .collect();
-    if let Some(m) = camera_model {
-        if card.get("camera_model").unwrap_or("") != m {
+    if let Some(c) = camera {
+        if card.get("camera_model").unwrap_or("") != c.name {
             differs.push("camera_model".into());
         }
+    }
+    if !same_projects(&card.projects, &expected.projects, camera) {
+        differs.push("projects".into());
     }
     if card.logging != expected.logging {
         differs.push("logging".into());
@@ -213,9 +221,20 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera_model: Option<&str>, veri
         ));
         return Ok(rep);
     }
-    write_card(&dir, &card_path, rec, camera_model, Some(&card), true)?;
+    write_card(&dir, &card_path, rec, camera, Some(&card), true)?;
     rep.rewritten = differs;
     Ok(rep)
+}
+
+/// The card's projects are the database's: the same projects in the same order with the
+/// same numbers, and the same names when the camera profile is installed (D2: a name is
+/// never stale; without the profile the camera in a name is not known).
+fn same_projects(card: &[magcard::CardProject], db: &[magcard::CardProject], camera: Option<&CameraProfile>) -> bool {
+    let names = camera.is_some();
+    card.len() == db.len()
+        && card.iter().zip(db).all(|(c, d)| {
+            (&c.uuid, &c.name, c.number) == (&d.uuid, &d.name, d.number) && (!names || c.display_name == d.display_name)
+        })
 }
 
 /// What [`check_one`] found where the card should be.
@@ -253,8 +272,9 @@ fn read_card(card_path: &Path, rep: &mut Report) -> Result<Card> {
 /// After a Project manager change (merge, approve, rename): rewrite the mag's card from the
 /// database (PLAN.md "Assignment pull-back": previous card backed up, folder unchanged).
 /// Keys the database does not manage are kept, except the new-temp keys
-/// (`project_requirements`, `project_notes`) once the project is real.
-pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
+/// (`project_requirements`, `project_notes`) once the project is real. The camera profiles
+/// are read from `cfg` for the names on the card (D2).
+pub fn rewrite_from_db(cfg: &Config, dir: &Path, rec: &MagRecord) -> Result<()> {
     let card_path = dir.join(magcard::FILE_NAME);
     let text = std::fs::read_to_string(&card_path).ok();
     if let Some(named) = text.as_deref().and_then(magcard::newer) {
@@ -266,7 +286,8 @@ pub fn rewrite_from_db(dir: &Path, rec: &MagRecord) -> Result<()> {
             o.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }
     }
-    write_card(dir, &card_path, rec, None, old.as_ref(), true)
+    let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
+    write_card(dir, &card_path, rec, camera_of(rec, &cams), old.as_ref(), true)
 }
 
 /// Back up the current card (if any) and write a fresh one from the database.
@@ -274,7 +295,7 @@ fn write_card(
     dir: &Path,
     card_path: &Path,
     rec: &MagRecord,
-    camera_model: Option<&str>,
+    camera: Option<&CameraProfile>,
     old: Option<&MagCard>,
     backup: bool,
 ) -> Result<()> {
@@ -288,10 +309,10 @@ fn write_card(
     lock.lock().ctx("cannot lock magcard")?;
 
     let now = time::now_secs();
-    let mut card = card_from_record(rec, camera_model);
+    let mut card = card_from_record(rec, camera);
     card.set("updated_at", time::iso_utc(now));
     if let Some(old) = old {
-        if camera_model.is_none() {
+        if camera.is_none() {
             card.set("camera_model", old.get("camera_model").unwrap_or(""));
         }
         for (k, v) in &old.header {
@@ -438,13 +459,13 @@ mod tests {
         let (s, dir, rec) = install("rec-newer");
         let newer = std::fs::read_to_string(dir.join(magcard::FILE_NAME))
             .unwrap()
-            .replace("format: magvault-magcard/1", "format: magvault-magcard/2")
-            + "\n# projects\nx | y | 1 | z\n";
+            .replace("format: magvault-magcard/2", "format: magvault-magcard/3")
+            + "\n# places\nx | y\n";
         std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
         let rep = check_one(&s.cfg, &rec, None, false).unwrap();
         assert!(rep.rewritten.is_empty(), "{rep:?}");
-        assert!(rep.integrity.iter().any(|p| p.contains("magvault-magcard/2, newer than this build")), "{rep:?}");
-        let e = rewrite_from_db(&dir, &rec).unwrap_err();
+        assert!(rep.integrity.iter().any(|p| p.contains("magvault-magcard/3, newer than this build")), "{rep:?}");
+        let e = rewrite_from_db(&s.cfg, &dir, &rec).unwrap_err();
         assert!(e.msg().contains("update Magvault on this machine"), "{}", e.msg());
         assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
         assert_eq!(backups(&dir), 0);
@@ -480,9 +501,39 @@ mod tests {
     #[test]
     fn the_camera_model_from_the_profile_is_part_of_the_comparison() {
         let (s, dir, rec) = install("rec-model");
-        assert_eq!(check_one(&s.cfg, &rec, Some("Sony PXW-FS5"), false).unwrap().rewritten, ["camera_model"]);
-        assert_eq!(card_of(&dir).get("camera_model"), Some("Sony PXW-FS5"));
-        assert!(check_one(&s.cfg, &rec, Some("Sony PXW-FS5"), false).unwrap().rewritten.is_empty(), "settled");
+        let fs5 = crate::testkit::camera(&s, "sony-pxw-fs5");
+        // The card was written without the profile: its model was empty and its name had the
+        // profile's id where the short name goes.
+        assert_eq!(check_one(&s.cfg, &rec, Some(&fs5), false).unwrap().rewritten, ["camera_model", "projects"]);
+        let card = card_of(&dir);
+        assert_eq!(card.get("camera_model"), Some("Sony PXW-FS5"));
+        assert!(card.projects[0].display_name.contains("_FS5_Mag01"), "{:?}", card.projects);
+        assert!(check_one(&s.cfg, &rec, Some(&fs5), false).unwrap().rewritten.is_empty(), "settled");
+        assert!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten.is_empty(), "no profile: names not compared");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_is_rewritten_when_its_projects_are_not_the_databases_and_a_version_1_card_becomes_2() {
+        let (s, dir, _) = install("rec-projects");
+        let other = "cce28b9f-0000-4000-8000-0000000000d1";
+        crate::testkit::project(&s.db, other, "Lions", Kind::Real, Some(25));
+        crate::mag::store::link_mag(&s.db, M, other, "2026-12-02T00:00:00Z", "op").unwrap();
+        let rec = catalog::load_record(&s.db, M).unwrap().unwrap();
+        assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["projects"]);
+        let names: Vec<_> = card_of(&dir).projects.iter().map(|p| (p.name.clone(), p.number)).collect();
+        assert_eq!(names, [("Night".to_string(), Some(1)), ("Lions".to_string(), Some(1))]);
+        // A /1 card (one project, no number) is read and written again as /2.
+        let p = &rec.projects[0];
+        let v1 = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
+        let v1 = v1.replace("format: magvault-magcard/2", "format: magvault-magcard/1");
+        let (head, rest) = v1.split_once("\n# projects\n").unwrap();
+        let rest = rest.split_once("\n# manifest\n").unwrap().1;
+        let v1 = format!("{head}\nproject_uuid: {}\nproject_name: {}\n\n# manifest\n{rest}", p.uuid, p.name);
+        std::fs::write(dir.join(magcard::FILE_NAME), &v1).unwrap();
+        assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["format", "projects"]);
+        let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
+        assert!(text.starts_with("format: magvault-magcard/2\n") && !text.contains("project_uuid:"), "{text}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -495,10 +546,10 @@ mod tests {
         card.set("camera_model_hint", "PXW-FS5");
         write_card_text(&dir, &card);
         rec.project_kind = Kind::Temp.as_str().into();
-        rewrite_from_db(&dir, &rec).unwrap();
+        rewrite_from_db(&s.cfg, &dir, &rec).unwrap();
         assert_eq!(card_of(&dir).get("project_notes"), Some("B cam"), "still a temp: kept");
         rec.project_kind = Kind::Real.as_str().into();
-        rewrite_from_db(&dir, &rec).unwrap();
+        rewrite_from_db(&s.cfg, &dir, &rec).unwrap();
         let now = card_of(&dir);
         assert_eq!((now.get("project_requirements"), now.get("project_notes")), (None, None));
         assert_eq!(now.get("camera_model_hint"), Some("PXW-FS5"));

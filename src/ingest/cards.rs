@@ -51,6 +51,7 @@ pub fn build_record(
     MagRecord {
         mag_uuid: mag_uuid.into(),
         folder: folder.into(),
+        projects: crate::catalog::one_project(project.id(), project.name()),
         project_uuid: project.id().into(),
         project_name: project.name().into(),
         project_status: project.status().as_str().into(),
@@ -84,12 +85,12 @@ pub fn build_record(
 pub fn write_cards(
     dir: &Path,
     rec: &MagRecord,
-    camera_model: &str,
+    camera: &CameraProfile,
     extras: &CardExtras,
     entries: &[FileEntry],
     c4s: &[String],
 ) -> Result<()> {
-    let mut card = card_from_record(rec, Some(camera_model));
+    let mut card = card_from_record(rec, Some(camera));
     // Extra header keys (kept by reconcile); the database has no columns for them.
     for (k, v) in [
         ("camera_model_hint", &extras.model_hint),
@@ -147,7 +148,7 @@ mod tests {
         );
         assert_eq!(rec.manifest[0].mtime, "1970-01-01T00:00:00Z", "file times are stored as UTC");
         assert_eq!(rec.ingested_at, rec.updated_at);
-        let back = crate::catalog::record_from_card(&card_from_record(&rec, Some(&d.cam.name))).unwrap();
+        let back = crate::catalog::record_from_card(&card_from_record(&rec, Some(&d.cam))).unwrap();
         assert_eq!((back.folder, back.mag_uuid, back.manifest), (rec.folder, rec.mag_uuid, rec.manifest));
         let _ = std::fs::remove_dir_all(&s.root);
     }

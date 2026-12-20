@@ -51,6 +51,36 @@ pub fn named_links(db: &Db) -> Result<Vec<NamedLink>> {
     )
 }
 
+/// One of a mag's projects, with the mag's number there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MagProject {
+    pub project_id: String,
+    pub project_name: String,
+    pub mag_number: i64,
+}
+
+impl FromRow for MagProject {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(MagProject {
+            project_id: r.text("project_id")?,
+            project_name: r.text("name")?,
+            mag_number: r.int("mag_number")?,
+        })
+    }
+}
+
+/// `mag`'s projects, in the order it joined them (the first is [`FIRST_PROJECT`]).
+///
+/// # Errors
+/// A database error.
+pub fn projects_of(db: &Db, mag: &str) -> Result<Vec<MagProject>> {
+    db.query_as(
+        "SELECT l.project_id, p.name, l.mag_number FROM mag_projects l JOIN projects p ON p.id = l.project_id
+          WHERE l.mag_id = ?1 AND l.removed_at IS NULL ORDER BY l.added_at, l.rowid",
+        &[mag.into()],
+    )
+}
+
 /// A mag's link to one project.
 struct Link {
     number: i64,

@@ -74,7 +74,8 @@ fn merging_a_temp_moves_its_mags_queues_their_jobs_closes_it_and_rewrites_their_
     assert!(queue::has_job(&s.db, &with_clips, JobType::P320).unwrap(), "a 320p job for the mag with clips");
     assert!(!queue::has_job(&s.db, &no_clips, JobType::P320).unwrap(), "none for a mag without clips");
     let card = magvault::magcard::MagCard::parse(&std::fs::read_to_string(dir.join("magcard.txt")).unwrap()).unwrap();
-    assert_eq!(card.get("project_uuid"), Some(real.as_str()), "the card follows the database");
+    let projects: Vec<_> = card.projects.iter().map(|p| (p.uuid.as_str(), p.number.is_some())).collect();
+    assert_eq!(projects, [(real.as_str(), true)], "the card follows the database: the real project, numbered");
     assert!(dir.join(".magvault").is_dir(), "the previous card is backed up");
     assert_eq!(store::all_log_lines(&s.db, &temp).unwrap().len(), 1);
     assert_eq!(store::all_log_lines(&s.db, &real).unwrap().len(), 1);

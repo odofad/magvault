@@ -3,12 +3,18 @@
 
 use crate::db::Db;
 use crate::error::Result;
-use crate::magcard::{LoggingRow, MagCard, ManifestRow, FORMAT};
+use crate::mag::names::Camera;
+use crate::magcard::{CardProject, LoggingRow, MagCard, ManifestRow, FORMAT};
+use crate::profiles::CameraProfile;
 
 #[derive(Debug, Clone)]
 pub struct MagRecord {
     pub mag_uuid: String,
     pub folder: String,
+    /// Every project the mag is in, in the order it joined them (PLAN.md D3); the first is
+    /// the one below. The names are filled when the card is written ([`card_from_record`]).
+    pub projects: Vec<CardProject>,
+    /// The mag's first project (D1): the one it came in with at ingest or upload.
     pub project_uuid: String,
     pub project_name: String,
     pub project_status: String,
@@ -39,9 +45,6 @@ pub const COMPARED_KEYS: &[&str] = &[
     "format",
     "mag_uuid",
     "mag_folder",
-    "project_uuid",
-    "project_name",
-    "project_status",
     "shoot_date",
     "camera_profile_id",
     "file_format",
@@ -53,20 +56,17 @@ pub const COMPARED_KEYS: &[&str] = &[
     "notes",
 ];
 
-pub fn card_from_record(r: &MagRecord, camera_model: Option<&str>) -> MagCard {
+/// The card of a record. `camera` is the mag's camera profile when it is installed: its
+/// `name:` is the card's `camera_model` and its `short_name:` is in each project's name (D2).
+pub fn card_from_record(r: &MagRecord, camera: Option<&CameraProfile>) -> MagCard {
     let mut c = MagCard::default();
     c.set("format", FORMAT);
     c.set("mag_uuid", &r.mag_uuid);
     c.set("mag_folder", &r.folder);
-    c.set("project_uuid", &r.project_uuid);
-    c.set("project_name", &r.project_name);
-    c.set("project_status", &r.project_status);
-    if !r.project_kind.is_empty() {
-        c.set("project_kind", &r.project_kind);
-    }
+    c.projects = named_projects(r, camera);
     c.set("shoot_date", &r.shoot_date);
     c.set("camera_profile_id", r.camera_profile_id.clone().unwrap_or_default());
-    c.set("camera_model", camera_model.unwrap_or(""));
+    c.set("camera_model", camera.map_or("", |p| p.name.as_str()));
     c.set("file_format", &r.file_format);
     c.set("gamma", &r.gamma);
     c.set("gamut", &r.gamut);
@@ -78,6 +78,46 @@ pub fn card_from_record(r: &MagRecord, camera_model: Option<&str>) -> MagCard {
     c.manifest = r.manifest.clone();
     c.logging = r.logging.clone();
     c
+}
+
+/// The record's projects, each with the mag's name there (D2).
+fn named_projects(r: &MagRecord, camera: Option<&CameraProfile>) -> Vec<CardProject> {
+    let cam = match r.camera_profile_id.as_deref() {
+        _ if r.mixed_cameras => Camera::Mixed,
+        Some(id) => Camera::Profile(id),
+        None => Camera::Unknown,
+    };
+    with_names(&r.projects, &r.shoot_date, cam, camera.cloned().as_slice())
+}
+
+/// Name the card's projects (D2) from its own shoot day and camera, with these camera
+/// profiles: a client rewriting a card it holds.
+pub fn name_card(card: &mut MagCard, cams: &[CameraProfile]) {
+    let id = card.get("camera_profile_id").unwrap_or("");
+    let cam = match id {
+        _ if !card.get("mixed_cameras").unwrap_or("").is_empty() => Camera::Mixed,
+        "" => Camera::Unknown,
+        id => Camera::Profile(id),
+    };
+    card.projects = with_names(&card.projects, card.get("shoot_date").unwrap_or(""), cam, cams);
+}
+
+fn with_names(projects: &[CardProject], shoot_date: &str, cam: Camera, cams: &[CameraProfile]) -> Vec<CardProject> {
+    use crate::mag::names::{camera_part, display_name, short_names, Parts};
+    let camera = camera_part(cam, &short_names(cams));
+    projects
+        .iter()
+        .map(|p| CardProject {
+            display_name: display_name(&Parts { shoot_date, project: &p.name, camera: &camera, number: p.number }),
+            ..p.clone()
+        })
+        .collect()
+}
+
+/// A record's projects when it has its one project (ingest and upload, before serve has
+/// numbered the mag).
+pub fn one_project(uuid: &str, name: &str) -> Vec<CardProject> {
+    vec![CardProject { uuid: uuid.into(), name: name.into(), number: None, display_name: String::new() }]
 }
 
 /// Find a mag by full UUID or folder name.
@@ -94,6 +134,15 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(project) = crate::projects::store::by_id(db, &m.project_id)? else {
         return Ok(None);
     };
+    let projects = crate::mag::store::projects_of(db, mag_id)?
+        .into_iter()
+        .map(|p| CardProject {
+            uuid: p.project_id,
+            name: p.project_name,
+            number: Some(p.mag_number),
+            display_name: String::new(),
+        })
+        .collect();
     let manifest = crate::mag::store::files_of(db, mag_id)?
         .into_iter()
         .map(|f| ManifestRow { rel: f.rel, size: f.size, sha256: f.sha256, mtime: f.mtime })
@@ -101,6 +150,7 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
     Ok(Some(MagRecord {
         project_status: project.status().as_str().to_string(),
         project_kind: project.kind.as_str().to_string(),
+        projects,
         project_uuid: project.id,
         project_name: project.name,
         mag_uuid: m.id,
@@ -133,22 +183,26 @@ fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
 
 /// A mag record from a `magcard.txt` written by a client (server commit of an upload).
 /// Every header value is checked; the manifest is taken as written (it is verified against
-/// the files before anything is committed).
+/// the files before anything is committed). A client's card names one project, its first
+/// (a `/1` card, from a client not yet updated, is read too); numbers are serve's to give.
 pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
     let get = |k: &str| card.get(k).unwrap_or("").to_string();
-    if get("format") != FORMAT {
-        crate::bail!("magcard format must be {FORMAT}");
+    if ![FORMAT, crate::magcard::FORMAT_1].contains(&get("format").as_str()) {
+        crate::bail!("magcard format must be {FORMAT} (or {})", crate::magcard::FORMAT_1);
     }
+    let Some(first) = card.first_project() else { crate::bail!("magcard names no project") };
     for (k, v) in &card.header {
         crate::textfile::check_card_field(&format!("magcard {k}"), v)?;
     }
     let rec = MagRecord {
         mag_uuid: get("mag_uuid"),
         folder: get("mag_folder"),
-        project_uuid: get("project_uuid"),
-        project_name: get("project_name"),
-        project_status: get("project_status"),
-        project_kind: get("project_kind"),
+        projects: one_project(&first.uuid, &first.name),
+        project_uuid: first.uuid.clone(),
+        project_name: first.name.clone(),
+        // The server's values (the project is looked up when the upload is committed).
+        project_status: String::new(),
+        project_kind: String::new(),
         shoot_date: get("shoot_date"),
         camera_profile_id: card.get("camera_profile_id").filter(|s| !s.is_empty()).map(str::to_string),
         file_format: get("file_format"),
@@ -225,35 +279,69 @@ mod tests {
         testkit::project(&s.db, P, "Night", Kind::Temp, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
         let rec = load_record(&s.db, M).unwrap().unwrap();
+        let cam = testkit::camera(&s, "sony-pxw-fs5");
         let _ = std::fs::remove_dir_all(&s.root);
-        MagCard::parse(&card_from_record(&rec, Some("Sony PXW-FS5")).render().unwrap()).unwrap()
+        MagCard::parse(&card_from_record(&rec, Some(&cam)).render().unwrap()).unwrap()
     }
 
     #[test]
     fn a_record_rendered_as_a_card_reads_back_as_the_same_record() {
         let card = client_card();
         let rec = record_from_card(&card).unwrap();
-        assert_eq!(
-            (rec.mag_uuid.as_str(), rec.project_uuid.as_str(), rec.project_kind.as_str()),
-            (M, P, Kind::Temp.as_str())
-        );
+        assert_eq!((rec.mag_uuid.as_str(), rec.project_uuid.as_str(), rec.project_name.as_str()), (M, P, "Night"));
+        assert_eq!(rec.projects, one_project(P, "Night"), "the number is serve's to give");
         assert_eq!(rec.folder, testkit::folder(M));
         assert_eq!(rec.manifest, card.manifest);
         assert_eq!(rec.status, MagStatus::Online.as_str(), "an upload is online once committed");
-        let again = card_from_record(&rec, card.get("camera_model"));
+        let again = card_from_record(&rec, None);
         for k in COMPARED_KEYS {
             assert_eq!(again.get(k), card.get(k), "{k}");
         }
+        // A client not yet updated writes /1: its project is read the same way.
+        let v1 = card.render().unwrap().replace("magvault-magcard/2", "magvault-magcard/1").replace(
+            &format!(
+                "# projects\n# {}\n{P} | Night | 1 | 2026_12_01_Night_FS5_Mag01\n",
+                crate::magcard::PROJECTS_COLUMNS
+            ),
+            "",
+        );
+        let v1 = v1.replacen("shoot_date:", &format!("project_uuid: {P}\nproject_name: Night\nshoot_date:"), 1);
+        let rec1 = record_from_card(&MagCard::parse(&v1).unwrap()).unwrap();
+        assert_eq!((rec1.project_uuid.as_str(), rec1.projects.len()), (P, 1), "{v1}");
+    }
+
+    #[test]
+    fn the_card_names_the_mag_in_each_of_its_projects() {
+        let s = testkit::server("catalog-names");
+        const R: &str = "cce28b9f-0000-4000-8000-0000000000c3";
+        testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        testkit::project(&s.db, R, "Lions At Home", Kind::Real, Some(25));
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
+        crate::mag::store::link_mag(&s.db, M, R, "2026-12-02T00:00:00Z", "op").unwrap();
+        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let card = card_from_record(&rec, Some(&testkit::camera(&s, "sony-pxw-fs5")));
+        let rows: Vec<_> = card.projects.iter().map(|p| (p.name.as_str(), p.number, p.display_name.as_str())).collect();
+        assert_eq!(
+            rows,
+            [
+                ("Night", Some(1), "2026_12_01_Night_FS5_Mag01"),
+                ("Lions At Home", Some(1), "2026_12_01_Lions_At_Home_FS5_Mag01")
+            ]
+        );
+        let unknown = card_from_record(&rec, None).projects[0].display_name.clone();
+        assert_eq!(unknown, "2026_12_01_Night_sony-pxw-fs5_Mag01", "a profile not installed: its id");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]
     fn a_client_card_with_a_bad_value_is_refused_before_anything_is_committed() {
         type Change = fn(&mut MagCard);
-        let bad: [(&str, Change); 11] = [
+        let bad: [(&str, Change); 12] = [
+            ("no project", |c| c.projects.clear()),
             ("format", |c| c.set("format", "magvault-mag/0")),
             ("mag uuid", |c| c.set("mag_uuid", "not-a-uuid")),
-            ("project uuid", |c| c.set("project_uuid", "../x")),
-            ("project name", |c| c.set("project_name", "  ")),
+            ("project uuid", |c| c.projects[0].uuid = "../x".into()),
+            ("project name", |c| c.projects[0].name = "  ".into()),
             ("shoot date", |c| c.set("shoot_date", "2026-13-01")),
             ("ingested at", |c| c.set("ingested_at", "yesterday")),
             ("field separator", |c| c.header.push(("camera_model_hint".into(), "a | b".into()))),

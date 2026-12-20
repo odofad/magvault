@@ -213,7 +213,7 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     crate::ingest::verify_tree(staging, &expected, "verifying", &ui)?;
     std::fs::rename(staging, &dest)?;
     if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
-        crate::reconcile::rewrite_from_db(&dest, &rec)?;
+        crate::reconcile::rewrite_from_db(cfg, &dest, &rec)?;
     }
     share_with_group(&dest, &group_source(cfg))
 }

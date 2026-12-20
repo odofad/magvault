@@ -28,6 +28,7 @@ pub fn commit_db(
             insert_temp_project(db, rec, project)?;
         }
         insert_mag(db, rec, entries)?;
+        number_card(db, rec, staging)?;
         let queue_proxy = !clips.is_empty() && project.kind() == Kind::Real;
         let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy)?;
         if queue_proxy {
@@ -98,6 +99,23 @@ fn committed_fields(
         ("bytes", entries.iter().map(|e| e.size).sum::<u64>().to_string()),
         ("by", rec.ingested_by.clone()),
     ]
+}
+
+/// Put the mag's number in each of its projects on the staged card (PLAN.md D2: `MagNew`
+/// until serve has committed it), so the card that appears in `mags/` has it. In the
+/// transaction: if the card cannot be written, nothing is committed.
+fn number_card(db: &Db, rec: &MagRecord, staging: &Path) -> Result<()> {
+    let path = staging.join(crate::magcard::FILE_NAME);
+    let text = std::fs::read_to_string(&path).ctx(format!("cannot read {}", path.display()))?;
+    let mut card =
+        crate::magcard::MagCard::parse(&text).map_err(|e| crate::error::Error::new(format!("magcard.txt: {e}")))?;
+    for p in &mut card.projects {
+        if let Some(n) = crate::mag::store::mag_number(db, &rec.mag_uuid, &p.uuid)? {
+            p.number = Some(n);
+            p.display_name = crate::mag::names::numbered(&p.display_name, n);
+        }
+    }
+    crate::textfile::atomic_write(&path, card.render()?.as_bytes())
 }
 
 /// A new temp project, created with its first mag (and the line in its log).

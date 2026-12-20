@@ -83,7 +83,7 @@ DF=$(awk '/^ingested /{print $2}' "$W/t2.out")
 grep -q " | Dusk | fps=25 | .* | $DF | Night unit$" "$CCFG/temp-projects.txt" || { cat "$CCFG/temp-projects.txt"; fail "mag not recorded on the temp"; }
 expect_fail "a temp with a mag is locked (edit)" "locked: 1 mag(s) assigned here" mc projects edit Dusk --require-fps 50
 expect_fail "a temp with a mag is locked (delete)" "locked: 1 mag(s) assigned here" mc projects delete Dusk --yes
-grep -qx "project_uuid: $DUSK" "$CLI/staging/$DF/magcard.txt" && grep -qx "project_kind: temp" "$CLI/staging/$DF/magcard.txt" \
+[ "$(card_puuid "$CLI/staging/$DF/magcard.txt")" = "$DUSK" ] \
   && grep -qx "project_requirements: fps=25" "$CLI/staging/$DF/magcard.txt" && grep -qx "project_notes: Night unit" "$CLI/staging/$DF/magcard.txt" || fail "temp keys on the staged magcard"
 mc sync > "$W/t3.out" 2>&1 || { cat "$W/t3.out"; fail "sync Dusk"; }
 [ "$(sql "select id, kind, requirements, notes from projects where name='Dusk'")" = "$DUSK|temp|fps=25|Night unit" ] || fail "server temp Dusk from the magcard"
@@ -102,15 +102,16 @@ mc ingest "$CARD" "${NI[@]}" --require-fps 25 > "$W/n1.out" 2>/dev/null || fail 
 mc ingest "$CARD" "${NI[@]}" > "$W/n2.out" 2>/dev/null || fail "offline Night 2 (reuses the local temp)"
 N1=$(awk '/^ingested /{print $2}' "$W/n1.out"); N2=$(awk '/^ingested /{print $2}' "$W/n2.out")
 NIGHT=$(sql "select id from projects where name='Night' and kind='real'")
-U1=$(awk -F': ' '/^project_uuid:/{print $2}' "$CLI/staging/$N1/magcard.txt")
-U2=$(awk -F': ' '/^project_uuid:/{print $2}' "$CLI/staging/$N2/magcard.txt")
+U1=$(card_puuid "$CLI/staging/$N1/magcard.txt")
+U2=$(card_puuid "$CLI/staging/$N2/magcard.txt")
+card_project "$CLI/staging/$N1/magcard.txt" | grep -qE "^$U1 [|] Night [|]  [|] 2026_11_20_Night_A7SIII_MagNew$" || fail "client card: no number before serve commits"
 [ -n "$U1" ] && [ "$U1" = "$U2" ] && [ "$U1" != "$NIGHT" ] || fail "offline ingests did not share one local temp ($U1 / $U2)"
 pass "two offline ingests reuse the client's own temp project UUID"
 mc sync > "$W/n3.out" 2>&1 || { cat "$W/n3.out"; fail "sync Night"; }
 [ "$(sql "select kind from projects where name='Night' order by kind")" = "$(printf 'real\ntemp')" ] || fail "expected the real Night and a separate temp Night"
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$U1' and m.folder in ('$N1','$N2')")" = 2 ] || fail "Night mags not in the client's temp"
 [ "$(sql "select count(*) from mag_projects where project_id='$NIGHT' and removed_at is null")" = 0 ] || fail "mags merged into the real project by name"
-grep -qx "project_uuid: $U1" "$SRV/mags/$N1/magcard.txt" || fail "magcard project changed"
+card_project "$SRV/mags/$N1/magcard.txt" | grep -qE "^$U1 [|] Night [|] [12] [|] 2026_11_20_Night_A7SIII_Mag0[12]$" || fail "server card: project and number after commit"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 0 ] || fail "temp mags encoded"
 grep -q "^ok  *$N1" <<<"$(ms reconcile "$N1")" || fail "reconcile temp mag"
 wait_for 10 client_lists "  Night (T)  requires 25 fps" || true
@@ -149,7 +150,7 @@ grep -q "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag
 [ "$(sql "select kind, name, approved_by from projects where id='$DUSK'")" = "real|Dusk Final|$ME" ] || fail "approved row"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF' and j.status='queued'")" = 1 ] || fail "no 320p job after approve"
 [ "$(sql "select count(*) from clips c join mags m on m.id=c.mag_id where m.folder='$DF' and c.proxy_status!='pending'")" = 0 ] || fail "clips not pending"
-grep -qx "project_name: Dusk Final" "$SRV/mags/$DF/magcard.txt" && grep -qx "project_kind: real" "$SRV/mags/$DF/magcard.txt" \
+[ "$(card_pname "$SRV/mags/$DF/magcard.txt")" = "Dusk Final" ] \
   && ! grep -q "^project_requirements:" "$SRV/mags/$DF/magcard.txt" && ls "$SRV/mags/$DF/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "server card after approve"
 grep -q "^ok  *$DF" <<<"$(ms reconcile "$DF")" || fail "reconcile after approve"
 pass "approve: temp becomes real under a new name, 320p job queued, server magcard rewritten (backup kept), reconciles"
@@ -162,7 +163,7 @@ grep -q "Night (T) merged into Night: 2 mag(s), 2 320p job(s) queued" <<<"$out" 
 sql "select message from project_log where project_id='$U1'" | grep -q "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
 sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s), 2 320p job(s) queued" || fail "merge not in the target's project log"
 for f in "$N1" "$N2"; do
-  grep -qx "project_uuid: $NIGHT" "$SRV/mags/$f/magcard.txt" || fail "server card of $f after merge"
+  [ "$(card_puuid "$SRV/mags/$f/magcard.txt")" = "$NIGHT" ] || fail "server card of $f after merge"
   grep -q "^ok  *$f" <<<"$(ms reconcile "$f")" || fail "reconcile $f after merge"
 done
 expect_fail "a merged temp is not reopened" "was merged into $NIGHT" ms projects reopen "$U1"
@@ -171,7 +172,7 @@ pass "merge: mags move to the real project with 320p jobs, temp closed, recorded
 # Pull-back: the client's staged cards follow on the next sync.
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync for pull-back"; }
 grep -q "assigned  $N1  now in project Night  (local staging; card rewritten)" <<<"$out" && grep -q "assigned  $DF  now in project Dusk Final  (local staging" <<<"$out" || { echo "$out"; fail "pull-back output"; }
-grep -qx "project_uuid: $NIGHT" "$CLI/staging/$N1/magcard.txt" && grep -qx "project_kind: real" "$CLI/staging/$N1/magcard.txt" || fail "staged card not pulled back"
+[ "$(card_puuid "$CLI/staging/$N1/magcard.txt")" = "$NIGHT" ] || fail "staged card not pulled back"
 ls "$CLI/staging/$N1/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "staged card backup"
 grep -q "Mag $N1: magcard now in project Night (local staging; previous card backed up)" "$CLI"/logs/*.log || fail "pull-back not logged"
 out=$(mc sync 2>&1); grep -q "^assigned" <<<"$out" && { echo "$out"; fail "pull-back repeated"; }
@@ -185,18 +186,18 @@ mc ingest "$CARD" "${LI[@]}" > "$W/l1.out" 2>/dev/null || fail "Late 1"
 LATE=$(sql "select id from projects where name='Late'")
 mc ingest "$CARD" "${LI[@]}" --no-sync > "$W/l2.out" 2>/dev/null || fail "Late 2 (offline)"
 L2=$(awk '/^ingested /{print $2}' "$W/l2.out")
-grep -qx "project_uuid: $LATE" "$CLI/staging/$L2/magcard.txt" || fail "Late 2 not in the temp"
+[ "$(card_puuid "$CLI/staging/$L2/magcard.txt")" = "$LATE" ] || fail "Late 2 not in the temp"
 ms projects merge Late --into Field >/dev/null || fail "merge Late"
 FIELD=$(sql "select id from projects where name='Field'")
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync after merge"; }
 [ "$(sql "select l.project_id from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where m.folder='$L2'")" = "$FIELD" ] || fail "upload naming a merged temp not redirected"
-grep -qx "project_uuid: $FIELD" "$SRV/mags/$L2/magcard.txt" && grep -qx "project_name: Field" "$SRV/mags/$L2/magcard.txt" || fail "server card of the redirected mag"
+[ "$(card_project "$SRV/mags/$L2/magcard.txt" | cut -d'|' -f1-2)" = "$FIELD | Field " ] || fail "server card of the redirected mag"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$L2'")" = 1 ] || fail "redirected mag not queued for 320p"
 grep -q "assigned  $L2  now in project Field  (local staging" <<<"$out" || { echo "$out"; fail "redirected mag not pulled back on the client"; }
 pass "an upload naming a merged temp goes into the real project (320p job, server card, client pull-back)"
 
 ms projects rename "Dusk Final" --name "Dusk 2026" >/dev/null || fail "rename"
-grep -qx "project_name: Dusk 2026" "$SRV/mags/$DF/magcard.txt" || fail "card after rename"
+[ "$(card_pname "$SRV/mags/$DF/magcard.txt")" = "Dusk 2026" ] || fail "card after rename"
 expect_fail "rename to a real project's name" "already named \"Field\"" ms projects rename "Dusk 2026" --name Field
 pass "rename: name and server cards follow"
 

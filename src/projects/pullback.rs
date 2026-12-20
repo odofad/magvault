@@ -5,7 +5,7 @@
 //! clients (gate `assignments`). On every sync the client fetches that mapping (cached in
 //! `<config>/assignments.cache`) and rewrites the magcards it holds whose project differs:
 //! in local staging and on every mounted field-set drive (master and slave). Only the
-//! project keys change; the previous card is backed up next to it (`.magvault/`), the
+//! card's `# projects` change (named with the client's camera profiles, D2); the previous card is backed up next to it (`.magvault/`), the
 //! folder name stays, media is not copied again. A set that is not mounted keeps its old
 //! cards until it is (`magvault staging`/`cards` still show what the drive says).
 
@@ -14,6 +14,7 @@ use crate::config::ClientConfig;
 use crate::error::Result;
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
+use crate::profiles::CameraProfile;
 use crate::projects::Kind;
 use crate::published::{parse_assignments, Assignment, ASSIGNMENTS_FORMAT};
 use crate::textfile::atomic_write;
@@ -51,7 +52,7 @@ pub struct Rewritten {
 }
 
 /// Rewrite the project keys of one mag folder's card if the mapping says otherwise.
-fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<String>> {
+fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>, cams: &[CameraProfile]) -> Result<Option<String>> {
     let path = dir.join(magcard::FILE_NAME);
     let Ok(text) = std::fs::read_to_string(&path) else { return Ok(None) };
     // A newer card is said and left as it is (the version guard, PLAN.md D3); a card that
@@ -62,9 +63,8 @@ fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<St
         Err(_) => return Ok(None),
     };
     let Some(a) = card.get("mag_uuid").and_then(|m| map.get(m)) else { return Ok(None) };
-    let same = card.get("project_uuid") == Some(a.project.as_str())
-        && card.get("project_name") == Some(a.name.as_str())
-        && card.get("project_kind").unwrap_or("") == a.kind.as_str();
+    let first = card.first_project();
+    let same = card.projects.len() == 1 && first.is_some_and(|p| p.uuid == a.project && p.name == a.name);
     if same {
         return Ok(None);
     }
@@ -75,9 +75,8 @@ fn apply_one(dir: &Path, map: &BTreeMap<String, Assignment>) -> Result<Option<St
         &bdir.join(format!("magcard.{}.backup", crate::time::backup_stamp(crate::time::now_secs()))),
         text.as_bytes(),
     )?;
-    card.set("project_uuid", a.project.clone());
-    card.set("project_name", a.name.clone());
-    card.set("project_kind", a.kind.as_str());
+    card.projects = crate::catalog::one_project(&a.project, &a.name);
+    crate::catalog::name_card(&mut card, cams);
     if a.kind == Kind::Real {
         card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
     }
@@ -117,9 +116,10 @@ pub fn apply(
     if map.is_empty() {
         return out;
     }
+    let cams = crate::profiles::load_cameras(&cc.cameras).profiles;
     for (place, root) in places {
         for (folder, dir) in mag_dirs(&root) {
-            match apply_one(&dir, map) {
+            match apply_one(&dir, map, &cams) {
                 Ok(Some(project)) => {
                     log.info(
                         "sync",
@@ -158,41 +158,42 @@ mod tests {
     }
 
     #[test]
-    fn rewrites_only_project_keys_and_backs_up() {
+    fn rewrites_only_the_projects_and_backs_up() {
         let dir = std::env::temp_dir().join(format!("mv-pullback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut card = MagCard::default();
-        for (k, v) in [
-            ("format", "magcard/1"),
-            ("mag_uuid", MAG),
-            ("project_uuid", TEMP),
-            ("project_name", "Night"),
-            ("project_status", "open"),
-            ("project_kind", "temp"),
-            ("project_requirements", "fps=25"),
-            ("notes", "keep me"),
-        ] {
-            card.set(k, v);
-        }
-        std::fs::write(dir.join(magcard::FILE_NAME), card.render().unwrap()).unwrap();
+        // A card a client wrote before Phase 7 (/1): read, and written back as /2.
+        let v1 = format!(
+            "format: magvault-magcard/1\nmag_uuid: {MAG}\nproject_uuid: {TEMP}\nproject_name: Night\n\
+             project_status: open\nproject_kind: temp\nshoot_date: 2026-12-01\ncamera_profile_id: sony-ilme-fx6\n\
+             project_requirements: fps=25\nnotes: keep me\n"
+        );
+        std::fs::write(dir.join(magcard::FILE_NAME), v1).unwrap();
         let mut map = BTreeMap::new();
         map.insert(MAG.to_string(), Assignment { project: REAL.into(), name: "ACME".into(), kind: Kind::Real });
-        assert_eq!(apply_one(&dir, &map).unwrap().as_deref(), Some("ACME"));
-        let after = MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap();
+        let fx6 = crate::profiles::parse_camera(
+            Path::new("sony-ilme-fx6.cam"),
+            include_str!("../../share/cameras/sony-ilme-fx6.cam"),
+        )
+        .unwrap();
+        assert_eq!(apply_one(&dir, &map, &[fx6]).unwrap().as_deref(), Some("ACME"));
+        let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
+        assert!(text.starts_with("format: magvault-magcard/2\n"), "{text}");
+        let after = MagCard::parse(&text).unwrap();
+        let p = after.first_project().unwrap();
         assert_eq!(
-            (after.get("project_uuid"), after.get("project_name"), after.get("project_kind")),
-            (Some(REAL), Some("ACME"), Some("real"))
+            (p.uuid.as_str(), p.name.as_str(), p.number, p.display_name.as_str()),
+            (REAL, "ACME", None, "2026_12_01_ACME_FX6_MagNew")
         );
         assert_eq!((after.get("notes"), after.get("project_requirements")), (Some("keep me"), None));
         let backups: Vec<_> = std::fs::read_dir(dir.join(crate::reconcile::BACKUP_DIR)).unwrap().flatten().collect();
         assert_eq!(backups.len(), 1);
         assert!(std::fs::read_to_string(backups[0].path()).unwrap().contains(TEMP));
-        assert_eq!(apply_one(&dir, &map).unwrap(), None, "nothing to do the second time");
+        assert_eq!(apply_one(&dir, &map, &[]).unwrap(), None, "nothing to do the second time");
         // The version guard (PLAN.md D3): a newer card is said and left as it is.
-        let newer = format!("format: magvault-magcard/2\nmag_uuid: {MAG}\n\n# projects\n{TEMP} | Night | 1 | x\n");
+        let newer = format!("format: magvault-magcard/3\nmag_uuid: {MAG}\n\n# projects\n{TEMP} | Night | 1 | x\n");
         std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
-        assert!(apply_one(&dir, &map).unwrap_err().msg().contains("newer than this build"));
+        assert!(apply_one(&dir, &map, &[]).unwrap_err().msg().contains("newer than this build"));
         assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
         let _ = std::fs::remove_dir_all(&dir);
     }

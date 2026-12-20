@@ -89,7 +89,7 @@ fn clip(db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
 /// Rewrite the mag's card from the database; the card it replaces becomes the backup.
 fn write_card(cfg: &Config, db: &Db, m: &store::Mag) -> Result<()> {
     let rec = catalog::load_record(db, &m.id)?.ok_or_else(|| Error::new(format!("no mag {}", m.id)))?;
-    crate::reconcile::rewrite_from_db(&cfg.paths.mags.join(&m.folder), &rec)
+    crate::reconcile::rewrite_from_db(cfg, &cfg.paths.mags.join(&m.folder), &rec)
         .map_err(|e| Error::with(e.kind(), format!("the mag card of {} cannot be written: {}", m.folder, e.msg())))
 }
 
