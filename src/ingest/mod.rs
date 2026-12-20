@@ -270,7 +270,7 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     let mut extra = requirement_lines(&req, &summary, &check);
     // Every mag with clips, in any project (PLAN.md D5).
     if !probe.clips.is_empty() {
-        extra.push(format!("proxy       320p job queued with profile {}", proxy_profile.id));
+        extra.push(proxy_line(cfg, &proxy_profile.id));
     }
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, a, &d, &project, &extra, ui);
@@ -280,6 +280,15 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     }
     let extras = CardExtras::new(&d, &project, &check);
     Ok(Plan { src, probe, d, project, check, extras, proxy_profile: proxy_profile.id.clone() })
+}
+
+/// The summary's 320p line: the profile serve will encode with. With the GPU set, serve uses
+/// the GPU profile and falls back to the CPU one; both are named.
+fn proxy_line(cfg: &Config, cpu: &str) -> String {
+    match crate::encoder::settings(cfg) {
+        Ok(s) if s.gpu => format!("proxy       320p job queued: {} (GPU), else {cpu}", s.gpu_profile),
+        _ => format!("proxy       320p job queued: {cpu}"),
+    }
 }
 
 /// Hash the card, copy it into incoming/, verify the copy, write the cards, then rename it
@@ -451,6 +460,19 @@ mod tests {
         std::fs::write(clips.join("Clip0002.MXF"), b"second clip").unwrap();
         std::fs::write(clips.join("Clip0001M01.XML"), b"<NonRealTimeMeta/>").unwrap();
         card
+    }
+
+    #[test]
+    fn the_320p_line_names_the_profile_serve_encodes_with() {
+        let mut s = testkit::server("ingest-proxy-line");
+        s.cfg.settings.encoder = crate::config::Encoder::Cpu;
+        assert_eq!(proxy_line(&s.cfg, "default-320p"), "proxy       320p job queued: default-320p");
+        s.cfg.settings.encoder = crate::config::Encoder::Gpu;
+        assert_eq!(
+            proxy_line(&s.cfg, "default-320p"),
+            "proxy       320p job queued: default-320p-gpu (GPU), else default-320p"
+        );
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]

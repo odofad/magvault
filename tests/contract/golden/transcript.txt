@@ -1174,7 +1174,7 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
-  proxy       320p job queued with profile default-320p
+  proxy       320p job queued: default-320p
   destination <W>/srv/mags/20250520_<new uuid>/
 
 error: confirmation needed but stdin is not a terminal; re-run with --yes after checking the values
@@ -1220,7 +1220,7 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
-  proxy       320p job queued with profile default-320p
+  proxy       320p job queued: default-320p
   destination <W>/srv/mags/20250520_<new uuid>/
 
 copying with rsync → <W>/srv/mags/.incoming/20250520_<UUID>/
