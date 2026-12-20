@@ -24,7 +24,7 @@ const THIRD_PARTY: &str = include_str!("../share/third-party.txt");
 /// Software Magvault runs but does not contain, with its licence.
 const TOOLS: [(&str, &str); 8] = [
     ("rsync and rrsync", "GPL-3.0"),
-    ("FFmpeg and ffprobe", "LGPL-2.1+ or GPL"),
+    ("FFmpeg and ffprobe", "GPL-2.0+ (Ubuntu)"),
     ("OpenZFS (zpool, zfs)", "CDDL-1.0"),
     ("OpenSSH (ssh, ssh-keygen)", "BSD"),
     ("smartmontools (smartctl)", "GPL-2.0"),
