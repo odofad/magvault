@@ -30,7 +30,6 @@ pub use transport::{parse_serve, ServerStatus, Transport, COMMITTER_DOWN};
 #[cfg(test)]
 mod tests {
     use crate::ingest;
-    use std::path::Path;
 
     #[test]
     fn rsync_progress2_lines() {
@@ -40,14 +39,5 @@ mod tests {
         );
         assert_eq!(ingest::parse_progress2("        32,768 100%  1.00MB/s"), Some((32_768, 32_768)));
         assert_eq!(ingest::parse_progress2("sending incremental file list"), None);
-    }
-
-    #[test]
-    fn debug_setting_yes_no() {
-        let f = Path::new("magvault.conf");
-        assert!(!crate::config::debug_setting(None, f).unwrap());
-        assert!(crate::config::debug_setting(Some("yes"), f).unwrap());
-        assert!(!crate::config::debug_setting(Some("no"), f).unwrap());
-        assert!(crate::config::debug_setting(Some("maybe"), f).is_err());
     }
 }

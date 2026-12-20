@@ -22,7 +22,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | File | Written by | Read by | Crosses machines | Version line | Round trip | Recorded |
 |---|---|---|---|---|---|---|
 | `<config>/path.conf` | `init` | `config` | no | `format: magvault-path/1` | partial (`textfile::config_parsing`) | yes |
-| `<config>/magvault.conf` | `init`, admin | `config` | no | `format: magvault/1` | partial (`textfile::config_parsing`) | yes |
+| `<config>/magvault.conf` | `init`, admin | `config` (`Settings`, checked whole at load and by `read_settings`, D50) | no | `format: magvault/1` | partial (`textfile::config_parsing`); checks `config::settings::a_bad_server_value_names_the_file_line_and_key` | yes |
 | `<config>/cameras/*.cam` | shipped, admin | `profiles` | copied to clients by hand | `format: magvault-camera/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
 | `<config>/encoders/*.enc` | shipped, admin | `profiles`, `encoder` | no | `format: magvault-encoder/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/1` | `magcard::roundtrip` | yes |
@@ -65,7 +65,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | File | Written by | Read by | Crosses machines | Version line | Round trip | Recorded |
 |---|---|---|---|---|---|---|
 | `<config>/path.conf` | `init --mode client` | `config` | no | `format: magvault-client-path/1` | partial | yes |
-| `<config>/magvault.conf` | `init --mode client` | `config` | no | `format: magvault/1` | partial | yes |
+| `<config>/magvault.conf` | `init --mode client` | `config` (`ClientSettings`, checked whole at load, D50) | no | `format: magvault/1` | partial; checks `config::settings::a_bad_client_value_names_its_line` | yes |
 | `<config>/temp-projects.txt` | `temps` | `temps` | no | `format: magvault-temp-projects/1`, above the `#` header | `temps::file_roundtrip` | yes |
 | `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | `format: magvault-projects/1` | `published::every_list_reads_back_what_it_wrote` | yes |
 | `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `published::every_list_reads_back_what_it_wrote` | yes |

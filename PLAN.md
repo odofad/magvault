@@ -58,7 +58,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D47 | A widened compliance measure is recounted, then ratcheted | in effect |
 | D48 | Schema 6: projects.merged_into; the unused seq columns dropped | built 20 December |
 | D49 | Project names match without letter case, everywhere | built 20 December |
-| D50 | magvault.conf is checked whole when it is loaded | decided 20 December; to build |
+| D50 | magvault.conf is checked whole when it is loaded | built 20 December |
 | D51 | Profile changes are requests serve applies | decided 20 December; to build |
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
 | D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
@@ -2414,8 +2414,9 @@ The owner decided on 20 December 2026, from the maintainability audit (B9), that
 The owner decided on 20 December 2026, from the maintainability audit (C16), that every setting in `magvault.conf` is checked when the config is loaded, not only where it is used.
 
 - **A bad value stops every command at once**, naming the key and its line, before anything is done. Until now only the command that used the value stopped (a bad `encoder:` stopped serve, while `magvault init` and the rest accepted the file).
-- **The way to fix it stays open:** `magvault settings` and the Settings screen still open with a bad value, so it can be corrected.
+- **The fix is in the file** (owner, 20 December 2026, replacing "`magvault settings` and the Settings screen still open"): every command stops, the TUI included, on the server and on clients. The server's `magvault settings` and Settings screen edit only `path.conf`, and saving needs serve, which a bad value stops, so they could not fix it. The error names the file, the line and the key, and the admin edits the file.
 - **Settings are typed**, parsed once into `Settings`; the settings read fresh without a restart (producer keys, zmag auto-backup) are checked the same way each time they are read.
+- **Built 20 December 2026** (`src/config/settings.rs`). Every line is checked, even one a later line sets again; the last value is used, an empty value is unset. The checks: `encoder` gpu or cpu; `log_retention_days` a whole number, 1 or more; `vaapi_device` an absolute path; `debug` yes or no; `producer_keys` client key labels (a bad label used to be dropped without a word); `zmag_auto_backup` on or off; on a client, `committer_wait` a number of seconds, `staging_autoclean` yes or no, `date_format` and `time_format` as before. Encoder profile names, ffprobe and ffmpeg are checked where they are used, since profiles and programs change apart from this file. The error reads `<file> line <n>: <key> must be …, not "<value>"`. `producer_keys` and `zmag_auto_backup` are read fresh through `config::read_settings`, with the same checks.
 
 ### D51. Profile changes are requests serve applies (decided 2026-12-20)
 

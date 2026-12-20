@@ -185,13 +185,15 @@ fn the_gate_waits_for_serves_answer_to_its_job_card() {
 }
 
 #[test]
-fn the_producer_list_for_the_gate_holds_the_valid_labels_of_the_setting() {
+fn the_producer_list_for_the_gate_holds_the_labels_of_the_setting_and_a_bad_one_stops_it() {
     let s = server("jc-producers");
     let (_, results) = gate_dirs(&s);
-    producer_keys(&s, "dit-a, Not Valid, dit-b");
+    producer_keys(&s, "dit-a, dit-b");
     projects::export_producers(&s.cfg, &results).unwrap();
-    assert_eq!(
-        std::fs::read_to_string(results.join(magvault::layout::List::Producers.file_name())).unwrap(),
-        "format: magvault-producers/1\ndit-a\ndit-b\n"
-    );
+    let list = results.join(magvault::layout::List::Producers.file_name());
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), "format: magvault-producers/1\ndit-a\ndit-b\n");
+    // D50: a label that is not one stops the export, naming the line; the list stays as it was.
+    producer_keys(&s, "Not Valid");
+    assert!(projects::export_producers(&s.cfg, &results).unwrap_err().msg().contains("producer_keys must list"));
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), "format: magvault-producers/1\ndit-a\ndit-b\n");
 }

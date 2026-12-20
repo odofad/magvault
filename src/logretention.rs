@@ -11,16 +11,6 @@ use std::path::Path;
 /// Days kept when `log_retention_days` is not set.
 pub const DEFAULT_DAYS: i64 = 30;
 
-/// `log_retention_days` as days: unset is the default; anything but a whole number of at
-/// least 1 is refused (the caller keeps the default and says so).
-pub fn days(setting: Option<&str>) -> Result<i64, String> {
-    let Some(v) = setting.map(str::trim) else { return Ok(DEFAULT_DAYS) };
-    match v.parse::<i64>() {
-        Ok(n) if n >= 1 => Ok(n),
-        _ => Err(format!("log_retention_days {v:?} is not a whole number of days (1 or more)")),
-    }
-}
-
 /// The oldest day kept: `today` (days since 1970-01-01) minus `days`.
 pub fn oldest_kept(today: i64, days: i64) -> String {
     let (y, m, d) = time::civil_from_days(today - days);
@@ -53,17 +43,12 @@ pub fn remove_old(dir: &Path, today: i64, days: i64) -> Removed {
     r
 }
 
-/// serve: clean up `dir` now, logging what was removed (one INFO line), what could not be
-/// (one WARN line) and a `log_retention_days` that cannot be used (WARN; the default is
-/// used).
-pub fn run(dir: &Path, setting: Option<&str>, log: &Log) {
-    let days = match days(setting) {
-        Ok(d) => d,
-        Err(e) => {
-            log.warn("system", &format!("{e}; keeping {DEFAULT_DAYS} days"));
-            DEFAULT_DAYS
-        }
-    };
+/// serve: clean up `dir` now, keeping `setting` days (`log_retention_days`, checked when the
+/// config was loaded; unset: [`DEFAULT_DAYS`]), logging what was removed (one INFO line) and
+/// what could not be (one WARN line).
+pub fn run(dir: &Path, setting: Option<u64>, log: &Log) {
+    // A century at most, so the date arithmetic stays in range.
+    let days = setting.map_or(DEFAULT_DAYS, |d| i64::try_from(d.min(36_500)).unwrap_or(DEFAULT_DAYS));
     let today = time::now_secs().div_euclid(86_400);
     let r = remove_old(dir, today, days);
     if !r.files.is_empty() {
@@ -84,16 +69,6 @@ pub fn run(dir: &Path, setting: Option<&str>, log: &Log) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_setting_is_whole_days_and_unset_is_30() {
-        assert_eq!(days(None), Ok(30));
-        assert_eq!(days(Some("7")), Ok(7));
-        assert_eq!(days(Some(" 90 ")), Ok(90));
-        for bad in ["0", "-3", "thirty", "1.5", ""] {
-            assert!(days(Some(bad)).unwrap_err().contains("not a whole number"), "{bad}");
-        }
-    }
 
     #[test]
     fn files_older_than_the_window_go_and_today_and_others_stay() {
@@ -125,19 +100,18 @@ mod tests {
     }
 
     #[test]
-    fn a_cleanup_logs_one_info_line_and_a_bad_setting_one_warn_line() {
+    fn a_cleanup_logs_one_info_line_and_nothing_when_nothing_goes() {
         let dir = crate::testkit::scratch("logretention-run");
         let old = "2020-01-01.log";
         std::fs::write(dir.join(old), b"x").unwrap();
         let log = Log::new(&dir);
-        run(&dir, Some("not-a-number"), &log);
+        run(&dir, None, &log);
         assert!(!dir.join(old).exists());
         let text = std::fs::read_to_string(dir.join(format!("{}.log", time::utc_date(time::now_secs())))).unwrap();
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 2, "{text}");
-        assert!(lines[0].contains("WARN   system") && lines[0].contains("keeping 30 days"), "{text}");
+        assert_eq!(lines.len(), 1, "{text}");
         assert!(
-            lines[1].contains(
+            lines[0].contains(
                 "INFO   system    log retention: removed 1 day file(s) older than 30 days; oldest date kept "
             ),
             "{text}"

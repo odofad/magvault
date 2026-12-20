@@ -108,7 +108,7 @@ impl Logs {
 /// Read the day files again when they changed (a new line, a new day), keeping the
 /// selected entry, or the newest one in follow mode.
 pub fn load(cfg: &Config, l: &mut Logs) {
-    l.retention = cfg.settings.log_retention_days.clone().unwrap_or_default();
+    l.retention = cfg.settings.log_retention_days.map(|d| d.to_string()).unwrap_or_default();
     read(&cfg.paths.logs, l);
 }
 

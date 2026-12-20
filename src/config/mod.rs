@@ -22,7 +22,7 @@ pub use client::{
 };
 pub use server::{check_incoming, ensure_roots, load, Config, Paths, REQUIRED_ROOTS, SERVER_PATH_KEYS};
 pub use settings::{
-    debug_setting, unknown_keys, ClientSettings, Settings, CLIENT_SETTINGS_KEYS, DEFAULT_COMMITTER_WAIT,
+    read_settings, unknown_keys, ClientSettings, Encoder, Settings, CLIENT_SETTINGS_KEYS, DEFAULT_COMMITTER_WAIT,
     SERVER_SETTINGS_KEYS,
 };
 

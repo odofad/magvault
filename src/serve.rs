@@ -194,7 +194,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
     // Log retention on startup, then every 24 h below (PLAN.md "Logs module").
-    let retention = || crate::logretention::run(&cfg.paths.logs, cfg.settings.log_retention_days.as_deref(), &log);
+    let retention = || crate::logretention::run(&cfg.paths.logs, cfg.settings.log_retention_days, &log);
     retention();
     let mut retained = std::time::Instant::now();
     let mut held = Held::default();

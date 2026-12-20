@@ -10,8 +10,13 @@ use std::path::Path;
 ///   (PLAN.md's `.enc` example uses `type: 320p   # 320p | hq | custom`).
 /// - Separator is `:`; `key=value` is also accepted.
 pub fn parse_config(text: &str) -> Vec<(String, String)> {
+    parse_config_numbered(text).into_iter().map(|(_, k, v)| (k, v)).collect()
+}
+
+/// [`parse_config`] with each pair's line number (from 1), for errors that name the line.
+pub fn parse_config_numbered(text: &str) -> Vec<(usize, String, String)> {
     let mut out = Vec::new();
-    for raw in text.lines() {
+    for (i, raw) in text.lines().enumerate() {
         let line = raw.trim_end_matches('\r');
         let t = line.trim();
         if t.is_empty() || t.starts_with('#') {
@@ -33,7 +38,7 @@ pub fn parse_config(text: &str) -> Vec<(String, String)> {
         if let Some(pos) = find_inline_comment(value) {
             value = &value[..pos];
         }
-        out.push((key.to_string(), value.trim().to_string()));
+        out.push((i + 1, key.to_string(), value.trim().to_string()));
     }
     out
 }

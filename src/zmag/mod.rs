@@ -79,13 +79,7 @@ impl Auto {
 /// magvault.conf is there but cannot be read: not "off", which would stop auto-backup
 /// without a word.
 pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
-    let text = crate::config::read_conf(config_dir)?;
-    Ok(crate::textfile::parse_config(&text)
-        .into_iter()
-        .filter(|(k, _)| k == AUTO_KEY)
-        .filter_map(|(_, v)| Auto::parse_word(&v))
-        .next_back()
-        .unwrap_or_default())
+    Ok(crate::config::read_settings(config_dir)?.zmag_auto_backup)
 }
 
 /// Turn auto-backup on or off in magvault.conf (serve, on a `zmag-auto` request).

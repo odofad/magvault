@@ -105,7 +105,7 @@ pub fn load(dir: &Path) -> Result<Config> {
     let mv_conf = dir.join(super::CONF_FILE);
     if mv_conf.exists() {
         let text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
-        settings = Settings::parse(&text);
+        settings = Settings::parse(&text, &mv_conf)?;
         unknown.extend(unknown_keys(&mv_conf, &text, SERVER_SETTINGS_KEYS));
     }
     crate::probe::configure_ffprobe(settings.ffprobe.as_deref());
@@ -212,11 +212,15 @@ mod tests {
             "format: magvault/1\nencoder: cpu\n# ffmpeg: /opt/ffmpeg\nvaapi_devcie: /dev/dri/x\n",
         );
         let cfg = load(&dir).unwrap();
-        assert_eq!(cfg.settings.encoder.as_deref(), Some("cpu"));
+        assert_eq!(cfg.settings.encoder, super::super::Encoder::Cpu);
         assert_eq!(cfg.settings.ffmpeg, None, "a commented key is not set");
         assert_eq!(cfg.unknown_keys.len(), 2, "one per misspelled key, from both files: {:?}", cfg.unknown_keys);
         assert!(cfg.unknown_keys[0].starts_with(&dir.join("path.conf").display().to_string()));
         assert!(cfg.unknown_keys[1].starts_with(&dir.join("magvault.conf").display().to_string()));
+        // D50: a bad value stops the load itself, so every command, naming the line.
+        write(&dir, "magvault.conf", "format: magvault/1\nencoder: fast\n");
+        let e = load(&dir).unwrap_err();
+        assert!(e.msg().ends_with("magvault.conf line 2: encoder must be gpu or cpu, not \"fast\""), "{}", e.msg());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -8,7 +8,6 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
-use crate::textfile::parse_config;
 use std::path::Path;
 use std::time::Duration;
 
@@ -29,13 +28,7 @@ pub fn log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
 /// magvault.conf is there but cannot be read: not "no producer keys", which would turn every
 /// producer into an operator without a word.
 pub fn producer_keys(cfg: &Config) -> Result<Vec<String>> {
-    let text = crate::config::read_conf(&cfg.dir)?;
-    Ok(parse_config(&text)
-        .into_iter()
-        .filter(|(k, _)| k == "producer_keys")
-        .flat_map(|(_, v)| crate::textfile::split_list(&v))
-        .filter(|l| crate::gate::valid_client(l))
-        .collect())
+    Ok(crate::config::read_settings(&cfg.dir)?.producer_keys)
 }
 
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
@@ -105,14 +98,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn producer_keys_are_the_valid_labels_of_every_producer_keys_line_read_fresh() {
+    fn producer_keys_are_the_labels_of_every_producer_keys_line_read_fresh_and_checked() {
         let s = crate::testkit::server("jobcard-keys");
         assert!(producer_keys(&s.cfg).unwrap().is_empty(), "none by default");
         let conf = s.cfg.dir.join("magvault.conf");
         let text = std::fs::read_to_string(&conf).unwrap();
-        std::fs::write(&conf, format!("{text}producer_keys: dit-a,  dit-b ,Not Valid\nproducer_keys: dit-c\n"))
-            .unwrap();
+        std::fs::write(&conf, format!("{text}producer_keys: dit-a,  dit-b\nproducer_keys: dit-c\n")).unwrap();
         assert_eq!(producer_keys(&s.cfg).unwrap(), ["dit-a", "dit-b", "dit-c"], "no restart needed");
+        // D50: a label that is not one is an error naming the line, not dropped without a word.
+        std::fs::write(&conf, format!("{text}producer_keys: dit-a, Not Valid\n")).unwrap();
+        let e = producer_keys(&s.cfg).unwrap_err();
+        assert!(e.msg().contains("producer_keys must list client key labels"), "{}", e.msg());
         // There but unreadable (a folder in its place: the tests may run as root): an error,
         // never "no producer keys".
         std::fs::remove_file(&conf).unwrap();
