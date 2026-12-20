@@ -273,6 +273,7 @@ mod tests {
     use super::super::*;
     use crate::cliplog::ShotType;
     use crate::tui::server::Popup;
+    use crate::tui::widgets::Note;
     use ratatui::crossterm::event::KeyCode;
 
     #[test]
@@ -428,7 +429,7 @@ mod tests {
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         // Leaving the screen takes its status line with it.
         a.popup = None;
-        a.status = Some((true, "marked open again".into()));
+        a.status = Some(Note::good("marked open again".into()));
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!((a.screen, a.status.clone()), (crate::tui::server::Screen::Dashboard, None));
     }

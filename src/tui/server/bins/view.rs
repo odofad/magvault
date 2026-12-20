@@ -189,6 +189,7 @@ pub(in crate::tui::server) fn help() -> Panel {
 mod tests {
     use super::super::fixtures::browser;
     use crate::tui::server::tests::screen;
+    use crate::tui::widgets::Note;
 
     #[test]
     fn the_screen_matches_the_mockup_at_both_sizes() {
@@ -247,7 +248,7 @@ mod tests {
         let s = screen(&app(), 120, 36);
         assert!(s.contains("e  Export bins") && s.contains("e Export bins ·"), "{s}");
         let mut a = browser();
-        a.status = Some((true, "refreshed · 3 export(s)".into()));
+        a.status = Some(Note::good("refreshed · 3 export(s)".into()));
         assert!(screen(&a, 120, 36).contains(" refreshed · 3 export(s)"), "the status area under the keys");
     }
 }

@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::profile_edit::{self as pe, Check, Draft, Entry, ProfileKind, Row};
 use crate::tui::input::cycle_in;
 use crate::tui::input::TextInput;
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 pub mod view;
@@ -78,7 +79,7 @@ pub struct Profiles {
     /// The in-use warnings of the open profile (encoder).
     pub in_use: Vec<Check>,
     /// The last thing that happened: (fine, text).
-    pub note: Option<(bool, String)>,
+    pub note: Option<Note>,
 }
 
 impl Profiles {
@@ -122,7 +123,7 @@ fn open(cfg: &Config, p: &mut Profiles) {
         Some(e) => match Draft::open(p.kind, &e.path) {
             Ok(d) => Some(d),
             Err(e) => {
-                p.note = Some((false, e.into_msg()));
+                p.note = Some(Note::warn(e.into_msg()));
                 None
             }
         },
@@ -141,13 +142,13 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
             let from = if copy { p.draft.as_ref() } else { None };
             match Draft::create(p.kind, &p.kind.dir(cfg), &id, from) {
                 Ok(d) => {
-                    p.note = Some((true, format!("{id} is new: fill it in, then Ctrl+S saves it")));
+                    p.note = Some(Note::good(format!("{id} is new: fill it in, then Ctrl+S saves it")));
                     p.draft = Some(d);
                     p.in_use.clear();
                     p.pane = Pane::Edit;
                     p.row = 0;
                 }
-                Err(e) => p.note = Some((false, e.into_msg())),
+                Err(e) => p.note = Some(Note::warn(e.into_msg())),
             }
         }
         ProfAct::Save => {
@@ -155,23 +156,23 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
             let id = d.id();
             match pe::save(cfg, d, &by) {
                 Ok(line) => {
-                    p.note = Some((true, line));
+                    p.note = Some(Note::good(line));
                     p.files = pe::list(p.kind, &p.kind.dir(cfg));
                     p.fsel = p.files.iter().position(|e| e.id == id).unwrap_or(0);
                     open(cfg, p);
                 }
-                Err(e) => p.note = Some((false, e.into_msg())),
+                Err(e) => p.note = Some(Note::warn(e.into_msg())),
             }
         }
         ProfAct::Delete => {
             let Some(e) = p.files.get(p.fsel).cloned() else { return };
             match pe::delete(cfg, p.kind, &e.path, &by) {
                 Ok(line) => {
-                    p.note = Some((true, line));
+                    p.note = Some(Note::good(line));
                     p.draft = None;
                     load(cfg, p);
                 }
-                Err(err) => p.note = Some((false, err.into_msg())),
+                Err(err) => p.note = Some(Note::warn(err.into_msg())),
             }
         }
     }
@@ -262,7 +263,7 @@ impl App {
                 self.screen = Screen::Dashboard;
                 return Some(Action::Refresh);
             }
-            Then::Reload => p.note = Some((true, "read from disk again".into())),
+            Then::Reload => p.note = Some(Note::good("read from disk again".into())),
             Then::File(i) => p.fsel = i,
             Then::Kind(k) => *p = Profiles { kind: k, pane: Pane::Type, ..Profiles::default() },
         }
@@ -275,11 +276,11 @@ impl App {
         let Some(d) = &p.draft else { return };
         match p.row() {
             Some(Row::Key("id")) => {
-                p.note = Some((false, "the id is the file name: c duplicates it under another".into()))
+                p.note = Some(Note::warn("the id is the file name: c duplicates it under another".into()))
             }
             Some(Row::Key(k)) => p.editing = Some(TextInput::new(d.value(k), 400)),
             Some(Row::Locked(what)) => {
-                p.note = Some((false, format!("{what} is always the source's, enforced at encode time")))
+                p.note = Some(Note::warn(format!("{what} is always the source's, enforced at encode time")))
             }
             None => {}
         }
@@ -296,7 +297,7 @@ impl App {
                 p.editing = None;
                 if let (Some(Row::Key(key)), Some(d)) = (p.row(), &mut p.draft) {
                     if let Err(e) = d.set(key, &v) {
-                        p.note = Some((false, e));
+                        p.note = Some(Note::warn(e));
                     }
                 }
             }
@@ -311,11 +312,11 @@ impl App {
         let p = &mut self.profiles;
         let d = p.draft.as_ref()?;
         if let Some(c) = d.checks().iter().find(|c| c.mark == pe::Mark::Bad) {
-            p.note = Some((false, format!("save blocked: {}", c.text)));
+            p.note = Some(Note::warn(format!("save blocked: {}", c.text)));
             return None;
         }
         if !d.dirty() {
-            p.note = Some((true, "nothing to save".into()));
+            p.note = Some(Note::good("nothing to save".into()));
             return None;
         }
         Some(Action::Profiles(ProfAct::Save))
@@ -330,7 +331,7 @@ impl App {
                 KeyCode::Enter => {
                     let id = text.text().trim().to_string();
                     if p.dirty() && !copy {
-                        p.note = Some((false, "save or reload the open profile first".into()));
+                        p.note = Some(Note::warn("save or reload the open profile first".into()));
                         return None;
                     }
                     Some(Action::Profiles(ProfAct::Create { id, copy }))

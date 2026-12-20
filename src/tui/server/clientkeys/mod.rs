@@ -16,6 +16,7 @@ use crate::config::Config;
 use crate::keys::handover::{self, Drive, PrivateKey, KEY_FILE};
 use crate::keys::{self, ClientKey};
 use crate::tui::input::TextInput;
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
@@ -98,7 +99,7 @@ pub struct KeyScreen {
     pub flow: Flow,
     pub hand: Option<Hand>,
     /// The last thing that happened here: (fine, text).
-    pub note: Option<(bool, String)>,
+    pub note: Option<Note>,
     pub error: Option<String>,
     /// The admin's home (the chosen file's default folder).
     pub home: PathBuf,
@@ -117,7 +118,7 @@ impl KeyScreen {
     /// Drop the generated private key (wiped) and say why.
     fn discard(&mut self) -> Option<Request> {
         let h = self.hand.take()?;
-        self.note = Some((false, handover::discarded_note(&h.label)));
+        self.note = Some(Note::warn(handover::discarded_note(&h.label)));
         let r = Request::key_revoke(&h.label).ok()?;
         Some(r)
     }
@@ -141,7 +142,8 @@ pub fn load(cfg: &Config, k: &mut KeyScreen) {
     if k.hand.as_ref().is_some_and(|h| k.error.is_none() && !k.list.iter().any(|x| x.label == h.label)) {
         k.hand = None;
         k.flow = Flow::List;
-        k.note = Some((false, "serve did not add the key (its answer is below); the private key is discarded".into()));
+        k.note =
+            Some(Note::warn("serve did not add the key (its answer is below); the private key is discarded".into()));
     }
     if let Some(h) = &k.hand {
         k.sel = k.list.iter().position(|x| x.label == h.label).unwrap_or(k.sel);
@@ -162,7 +164,7 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
                 k.flow = Flow::Shown;
                 return Some(vec![r]);
             }
-            Err(e) => k.note = Some((false, format!("no key generated: {}", e.msg()))),
+            Err(e) => k.note = Some(Note::warn(format!("no key generated: {}", e.msg()))),
         },
         KeyAct::Drives => {
             let drives = handover::mounted_drives();
@@ -184,10 +186,10 @@ fn write(cfg: &Config, k: &mut KeyScreen, path: &std::path::Path) {
             // The screen owns the terminal: a log that cannot be written prints nothing.
             let _ = crate::log::Log::new(&cfg.paths.logs).try_write(level, "keys", &line, &[]);
             k.hand = None;
-            k.note = Some((privacy == Privacy::Kept, line));
+            k.note = Some(if privacy == Privacy::Kept { Note::good(line) } else { Note::warn(line) });
             k.flow = Flow::Done(path.display().to_string(), privacy);
         }
-        Err(e) => k.note = Some((false, e.into_msg())),
+        Err(e) => k.note = Some(Note::warn(e.into_msg())),
     }
 }
 
@@ -285,7 +287,7 @@ impl App {
             KeyCode::Enter => {
                 let (mode, l, pk) = (*mode, label.text().trim().to_string(), key.text().trim().to_string());
                 if let Err(e) = s.check_label(&l) {
-                    s.note = Some((false, e));
+                    s.note = Some(Note::warn(e));
                     return None;
                 }
                 if mode == AddMode::Generate {
@@ -293,18 +295,18 @@ impl App {
                     return Some(Action::Keys(KeyAct::Generate(l)));
                 }
                 if self.requests.waiting() {
-                    self.status = Some((false, super::WAITING.into()));
+                    self.status = Some(Note::warn(super::WAITING.into()));
                     return None;
                 }
                 let fp = match keys::parse_public(&pk) {
                     Ok((_, blob)) => keys::fingerprint(&blob),
                     Err(e) => {
-                        s.note = Some((false, e.into_msg()));
+                        s.note = Some(Note::warn(e.into_msg()));
                         return None;
                     }
                 };
                 let r = Request::key_add(&l, &pk).ok()?;
-                s.note = Some((true, format!("adding {l} ({fp}): sent to serve")));
+                s.note = Some(Note::good(format!("adding {l} ({fp}): sent to serve")));
                 s.flow = Flow::List;
                 return Some(Action::Submit(vec![r]));
             }
@@ -351,7 +353,7 @@ impl App {
             Flow::ToFile(path) if k.code == KeyCode::Enter => {
                 let p = PathBuf::from(path.text().trim());
                 if !p.is_absolute() {
-                    s.note = Some((false, "write the key to a full path (starting with /)".into()));
+                    s.note = Some(Note::warn("write the key to a full path (starting with /)".into()));
                     return None;
                 }
                 return Some(Action::Keys(KeyAct::Write(p)));
@@ -369,11 +371,11 @@ impl App {
                 KeyCode::Enter => {
                     let n = name.text().trim().to_string();
                     let Some(d) = drives.get(*sel) else {
-                        s.note = Some((false, "no mounted USB drive: plug one in, then r".into()));
+                        s.note = Some(Note::warn("no mounted USB drive: plug one in, then r".into()));
                         return None;
                     };
                     if n.is_empty() || n.contains('/') || n.starts_with('.') {
-                        s.note = Some((false, "a file name only (no /, not starting with .)".into()));
+                        s.note = Some(Note::warn("a file name only (no /, not starting with .)".into()));
                         return None;
                     }
                     return Some(Action::Keys(KeyAct::Write(d.mount.join(n))));
@@ -397,7 +399,7 @@ impl App {
         }
         let label = s.selected()?.label.clone();
         let r = Request::key_revoke(&label).ok()?;
-        s.note = Some((true, format!("revoking {label}: sent to serve")));
+        s.note = Some(Note::good(format!("revoking {label}: sent to serve")));
         Some(Action::Submit(vec![r]))
     }
 }
@@ -503,7 +505,7 @@ mod tests {
         press(&mut a, &[ch('w')]);
         let act = one_act(&mut a, key(KeyCode::Enter));
         perform(&s.cfg, &mut a, act);
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains("exists already"));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains("exists already"));
         assert!(
             a.clientkeys.hand.is_some() && matches!(a.clientkeys.flow, Flow::ToFile(_)),
             "still there to try again"
@@ -539,7 +541,7 @@ mod tests {
         assert_eq!(name.text(), "magvault-client.key");
         drives.clear();
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains("no mounted USB drive"));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains("no mounted USB drive"));
         let Flow::ToUsb { drives, .. } = &mut a.clientkeys.flow else { panic!() };
         drives.push(Drive { label: "KEYSTICK".into(), device: "/dev/sdh1".into(), mount: stick.clone() });
         let act = one_act(&mut a, key(KeyCode::Enter));
@@ -565,12 +567,12 @@ mod tests {
             (RequestAction::KeyRevoke, "wrangler-tablet")
         );
         assert!(a.clientkeys.hand.is_none() && matches!(a.clientkeys.flow, Flow::List));
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains("discarded"));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains("discarded"));
         // serve did not add it (refused): the key at hand is discarded when the list is read.
         generated(&s, &mut a, "edit-suite-02");
         keys::revoke(&s.cfg.dir, "edit-suite-02").unwrap();
         load(&s.cfg, &mut a.clientkeys);
-        assert!(a.clientkeys.hand.is_none() && a.clientkeys.note.as_ref().unwrap().1.contains("serve did not add"));
+        assert!(a.clientkeys.hand.is_none() && a.clientkeys.note.as_ref().unwrap().text.contains("serve did not add"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -582,18 +584,18 @@ mod tests {
         press(&mut a, &[key(KeyCode::Tab)]);
         typed(&mut a, keys::fixtures::ED_B);
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains("labelled dit-cart-a already"));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains("labelled dit-cart-a already"));
         let Flow::Add { label, key: k, .. } = &mut a.clientkeys.flow else { panic!() };
         label.set("edit-suite-02");
         k.set("ssh-ed25519 not*base64");
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains("not valid base64"));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains("not valid base64"));
         let Flow::Add { key: k, .. } = &mut a.clientkeys.flow else { panic!() };
         k.set(keys::fixtures::ED_B);
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!((reqs[0].action, reqs[0].keys().unwrap().label.as_str()), (RequestAction::KeyAdd, "edit-suite-02"));
-        assert!(a.clientkeys.note.as_ref().unwrap().1.contains(keys::fixtures::ED_B_FP));
+        assert!(a.clientkeys.note.as_ref().unwrap().text.contains(keys::fixtures::ED_B_FP));
         // Revoke: x asks, Esc keeps, Enter sends.
         press(&mut a, &[ch('x')]);
         assert!(matches!(a.clientkeys.flow, Flow::Revoke));

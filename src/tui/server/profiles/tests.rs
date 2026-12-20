@@ -52,7 +52,8 @@ fn a_camera_with_a_default_gamma_off_its_list_is_not_saved() {
     run(&s, &mut a, &keys);
     assert!(a.profiles.dirty());
     run(&s, &mut a, &[ctrl_s()]);
-    let (fine, note) = a.profiles.note.clone().unwrap();
+    let n = a.profiles.note.clone().unwrap();
+    let (fine, note) = (n.ok(), n.text);
     assert!(!fine && note.starts_with("save blocked: default_gamma must be one of gamma"), "{note}");
     let shot = screen(&a, 150, 42);
     assert!(

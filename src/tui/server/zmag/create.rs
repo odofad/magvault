@@ -5,6 +5,7 @@
 //! helper creates the pool and mounts it, and the new zmag shows in the contents pane.
 
 use super::{Action, App, Sub, Tab, ZAct};
+use crate::tui::widgets::Note;
 use crate::tui::widgets::{bad, cut, dim, pane, sel, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
@@ -158,7 +159,7 @@ impl App {
             KeyCode::Down => c.sel = (c.sel + 1).min(c.drives.len().saturating_sub(1)),
             KeyCode::Char(' ') if c.pane == Pane::Drives && c.drives.get(c.sel).is_some_and(|d| d.failing) => {
                 let d = c.drives.get(c.sel)?;
-                self.status = Some((false, format!("{} ({}) is SMART failing; it is not used", d.name, d.serial)));
+                self.status = Some(Note::warn(format!("{} ({}) is SMART failing; it is not used", d.name, d.serial)));
             }
             KeyCode::Char(' ') if c.pane == Pane::Drives => {
                 let name = c.drives.get(c.sel)?.name.clone();
@@ -167,7 +168,7 @@ impl App {
                 } else if c.marked.len() < MAX_DRIVES {
                     c.marked.push(name);
                 } else {
-                    self.status = Some((false, format!("{MAX_DRIVES} drives are marked already; unmark one first")));
+                    self.status = Some(Note::warn(format!("{MAX_DRIVES} drives are marked already; unmark one first")));
                 }
                 c.default_layout();
             }
@@ -175,7 +176,7 @@ impl App {
             KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') => c.role = c.role.other(),
             KeyCode::Enter if !crate::zmag::layout_allowed(c.layout, c.marked.len()) => {
                 let n = c.marked.len();
-                self.status = Some((false, format!("mark {MIN_DRIVES} to {MAX_DRIVES} drives ({n} marked)")));
+                self.status = Some(Note::warn(format!("mark {MIN_DRIVES} to {MAX_DRIVES} drives ({n} marked)")));
             }
             KeyCode::Enter => {
                 // In the list's order, as the screen shows them.
@@ -354,7 +355,7 @@ mod tests {
         // One marked: Enter refuses; no layout or usable size yet.
         press(&mut a, &[ch(' ')]);
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
-        assert!(a.status.as_ref().unwrap().1.contains("mark 2 to 12 drives (1 marked)"));
+        assert!(a.status.as_ref().unwrap().text.contains("mark 2 to 12 drives (1 marked)"));
         let s = screen(&a, 150, 42);
         assert!(s.contains("layout        2 to 12 drives · 1 marked") && !s.contains("usable"), "{s}");
         // Two: a mirror, the only layout offered.
@@ -371,7 +372,7 @@ mod tests {
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         let keep = std::mem::replace(&mut c.marked, (0..12).map(|i| format!("x{i}")).collect());
         press(&mut a, &[key(KeyCode::Down), ch(' ')]);
-        assert!(a.status.as_ref().unwrap().1.contains("12 drives are marked already"));
+        assert!(a.status.as_ref().unwrap().text.contains("12 drives are marked already"));
         let Sub::Create(c) = &mut a.zmag.sub else { panic!("create") };
         c.marked = keep;
         press(&mut a, &[ch(' ')]);
@@ -391,7 +392,7 @@ mod tests {
         c.unmark_failing();
         assert!(!c.marked.contains(&c.drives[4].name));
         press(&mut a, &[key(KeyCode::Down), ch(' ')]);
-        assert!(a.status.as_ref().unwrap().1.contains("sdm (ZC2sdm) is SMART failing; it is not used"));
+        assert!(a.status.as_ref().unwrap().text.contains("sdm (ZC2sdm) is SMART failing; it is not used"));
         for (w, h) in [(150, 42), (120, 36)] {
             assert!(screen(&a, w, h).contains("SMART failing"), "whole at {w}x{h}\n{}", screen(&a, w, h));
         }

@@ -7,6 +7,7 @@
 
 use crate::config::roots::{self, RootCheck};
 use crate::tui::input::TextInput;
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 
@@ -78,7 +79,7 @@ pub struct Settings {
     pub asking: Option<Discard>,
     pub error: Option<String>,
     /// The client's answer to a key or a save: (fine, text).
-    pub note: Option<(bool, String)>,
+    pub note: Option<Note>,
 }
 
 /// A value's check, by its key: a folder root, the client's proxy cache,

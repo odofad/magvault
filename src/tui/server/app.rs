@@ -5,6 +5,7 @@ use crate::cardinfo::Requirements;
 use crate::projects::store::{LogLine, Project};
 use crate::projects::Counts;
 use crate::projects::{Outcome, Request, Status};
+use crate::tui::widgets::Note;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -180,7 +181,7 @@ pub struct App {
     /// What was sent to serve and waits for its answer: one tracker for every screen.
     pub requests: super::Requests,
     /// The last answer from serve (or why nothing was sent).
-    pub status: Option<(bool, String)>,
+    pub status: Option<Note>,
     pub show_tech: bool,
     /// Encoder: the selected job.
     pub jsel: usize,
@@ -350,15 +351,16 @@ impl App {
     pub fn answered(&mut self, answers: Vec<Outcome>, before: Option<String>) -> Action {
         let (ok, text) = summary(&answers);
         self.status = Some(match before {
-            Some(refused) => (false, format!("{refused}; then {text}")),
-            None => (ok, text),
+            Some(refused) => Note::warn(format!("{refused}; then {text}")),
+            None if ok => Note::good(text),
+            None => Note::warn(text),
         });
         Action::Refresh
     }
 
     /// Nothing was sent (serve down, spool not writable), or no answer in time.
     pub fn not_sent(&mut self, why: String) {
-        self.status = Some((false, why));
+        self.status = Some(Note::warn(why));
     }
 
     pub fn selected_job(&self) -> Option<&crate::encoder::queue::Job> {
@@ -434,13 +436,13 @@ mod tests {
         a.requests.sent(vec![Request::new(RequestAction::Close).unwrap()], None);
         assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
         // A key refused while waiting says so instead of being lost behind the waiting line.
-        a.status = Some((false, "still waiting for serve's answer to the last request".into()));
+        a.status = Some(Note::warn("still waiting for serve's answer to the last request".into()));
         assert!(screen(&a, 120, 36)
             .contains("still waiting for serve's answer to the last request (1 request(s) sent, waiting)"));
         // A key that would start a change says the same: one rule, one message.
         a.status = None;
         press(&mut a, &[ch('n')]);
-        assert!(a.popup.is_none() && a.status == Some((false, WAITING.into())));
+        assert!(a.popup.is_none() && a.status == Some(Note::warn(WAITING.into())));
         a.requests = Default::default();
         let act = a.answered(
             vec![Outcome::refused("an open real project is already named \"ACME\"".into(), String::new())],

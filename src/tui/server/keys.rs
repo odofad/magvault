@@ -4,6 +4,7 @@
 
 use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
 use crate::projects::{Request, RequestAction};
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl App {
@@ -137,7 +138,7 @@ impl App {
     /// the status line, as `submit` refuses (maintainability audit 2026-12-19, A4).
     pub(super) fn busy(&mut self) -> bool {
         if self.requests.waiting() {
-            self.status = Some((false, WAITING.into()));
+            self.status = Some(Note::warn(WAITING.into()));
             return true;
         }
         false

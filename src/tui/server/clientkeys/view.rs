@@ -92,13 +92,9 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     if let Some(e) = &k.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
-    if let Some((ok, n)) = &k.note {
+    if let Some(n) = &k.note {
         lines.push(Line::raw(""));
-        lines.extend(
-            wrap(n, w.saturating_sub(2))
-                .into_iter()
-                .map(|t| Line::styled(format!(" {t}"), if *ok { good() } else { warn() })),
-        );
+        lines.extend(wrap(&n.text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), n.style())));
     }
     let foot: Vec<Line<'static>> = if strip {
         vec![Line::styled(" Public keys only.", dim())]

@@ -51,13 +51,13 @@ pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
 pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
     let line = match (&app.requests.batch, &app.status) {
         // A key refused while waiting (status is cleared when requests are sent): say both.
-        (Some(p), Some((false, s))) => {
-            Line::styled(format!(" {s} ({} request(s) sent, waiting)", p.reqs.len()), warn())
+        (Some(p), Some(n)) if !n.ok() => {
+            Line::styled(format!(" {} ({} request(s) sent, waiting)", n.text, p.reqs.len()), warn())
         }
         (Some(p), _) => {
             Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
         }
-        (None, Some((ok, s))) => Line::styled(format!(" {s}"), if *ok { good() } else { warn() }),
+        (None, Some(n)) => Line::styled(format!(" {}", n.text), n.style()),
         _ => Line::styled(keys.to_string(), dim()),
     };
     f.render_widget(Paragraph::new(line), area);

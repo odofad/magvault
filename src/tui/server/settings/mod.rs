@@ -11,6 +11,7 @@ use crate::config::roots;
 use crate::config::Config;
 pub use crate::tui::settings::{Discard, Row, Settings};
 use crate::tui::settings::{Edit, Step};
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::KeyEvent;
 
 pub mod view;
@@ -40,11 +41,11 @@ impl App {
             Step::Stay => None,
             Step::Save(changes) => Some(Action::Submit(vec![Request::settings_save(changes).ok()?])),
             Step::Refused(why) => {
-                self.status = Some((false, why));
+                self.status = Some(Note::warn(why));
                 None
             }
             Step::Unchanged => {
-                self.status = Some((true, crate::tui::settings::UNCHANGED.into()));
+                self.status = Some(Note::good(crate::tui::settings::UNCHANGED.into()));
                 None
             }
             Step::Reload => Some(Action::SetLoad),
@@ -146,11 +147,12 @@ mod tests {
         a.settings.editing.as_mut().unwrap().set("");
         press(&mut a, &[key(KeyCode::Enter)]);
         assert!(press(&mut a, &[ctrl_s()]).is_empty());
-        let (ok, line) = a.status.clone().unwrap();
+        let n = a.status.clone().unwrap();
+        let (ok, line) = (n.ok(), n.text);
         assert!(!ok && line.contains("not saved: mags a path is required"), "{line}");
         let mut a = settings_app();
         assert!(press(&mut a, &[ctrl_s()]).is_empty());
-        assert_eq!(a.status, Some((true, "nothing to save: the file is as shown".into())), "not amber");
+        assert_eq!(a.status, Some(Note::good("nothing to save: the file is as shown".into())), "not amber");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

@@ -4,6 +4,7 @@
 //! password. A held snapshot is never destroyed.
 
 use super::{Action, App, Ask, Sub, Tab, ZAct, ZData};
+use crate::tui::widgets::Note;
 use crate::tui::widgets::{cut, dim, pane, sel, warn};
 use crate::util::human;
 use crate::zmag::helper::Op;
@@ -114,7 +115,7 @@ impl App {
     pub(super) fn open_snaps(&mut self) -> Option<Action> {
         let z = &self.zmag;
         let Some(t) = z.zmag() else {
-            self.status = Some((false, "no zmag to show snapshots of".into()));
+            self.status = Some(Note::warn("no zmag to show snapshots of".into()));
             return None;
         };
         let mag = z.mag().map(|m| (m.id.clone(), m.folder.clone()));
@@ -153,7 +154,7 @@ impl App {
             }
             KeyCode::Char('m') => {
                 let Some((id, folder)) = s.mag.clone() else {
-                    self.status = Some((false, "no mag selected in the main view".into()));
+                    self.status = Some(Note::warn("no mag selected in the main view".into()));
                     return None;
                 };
                 (s.scope, s.sel, s.pane) = (Scope::Mag(id, folder), 0, Pane::List);
@@ -167,7 +168,7 @@ impl App {
             KeyCode::Char('d') => {
                 let snap = s.selected()?.clone();
                 if snap.held() {
-                    self.status = Some((false, format!("{} is held; release it first (h)", snap.name)));
+                    self.status = Some(Note::warn(format!("{} is held; release it first (h)", snap.name)));
                     return None;
                 }
                 let lines = vec![
@@ -311,7 +312,7 @@ mod tests {
             assert!(sc.contains(want), "{want}\n{sc}");
         }
         assert_eq!(one(&mut a, ch('n')), None);
-        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.ends_with("cancelled"));
+        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.ends_with("cancelled"));
         press(&mut a, &[ch('d'), ch('y'), ch('x')]);
         assert_eq!(
             one(&mut a, key(KeyCode::Enter)),
@@ -319,11 +320,11 @@ mod tests {
         );
         // A held snapshot is not destroyed; h releases it.
         press(&mut a, &[key(KeyCode::Down), ch('d')]);
-        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.contains("is held; release it first"));
+        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.contains("is held; release it first"));
         press(&mut a, &[ch('h')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Release(_), .. })));
         press(&mut a, &[key(KeyCode::Esc)]);
-        assert!(a.status.as_ref().unwrap().1.contains("cancelled; nothing was run"));
+        assert!(a.status.as_ref().unwrap().text.contains("cancelled; nothing was run"));
         // m: the selected mag's snapshots; Esc back to the main view.
         assert_eq!(one(&mut a, ch('m')), Some(Action::Zmag(ZAct::Load)));
         assert!(

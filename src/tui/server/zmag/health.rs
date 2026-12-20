@@ -6,6 +6,7 @@
 
 use super::view::health_style;
 use super::{Action, App, Place, Sub, Tab, ZAct, ZData};
+use crate::tui::widgets::Note;
 use crate::tui::widgets::{bad, cut, dim, pane, popup_frame, sel, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
@@ -154,12 +155,12 @@ impl App {
                 };
             }
             KeyCode::Char('b' | 'r' | 't' | 'm') if here.is_none() => {
-                self.status = Some((false, "not managed here: pool actions are for local zmags only".into()));
+                self.status = Some(Note::warn("not managed here: pool actions are for local zmags only".into()));
             }
             KeyCode::Char('b') => return self.zmag.sudo_step(Op::Scrub(here?)),
             KeyCode::Char(c @ ('t' | 'm')) => {
                 let Some(d) = h.drive().map(str::to_string) else {
-                    self.status = Some((false, "select a drive first (Tab, ↑↓)".into()));
+                    self.status = Some(Note::warn("select a drive first (Tab, ↑↓)".into()));
                     return None;
                 };
                 return self.zmag.sudo_step(if c == 't' { Op::SelfTest(d) } else { Op::Smart(d) });
@@ -171,7 +172,7 @@ impl App {
                     let failing = h.raw.iter().filter(|d| d.failing).count();
                     format!("no raw drive to replace it with ({failing} SMART failing, not used)")
                 };
-                self.status = Some((false, why));
+                self.status = Some(Note::warn(why));
             }
             KeyCode::Char('r') => {
                 let usable = h.usable();
@@ -201,7 +202,7 @@ impl App {
                 h.pick = Some(step(from, k.code == KeyCode::Down).map_or(Pick::Nothing, Pick::At));
             }
             (KeyCode::Enter, Pick::Nothing) => {
-                self.status = Some((false, "choose the new drive with ↑↓ first (check its serial)".into()));
+                self.status = Some(Note::warn("choose the new drive with ↑↓ first (check its serial)".into()));
             }
             (KeyCode::Enter, Pick::At(i)) => {
                 h.pick = None;
@@ -442,7 +443,7 @@ mod tests {
         }
         assert!(!s.contains("▶ sdm") && !s.contains("▶ sdq"), "not preselected\n{s}");
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
-        assert!(a.status.as_ref().unwrap().1.starts_with("choose the new drive with ↑↓ first"));
+        assert!(a.status.as_ref().unwrap().text.starts_with("choose the new drive with ↑↓ first"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter), ch('k')]);
         let want = Op::Replace { pool: "zmag-02".into(), old: "sdg".into(), new: "sdm".into() };
         assert_eq!(one(&mut a, key(KeyCode::Enter)), Some(Action::Zmag(ZAct::Helper(want, Some(Pw("k".into()))))));
@@ -457,7 +458,7 @@ mod tests {
         h.status = None;
         assert!(screen(&a, 150, 42).contains("zmag-03 is not managed here."));
         assert_eq!(one(&mut a, ch('b')), None);
-        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.starts_with("not managed here"));
+        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.starts_with("not managed here"));
         // As root nobody is asked.
         a.zmag.sudo = Sudo::Root;
         press(&mut a, &[key(KeyCode::Up)]);
@@ -494,7 +495,7 @@ mod tests {
         let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
         h.raw[1].failing = true;
         press(&mut a, &[ch('r')]);
-        assert!(a.status.as_ref().unwrap().1.contains("no raw drive to replace it with (2 SMART failing"));
+        assert!(a.status.as_ref().unwrap().text.contains("no raw drive to replace it with (2 SMART failing"));
     }
 
     /// Two raw drives of one model, told apart by serial.

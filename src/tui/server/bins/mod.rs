@@ -11,6 +11,7 @@ use crate::db::Db;
 use crate::library::bins::{self, Bin, DiskLine};
 use crate::tui::input::cycle_in;
 use crate::tui::library::{Library, Pane as LibPane, Selected};
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 pub mod view;
@@ -78,7 +79,7 @@ pub fn refresh(cfg: &Config, app: &mut App) {
     if let Err(e) = logged {
         status.push_str(&format!(" (not logged: {e})"));
     }
-    app.status = Some((b.error.is_none(), status));
+    app.status = Some(if b.error.is_none() { Note::good(status) } else { Note::warn(status) });
 }
 
 impl App {
@@ -266,7 +267,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::BackTab), key(KeyCode::BackTab)]);
         assert_eq!(a.bins.pane, Pane::Exports);
         assert!(matches!(press(&mut a, &[ch('r')]).as_slice(), [Action::BinsRefresh]));
-        a.status = Some((true, "refreshed · 3 export(s)".into()));
+        a.status = Some(Note::good("refreshed · 3 export(s)".into()));
         assert!(matches!(press(&mut a, &[key(KeyCode::Esc)]).as_slice(), [Action::Refresh]));
         assert_eq!(a.screen, Screen::Dashboard);
         assert!(a.status.is_none(), "the refresh line stays with the browser");
@@ -280,7 +281,7 @@ mod tests {
         press(&mut a, &[ch('e')]);
         refresh(&s.cfg, &mut a);
         assert_eq!(a.bins.list.len(), 1);
-        assert_eq!(a.status, Some((true, "refreshed · 1 export(s)".to_string())));
+        assert_eq!(a.status, Some(Note::good("refreshed · 1 export(s)".to_string())));
         let log = crate::testkit::log_text(&s.cfg.paths.logs);
         assert!(log.contains("INFO   bins      export bins refreshed: read 1 export(s) from "), "{log}");
         // An account that may not write the log: refreshed all the same, and it says so.
@@ -288,7 +289,8 @@ mod tests {
         cfg.paths.logs = s.root.join("not-a-folder");
         std::fs::write(&cfg.paths.logs, b"x").unwrap();
         refresh(&cfg, &mut a);
-        let (ok, line) = a.status.clone().unwrap();
+        let n = a.status.clone().unwrap();
+        let (ok, line) = (n.ok(), n.text);
         assert!(ok && line.starts_with("refreshed · 1 export(s) (not logged: "), "{line}");
         let _ = std::fs::remove_dir_all(&s.root);
     }

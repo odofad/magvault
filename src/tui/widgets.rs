@@ -65,6 +65,42 @@ pub fn bad() -> Style {
     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
 }
 
+/// How a note under a screen reads: good news, or something to look at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Good,
+    Warn,
+}
+
+/// A line for the operator under a screen or in a pane (a status, a refusal, a result).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Note {
+    pub tone: Tone,
+    pub text: String,
+}
+
+impl Note {
+    pub fn good(text: String) -> Note {
+        Note { tone: Tone::Good, text }
+    }
+
+    pub fn warn(text: String) -> Note {
+        Note { tone: Tone::Warn, text }
+    }
+
+    /// Good news?
+    pub fn ok(&self) -> bool {
+        self.tone == Tone::Good
+    }
+
+    pub fn style(&self) -> Style {
+        match self.tone {
+            Tone::Good => good(),
+            Tone::Warn => warn(),
+        }
+    }
+}
+
 pub fn good() -> Style {
     Style::default().fg(Color::Green)
 }

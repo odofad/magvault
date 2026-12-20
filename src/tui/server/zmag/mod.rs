@@ -15,6 +15,7 @@
 use super::{Action, App, Popup, Screen};
 use crate::config::Config;
 use crate::projects::{Request, RequestAction};
+use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
 use crate::zmag::Auto;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -225,15 +226,15 @@ impl App {
                 None
             }
             Ask::Confirm { op, .. } => {
-                self.status = Some((false, format!("{}: cancelled", op.what())));
+                self.status = Some(Note::warn(format!("{}: cancelled", op.what())));
                 None
             }
             Ask::Password { op, .. } if ctrl_c || k.code == KeyCode::Esc => {
-                self.status = Some((false, format!("{}: cancelled; nothing was run", op.what())));
+                self.status = Some(Note::warn(format!("{}: cancelled; nothing was run", op.what())));
                 None
             }
             Ask::Password { op, text } if k.code == KeyCode::Enter => {
-                self.status = Some((true, format!("{}: running …", op.what())));
+                self.status = Some(Note::good(format!("{}: running …", op.what())));
                 Some(Action::Zmag(ZAct::Helper(op, Some(text))))
             }
             Ask::Clear { .. } | Ask::Forget { .. } => None,
@@ -303,7 +304,7 @@ impl App {
     fn zmag_submit(&mut self, r: Request) -> Option<Action> {
         if self.requests.waiting() {
             let n = self.requests.keep(r);
-            self.status = Some((false, format!("kept: sent when serve has answered ({n} kept)")));
+            self.status = Some(Note::warn(format!("kept: sent when serve has answered ({n} kept)")));
             return None;
         }
         Some(Action::Submit(vec![r]))
@@ -312,13 +313,13 @@ impl App {
     /// `e`: evict the selected mag, once it has verified copies on two different zmags.
     fn evict_request(&mut self) -> Option<Action> {
         let Some(m) = self.zmag.mag() else {
-            self.status = Some((false, "select a mag first".into()));
+            self.status = Some(Note::warn("select a mag first".into()));
             return None;
         };
         let copies = self.zmag.data.copies(&m.id);
         if copies.len() < 2 {
             self.status =
-                Some((false, format!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len())));
+                Some(Note::warn(format!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len())));
             return None;
         }
         let r = Request::on_mag(RequestAction::MagEvict, &m.id).ok()?;
@@ -335,7 +336,7 @@ impl App {
         }
         let Some(t) = z.zmag().filter(|t| matches!(t.place, Place::Local { .. })) else {
             self.status =
-                Some((false, "select a zmag plugged in here to eject (or an unplugged one to forget)".into()));
+                Some(Note::warn("select a zmag plugged in here to eject (or an unplugged one to forget)".into()));
             return None;
         };
         let busy = z
@@ -345,7 +346,7 @@ impl App {
             .any(|j| j.zmag_id == t.id && j.status == crate::zmag::store::CopyJobStatus::Running)
             || z.data.pulls.iter().any(|p| p.zmag_id == t.id && p.status == crate::library::store::PullStatus::Pulling);
         if busy {
-            self.status = Some((false, format!("{} is in use by a copy or pull; eject it when that ends", t.id)));
+            self.status = Some(Note::warn(format!("{} is in use by a copy or pull; eject it when that ends", t.id)));
             return None;
         }
         let op = Op::Export(t.id.clone());
@@ -356,7 +357,7 @@ impl App {
     fn forget_key(&mut self, zmag: String, mut text: String, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Esc => {
-                self.status = Some((false, format!("{zmag} not forgotten")));
+                self.status = Some(Note::warn(format!("{zmag} not forgotten")));
                 None
             }
             KeyCode::Enter if text.trim() == zmag => {
@@ -364,7 +365,7 @@ impl App {
                 self.zmag_submit(r)
             }
             KeyCode::Enter => {
-                self.status = Some((false, format!("type {zmag} to forget it; nothing was changed")));
+                self.status = Some(Note::warn(format!("type {zmag} to forget it; nothing was changed")));
                 None
             }
             code => {
@@ -385,7 +386,7 @@ impl App {
     fn clear_key(&mut self, mags: Vec<(String, String, u64)>, mut text: String, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Esc => {
-                self.status = Some((false, "clear cancelled; nothing was deleted".into()));
+                self.status = Some(Note::warn("clear cancelled; nothing was deleted".into()));
                 None
             }
             KeyCode::Enter if text.trim() == "yes" => {
@@ -399,7 +400,7 @@ impl App {
                 sent
             }
             KeyCode::Enter => {
-                self.status = Some((false, "type yes to clear; nothing was deleted".into()));
+                self.status = Some(Note::warn("type yes to clear; nothing was deleted".into()));
                 None
             }
             code => {
@@ -428,7 +429,7 @@ impl App {
     fn copy_request(&mut self) -> Option<Action> {
         let z = &self.zmag;
         let (Some(m), Some(t)) = (z.mag(), z.zmag()) else {
-            self.status = Some((false, "select a mag and a zmag first".into()));
+            self.status = Some(Note::warn("select a mag and a zmag first".into()));
             return None;
         };
         let refusal = if t.remote() {
@@ -441,7 +442,7 @@ impl App {
             None
         };
         if let Some(why) = refusal {
-            self.status = Some((false, why));
+            self.status = Some(Note::warn(why));
             return None;
         }
         let r = Request::zmag_copy(&m.id, &t.id).ok()?;
@@ -476,15 +477,15 @@ fn settle_copy_status(app: &mut App) {
     if app.requests.waiting() {
         return;
     }
-    if !matches!(app.status, Some((true, _))) {
+    if !app.status.as_ref().is_some_and(Note::ok) {
         app.zmag.watch = None;
         return;
     }
     let Some(j) = app.zmag.data.jobs.iter().find(|j| j.mag_id == w.mag_id && j.zmag_id == w.zmag_id) else { return };
     app.status = match j.status {
         CopyJobStatus::Queued | CopyJobStatus::Running => return,
-        CopyJobStatus::Failed => Some((false, format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error))),
-        st => Some((true, format!("copy of {} to {} {st}", j.folder, j.zmag_id))),
+        CopyJobStatus::Failed => Some(Note::warn(format!("copy of {} to {} failed: {}", j.folder, j.zmag_id, j.error))),
+        st => Some(Note::good(format!("copy of {} to {} {st}", j.folder, j.zmag_id))),
     };
     app.zmag.watch = None;
 }
@@ -518,7 +519,7 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
     match crate::zmag::helper::run_logged(cfg, op, &app.user, pw) {
         Ok(ran) => {
             let said = if ran.unlogged.is_none() { ran.said } else { format!("{} (not logged)", ran.said) };
-            app.status = Some((true, said));
+            app.status = Some(Note::good(said));
             if let (Op::Smart(d), Sub::Health(h)) = (op, &mut app.zmag.sub) {
                 h.smart = Some((d.clone(), crate::zmag::smart::parse(&ran.out)));
             }
@@ -531,7 +532,8 @@ fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
         Err(f) => {
             // The notice holds the whole reason; the status line only says where to look, so
             // it is never cut off at 120 columns (78837b2 screen review, finding 4).
-            app.status = Some((false, format!("{} did not run: the reason is in the notice and the log", op.what())));
+            app.status =
+                Some(Note::warn(format!("{} did not run: the reason is in the notice and the log", op.what())));
             app.popup = Some(Popup::Failed(format!("{} did not run", op.what()), notice_lines(f.lines, f.msg)));
         }
     }
@@ -587,7 +589,7 @@ mod tests {
         assert!(s.contains("zmag-03  backup · remote station elever-2 · status only"), "{s}");
         // c on the remote zmag: refused here.
         assert_eq!(one(&mut a, ch('c')), None);
-        assert!(a.status.as_ref().unwrap().1.contains("remote station's zmag: status only"));
+        assert!(a.status.as_ref().unwrap().text.contains("remote station's zmag: status only"));
         // f: only Bamba's mags.
         press(&mut a, &[key(KeyCode::Right), ch('f'), ch('f')]);
         assert_eq!(a.zmag.project_name(), "Bamba");
@@ -595,7 +597,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("project Bamba ▾"));
         // 20250412_55d0aa is on zmag-01 already; 20250410_11ab90 is not.
         assert_eq!(one(&mut a, ch('c')), None);
-        assert!(a.status.as_ref().unwrap().1.contains("is already on zmag-01"));
+        assert!(a.status.as_ref().unwrap().text.contains("is already on zmag-01"));
         press(&mut a, &[key(KeyCode::Down)]);
         let Some(Action::Submit(r)) = one(&mut a, ch('c')) else { panic!("a copy request") };
         assert_eq!(
@@ -616,7 +618,7 @@ mod tests {
             a.requests.kept().iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::ZmagAuto, RequestAction::ZmagCopy]
         );
-        assert!(a.status.as_ref().unwrap().1.contains("kept: sent when serve has answered (2 kept)"));
+        assert!(a.status.as_ref().unwrap().text.contains("kept: sent when serve has answered (2 kept)"));
         (a.requests, a.status) = (Default::default(), None);
         // The password being typed never shows in a debug print (S11).
         let typed = Ask::Password { op: Op::Scrub("zmag-01".into()), text: Pw("hunter2".into()) };
@@ -644,32 +646,32 @@ mod tests {
         let queued = format!("copy of {asked} to zmag-02 (backup) queued: rsync of the whole mag, then a hash check");
         let watch = CopyWatch { mag_id: a.zmag.data.jobs[2].mag_id.clone(), zmag_id: "zmag-02".into() };
         a.zmag.watch = Some(watch.clone());
-        a.status = Some((true, queued.clone()));
+        a.status = Some(Note::good(queued.clone()));
         a.zmag.data.jobs[1].status = CopyJobStatus::Done;
         settle_copy_status(&mut a);
-        assert_eq!(a.status.as_ref().map(|s| s.1.as_str()), Some(queued.as_str()), "its copy is still queued");
+        assert_eq!(a.status.as_ref().map(|s| s.text.as_str()), Some(queued.as_str()), "its copy is still queued");
         a.zmag.data.jobs[2].status = CopyJobStatus::Done;
         settle_copy_status(&mut a);
         assert_eq!(a.zmag.data.jobs[0].status, CopyJobStatus::Running, "another copy still runs");
-        assert_eq!(a.status.clone(), Some((true, format!("copy of {asked} to zmag-02 done"))), "not {other}'s");
+        assert_eq!(a.status.clone(), Some(Note::good(format!("copy of {asked} to zmag-02 done"))), "not {other}'s");
         assert_eq!(a.zmag.watch, None, "said once");
         a.zmag.data.jobs[2].status = CopyJobStatus::Failed;
         a.zmag.data.jobs[2].error = "hash mismatch".into();
         a.zmag.watch = Some(watch.clone());
-        a.status = Some((true, queued));
+        a.status = Some(Note::good(queued));
         settle_copy_status(&mut a);
-        assert_eq!(a.status.clone(), Some((false, format!("copy of {asked} to zmag-02 failed: hash mismatch"))));
+        assert_eq!(a.status.clone(), Some(Note::warn(format!("copy of {asked} to zmag-02 failed: hash mismatch"))));
         // serve refused the copy: nothing to follow; the refusal stays.
         a.zmag.watch = Some(watch);
-        a.status = Some((false, "refused: a copy is already queued".into()));
+        a.status = Some(Note::warn("refused: a copy is already queued".into()));
         settle_copy_status(&mut a);
-        assert_eq!((a.zmag.watch.is_none(), a.status.clone().unwrap().0), (true, false));
+        assert_eq!((a.zmag.watch.is_none(), a.status.clone().unwrap().ok()), (true, false));
         // A zmag just created is selected as soon as it is listed.
         let mut z = Zmags { select: Some("zmag-03".into()), ..Zmags::default() };
         z.set_data(fixtures::data());
         assert_eq!((z.zmag().map(|t| t.id.as_str()), z.select.as_deref()), (Some("zmag-03"), None));
         // A message lasts until the next key (it never outlives its cause or its screen).
-        a.status = Some((false, "12 drives are marked already; unmark one first".into()));
+        a.status = Some(Note::warn("12 drives are marked already; unmark one first".into()));
         press(&mut a, &[key(KeyCode::Down)]);
         assert_eq!(a.status, None);
         // Tab: the contents pane; ↑↓ there.
@@ -701,7 +703,7 @@ mod tests {
         // The helper is not installed here: it did not run; said on screen and in the log.
         perform(&s.cfg, &mut a, ZAct::Helper(Op::Scrub("zmag-07".into()), Some(Pw("pw".into()))));
         assert!(matches!(&a.popup, Some(Popup::Failed(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);
-        assert!(!a.status.as_ref().unwrap().0);
+        assert!(!a.status.as_ref().unwrap().ok());
         let log = std::fs::read_to_string(
             s.cfg.paths.logs.join(format!("{}.log", crate::time::utc_date(crate::time::now_secs()))),
         )

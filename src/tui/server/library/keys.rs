@@ -43,6 +43,7 @@ mod tests {
     use super::*;
     use crate::projects::{Request, RequestAction};
     use crate::tui::library::Pane;
+    use crate::tui::widgets::Note;
 
     #[test]
     fn the_dashboard_opens_the_library_and_esc_goes_back() {
@@ -94,7 +95,7 @@ mod tests {
         with_export(&mut a);
         a.requests.sent(vec![Request::new(RequestAction::ExportAdd).unwrap()], None);
         assert!(press(&mut a, &[ch('a'), ch('e')]).is_empty());
-        assert_eq!(a.status, Some((false, crate::tui::server::WAITING.into())));
+        assert_eq!(a.status, Some(Note::warn(crate::tui::server::WAITING.into())));
         a.requests = Default::default();
         let acts = press(&mut a, &[ch('e')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::ExportStart));

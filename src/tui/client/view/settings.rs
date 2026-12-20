@@ -105,13 +105,9 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
             l.push(Line::styled("   limited edit", dim()));
         }
     }
-    if let Some((ok, n)) = &s.note {
+    if let Some(n) = &s.note {
         l.push(Line::raw(""));
-        l.extend(
-            wrap(n, w.saturating_sub(2))
-                .into_iter()
-                .map(|t| Line::styled(format!(" {t}"), if *ok { good() } else { warn() })),
-        );
+        l.extend(wrap(&n.text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), n.style())));
     }
     if let Some(e) = &s.error {
         l.extend(wrap(e, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));

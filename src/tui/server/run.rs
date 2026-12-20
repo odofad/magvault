@@ -11,6 +11,7 @@ use crate::config::Config;
 use crate::error::Result;
 use crate::projects;
 use crate::projects::Request;
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{Event, KeyEventKind};
 use std::time::{Duration, Instant};
@@ -69,7 +70,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                     Ok(clips) => app.set_clips(clips),
                     Err(e) => {
                         app.popup = None;
-                        app.status = Some((false, format!("the mag's clips could not be read: {}", e.msg())));
+                        app.status = Some(Note::warn(format!("the mag's clips could not be read: {}", e.msg())));
                     }
                 },
                 Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
@@ -121,7 +122,7 @@ fn take_answers(cfg: &Config, app: &mut App) {
             // stays on the line until that batch is answered too.
             let kept = app.requests.take_kept();
             if !kept.is_empty() {
-                let before = app.status.clone().filter(|(ok, _)| !ok).map(|(_, t)| t);
+                let before = app.status.clone().filter(|n| !n.ok()).map(|n| n.text);
                 send(cfg, app, &kept, before);
             }
         }
@@ -137,7 +138,7 @@ fn take_answers(cfg: &Config, app: &mut App) {
 /// batch at a time, never written over.
 fn submit(cfg: &Config, app: &mut App, reqs: &[Request]) {
     if app.requests.waiting() {
-        app.status = Some((false, WAITING.into()));
+        app.status = Some(Note::warn(WAITING.into()));
         return;
     }
     app.status = None;
@@ -267,11 +268,12 @@ mod tests {
         // A second batch while the first waits is refused, and the first is kept.
         submit(&s.cfg, &mut app, &[Request::new(RequestAction::Close).unwrap()]);
         assert_eq!(app.requests.batch.as_ref().map(|p| p.reqs[0].id.clone()), waiting, "not written over");
-        assert_eq!(app.status, Some((false, WAITING.into())));
+        assert_eq!(app.status, Some(Note::warn(WAITING.into())));
         // A batch sent from what was kept after a refusal: the refusal stays with its answer.
         let ok = Outcome::done("zmag-02 forgotten".into(), String::new());
         app.answered(vec![ok], Some("project x: refused".into()));
-        let (good, text) = app.status.clone().unwrap();
+        let n = app.status.clone().unwrap();
+        let (good, text) = (n.ok(), n.text);
         assert!(!good && text.starts_with("project x: refused; then "), "{text}");
         let _ = std::fs::remove_dir_all(&s.root);
     }

@@ -7,6 +7,7 @@
 use super::app::{Action, App, Popup, Screen};
 use crate::config::{self, ClientConfig, PROXY_CACHE, SERVER_HOST, SERVER_USER};
 use crate::tui::settings::{Edit, Step};
+use crate::tui::widgets::Note;
 use ratatui::crossterm::event::KeyEvent;
 
 /// Read the client's settings from its `path.conf` (read again, so a save shows at once).
@@ -58,11 +59,11 @@ impl App {
             Step::Stay => None,
             Step::Save(changes) => Some(Action::SetSave(changes)),
             Step::Refused(why) => {
-                self.settings.note = Some((false, why));
+                self.settings.note = Some(Note::warn(why));
                 None
             }
             Step::Unchanged => {
-                self.settings.note = Some((true, crate::tui::settings::UNCHANGED.into()));
+                self.settings.note = Some(Note::good(crate::tui::settings::UNCHANGED.into()));
                 None
             }
             Step::Reload => Some(Action::SetLoad),
@@ -84,8 +85,8 @@ impl App {
     /// A save ended: say so (the rows are read again by the caller).
     pub fn settings_saved(&mut self, r: Result<Vec<String>, String>) {
         self.settings.note = Some(match r {
-            Ok(said) => (true, format!("saved ({}); restart magvault ui to use it", said.join("; "))),
-            Err(e) => (false, e),
+            Ok(said) => Note::good(format!("saved ({}); restart magvault ui to use it", said.join("; "))),
+            Err(e) => Note::warn(e),
         });
     }
 }

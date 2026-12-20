@@ -128,8 +128,8 @@ fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     while lines.len() < room {
         lines.push(Line::raw(""));
     }
-    if let Some((fine, n)) = &p.note {
-        lines.push(Line::styled(cut(&format!(" {n}"), w), if *fine { good() } else { warn() }));
+    if let Some(n) = &p.note {
+        lines.push(Line::styled(cut(&format!(" {}", n.text), w), n.style()));
     } else {
         lines.push(Line::raw(""));
     }

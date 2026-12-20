@@ -6,6 +6,7 @@
 use super::{Action, App, Ask, Sub, ZAct, ZData};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
+use crate::tui::widgets::Note;
 use crate::tui::widgets::{cut, dim, pane, sel};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -94,7 +95,7 @@ impl App {
                 return self.zmag_submit_all(reqs);
             }
             KeyCode::Char('x') if self.zmag.data.waiting.is_empty() => {
-                self.status = Some((false, "nothing waits to be deleted".into()));
+                self.status = Some(Note::warn("nothing waits to be deleted".into()));
             }
             KeyCode::Char('x') => {
                 let op = crate::zmag::helper::Op::Clear(self.zmag.data.mags_root.clone());
@@ -104,7 +105,7 @@ impl App {
                 let mags: Vec<(String, String, u64)> =
                     b.chosen(&list).iter().map(|m| (m.id.clone(), m.folder.clone(), m.size)).collect();
                 if mags.is_empty() {
-                    self.status = Some((false, "the recycle bin is empty".into()));
+                    self.status = Some(Note::warn("the recycle bin is empty".into()));
                 } else {
                     self.zmag.ask = Some(Ask::Clear { mags, text: String::new() });
                 }
@@ -204,7 +205,7 @@ mod tests {
         let mut a = zmag_app();
         // 20250520_a3f9c2 has no copy: refused here.
         assert_eq!(one(&mut a, ch('e')), None);
-        assert!(a.status.as_ref().unwrap().1.ends_with("has 0 zmag copy(ies); evicting needs two"));
+        assert!(a.status.as_ref().unwrap().text.ends_with("has 0 zmag copy(ies); evicting needs two"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]);
         let Some(Action::Submit(r)) = one(&mut a, ch('e')) else { panic!("an evict request") };
         assert_eq!(
@@ -215,9 +216,9 @@ mod tests {
         press(&mut a, &[ch('x')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Export(z), .. }) if z == "zmag-01"));
         press(&mut a, &[key(KeyCode::Esc), key(KeyCode::Right), ch('x')]);
-        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.contains("is in use by a copy or pull"));
+        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.contains("is in use by a copy or pull"));
         press(&mut a, &[key(KeyCode::Right), ch('x')]);
-        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().1.contains("select a zmag plugged in here"));
+        assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.contains("select a zmag plugged in here"));
         // A zmag known here but not plugged in: x forgets it, its name typed.
         let mut d = data();
         d.tabs.push(Tab {
@@ -233,7 +234,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Right), ch('x')]);
         assert!(screen(&a, 120, 36).contains("Type zmag-04 to forget it:"));
         press(&mut a, &[ch('z'), key(KeyCode::Enter)]);
-        assert!(a.status.as_ref().unwrap().1.contains("type zmag-04 to forget it; nothing was changed"));
+        assert!(a.status.as_ref().unwrap().text.contains("type zmag-04 to forget it; nothing was changed"));
         press(&mut a, &[ch('x')]);
         for c in "zmag-04".chars() {
             press(&mut a, &[ch(c)]);
@@ -284,7 +285,7 @@ mod tests {
         );
         press(&mut a, &[ch('n'), ch('o')]);
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
-        assert!(a.status.as_ref().unwrap().1.contains("type yes to clear; nothing was deleted"));
+        assert!(a.status.as_ref().unwrap().text.contains("type yes to clear; nothing was deleted"));
         press(&mut a, &[ch('d'), ch('y'), ch('e'), ch('s')]);
         let Some(Action::Submit(r)) = one(&mut a, key(KeyCode::Enter)) else { panic!("clear requests") };
         assert_eq!(r.iter().map(|x| x.action).collect::<Vec<_>>(), [RequestAction::MagPurge, RequestAction::MagPurge]);
@@ -311,7 +312,7 @@ mod tests {
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(_), .. })));
         press(&mut a, &[key(KeyCode::Esc)]);
         press(&mut a, &[ch('d'), key(KeyCode::Esc)]);
-        assert!(a.status.as_ref().unwrap().1.contains("clear cancelled"));
+        assert!(a.status.as_ref().unwrap().text.contains("clear cancelled"));
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!(a.zmag.sub, Sub::Main);
     }
