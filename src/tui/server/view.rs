@@ -83,7 +83,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
-            f.render_widget(Paragraph::new(Line::styled(dashboard_keys(app), dim())), keys);
+            f.render_widget(Paragraph::new(Line::styled(dashboard_keys(app, keys.width), dim())), keys);
             footer(f, foot, app, "");
         }
         Screen::Encoder => super::encoder::view::screen(f, [head, body, keys, foot], app),
@@ -103,10 +103,36 @@ pub fn draw(f: &mut Frame, app: &App) {
 }
 
 /// The dashboard's keys line, from [`MODULES`] (the producer has no admin modules).
-pub(super) fn dashboard_keys(app: &App) -> String {
+/// The Dashboard's keys line: each module's letter and name when the line fits `width`;
+/// else the shared keys only, since the Modules pane lists every module with its letter.
+pub(super) fn dashboard_keys(app: &App, width: u16) -> String {
     let modules: Vec<String> = app.menu().iter().map(|m| format!("{} {}", m.key, m.short)).collect();
     let help = if app.producer { "F1 help" } else { "F1" };
-    format!(" {} · r refresh · d details · {help} · q quit", modules.join(" · "))
+    let full = format!(" {} · r refresh · d details · {help} · q quit", modules.join(" · "));
+    if full.chars().count() <= width as usize {
+        full
+    } else {
+        " ↑↓ Enter open · a module's letter opens it · r refresh · d details · F1 help · q quit".into()
+    }
+}
+
+/// The Dashboard's help (F1): what it shows and its keys.
+fn dashboard_help(app: &App) -> Panel {
+    let mut l = vec![
+        Line::raw(""),
+        Line::raw("  The Dashboard shows serve's state, the projects, the mags waiting in"),
+        Line::raw("  temp projects and the encoder queue. Each module opens from here:"),
+        Line::raw(""),
+    ];
+    for m in app.menu() {
+        l.push(Line::raw(format!("  {}   {}", m.key, m.name)));
+    }
+    for line in
+        ["", "  ↑↓ and Enter open the selected module, as its letter does.", "  r refresh · d details · q quit", ""]
+    {
+        l.push(Line::raw(line));
+    }
+    ("Help · Dashboard".into(), l, 80)
 }
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
@@ -242,7 +268,8 @@ pub(super) fn screen_help(app: &App) -> Panel {
         Screen::Zmag => super::zmag::view::help(&app.zmag),
         Screen::Profiles => super::profiles::view::help(),
         Screen::Encoder => super::encoder::view::help(),
-        Screen::Dashboard | Screen::Projects => super::project_manager::view::help(),
+        Screen::Dashboard => dashboard_help(app),
+        Screen::Projects => super::project_manager::view::help(),
     }
 }
 
@@ -252,6 +279,17 @@ mod tests {
     use super::*;
     use crate::tui::server::Action;
     use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn the_dashboards_help_is_its_own() {
+        let mut a = super::super::tests::admin();
+        press(&mut a, &[key(KeyCode::F(1))]);
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("Help · Dashboard") && s.contains("z   Zmag manager"), "{s}");
+        assert!(!s.contains("Real projects are made here only"), "not the Project manager's help\n{s}");
+        let s = screen(&super::super::tests::admin(), 150, 42);
+        assert!(s.contains("F1 help · q quit"), "the keys line keeps F1 and q\n{s}");
+    }
 
     #[test]
     fn dashboard_then_projects() {

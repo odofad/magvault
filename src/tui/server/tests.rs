@@ -214,11 +214,15 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     // The keys lines, word for word as they were when written by hand.
     use super::view::dashboard_keys;
     assert_eq!(
-        dashboard_keys(&p),
+        dashboard_keys(&p, 150),
         " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
     );
     let mut a = admin();
-    assert_eq!(dashboard_keys(&a), " m Project manager · g Logging · l Library · e Export bins · v Logs · t Encoder · s Settings · k Keys · z Zmags · p Profiles · r refresh · d details · F1 · q quit");
+    // The admin's ten modules do not fit at 150: the shared keys only, F1 and q kept.
+    let k = dashboard_keys(&a, 150);
+    assert_eq!(k, " ↑↓ Enter open · a module's letter opens it · r refresh · d details · F1 help · q quit");
+    assert_eq!(dashboard_keys(&a, 200).matches(" · ").count(), 13, "all of it where it fits");
+    assert_eq!(dashboard_keys(&p, 100), k, "the producer's too, below 107");
     for m in MODULES.iter() {
         // Every admin module is refused to the producer with the table's words.
         if !m.admin_only.is_empty() {
