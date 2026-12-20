@@ -5,18 +5,17 @@
 //! The database side reads the same texts the gate sends a client (`library::gate`), so the
 //! server's screen, its CLI and a client see one answer.
 
-use super::gate::{self as lg, LibClip, LibMag};
+use super::gate::{self as lg, LibClip, LibMag, LibProject};
 use super::{ExportName, ExportView};
 use crate::client::Transport;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
-use crate::projects::store::Project;
 
 /// What the Library reads.
 pub trait Source {
     /// Every project, open and closed.
-    fn projects(&self) -> Result<Vec<Project>>;
+    fn projects(&self) -> Result<Vec<LibProject>>;
     /// A project's mags, with whether each folder is on the server.
     fn mags(&self, project: &str) -> Result<Vec<LibMag>>;
     /// A mag's clips, with their proxies.
@@ -42,7 +41,7 @@ impl<'a> Database<'a> {
 }
 
 impl Source for Database<'_> {
-    fn projects(&self) -> Result<Vec<Project>> {
+    fn projects(&self) -> Result<Vec<LibProject>> {
         Ok(lg::parse_projects(&lg::projects_text(&self.db)?))
     }
     fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
@@ -61,7 +60,7 @@ impl Source for Database<'_> {
 
 /// A client: the gate's Library verbs.
 impl Source for Transport {
-    fn projects(&self) -> Result<Vec<Project>> {
+    fn projects(&self) -> Result<Vec<LibProject>> {
         self.library_projects()
     }
     fn mags(&self, project: &str) -> Result<Vec<LibMag>> {

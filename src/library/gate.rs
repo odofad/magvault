@@ -13,7 +13,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::mag::store::{self as mags, MagState, MagStatus, ProxyStatus};
-use crate::projects::store::{Project, ProjectStatus};
+use crate::projects::store::ProjectStatus;
 use crate::projects::Kind;
 use crate::projects::{Request, RequestAction};
 use crate::textfile::{version_line, versioned};
@@ -108,24 +108,33 @@ pub fn projects_text(db: &Db) -> Result<String> {
     Ok(out)
 }
 
-pub fn parse_projects(text: &str) -> Vec<Project> {
+/// A project as the Library lists it (`library-projects`): only what the Library shows,
+/// so it is never taken for a stored project with blank fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibProject {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+    pub status: ProjectStatus,
+}
+
+impl LibProject {
+    /// The name, `(T)` after a temp's.
+    pub fn label(&self) -> String {
+        format!("{}{}", self.name, self.kind.suffix())
+    }
+}
+
+/// Any status word but `open` reads as closed.
+pub fn parse_projects(text: &str) -> Vec<LibProject> {
     let Ok(text) = versioned(text, PROJECTS_FORMAT) else { return Vec::new() };
     text.lines()
         .filter_map(|l| {
             let mut f = l.splitn(4, SEP);
             let (id, status, kind, name) = (f.next()?, f.next()?, f.next()?, f.next()?);
-            Some(Project {
-                id: id.into(),
-                name: name.into(),
-                kind: Kind::parse(kind)?,
-                open: status == ProjectStatus::Open.as_str(),
-                requirements: Default::default(),
-                notes: String::new(),
-                created_at: String::new(),
-                approved_at: String::new(),
-                approved_by: String::new(),
-                mags: 0,
-            })
+            let status =
+                if status == ProjectStatus::Open.as_str() { ProjectStatus::Open } else { ProjectStatus::Closed };
+            Some(LibProject { id: id.into(), name: name.into(), kind: Kind::parse(kind)?, status })
         })
         .collect()
 }
@@ -392,8 +401,8 @@ mod tests {
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
         let ps = parse_projects(&projects_text(&s.db).unwrap());
         assert_eq!(
-            (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].open, ps[0].kind),
-            (P, "Bamba Cuts", true, Kind::Real)
+            (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].status, ps[0].kind),
+            (P, "Bamba Cuts", ProjectStatus::Open, Kind::Real)
         );
         let ms = parse_mags(&mags_text(&s.db, &s.cfg.paths.mags, P).unwrap());
         assert_eq!((ms[0].mag.id.as_str(), ms[0].mag.status, ms[0].on_server), (M, MagStatus::Cold, false));

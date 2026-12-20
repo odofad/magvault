@@ -9,9 +9,9 @@
 //! client also shows where each clip's 320p proxy is (`tui::client::library`).
 
 use crate::library::gate::ClipProxy;
+use crate::library::gate::LibProject;
 use crate::library::ExportView;
 use crate::mag::store::{MagState, MagStatus};
-use crate::projects::store::Project;
 use crate::projects::Request;
 use crate::tui::input::TextInput;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -51,7 +51,7 @@ pub enum Side {
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     pub side: Side,
-    pub projects: Vec<Project>,
+    pub projects: Vec<LibProject>,
     pub psel: usize,
     pub mags: Vec<MagState>,
     /// Cold mags whose folder is still on the server ("hot & cold"), by id.
@@ -97,7 +97,7 @@ impl Library {
         self.pane.unwrap_or(Pane::Projects)
     }
 
-    pub fn project(&self) -> Option<&Project> {
+    pub fn project(&self) -> Option<&LibProject> {
         self.projects.get(self.psel)
     }
 
@@ -285,19 +285,8 @@ pub(crate) mod fixtures {
         format!("cce28b9f-0000-4000-8000-0000000000d{n}")
     }
 
-    fn project(id: &str, name: &str, status: ProjectStatus) -> Project {
-        Project {
-            id: id.into(),
-            name: name.into(),
-            kind: Kind::Real,
-            open: status == ProjectStatus::Open,
-            requirements: Default::default(),
-            notes: String::new(),
-            created_at: String::new(),
-            approved_at: String::new(),
-            approved_by: String::new(),
-            mags: 2,
-        }
+    fn project(id: &str, name: &str, status: ProjectStatus) -> LibProject {
+        LibProject { id: id.into(), name: name.into(), kind: Kind::Real, status }
     }
 
     /// Bamba (open) and Karoo (closed); Bamba's warm and cold mags; the warm mag's clips.

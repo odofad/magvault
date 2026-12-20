@@ -360,7 +360,7 @@ impl Transport {
 /// pull, through the gate.
 impl Transport {
     /// Every project on the server, open and closed.
-    pub fn library_projects(&self) -> Result<Vec<crate::projects::store::Project>> {
+    pub fn library_projects(&self) -> Result<Vec<lib::LibProject>> {
         Ok(lib::parse_projects(&self.call(LibraryVerb::Projects.as_str())?))
     }
 

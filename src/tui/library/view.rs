@@ -88,7 +88,7 @@ fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
     for i in window(l.projects.len(), l.psel, rows) {
         let p = &l.projects[i];
         lines.push(Line::raw(format!("{}{}", sel(i == l.psel), cut(&p.label(), w))));
-        lines.push(Line::styled(format!("  {}", p.status().as_str()), dim()));
+        lines.push(Line::styled(format!("  {}", p.status.as_str()), dim()));
     }
     let lines = with_legend(lines, &["open + closed shown"], area);
     f.render_widget(Paragraph::new(lines).block(pane("1 Projects", l.pane() == Pane::Projects)), area);

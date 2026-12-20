@@ -10,10 +10,10 @@
 
 use super::args::Cli;
 use crate::error::{Error, Result};
+use crate::library::gate::LibProject;
 use crate::library::gate::{LibClip, LibMag};
 use crate::library::source::{Database, Source};
 use crate::library::ExportName;
-use crate::projects::store::Project;
 use crate::projects::Request;
 use crate::{client, config, log, projects, util};
 use std::time::Duration;
@@ -134,8 +134,8 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
 }
 
 /// A project by its name or UUID.
-fn project(list: &[Project], key: &str) -> Result<Project> {
-    let hits: Vec<&Project> = list.iter().filter(|p| p.id == key || p.name == key).collect();
+fn project(list: &[LibProject], key: &str) -> Result<LibProject> {
+    let hits: Vec<&LibProject> = list.iter().filter(|p| p.id == key || p.name == key).collect();
     match hits.as_slice() {
         [p] => Ok((*p).clone()),
         [] => bail!("no project {key:?} (see `magvault projects --all`)"),
@@ -144,7 +144,7 @@ fn project(list: &[Project], key: &str) -> Result<Project> {
 }
 
 /// A mag by its folder or UUID, in any project.
-fn find_mag(lib: &dyn Lib, key: &str) -> Result<(Project, LibMag)> {
+fn find_mag(lib: &dyn Lib, key: &str) -> Result<(LibProject, LibMag)> {
     let key = key.trim_end_matches('/');
     for p in lib.read().projects()? {
         if let Some(m) = lib.read().mags(&p.id)?.into_iter().find(|m| m.mag.folder == key || m.mag.id == key) {
@@ -228,7 +228,7 @@ fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
     let projects = lib.read().projects()?;
     let mut out = vec![format!("{:<40}project", "export")];
     for e in lib.read().exports()? {
-        let p = projects.iter().find(|p| p.id == e.project_id).map(Project::label).unwrap_or_else(|| "—".into());
+        let p = projects.iter().find(|p| p.id == e.project_id).map(LibProject::label).unwrap_or_else(|| "—".into());
         out.push(format!("{:<40}{p}", e.name));
     }
     if out.len() == 1 {
@@ -306,18 +306,12 @@ mod tests {
     }
 
     impl Source for Fake {
-        fn projects(&self) -> Result<Vec<Project>> {
-            Ok(vec![Project {
+        fn projects(&self) -> Result<Vec<LibProject>> {
+            Ok(vec![LibProject {
                 id: P.into(),
                 name: "Bamba".into(),
                 kind: crate::projects::Kind::Real,
-                open: true,
-                requirements: Default::default(),
-                notes: String::new(),
-                created_at: String::new(),
-                approved_at: String::new(),
-                approved_by: String::new(),
-                mags: 1,
+                status: crate::projects::store::ProjectStatus::Open,
             }])
         }
         fn mags(&self, _: &str) -> Result<Vec<LibMag>> {

@@ -3,10 +3,10 @@
 
 use super::{at, Library, Selected};
 use crate::library::gate::LibClip;
+use crate::library::gate::LibProject;
 use crate::library::source::Source;
 use crate::library::{ExportName, ExportView};
 use crate::mag::store::{MagState, MagStatus};
-use crate::projects::store::Project;
 use std::collections::BTreeSet;
 
 /// What to read: the selection to keep, and the export being built.
@@ -22,7 +22,7 @@ pub struct LoadAsk {
 /// One read.
 #[derive(Debug, Clone, Default)]
 pub struct Loaded {
-    pub projects: Vec<Project>,
+    pub projects: Vec<LibProject>,
     pub psel: usize,
     pub mags: Vec<MagState>,
     /// Cold mags still on the server ("hot & cold"), by id.
