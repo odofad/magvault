@@ -99,6 +99,8 @@ Order, names, shoot day and logged count are right. **P10.1 FAIL:** frame rates 
 - `zmags project ServalTest zmag-02` gives `error: nothing to send: …`, rc 1. `zmags project CliTest_20261220 zmag-02` sent its one mag, verified at 18:52:57.
 - **P11.7:** 19:14:32 `Eject zmag-02 by magvault: zmag-02 ejected; its drives can be removed`. `z` then says `No zmag is mounted here. Plug one in and see it in the Zmag manager (z on the dashboard).` `zmags project ServalTest zmag-02` gives `error: zmag-02 is not a zmag mounted here`, rc 1.
 - **P11.8:** 19:19:45 `zmag-02: imported`, after the checks (`magvault:type=zmag`, every dataset under its mount point) and with setuid, devices and exec off. The pool is ONLINE with no errors, all 8 copies are `complete`, and `z`'s line is `7 of 7 here` again. It is mounted, as at the start.
+- **Both went through the popup with the password.** serval's sudo log has `magvault-helper zmag-export zmag-02` at 19:14:30 and `magvault-helper zmag-import` at 19:19:41. Until then the only rule for `magvault` was `/etc/sudoers.d/magvault-zmag`, which asks for a password every time. `/etc/sudoers.d/magvault-test` (`magvault ALL=(root) NOPASSWD: ALL`) was created at 19:19:42, after sudo had accepted the import. The tester did not create it.
+- With that rule in place sudo no longer checks the password. The popup still appears (`open_zmag` asks unless it runs as root), but sudo accepts whatever is typed, so popup and wrong-password tests need the rule removed first.
 
 ### P12 The producer
 There is no `z` in the key line, and pressing it does nothing. The pane is the same as the admin's. serve refused the command at 18:50:26: `zmag-copy by magvault-producer refused: zmags are the admin's …`.
@@ -113,6 +115,7 @@ There is no `z` in the key line, and pressing it does nothing. The pane is the s
 - zmag-02 has 8 complete copies: the 2 from before and 6 from P11. The queue is running, as in P01.
 - magvault's log since the restart has no ERROR and 10 WARN lines: eight refused requests (slip 1, P12 and six `encoder new` tries, finding 7) and two expected frame-rate warnings for the VG20 card.
 - Left in place: the test mags, as the plan says, their staged copies on the client, the `hevc-hq` output under `custom_encode/`, and the client key `claude-vm` (remove it with `magvault keys revoke claude-vm`).
+- Changed on serval during the test, not by the tester: `/etc/sudoers.d/magvault-test`, still there at 19:21 (see P11).
 - Removed: the P04 scratch folders, `/tmp/p7_server` on serval, the client's card mount and the tmux sessions.
 
 ## Screen review
