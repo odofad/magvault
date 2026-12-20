@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Panasonic AG-CX350
 id: panasonic-ag-cx350
+short_name: CX350
 
 vendor: Panasonic
 model: AG-CX350

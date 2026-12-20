@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Generic AVCHD
 id: generic-avchd
+short_name: AVCHD
 
 vendor: Generic
 model: AVCHD

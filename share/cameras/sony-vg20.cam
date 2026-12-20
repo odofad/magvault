@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony NEX-VG20
 id: sony-vg20
+short_name: VG20
 
 vendor: Sony
 model: NEX-VG20

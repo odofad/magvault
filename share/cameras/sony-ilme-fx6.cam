@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony ILME-FX6
 id: sony-ilme-fx6
+short_name: FX6
 
 vendor: Sony
 model: ILME-FX6V

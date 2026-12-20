@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 pub struct CameraProfile {
     pub id: String,
     pub name: String,
+    /// `short_name:` (PLAN.md D3), the camera in a mag's display name (`FX6`, `A7SIII`);
+    /// the `id` when the file has none.
+    pub short_name: String,
     /// `vendor` key (Detection); lets a recognised card layout (Sony, Canon, …) name the
     /// camera when only one profile has that vendor.
     pub vendor: String,
@@ -92,6 +95,15 @@ fn stem(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+/// A camera's `short_name:`: letters, digits and `-`, a letter or digit first, at most 16.
+pub fn valid_short_name(s: &str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty()
+        && b.len() <= 16
+        && b[0].is_ascii_alphanumeric()
+        && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
+}
+
 pub fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
     !b.is_empty()
@@ -122,9 +134,15 @@ pub fn parse_camera(path: &Path, text: &str) -> Result<CameraProfile, String> {
     if id != stem(path) {
         return Err(format!("id {id:?} does not match file name {:?}", path.file_name().unwrap_or_default()));
     }
+    let short_name = match get("short_name") {
+        s if s.is_empty() => id.clone(),
+        s if valid_short_name(&s) => s,
+        s => return Err(format!("short_name {s:?} must be letters, digits and '-', at most 16")),
+    };
     let p = CameraProfile {
         id,
         name: get("name"),
+        short_name,
         vendor: get("vendor"),
         models: split_list(&get("model")),
         card_layout: split_list(&get("card_layout")),
@@ -304,6 +322,7 @@ mod tests {
             let a = parse_camera(&f, &now).unwrap();
             assert_eq!(format!("{:?}", parse_camera(&f, &with).unwrap()), format!("{a:?}"));
             assert!(parse_camera(&f, &format!("format: magvault-camera/2\n{now}")).unwrap_err().contains("/2"));
+            assert_ne!(a.short_name, a.id, "{}: every shipped profile has its short_name (D3)", a.id);
             n += 1;
         }
         for f in files_with_ext(&share.join("encoders"), "enc") {
@@ -377,5 +396,23 @@ height: 320         # width calculated\nrate_control: crf   # crf | bitrate\ncrf
         assert!(glob_match("GX??????.MP4", "GX010412.MP4"));
         assert!(!glob_match("A001_C*.mov", "B001_C001.mov"));
         assert!(glob_match("*", "anything"));
+    }
+
+    #[test]
+    fn a_short_name_is_letters_digits_and_dashes_and_else_the_id() {
+        let cam = |extra: &str| {
+            parse_camera(
+                Path::new("sony-ilme-fx6.cam"),
+                &format!(
+                    "name: FX6\nid: sony-ilme-fx6\n{extra}file_formats: XAVC\ndefault_format: XAVC\ngamma: S-Log3\n\
+                     default_gamma: S-Log3\ngamut: S-Gamut3\ndefault_gamut: S-Gamut3\n"
+                ),
+            )
+        };
+        assert_eq!(cam("short_name: FX6\n").unwrap().short_name, "FX6");
+        assert_eq!(cam("").unwrap().short_name, "sony-ilme-fx6", "the id when there is none");
+        for bad in ["FX 6", "-FX6", "FX6_A", "ABCDEFGHIJKLMNOPQ"] {
+            assert!(cam(&format!("short_name: {bad}\n")).unwrap_err().contains("short_name"), "{bad}");
+        }
     }
 }

@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX53
 id: sony-fdr-ax53
+short_name: AX53
 
 vendor: Sony
 model: FDR-AX53

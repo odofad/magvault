@@ -42,6 +42,7 @@ pub enum Row {
 const CAMERA_ROWS: &[Row] = &[
     Row::Key("name"),
     Row::Key("id"),
+    Row::Key("short_name"),
     Row::Key("vendor"),
     Row::Key("model"),
     Row::Key("card_layout"),
@@ -119,7 +120,7 @@ impl ProfileKind {
     fn template(self, id: &str) -> String {
         match self {
             ProfileKind::Camera => format!(
-                "format: {}\n# Magvault camera profile\nname: {id}\nid: {id}\n\n# Detection\nvendor:\nmodel:\ncard_layout:\nfilename_pattern:\n\n# Media\nfile_formats:\ndefault_format:\n\ngamma:\ndefault_gamma:\n\ngamut:\ndefault_gamut:\n\n# Optional technical hints\ntypical_resolutions:\ntypical_fps:\naudio_channels:\n\nnotes:\n",
+                "format: {}\n# Magvault camera profile\nname: {id}\nid: {id}\nshort_name:\n\n# Detection\nvendor:\nmodel:\ncard_layout:\nfilename_pattern:\n\n# Media\nfile_formats:\ndefault_format:\n\ngamma:\ndefault_gamma:\n\ngamut:\ndefault_gamut:\n\n# Optional technical hints\ntypical_resolutions:\ntypical_fps:\naudio_channels:\n\nnotes:\n",
                 profiles::CAMERA_FORMAT
             ),
             ProfileKind::Encoder => format!(

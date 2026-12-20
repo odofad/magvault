@@ -232,6 +232,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Generic AVCHD
 id: generic-avchd
+short_name: AVCHD
 
 vendor: Generic
 model: AVCHD
@@ -258,6 +259,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Panasonic AG-CX350
 id: panasonic-ag-cx350
+short_name: CX350
 
 vendor: Panasonic
 model: AG-CX350
@@ -284,6 +286,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
+short_name: A7SIII
 
 # Detection
 vendor: Sony
@@ -316,6 +319,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX33
 id: sony-fdr-ax33
+short_name: AX33
 
 vendor: Sony
 model: FDR-AX33
@@ -342,6 +346,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX53
 id: sony-fdr-ax53
+short_name: AX53
 
 vendor: Sony
 model: FDR-AX53
@@ -368,6 +373,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7 III
 id: sony-ilce-7m3
+short_name: A7III
 
 vendor: Sony
 model: ILCE-7M3
@@ -394,6 +400,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony ILME-FX6
 id: sony-ilme-fx6
+short_name: FX6
 
 vendor: Sony
 model: ILME-FX6V
@@ -420,6 +427,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS5
 id: sony-pxw-fs5
+short_name: FS5
 
 vendor: Sony
 model: PXW-FS5
@@ -446,6 +454,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS7
 id: sony-pxw-fs7
+short_name: FS7
 
 vendor: Sony
 model: PXW-FS7
@@ -472,6 +481,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony NEX-VG20
 id: sony-vg20
+short_name: VG20
 
 vendor: Sony
 model: NEX-VG20
@@ -563,6 +573,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Generic AVCHD
 id: generic-avchd
+short_name: AVCHD
 
 vendor: Generic
 model: AVCHD
@@ -589,6 +600,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Panasonic AG-CX350
 id: panasonic-ag-cx350
+short_name: CX350
 
 vendor: Panasonic
 model: AG-CX350
@@ -615,6 +627,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
+short_name: A7SIII
 
 # Detection
 vendor: Sony
@@ -647,6 +660,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX33
 id: sony-fdr-ax33
+short_name: AX33
 
 vendor: Sony
 model: FDR-AX33
@@ -673,6 +687,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony FDR-AX53
 id: sony-fdr-ax53
+short_name: AX53
 
 vendor: Sony
 model: FDR-AX53
@@ -699,6 +714,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7 III
 id: sony-ilce-7m3
+short_name: A7III
 
 vendor: Sony
 model: ILCE-7M3
@@ -725,6 +741,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony ILME-FX6
 id: sony-ilme-fx6
+short_name: FX6
 
 vendor: Sony
 model: ILME-FX6V
@@ -751,6 +768,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS5
 id: sony-pxw-fs5
+short_name: FS5
 
 vendor: Sony
 model: PXW-FS5
@@ -777,6 +795,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS7
 id: sony-pxw-fs7
+short_name: FS7
 
 vendor: Sony
 model: PXW-FS7
@@ -803,6 +822,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony NEX-VG20
 id: sony-vg20
+short_name: VG20
 
 vendor: Sony
 model: NEX-VG20

@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
+short_name: A7SIII
 
 # Detection
 vendor: Sony

@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony PXW-FS5
 id: sony-pxw-fs5
+short_name: FS5
 
 vendor: Sony
 model: PXW-FS5

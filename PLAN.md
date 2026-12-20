@@ -330,6 +330,7 @@ Plain text. One file per profile. Filename is `<id>.cam`.
 # Magvault camera profile
 name: Sony A7S III
 id: sony-a7siii
+short_name: A7SIII
 
 # Detection
 vendor: Sony
@@ -362,6 +363,7 @@ notes: Full-frame cinema camera. S-Log3 + S-Gamut3.Cine is the usual pair.
 - Unknown keys are ignored (forward compatible).
 - Required minimum: `name`, `id`, `file_formats` + `default_format`, `gamma` + `default_gamma`, `gamut` + `default_gamut`.
 - Ingest only offers the values listed in the matching profile.
+- `short_name` (D3, Phase 7): the camera in a mag's display name. Letters, digits and `-`, at most 16. Without it the `id` is used. Every shipped profile has one (built 20 December 2026). The other generic profiles D3 names (`generic-handycam`, …) are added once real cards of those cameras have shown their layouts.
 
 ## Encoder profiles
 

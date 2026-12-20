@@ -2,6 +2,7 @@ format: magvault-camera/1
 # Magvault camera profile
 name: Sony A7 III
 id: sony-ilce-7m3
+short_name: A7III
 
 vendor: Sony
 model: ILCE-7M3
