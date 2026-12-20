@@ -11,9 +11,8 @@ impl App {
     }
 
     pub(super) fn encoder_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let short = |j: &crate::encoder::queue::Job| {
-            format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.folder)
-        };
+        let short =
+            |j: &crate::encoder::queue::Job| format!("{} job {} for {}", j.kind, crate::encoder::short(&j.id), j.name);
         match k.code {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
@@ -109,7 +108,7 @@ impl App {
             (0, KeyCode::Up) => nj.msel = nj.msel.saturating_sub(1),
             (0, KeyCode::Down) => nj.msel = (nj.msel + 1).min(self.data.mags.len().saturating_sub(1)),
             (0, KeyCode::Enter) => {
-                let id = self.data.mags.get(nj.msel)?.0.clone();
+                let id = self.data.mags.get(nj.msel)?.id.clone();
                 self.popup = Some(Popup::NewJob(nj));
                 return Some(Action::LoadClips(id));
             }
@@ -138,7 +137,7 @@ impl App {
             (2, KeyCode::Up) => nj.psel = nj.psel.saturating_sub(1),
             (2, KeyCode::Down) => nj.psel = (nj.psel + 1).min(self.data.profiles.len().saturating_sub(1)),
             (2, KeyCode::Enter) => {
-                let (_, folder, _, _) = self.data.mags.get(nj.msel)?.clone();
+                let crate::tui::server::app::JobMag { folder, name, .. } = self.data.mags.get(nj.msel)?.clone();
                 let (pid, _, summary) = self.data.profiles.get(nj.psel)?.clone();
                 let files = if nj.whole {
                     Vec::new()
@@ -149,7 +148,7 @@ impl App {
                 let r = Request::job_new(&folder, &pid, files, None).ok()?;
                 self.popup = Some(Popup::Confirm {
                     text: vec![
-                        format!("New job: {n} clip(s) of {folder}, profile {pid} ({summary})."),
+                        format!("New job: {n} clip(s) of {name}, profile {pid} ({summary})."),
                         format!("Destination (fixed): custom_encode/{folder}/{pid}/"),
                         "Pure encoder output: not a proxy, not linked, not logged as an asset.".into(),
                     ],
@@ -185,6 +184,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
         let Some(Popup::Confirm { text, reqs }) = a.popup.clone() else { panic!("{:?}", a.popup) };
         assert!(text[1].contains("custom_encode/2026-12-02_A001/prores-lt/"), "{text:?}");
+        assert!(text[0].contains("of 2026_12_02_ACME_FS5_Mag01,"), "the mag by its name (D1): {text:?}");
         assert_eq!(
             (
                 reqs[0].action.as_str(),

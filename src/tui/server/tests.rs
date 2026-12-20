@@ -46,6 +46,8 @@ pub(super) fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encod
         kind: kind.parse().unwrap(),
         status: status.parse().unwrap(),
         folder: folder.into(),
+        mag_id: format!("cc{n:02x}0000-0000-4000-8000-000000000000"),
+        name: folder.into(),
         project: "ACME".into(),
         profile: if kind == "320p" { "default-320p".into() } else { "prores-lt".into() },
         clips_total: 4,
@@ -75,7 +77,13 @@ pub(super) fn admin() -> App {
             ("default-320p".into(), "proxy".into(), "libx264 · 320p · crf 23 · mp4".into()),
             ("prores-lt".into(), "delivery".into(), "prores_ks · mov".into()),
         ],
-        mags: vec![("m1".into(), "2026-12-02_A001".into(), "ACME".into(), 3)],
+        mags: vec![super::app::JobMag {
+            id: "m1".into(),
+            folder: "2026-12-02_A001".into(),
+            name: "2026_12_02_ACME_FS5_Mag01".into(),
+            project: "ACME".into(),
+            clips: 3,
+        }],
         serve: Some(crate::gate::ServeState::Alive),
         ..Default::default()
     });

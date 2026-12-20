@@ -39,6 +39,19 @@ impl Screen {
     }
 }
 
+/// A mag the new ad-hoc job can be made of: an online mag with clips, of a real project.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct JobMag {
+    pub id: String,
+    /// Its folder, which the request names and the output goes under.
+    pub folder: String,
+    /// Its display name (PLAN.md D2), as the list shows it.
+    pub name: String,
+    /// Its project's label.
+    pub project: String,
+    pub clips: i64,
+}
+
 /// What a refresh reads.
 #[derive(Debug, Clone, Default)]
 pub struct Data {
@@ -50,8 +63,8 @@ pub struct Data {
     /// Encoder profiles (id, type, summary) and the active defaults.
     pub profiles: Vec<(String, String, String)>,
     pub defaults: Vec<String>,
-    /// Online mags with clips, for a new ad-hoc job: (id, folder, project label, clips).
-    pub mags: Vec<(String, String, String, i64)>,
+    /// Online mags with clips, for a new ad-hoc job.
+    pub mags: Vec<JobMag>,
     pub projects: Vec<Project>,
     /// Last lines of each project's log (id → lines), for the details pane.
     pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,

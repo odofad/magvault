@@ -1281,7 +1281,7 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
 
@@ -1691,10 +1691,10 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250521_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250523_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
 
@@ -1745,7 +1745,8 @@ custom job <ID8> for 20250520_<UUID>: priority 3
 $ ms encoder show <ID8>
 --- stdout
 custom job <ID8>
-  mag       20250520_<UUID>
+  mag       2025_05_20_Field_A7SIII_Mag01
+  folder    20250520_<UUID>
   project   Field
   profile   default-320p
   clips     0 of 1
@@ -1798,11 +1799,11 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  custom 20250520_<UUID>  Field  default-320p  waiting  prio +3  1 clip(s)
-<ID8>  320p   20250520_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250521_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250523_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   20250522_<UUID>  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  custom 2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +3  1 clip(s)
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
 --- stderr
 --- exit 0
 

@@ -206,6 +206,20 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
     ))
 }
 
+/// Put each job's mag display name in (PLAN.md D1, D2: in its first project), from the
+/// links and the camera profiles.
+///
+/// # Errors
+/// A database error.
+pub fn name_jobs(cfg: &crate::config::Config, db: &crate::db::Db, jobs: &mut [queue::Job]) -> Result<()> {
+    let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+    let names = crate::mag::names::Names::load(db, &cams)?;
+    for j in jobs {
+        j.name = names.or_folder(&j.mag_id, &j.folder, None).to_string();
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,5 +247,20 @@ mod tests {
         assert!(text.contains("  ERROR  encoder   could not record job 1a2b3c4d done: "), "{text}");
         assert!(text.contains("no such table"), "the database's own reason is kept: {text}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_jobs_mag_is_shown_by_its_display_name() {
+        let s = crate::testkit::server("queue-names");
+        let p = "cce28b9f-0000-4000-8000-0000000000a1";
+        crate::testkit::project(&s.db, p, "Lions At Home", crate::projects::Kind::Real, Some(25));
+        let m = "cce28b9f-0000-4000-8000-0000000000c1";
+        crate::testkit::mag(&s.db, m, p, &[]);
+        queue::create_proxy_job(&s.db, m, &crate::testkit::folder(m), "default-320p", "op", "t", &[]).unwrap();
+        let mut list = queue::jobs(&s.db, 10).unwrap();
+        assert_eq!(list[0].name, list[0].folder, "the folder until it is named");
+        name_jobs(&s.cfg, &s.db, &mut list).unwrap();
+        assert_eq!(list[0].name, "2026_12_01_Lions_At_Home_FS5_Mag01");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }

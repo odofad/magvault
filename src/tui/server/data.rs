@@ -23,13 +23,20 @@ pub fn gather(cfg: &Config) -> Data {
             d.logs.insert(p.id.clone(), projects::store::log_lines(&db, &p.id, 8)?);
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
+        crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;
+        let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+        let names = crate::mag::names::Names::load(&db, &cams)?;
         d.paused = crate::encoder::paused(&db)?;
         // Online mags with clips, of real projects (the ad-hoc job's first step).
         let real: std::collections::BTreeMap<&str, &Project> =
             d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
         d.mags = crate::mag::store::online_with_clips(&db)?
             .into_iter()
-            .filter_map(|(m, n)| real.get(m.project_id.as_str()).map(|p| (m.id, m.folder, p.label(), n)))
+            .filter_map(|(m, n)| {
+                let p = real.get(m.project_id.as_str())?;
+                let name = names.or_folder(&m.id, &m.folder, None).to_string();
+                Some(super::app::JobMag { id: m.id, folder: m.folder, name, project: p.label(), clips: n })
+            })
             .collect();
         d.counts = Counts::of(&d.projects, crate::encoder::queue::count_queued(&db)?);
         Ok(())

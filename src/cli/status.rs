@@ -103,10 +103,12 @@ pub(super) fn server_status(cfg: &config::Config) -> Result<()> {
     let db = db::Db::open_readonly(&cfg.paths.db_file())?;
     let list = projects::store::list(&db)?;
     let counts = projects::Counts::of(&list, encoder::queue::count_queued(&db)?);
-    let running: Vec<String> = encoder::queue::jobs(&db, 0)?
+    let mut jobs = encoder::queue::jobs(&db, 0)?;
+    encoder::name_jobs(cfg, &db, &mut jobs)?;
+    let running: Vec<String> = jobs
         .into_iter()
         .filter(|j| j.status == encoder::queue::JobStatus::Running)
-        .map(|j| format!("{} {}%", j.folder, j.progress))
+        .map(|j| format!("{} {}%", j.name, j.progress))
         .collect();
     for line in server_lines(&serve, &counts, &Queue { paused: encoder::paused(&db)?, running }) {
         println!("{line}");

@@ -28,7 +28,7 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
             sel_line = l.len();
         }
         let mark = if i == app.jsel { "▶ " } else { "  " };
-        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.folder, j.project, j.profile);
+        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.name, j.project, j.profile);
         match j.status {
             JobStatus::Running => {
                 l.push(Line::raw(head));
@@ -68,31 +68,7 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
     f.render_widget(Paragraph::new(l.into_iter().skip(skip).collect::<Vec<_>>()).block(pane(&title, true)), left);
 
     let mut d = vec![Line::raw("")];
-    if let Some(j) = app.selected_job() {
-        d.push(Line::styled(
-            format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
-            Style::default().add_modifier(Modifier::BOLD),
-        ));
-        // One line each, cut with … rather than wrapped mid-UUID.
-        let w = right.width.saturating_sub(13) as usize;
-        d.push(Line::raw(format!("  Mag      {}", crate::tui::widgets::cut(&j.folder, w))));
-        d.push(Line::raw(format!("  Project  {}", crate::tui::widgets::cut(&j.project, w))));
-        d.push(Line::raw(format!("  Profile  {}", crate::tui::widgets::cut(&j.profile, w))));
-        d.push(Line::raw(format!("  Clips    {} of {}", j.clips_done, j.clips_total)));
-        d.push(Line::raw(format!("  Status   {}", j.status)));
-        d.push(Line::raw(format!("  Priority {:+}", j.priority)));
-        d.push(Line::raw(format!("  Output   {}", crate::tui::widgets::cut_left(&format!("{}/", j.output_root), w))));
-        if j.attempts > 1 {
-            d.push(Line::raw(format!("  Runs     {}", j.attempts)));
-        }
-        if j.kind == JobType::Custom {
-            d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
-            d.push(Line::styled("  as an asset.", dim()));
-        }
-        if app.show_tech {
-            d.push(Line::styled(format!("  {}", j.id), dim()));
-        }
-    }
+    d.extend(job_details(app, right.width.saturating_sub(13) as usize));
     d.push(Line::raw(""));
     d.push(Line::styled("  Encoder", Style::default().add_modifier(Modifier::BOLD)));
     // Cut like the job lines above (serval close-out a6e31e8, finding 6).
@@ -104,6 +80,35 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
     d.push(Line::styled("  Rules: aspect kept, exact fps,", dim()));
     d.push(Line::styled("  no audio downmix.", dim()));
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Selected job", false)), right);
+}
+
+/// The selected job's details, each line cut at `w` with … rather than wrapped mid-UUID.
+fn job_details(app: &App, w: usize) -> Vec<Line<'static>> {
+    let mut d = Vec::new();
+    let Some(j) = app.selected_job() else { return d };
+    d.push(Line::styled(
+        format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
+        Style::default().add_modifier(Modifier::BOLD),
+    ));
+    d.push(Line::raw(format!("  Mag      {}", crate::tui::widgets::cut(&j.name, w))));
+    d.push(Line::styled(format!("  Folder   {}", crate::tui::widgets::cut(&j.folder, w)), dim()));
+    d.push(Line::raw(format!("  Project  {}", crate::tui::widgets::cut(&j.project, w))));
+    d.push(Line::raw(format!("  Profile  {}", crate::tui::widgets::cut(&j.profile, w))));
+    d.push(Line::raw(format!("  Clips    {} of {}", j.clips_done, j.clips_total)));
+    d.push(Line::raw(format!("  Status   {}", j.status)));
+    d.push(Line::raw(format!("  Priority {:+}", j.priority)));
+    d.push(Line::raw(format!("  Output   {}", crate::tui::widgets::cut_left(&format!("{}/", j.output_root), w))));
+    if j.attempts > 1 {
+        d.push(Line::raw(format!("  Runs     {}", j.attempts)));
+    }
+    if j.kind == JobType::Custom {
+        d.push(Line::styled("  Not a Magvault proxy; not logged", dim()));
+        d.push(Line::styled("  as an asset.", dim()));
+    }
+    if app.show_tech {
+        d.push(Line::styled(format!("  {}", j.id), dim()));
+    }
+    d
 }
 
 /// When a job finished, local time: `16:31` today, else `12/12 16:31`.
@@ -128,7 +133,7 @@ pub(in crate::tui::server) fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
                 .mags
                 .iter()
                 .enumerate()
-                .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.1, m.2, m.3))
+                .map(|(i, m)| format!("{}{}  {}  · {} clip(s)", sel(i == nj.msel), m.name, m.project, m.clips))
                 .collect(),
         ),
         1 => {

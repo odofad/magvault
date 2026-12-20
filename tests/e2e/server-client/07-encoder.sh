@@ -7,6 +7,8 @@ ENC="$SCFG/encoders"
 # ffprobe one value: <file> <stream selector> <entries>
 fp() { ffprobe -v error -select_streams "$2" -show_entries "$3" -of csv=p=0 "$1" | paste -sd, -; }
 job_of() { sql "select j.id from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$1' and j.type='$2' order by j.created_at desc limit 1"; }
+# A mag's display name (PLAN.md D2), as `encoder show` gives it for one of its jobs.
+name_of() { ms encoder show "$(job_of "$1" "$2")" | sed -n 's/^  mag       //p'; }
 job_status() { sql "select status from encoder_jobs where id='$1'"; }
 wait_job() { # <job> <status> [seconds]
   for _ in $(seq $(( ${3:-60} * 10 ))); do [ "$(job_status "$1")" = "$2" ] && return 0; sleep 0.1; done
@@ -23,7 +25,10 @@ if [ "$GPU" = 1 ]; then
 else
   grep -q "^encoder  CPU · default-320p (GPU not usable: /dev/dri/renderD128: " <<<"$st" || { echo "$st"; fail "status: CPU backend and why"; }
 fi
-grep -q "  320p   $F1  Field  default-320p  waiting  prio +0  1 clip(s)" <<<"$st" || { echo "$st"; fail "status: waiting 320p job of $F1"; }
+N1=$(name_of "$F1" 320p)
+[ -n "$N1" ] && [ "$N1" != "$F1" ] || fail "the job's mag has its display name ($N1)"
+ms encoder show "$(job_of "$F1" 320p)" | grep -qx "  folder    $F1" || fail "encoder show: the folder line"
+grep -q "  320p   $N1  Field  default-320p  waiting  prio +0  1 clip(s)" <<<"$st" || { echo "$st"; fail "status: waiting 320p job of $N1"; }
 pass "encoder status: backend ($([ "$GPU" = 1 ] && echo GPU || echo "CPU, GPU not usable")), queue PAUSED, waiting jobs listed"
 
 # A 50 fps card with two audio streams (mono and 4 channels) and a non-16:9 picture.
@@ -230,7 +235,7 @@ ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 rm -f "$W/ffgpuok"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu)" "$SRV"/logs/*.log || fail "stand-in GPU run"
-grep -q "^${J320:0:8}  320p   $EF  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
+grep -q "^${J320:0:8}  320p   $(name_of "$EF" 320p)  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
 # A format the card cannot decode: decoded on the CPU, still encoded on the GPU. The card
 # is tried once per format while serve runs (one INFO line, a fixed limit, not a fault);
 # a later job goes straight to CPU decoding (serval retest 5a74744, finding 1).
@@ -295,6 +300,7 @@ ms encoder pause >/dev/null
 ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4 >/dev/null; JX=$(job_of "$EF" custom)
 sleep 1.1
 ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JY=$(job_of "$EF" custom)
+EN=$(name_of "$EF" custom)   # the mag as the screens name it (PLAN.md D2)
 cat > "$W/enc.script" <<TUI
 wait t  Encoder
 send t
@@ -315,7 +321,7 @@ wait encoder queue resumed
 send n
 wait New job · 1 of 3 · mag
 # Newest shoot date first: EncTest's 2-clip mag (the interlaced one is a day older).
-wait ▶ $EF  EncTest  · 2 clip(s)
+wait ▶ $EN  EncTest  · 2 clip(s)
 send \\r
 wait New job · 2 of 3 · files
 wait [x] whole mag (2 clip(s))

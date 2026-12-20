@@ -143,7 +143,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         .jobs
         .iter()
         .filter(|j| j.status == JobStatus::Running)
-        .map(|j| format!("{} {}%", j.folder, j.progress))
+        .map(|j| format!("{} {}%", j.name, j.progress))
         .collect::<Vec<_>>();
     l.push(Line::raw(format!(
         "  Encoder      {} job(s) queued{}{}",

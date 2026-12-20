@@ -19,7 +19,7 @@ fn job_line(j: &encoder::queue::Job) -> String {
         JobStatus::Failed => format!("FAILED   {}", j.error),
         st => format!("{st:<8} {}/{} clip(s)  {}", j.clips_done, j.clips_total, j.finished_at),
     };
-    format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.folder, util::esc(&j.project), j.profile)
+    format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.name, util::esc(&j.project), j.profile)
 }
 
 /// Server `magvault encoder …` (PLAN.md "Encoder module"): the queue (read-only database), or
@@ -50,12 +50,14 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             }
             // §14 allowed: the queue's on-screen word (not paused), not a job state.
             println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });
-            for j in encoder::queue::jobs(&db, 10)? {
+            let mut jobs = encoder::queue::jobs(&db, 10)?;
+            encoder::name_jobs(cfg, &db, &mut jobs)?;
+            for j in jobs {
                 println!("{}", job_line(&j));
             }
             return Ok(());
         }
-        "show" => return job_show(&db()?, cli),
+        "show" => return job_show(cfg, &db()?, cli),
         "clips" => return mag_clips(&db()?, cli),
         "pause" | "resume" => format!("encoder-{sub}").parse()?,
         "retry" | "cancel" | "requeue" | "priority" | "new" => format!("job-{sub}").parse()?,
@@ -115,11 +117,12 @@ fn one_arg(cli: &mut Cli, what: &str) -> Result<String> {
 
 /// `magvault encoder show <job>`: the Encoder screen's job details (rulebook §20, parity gap
 /// G5).
-fn job_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
+fn job_show(cfg: &config::Config, db: &db::Db, cli: &mut Cli) -> Result<()> {
     let key = one_arg(cli, "a job")?;
     let id = encoder::queue::find_job(db, &key)?;
-    let j =
+    let mut j =
         encoder::queue::job(db, &id)?.ok_or_else(|| Error::new(format!("no encoder job {key} (its mag is gone)")))?;
+    encoder::name_jobs(cfg, db, std::slice::from_mut(&mut j))?;
     for line in job_lines(&j) {
         println!("{line}");
     }
@@ -136,7 +139,8 @@ fn job_lines(j: &encoder::queue::Job) -> Vec<String> {
     };
     let mut l = vec![
         format!("{} job {}", j.kind, encoder::short(&j.id)),
-        format!("  mag       {}", j.folder),
+        format!("  mag       {}", j.name),
+        format!("  folder    {}", j.folder),
         format!("  project   {}", util::esc(&j.project)),
         format!("  profile   {}", j.profile),
         format!("  clips     {} of {}", j.clips_done, j.clips_total),
@@ -190,6 +194,8 @@ mod tests {
             kind: JobType::Custom,
             status: JobStatus::Running,
             folder: "20261201_a".into(),
+            mag_id: "cce28b9f-0000-4000-8000-0000000000c1".into(),
+            name: "2026_12_01_Night_FX6_Mag01".into(),
             project: "Night".into(),
             profile: "hevc-hq".into(),
             priority: 2,
@@ -208,7 +214,8 @@ mod tests {
             job_lines(&j),
             [
                 "custom job 4bfb9afb",
-                "  mag       20261201_a",
+                "  mag       2026_12_01_Night_FX6_Mag01",
+                "  folder    20261201_a",
                 "  project   Night",
                 "  profile   hevc-hq",
                 "  clips     1 of 3",
@@ -230,7 +237,7 @@ mod tests {
             ..j
         };
         let l = job_lines(&failed);
-        assert_eq!(l[5], "  status    failed");
+        assert_eq!(l[6], "  status    failed");
         assert!(l.contains(&"  error     ffmpeg exit 1: bad".to_string()) && !l.iter().any(|x| x.contains("runs")));
         assert!(!l.iter().any(|x| x.contains("not a Magvault proxy")), "a 320p job is the proxy");
     }
