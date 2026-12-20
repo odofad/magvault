@@ -62,6 +62,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D51 | Profile changes are requests serve applies | decided 20 December; to build |
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
 | D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
+| D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
 
 ## Goal
 
@@ -2432,4 +2433,15 @@ The owner decided on 20 December 2026, from the maintainability audit (D6), how 
 The owner decided on 20 December 2026, from MagPlay's Q20, that re-encoding every 320p proxy is one action, not one per job.
 
 - **`magvault encoder requeue --all-320p`** and a key on the Encoder screen requeue every 320p job, admin only, after a confirmation that names how many jobs and clips.
-- **When:** with Phase 8's changes to the 320p proxies (a keyframe each second, colour tags, and the audio rule of Q20), which every existing proxy needs once.
+- **When:** with Phase 8's changes to the 320p proxies (a keyframe each second, colour tags, and the audio rule of D54), which every existing proxy needs once.
+
+### D54. Every audio channel becomes its own mono AAC stream (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from MagPlay's Q20 (lost audio channels), that every encode splits audio into one mono stream per channel. This goes further than our answer to MagPlay, which split only streams of three or more channels.
+
+- **The rule.** Each channel of each source audio stream becomes its own mono AAC stream, in the source's order: stream by stream, channel by channel. A mono stream stays as it is. A stereo stream becomes two mono streams.
+- **Every job:** 320p, HQ and custom. 320p uses 48k per mono stream, as MagPlay measured. HQ and custom profiles keep their own audio bitrate, now per mono stream.
+- **No guessing.** The encoder builds the split from the channel counts ffprobe recorded at ingest (`clips.audio_channels`, for example `2,1`), never from the container's layout label.
+- **Why.** Professional cameras record each channel as its own input: MXF (Sony XAVC and XDCAM, Canon, Panasonic P2) stores one mono track per channel, and CH1 and CH2 are usually two different microphones, not a left and right pair. MOV and MP4 recorders (Blackmagic, Atomos) often pack all channels into one stream, which is where channels were lost. One mono stream per channel matches the cameras, keeps MagPlay's flat channel numbers, and works for any count, 12 included.
+- **The cost.** A true stereo pair (a built-in microphone, a consumer camera) arrives as two mono streams. MagPlay can play them together.
+- **When:** with Phase 8's changes to the 320p proxies, and every existing proxy is re-encoded once (D53). The shipped profiles' "audio_channels is always source" becomes "every channel kept, one mono stream per channel".
