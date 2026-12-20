@@ -6,6 +6,7 @@
 use super::{Action, App, Ask, Sub, ZAct, ZData};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
+use crate::tui::input::TextInput;
 use crate::tui::widgets::Note;
 use crate::tui::widgets::{cut, dim, pane, sel};
 use crate::util::human;
@@ -107,7 +108,7 @@ impl App {
                 if mags.is_empty() {
                     self.status = Some(Note::warn("the recycle bin is empty".into()));
                 } else {
-                    self.zmag.ask = Some(Ask::Clear { mags, text: String::new() });
+                    self.zmag.ask = Some(Ask::Clear { mags, text: TextInput::new("", super::TYPED_MAX) });
                 }
             }
             _ => {}

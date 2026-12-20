@@ -15,6 +15,7 @@
 use super::{Action, App, Popup, Screen};
 use crate::config::Config;
 use crate::projects::{Request, RequestAction};
+use crate::tui::input::{typed_key, TextInput, Typed};
 use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
 use crate::zmag::Auto;
@@ -67,6 +68,9 @@ impl Drop for Pw {
     }
 }
 
+/// The most characters a typed confirmation takes (a zmag's name, `yes`).
+pub(super) const TYPED_MAX: usize = 40;
+
 /// A question in front of the screen.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
@@ -75,9 +79,9 @@ pub enum Ask {
     /// The password being typed: a [`Pw`], so a debug print shows `***` (S11).
     Password { op: Op, text: Pw },
     /// Forgetting a zmag that is gone for good: its name typed, then Enter.
-    Forget { zmag: String, text: String },
+    Forget { zmag: String, text: TextInput },
     /// Clearing mags from the recycle bin (id, folder, size): typed `yes`, then Enter.
-    Clear { mags: Vec<(String, String, u64)>, text: String },
+    Clear { mags: Vec<(String, String, u64)>, text: TextInput },
 }
 
 /// Whether sudo needs the password (not when Magvault runs as root).
@@ -331,7 +335,7 @@ impl App {
     fn eject(&mut self) -> Option<Action> {
         let z = &self.zmag;
         if let Some(t) = z.zmag().filter(|t| t.unplugged()) {
-            self.zmag.ask = Some(Ask::Forget { zmag: t.id.clone(), text: String::new() });
+            self.zmag.ask = Some(Ask::Forget { zmag: t.id.clone(), text: TextInput::new("", TYPED_MAX) });
             return None;
         }
         let Some(t) = z.zmag().filter(|t| matches!(t.place, Place::Local { .. })) else {
@@ -354,28 +358,21 @@ impl App {
     }
 
     /// Typing the zmag's name that forgets it.
-    fn forget_key(&mut self, zmag: String, mut text: String, k: KeyEvent) -> Option<Action> {
-        match k.code {
-            KeyCode::Esc => {
+    fn forget_key(&mut self, zmag: String, mut text: TextInput, k: KeyEvent) -> Option<Action> {
+        match typed_key(&mut text, &k, &zmag) {
+            Typed::Cancel => {
                 self.status = Some(Note::warn(format!("{zmag} not forgotten")));
                 None
             }
-            KeyCode::Enter if text.trim() == zmag => {
+            Typed::Match => {
                 let r = Request::zmag_forget(&zmag).ok()?;
                 self.zmag_submit(r)
             }
-            KeyCode::Enter => {
+            Typed::Wrong => {
                 self.status = Some(Note::warn(format!("type {zmag} to forget it; nothing was changed")));
                 None
             }
-            code => {
-                match code {
-                    KeyCode::Backspace => {
-                        text.pop();
-                    }
-                    KeyCode::Char(c) if !c.is_control() => text.push(c),
-                    _ => {}
-                }
+            Typed::Edited => {
                 self.zmag.ask = Some(Ask::Forget { zmag, text });
                 None
             }
@@ -383,13 +380,13 @@ impl App {
     }
 
     /// Typing the `yes` that clears mags from the recycle bin.
-    fn clear_key(&mut self, mags: Vec<(String, String, u64)>, mut text: String, k: KeyEvent) -> Option<Action> {
-        match k.code {
-            KeyCode::Esc => {
+    fn clear_key(&mut self, mags: Vec<(String, String, u64)>, mut text: TextInput, k: KeyEvent) -> Option<Action> {
+        match typed_key(&mut text, &k, "yes") {
+            Typed::Cancel => {
                 self.status = Some(Note::warn("clear cancelled; nothing was deleted".into()));
                 None
             }
-            KeyCode::Enter if text.trim() == "yes" => {
+            Typed::Match => {
                 let reqs: Vec<Request> =
                     mags.iter().filter_map(|(id, _, _)| Request::on_mag(RequestAction::MagPurge, id).ok()).collect();
                 if let Sub::Bin(b) = &mut self.zmag.sub {
@@ -399,18 +396,11 @@ impl App {
                 self.zmag.clear_after = sent.is_some();
                 sent
             }
-            KeyCode::Enter => {
+            Typed::Wrong => {
                 self.status = Some(Note::warn("type yes to clear; nothing was deleted".into()));
                 None
             }
-            code => {
-                match code {
-                    KeyCode::Backspace => {
-                        text.pop();
-                    }
-                    KeyCode::Char(c) if !c.is_control() => text.push(c),
-                    _ => {}
-                }
+            Typed::Edited => {
                 self.zmag.ask = Some(Ask::Clear { mags, text });
                 None
             }

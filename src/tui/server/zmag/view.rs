@@ -373,7 +373,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
                 Line::raw("  nothing is deleted. If it is ever plugged in again it shows,"),
                 Line::raw("  its copies still not counted."),
                 Line::raw(""),
-                Line::raw(format!("  Type {zmag} to forget it:  {text}▏")),
+                Line::raw(format!("  Type {zmag} to forget it:  {}", text.with_cursor(30))),
                 Line::raw(""),
                 Line::styled("  Enter forget · Esc cancel", dim()),
             ];
@@ -394,7 +394,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
             l.extend([
                 Line::raw(""),
                 Line::raw("  Their working copies are deleted; the zmag copies stay."),
-                Line::raw(format!("  Type yes to clear:  {text}▏")),
+                Line::raw(format!("  Type yes to clear:  {}", text.with_cursor(30))),
                 Line::raw(""),
                 Line::styled("  Enter clear · Esc cancel", dim()),
             ]);

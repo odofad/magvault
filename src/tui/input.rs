@@ -81,6 +81,32 @@ impl TextInput {
     }
 }
 
+/// What a key did to a typed confirmation (a zmag's name, `yes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Typed {
+    /// Esc: cancelled.
+    Cancel,
+    /// Enter, and the text is the word asked for.
+    Match,
+    /// Enter, and it is not.
+    Wrong,
+    /// Anything else: the text was edited (or the key ignored); keep asking.
+    Edited,
+}
+
+/// A key on a typed confirmation that asks for `word`.
+pub fn typed_key(text: &mut TextInput, k: &KeyEvent, word: &str) -> Typed {
+    match k.code {
+        KeyCode::Esc => Typed::Cancel,
+        KeyCode::Enter if text.text().trim() == word => Typed::Match,
+        KeyCode::Enter => Typed::Wrong,
+        _ => {
+            text.key(k);
+            Typed::Edited
+        }
+    }
+}
+
 /// The three lines of a bordered text box `width` cells wide: the field's text (or the
 /// placeholder, dimmed, when it is empty), cut to fit.
 pub fn text_box(content: &str, placeholder: &str, width: usize, focused: Focus) -> [Line<'static>; 3] {
@@ -143,6 +169,19 @@ pub fn step_or_none<T: Copy + PartialEq>(list: &[T], cur: Option<T>, by: i32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_confirmation_matches_only_the_word_asked_for() {
+        let k = |c: KeyCode| KeyEvent::new(c, KeyModifiers::NONE);
+        let mut t = TextInput::new("", 40);
+        for c in "ye".chars() {
+            assert_eq!(typed_key(&mut t, &k(KeyCode::Char(c)), "yes"), Typed::Edited);
+        }
+        assert_eq!(typed_key(&mut t, &k(KeyCode::Enter), "yes"), Typed::Wrong);
+        typed_key(&mut t, &k(KeyCode::Char('s')), "yes");
+        assert_eq!(typed_key(&mut t, &k(KeyCode::Enter), "yes"), Typed::Match);
+        assert_eq!(typed_key(&mut t, &k(KeyCode::Esc), "yes"), Typed::Cancel);
+    }
 
     #[test]
     fn a_choice_steps_round_and_an_optional_one_passes_through_none() {
