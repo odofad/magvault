@@ -67,6 +67,23 @@ Batch 4 (tests), `df88501` to `7aff8b9`, all but the e2e split:
 
 With that, batch 4 is done.
 
+Batch 5 (tidy), 20 December, done unattended overnight, `3098bce` to `3b232a8`:
+- D16 `3098bce`: one admin check (`projects::running_as_admin`, `cli/common.rs`'s `require_admin`), shared CLI helpers, init's setup steps once.
+- D15, A15, C19, B18 `7f7a892`: explicit imports in the CLI and the server TUI's core files; `projects::Kind` (no `ingest` re-export); no `Counts` re-export; `probe::score_camera`; `probe::card_fingerprint`.
+- D9 `8de653d`: `zmag::store::Station`, parsed once.
+- B17 `3610ff4`: the mount point the helper reports must be an existing absolute folder (the helper's output is unchanged).
+- D7 `46e757a`: `run_helper_lines`; zmag helper calls no longer take the global output sink.
+- C16, part `2a7b54f`: `config::CONF_FILE`, `config::read_conf`; an unreadable magvault.conf is never "no producer keys" (a Job card is answered `failed`).
+- A13 `d2251c4`: `Note { tone, text }` for status lines and notes.
+- A14 `eb8eb78`: `tui/testing.rs` (shared helpers, numbered dumps) and `row_has`, used by 40 checks of padded text.
+- A8, part `a25da7f`, `3b232a8`: `cardinfo::fps_choices`; `step_some` / `step_or_none`; `tui::forms::ReqField` for the three forms' requirement rows.
+- A15, part `2972fe6`, `714ebd8`: history taken out of comments (dated_comments 153 → 74).
+- C19 `87eaf3b`: `library::gate::LibProject`.
+- B9, part `469846d`: `ProjectChoice`'s status is a `ProjectStatus`; `From<store::Project>`.
+- C8, part `8af5063`: I/O failures on serve's apply path have the Io kind, so they are answered `failed`.
+- A9, part `725c1f3`: `tui::input::typed_key` on `TextInput` for the Zmag manager's typed confirmations.
+- Left, each for a reason: C11 (a schema migration, the owner's go); B9's one `choose_project` (the letter-case rule is a behaviour choice); typed `Settings` fields (C16: where a bad value is reported changes); the forms' name and notes rows on `TextInput` (A8: a visible change); A9's Question widget (the two y/n questions are already small, Logging's is three-way); about 70 comments with history inside a sentence; B18's and A13's remaining tuples; D12's argument check and job-ID rule; the zmag `Tab` builders (D14); B3 (Phase 8, D42).
+
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
 **How it was done.** Four separate reviewers read one area each, read only, from a shared brief (`maintainability-20261219/brief.md`):
