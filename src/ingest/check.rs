@@ -156,14 +156,31 @@ pub fn check_requirements(req: &Requirements, probe: &Probe) -> (Summary, Check)
     (s, c)
 }
 
+/// The summary's line for a card with no clips: its files are kept, nothing more.
+pub const NO_CLIPS: &str =
+    "WARNING     no clips on this card: only its files are kept (no 320p proxies, nothing to log)";
+
 /// Summary lines for the confirmation: the card's frame rate / resolution / GOP and, when
 /// the project has requirements, the result.
 pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<String> {
     let mut v = vec![format!("card        {} · {} · {}", s.fps_label(), s.res_label(), s.gop_label())];
+    if s.clips == 0 {
+        v.push(NO_CLIPS.to_string());
+    }
     if !req.is_empty() {
         v.push(format!("requires    {}", req.display()));
+        // "Meets" only for what was checked: nothing is checked on a card with no clips.
+        let required = [req.fps.is_some(), req.res.is_some(), req.gop.is_some()].into_iter().filter(|r| *r).count();
+        if s.clips == 0 {
+            v.push("            not checked: no clips on this card".to_string());
+            return v;
+        }
         if c.ok() {
-            v.push("            card meets the project requirements".to_string());
+            if c.unchecked.is_empty() {
+                v.push("            card meets the project requirements".to_string());
+            } else if c.unchecked.len() < required {
+                v.push("            card meets the requirements that could be checked".to_string());
+            }
         } else {
             v.push(format!(
                 "WARNING     {} ({}). Not a hard stop; logged to the project.",
@@ -380,6 +397,16 @@ mod tests {
         let lines = requirement_lines(&fps(25), &summary, &missing);
         assert_eq!(lines.len(), 4, "card, requires, the warning, what was not checked: {lines:?}");
         assert!(lines[2].starts_with("WARNING"));
+        // Nothing checked is never "meets".
+        let unknown = Check { mismatches: vec![], unchecked: vec!["frame rate (not reported)".into()] };
+        let lines = requirement_lines(&fps(25), &summary, &unknown);
+        assert!(!lines.iter().any(|l| l.contains("meets")), "{lines:?}");
+        // A card with no clips says so, and nothing is checked.
+        let empty = crate::cardinfo::Summary { clips: 0, ..summary.clone() };
+        let lines = requirement_lines(&fps(25), &empty, &unknown);
+        assert_eq!(lines[1], NO_CLIPS);
+        assert_eq!(lines.last().unwrap(), "            not checked: no clips on this card");
+        assert!(!lines.iter().any(|l| l.contains("meets")), "{lines:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
