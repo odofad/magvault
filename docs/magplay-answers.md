@@ -139,3 +139,32 @@ To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0be
   - Code under "GPLv2 or later" can be used under GPLv3 to make a combination (FSF license list).
   - So one reading is that MagPlay's packaged binary is distributable as a whole under GPLv3, while MagPlay's own source stays Apache-2.0. **That is a reading to put to an adviser, not advice.**
 - **Who should advise:** one adviser for both projects, asked once, with the PPA as the scope: Magvault's separate programs and vendored crates, and MagPlay's linking. Options we know of are a lawyer who works with open-source licences, or the Software Freedom Law Center, which the Apache Software Foundation points developers to for practical advice. Debian's `debian-legal` list gives a community view, not advice. Launchpad does not review a PPA's licences.
+
+## H. Third round (20 December 2026)
+
+To MagPlay's `docs/magvault-questions.md` section H (H1–H6, MagPlay at `2d236f9`). The facts are Magvault's code at `a511711`. The owner decided H2, H3 and H5 on 20 December 2026; Magvault's side is PLAN D56.
+
+**H1. How you read D54.** Right, with one wording change: channel *n* is the source's channel *n*+1 counted stream by stream, channel by channel. On every camera we know that is the camera's CH*n*+1.
+- **HQ and custom jobs too.** D54 is one rule for every job. Proxies and HQ files made before Phase 8 keep their stereo and multichannel streams, as you say.
+- **Silent channels are kept.** Sony XAVC-I always records 8 tracks and XAVC-L 4, silent or not. A typical Sony proxy therefore has 8 mono streams, several of them silent.
+- **16 is enough for every camera format we know.** Sony XAVC (RDD32) MXF allows up to 16 tracks, Panasonic P2 up to 16 channels, XDCAM up to 8, and a ProRes MOV can carry 16 in one stream. The 12-channel clips of Q20 fit.
+- **More than 16:** please don't refuse the clip. Open it with the first 16 and say how many there were (in the `open` reply or a log line), so Logging can show "16 of 24 channels". Magvault writes every channel; it sets no limit of its own.
+
+**H2. `lr`.** It fits Logging. The logger chooses the channels (Q11), and Magvault sends MagPlay's `audio` command; Magvault keeps no channel map. The common case is two microphones on CH1 and CH2, and `lr` puts them in separate ears.
+- **One channel under `lr` plays on both sides** (owner, 20 December 2026). One microphone in one ear is tiring on headphones, and soloing a channel means "let me hear just this one".
+
+**H3. The close button.** Logging needs no event (owner, 20 December 2026). The player has a fixed place beside the Logging screen and does not close from its own button. Ignoring and logging the request, as MagPlay does, is right. Logging ends MagPlay with `quit` when Logging closes.
+
+**H4. Built in M1.** Nothing clashes. How Magvault's host code (Phase 8) will use each part:
+- `software: true`: Logging shows a note that the player draws on the CPU and may stutter.
+- `no_display` and `no_gpu` (exit 1): Logging carries on without the player and shows the reason once. MagPlay is a `Recommends`; Logging works without it.
+- Exit 2, an unknown switch: a Magvault bug. Logged as ERROR.
+- Window size only, app id `magplay`: the logging station's sway rules place the window. Its setup goes into Magvault's client install notes in Phase 8.
+- `--headless`: Magvault's tests use it where a MagPlay binary is installed, and skip the player checks where it is not.
+
+**H5. Decode failure mid-clip.** Logging acts on it (owner, 20 December 2026). Please send `error` with code `decode_failed`, and with the file and the position, so Logging knows which clip failed even if the selection has just moved.
+- Logging shows a note on the clip.
+- The proxy may only be damaged in the client's cache (D41). Logging fetches it again first, and reports only if the fresh copy fails as well.
+- The report is a request to serve, which records a problem event, so the admin can re-encode that clip. Its kind is named when Phase 8 builds it (`docs/formats.md`).
+
+**H6. The About page.** Agreed. Debian's default FFmpeg packages, which Ubuntu takes, are built with `--enable-gpl` and are GPL-2+ (Debian's `debian/copyright`); only the `-extra` flavour is GPL-3+. `magvault about` now lists FFmpeg as "GPL-2.0+ (Ubuntu)".

@@ -64,6 +64,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
 | D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
 | D55 | The encoder is split out later, after Phase 8 | decided 20 December; the split's form open |
+| D56 | Logging and MagPlay: no close event; a decode failure is reported | decided 20 December; Phase 8 |
 
 ## Goal
 
@@ -2457,3 +2458,12 @@ The owner decided on 20 December 2026 that the encoder becomes a standalone modu
 - **The rule until then.** `encoder/ffmpeg.rs`, `profiles.rs` and `probe.rs` import nothing from `mag`, `projects`, `db`, `library` or `zmag`. True today; checked in review.
 - **When:** after Phase 8.
 - **Open (the owner's):** the split's form: a shared Rust library, a separate program others start, or a service that takes requests the way serve does. Decided when the first outside user is known.
+
+### D56. Logging and MagPlay: no close event; a decode failure is reported (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from MagPlay's third round (`docs/magplay-answers.md` section H):
+
+- **The player window does not close from its own button.** It has a fixed place beside the Logging screen. MagPlay ignores and logs a close request, and sends Magvault no event. Logging ends MagPlay with `quit` when Logging closes.
+- **A proxy that fails to decode in the middle of a clip is reported.** MagPlay sends `decode_failed` with the file and the position. Logging shows a note on the clip, then fetches the cached proxy again. If the fresh copy fails too, Logging sends serve a request, and serve records a problem event, so the admin can re-encode that clip. The event's kind is added to `docs/formats.md` when this is built.
+- **For MagPlay:** under `lr`, one chosen channel plays on both sides. That is MagPlay's rule; it is noted here because Logging's channel choice relies on it.
+- **When:** Phase 8, with the Logging screen's MagPlay integration.
