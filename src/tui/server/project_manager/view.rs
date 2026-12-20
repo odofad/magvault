@@ -85,20 +85,26 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             d.push(Line::styled(*a, dim()));
         }
         d.push(Line::raw(""));
-        mag_lines(&mut d, app.data.project_mags.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
+        // The log before the mags, newest first: a long mag list never hides today's lines.
+        log_part(&mut d, app.data.logs.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
         d.push(Line::raw(""));
-        d.push(Line::styled("  Project log (latest)", Style::default().add_modifier(Modifier::BOLD)));
-        match app.data.logs.get(&p.id) {
-            Some(lines) if !lines.is_empty() => {
-                for LogLine { at, level, message: msg } in lines {
-                    let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
-                    d.push(Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st));
-                }
-            }
-            _ => d.push(Line::styled("  (nothing logged)", dim())),
-        }
+        mag_lines(&mut d, app.data.project_mags.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
     }
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
+}
+
+/// The project's latest log lines, newest first; a long line wraps under its own start.
+fn log_part(d: &mut Vec<Line<'static>>, lines: &[LogLine], width: u16) {
+    d.push(Line::styled("  Project log (latest first)", Style::default().add_modifier(Modifier::BOLD)));
+    if lines.is_empty() {
+        d.push(Line::styled("  (nothing logged)", dim()));
+    }
+    let inner = (width as usize).saturating_sub(2);
+    for LogLine { at, level, message: msg } in lines.iter().rev() {
+        let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
+        let line = Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st);
+        d.extend(crate::tui::widgets::wrap_line(&line, inner));
+    }
 }
 
 /// The selected project's mags, read only (PLAN.md D6): name, camera, frame rate, shoot
@@ -318,6 +324,19 @@ mod tests {
         );
         let cold = s.lines().find(|l| l.contains("ACME_Mixed_Mag02")).unwrap();
         assert!(cold.contains("25/50 fps") && cold.contains("0/3") && cold.contains("cold"), "{cold}");
+        // The log comes before the mags, newest first.
+        let log = |at: &str, msg: &str| crate::tui::server::LogLine {
+            at: at.into(),
+            level: "INFO".into(),
+            message: msg.into(),
+        };
+        let id = a.data.projects[0].id.clone();
+        a.data
+            .logs
+            .insert(id, vec![log("2026-12-13T00:53:00Z", "oldest line"), log("2026-12-21T09:00:00Z", "newest line")]);
+        let s = screen(&a, 150, 42);
+        let at = |t: &str| s.find(t).unwrap_or_else(|| panic!("misses {t:?}\n{s}"));
+        assert!(at("newest line") < at("oldest line") && at("oldest line") < at("Mags (3)"), "{s}");
         // A long camera and frame rates are cut with a space left before the next column.
         let long = s.lines().find(|l| l.contains("Mag03")).unwrap();
         assert!(long.contains("sony-ilc… ") && long.contains("… 2025-05-20"), "{long}");
