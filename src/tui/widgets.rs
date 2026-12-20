@@ -139,30 +139,37 @@ pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, wid
 }
 
 /// `line` word-wrapped to `width` cells, each piece keeping its span's style. A word longer
-/// than the width is broken; a continuation line drops the spaces it would start with.
+/// than the width is broken; a continuation line drops the spaces it would start with and
+/// takes the line's own indent instead (when that leaves room), so wrapped text stays lined
+/// up with its first row.
 pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
     let width = width.max(1);
+    let text = line.to_string();
+    let indent = text.chars().take_while(|c| *c == ' ').count();
+    let indent = if indent * 2 < width { indent } else { 0 };
     let mut rows: Vec<Vec<Span<'static>>> = vec![Vec::new()];
     let mut used = 0;
+    let new_row = |rows: &mut Vec<Vec<Span<'static>>>| {
+        rows.push(if indent > 0 { vec![Span::raw(" ".repeat(indent))] } else { Vec::new() });
+        indent
+    };
     for span in &line.spans {
         for run in runs(&span.content) {
             let w = Span::raw(run).width();
             let space = run.starts_with(char::is_whitespace);
-            if space && used == 0 && rows.len() > 1 {
+            if space && used == indent && rows.len() > 1 {
                 continue;
             }
-            if used + w > width && used > 0 {
-                rows.push(Vec::new());
-                used = 0;
+            if used + w > width && used > indent {
+                used = new_row(&mut rows);
                 if space {
                     continue;
                 }
             }
             for ch in run.chars() {
                 let cw = Span::raw(ch.to_string()).width();
-                if used + cw > width && used > 0 {
-                    rows.push(Vec::new());
-                    used = 0;
+                if used + cw > width && used > indent {
+                    used = new_row(&mut rows);
                 }
                 push_text(rows.last_mut().expect("rows is never empty"), ch, span.style);
                 used += cw;
@@ -256,12 +263,12 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_keeps_styles_breaks_long_words_and_drops_leading_spaces() {
+    fn wrapping_keeps_styles_breaks_long_words_and_keeps_the_indent() {
         let l = Line::from(vec![Span::raw("  key "), Span::styled("value that wraps", good())]);
         let rows = wrap_line(&l, 12);
         let text: Vec<String> = rows.iter().map(|r| r.to_string()).collect();
-        assert_eq!(text, ["  key value ", "that wraps"]);
-        assert_eq!(rows[1].spans[0].style, good(), "the style goes with the words");
+        assert_eq!(text, ["  key value ", "  that wraps"], "the continuation keeps the indent");
+        assert_eq!(rows[1].spans[1].style, good(), "the style goes with the words");
         let long = wrap_line(&Line::raw("abcdefghij"), 4);
         assert_eq!(long.iter().map(|r| r.to_string()).collect::<Vec<_>>(), ["abcd", "efgh", "ij"]);
         assert_eq!(wrap_line(&Line::raw(""), 10).len(), 1, "an empty line keeps its row");
