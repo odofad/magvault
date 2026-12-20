@@ -48,7 +48,7 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
-[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 6 ] || fail "schema version"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 7 ] || fail "schema version"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
 pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
@@ -111,7 +111,7 @@ FOLDER2=$(awk '/^ingested /{print $2}' "$W/ingest2.out")
 python3 -I - "$DATA" <<'EOF' || fail "project reuse"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
-assert db.execute("select count(*) from projects").fetchone()[0] == 1
+assert db.execute("select count(*) from projects where kind <> 'unassigned'").fetchone()[0] == 1
 assert db.execute("select count(distinct project_id) from mags").fetchone()[0] == 1
 assert db.execute("select count(*) from encoder_jobs where status='queued'").fetchone()[0] == 2
 for job, mag, total in db.execute("select id, mag_id, clips_total from encoder_jobs").fetchall():

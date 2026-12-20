@@ -81,6 +81,9 @@ fn check_name(name: &str) -> Result<String> {
         crate::bail!("a project needs a name");
     }
     check_card_field("project name", n)?;
+    if super::same_name(n, store::UNASSIGNED_NAME) {
+        crate::bail!("\"{}\" is the fixed project for mags not sorted yet; pick another name", store::UNASSIGNED_NAME);
+    }
     Ok(n.to_string())
 }
 
@@ -267,9 +270,15 @@ fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
     project_apply(cfg, db, log, r, by, now).map(|(message, project, cards)| Applied { message, project, cards })
 }
 
+/// Why the Unassigned project is refused (PLAN.md D4).
+pub const UNASSIGNED_FIXED: &str = "Unassigned is fixed: it is never renamed, closed, approved or merged";
+
 /// The Project manager's own actions.
 fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> Result<Done> {
     let b = r.project_body()?;
+    if b.project == store::UNASSIGNED_ID {
+        crate::bail!("{UNASSIGNED_FIXED}");
+    }
     match r.action {
         RequestAction::Create => create(db, r, by, now),
         RequestAction::Merge => merge(cfg, db, log, r, by, now),
@@ -358,7 +367,7 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
         );
     }
     let mags = mags_of(db, &t.id)?;
-    crate::mag::store::move_project(db, &t.id, &target.id, now)?;
+    crate::mag::store::move_project(db, &t.id, &target.id, now, by)?;
     let jobs = queue_jobs(cfg, db, &mags, by, now)?;
     let warned = recheck(db, log, &target, &mags, now)?;
     store::close_merged(db, &t.id, &target.id, now, by)?;
@@ -449,5 +458,22 @@ mod tests {
         let err =
             apply(&s.cfg, &s.db, &s.log, &Request::on_project(RequestAction::Reopen, t).unwrap(), "wium").unwrap_err();
         assert!(err.msg().contains("a merged temp is not reopened"), "{}", err.msg());
+    }
+
+    #[test]
+    fn unassigned_is_never_changed_and_its_name_is_not_taken() {
+        // PLAN.md D4.
+        let s = testkit::server("apply-unassigned");
+        let u = store::UNASSIGNED_ID;
+        for r in [
+            Request::named(RequestAction::Rename, u, "Sorted").unwrap(),
+            Request::on_project(RequestAction::Close, u).unwrap(),
+            Request::named(RequestAction::Approve, u, "").unwrap(),
+        ] {
+            assert_eq!(apply(&s.cfg, &s.db, &s.log, &r, "wium").unwrap_err().msg(), UNASSIGNED_FIXED, "{}", r.action);
+        }
+        let req = Some(crate::cardinfo::Requirements::parse("fps=25"));
+        let e = apply(&s.cfg, &s.db, &s.log, &Request::create("unassigned", req, "").unwrap(), "wium").unwrap_err();
+        assert!(e.msg().contains("is the fixed project for mags not sorted yet"), "{}", e.msg());
     }
 }

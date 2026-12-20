@@ -158,6 +158,9 @@ impl ProjectChoice {
             ProjectChoice::Existing { name, id, kind: Kind::Temp, .. } => {
                 format!("{name} (T) [{id}]  temp project: not encoded until a producer assigns it")
             }
+            ProjectChoice::Existing { name, id, kind: Kind::Unassigned, .. } => {
+                format!("{name} [{id}]  not sorted into a project yet: not encoded until it is")
+            }
             ProjectChoice::New { name, req, .. } => format!(
                 "{name} (T)  NEW temp project (requires {}); not encoded until a producer assigns it",
                 req.display()
@@ -270,6 +273,7 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
         Kind::Temp => {
             "proxy       none: temp project, encoded once a producer assigns it to a real project".to_string()
         }
+        Kind::Unassigned => "proxy       none: Unassigned, encoded once it is sorted into a real project".to_string(),
     });
     extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
     print_summary(&src, &probe, a, &d, &project, &extra, ui);

@@ -183,13 +183,14 @@ Progress is reported from rsync. Verified copies still run the ASC MHL / hash ch
 
 ## SQLite schema
 
-Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 6**, 20 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
+Single file `db/magvault.sqlite`. Files on disk remain the source of truth for manifests; the database is the index. The tables owned by each store module are in `src/db/schema.rs`; this is the shape as built (**schema 7**, 20 December 2026). A schema change means a version bump, a migration and an update here (rulebook §15). Phase 7 changes `projects` and `mags` (D3: `mag_projects`, display names); D30 adds `clips.kind`.
 
 Projects, mags and clips are identified by UUID. Names are labels. The database can be rebuilt from the files on disk if it is lost (D23 says what is lost with it).
 
 **Projects**
-- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, merged_into (schema 6: the real project a merged temp went into), created_at, updated_at, seq (the project's place in the order). Closed projects are hidden from ingest and only shown in the Library.
+- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, merged_into (schema 6: the real project a merged temp went into), next_mag_number (schema 7: the next mag's number, never lowered), created_at, updated_at, seq (the project's place in the order). `kind` is temp, real or unassigned (schema 7: the one fixed Unassigned project, D4). Closed projects are hidden from ingest and only shown in the Library.
 - `project_log`: the project's log (requirement warnings, merges): project_id, mag_id, at, level (INFO / WARN / ERROR), message.
+- `mag_projects` (schema 7, D3): mag_id, project_id (key together), mag_number (unique per project), added_at, added_by, removed_at (null while linked), removed_by. A link is never deleted. Until Phase 7 step 2b, `mags.project_id` is kept in step with it as the mag's first project.
 
 **Mags and clips**
 - `mags`: id, project_id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at.
@@ -1565,6 +1566,7 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - `projects.next_mag_number` (starts at 1).
 - `projects.kind` gains `unassigned` (D4).
 - Migration: one link row per mag, numbered per project in `ingested_at` order. It is run on a copy of elever's database first, twice, and the numbers must come out the same both times.
+- **Built 20 December 2026 (Phase 7 step 2a), schema 7:** `mag_projects`, `projects.next_mag_number` and the `unassigned` kind (`projects` is rebuilt with foreign keys off, as SQLite's procedure says, and checked before the commit). Links are numbered per project by `ingested_at`, then folder. A new mag is linked at insert; a merge links the temp's mags in shoot-day, then ingest order and unlinks them from the temp (`projects::store::link_mag`, `unlink_mag`). `mags.project_id` stays, kept in step, until step 2b switches every read to the links. Tested twice on copies of a hand-made schema-5 database (`schema_7_links_each_mag_to_its_project_numbered_the_same_way_every_time`); **the run on a copy of elever's database is still to do** (elever is out of the workspace's reach).
 
 **Mag card** `magvault-magcard/2`: the single `project_uuid:` / `project_name:` lines become a `# projects` section, one line per linked project: `project_uuid | project_name | mag_number | display_name`. Readers accept `/1` (one project, no number). Reconcile compares the list; the database wins, the old card is backed up first.
 
@@ -1581,6 +1583,7 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - It is listed **first** at ingest, above the open real projects. Camera, format, gamma, gamut, shoot day and FPS stay required.
 - It has no requirements, so it never shows a requirements warning.
 - Mags are sorted out of it in the Library (D7).
+- **Built 20 December 2026 (Phase 7 step 2a):** the fixed id `00000000-0000-4000-8000-000000000000`, made at every start (`projects::store::ensure_unassigned`). serve refuses to rename, close, approve or merge it, and no project may take its name. Server ingest finds it by name. It is listed first in the Project manager, and left out of the lists for clients and the Library until clients know it (step 3) and mags can be sorted (Phase 8a).
 - **Temp projects stay** (ingest `n`, `(T)`, approve or merge in the Project manager). Temp means "named, not approved yet"; Unassigned means "not sorted yet". Both are kept.
 
 ### D5. 320p for every committed mag

@@ -248,11 +248,20 @@ pub fn folder_exists(db: &Db, folder: &str) -> Result<bool> {
     Ok(m.is_some())
 }
 
-/// Move every mag of one project to another (a merge).
+/// Move every mag of one project to another (a merge, PLAN.md D3): each is linked to `to`
+/// with its next numbers, in shoot-day then ingest order, and unlinked from `from`.
 ///
 /// # Errors
 /// A database error.
-pub fn move_project(db: &Db, from: &str, to: &str, now: &str) -> Result<()> {
+pub fn move_project(db: &Db, from: &str, to: &str, now: &str, by: &str) -> Result<()> {
+    let ids: Vec<MagRef> = db.query_as(
+        "SELECT id, folder, project_id FROM mags WHERE project_id = ?1 ORDER BY shoot_date, ingested_at, folder",
+        &[from.into()],
+    )?;
+    for m in &ids {
+        crate::projects::store::link_mag(db, &m.id, to, now, by)?;
+        crate::projects::store::unlink_mag(db, &m.id, from, now, by)?;
+    }
     db.execute(
         "UPDATE mags SET project_id = ?2, updated_at = ?3 WHERE project_id = ?1",
         &[from.into(), to.into(), now.into()],
@@ -304,8 +313,9 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
             m.now.into(),
             Value::from(Some(m.notes).filter(|n| !n.is_empty())),
         ],
-    )
-    .map(drop)
+    )?;
+    // Its first project, and its number there (PLAN.md D3).
+    crate::projects::store::link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
 }
 
 // ---- clips ------------------------------------------------------------------------------------
@@ -618,7 +628,7 @@ mod tests {
             [("m1", 2)]
         );
         assert_eq!(count_by_project(&db).unwrap().get("p1"), Some(&1));
-        move_project(&db, "p2", "p1", "t2").unwrap();
+        move_project(&db, "p2", "p1", "t2", "op").unwrap();
         assert_eq!(of_project(&db, "p1").unwrap().len(), 2);
         assert!(!count_by_project(&db).unwrap().contains_key("p2"));
         let _ = std::fs::remove_dir_all(dir);

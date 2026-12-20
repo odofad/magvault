@@ -139,6 +139,17 @@ CREATE TABLE files (
   clip_id        TEXT REFERENCES clips(id),
   PRIMARY KEY (mag_id, relative_path)
 );
+CREATE TABLE mag_projects (
+  mag_id      TEXT NOT NULL REFERENCES mags(id),
+  project_id  TEXT NOT NULL REFERENCES projects(id),
+  mag_number  INTEGER NOT NULL,
+  added_at    TEXT NOT NULL,
+  added_by    TEXT NOT NULL,
+  removed_at  TEXT,
+  removed_by  TEXT,
+  PRIMARY KEY (mag_id, project_id),
+  UNIQUE (project_id, mag_number)
+);
 CREATE TABLE mags (
   id                TEXT PRIMARY KEY,
   project_id        TEXT NOT NULL REFERENCES projects(id),
@@ -199,10 +210,12 @@ CREATE TABLE projects (
   requirements    TEXT,
   -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
   -- real: created in the Project manager. Projects from schema 2 migrate as real.
-  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
+  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real','unassigned')),
   approved_at     TEXT,
   approved_by     TEXT,
-  merged_into     TEXT REFERENCES projects(id)
+  merged_into     TEXT REFERENCES projects(id),
+  -- The number the next mag to join gets (schema 7, PLAN.md D3), never lowered.
+  next_mag_number INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE sqlite_sequence(name,seq);
 CREATE TABLE tags (
@@ -228,4 +241,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-6
+7

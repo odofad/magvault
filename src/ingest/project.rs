@@ -108,7 +108,7 @@ pub struct Known {
 /// refused. Never a name match across to another project: the name picks among projects
 /// with exactly this name (PLAN.md "Temp project names": no auto-merge).
 pub fn pick_project(name: &str, rows: &[Known]) -> Result<ProjectChoice> {
-    for kind in [Kind::Real, Kind::Temp] {
+    for kind in [Kind::Unassigned, Kind::Real, Kind::Temp] {
         let open: Vec<&Known> = rows.iter().filter(|r| r.open && r.kind == kind).collect();
         match open.as_slice() {
             [] => continue,
@@ -238,6 +238,8 @@ mod tests {
         let p = choose_project(&s.db, &Args { project: Some("NIGHT".into()), ..Default::default() }).unwrap();
         assert_eq!((p.id(), p.name()), (REAL, "Night"), "D49: no second temp beside Night; the stored name");
         assert_eq!(project_requirements(&s.db, &p).unwrap(), fps(25), "the stored requirements are checked");
+        let p = choose_project(&s.db, &Args { project: Some("unassigned".into()), ..Default::default() }).unwrap();
+        assert_eq!((p.id(), p.kind()), (projects::UNASSIGNED_ID, Kind::Unassigned), "D4: the fixed project");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

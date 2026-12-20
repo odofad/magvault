@@ -1,5 +1,5 @@
-//! The `projects` and `project_log` tables. Only this module reads or writes them (rulebook
-//! §15); kinds and states are the enums below, bound as parameters (§14). The Project
+//! The `projects`, `project_log` and `mag_projects` tables (a mag's projects and its number
+//! in each, PLAN.md D3). Only this module reads or writes them (rulebook §15); kinds and states are the enums below, bound as parameters (§14). The Project
 //! manager (serve), ingest, serve's commits and exports, the catalog, the encoder, the CLI
 //! and the TUI go through these functions.
 //! A project's mag count comes from the mags owner ([`crate::mag::store`]).
@@ -16,6 +16,8 @@ crate::text_enum! {
     pub enum Kind {
         Temp = "temp",
         Real = "real",
+        /// The one fixed project for mags not sorted yet (schema 7, PLAN.md D4).
+        Unassigned = "unassigned",
     }
 }
 
@@ -30,9 +32,97 @@ impl Kind {
     pub fn suffix(self) -> &'static str {
         match self {
             Kind::Temp => " (T)",
-            Kind::Real => "",
+            Kind::Real | Kind::Unassigned => "",
         }
     }
+}
+
+/// The fixed Unassigned project (PLAN.md D4): the same id on every machine, so an offline
+/// client can use it. It is never renamed, closed, approved, merged or deleted.
+pub const UNASSIGNED_ID: &str = "00000000-0000-4000-8000-000000000000";
+/// Its name, as every list shows it.
+pub const UNASSIGNED_NAME: &str = "Unassigned";
+
+/// Make the Unassigned project if it is not there (every start, after the schema).
+///
+/// # Errors
+/// A database error.
+pub fn ensure_unassigned(db: &Db) -> Result<()> {
+    let now = crate::time::iso_utc(crate::time::now_secs());
+    db.execute(
+        "INSERT OR IGNORE INTO projects(id, name, status, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+        &[UNASSIGNED_ID.into(), UNASSIGNED_NAME.into(), s(ProjectStatus::Open), s(Kind::Unassigned), now.into()],
+    )
+    .map(drop)
+}
+
+/// A mag's link to one project.
+struct Link {
+    number: i64,
+    removed: bool,
+}
+
+impl FromRow for Link {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Link { number: r.int("mag_number")?, removed: r.opt_text("removed_at")?.is_some() })
+    }
+}
+
+/// Link `mag` to `project` (PLAN.md D3) and return its number there. A mag already linked
+/// keeps its number; one that left and rejoins gets its old number back; a new one gets the
+/// project's next number, which then goes up by one and never comes down.
+///
+/// # Errors
+/// A database error (a mag or project that is not there among them).
+pub fn link_mag(db: &Db, mag: &str, project: &str, at: &str, by: &str) -> Result<i64> {
+    let link: Option<Link> = db.query_one_as(
+        "SELECT mag_number, removed_at FROM mag_projects WHERE mag_id = ?1 AND project_id = ?2",
+        &[mag.into(), project.into()],
+    )?;
+    match link {
+        Some(Link { number, removed: false }) => Ok(number),
+        Some(Link { number, removed: true }) => {
+            db.execute(
+                "UPDATE mag_projects SET removed_at = NULL, removed_by = NULL, added_at = ?3, added_by = ?4
+                 WHERE mag_id = ?1 AND project_id = ?2",
+                &[mag.into(), project.into(), at.into(), by.into()],
+            )?;
+            Ok(number)
+        }
+        None => {
+            db.execute(
+                "INSERT INTO mag_projects(mag_id, project_id, mag_number, added_at, added_by)
+                 SELECT ?1, id, next_mag_number, ?3, ?4 FROM projects WHERE id = ?2",
+                &[mag.into(), project.into(), at.into(), by.into()],
+            )?;
+            db.execute("UPDATE projects SET next_mag_number = next_mag_number + 1 WHERE id = ?1", &[project.into()])?;
+            mag_number(db, mag, project)?.ok_or_else(|| Error::new(format!("project {project} not found")))
+        }
+    }
+}
+
+/// Mark `mag`'s link to `project` removed; the row and its number stay (PLAN.md D3).
+///
+/// # Errors
+/// A database error.
+pub fn unlink_mag(db: &Db, mag: &str, project: &str, at: &str, by: &str) -> Result<()> {
+    db.execute(
+        "UPDATE mag_projects SET removed_at = ?3, removed_by = ?4 WHERE mag_id = ?1 AND project_id = ?2 AND removed_at IS NULL",
+        &[mag.into(), project.into(), at.into(), by.into()],
+    )
+    .map(drop)
+}
+
+/// `mag`'s number in `project`, while it is linked there.
+///
+/// # Errors
+/// A database error.
+pub fn mag_number(db: &Db, mag: &str, project: &str) -> Result<Option<i64>> {
+    let link: Option<Link> = db.query_one_as(
+        "SELECT mag_number, removed_at FROM mag_projects WHERE mag_id = ?1 AND project_id = ?2",
+        &[mag.into(), project.into()],
+    )?;
+    Ok(link.filter(|l| !l.removed).map(|l| l.number))
 }
 
 crate::text_enum! {
@@ -116,8 +206,10 @@ fn with_mags(db: &Db, mut ps: Vec<Project>) -> Result<Vec<Project>> {
 /// A database error.
 pub fn list(db: &Db) -> Result<Vec<Project>> {
     let ps = db.query_as(
-        &format!("{SELECT_PROJECT} ORDER BY p.status <> ?1, p.kind <> ?2, p.name, p.created_at"),
-        &[s(ProjectStatus::Open), s(Kind::Real)],
+        &format!(
+            "{SELECT_PROJECT} ORDER BY p.status <> ?1, CASE p.kind WHEN ?3 THEN 0 WHEN ?2 THEN 1 ELSE 2 END, p.name, p.created_at"
+        ),
+        &[s(ProjectStatus::Open), s(Kind::Real), s(Kind::Unassigned)],
     )?;
     with_mags(db, ps)
 }
@@ -202,14 +294,15 @@ impl FromRow for OpenProject {
     }
 }
 
-/// Open projects by name, then age (`projects.txt`).
+/// Open projects by name, then age (`projects.txt`). Unassigned is left out until clients
+/// know it (PLAN.md D4; Phase 7 step 3 lists it to clients).
 ///
 /// # Errors
 /// A database error.
 pub fn open_by_name(db: &Db) -> Result<Vec<OpenProject>> {
     db.query_as(
-        "SELECT id, name, kind, requirements FROM projects WHERE status = ?1 ORDER BY name, created_at",
-        &[s(ProjectStatus::Open)],
+        "SELECT id, name, kind, requirements FROM projects WHERE status = ?1 AND kind <> ?2 ORDER BY name, created_at",
+        &[s(ProjectStatus::Open), s(Kind::Unassigned)],
     )
 }
 
@@ -457,7 +550,7 @@ mod tests {
         add(&db, "r2", "Zulu", Kind::Real, "fps=24 res=HD", Some("magvault-producer"));
         assert_eq!(next_order(&db).unwrap(), 4);
         let order: Vec<String> = list(&db).unwrap().into_iter().map(|p| p.label()).collect();
-        assert_eq!(order, ["ACME", "Zulu", "Night (T)"], "open real first, then temps; by name");
+        assert_eq!(order, ["Unassigned", "ACME", "Zulu", "Night (T)"], "Unassigned, open real, then temps; by name");
         let acme = find(&db, "ACME").unwrap();
         assert_eq!((acme.kind, acme.open, acme.approved_by.as_str()), (Kind::Real, true, "magvault-producer"));
         assert_eq!(acme.requirements, Requirements::parse("fps=25"));
@@ -525,5 +618,49 @@ mod tests {
         assert_eq!(all_log_lines(&db, "t1").unwrap().len(), 3);
         assert!(all_log_lines(&db, "r1").unwrap().is_empty());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_mag_is_numbered_once_per_project_and_rejoins_with_its_old_number() {
+        // PLAN.md D3: numbers only go up; a link is marked removed, never deleted.
+        let s = crate::testkit::server("store-links");
+        let (a, b) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000a2");
+        crate::testkit::project(&s.db, a, "Field", Kind::Real, Some(25));
+        crate::testkit::project(&s.db, b, "Night", Kind::Real, Some(25));
+        let mags = ["cce28b9f-0000-4000-8000-0000000000c1", "cce28b9f-0000-4000-8000-0000000000c2"];
+        for m in mags {
+            crate::testkit::mag(&s.db, m, a, &[]);
+        }
+        assert_eq!(
+            (mag_number(&s.db, mags[0], a).unwrap(), mag_number(&s.db, mags[1], a).unwrap()),
+            (Some(1), Some(2))
+        );
+        assert_eq!(link_mag(&s.db, mags[1], b, "t", "op").unwrap(), 1, "a number in each project");
+        assert_eq!(link_mag(&s.db, mags[1], b, "t", "op").unwrap(), 1, "linked again: the same");
+        unlink_mag(&s.db, mags[1], a, "t", "op").unwrap();
+        assert_eq!(mag_number(&s.db, mags[1], a).unwrap(), None);
+        crate::testkit::mag(&s.db, "cce28b9f-0000-4000-8000-0000000000c3", a, &[]);
+        assert_eq!(mag_number(&s.db, "cce28b9f-0000-4000-8000-0000000000c3", a).unwrap(), Some(3), "never lowered");
+        assert_eq!(link_mag(&s.db, mags[1], a, "t2", "op").unwrap(), 2, "back with its old number");
+        assert_eq!(get(&s.db, UNASSIGNED_ID).unwrap().kind, Kind::Unassigned, "made with the schema");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_merge_numbers_the_temps_mags_in_the_real_project_in_shoot_day_order() {
+        let s = crate::testkit::server("store-merge-numbers");
+        let (real, temp) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000a2");
+        crate::testkit::project(&s.db, real, "Field", Kind::Real, Some(25));
+        crate::testkit::project(&s.db, temp, "Night", Kind::Temp, Some(25));
+        crate::testkit::mag(&s.db, "cce28b9f-0000-4000-8000-0000000000c1", real, &[]);
+        let (late, early) = ("cce28b9f-0000-4000-8000-0000000000c2", "cce28b9f-0000-4000-8000-0000000000c3");
+        crate::testkit::mag(&s.db, late, temp, &[]);
+        crate::testkit::mag(&s.db, early, temp, &[]);
+        s.db.execute("UPDATE mags SET shoot_date = '2026-11-01' WHERE id = ?1", &[early.into()]).unwrap();
+        crate::mag::store::move_project(&s.db, temp, real, "t", "wium").unwrap();
+        assert_eq!(mag_number(&s.db, early, real).unwrap(), Some(2), "the earlier shoot day first");
+        assert_eq!(mag_number(&s.db, late, real).unwrap(), Some(3));
+        assert_eq!(mag_number(&s.db, early, temp).unwrap(), None, "unlinked from the temp");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }

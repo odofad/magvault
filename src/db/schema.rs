@@ -4,7 +4,7 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -20,50 +20,103 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
     db.exec(SCHEMA)?;
     db.init_meta(SCHEMA_VERSION)?;
     let mut v = db.schema_version()?;
-    if v == 1 {
-        // 1 → 2: project requirements and the project log (PLAN.md "Project requirements
-        // warning"). project_log comes from SCHEMA above.
-        migrate(db, || {
-            db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT;")?;
-            db.set_schema_version(2)
-        })?;
-        v = 2;
-    }
-    if v == 2 {
-        // 2 → 3 (PLAN.md "Phase 2 schema"): project kind (temp / real) and the producer's
-        // approval. Every project that exists now migrates as real; new ones are temp unless
-        // created in the Project manager.
-        migrate(db, || {
-            db.exec(
-                "ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real'));
-                 ALTER TABLE projects ADD COLUMN approved_at TEXT;
-                 ALTER TABLE projects ADD COLUMN approved_by TEXT;
-                 UPDATE projects SET kind = 'real';",
-            )?;
-            db.set_schema_version(3)
-        })?;
-        v = 3;
-    }
-    if v == 3 {
-        // 3 → 4 (PLAN.md "Zmag manager"): drives SMART called failing, remembered by serial
-        // (failing_drives comes from SCHEMA above).
-        migrate(db, || db.set_schema_version(4))?;
-        v = 4;
-    }
-    if v == 4 {
-        // 4 → 5 (PLAN.md D29): events for outside scripts, recorded with their step and
-        // written out as files by serve (event_outbox comes from SCHEMA above).
-        migrate(db, || db.set_schema_version(5))?;
-        v = 5;
-    }
-    if v == 5 {
-        migrate(db, || to_6(db))?;
-        v = 6;
+    while let Some((_, step)) = STEPS.iter().find(|(from, _)| *from == v) {
+        step(db)?;
+        v += 1;
     }
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
     }
-    Ok(())
+    crate::projects::store::ensure_unassigned(db)
+}
+
+/// One upgrade: it starts at the version given beside it and sets the next one itself.
+type Step = fn(&Db) -> Result<()>;
+
+/// Each upgrade, from the version it starts at.
+const STEPS: [(i64, Step); 6] =
+    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7)];
+
+/// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
+/// warning"). project_log comes from SCHEMA.
+fn to_2(db: &Db) -> Result<()> {
+    migrate(db, || {
+        db.exec("ALTER TABLE projects ADD COLUMN requirements TEXT;")?;
+        db.set_schema_version(2)
+    })
+}
+
+/// 2 → 3 (PLAN.md "Phase 2 schema"): project kind (temp / real) and the producer's
+/// approval. Every project that exists now migrates as real; new ones are temp unless
+/// created in the Project manager.
+fn to_3(db: &Db) -> Result<()> {
+    migrate(db, || {
+        db.exec(
+            "ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real'));
+             ALTER TABLE projects ADD COLUMN approved_at TEXT;
+             ALTER TABLE projects ADD COLUMN approved_by TEXT;
+             UPDATE projects SET kind = 'real';",
+        )?;
+        db.set_schema_version(3)
+    })
+}
+
+/// 3 → 4 (PLAN.md "Zmag manager"): drives SMART called failing, remembered by serial
+/// (failing_drives comes from SCHEMA).
+fn to_4(db: &Db) -> Result<()> {
+    migrate(db, || db.set_schema_version(4))
+}
+
+/// 4 → 5 (PLAN.md D29): events for outside scripts, recorded with their step and written
+/// out as files by serve (event_outbox comes from SCHEMA).
+fn to_5(db: &Db) -> Result<()> {
+    migrate(db, || db.set_schema_version(5))
+}
+
+/// 6 → 7 (PLAN.md D3, D4): projects are folders of mags. `mag_projects` (from SCHEMA)
+/// gets one link per mag, numbered per project in ingest order; each project's
+/// `next_mag_number` follows its last number; `kind` takes `unassigned`. SQLite cannot
+/// change a CHECK in place, so `projects` is rebuilt, with foreign keys off for the
+/// rebuild and checked before the commit (SQLite's own procedure; the pragma cannot change
+/// inside a transaction).
+fn to_7(db: &Db) -> Result<()> {
+    db.exec("PRAGMA foreign_keys = OFF;")?;
+    let done = migrate(db, || {
+        rebuild_projects(db)?;
+        db.exec(
+            "INSERT INTO mag_projects(mag_id, project_id, mag_number, added_at, added_by)
+               SELECT id, project_id,
+                      ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY ingested_at, folder),
+                      ingested_at, ingested_by
+               FROM mags;
+             UPDATE projects SET next_mag_number = 1 +
+               (SELECT COALESCE(MAX(mag_number), 0) FROM mag_projects WHERE project_id = projects.id);",
+        )?;
+        if let Some(row) = db.query_one("PRAGMA foreign_key_check", &[])? {
+            crate::bail!("schema 7: a foreign key no longer holds after the upgrade ({row:?})");
+        }
+        db.set_schema_version(7)
+    });
+    db.exec("PRAGMA foreign_keys = ON;")?;
+    done
+}
+
+/// `projects` made again as SCHEMA has it, with every row and column it had.
+fn rebuild_projects(db: &Db) -> Result<()> {
+    const HEAD: &str = "CREATE TABLE IF NOT EXISTS projects (";
+    let at = SCHEMA.find(HEAD).ok_or_else(|| crate::error::Error::new("schema 7: no projects table".into()))?;
+    // The table ends at the first `)` on a line of its own (a comment may hold one).
+    let len =
+        SCHEMA[at..].find("\n);").ok_or_else(|| crate::error::Error::new("schema 7: projects not closed".into()))?;
+    let create = SCHEMA[at..at + len + 3].replacen(HEAD, "CREATE TABLE projects_new (", 1);
+    const COLS: &str = "id, name, season_or_year, notes, status, created_at, updated_at, seq, requirements, kind, \
+                        approved_at, approved_by, merged_into";
+    db.exec(&format!(
+        "{create}
+         INSERT INTO projects_new({COLS}) SELECT {COLS} FROM projects;
+         DROP TABLE projects;
+         ALTER TABLE projects_new RENAME TO projects;"
+    ))
 }
 
 /// 5 → 6 (PLAN.md D48): a merged temp names the project it went into, filled for earlier
@@ -146,10 +199,12 @@ CREATE TABLE IF NOT EXISTS projects (
   requirements    TEXT,
   -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
   -- real: created in the Project manager. Projects from schema 2 migrate as real.
-  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')),
+  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real','unassigned')),
   approved_at     TEXT,
   approved_by     TEXT,
-  merged_into     TEXT REFERENCES projects(id)
+  merged_into     TEXT REFERENCES projects(id),
+  -- The number the next mag to join gets (schema 7, PLAN.md D3), never lowered.
+  next_mag_number INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS project_log (
@@ -179,6 +234,20 @@ CREATE TABLE IF NOT EXISTS mags (
   ingested_at       TEXT NOT NULL,
   notes             TEXT,
   updated_at        TEXT NOT NULL
+);
+
+-- Which projects a mag is in, and its number in each (schema 7, PLAN.md D3). A link is
+-- never deleted, only marked removed, so a mag that rejoins gets its old number back.
+CREATE TABLE IF NOT EXISTS mag_projects (
+  mag_id      TEXT NOT NULL REFERENCES mags(id),
+  project_id  TEXT NOT NULL REFERENCES projects(id),
+  mag_number  INTEGER NOT NULL,
+  added_at    TEXT NOT NULL,
+  added_by    TEXT NOT NULL,
+  removed_at  TEXT,
+  removed_by  TEXT,
+  PRIMARY KEY (mag_id, project_id),
+  UNIQUE (project_id, mag_number)
 );
 
 CREATE TABLE IF NOT EXISTS clips (
@@ -481,7 +550,12 @@ mod tests {
                  INSERT INTO projects(id,name,status,created_at,updated_at) VALUES ('b','Closed','closed','t','t');").unwrap();
         ensure_schema(&db).unwrap();
         ensure_schema(&db).unwrap(); // idempotent at 3
-        let rows = db.query("SELECT id, kind, approved_at, requirements FROM projects ORDER BY id", &[]).unwrap();
+        let rows = db
+            .query(
+                "SELECT id, kind, approved_at, requirements FROM projects WHERE kind <> 'unassigned' ORDER BY id",
+                &[],
+            )
+            .unwrap();
         assert_eq!(rows.len(), 2);
         assert!(rows.iter().all(|r| r[1].s() == "real" && r[2] == Value::Null));
         assert_eq!(rows[0][3].s(), "res=HD", "requirements unchanged; FPS only required for new projects");
@@ -548,7 +622,7 @@ mod tests {
         ))
         .unwrap();
         ensure_schema(&db).unwrap();
-        ensure_schema(&db).unwrap(); // idempotent at 6
+        ensure_schema(&db).unwrap(); // idempotent
         let into =
             |id: &str| db.query_one("SELECT merged_into FROM projects WHERE id = ?1", &[id.into()]).unwrap().unwrap();
         assert_eq!(into("t1")[0].s(), r2, "the newest merge line wins");
@@ -569,7 +643,7 @@ mod tests {
             db.query_one("SELECT relative_path FROM clips WHERE id='c1'", &[]).unwrap().unwrap()[0].s(),
             "A.mov"
         );
-        assert_eq!(db.schema_version().unwrap(), 6);
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION, "and on through the later steps");
         assert!(db.execute("UPDATE projects SET merged_into = 'nope' WHERE id = 't3'", &[]).is_err(), "a foreign key");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
@@ -581,5 +655,89 @@ mod tests {
         assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by wium: 2 mag(s)")), Some(id));
         assert_eq!(merge_target("Merged into Night [not-a-uuid] by wium: 1 mag(s)"), None);
         assert_eq!(merge_target("Merged into Night"), None);
+    }
+
+    #[test]
+    fn schema_7_links_each_mag_to_its_project_numbered_the_same_way_every_time() {
+        // PLAN.md D3: one link per mag, numbered per project in ingest order; run on two
+        // copies of the same schema-5 database, the numbers must come out the same.
+        let dir = std::env::temp_dir().join(format!("mv-db-up7-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("a.sqlite");
+        let db = Db::open(&first).unwrap();
+        db.exec(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO meta VALUES ('schema_version','5');
+             CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, season_or_year TEXT, notes TEXT,
+               status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+               seq INTEGER NOT NULL DEFAULT 0, requirements TEXT,
+               kind TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real')), approved_at TEXT, approved_by TEXT);
+             CREATE TABLE project_log (id INTEGER PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+               mag_id TEXT, at TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL);
+             CREATE TABLE mags (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), folder TEXT NOT NULL UNIQUE,
+               shoot_date TEXT NOT NULL, camera_profile_id TEXT, file_format TEXT NOT NULL, gamma TEXT NOT NULL, gamut TEXT NOT NULL,
+               status TEXT NOT NULL, logging_complete INTEGER NOT NULL DEFAULT 0, size_bytes INTEGER NOT NULL,
+               file_count INTEGER NOT NULL, source_label TEXT, ingested_by TEXT NOT NULL, ingested_at TEXT NOT NULL,
+               notes TEXT, updated_at TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO projects(id,name,status,created_at,updated_at,kind,approved_by) VALUES
+               ('pa','Field','open','t','t','real','wium'), ('pb','Night','open','t','t','temp',NULL),
+               ('pc','Empty','closed','t','t','real',NULL);
+             INSERT INTO mags(id,project_id,folder,shoot_date,file_format,gamma,gamut,status,size_bytes,file_count,
+               ingested_by,ingested_at,updated_at) VALUES
+               ('m1','pa','20260102_b','2026-01-02','a','b','c','online',0,0,'op','2026-01-05T10:00:00Z','t'),
+               ('m2','pa','20260101_a','2026-01-01','a','b','c','online',0,0,'op','2026-01-04T10:00:00Z','t'),
+               ('m3','pb','20260103_c','2026-01-03','a','b','c','online',0,0,'cart','2026-01-06T10:00:00Z','t'),
+               ('m4','pa','20260102_a','2026-01-02','a','b','c','cold',0,0,'op','2026-01-05T10:00:00Z','t');",
+        )
+        .unwrap();
+        drop(db);
+        let second = dir.join("b.sqlite");
+        std::fs::copy(&first, &second).unwrap();
+        let links = |path: &std::path::Path| {
+            let db = Db::open(path).unwrap();
+            ensure_schema(&db).unwrap();
+            let rows: Vec<String> = db
+                .query(
+                    "SELECT mag_id, project_id, mag_number, added_by FROM mag_projects ORDER BY project_id, mag_number",
+                    &[],
+                )
+                .unwrap()
+                .iter()
+                .map(|r| format!("{} {} {} {}", r[0].s(), r[1].s(), r[2].s(), r[3].s()))
+                .collect();
+            let next: Vec<String> = db
+                .query("SELECT id, next_mag_number FROM projects ORDER BY id", &[])
+                .unwrap()
+                .iter()
+                .map(|r| format!("{} {}", r[0].s(), r[1].s()))
+                .collect();
+            assert!(db.query_one("PRAGMA foreign_key_check", &[]).unwrap().is_none());
+            assert_eq!(
+                db.query_one("SELECT approved_by FROM projects WHERE id = 'pa'", &[]).unwrap().unwrap()[0].s(),
+                "wium",
+                "every column kept by the rebuild"
+            );
+            assert!(db.execute("UPDATE projects SET kind = 'other' WHERE id = 'pc'", &[]).is_err(), "kind is checked");
+            assert!(db.execute("INSERT INTO mag_projects VALUES ('nope','pa',9,'t','x',NULL,NULL)", &[]).is_err());
+            (rows, next)
+        };
+        let (rows, next) = links(&first);
+        assert_eq!(
+            rows,
+            [
+                // Ingest order; the two ingested at the same second by folder.
+                "m2 pa 1 op",
+                "m4 pa 2 op",
+                "m1 pa 3 op",
+                "m3 pb 1 cart",
+            ]
+        );
+        assert_eq!(
+            next,
+            [format!("{} 1", crate::projects::store::UNASSIGNED_ID), "pa 4".into(), "pb 2".into(), "pc 1".into()]
+        );
+        assert_eq!(links(&second), (rows, next), "the same numbers on a second copy");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

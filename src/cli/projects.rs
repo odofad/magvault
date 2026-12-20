@@ -113,6 +113,7 @@ fn project_lines(p: &projects::store::Project, mags: &[String], log: &[projects:
         (Kind::Real, false) => "real · closed",
         (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
         (Kind::Temp, false) => "temp (T) · closed",
+        (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
     };
     let mut l = vec![
         util::esc(&p.label()),

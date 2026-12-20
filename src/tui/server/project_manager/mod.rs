@@ -42,6 +42,10 @@ impl App {
                 if self.busy() {
                     return None;
                 }
+                if p.kind == Kind::Unassigned {
+                    self.popup = Some(Popup::Message(vec![crate::projects::UNASSIGNED_FIXED.into()]));
+                    return None;
+                }
                 self.popup = Some(match (c, p.open, p.kind) {
                     ('e', true, _) => Popup::Form(Form {
                         mode: FormMode::Edit,

@@ -1138,6 +1138,7 @@ $ ms projects
 --- stdout
 <UUID>  Field  requires 25 fps · HD
 <UUID>  Spare2  requires 30 fps · long-GOP
+<UUID>  Unassigned  requires none
 --- stderr
 --- exit 0
 
@@ -1146,6 +1147,7 @@ $ ms projects --all
 --- stdout
 <UUID>  Field  requires 25 fps · HD
 <UUID>  Spare2  requires 30 fps · long-GOP
+<UUID>  Unassigned  requires none
 --- stderr
 --- exit 0
 
@@ -1666,6 +1668,7 @@ $ ms projects
 <UUID>  Dusk (T)  requires 25 fps
 <UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warning(s) in the project log
 <UUID>  Spare2  requires 30 fps · long-GOP
+<UUID>  Unassigned  requires none
 --- stderr
 --- exit 0
 

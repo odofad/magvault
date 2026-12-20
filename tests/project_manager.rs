@@ -25,6 +25,11 @@ fn on(project: &str) -> impl FnOnce(&mut projects::Request) + '_ {
     move |r| r.project_mut().project = project.into()
 }
 
+/// The projects there are, the fixed Unassigned one aside (PLAN.md D4).
+fn projects_made(s: &Server) -> usize {
+    store::list(&s.db).unwrap().iter().filter(|p| p.kind != Kind::Unassigned).count()
+}
+
 #[test]
 fn create_makes_an_open_real_project_with_its_requirements_and_a_log_line() {
     let s = server("pm-create");
@@ -44,7 +49,7 @@ fn create_is_refused_without_a_frame_rate_or_a_name_or_with_an_open_real_project
         let o = apply(&s, &request(A::Create, fill));
         assert!(!o.ok(), "{o:?}");
     }
-    assert_eq!(store::list(&s.db).unwrap().len(), 1, "nothing created");
+    assert_eq!(projects_made(&s), 1, "nothing created");
     assert_eq!(log_lines(&s, "WARN", "project").len(), 3, "each refusal is logged");
 }
 
@@ -215,7 +220,7 @@ fn every_request_is_answered_and_removed_even_a_malformed_one() {
     assert!(!projects::result(&s.cfg, &garbage).unwrap().ok(), "a malformed file");
     assert!(!projects::result(&s.cfg, &uuid(8)).unwrap().ok(), "a request under another request's name");
     assert_eq!(std::fs::read_dir(&spool).unwrap().count(), 0, "every file is removed");
-    assert!(store::list(&s.db).unwrap().is_empty(), "nothing applied");
+    assert_eq!(projects_made(&s), 0, "nothing applied");
 }
 
 #[test]

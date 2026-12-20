@@ -10,6 +10,7 @@ fn group(p: &Project) -> &'static str {
     match (p.open, p.kind) {
         (true, Kind::Real) => "Open real projects",
         (true, Kind::Temp) => "Temp projects (T): waiting for a producer",
+        (true, Kind::Unassigned) => "Unassigned: mags not sorted into a project yet",
         (false, _) => "Closed",
     }
 }
@@ -50,6 +51,7 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             (Kind::Real, false) => "real · closed",
             (Kind::Temp, true) => "temp (T) · open · not encoded until merged or approved",
             (Kind::Temp, false) => "temp (T) · closed",
+            (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
         };
         d.push(Line::raw(""));
         d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
@@ -73,6 +75,7 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
                 "  m merge into a real project · e edit · c close (empty only)",
             ],
             (true, Kind::Real) => &["  e edit name / requirements · c close"],
+            (_, Kind::Unassigned) => &["  fixed: never renamed, closed, approved or merged"],
             (false, _) => &["  c reopen"],
         };
         for a in actions {

@@ -102,7 +102,8 @@ fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Pat
 /// `uuid | status | kind | name` (the name last: it may hold the separator).
 pub fn projects_text(db: &Db) -> Result<String> {
     let mut out = version_line(PROJECTS_FORMAT);
-    for p in crate::projects::store::list(db)? {
+    // Unassigned holds no mags until they can be sorted (PLAN.md D4, Phase 8a): not listed.
+    for p in crate::projects::store::list(db)?.into_iter().filter(|p| p.kind != Kind::Unassigned) {
         out.push_str(&format!("{}{SEP}{}{SEP}{}{SEP}{}\n", p.id, p.status().as_str(), p.kind.as_str(), p.name));
     }
     Ok(out)
