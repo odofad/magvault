@@ -162,7 +162,13 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
   - (a) a narrow helper verb, `mag-seal`, that runs **without** a password. That is a change to the "password every time" rule;
   - (b) serve copies each upload into `mags/` as itself. This is a block clone where the pool supports it, otherwise a second full write at each commit.
   
-  This is for the owner to decide, best together with the D32 security review, since D32 changes the upload accounts anyway.
+  - (c) **proposed, 20 December 2026:** serve owns the mag folder, and the upload account loses its path to it. At commit serve makes a fresh `mags/<folder>/` as its own account (it inherits the readers' default entry, and gives the upload account nothing), moves the uploaded camera folders and files into it with `rename`, and removes the empty upload folder. The upload account keeps its `x` on `mags/` (it still reaches `.incoming/.clients`), but it cannot enter the new folder, so it cannot reach its old files by any name. Before moving, serve refuses an upload with a file of more than one link, so no second name for a file was left in the spool.
+    - **Costs:** renames only: no root, no password, no second write. The files still show the upload account as their owner, and stay group-writable for the spool group, which only Magvault's accounts are in.
+    - **Gaps:** a process of the upload account still running at commit could keep a file open. The gate's sessions end with the upload, and serve commits only after the upload's record arrives.
+    - **Mags already uploaded** get the same move once, by serve.
+    - Works the same for D32's `mg_*` accounts.
+
+  This is for the owner to decide, best together with the D32 security review, since D32 changes the upload accounts anyway. We suggest (c).
 - **Names of people** (who ingested or logged a clip): left out of the general catalogue. Proposed: a fuller copy for the Library in its own folder and group (MagStudio `docs/event-folder.md`), when the Library is planned.
 
 ## 10a. Apps on another machine (decided 18 December 2026)
