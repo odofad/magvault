@@ -206,7 +206,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - [ ] Domain logic is testable without the TUI
 - [ ] Relevant `PLAN.md` or phase docs updated if observable behaviour changed
 - [ ] When a second copy of a helper would be written, it was extracted instead
-- [ ] `tests/compliance.sh` passes (no count rose; a lowered count is lowered in the baseline)
+- [ ] `tests/compliance.sh` passes (no count rose; a lowered count is lowered in the baseline; a widened measure is recounted by hand, PLAN.md D47)
 - [ ] Nothing goes around an owner in the Owners table; a new owned thing, or a moved one, has its row
 
 ---

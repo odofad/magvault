@@ -55,6 +55,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D44 | The About page and the rhino | built 19 December |
 | D45 | Answers: refused or failed; a busy database waits | built 19 December |
 | D46 | The catalogue copy is a full copy; no change counter | decided 20 December; the counter retired |
+| D47 | A widened compliance measure is recounted, then ratcheted | in effect |
 
 ## Goal
 
@@ -2371,3 +2372,11 @@ The owner decided on 20 December 2026, from the maintainability audit (C10), how
 - **A full copy.** serve rebuilds `catalogue-1.sqlite` whole after a commit, as D36 says. It knows one happened from SQLite's `data_version`, which also sees server ingest and reconcile. Clients fetch the file with rsync, which sends only the blocks that changed, or nothing.
 - **No change counter.** `catalog_seq` was raised only by ingest, so nothing recorded later changes (mag status, moves, proxies, logging, renames). Keeping a counter right would need every store write to raise it, with a test per table, and tombstones for deletes. It is retired: a new database no longer has it, an old one keeps an unread row.
 - **The `seq` names.** `projects.seq` is a project's place in the order, one counter for the Project manager's projects and the temps made at ingest (`projects::store::next_order`; temps took the catalogue counter before). `seq` on `mags` and `clips` is unused and dropped at the next schema change. A request's `seq:` (D2) is its spool's running number (`projects::next_request_seq`). An event's `seq` (D29) numbers the event files.
+
+### D47. A widened compliance measure is recounted, then ratcheted (decided 2026-12-20)
+
+The owner decided on 20 December 2026, from the maintainability audit (D13), how a measure that undercounts is fixed. No compliance count may rise; but a measure widened to count what it missed finds cases that were there all along, and no code got worse.
+
+- **Recount:** the commit that widens a measure sets its baseline by hand to the true count, and names the old and new counts.
+- **Then ratchet:** from that commit on, the count may only go down, as for every measure.
+- **First use:** `bool_parameters` 32 → 36 (signatures split over lines), `e2e_fixed_sleeps` 5 → 11 (every test script, a sleep anywhere on a line), `errors_matched_by_text` 1 → 6 (messages matched or parsed by other names), `dated_comments` 9 → 154 (comments citing an audit, review, retest, wave or slice, not only a hardware-test date).

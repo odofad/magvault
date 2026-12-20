@@ -135,6 +135,9 @@ def grep_raw(rx, files):
     return hits
 
 
+# History in a comment (rulebook §6): what happened when, not what the code does.
+HISTORY = (r"(?i)//.*(hardware[- ]test|\bretest|\breview\b|\baudit\b|\bwave \d|\bslice \d|"
+           r"\bphase \d+ (hardware|retest)|\(20\d\d-\d\d-\d\d)")
 READS = re.compile(r"\b(read_to_string|read_dir|metadata|symlink_metadata|read_link|File::open|canonicalize)\(")
 SWALLOWED = re.compile(r"\.(unwrap_or_default\(\)|unwrap_or\(|unwrap_or_else\(|ok\(\))")
 
@@ -227,8 +230,25 @@ def no_unit_tests():
 
 
 def e2e_sleeps():
-    files = sorted(os.path.relpath(os.path.join(REPO, "tests", f), REPO) for f in os.listdir(os.path.join(REPO, "tests")) if f.startswith("e2e") and f.endswith(".sh"))
-    return grep_raw(r"^\s*sleep [0-9.]+", files)
+    """A `sleep <n>` anywhere on a line of a test script (`tests/**/*.sh`), but not the
+    poll inside a one-line loop (`…; sleep 0.1; done`)."""
+    files = []
+    for root, _, names in os.walk(os.path.join(REPO, "tests")):
+        files += [os.path.relpath(os.path.join(root, n), REPO) for n in names if n.endswith(".sh")]
+    return [h for h in grep_raw(r"(?<![\^'\"])\bsleep [0-9.]+", sorted(files)) if not re.search(r"\bdone\b", h.split(":", 2)[2])]
+
+
+def bool_params():
+    """Functions with a `bool` parameter, also when rustfmt splits the signature over lines."""
+    hits = []
+    for p in rust_files():
+        code, raw = production(p)
+        text = "\n".join(blank_strings(line) for line in code)
+        for m in re.finditer(r"\bfn \w+(<[^>]*>)?\(([^)]*)\)", text):
+            if re.search(r":\s*bool\b", m.group(2)):
+                line = text.count("\n", 0, m.start())
+                hits.append(f"{p}:{line + 1}: {raw[line].strip()}")
+    return hits
 
 
 def uncommented_ignores():
@@ -287,8 +307,10 @@ MEASURES = {
                      lambda: grep(r"\btui::(?!(server|client)::run\()", files=[f for f in rust_files() if f.startswith("src/cli/")])),
     "read_errors_as_defaults": ("§4", "a file read whose error becomes a default (empty, off, not there)",
                                 read_errors_as_defaults),
-    "errors_matched_by_text": ("§4", "errors or tool output matched by their wording",
-                               lambda: grep(r"\.(0|msg\(\))\.(contains|starts_with|ends_with)\(|stderr\.contains\(")),
+    "errors_matched_by_text": ("§4", "errors or tool output matched or parsed by their wording",
+                               lambda: grep(r"\.(0|msg\(\))\.(contains|starts_with|ends_with)\("
+                                            r"|\b(stderr|msg|err|why)\.(contains|starts_with|ends_with|split_once)\("
+                                            r"|\.msg\.(contains|starts_with|ends_with)\(")),
     "prints_in_core": ("§9", "println!/print!/eprintln!/eprint! outside the CLI, help and output modules",
                        lambda: grep(r"\b(e?println|e?print)!\(", exclude=CORE_PRINT_OK)),
     # build.rs runs git at build time to name the commit; it is compiled on its own and
@@ -301,8 +323,8 @@ MEASURES = {
                                 lambda: grep(r'extern "C" \{', exclude=("src/sys.rs", "src/db/"), in_strings=True)),
     "global_statics": ("§19", "`static` items (allowed: output sink, log, tool paths, signal flag)",
                        lambda: grep(r"^\s*(pub(\([^)]*\))?\s+)?static\s")),
-    "dated_comments": ("§6", "comments citing a hardware-test date",
-                       lambda: grep_raw(r"(?i)hardware[- ]test(ed)? (of `[0-9a-f]+` )?\(?20\d\d", rust_files())),
+    "dated_comments": ("§6", "comments that carry history: a hardware test, retest, review, audit, wave or slice",
+                       lambda: [h for h in grep_raw(HISTORY, rust_files()) if "//" in h.split(":", 2)[2]]),
     "modules_without_doc": ("§6", "Rust modules without a //! module doc", no_module_doc),
     "modules_without_unit_tests": ("§7", "production modules over 100 lines with no #[test]", no_unit_tests),
     "e2e_fixed_sleeps": ("§7", "fixed `sleep` lines in the e2e scripts (poll instead)", e2e_sleeps),
@@ -317,8 +339,7 @@ MEASURES = {
                                lambda: grep(r"\bRequest::new\(", exclude=("src/projects/",))),
     "text_decisions": ("§4", "our own words (status, refusal, title) compared to decide something",
                        lambda: grep(TEXT_DECISION, in_strings=True)),
-    "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)",
-                        lambda: grep(r"\bfn \w+(<[^>]*>)?\([^)]*:\s*bool\b")),
+    "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)", bool_params),
 }
 
 
