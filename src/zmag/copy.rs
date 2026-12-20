@@ -93,6 +93,8 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
                 }
                 said_unreadable = failed;
             }
+            // serve is stopping: its own signal ended the tool, which says nothing of ZFS.
+            Err(_) if stop.load(Ordering::SeqCst) => {}
             // No ZFS tools (or no module): nothing to do; said once.
             Err(e) if !said_no_zfs => {
                 log.warn("zmag", &format!("zmags not read: {} (the Zmag manager needs zfsutils-linux)", e.msg()));
