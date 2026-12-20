@@ -28,7 +28,11 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
             sel_line = l.len();
         }
         let mark = if i == app.jsel { "▶ " } else { "  " };
-        let head = format!(" {mark}{:<6} {}  {}  {}", j.kind, j.name, j.project, j.profile);
+        // The line fits the pane, so the status at its end is never cut: the name gives way
+        // (its `MagNN` end kept), and the project is left out (the name has it; the details
+        // pane shows it).
+        let name_w = (left.width as usize).saturating_sub(2 + 10 + 2 + j.profile.chars().count() + 26).max(12);
+        let head = format!(" {mark}{:<6} {}  {}", j.kind, crate::util::cut_name(&j.name, name_w), j.profile);
         match j.status {
             JobStatus::Running => {
                 l.push(Line::raw(head));
@@ -90,7 +94,7 @@ fn job_details(app: &App, w: usize) -> Vec<Line<'static>> {
         format!("  {} job {}", j.kind, crate::encoder::short(&j.id)),
         Style::default().add_modifier(Modifier::BOLD),
     ));
-    d.push(Line::raw(format!("  Mag      {}", crate::tui::widgets::cut(&j.name, w))));
+    d.push(Line::raw(format!("  Mag      {}", crate::util::cut_name(&j.name, w))));
     d.push(Line::styled(format!("  Folder   {}", crate::tui::widgets::cut(&j.folder, w)), dim()));
     d.push(Line::raw(format!("  Project  {}", crate::tui::widgets::cut(&j.project, w))));
     d.push(Line::raw(format!("  Profile  {}", crate::tui::widgets::cut(&j.profile, w))));
@@ -226,5 +230,23 @@ mod tests {
         let (_, _, _, h, mi, _) = crate::time::local(now);
         assert_eq!(when_done(&crate::time::iso_utc(now)), format!("{h:02}:{mi:02}"));
         assert_eq!(when_done(&crate::time::iso_utc(now - 3 * 86_400)).len(), "12/12 16:31".len());
+    }
+
+    #[test]
+    fn a_long_name_keeps_its_mag_number_and_the_status_is_never_cut() {
+        let mut a = crate::tui::server::tests::admin();
+        let long = "2011_05_01_A_Very_Long_Project_Name_Indeed_sony-ilce-7m3_Mag06";
+        for j in &mut a.data.jobs {
+            j.name = long.into();
+        }
+        a.screen = crate::tui::server::Screen::Encoder;
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = crate::tui::testing::render(w, h, "encoder-long-name", |f| crate::tui::server::view::draw(f, &a));
+            let done = s.lines().find(|l| l.contains("A001") || l.contains("done")).unwrap_or_default().to_string();
+            assert!(s.contains("· done "), "{w}x{h}: the status of a finished job\n{s}");
+            assert!(s.contains("Mag06"), "{w}x{h}: the mag number in the list and the details\n{s}{done}");
+            let mag_line = s.lines().find(|l| l.contains("Mag      ")).unwrap();
+            assert!(mag_line.contains("Mag06"), "{w}x{h}: {mag_line}");
+        }
     }
 }
