@@ -63,7 +63,9 @@ Batch 4 (tests), `df88501` to `7aff8b9`, all but the e2e split:
 - D14: one fixture kit, `src/testkit.rs`, for unit and integration tests (the `testkit` feature), under `target/tmp`, removed on drop. Not done: the three zmag `Tab` builders, each a small scene of its own.
 - B14: `tests/client_sync.rs` runs the client's sync against a real serve: committer down then back, a refused camera, a failed upload, an unreadable list (B1).
 - D13: four measures widened and recounted (PLAN.md D47). Not done: the helper's machine-readable failing-serial line, which needs a release that ships helper and program together.
-- Not done: D10's split of `e2e-phase1.sh` into `tests/lib.sh` and one file per area.
+- D10, `f26caf0`: `tests/lib.sh` holds the shared helpers and one `gate`; `tests/e2e-phase1.sh` became `tests/e2e-server-client.sh`, which sources one file per area from `tests/e2e/server-client/` in order. The keys checks no longer need ffmpeg. Not done: running a part alone from a cached setup.
+
+With that, batch 4 is done.
 
 The rest of batches 3–5 and the five decisions in section 6 are open.
 
