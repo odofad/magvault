@@ -283,17 +283,17 @@ format: magvault-assignments/2
 <UUID> | <UUID> | 3 | Field | real
 
 === <W>/client/cameras.cache  (1 file(s))
-format: magvault-cameras/1
-generic-avchd | AVCHD | Rec.709 | Rec.709
-panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
-sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
-sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709
-sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709
-sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine
-sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709
-sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut
-sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
-sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
+format: magvault-cameras/2
+generic-avchd | AVCHD | Rec.709 | Rec.709 | AVCHD
+panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709 | CX350
+sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709 | A7SIII
+sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709 | AX33
+sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709 | AX53
+sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine | A7III
+sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709 | FX6
+sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut | FS5
+sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine | FS7
+sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709 | VG20
 
 === <W>/client/cameras/generic-avchd.cam  (1 file(s))
 format: magvault-camera/1
@@ -1312,17 +1312,17 @@ format: magvault-assignments/2
 <UUID> | <UUID> | 4 | Field | real
 
 === <W>/srv/mags/.incoming/.results/cameras.txt  (1 file(s))
-format: magvault-cameras/1
-generic-avchd | AVCHD | Rec.709 | Rec.709
-panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709
-sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709
-sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709
-sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709
-sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine
-sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709
-sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut
-sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine
-sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709
+format: magvault-cameras/2
+generic-avchd | AVCHD | Rec.709 | Rec.709 | AVCHD
+panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709 | CX350
+sony-a7siii | ProRes RAW, XAVC S, XAVC HS | S-Log3, S-Log2, S-Cinetone, Rec.709 | S-Gamut3.Cine, S-Gamut3, Rec.709 | A7SIII
+sony-fdr-ax33 | XAVC S 4K, XAVC S HD, AVCHD, MP4 | Rec.709 | Rec.709 | AX33
+sony-fdr-ax53 | XAVC S 4K, XAVC S HD, AVCHD | Rec.709 | Rec.709 | AX53
+sony-ilce-7m3 | XAVC S 4K, XAVC S HD | Rec.709, S-Log2, S-Log3 | Rec.709, S-Gamut3.Cine | A7III
+sony-ilme-fx6 | XAVC | S-Log3, Rec.709 | S-Gamut3.Cine, Rec.709 | FX6
+sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut | FS5
+sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine | FS7
+sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709 | VG20
 
 === <W>/srv/mags/.incoming/.results/dit-a/20250521_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1

@@ -644,9 +644,9 @@ mod tests {
         let [now, with] = both("requirements.txt", REQUIREMENTS_FORMAT);
         assert_eq!(parse_requirements(&now).len(), 1);
         assert_eq!(parse_requirements(&with), parse_requirements(&now));
-        let [now, with] = both("cameras.txt", CAMERAS_FORMAT);
-        assert!(!parse_cameras(&now).is_empty());
-        assert_eq!(parse_cameras(&with), parse_cameras(&now));
+        // cameras.txt has a version line since /2 (a list without one is /1-shaped).
+        let [_, with] = both("cameras.txt", CAMERAS_FORMAT);
+        assert!(parse_cameras(&with).iter().any(|c| c.id == "sony-ilme-fx6" && c.short_name == "FX6"));
         // assignments.txt has a version line since /2 (a list without one is /1-shaped).
         let [_, with] = both("assignments.txt", crate::published::ASSIGNMENTS_FORMAT);
         let a = &crate::published::parse_assignments(&with)[MAG];

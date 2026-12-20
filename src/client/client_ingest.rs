@@ -165,7 +165,9 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
         set = Some(s);
     }
 
-    let cams = ingest::load_cameras_logged(&cc.cameras, &log, ui);
+    let mut cams = ingest::load_cameras_logged(&cc.cameras, &log, ui);
+    // The server's short names: a card named here says what the server's screens say (D2).
+    client::with_server_short_names(cc, &mut cams);
     let probe = ingest::probe_source(&src, ui)?;
     if !crate::probe::ffprobe_available() {
         log.warn("ingest", crate::probe::FFPROBE_MISSING);

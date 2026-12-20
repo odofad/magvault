@@ -14,7 +14,9 @@ use std::collections::BTreeMap;
 
 pub const PROJECTS_FORMAT: &str = "magvault-projects/1";
 pub const REQUIREMENTS_FORMAT: &str = "magvault-requirements/1";
-pub const CAMERAS_FORMAT: &str = "magvault-cameras/1";
+pub const CAMERAS_FORMAT: &str = "magvault-cameras/2";
+/// No short names (read too: an older server's; also a list with no version line).
+pub const CAMERAS_FORMAT_1: &str = "magvault-cameras/1";
 pub const ASSIGNMENTS_FORMAT: &str = "magvault-assignments/2";
 /// One project a mag and no number (read too: an older server's; also a list with no version
 /// line, written before lists had one).
@@ -81,6 +83,10 @@ pub struct ServerCamera {
     pub formats: Vec<String>,
     pub gamma: Vec<String>,
     pub gamut: Vec<String>,
+    /// The profile's `short_name:` on the server (its id when it has none): the camera in a
+    /// mag's display name, so a client names mags as the server does (PLAN.md D2). The id
+    /// from a `/1` list.
+    pub short_name: String,
 }
 
 impl From<&crate::profiles::CameraProfile> for ServerCamera {
@@ -90,30 +96,43 @@ impl From<&crate::profiles::CameraProfile> for ServerCamera {
             formats: c.file_formats.clone(),
             gamma: c.gamma.clone(),
             gamut: c.gamut.clone(),
+            short_name: c.short_name.clone(),
         }
     }
 }
 
+/// `cameras.txt`: `id | formats | gammas | gamuts | short_name` (`/1` had no short name).
 pub fn render_cameras(cams: &[ServerCamera]) -> String {
-    std::iter::once(version_line(CAMERAS_FORMAT))
-        .chain(cams.iter().map(|c| {
-            format!("{} | {} | {} | {}\n", c.id, c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "))
-        }))
-        .collect()
+    let line = |c: &ServerCamera| {
+        let (f, g, m) = (c.formats.join(", "), c.gamma.join(", "), c.gamut.join(", "));
+        format!("{} | {f} | {g} | {m} | {}\n", c.id, c.short_name)
+    };
+    std::iter::once(version_line(CAMERAS_FORMAT)).chain(cams.iter().map(line)).collect()
 }
 
 pub fn parse_cameras(text: &str) -> Vec<ServerCamera> {
-    let Ok(text) = versioned(text, CAMERAS_FORMAT) else { return Vec::new() };
+    let (text, named) = match (versioned(text, CAMERAS_FORMAT_1), versioned(text, CAMERAS_FORMAT)) {
+        (Ok(t), _) => (t, false),
+        (_, Ok(t)) => (t, true),
+        _ => return Vec::new(),
+    };
     let list = |s: &str| crate::textfile::split_list(s);
     text.lines()
         .filter_map(|l| {
             let p: Vec<&str> = l.split(" | ").collect();
-            let [id, f, g, m] = p.as_slice() else { return None };
+            let (id, f, g, m, short) = match (named, p.as_slice()) {
+                // Not checked as a short name: a profile without one gives its id, which may
+                // be longer than a short name may be.
+                (true, [id, f, g, m, short]) if !short.trim().is_empty() => (*id, *f, *g, *m, *short),
+                (false, [id, f, g, m]) => (*id, *f, *g, *m, *id),
+                _ => return None,
+            };
             crate::profiles::valid_id(id).then(|| ServerCamera {
                 id: id.to_string(),
                 formats: list(f),
                 gamma: list(g),
                 gamut: list(m),
+                short_name: short.to_string(),
             })
         })
         .collect()
@@ -218,8 +237,19 @@ mod tests {
             formats: vec!["XAVC-I".into(), "XAVC-L".into()],
             gamma: vec!["S-Log3".into()],
             gamut: vec!["S-Gamut3.Cine".into()],
+            short_name: "FX6".into(),
         }];
-        round_trip(render_cameras(&cams), CAMERAS_FORMAT, parse_cameras, cams, Vec::new());
+        let text = render_cameras(&cams);
+        assert!(text.starts_with("format: magvault-cameras/2\n"), "{text}");
+        assert_eq!(parse_cameras(&text), cams);
+        // An older server's list (/1, or no version line): no short name, so the id.
+        let v1 = "sony-fx6 | XAVC-I, XAVC-L | S-Log3 | S-Gamut3.Cine\n";
+        let old = vec![ServerCamera { short_name: "sony-fx6".into(), ..cams[0].clone() }];
+        assert_eq!(parse_cameras(&format!("format: {CAMERAS_FORMAT_1}\n{v1}")), old);
+        assert_eq!(parse_cameras(v1), old, "a list from before Wave 6");
+        assert!(parse_cameras(&format!("format: magvault-cameras/3\n{v1}")).is_empty());
+        let long = "panasonic-ag-cx350 | AVCHD | Rec.709 | Rec.709 | panasonic-ag-cx350\n";
+        assert_eq!(parse_cameras(&format!("format: {CAMERAS_FORMAT}\n{long}")).len(), 1, "an id as the short name");
         let a = Assignment { project: P.into(), name: "Bamba | Cutaways".into(), kind: Kind::Real, number: Some(3) };
         let u = Assignment {
             project: crate::projects::store::UNASSIGNED_ID.into(),

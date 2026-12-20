@@ -22,7 +22,7 @@ mod transport;
 
 pub use caches::{
     check_server_camera, choose_project, producer_role, project_requirements, projects, remember_project, requirements,
-    server_cameras,
+    server_cameras, with_server_short_names,
 };
 pub use issues::{finish_issues, queue_issue, Issues};
 pub use transport::{parse_serve, ServerStatus, Transport, COMMITTER_DOWN};

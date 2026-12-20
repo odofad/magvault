@@ -134,7 +134,8 @@ pub fn apply(cc: &ClientConfig, map: &Assignments, scan_roots: &[PathBuf], log: 
     if map.is_empty() {
         return out;
     }
-    let cams = crate::profiles::load_cameras(&cc.cameras).profiles;
+    let mut cams = crate::profiles::load_cameras(&cc.cameras).profiles;
+    crate::client::with_server_short_names(cc, &mut cams);
     for (place, root) in places {
         for (folder, dir) in mag_dirs(&root) {
             match apply_one(&dir, map, &cams) {

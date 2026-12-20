@@ -35,7 +35,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
 | `.results/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | `format: magvault-projects/1` | `serve::exports_read_back_…` | yes |
 | `.results/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
-| `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/1` | `serve::exports_read_back_…` | yes |
+| `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/2` | `serve::exports_read_back_…` | yes |
 | `.results/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/2` | `serve::exports_read_back_…` | yes |
 | `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…`, `published::every_list_reads_back_what_it_wrote` | yes |
 | `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
@@ -69,7 +69,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<config>/temp-projects.txt` | `temps` | `temps` | no | `format: magvault-temp-projects/1`, above the `#` header | `temps::file_roundtrip` | yes |
 | `<config>/projects.cache` | `client` (from the gate) | `client` | copy of a server export | `format: magvault-projects/1` | `published::every_list_reads_back_what_it_wrote` | yes |
 | `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `published::every_list_reads_back_what_it_wrote` | yes |
-| `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/1` | `published::every_list_reads_back_what_it_wrote` | yes |
+| `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/2` (`/1` from an older server) | `published::every_list_reads_back_what_it_wrote` | yes |
 | `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/2` (`/1` from an older server) | `published::every_list_reads_back_what_it_wrote`, `pullback::the_cache_keeps_the_answer_…` | yes |
 | `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
@@ -109,7 +109,7 @@ reader's own "unreadable" case, given per row).
 |---|---|---|---|---|
 | `.results/projects.txt`, `projects.cache` | `magvault-projects/1` | `published::parse_projects` (client, and the gate's Job card name lookup) | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
 | `.results/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `published::parse_requirements` | empty list | same two |
-| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/1` | `published::parse_cameras` | empty list | same two |
+| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/2`: `id \| formats \| gammas \| gamuts \| short_name` (the profile's `short_name:`, or its id when it has none; a client names mags with it, PLAN.md D2); `/1` (no short name) and a list with no version line are read as `/1`, the id standing in | `published::parse_cameras` | empty list | same two |
 | `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/2`: `mag_uuid \| project_uuid \| mag_number \| project_name \| kind`, a line for each project of each mag, in the order it joined them (PLAN.md D3); `/1` (one line a mag, no number: `mag_uuid \| project_uuid \| project_name \| kind`) and a list with no version line are read as `/1` | `published::parse_assignments` | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
 | `.results/producers.txt` | `magvault-producers/1` | `published::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
 | `.results/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |

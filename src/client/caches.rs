@@ -60,6 +60,18 @@ pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<Se
     (!v.is_empty()).then_some(v)
 }
 
+/// This client's camera profiles with the server's short names (the cached list, PLAN.md
+/// D2): the server names mags, so a card this client names says the same as the server's
+/// screens. A profile the server does not list keeps its own.
+pub fn with_server_short_names(cc: &ClientConfig, cams: &mut [crate::profiles::CameraProfile]) {
+    let server = server_cameras(cc, None).unwrap_or_default();
+    for c in cams.iter_mut() {
+        if let Some(s) = server.iter().find(|s| s.id == c.id) {
+            c.short_name = s.short_name.clone();
+        }
+    }
+}
+
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
     super::state::REQUIREMENTS_CACHE.at(cc)
 }
@@ -251,6 +263,30 @@ mod tests {
             }
         }
         assert_eq!(parse_role("format: magvault-role/2\nproducer\n"), None);
+    }
+
+    #[test]
+    fn a_client_names_cameras_as_the_server_does() {
+        let dir = crate::testkit::scratch("client-short-names");
+        let cc = ClientConfig::for_tests(&dir);
+        let cam = |id: &str, short: &str| {
+            let text = format!(
+                "name: X\nid: {id}\nshort_name: {short}\nvendor: Sony\nfile_formats: XAVC S\ndefault_format: XAVC S\n\
+                 gamma: S-Log3\ndefault_gamma: S-Log3\ngamut: S-Gamut3\ndefault_gamut: S-Gamut3\n"
+            );
+            crate::profiles::parse_camera(Path::new(&format!("{id}.cam")), &text).unwrap()
+        };
+        let mut mine = vec![cam("sony-vg20", "VG20"), cam("sony-fx6", "FX6")];
+        with_server_short_names(&cc, &mut mine);
+        assert_eq!(mine[0].short_name, "VG20", "no server list yet: its own");
+        // The server's profile has no short_name: it names the mag with the id, and so does
+        // this client.
+        let server = ServerCamera { short_name: "sony-vg20".into(), ..ServerCamera::from(&mine[0]) };
+        std::fs::create_dir_all(cameras_cache(&cc).parent().unwrap()).unwrap();
+        std::fs::write(cameras_cache(&cc), render_cameras(&[server])).unwrap();
+        with_server_short_names(&cc, &mut mine);
+        assert_eq!((mine[0].short_name.as_str(), mine[1].short_name.as_str()), ("sony-vg20", "FX6"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

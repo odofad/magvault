@@ -267,6 +267,7 @@ mod tests {
             formats: vec!["XAVC HD".into()],
             gamma: vec!["Rec.709".into(), "S-Log2".into()],
             gamut: vec!["Rec.709".into(), "S-Gamut".into()],
+            short_name: "FS5".into(),
         }
     }
 
