@@ -168,6 +168,17 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
     (title, l, 96)
 }
 
+/// Esc on a changed form: discard what was typed?
+pub(in crate::tui::server) fn discard_panel(fm: &Form) -> Panel {
+    let lines = vec![
+        Line::raw(""),
+        Line::raw(format!("  Discard what was typed in {}?", form_panel(fm).0)),
+        Line::raw(""),
+        Line::styled("  y discard · any other key keeps editing", dim()),
+    ];
+    ("Discard changes?".into(), lines, 70)
+}
+
 /// The Project manager with its header, keys line and footer.
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Project manager", app);

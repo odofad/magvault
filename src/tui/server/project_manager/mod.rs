@@ -154,6 +154,11 @@ impl App {
     pub(super) fn form_key(&mut self, mut f: Form, k: KeyEvent) -> Option<Action> {
         f.error = None;
         match k.code {
+            // A changed form asks first, so typed text is not lost to a stray Esc.
+            KeyCode::Esc if f.changed() => {
+                self.popup = Some(Popup::Discard(f));
+                return None;
+            }
             KeyCode::Esc => return None,
             KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
             KeyCode::Down | KeyCode::Tab => f.row = (f.row + 1).min(f.rows() - 1),
@@ -317,6 +322,15 @@ mod tests {
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(r.iter().map(|x| x.action.as_str()).collect::<Vec<_>>(), vec!["rename", "requirements"]);
+        // Esc on a changed form asks first; any key but y goes back to it.
+        press(&mut a, &[ch('e'), ch('Z'), key(KeyCode::Esc)]);
+        assert!(screen(&a, 120, 36).contains("Discard what was typed in Edit"), "{}", screen(&a, 120, 36));
+        press(&mut a, &[ch('n')]);
+        assert!(matches!(&a.popup, Some(Popup::Form(f)) if f.name.ends_with('Z')), "back to the form, text kept");
+        press(&mut a, &[key(KeyCode::Esc), ch('y')]);
+        assert!(a.popup.is_none(), "discarded");
+        press(&mut a, &[ch('e'), key(KeyCode::Esc)]);
+        assert!(a.popup.is_none(), "an unchanged form closes at once");
         // Close / reopen asks first.
         press(&mut a, &[key(KeyCode::Down), ch('c')]);
         assert!(

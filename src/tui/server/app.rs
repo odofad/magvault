@@ -127,6 +127,16 @@ impl Form {
     pub(super) fn text_row(&self) -> bool {
         self.row == 0 || self.row == 4
     }
+
+    /// Something was typed or changed since the form opened.
+    pub(super) fn changed(&self) -> bool {
+        match &self.project {
+            None => {
+                !self.name.trim().is_empty() || !self.notes.trim().is_empty() || self.req != Requirements::default()
+            }
+            Some(p) => self.name != p.name || self.req != p.requirements || !self.notes.trim().is_empty(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -153,6 +163,8 @@ pub enum Popup {
     About,
     /// New ad-hoc job: 0 mag, 1 files, 2 profile.
     NewJob(NewJob),
+    /// Esc on a changed project form: `y` drops the changes, any other key goes back to it.
+    Discard(Form),
     /// Project manager `z`: send the project to a mounted zmag (PLAN.md D6).
     ToZmag(super::project_manager::tozmag::ToZmag),
 }
