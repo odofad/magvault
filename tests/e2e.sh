@@ -15,22 +15,10 @@ W="$REPO/target/e2e-work"          # inside the repo, never /tmp (incoming may n
 rm -rf "$W"
 mkdir -p "$W"
 
-cargo build --release --offline --quiet --manifest-path "$REPO/Cargo.toml" 2>/dev/null || cargo build --release --quiet --manifest-path "$REPO/Cargo.toml"
+source "$REPO/tests/lib.sh"
+build_release
 MV="$REPO/target/release/magvault"
-
-if ! command -v rsync >/dev/null || [ "${MAGVAULT_E2E_FAKE_RSYNC:-}" = 1 ]; then
-  echo "NOTICE: real rsync not used; tests/fake-bin/rsync (test double) is on PATH"
-  export PATH="$REPO/tests/fake-bin:$PATH"
-fi
-
-pass() { printf '  ok  %s\n' "$*"; }
-fail() { printf '  FAIL %s\n' "$*"; exit 1; }
-expect_fail() { # expect_fail "<description>" "<stderr substring>" cmd...
-  local what="$1" needle="$2"; shift 2
-  if out=$("$@" 2>&1); then fail "$what: command succeeded"; fi
-  grep -qF -- "$needle" <<<"$out" || { echo "$out"; fail "$what: expected message containing: $needle"; }
-  pass "$what"
-}
+rsync_or_double
 
 # Real projects only come from the Project manager: a request that `serve` applies. These
 # checks run serve only for that, then stop it.

@@ -1,6 +1,6 @@
 //! The client's sync, run in Rust against a real server install (maintainability audit
 //! 2026-12-19, B14): the local test transport runs the real gate (`local_exe`), and a real
-//! `magvault serve` commits. Until now only `tests/e2e-phase1.sh` covered these paths.
+//! `magvault serve` commits. Until then only the shell e2e (`tests/e2e-server-client.sh`) covered these paths.
 //!
 //! Covered: the committer down, then back; a camera the server refuses; an upload that fails
 //! and stays pending; and a list the gate cannot read, which leaves the client's cache as it

@@ -24,7 +24,7 @@ sudo apt install openssh-server                                                #
 cargo build --release      # target/release/magvault and target/release/magvault-helper
 cargo test
 tests/e2e.sh               # Phase 0 regression
-tests/e2e-phase1.sh        # Phase 1; run as root to include the loop-device Prepare/Clean section
+tests/e2e-server-client.sh # server and client (parts in tests/e2e/server-client/); run as root to include the loop-device Prepare/Clean section
 ```
 
 ## Commands
@@ -442,7 +442,7 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
   `magvault-spool` group (0660/2770) after they move into `mags/`; the server reads and
   manages them through the group.
 - **`server_transport: local`** in a client `path.conf` runs the gate as a local process;
-  it exists for `tests/e2e-phase1.sh` and is not for production. Its keys:
+  it exists for `tests/e2e-server-client.sh` and is not for production. Its keys:
   `local_spool`, `local_results`, `local_label`, and (Phase 3 Library) `local_config`, the
   server's config folder, passed to the gate as `--config`. `local_exe` names the magvault
   binary to run as the gate, for the Rust tests (`tests/client_sync.rs`), whose own binary
@@ -495,7 +495,7 @@ sudo chmod 0440 /etc/sudoers.d/magvault-helper && sudo visudo -c
 
 ## Tests
 
-`tests/e2e-phase1.sh` runs the server, a client with the local test transport and a
+`tests/e2e-server-client.sh` runs the server, a client with the local test transport and a
 background `serve` on one machine. It covers: discovery fixtures (Sony XAVC, Canon XF,
 generic DCIM, non-card folder ignored, several cards need a pick); staging → server with
 staging kept (one backup), staging + set → server with staging removed (two backups),
@@ -531,7 +531,7 @@ file list, requirements warning and the New project requirements popup, mixed-ca
 confirmation, dump colours (red / yellow / green), staging bar and autoclean note, the
 System time block, the inline pull with `x` abort; `MAGVAULT_TUI_DUMP=<dir>` writes the
 screens as text).
-`tests/e2e-phase1.sh` also drives the real binary in a pseudo-terminal
+`tests/e2e-server-client.sh` also drives the real binary in a pseudo-terminal
 (`tests/tui_pty.py`, a small VT100 emulator): a full pull inside the TUI with the
 progress bar (the rsync stand-in prints progress2 lines; `FAKE_RSYNC_FILE_DELAY` slows
 it) through the client ingest to a server commit, the Prepare popup and Esc, the

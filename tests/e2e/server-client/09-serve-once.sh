@@ -1,0 +1,32 @@
+# Part of tests/e2e-server-client.sh, sourced in order after the parts before it.
+# serve --once commits an upload queued while serve was down; log retention.
+
+echo "== serve --once commits an upload queued while serve is down"
+# A client waits for a live committer before it uploads, so the upload is queued here the
+# way the gate queues it (files in the client's spool folder, then \`commit\`).
+kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
+out=$(mc ingest "$CARD" "${ING[@]}" --force --no-sync 2>&1) || { echo "$out"; fail "--once: staged ingest"; }
+FO=$(awk '/^ingested /{print $2}' <<<"$out"); [ -n "$FO" ] && [ -d "$CLI/staging/$FO" ] || { echo "$out"; fail "--once: mag not staged"; }
+SPOOL="$SRV/mags/.incoming/.clients"; RES="$SRV/mags/.incoming/.results"
+mkdir -p "$SPOOL/dit-a/$FO" && cp -a "$CLI/staging/$FO/." "$SPOOL/dit-a/$FO/"
+[ "$(gate "commit $FO")" = queued ] || fail "--once: gate did not queue the commit"
+[ "$(gate "status $FO" | head -1)" = queued ] || fail "--once: not queued before the pass"
+# Log retention on startup (PLAN.md "Logs module"): a day file older than 30 days goes.
+echo "2020-01-01T00:00:00Z  INFO   system    old" > "$SRV/logs/2020-01-01.log"
+"$MV" --config "$SCFG" serve --once > "$W/once.out" 2>&1 || { cat "$W/once.out"; fail "serve --once"; }
+[ ! -e "$SRV/logs/2020-01-01.log" ] || fail "--once: a day log older than 30 days was kept"
+[ -n "$(ls "$SRV"/logs/"$(date -u +%F)".log 2>/dev/null)" ] || fail "--once: today's log is gone"
+grep -q "INFO   system    log retention: removed 1 day file(s) older than 30 days; oldest date kept " "$SRV"/logs/*.log || fail "--once: retention not logged"
+[ -d "$SRV/mags/$FO" ] && [ ! -e "$SPOOL/dit-a/.$FO.ready" ] || { cat "$W/once.out"; fail "serve --once did not commit the queued upload"; }
+grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log || fail "--once: commit not logged"
+st=$(gate "status $FO")
+[ "$(sed -n 1p <<<"$st")" = committed ] && grep -q "^serve down: stopped at " <<<"$(sed -n 2p <<<"$st")" || { echo "$st"; fail "--once: result, and the heartbeat left as stopped"; }
+pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped); an old day log is removed on startup, today's kept"
+"$MV" --config "$SCFG" serve > "$W/serve4.log" 2>&1 &
+SERVE_PID=$!
+wait_serve
+mc sync > "$W/s-once.out" 2>&1 || { cat "$W/s-once.out"; fail "--once: client sync afterwards"; }
+grep -q "synced    $FO" "$W/s-once.out" || { cat "$W/s-once.out"; fail "--once: the client did not record the mag as synced"; }
+pass "the client then records the mag as synced (serve answers 'already committed')"
+
+# ---------------------------------------------------------------------------------------

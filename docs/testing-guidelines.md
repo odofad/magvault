@@ -19,7 +19,7 @@ Test observable behaviour and contracts, not implementation details.
 |-------|-------|----------------|--------------|
 | Unit | `#[cfg(test)]` next to the code | Pure logic, error kinds, parsers, state machines, database helpers | Fast suite, every commit |
 | Integration | `tests/` (against the library, `src/lib.rs`) | Public API of domain modules, serve request application, copy-and-commit path | Fast suite or full suite |
-| e2e | Existing shell scripts (`tests/e2e.sh`, `tests/e2e-phase1.sh`) | Full CLI flows, file formats, logs, exit codes, database schema | Full suite before push / end of wave |
+| e2e | Shell scripts: `tests/e2e.sh` (server ingest) and `tests/e2e-server-client.sh` (server and client; one file per area in `tests/e2e/server-client/`, sourced in order), with the shared helpers in `tests/lib.sh` | Full CLI flows, file formats, logs, exit codes, database schema | Full suite before push / end of wave |
 | Hardware | elever (server) / rafiki (client), real cards, USB disks and zmag drives | Card discovery, field sets, real rsync, sudo helper, multi-reader, ZFS | After touching ingest, serve, encoder, zmags or root helper |
 
 Integration tests in `tests/*.rs` use the library directly; the e2e scripts cover the CLI. Do not invent a parallel integration layer.

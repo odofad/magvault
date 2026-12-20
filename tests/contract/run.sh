@@ -23,6 +23,8 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$REPO/tests/contract"
+# pass/fail/expect_fail are not used here (run records every outcome); wait_for and gate are.
+source "$REPO/tests/lib.sh"
 W="$REPO/target/contract-work"
 GOLD="$HERE/golden"
 UPDATE=0
@@ -34,8 +36,7 @@ OUT="$W/out"
 MV="$REPO/target/release/magvault"
 # An account without a Rust toolchain uses the binary already built in target/release.
 if command -v cargo >/dev/null; then
-  cargo build --release --offline --quiet --manifest-path "$REPO/Cargo.toml" 2>/dev/null \
-    || cargo build --release --quiet --manifest-path "$REPO/Cargo.toml"
+  build_release
 fi
 [ -x "$MV" ] || { echo "contract: no $MV: build it first (cargo build --release)" >&2; exit 2; }
 # Test doubles for rsync, ffprobe and ffmpeg: the same output on every machine.
@@ -67,11 +68,6 @@ tick() { sleep 1.1; }
 SCFG="$W/server"; SRV="$W/srv"; CCFG="$W/client"; CLI="$W/cli"
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
-wait_for() { # wait_for <seconds> <command...>
-  local n=$(( $1 * 10 )); shift
-  for _ in $(seq "$n"); do "$@" && return 0; sleep 0.1; done
-  return 1
-}
 alive() { grep -q '^alive' "$SRV/mags/.incoming/.results/serve.alive" 2>/dev/null \
   && grep -q '^alive' "$SRV/mags/.incoming/.producer-results/serve.alive" 2>/dev/null; }
 no_client_lines() { [ -z "$(find "$SRV/mags/.incoming/.clients" -name '.client-log*' 2>/dev/null)" ]; }
@@ -209,7 +205,6 @@ run "jobcard: normal key refused" mc jobcard Field --require-fps 50
 printf 'producer_keys: dit-a\n' >> "$SCFG/magvault.conf"
 wait_for 10 grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" || die "producer key not published"
 run "jobcard: producer key" mc jobcard Field --require-gop long-GOP
-gate() { SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client "$2"; }
 run "gate ping" gate "ping" dit-a
 # The gate reads only /run/magvault/health (never MAGVAULT_HEALTH_FILE): none here.
 run "gate health (always /run/magvault/health)" gate "health" dit-a

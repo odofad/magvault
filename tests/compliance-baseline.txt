@@ -3,7 +3,7 @@
 rework_markers 0
 functions_over_100_lines 0
 functions_over_60_lines 27
-files_over_800_lines 1
+files_over_800_lines 0
 state_literals 0
 kind_literals 0
 action_literals 0

@@ -5,7 +5,7 @@
 #                       Phase 0 e2e, the behaviour recording (output, exit codes, log
 #                       wording, file formats), the compliance ratchet and the third-party
 #                       licence list
-#   tests/run.sh full   before every push and at the end of each wave: fast + Phase 1 e2e
+#   tests/run.sh full   before every push and at the end of each wave: fast + the server and client e2e (tests/e2e-server-client.sh)
 #                       (run as root to include the loop-device field-set sections)
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,7 +23,7 @@ step "behaviour recording"; bash tests/contract/run.sh
 step "compliance";  bash tests/compliance.sh
 step "third-party list"; bash tests/third-party.sh
 if [ "$mode" = full ]; then
-  [ "$(id -u)" = 0 ] || echo "NOTE: not root: the Phase 1 e2e skips its loop-device sections"
-  step "Phase 1 e2e"; bash tests/e2e-phase1.sh | tail -1
+  [ "$(id -u)" = 0 ] || echo "NOTE: not root: the server and client e2e skips its loop-device sections"
+  step "server and client e2e"; bash tests/e2e-server-client.sh | tail -1
 fi
 printf '\nALL %s CHECKS PASSED in %s s\n' "$(tr a-z A-Z <<<"$mode")" "$(( $(date +%s) - t0 ))"
