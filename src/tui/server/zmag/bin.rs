@@ -141,9 +141,9 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     for (i, m) in d.bin.iter().enumerate().skip(start).take(room) {
         let mark = if b.marked.contains(&m.id) { "[x]" } else { "[ ]" };
         let row = format!(
-            " {}{mark} {:<17}{:<12}{}",
+            " {}{mark} {:<18}{:<12}{}",
             sel(i == b.sel),
-            super::view::short_folder(&m.folder),
+            super::view::short(&d.names, &m.folder),
             human(m.size),
             d.copies(&m.id).join(", ")
         );
@@ -159,7 +159,7 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
             crate::tui::widgets::warn(),
         ));
         for (f, size) in waiting.iter().take(4) {
-            l.push(Line::styled(format!("     {:<17}{}", super::view::short_folder(f), human(*size)), dim()));
+            l.push(Line::styled(format!("     {:<18}{}", super::view::short(&d.names, f), human(*size)), dim()));
         }
     }
     l.push(Line::raw(""));
@@ -268,7 +268,7 @@ mod tests {
                 "Zmag manager  ·  recycle bin",
                 "Recycle bin · hot & cold",
                 "2 mag(s) hot & cold, 236.0 GB on the server",
-                "[ ] 20250518_7be410  96.0 GB     zmag-01, zmag-02",
+                "[ ] 2025_05_18…Mag03  96.0 GB     zmag-01, zmag-02",
                 "d deletes only the server's working copy; the zmag copies stay.",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
@@ -306,7 +306,10 @@ mod tests {
         let size = crate::util::human(a.zmag.data.bin[0].size);
         assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");
         assert!(
-            s.contains(&format!("{:<17}{size}", super::super::view::short_folder(&a.zmag.data.bin[0].folder))),
+            s.contains(&format!(
+                "{:<18}{size}",
+                super::super::view::short(&a.zmag.data.names, &a.zmag.data.bin[0].folder)
+            )),
             "{s}"
         );
         press(&mut a, &[ch('x')]);

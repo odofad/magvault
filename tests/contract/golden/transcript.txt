@@ -1896,10 +1896,10 @@ bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
 $ ms zmags mags
 --- stdout
 mag                                           project             size      copies
-20250523_<UUID> Field               380.0 KB  none
-20250522_<UUID> Field               380.0 KB  none
-20250521_<UUID> Field               380.0 KB  none
-20250520_<UUID> Field               380.0 KB  none
+2025_05_23_Field_A7SIII_Mag03                 Field               380.0 KB  none
+2025_05_22_Field_A7SIII_Mag04                 Field               380.0 KB  none
+2025_05_21_Field_A7SIII_Mag02                 Field               380.0 KB  none
+2025_05_20_Field_A7SIII_Mag01                 Field               380.0 KB  none
 --- stderr
 --- exit 0
 
@@ -1907,7 +1907,7 @@ mag                                           project             size      copi
 $ ms zmags copy nope zmag-09
 --- stdout
 --- stderr
-error: no mag "nope" (a mag folder or UUID)
+error: no mag "nope" (a mag name, folder or UUID)
 --- exit 1
 
 ### zmags forget: unknown zmag

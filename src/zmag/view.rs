@@ -73,6 +73,8 @@ pub struct ZData {
     pub waiting: Vec<String>,
     /// The server's mags folder (where the helper deletes what waits).
     pub mags_root: String,
+    /// Each mag's display name by folder (PLAN.md D1, D2: in its first project).
+    pub names: std::collections::BTreeMap<String, String>,
     /// Projects with online mags: (id, name), by name.
     pub projects: Vec<(String, String)>,
     pub tabs: Vec<Tab>,
@@ -92,6 +94,11 @@ pub struct ZData {
 impl ZData {
     /// The cleared mags waiting to be deleted with their size (as stored at ingest; 0 when
     /// the database no longer knows the folder): their files are still on the server.
+    /// A mag's display name by its folder (PLAN.md D1); the folder when it has none.
+    pub fn name<'a>(&'a self, folder: &'a str) -> &'a str {
+        self.names.get(folder).map_or(folder, String::as_str)
+    }
+
     pub fn waiting_sizes(&self) -> Vec<(&str, u64)> {
         let size = |f: &str| self.all_mags.iter().find(|m| m.folder == f).map_or(0, |m| m.size);
         self.waiting.iter().map(|f| (f.as_str(), size(f))).collect()
@@ -173,6 +180,9 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
             d.bin.push(m.clone());
         }
     }
+    let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+    let named = crate::mag::names::Names::load(&db, &cams)?;
+    d.names = all.iter().map(|m| (m.folder.clone(), named.or_folder(&m.id, &m.folder, None).to_string())).collect();
     d.all_mags = all;
     let names: std::collections::BTreeMap<String, String> =
         crate::projects::store::list(&db)?.into_iter().map(|p| (p.id, p.name)).collect();

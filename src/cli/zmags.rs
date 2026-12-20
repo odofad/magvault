@@ -89,17 +89,18 @@ fn tab<'a>(d: &'a ZData, name: &str) -> Result<&'a Tab> {
         .ok_or_else(|| Error::new(format!("no zmag {:?} (see `magvault zmags`)", util::esc(name))))
 }
 
-/// A mag by its folder or UUID, among every mag the server knows.
+/// A mag by its folder, UUID or display name (PLAN.md D3), among every mag the server knows.
 fn mag<'a>(d: &'a ZData, key: &str) -> Result<&'a MagSize> {
     super::common::find_mag(&d.all_mags, key, |m| (&m.folder, &m.id))
-        .ok_or_else(|| Error::new(format!("no mag {:?} (a mag folder or UUID)", util::esc(key))))
+        .or_else(|| d.all_mags.iter().find(|m| d.name(&m.folder) == key))
+        .ok_or_else(|| Error::new(format!("no mag {:?} (a mag name, folder or UUID)", util::esc(key))))
 }
 
 /// A mag in the recycle bin (cold, its folder still on the server).
 fn bin_mag<'a>(d: &'a ZData, key: &str) -> Result<&'a MagSize> {
     let m = mag(d, key)?;
     if !d.bin.iter().any(|b| b.id == m.id) {
-        bail!("{} is not in the recycle bin (see `magvault zmags bin`)", m.folder);
+        bail!("{} is not in the recycle bin (see `magvault zmags bin`)", d.name(&m.folder));
     }
     Ok(m)
 }
@@ -109,7 +110,7 @@ fn copy_request(d: &ZData, key: &str, zmag: &str) -> Result<Request> {
     let m = mag(d, key)?;
     let t = tab(d, zmag)?;
     if !d.mags.iter().any(|x| x.id == m.id) {
-        bail!("{} is not online on the server", m.folder);
+        bail!("{} is not online on the server", d.name(&m.folder));
     }
     if t.remote() {
         bail!("{} is a remote station's zmag: status only here", t.id);
@@ -118,7 +119,7 @@ fn copy_request(d: &ZData, key: &str, zmag: &str) -> Result<Request> {
         bail!("{} is not plugged in and mounted here", t.id);
     }
     if d.copies(&m.id).contains(&t.id.as_str()) {
-        bail!("{} is already on {}", m.folder, t.id);
+        bail!("{} is already on {}", d.name(&m.folder), t.id);
     }
     Request::zmag_copy(&m.id, &t.id)
 }
@@ -128,7 +129,7 @@ fn evict_request(d: &ZData, key: &str) -> Result<Request> {
     let m = mag(d, key)?;
     let copies = d.copies(&m.id);
     if copies.len() < 2 {
-        bail!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len());
+        bail!("{} has {} zmag copy(ies); evicting needs two", d.name(&m.folder), copies.len());
     }
     Request::on_mag(RequestAction::MagEvict, &m.id)
 }
@@ -178,7 +179,7 @@ fn list_lines(d: &ZData) -> Vec<String> {
     out.push(format!("auto-backup  {}", d.auto.word()));
     out.extend(job_lines(d));
     let pulls: Vec<String> =
-        d.pulls.iter().map(|p| format!("{} for {} ({})", p.folder, p.export_name, p.status)).collect();
+        d.pulls.iter().map(|p| format!("{} for {} ({})", d.name(&p.folder), p.export_name, p.status)).collect();
     out.push(format!("pulls        {}", if pulls.is_empty() { "none open".into() } else { pulls.join("; ") }));
     out.push(format!(
         "bin          {} hot & cold mag(s); {} cleared mag(s) wait to be deleted",
@@ -196,14 +197,14 @@ fn job_lines(d: &ZData) -> Vec<String> {
         .filter(|j| matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running))
         .map(|j| {
             let pct = (j.bytes_done * 100).checked_div(j.bytes_total).unwrap_or(0);
-            format!("{} → {} {} {pct}%", j.folder, j.zmag_id, j.status)
+            format!("{} → {} {} {pct}%", d.name(&j.folder), j.zmag_id, j.status)
         })
         .collect();
     let mut out =
         vec![format!("copies       {}", if open.is_empty() { "none under way".into() } else { open.join("; ") })];
     if let Some(j) = d.jobs.iter().find(|j| !matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running)) {
         let why = if j.error.is_empty() { String::new() } else { format!(": {}", util::esc(&j.error)) };
-        out.push(format!("last copy    {} → {} {}{why}", j.folder, j.zmag_id, j.status));
+        out.push(format!("last copy    {} → {} {}{why}", d.name(&j.folder), j.zmag_id, j.status));
     }
     out
 }
@@ -219,7 +220,12 @@ fn mag_lines(d: &ZData, project: Option<&str>) -> Vec<String> {
         let name = d.projects.iter().find(|(id, _)| *id == m.project_id).map(|(_, n)| n.as_str()).unwrap_or("");
         let copies = d.copies(&m.id);
         let copies = if copies.is_empty() { "none".to_string() } else { copies.join(" ") };
-        out.push(format!("{:<46}{:<20}{:<10}{copies}", m.folder, util::esc(&util::cut(name, 19)), util::human(m.size)));
+        out.push(format!(
+            "{:<46}{:<20}{:<10}{copies}",
+            d.name(&m.folder),
+            util::esc(&util::cut(name, 19)),
+            util::human(m.size)
+        ));
     }
     if out.len() == 1 {
         out.push("no online mags".into());
@@ -243,7 +249,7 @@ fn show_lines(d: &ZData, t: &Tab) -> Vec<String> {
     for (p, folder, size) in on {
         let state = d.state_word(&p.mag_id);
         let note = if p.error.is_empty() { String::new() } else { format!("  {}", util::esc(&p.error)) };
-        out.push(format!("  {folder:<46}{:<10}{:<10}{state}{note}", util::human(size), p.status));
+        out.push(format!("  {:<46}{:<10}{:<10}{state}{note}", d.name(&folder), util::human(size), p.status));
     }
     out
 }
@@ -252,13 +258,15 @@ fn show_lines(d: &ZData, t: &Tab) -> Vec<String> {
 fn bin_lines(d: &ZData) -> Vec<String> {
     let mut out = vec!["recycle bin (hot & cold: cold, the folder still on the server)".to_string()];
     out.extend(
-        d.bin.iter().map(|m| format!("  {:<46}{:<10}{}", m.folder, util::human(m.size), d.copies(&m.id).join(" "))),
+        d.bin
+            .iter()
+            .map(|m| format!("  {:<46}{:<10}{}", d.name(&m.folder), util::human(m.size), d.copies(&m.id).join(" "))),
     );
     if d.bin.is_empty() {
         out.push("  empty".into());
     }
     out.push(format!("cleared, waiting to be deleted in {}", d.mags_root));
-    out.extend(d.waiting_sizes().iter().map(|(f, s)| format!("  {f:<46}{}", util::human(*s))));
+    out.extend(d.waiting_sizes().iter().map(|(f, s)| format!("  {:<46}{}", d.name(f), util::human(*s))));
     if d.waiting.is_empty() {
         out.push("  none".into());
     }

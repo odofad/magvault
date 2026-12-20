@@ -148,15 +148,17 @@ pub fn cut(s: &str, w: usize) -> String {
     }
 }
 
-/// A mag's display name that does not fit, `…` in the middle (PLAN.md D2): the shoot day at
-/// the front and the camera and number at the end are what tell mags apart.
+/// A mag's display name that does not fit, `…` in the middle (PLAN.md D2): its last part
+/// (`Mag03`) is kept whole and the front (the shoot day first) fills the rest, since those
+/// tell mags apart: `2025_05_20…Mag03`.
 pub fn cut_name(s: &str, w: usize) -> String {
     let n = s.chars().count();
     if n <= w {
         return s.to_string();
     }
     let keep = w.saturating_sub(1);
-    let tail = (keep / 2).min(10);
+    let last = s.rsplit('_').next().map_or(0, |p| p.chars().count());
+    let tail = last.min(keep / 2);
     let front: String = s.chars().take(keep - tail).collect();
     let back: String = s.chars().skip(n - tail).collect();
     format!("{front}…{back}")
@@ -181,7 +183,8 @@ mod tests {
     fn a_long_name_keeps_its_day_and_its_number() {
         let n = "2025_05_20_Lions_At_Home_FX6_Mag03";
         assert_eq!(cut_name(n, 40), n);
-        assert_eq!(cut_name(n, 22), "2025_05_20_…_FX6_Mag03");
+        assert_eq!(cut_name(n, 22), "2025_05_20_Lions…Mag03");
+        assert_eq!(cut_name(n, 16), "2025_05_20…Mag03");
         assert_eq!(cut_name(n, 22).chars().count(), 22);
         assert_eq!(cut_name(n, 3), "2…3");
     }

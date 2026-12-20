@@ -21,6 +21,11 @@ pub fn short_folder(folder: &str) -> String {
     folder.chars().take(15).collect()
 }
 
+/// A mag as the lists show it: its display name (PLAN.md D1), cut in the middle to 16.
+pub fn short(names: &std::collections::BTreeMap<String, String>, folder: &str) -> String {
+    crate::tui::widgets::cut_name(names.get(folder).map_or(folder, String::as_str), 16)
+}
+
 /// The whole screen: header, the view on show, keys line, footer, a question on top.
 pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::App) {
     let z = &app.zmag;
@@ -42,7 +47,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     super::super::view::footer(f, foot, app, "");
     if let Some(a) = &z.ask {
-        ask(f, body, a);
+        ask(f, body, a, &z.data.names);
     }
 }
 
@@ -78,7 +83,7 @@ fn mag_row(z: &Zmags, m: &MagSize, on: Focus, cols: &[&Tab]) -> Line<'static> {
     let n = z.data.copies(&m.id).len();
     let style = if n >= 2 { good() } else { warn() };
     let mut spans = vec![
-        Span::raw(format!(" {}{:<18}{:<11}", sel(on == Focus::On), short_folder(&m.folder), human(m.size))),
+        Span::raw(format!(" {}{:<18}{:<11}", sel(on == Focus::On), short(&z.data.names, &m.folder), human(m.size))),
         Span::styled(format!("{n:^6}"), style),
         Span::raw("  "),
     ];
@@ -243,7 +248,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
                 };
                 let on = i == z.csel && z.pane == Pane::Contents;
                 lines.push(Line::from(vec![
-                    Span::raw(format!(" {}{:<18}{:<12}", sel(on), short_folder(folder), human(*size))),
+                    Span::raw(format!(" {}{:<18}{:<12}", sel(on), short(&z.data.names, folder), human(*size))),
                     note,
                 ]));
             }
@@ -281,7 +286,7 @@ fn ops_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         Some(j) => {
             let head = format!(
                 " ▶ {} → {}   rsync · whole mag directory · hash check after copy",
-                short_folder(&j.folder),
+                short(&z.data.names, &j.folder),
                 j.zmag_id
             );
             lines.push(Line::raw(cut(&head, w)));
@@ -305,12 +310,13 @@ fn last_finished(z: &Zmags, w: usize) -> Line<'static> {
     let done = z.data.jobs.iter().find(|j| !matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running));
     match done {
         Some(j) if j.status == CopyJobStatus::Failed => Line::styled(
-            cut(&format!(" last: {} → {} failed: {}", short_folder(&j.folder), j.zmag_id, j.error), w),
+            cut(&format!(" last: {} → {} failed: {}", short(&z.data.names, &j.folder), j.zmag_id, j.error), w),
             warn(),
         ),
-        Some(j) => {
-            Line::styled(cut(&format!(" last: {} → {} {}", short_folder(&j.folder), j.zmag_id, j.status), w), dim())
-        }
+        Some(j) => Line::styled(
+            cut(&format!(" last: {} → {} {}", short(&z.data.names, &j.folder), j.zmag_id, j.status), w),
+            dim(),
+        ),
         None => Line::raw(""),
     }
 }
@@ -320,8 +326,8 @@ fn queued_line(z: &Zmags, w: usize) -> Line<'static> {
     let mut by: Vec<(String, Vec<String>)> = Vec::new();
     for j in z.data.jobs.iter().filter(|j| j.status == CopyJobStatus::Queued) {
         match by.iter_mut().find(|(id, _)| *id == j.zmag_id) {
-            Some((_, v)) => v.push(short_folder(&j.folder)),
-            None => by.push((j.zmag_id.clone(), vec![short_folder(&j.folder)])),
+            Some((_, v)) => v.push(short(&z.data.names, &j.folder)),
+            None => by.push((j.zmag_id.clone(), vec![short(&z.data.names, &j.folder)])),
         }
     }
     if by.is_empty() {
@@ -351,14 +357,14 @@ fn pulls_line(z: &Zmags, w: usize) -> Line<'static> {
         " Cold pull requests  {} {}: {} → {}{where_}{more}",
         p.len(),
         first.status,
-        short_folder(&first.folder),
+        short(&z.data.names, &first.folder),
         first.export_name
     );
     Line::styled(cut(&text, w), warn())
 }
 
 /// The confirmation or the sudo password, over the screen.
-fn ask(f: &mut Frame, area: Rect, a: &Ask) {
+fn ask(f: &mut Frame, area: Rect, a: &Ask, names: &std::collections::BTreeMap<String, String>) {
     match a {
         Ask::Confirm { lines, .. } => {
             let mut l: Vec<Line> = vec![Line::raw("")];
@@ -386,7 +392,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask) {
                 Line::raw(format!("  Clear {} mag(s) from the server, {} in all:", mags.len(), human(total))),
             ];
             l.extend(
-                mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short_folder(f), human(*size)))),
+                mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short(names, f), human(*size)))),
             );
             if mags.len() > 6 {
                 l.push(Line::raw(format!("    and {} more", mags.len() - 6)));
@@ -471,15 +477,15 @@ mod tests {
                 "zmag-01  primary · local · ONLINE",
                 "3.5 TB used of 15.0 TB · 5 mags",
                 "Auto-backup   ON",
-                "▶ 20250519_c41d77 → zmag-02   rsync · whole mag directory · hash check after copy",
+                "▶ 2025_05_19…Mag02 → zmag-02   rsync · whole mag directory · hash check after copy",
                 " 41%  87.0 GB / 212.0 GB",
-                "queued  20250410_11ab90 · 20250412_55d0aa → zmag-02",
-                "Cold pull requests  1 pending: 20250412_55d0aa → Bamba_Cutaways (zmag-03 remote, dock needed)",
+                "queued  2025_04_10…Mag06 · 2025_04_12…Mag05 → zmag-02",
+                "Cold pull requests  1 pending: 2025_04_12…Mag05 → Bamba_Cutaways (zmag-03 remote, dock needed)",
                 "zmag-03 is a remote station (SSH): status only",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
-            assert!(crate::tui::testing::row_has(&s, "▶ 20250520_a3f9c2   84.0 GB      0"), "{w}x{h}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, "▶ 2025_05_20…Mag01  84.0 GB      0"), "{w}x{h}\n{s}");
         }
         // A column per zmag where there is room: three at 150, two at 120 (and how many more).
         assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
@@ -489,7 +495,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);
         assert!(narrow.contains("copies  01 02 +1"), "{narrow}");
-        assert!(crate::tui::testing::row_has(&narrow, "20250518_7be410   96.0 GB      2     ●  ●"), "{narrow}");
+        assert!(crate::tui::testing::row_has(&narrow, "2025_05_18…Mag03  96.0 GB      2     ●  ●"), "{narrow}");
         // The columns follow the selected zmag; a forgotten one has none unless selected.
         let mut a = zmag_app();
         a.zmag.tab = 2;

@@ -409,7 +409,7 @@ mod tests {
         assert_eq!(a.log.msel, 19);
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("_Mag19 2/4 ✓ done"), "{w}x{h}\n{s}");
+            assert!(s.contains("Mag19 2/4 ✓ done"), "{w}x{h}\n{s}");
             assert!(!s.contains("Mag01 "), "the first has scrolled off");
             assert!(s.contains("c  open logging again"), "the hint stays");
         }
@@ -417,7 +417,7 @@ mod tests {
         for _ in 0..19 {
             press(&mut a, &[key(KeyCode::Up)]);
         }
-        assert!(screen(&a, 120, 36).contains("▶ 2026_12_01_…_FX6_Mag01"), "{}", screen(&a, 120, 36));
+        assert!(screen(&a, 120, 36).contains("▶ 2026_12_01_ACME_…Mag01"), "{}", screen(&a, 120, 36));
     }
 
     #[test]
@@ -429,7 +429,7 @@ mod tests {
         let a = logging();
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            for want in ["Logging  ·  ACME", "1 Mags", "2 Clips", "3 Player", "4 Log clip", "_FX6_Mag01", "2/4"] {
+            for want in ["Logging  ·  ACME", "1 Mags", "2 Clips", "3 Player", "4 Log clip", "Mag01", "2/4"] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
             for want in ["★★★★☆", "SM", "● proxy ready", "2 of 4 logged", "what is happening", "saved ✓"]

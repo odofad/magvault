@@ -104,6 +104,7 @@ pub fn data() -> ZData {
         status: PullStatus::Pending,
     }];
     ZData {
+        names: names_of(&mags),
         all_mags: mags.clone(),
         bin: Vec::new(),
         waiting: Vec::new(),
@@ -123,6 +124,12 @@ pub fn data() -> ZData {
         failing: Default::default(),
         error: None,
     }
+}
+
+/// Display names (PLAN.md D2): the shoot day from the folder, then FX6 and the order.
+fn names_of(mags: &[MagSize]) -> std::collections::BTreeMap<String, String> {
+    let name = |i: usize, f: &str| format!("{}_{}_{}_Bamba_FX6_Mag{:02}", &f[..4], &f[4..6], &f[6..8], i + 1);
+    mags.iter().enumerate().map(|(i, m)| (m.folder.clone(), name(i, &m.folder))).collect()
 }
 
 /// The admin on the Zmag manager with the sample read.
