@@ -74,7 +74,9 @@ Probes the card (the path given, or the one detected card), shows the guesses, a
 copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ with
 magcard.txt, ASC MHL and database rows (a queued 320p job for every mag with clips, in
 any project). Client: to local staging (or the
-field set), then to the server, which verifies again and commits.
+field set), then to the server, which verifies again and commits. The mag's folder name
+(shoot day, location, camera, kind) is fixed for good: before a shoot, follow
+docs/sop/field-shoot.md.
 
 USAGE
   magvault ingest [<card path>] --project <name> [options]

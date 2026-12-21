@@ -60,6 +60,30 @@ fn settings_help() -> Vec<String> {
     ]
 }
 
+/// Ingest's help: the panes, the keys, and the field-shoot SOP (PLAN.md D37).
+fn ingest_help() -> Vec<String> {
+    vec![
+        "  1 Detected  pick a card (dot: red not dumped, yellow dumped but not yet safe,".to_string(),
+        "              green two copies and on the server)".to_string(),
+        "  2 Card      shoot date and clip times, clips, size, frame rate, resolution".to_string(),
+        "  3 Project   Enter picks; n new temp project (T): name and frame rate".to_string(),
+        "              required, resolution, GOP and notes optional. e edits, Del deletes".to_string(),
+        "              a local temp with no mags (asks first); once a mag is assigned it is".to_string(),
+        "              locked and the producer changes it on the server. Real projects".to_string(),
+        "              are made in the Project manager. A card that does not meet the".to_string(),
+        "              requirements is a warning, not a stop; it is logged to the project.".to_string(),
+        "  4 Details   camera, format, gamma, gamut, shoot day, notes; location, operator".to_string(),
+        "  5 Targets   local staging, server, field set (Enter / space toggles)".to_string(),
+        "".to_string(),
+        "  p pull   o Prepare a USB drive   c Clean a synced set   y sync   r rescan   l log".to_string(),
+        "  While pulling: x aborts (nothing is committed).".to_string(),
+        "  Staging is cleaned once two backups exist (server + field set); never".to_string(),
+        "  when it is the only copy. A card with several cameras asks before Pull.".to_string(),
+        "  Before a shoot: docs/sop/field-shoot.md (the locations and people lists".to_string(),
+        "  synced today; the folder name is fixed for good).".to_string(),
+    ]
+}
+
 /// F1 text for a screen.
 fn help_lines(screen: Screen) -> (String, Vec<String>) {
     let shared = vec![
@@ -79,27 +103,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  Logging and the Server dashboard come in later phases.".to_string(),
             ],
         ),
-        Screen::Ingest => (
-            "Help · Ingest",
-            vec![
-                "  1 Detected  pick a card (dot: red not dumped, yellow dumped but not yet safe,".to_string(),
-                "              green two copies and on the server)".to_string(),
-                "  2 Card      shoot date and clip times, clips, size, frame rate, resolution".to_string(),
-                "  3 Project   Enter picks; n new temp project (T): name and frame rate".to_string(),
-                "              required, resolution, GOP and notes optional. e edits, Del deletes".to_string(),
-                "              a local temp with no mags (asks first); once a mag is assigned it is".to_string(),
-                "              locked and the producer changes it on the server. Real projects".to_string(),
-                "              are made in the Project manager. A card that does not meet the".to_string(),
-                "              requirements is a warning, not a stop; it is logged to the project.".to_string(),
-                "  4 Details   camera, format, gamma, gamut, shoot day, notes; location, operator".to_string(),
-                "  5 Targets   local staging, server, field set (Enter / space toggles)".to_string(),
-                "".to_string(),
-                "  p pull   o Prepare a USB drive   c Clean a synced set   y sync   r rescan   l log".to_string(),
-                "  While pulling: x aborts (nothing is committed).".to_string(),
-                "  Staging is cleaned once two backups exist (server + field set); never".to_string(),
-                "  when it is the only copy. A card with several cameras asks before Pull.".to_string(),
-            ],
-        ),
+        Screen::Ingest => ("Help · Ingest", ingest_help()),
         Screen::JobCard => (
             "Help · Job card",
             vec![
