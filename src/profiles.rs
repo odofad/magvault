@@ -95,11 +95,12 @@ fn stem(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// A camera's `short_name:`: letters, digits and `-`, a letter or digit first, at most 16.
+/// A camera's `short_name:`: letters, digits and `-`, a letter or digit first, at most 12, so
+/// it fits a mag folder name whole (PLAN.md D37; owner, 21 December 2026).
 pub fn valid_short_name(s: &str) -> bool {
     let b = s.as_bytes();
     !b.is_empty()
-        && b.len() <= 16
+        && b.len() <= crate::shared::rules::FOLDER_CAMERA_MAX
         && b[0].is_ascii_alphanumeric()
         && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
 }
@@ -137,7 +138,12 @@ pub fn parse_camera(path: &Path, text: &str) -> Result<CameraProfile, String> {
     let short_name = match get("short_name") {
         s if s.is_empty() => id.clone(),
         s if valid_short_name(&s) => s,
-        s => return Err(format!("short_name {s:?} must be letters, digits and '-', at most 16")),
+        s => {
+            return Err(format!(
+                "short_name {s:?} must be letters, digits and '-', at most {}",
+                crate::shared::rules::FOLDER_CAMERA_MAX
+            ))
+        }
     };
     let p = CameraProfile {
         id,
@@ -411,7 +417,8 @@ height: 320         # width calculated\nrate_control: crf   # crf | bitrate\ncrf
         };
         assert_eq!(cam("short_name: FX6\n").unwrap().short_name, "FX6");
         assert_eq!(cam("").unwrap().short_name, "sony-ilme-fx6", "the id when there is none");
-        for bad in ["FX 6", "-FX6", "FX6_A", "ABCDEFGHIJKLMNOPQ"] {
+        assert_eq!(cam("short_name: ABCDEFGHIJKL\n").unwrap().short_name, "ABCDEFGHIJKL", "12 fits a folder name");
+        for bad in ["FX 6", "-FX6", "FX6_A", "ABCDEFGHIJKLM"] {
             assert!(cam(&format!("short_name: {bad}\n")).unwrap_err().contains("short_name"), "{bad}");
         }
     }
