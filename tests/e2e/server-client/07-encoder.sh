@@ -37,7 +37,7 @@ E1="$W/enc/A7SIII_E"; mkdir -p "$E1/PRIVATE/M4ROOT/CLIP"
 ffmpeg -v error -y -f lavfi -i testsrc=size=720x576:rate=50 -f lavfi -i sine=frequency=440:sample_rate=48000 -f lavfi -i sine=frequency=880:sample_rate=48000 \
   -map 0 -map 1 -map 2 -ac:a:0 1 -ac:a:1 4 -t 2 -c:v libx264 -g 50 -c:a aac -f mov "$E1/PRIVATE/M4ROOT/CLIP/C0001.MP4"
 mkclip "$E1/PRIVATE/M4ROOT/CLIP/C0002.MP4"
-out=$(ms ingest "$E1" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "EncTest ingest"; }
+out=$(ms ingest --location E2E-Field "$E1" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "EncTest ingest"; }
 EF=$(awk '/^ingested /{print $2}' <<<"$out")
 J320=$(job_of "$EF" 320p); [ -n "$J320" ] || fail "no 320p job for $EF"
 ms encoder priority "${J320:0:8}" 9 | grep -q "^320p job ${J320:0:8} for $EF: priority 9$" || fail "priority"
@@ -69,7 +69,7 @@ ffmpeg -v error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 2 -vf setfield=t
   -x264-params tff=1 -g 25 -f mov "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4"
 [ "$(fp "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4" v:0 stream=field_order)" = tt ] || fail "test clip is not interlaced"
 # An earlier shoot date: the Encoder TUI check below expects $EF first among EncTest's mags.
-out=$(ms ingest "$E2" --project EncTest --camera sony-a7siii --shoot-date 2026-12-02 --yes </dev/null 2>&1) || { echo "$out"; fail "interlaced ingest"; }
+out=$(ms ingest --location E2E-Field "$E2" --project EncTest --camera sony-a7siii --shoot-date 2026-12-02 --yes </dev/null 2>&1) || { echo "$out"; fail "interlaced ingest"; }
 IF=$(awk '/^ingested /{print $2}' <<<"$out"); JI=$(job_of "$IF" 320p); wait_job "$JI" done 120
 [ "$(sql "select c.fps from clips c join mags m on m.id=c.mag_id where m.folder='$IF'")" = "25/1i" ] || fail "interlaced fps stored"
 IP="$SRV/proxies/db/$IF/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4"
@@ -332,7 +332,9 @@ wait ▶ default-320p-gpu  (320p)
 down
 wait ▶ default-320p  (320p)
 send \\r
-wait Destination (fixed): custom_encode/$EF/default-320p/
+# The folder name is long (D37): the destination may wrap after its label.
+wait Destination (fixed):
+wait custom_encode/$EF/default-320p/
 send y
 wait custom job
 wait queued: 2 clip(s), profile default-320p

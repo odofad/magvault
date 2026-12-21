@@ -45,6 +45,8 @@ inc_left() { ls -A "$1" | grep -vxE '\.(clients|results|producer|producer-result
 
 echo "== init"
 "$MV" --config "$CFG" init --root "$DATA" >/dev/null
+# The locations list a mag folder name takes its location from (D37).
+printf 'format: magvault-locations/1\nE2E-Field | in use | 2026-12-21T00:00:00Z | e2e\n' > "$CFG/locations.txt"
 for d in mags mags/.incoming proxies/db bins db logs custom_encode; do [ -d "$DATA/$d" ] || fail "missing $DATA/$d"; done
 [ -f "$CFG/cameras/sony-a7siii.cam" ] && [ -f "$CFG/encoders/default-320p.enc" ] || fail "starter profiles"
 [ -f "$DATA/db/magvault.sqlite" ] || fail "database"
@@ -92,16 +94,16 @@ head -c 3000000 /dev/urandom > "$CARD/DCIM/100MSDCF/DSC00001.JPG"
 pass "card with 2 clips, 1 sidecar, 5 other files (incl. .DS_Store and an AppleDouble file)"
 
 echo "== refusals before anything is written"
-expect_fail "no confirmation without a terminal" "re-run with --yes" mv_ ingest "$CARD" --project ACME_Campaign_2025 </dev/null
-expect_fail "gamma not in profile" "is not offered by camera profile" mv_ ingest "$CARD" --project ACME_Campaign_2025 --gamma HLG --yes
-expect_fail "bad shoot date" "must be a real date" mv_ ingest "$CARD" --project ACME_Campaign_2025 --shoot-date 2025-02-30 --yes
-expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest "$DATA/mags" --project ACME_Campaign_2025 --yes
-expect_fail "new temp project without a frame rate" "a new temp project needs a frame rate" mv_ ingest "$CARD" --project Dusk --camera sony-a7siii --yes
+expect_fail "no confirmation without a terminal" "re-run with --yes" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 </dev/null
+expect_fail "gamma not in profile" "is not offered by camera profile" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --gamma HLG --yes
+expect_fail "bad shoot date" "must be a real date" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --shoot-date 2025-02-30 --yes
+expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest --location E2E-Field "$DATA/mags" --project ACME_Campaign_2025 --yes
+expect_fail "new temp project without a frame rate" "a new temp project needs a frame rate" mv_ ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --yes
 [ -z "$(mags_entries "$DATA/mags")" ] && [ -z "$(inc_left "$INC")" ] || fail "something was written"
 pass "mags/ and incoming/ still empty"
 
 echo "== ingest"
-mv_ ingest "$CARD" --project ACME_Campaign_2025 --notes "Second unit, stage left" --yes > "$W/ingest1.out" 2> "$W/ingest1.err"
+mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --notes "Second unit, stage left" --yes > "$W/ingest1.out" 2> "$W/ingest1.err"
 cat "$W/ingest1.out"
 FOLDER=$(awk '/^ingested /{print $2}' "$W/ingest1.out")
 python3 -I "$REPO/tests/check_ingest.py" "$DATA" "$CARD" "$FOLDER"
@@ -110,7 +112,7 @@ pass "incoming/ empty after commit"
 grep -q "INFO   ingest    Mag $FOLDER ingested" "$DATA"/logs/*.log && pass "log line written" || fail "log line"
 
 echo "== second ingest reuses the open project"
-mv_ ingest "$CARD" --project ACME_Campaign_2025 --camera sony-a7siii --shoot-date 2025-05-21 --yes > "$W/ingest2.out" 2>/dev/null
+mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --camera sony-a7siii --shoot-date 2025-05-21 --yes > "$W/ingest2.out" 2>/dev/null
 FOLDER2=$(awk '/^ingested /{print $2}' "$W/ingest2.out")
 [[ "$FOLDER2" == 20250521_* ]] || fail "shoot date flag not used: $FOLDER2"
 python3 -I - "$DATA" <<'EOF' || fail "project reuse"
@@ -184,18 +186,18 @@ echo "== failure paths leave nothing behind"
 count_mags() { python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]+'/db/magvault.sqlite').execute('select count(*) from mags').fetchone()[0])" "$DATA"; }
 n_before=$(count_mags); ls_before=$(ls "$DATA/mags")
 if [ "$(command -v rsync)" = "$REPO/tests/fake-bin/rsync" ]; then
-  expect_fail "copy corrupted in transit" "integrity error" env FAKE_RSYNC_CORRUPT=1 "$MV" --config "$CFG" ingest "$CARD" --project "ACME Campaign 2025" --yes
-  expect_fail "rsync exits non-zero" "rsync failed (exit 23)" env FAKE_RSYNC_FAIL=23 "$MV" --config "$CFG" ingest "$CARD" --project "ACME Campaign 2025" --yes
+  expect_fail "copy corrupted in transit" "integrity error" env FAKE_RSYNC_CORRUPT=1 "$MV" --config "$CFG" ingest --location E2E-Field "$CARD" --project "ACME Campaign 2025" --yes
+  expect_fail "rsync exits non-zero" "rsync failed (exit 23)" env FAKE_RSYNC_FAIL=23 "$MV" --config "$CFG" ingest --location E2E-Field "$CARD" --project "ACME Campaign 2025" --yes
 else
   echo "  (skipping injected rsync faults: real rsync in use)"
 fi
-expect_fail "closed project" "is closed" bash -c "python3 -I -c \"import sqlite3; d=sqlite3.connect('$DATA/db/magvault.sqlite'); d.execute(\\\"update projects set status='closed'\\\"); d.commit()\" && '$MV' --config '$CFG' ingest '$CARD' --project 'ACME Campaign 2025' --yes"
+expect_fail "closed project" "is closed" bash -c "python3 -I -c \"import sqlite3; d=sqlite3.connect('$DATA/db/magvault.sqlite'); d.execute(\\\"update projects set status='closed'\\\"); d.commit()\" && '$MV' --config '$CFG' ingest --location E2E-Field '$CARD' --project 'ACME Campaign 2025' --yes"
 [ "$(count_mags)" = "$n_before" ] && [ "$(ls "$DATA/mags")" = "$ls_before" ] && [ -z "$(inc_left "$INC")" ] || fail "leftovers"
 pass "no new mags, no leftovers in incoming/"
 grep -q "ERROR  ingest" "$DATA"/logs/*.log && pass "failures logged as ERROR" || true
 
 echo "== temp projects: ingest never creates a real project; temp mags get their 320p job too (D5)"
-out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-fps 25 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
+out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-fps 25 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
 grep -q "Night shoot (T)  NEW temp project (requires 25 fps · intra), until a producer merges or approves it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
 TF=$(awk '/^ingested /{print $2}' <<<"$out")
 python3 -I - "$DATA" "$TF" <<'EOF' || fail "temp project in the database"
@@ -211,7 +213,7 @@ assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-G
 EOF
 card_project "$DATA/mags/$TF/magcard.txt" | grep -qE ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
 grep -q "Night shoot (T)  requires 25 fps · intra  · 1 warning(s) in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
-out=$(mv_ ingest "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
+out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
 [ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select count(*) from projects where name='Night shoot'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 1 ] || fail "temp duplicated"
 grep -q "^ok  *$TF" <<<"$(mv_ reconcile "$TF")" || fail "reconcile of a temp mag"
@@ -236,11 +238,12 @@ CFG2="$W/config2"
 DATA2="$W/data2"
 INC2="$DATA2/mags/.incoming"
 "$MV" --config "$CFG2" init --root "$DATA2" >/dev/null
+printf 'format: magvault-locations/1\nE2E-Field | in use | 2026-12-21T00:00:00Z | e2e\n' > "$CFG2/locations.txt"
 mkreal "$CFG2" "$DATA2" "Interrupt tests" 24
 m2() { "$MV" --config "$CFG2" "$@"; }
 log2() { cat "$DATA2"/logs/*.log; }
 count_mags2() { python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]+'/db/magvault.sqlite').execute('select count(*) from mags').fetchone()[0])" "$DATA2"; }
-ING=(ingest --camera sony-a7siii --shoot-date 2026-11-26 --project "Interrupt tests" --yes)
+ING=(ingest --location E2E-Field --camera sony-a7siii --shoot-date 2026-11-26 --project "Interrupt tests" --yes)
 SMALL="$W/cards/SMALL"; mkdir -p "$SMALL/DCIM"; head -c 100000 /dev/urandom > "$SMALL/DCIM/A001_C001.mov"
 m2 "${ING[@]}" "$SMALL" >/dev/null 2>&1
 

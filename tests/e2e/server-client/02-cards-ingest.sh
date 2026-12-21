@@ -17,14 +17,14 @@ grep -q "GENERIC_64  ·  Generic DCIM" <<<"$out" || fail "generic DCIM card"
 grep -q Documents <<<"$out" && fail "a non-card folder was listed"
 [ "$(grep -c "^ *[0-9]  " <<<"$out")" = 3 ] && [ "$(grep -c "    dump: not dumped$" <<<"$out")" = 3 ] || { echo "$out"; fail "expected 3 cards, each not dumped"; }
 pass "Sony, Canon XF and generic DCIM detected with camera guess; non-card folder ignored"
-expect_fail "several cards and --yes: operator must pick" "pass the path" mc ingest --scan-root "$MNT" --project Field --yes </dev/null
+expect_fail "several cards and --yes: operator must pick" "pass the path" mc ingest --location E2E-Field --scan-root "$MNT" --project Field --yes </dev/null
 
 echo "== ingest --yes: camera guess, card pick without a terminal"
 Y1="$W/yes1"; mkdir -p "$Y1/VG20/MP_ROOT/100PNV01" "$Y1/VG20/PRIVATE/AVCHD/BDMV/STREAM" "$Y1/VG20/AVF_INFO"
 # NEX-VG20 reference layout: MPEG-2 with the model in MVI_DATA; a leftover FDR-AX53 profile in AVF_INFO is ignored.
 printf '\x00\x00\x01\xbaMVI_DATA SONY\x00\x00NEX-VG20E\x00HDR-000010G\x00' > "$Y1/VG20/MP_ROOT/100PNV01/M2U00001.MPG"
 printf '<MediaProfile><System systemKind="FDR-AX53"/></MediaProfile>' > "$Y1/VG20/AVF_INFO/AVIN0001.INT"
-out=$(ms ingest --scan-root "$Y1" --project YesTest --shoot-date 2026-11-20 --yes </dev/null 2>&1) || { echo "$out"; fail "--yes, no path, no TTY, one card"; }
+out=$(ms ingest --location E2E-Field --scan-root "$Y1" --project YesTest --shoot-date 2026-11-20 --yes </dev/null 2>&1) || { echo "$out"; fail "--yes, no path, no TTY, one card"; }
 grep -q -- "--yes: one card detected, using $Y1/VG20" <<<"$out" || { echo "$out"; fail "card not picked"; }
 grep -q "camera      Sony NEX-VG20 \[sony-vg20\]  (guessed)" <<<"$out" || { echo "$out"; fail "camera not guessed from the live-media model"; }
 grep -q "model hint  NEX-VG20E (MPEG MVI_DATA)" <<<"$out" || { echo "$out"; fail "model hint not shown"; }
@@ -37,16 +37,16 @@ pass "--yes, no path, no TTY, one card: picked; camera guessed from live-media m
 pass "queued 320p job is linked to the mag's clips (encoder_job_clips)"
 mkdir -p "$Y1/NOCAM/DCIM/100XYZ"; head -c 1000 /dev/urandom > "$Y1/NOCAM/DCIM/100XYZ/CLIP0001.MOV"
 expect_fail "--yes, no path, no TTY, two cards: refused" "2 cards detected and --yes picks a card only when exactly one is found; pass the path" \
-  ms ingest --scan-root "$Y1" --project YesTest --shoot-date 2026-11-20 --yes </dev/null
+  ms ingest --location E2E-Field --scan-root "$Y1" --project YesTest --shoot-date 2026-11-20 --yes </dev/null
 expect_fail "--yes, no camera guess and no --camera: refused, says what is missing" "camera missing: no camera profile matches this card (layout: Generic DCIM); pass --camera" \
-  ms ingest "$Y1/NOCAM" --project YesTest --shoot-date 2026-11-20 --yes </dev/null
+  ms ingest --location E2E-Field "$Y1/NOCAM" --project YesTest --shoot-date 2026-11-20 --yes </dev/null
 Y2="$W/yes2"; mkdir -p "$Y2"; cp -a "$Y1/VG20" "$Y2/"
 expect_fail "no path, no TTY, one card, no --yes: refused" "no terminal to confirm the card; re-run with --yes" \
-  ms ingest --scan-root "$Y2" --project YesTest --shoot-date 2026-11-20 </dev/null
+  ms ingest --location E2E-Field --scan-root "$Y2" --project YesTest --shoot-date 2026-11-20 </dev/null
 mkdir -p "$W/mounts-empty"
-expect_fail "no card at all: refused" "no camera card detected in $W/mounts-empty" ms ingest --scan-root "$W/mounts-empty" --project YesTest --yes </dev/null
+expect_fail "no card at all: refused" "no camera card detected in $W/mounts-empty" ms ingest --location E2E-Field --scan-root "$W/mounts-empty" --project YesTest --yes </dev/null
 
-ING=(--project Field --camera sony-a7siii --shoot-date 2026-11-20 --yes)
+ING=(--location E2E-Field --project Field --camera sony-a7siii --shoot-date 2026-11-20 --yes)
 ONE="$W/mounts1"; mkdir -p "$ONE"; cp -a "$MNT/A7SIII_128" "$ONE/"
 CARD="$ONE/A7SIII_128"
 
@@ -58,7 +58,7 @@ for n in 3985 3986; do
 done
 printf '<MediaProfile><System systemKind="ILME-FX6V ver.5.020"/></MediaProfile>' > "$FX6/XDROOT/MEDIAPRO.XML"
 head -c 300000 /dev/zero > "$FX6/XDROOT/General/Sony/SALVAGE.TMP"
-out=$(ms ingest "$FX6" --project Fx6Test --shoot-date 2026-11-27 --yes </dev/null 2>&1) || { echo "$out"; fail "FX6 ingest"; }
+out=$(ms ingest --location E2E-Field "$FX6" --project Fx6Test --shoot-date 2026-11-27 --yes </dev/null 2>&1) || { echo "$out"; fail "FX6 ingest"; }
 grep -q "camera      Sony ILME-FX6 .*\[sony-ilme-fx6\]  (guessed)" <<<"$out" || { echo "$out"; fail "FX6 profile not picked from the model hint"; }
 grep -q "model hint  ILME-FX6V (clip sidecar XML)" <<<"$out" || { echo "$out"; fail "FX6 hint not shown"; }
 grep -q "files       6 (2 clips, 2 sidecars, 2 other)" <<<"$out" || { echo "$out"; fail "FX6 M01.XML sidecars not paired, or SALVAGE.TMP not counted"; }
@@ -95,7 +95,7 @@ echo "== already dumped: --yes refuses, --force re-ingests and logs it; a copy o
 grep -q "dump: 2 copies · on server$" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not shown as safe"; }
 expect_fail "--yes refuses a card this client already dumped" "already dumped: this card was ingested here as mag $F1 (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force" \
   mc ingest "$CARD" "${ING[@]}"
-expect_fail "already dumped: no TTY, no --yes: asked, not copied" "confirmation needed" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 </dev/null
+expect_fail "already dumped: no TTY, no --yes: asked, not copied" "confirmation needed" mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 </dev/null
 [ "$(ls "$CLI/staging" | grep -cE '^[0-9]{8}_')" = 1 ] || fail "a refused re-ingest copied something"
 mkdir -p "$W/copy" && cp -a "$CARD" "$W/copy/A7SIII_COPY"
 cards=$(mc cards --scan-root "$W/copy")
@@ -105,7 +105,7 @@ expect_fail "--yes refuses a card whose files match a mag from another volume" "
 # --force without --yes on a non-TTY: refused at the final question, so nothing was forced
 # and no "forced" warning may be logged (hardware test 2026-12-02).
 expect_fail "--force refused for want of confirmation" "confirmation needed" \
-  mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 --force </dev/null
+  mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 --force </dev/null
 ! grep -q "forced (--force" "$CLI"/logs/*.log "$SRV"/logs/*.log 2>/dev/null || fail "a refused ingest logged a forced re-ingest"
 pass "an ingest refused before copying logs no forced re-ingest"
 ING+=(--force)

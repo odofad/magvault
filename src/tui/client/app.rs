@@ -688,6 +688,8 @@ impl App {
                 mixed_ok: false,
                 force: false,
                 allow_empty: false,
+                location: None,
+                operator: None,
                 requirements,
             },
             via,

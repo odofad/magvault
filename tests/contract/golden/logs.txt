@@ -1,41 +1,41 @@
-cli: INFO   fieldset  Mag 20250523_<UUID> copied to field set FIELD-B master and slave (pending)
-cli: INFO   ingest    Mag 20250521_<UUID> copied to local staging (380.0 KB)
-cli: INFO   ingest    Mag 20250521_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
-cli: INFO   ingest    Mag 20250522_<UUID> copied to local staging (380.0 KB)
-cli: INFO   ingest    Mag 20250522_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Dusk
-cli: INFO   ingest    Mag 20250523_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
+cli: INFO   fieldset  Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> copied to field set FIELD-B master and slave (pending)
+cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
+cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
+cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
+cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Dusk
+cli: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
 cli: INFO   project   Job card of Field: Field now requires 25 fps · HD · long-GOP
 cli: INFO   project   temp project Dawn created (requires 50 fps · HD)
 cli: INFO   project   temp project Dawn edited: name Dawn2, requires 25 fps · HD
 cli: INFO   project   temp project Dawn2 deleted
 cli: INFO   project   temp project Dusk created (requires 25 fps)
-cli: INFO   sync      Mag 20250521_<UUID> committed on the server (local test gate (dit-a))
-cli: INFO   sync      Mag 20250521_<UUID>: magcard now names it 2025_05_21_Field_A7SIII_Mag02 (local staging; previous card backed up)
-cli: INFO   sync      Mag 20250522_<UUID> committed on the server (from local staging)
-cli: INFO   sync      Mag 20250522_<UUID>: magcard now names it 2025_05_22_Dusk_A7SIII_Mag01 (local staging; previous card backed up)
-cli: INFO   sync      Mag 20250523_<UUID> committed on the server; marked synced on field set FIELD-B
-cli: INFO   sync      Mag 20250523_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B master; previous card backed up)
-cli: INFO   sync      Mag 20250523_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B slave; previous card backed up)
-cli: INFO   sync      locations synced: 0 in use
+cli: INFO   sync      Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed on the server (local test gate (dit-a))
+cli: INFO   sync      Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_21_Field_A7SIII_Mag02 (local staging; previous card backed up)
+cli: INFO   sync      Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed on the server (from local staging)
+cli: INFO   sync      Mag 20250522_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_22_Dusk_A7SIII_Mag01 (local staging; previous card backed up)
+cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed on the server; marked synced on field set FIELD-B
+cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B master; previous card backed up)
+cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B slave; previous card backed up)
+cli: INFO   sync      locations synced: 1 in use
 cli: INFO   sync      people synced: 0
 cli: WARN   encoder   encoder status refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)
 cli: WARN   fieldset  Clean of FIELD-B refused: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when every mag is synced
-cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_<UUID>: the only copies are <W>/cli/staging/20250522_<UUID> and the card. Keep the card until `magvault sync` succeeds.
-cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250521_<UUID>): forced (--force, or confirmed in the TUI)
-cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250522_<UUID>): forced (--force, or confirmed in the TUI)
+cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_E2E-Field_A7SIII_mixed_<UUID>: the only copies are <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID> and the card. Keep the card until `magvault sync` succeeds.
+cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250521_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
+cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250522_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
 cli: WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it
-cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
-cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)
+cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+cli: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 cli: WARN   settings  path.conf not saved: server_user: a user name (lower-case letters, digits, _ -); nothing was saved
 srv:   size differs from manifest: INFO.TXT (8 vs 10 bytes)
-srv: ERROR  system    Integrity problem in mag 20250520_<UUID>
-srv: INFO   encoder   320p proxy job queued for 20250520_<UUID> (2 clips, profile default-320p)
+srv: ERROR  system    Integrity problem in mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
+srv: INFO   encoder   320p proxy job queued for 20250520_E2E-Field_A7SIII_mixed_<UUID> (2 clips, profile default-320p)
 srv: INFO   encoder   encoder-pause by <USER>: encoder queue paused (a running job finishes; no new job starts)
 srv: INFO   encoder   encoder: CPU · default-320p (encoder: cpu in magvault.conf)
-srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_<UUID> cancelled
-srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
-srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_<UUID>: priority 3
-srv: INFO   encoder   job-requeue by <USER>: custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
+srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
+srv: INFO   encoder   job-requeue by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
 srv: INFO   events    event 1 mag-committed written: <TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt
 srv: INFO   events    event 2 problem written: <TODAYC>T<HHMMSS>Z-00000002-problem.txt
 srv: INFO   events    event 3 mag-committed written: <TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt
@@ -43,17 +43,17 @@ srv: INFO   events    event 4 mag-committed written: <TODAYC>T<HHMMSS>Z-00000004
 srv: INFO   events    event 5 mag-committed written: <TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt
 srv: INFO   events    event 6 export-started written: <TODAYC>T<HHMMSS>Z-00000006-export-started.txt
 srv: INFO   events    event files for outside scripts are written to <W>/srv/events
-srv: INFO   ingest    Mag 20250520_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
-srv: INFO   ingest    Mag 20250521_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
-srv: INFO   ingest    Mag 20250522_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
-srv: INFO   ingest    Mag 20250523_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
+srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
+srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
+srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
+srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 srv: INFO   library   export-add by <USER>: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
 srv: INFO   library   export-create by <USER>: export Cuts created for Field
 srv: INFO   library   export-start by <USER>: export Cuts started: 1 warm clip(s) (the media copy comes later)
-srv: INFO   logging   log-card by <USER>: the logging of 20250523_<UUID> is on its mag card
-srv: INFO   logging   log-revert by <USER>: logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+srv: INFO   logging   log-card by <USER>: the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+srv: INFO   logging   log-revert by <USER>: logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 srv: INFO   profiles  encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   profiles  encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   profiles  profile-delete by <USER>: encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
@@ -72,18 +72,18 @@ srv: INFO   system    serve stopped
 srv: INFO   zmag      zmag-auto by <USER>: auto-backup off: copies only when asked (c)
 srv: INFO   zmag      zmag-auto by <USER>: auto-backup on: each mounted zmag receives the mags its role still needs
 srv: WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)
-srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
-srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)
-srv: WARN   client    dit-a  [<TIME>] re-ingest of an already dumped card (earlier mag 20250521_<UUID>): forced (--force, or confirmed in the TUI)
-srv: WARN   client    dit-a  [<TIME>] re-ingest of an already dumped card (earlier mag 20250522_<UUID>): forced (--force, or confirmed in the TUI)
+srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   client    dit-a  [<TIME>] re-ingest of an already dumped card (earlier mag 20250521_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
+srv: WARN   client    dit-a  [<TIME>] re-ingest of an already dumped card (earlier mag 20250522_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
 srv: WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (command: encoder pause)
 srv: WARN   encoder   job-new by <USER> refused: no valid encoder profile "ghost"
-srv: WARN   encoder   job-new by <USER> refused: nope.MP4 is not a clip of mag 20250520_<UUID>
+srv: WARN   encoder   job-new by <USER> refused: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 srv: WARN   encoder   job-priority by <USER> refused: priority 12 must be between -9 and 9 (0 is normal)
 srv: WARN   project   approve by <USER> refused: Field is already a real project
 srv: WARN   project   create by <USER> refused: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
 srv: WARN   project   create by <USER> refused: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
-srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250520_<UUID>: resolution 4K  mixed (project requires HD)
-srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_<UUID>: resolution 4K  mixed (project requires HD)
-srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250522_<UUID>: resolution 4K  mixed (project requires HD)
-srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250522_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
+srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)

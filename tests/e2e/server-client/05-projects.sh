@@ -6,10 +6,10 @@ cp "$CCFG/cameras/sony-a7siii.cam" "$CCFG/cameras/sony-local.cam"
 sed -i 's/^id: sony-a7siii/id: sony-local/; s/^name: .*/name: Sony Local Only/' "$CCFG/cameras/sony-local.cam"
 before=$(ls "$CLI/staging" | grep -cE '^[0-9]{8}_' || true)
 expect_fail "ingest refused before copying when the server lacks the profile" "camera profile \"sony-local\" is not on the server" \
-  mc ingest "$CARD" --project Field --camera sony-local --shoot-date 2026-11-20 --yes --force
+  mc ingest --location E2E-Field "$CARD" --project Field --camera sony-local --shoot-date 2026-11-20 --yes --force
 [ "$(ls "$CLI/staging" | grep -cE '^[0-9]{8}_' || true)" = "$before" ] || fail "something was copied to staging"
 [ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a" | grep -v '^\.client-log' || true)" ] || fail "something was uploaded"
-mc ingest "$CARD" --project Field --camera sony-local --shoot-date 2026-11-20 --yes --force --no-sync > "$W/i12.out" 2>"$W/i12.err" || { cat "$W/i12.err"; fail "offline ingest with a local-only profile"; }
+mc ingest --location E2E-Field "$CARD" --project Field --camera sony-local --shoot-date 2026-11-20 --yes --force --no-sync > "$W/i12.out" 2>"$W/i12.err" || { cat "$W/i12.err"; fail "offline ingest with a local-only profile"; }
 grep -q "does not accept this mag: camera profile \"sony-local\" is not on the server" "$W/i12.err" || { cat "$W/i12.err"; fail "offline warning (cached server list)"; }
 F12=$(awk '/^ingested /{print $2}' "$W/i12.out")
 set +e; mc sync > "$W/s6.out" 2>&1; rc=$?; set -e
@@ -20,8 +20,8 @@ pass "camera values checked against the server's profiles: refused before copyin
 
 echo "== project requirements: fixed lists at creation, warning at ingest, logged to the project"
 expect_fail "requirement values come from fixed lists" "--require-fps \"23.976\" must be one of 24, 25, 30, 50, 60" \
-  ms ingest "$CARD" --project ReqTest --camera sony-a7siii --require-fps 23.976 --yes
-out=$(ms ingest "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 25 --require-resolution HD --require-gop intra --yes 2>&1) || { echo "$out"; fail "server ingest with requirements"; }
+  ms ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --require-fps 23.976 --yes
+out=$(ms ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 25 --require-resolution HD --require-gop intra --yes 2>&1) || { echo "$out"; fail "server ingest with requirements"; }
 grep -q "requires    25 fps · HD · intra" <<<"$out" || { echo "$out"; fail "requirements not shown"; }
 grep -q "WARNING     Camera footage does not meet project requirements. (resolution SD (project requires HD); GOP long-GOP (project requires intra))" <<<"$out" || { echo "$out"; fail "requirements warning"; }
 RF=$(awk '/^ingested /{print $2}' <<<"$out")
@@ -32,18 +32,18 @@ pl=$(ms project-log ReqTest)
 grep -q "WARN   Camera footage does not meet project requirements. Mag $RF: resolution SD" <<<"$pl" || { echo "$pl"; fail "project log"; }
 grep -q "WARN   project   project ReqTest: Camera footage does not meet project requirements." "$SRV"/logs/*.log || fail "server log"
 expect_fail "an existing project keeps its requirements" "already exists with requirements 25 fps · HD · intra" \
-  ms ingest "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 50 --yes
+  ms ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 50 --yes
 grep -q "ReqTest (T)  requires 25 fps · HD · intra  · 1 warning(s) in the project log" <<<"$(ms projects)" || { ms projects; fail "server projects"; }
 wait_for 10 client_lists "ReqTest (T)  requires 25 fps · HD · intra$" || true
 grep -q "ReqTest (T)  requires 25 fps · HD · intra$" <<<"$(mc projects)" || { mc projects; fail "client projects: requirements from the server"; }
-out=$(mc ingest "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --yes --force 2>&1) || { echo "$out"; fail "client ingest into a project with requirements"; }
+out=$(mc ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --yes --force 2>&1) || { echo "$out"; fail "client ingest into a project with requirements"; }
 grep -q "WARNING     Camera footage does not meet project requirements." <<<"$out" || { echo "$out"; fail "client warning"; }
 CRF=$(awk '/^ingested /{print $2}' <<<"$out")
 [ "$(sql "select count(*) from project_log l join projects p on p.id=l.project_id where p.name='ReqTest' and l.message like '%$CRF%'")" = 1 ] || fail "server did not log the client mag to the project"
 grep -q "WARN   project   project ReqTest: Camera footage does not meet project requirements. Mag $CRF" "$CLI"/logs/*.log || fail "client log"
 expect_fail "client: a new temp project needs a frame rate" "a new temp project needs a frame rate" \
-  mc ingest "$CARD" --project ReqNew --camera sony-a7siii --shoot-date 2026-11-20 --require-resolution SD --yes --force
-out=$(mc ingest "$CARD" --project ReqNew --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 25 --require-resolution SD --yes --force 2>&1) || { echo "$out"; fail "client new project with requirements"; }
+  mc ingest --location E2E-Field "$CARD" --project ReqNew --camera sony-a7siii --shoot-date 2026-11-20 --require-resolution SD --yes --force
+out=$(mc ingest --location E2E-Field "$CARD" --project ReqNew --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 25 --require-resolution SD --yes --force 2>&1) || { echo "$out"; fail "client new project with requirements"; }
 grep -q "card meets the project requirements" <<<"$out" || { echo "$out"; fail "matching card"; }
 [ "$(sql "select kind, requirements from projects where name='ReqNew'")" = "temp|fps=25 res=SD" ] || fail "client new temp created without its requirements"
 pass "requirements: fixed lists, stored at creation (server and client), warning not a hard stop, on the mag card and in the project log (server ingest and client upload)"
@@ -54,10 +54,10 @@ for n in 1 2; do mkclip "$MX/PRIVATE/M4ROOT/CLIP/C000$n.MP4"; done
 printf '<NonRealTimeMeta><Device manufacturer="Sony" modelName="ILCE-7M3"/></NonRealTimeMeta>' > "$MX/PRIVATE/M4ROOT/CLIP/C0001M01.XML"
 printf '<NonRealTimeMeta><Device manufacturer="Sony" modelName="FDR-AX53"/></NonRealTimeMeta>' > "$MX/PRIVATE/M4ROOT/CLIP/C0002M01.XML"
 MXA=(--project Field --camera sony-ilce-7m3 --shoot-date 2026-11-20)
-expect_fail "--yes refuses a card with two cameras" "this card holds clips from more than one camera (ILCE-7M3, FDR-AX53)" mc ingest "$MX" "${MXA[@]}" --yes
-out=$(mc ingest "$MX" "${MXA[@]}" 2>&1 </dev/null) && fail "without --yes the mixed card must be confirmed"
+expect_fail "--yes refuses a card with two cameras" "this card holds clips from more than one camera (ILCE-7M3, FDR-AX53)" mc ingest --location E2E-Field "$MX" "${MXA[@]}" --yes
+out=$(mc ingest --location E2E-Field "$MX" "${MXA[@]}" 2>&1 </dev/null) && fail "without --yes the mixed card must be confirmed"
 grep -q "WARNING: this card holds clips from more than one camera (ILCE-7M3, FDR-AX53); one mag is one camera" <<<"$out" && grep -q "confirmation needed" <<<"$out" || { echo "$out"; fail "mixed warning before the question"; }
-out=$(mc ingest "$MX" "${MXA[@]}" --yes --mixed-ok 2>&1) || { echo "$out"; fail "--mixed-ok"; }
+out=$(mc ingest --location E2E-Field "$MX" "${MXA[@]}" --yes --mixed-ok 2>&1) || { echo "$out"; fail "--mixed-ok"; }
 MXF=$(awk '/^ingested /{print $2}' <<<"$out")
 grep -qx "mixed_cameras: ILCE-7M3, FDR-AX53" "$SRV/mags/$MXF/magcard.txt" || fail "mixed cameras not recorded on the mag card"
 pass "mixed cameras: --yes refuses, without --yes the warning comes before the question, --mixed-ok ingests and records both models"
@@ -78,7 +78,7 @@ mc projects | grep -q Dawn && fail "deleted temp still listed"
 grep -q "INFO   project   temp project Dawn created" "$CLI"/logs/*.log && grep -q "temp project Dawn2 deleted" "$CLI"/logs/*.log || fail "temp project changes not logged"
 mc projects new Dusk --require-fps 25 --notes "Night unit" >/dev/null || fail "new Dusk"
 DUSK=$(awk -F' [|] ' '$2=="Dusk"{print $1}' "$CCFG/temp-projects.txt")
-mc ingest "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2026-11-20 --yes --force --no-sync > "$W/t2.out" 2>/dev/null || fail "ingest into a local temp"
+mc ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2026-11-20 --yes --force --no-sync > "$W/t2.out" 2>/dev/null || fail "ingest into a local temp"
 DF=$(awk '/^ingested /{print $2}' "$W/t2.out")
 grep -q " | Dusk | fps=25 | .* | $DF | Night unit$" "$CCFG/temp-projects.txt" || { cat "$CCFG/temp-projects.txt"; fail "mag not recorded on the temp"; }
 expect_fail "a temp with a mag is locked (edit)" "locked: 1 mag(s) assigned here" mc projects edit Dusk --require-fps 50
@@ -96,10 +96,10 @@ pass "client temps: new (name + FPS, notes), name in use refused, edit and delet
 echo "== no auto-merge by name: an offline client's temp stays its own project"
 ms projects create Night --require-fps 25 >/dev/null || fail "create Night"   # this client's cached list does not have it yet
 NI=(--project Night --camera sony-a7siii --shoot-date 2026-11-20 --yes --force --no-sync)
-mc ingest "$CARD" "${NI[@]}" > "$W/n1.out" 2>&1 && fail "offline new temp without --require-fps"
+mc ingest --location E2E-Field "$CARD" "${NI[@]}" > "$W/n1.out" 2>&1 && fail "offline new temp without --require-fps"
 grep -q "a new temp project needs a frame rate" "$W/n1.out" || { cat "$W/n1.out"; fail "fps message"; }
-mc ingest "$CARD" "${NI[@]}" --require-fps 25 > "$W/n1.out" 2>/dev/null || fail "offline Night 1"
-mc ingest "$CARD" "${NI[@]}" > "$W/n2.out" 2>/dev/null || fail "offline Night 2 (reuses the local temp)"
+mc ingest --location E2E-Field "$CARD" "${NI[@]}" --require-fps 25 > "$W/n1.out" 2>/dev/null || fail "offline Night 1"
+mc ingest --location E2E-Field "$CARD" "${NI[@]}" > "$W/n2.out" 2>/dev/null || fail "offline Night 2 (reuses the local temp)"
 N1=$(awk '/^ingested /{print $2}' "$W/n1.out"); N2=$(awk '/^ingested /{print $2}' "$W/n2.out")
 NIGHT=$(sql "select id from projects where name='Night' and kind='real'")
 U1=$(card_puuid "$CLI/staging/$N1/magcard.txt")
@@ -183,9 +183,9 @@ pass "pull-back: staged magcards rewritten to the real project on sync (backup k
 # real project the temp was merged into.
 mc projects new Late --require-fps 25 >/dev/null || fail "new Late"
 LI=(--project Late --camera sony-a7siii --shoot-date 2026-11-20 --yes --force)
-mc ingest "$CARD" "${LI[@]}" > "$W/l1.out" 2>/dev/null || fail "Late 1"
+mc ingest --location E2E-Field "$CARD" "${LI[@]}" > "$W/l1.out" 2>/dev/null || fail "Late 1"
 LATE=$(sql "select id from projects where name='Late'")
-mc ingest "$CARD" "${LI[@]}" --no-sync > "$W/l2.out" 2>/dev/null || fail "Late 2 (offline)"
+mc ingest --location E2E-Field "$CARD" "${LI[@]}" --no-sync > "$W/l2.out" 2>/dev/null || fail "Late 2 (offline)"
 L2=$(awk '/^ingested /{print $2}' "$W/l2.out")
 [ "$(card_puuid "$CLI/staging/$L2/magcard.txt")" = "$LATE" ] || fail "Late 2 not in the temp"
 ms projects merge Late --into Field >/dev/null || fail "merge Late"

@@ -173,8 +173,10 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
         log.warn("ingest", crate::probe::FFPROBE_MISSING);
         crate::client::queue_issue(cc, Level::Warn, crate::probe::FFPROBE_MISSING);
     }
-    let d = ingest::choose_details(&a.base, &probe, &cams, &src)?;
+    let mut d = ingest::choose_details(&a.base, &probe, &cams, &src)?;
     let t_online = if online { transport.as_ref() } else { None };
+    let lists = pick_lists(cc, t_online)?;
+    ingest::choose_facts(&a.base, &lists, &mut d, ui)?;
     let known = client::projects(cc, t_online);
     let reqs = client::requirements(cc, t_online);
     let project = client::choose_project(cc, &a.base, &known, &reqs)?;
@@ -187,6 +189,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     extra.extend(plan_lines(&a, set.as_ref(), transport.as_ref(), t_online));
     extra.extend(ingest::requirement_lines(&req, &summary, &check));
     extra.extend(cam_note);
+    extra.extend(ingest::fact_lines(&d, &lists.people, ""));
     ingest::print_summary(&src, &probe, &a.base, &d, &project, &extra, ui);
     ingest::confirm_clips(&a.base, &probe, ui)?;
     ingest::confirm_mixed(&a.base, &d, ui)?;
@@ -223,6 +226,23 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     };
     let result = job.copy_and_send(&mut set);
     job.finish(set.as_ref(), route, result)
+}
+
+/// The locations and people this client has: from the server when it answers, else the
+/// copies kept (D37: the SOP syncs them before a shoot; a missing location means connect
+/// and sync, and the card stays on its SD card until then).
+pub fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> Result<ingest::PickLists> {
+    let locations = client::locations(cc, t_online)?;
+    let people = client::people(cc, t_online)?;
+    let why_short = match locations.synced {
+        None => "never synced: connect to the server and run `magvault sync`; keep the card until then".to_string(),
+        Some(t) if t_online.is_none() => format!(
+            "this client's list, synced {}: connect and sync for the server's",
+            crate::time::iso_utc(crate::time::system_time_secs(t))
+        ),
+        Some(_) => String::new(),
+    };
+    Ok(ingest::PickLists { locations: locations.list, people: people.list, why_short })
 }
 
 /// The server must accept these camera values: checked before anything is copied when
@@ -327,7 +347,7 @@ impl Ingest<'_> {
     fn copy_and_send(&self, set: &mut Option<FieldSet>) -> Result<(String, bool)> {
         let (cc, log, probe, d, project) = (self.cc, self.log, self.probe, self.d, self.project);
         let hashes = ingest::hash_source(probe, self.ui)?;
-        let (folder, mag_uuid) = ingest::new_folder_name(&d.shoot_date)?;
+        let (folder, mag_uuid) = (d.folder.clone(), d.mag_uuid.clone());
         let entries = ingest::file_entries(probe, &hashes);
         let rec = ingest::build_record(&folder, &mag_uuid, project, d, &entries);
         let c4s: Vec<String> = hashes.iter().map(|h| h.c4.clone()).collect();

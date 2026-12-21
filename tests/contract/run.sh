@@ -94,6 +94,7 @@ run "unknown command" "$MV" --config "$W/none" bogus
 # ---- server ---------------------------------------------------------------------------------
 run "server init" ms init --root "$SRV"
 run "server init again" ms init
+printf 'format: magvault-locations/1\nE2E-Field | in use | 2026-12-21T00:00:00Z | e2e\n' > "$SCFG/locations.txt"
 printf 'encoder: cpu\n' >> "$SCFG/magvault.conf"
 run "client init" mc init --mode client --root "$CLI"
 cat >> "$CCFG/path.conf" <<EOF
@@ -144,11 +145,11 @@ printf 'spaces in name\n' > "$CARD/MISC/ note with spaces .txt"
 fixed 30000 still > "$CARD/DCIM/100MSDCF/DSC00001.JPG"
 find "$CARD" -exec touch -h -d '2025-05-20 14:00:00' {} +
 
-run "ingest: no confirmation without a terminal" ms ingest "$CARD" --project Field --camera sony-a7siii
-run "ingest: bad shoot date" ms ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
-run "ingest: new temp needs a frame rate" ms ingest "$CARD" --project Dusk --camera sony-a7siii --yes
+run "ingest: no confirmation without a terminal" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii
+run "ingest: bad shoot date" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
+run "ingest: new temp needs a frame rate" ms ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --yes
 tick
-run "server ingest" ms ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes "Stage left" --yes
+run "server ingest" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes "Stage left" --yes
 F1=$(awk '/^ingested /{print $2}' "$W/o")
 [ -n "$F1" ] || die "server ingest failed"
 run "reconcile one" ms reconcile "$F1"
@@ -174,12 +175,12 @@ run "client projects delete" mc projects delete Dawn2 --yes
 run "client cards" mc cards --scan-root "$W/cards/vol"
 run "client cards --details" mc cards --details --scan-root "$W/cards/vol"
 tick
-run "client ingest to staging and server" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root "$W/cards/vol"
-run "client ingest: already dumped" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
+run "client ingest to staging and server" mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root "$W/cards/vol"
+run "client ingest: already dumped" mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
 run "client staging" mc staging
 run "client staging clean: one backup only" mc staging clean --yes
 run "client projects new Dusk" mc projects new Dusk --require-fps 25 --notes "Night unit"
-run "client ingest into a local temp" mc ingest "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
+run "client ingest into a local temp" mc ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
 run "client sync" mc sync
 wait_for 10 no_client_lines || true
 
@@ -191,7 +192,7 @@ for role in master slave; do
   printf 'format: magvault-backup/1\nrole: %s\nset_id: 11111111-2222-4333-8444-555555555555\nset_size: 1073741824\nlabel: FIELD-B\ncreated: 2026-11-26T20:00:00Z\nhost: test\n\n# mags\n# mag_folder | state | updated\n' "$role" > "$USB/$d/magvault-backup.txt"
 done
 run "usb status" mc usb status --scan-root "$USB"
-run "client ingest to the field set" mc ingest "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root "$USB" --no-sync
+run "client ingest to the field set" mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root "$USB" --no-sync
 run "usb status (pending)" mc usb status --scan-root "$USB"
 run "client status (pending on the field set)" mc status --scan-root "$USB"
 run "usb clean refused while pending" mc usb clean --set FIELD-B --yes --scan-root "$USB"

@@ -48,6 +48,9 @@ pub fn word(s: &str) -> String {
     out.trim_end_matches('_').to_string()
 }
 
+/// The camera of a card of several cameras, in its names (D2) and folder name (D37).
+pub const MIXED: &str = "Mixed";
+
 /// What a mag's camera is, for its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Camera<'a> {
@@ -64,7 +67,7 @@ pub enum Camera<'a> {
 pub fn camera_part(c: Camera, shorts: &BTreeMap<String, String>) -> String {
     match c {
         Camera::Profile(id) => shorts.get(id).cloned().unwrap_or_else(|| id.to_string()),
-        Camera::Mixed => "Mixed".into(),
+        Camera::Mixed => MIXED.into(),
         Camera::Unknown => "Unknown".into(),
     }
 }

@@ -9,6 +9,8 @@ mkclip() { if command -v ffmpeg >/dev/null; then
 sql() { python3 -I -c "import sqlite3,sys; print('\n'.join('|'.join(map(str,r)) for r in sqlite3.connect(sys.argv[1]).execute(sys.argv[2])))" "$SRV/db/magvault.sqlite" "$1"; }
 SCFG="$W/server"; SRV="$W/srv"
 "$MV" --config "$SCFG" init --root "$SRV" >/dev/null
+# The locations list a mag folder name takes its location from (D37).
+printf 'format: magvault-locations/1\nE2E-Field | in use | 2026-12-21T00:00:00Z | e2e\n' > "$SCFG/locations.txt"
 CCFG="$W/client"; CLI="$W/cli"
 "$MV" --config "$CCFG" init --mode client --root "$CLI" >/dev/null
 grep -qx "mode: client" "$CCFG/path.conf" || fail "client path.conf"

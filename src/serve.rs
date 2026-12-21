@@ -467,8 +467,13 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
 /// The mag card is the folder's: its folder, its UUID at the end and its shoot day at the
 /// front (D37: never a part found by position in the middle).
 fn card_names_folder(rec: &catalog::MagRecord, folder: &str) -> bool {
-    let named = crate::shared::rules::mag_folder(folder);
-    rec.folder == folder && named.is_some_and(|n| n.uuid == rec.mag_uuid && n.date == rec.shoot_date.replace('-', ""))
+    let Some(n) = crate::shared::rules::mag_folder(folder) else { return false };
+    let fact = |named: Option<&str>, card: &str| named.is_none_or(|v| v == card);
+    rec.folder == folder
+        && n.uuid == rec.mag_uuid
+        && n.date == rec.shoot_date.replace('-', "")
+        && fact(n.location, &rec.facts.location)
+        && fact(n.kind, &rec.facts.kind)
 }
 
 /// Verify an uploaded mag folder and commit it. Idempotent: a mag that is already committed

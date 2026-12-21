@@ -84,6 +84,12 @@ FLAGS
                          (T), else a NEW temp project (needs --require-fps). Ingest never
                          creates a real project (that is the Project manager's job)
   --project-id <uuid>    an existing open project (real or temp)
+  --location <name>      where the card was mainly shot: a name on the locations list
+                         (`magvault locations`); asked for when not given, and --yes
+                         refuses without it. It goes into the mag's folder name
+  --operator <name>      the camera operator: a name or id on the people list (`magvault
+                         people`); asked for when not given; may stay unset (say who in
+                         --notes)
   --camera <id>          camera profile (default: guessed from the card)
   --format <v>           file format from the camera profile (default: profile default)
   --gamma <v>            gamma from the camera profile
@@ -116,7 +122,7 @@ CLIENT ONLY
   --no-sync                  do not contact the server now; the mag stays pending
 
 EXAMPLE
-  magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025
+  magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025 --location Maasai-Mara
 ";
 
 pub(super) const RECONCILE: &str = "\

@@ -117,11 +117,22 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
     check_card_field("--notes", &notes)?;
     let source_label = src.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     check_card_field("source folder name", &source_label)?;
-    // What the card holds (D40); a card with neither clips nor photos is `video` (owner,
-    // 21 December 2026).
-    let kind = super::MagKind::of(probe.files.iter().map(|f| f.rel.as_str())).unwrap_or(super::MagKind::Video);
-    let facts = crate::mag::store::MagFacts { kind: kind.as_str().into(), ..Default::default() };
-    Ok(Details { cam, file_format, gamma, gamut, shoot_date, shoot_src, notes, source_label, model_hint, mixed, facts })
+    let facts = super::facts::card_facts(probe);
+    Ok(Details {
+        cam,
+        file_format,
+        gamma,
+        gamut,
+        shoot_date,
+        shoot_src,
+        notes,
+        source_label,
+        model_hint,
+        mixed,
+        facts,
+        folder: String::new(),
+        mag_uuid: String::new(),
+    })
 }
 
 /// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than

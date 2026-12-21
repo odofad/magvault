@@ -439,6 +439,12 @@ FLAGS
                          (T), else a NEW temp project (needs --require-fps). Ingest never
                          creates a real project (that is the Project manager's job)
   --project-id <uuid>    an existing open project (real or temp)
+  --location <name>      where the card was mainly shot: a name on the locations list
+                         (`magvault locations`); asked for when not given, and --yes
+                         refuses without it. It goes into the mag's folder name
+  --operator <name>      the camera operator: a name or id on the people list (`magvault
+                         people`); asked for when not given; may stay unset (say who in
+                         --notes)
   --camera <id>          camera profile (default: guessed from the card)
   --format <v>           file format from the camera profile (default: profile default)
   --gamma <v>            gamma from the camera profile
@@ -471,7 +477,7 @@ CLIENT ONLY
   --no-sync                  do not contact the server now; the mag stays pending
 
 EXAMPLE
-  magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025
+  magvault ingest /media/dit/A7SIII_128 --project ACME_Campaign_2025 --location Maasai-Mara
 --- stderr
 --- exit 0
 
@@ -1217,7 +1223,7 @@ $ ms projects --all
 --- exit 0
 
 ### ingest: no confirmation without a terminal
-$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii
+$ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii
 --- stdout
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
@@ -1234,13 +1240,16 @@ probing <W>/cards/vol/A7SIII_128 …
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
   proxy       320p job queued: default-320p
-  destination <W>/srv/mags/20250520_<new uuid>/
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
 error: confirmation needed but stdin is not a terminal; re-run with --yes after checking the values
 --- exit 1
 
 ### ingest: bad shoot date
-$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
+$ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
 --- stdout
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
@@ -1248,7 +1257,7 @@ error: --shoot-date "2025-02-30" must be a real date in the form YYYY-MM-DD
 --- exit 1
 
 ### ingest: new temp needs a frame rate
-$ ms ingest <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --yes
+$ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --yes
 --- stdout
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
@@ -1256,12 +1265,12 @@ error: a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60
 --- exit 1
 
 ### server ingest
-$ ms ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes Stage left --yes
+$ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes Stage left --yes
 --- stdout
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
-ingested 20250520_<UUID>
-  folder  <W>/srv/mags/20250520_<UUID>
+ingested 20250520_E2E-Field_A7SIII_mixed_<UUID>
+  folder  <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
   files   6 (2 clips) · 380.0 KB
   proxy   320p job queued
 --- stderr
@@ -1280,30 +1289,33 @@ probing <W>/cards/vol/A7SIII_128 …
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
   proxy       320p job queued: default-320p
-  destination <W>/srv/mags/20250520_<new uuid>/
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-copying with rsync → <W>/srv/mags/.incoming/20250520_<UUID>/
+copying with rsync → <W>/srv/mags/.incoming/20250520_E2E-Field_A7SIII_mixed_<UUID>/
 WARNING: Camera footage does not meet project requirements. resolution 4K  mixed (project requires HD); logged to project Field
 --- exit 0
 
 ### reconcile one
-$ ms reconcile 20250520_<UUID>
+$ ms reconcile 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-ok        20250520_<UUID>
+ok        20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 
 ### reconcile all
 $ ms reconcile --all --verify-hashes
 --- stdout
-ok        20250520_<UUID>
+ok        20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 
 ### reconcile: integrity problem
-$ ms reconcile 20250520_<UUID>
+$ ms reconcile 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-INTEGRITY 20250520_<UUID>  size differs from manifest: INFO.TXT (8 vs 10 bytes)
+INTEGRITY 20250520_E2E-Field_A7SIII_mixed_<UUID>  size differs from manifest: INFO.TXT (8 vs 10 bytes)
 --- stderr
 --- exit 1
 
@@ -1312,7 +1324,7 @@ $ ms project-log Field
 --- stdout
 project Field  requires 25 fps · HD
 <TIME>  INFO   Real project created by <USER> (requires 25 fps · HD)
-<TIME>  WARN   Camera footage does not meet project requirements. Mag 20250520_<UUID>: resolution 4K  mixed (project requires HD)
+<TIME>  WARN   Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 --- stderr
 --- exit 0
 
@@ -1327,10 +1339,10 @@ Field
   approved   <TIME> by <USER>
   uuid       <UUID>
   mags       1
-    20250520_<UUID>
+    20250520_E2E-Field_A7SIII_mixed_<UUID>
   log (latest)
     <TIME>  INFO  Real project created by <USER> (requires 25 fps · HD)
-    <TIME>  WARN  Camera footage does not meet project requirements. Mag 20250520_<UUID>: resolution 4K  mixed (project requires HD)
+    <TIME>  WARN  Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 --- stderr
 --- exit 0
 
@@ -1427,13 +1439,13 @@ $ mc cards --details --scan-root <W>/cards/vol
 --- exit 0
 
 ### client ingest to staging and server
-$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root <W>/cards/vol
+$ mc ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes --scan-root <W>/cards/vol
 --- stdout
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
-ingested 20250521_<UUID>
+ingested 20250521_E2E-Field_A7SIII_mixed_<UUID>
   route   card → local staging <W>/cli/staging → server
   server  committed
   staging kept
@@ -1455,14 +1467,18 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      20250521_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-copying with rsync → <W>/cli/staging/.incoming/20250521_<UUID>/
-copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250521_<UUID>/
+copying with rsync → <W>/cli/staging/.incoming/20250521_E2E-Field_A7SIII_mixed_<UUID>/
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250521_E2E-Field_A7SIII_mixed_<UUID>/
 local staging copy kept: on the server; kept in staging until a second backup exists (field set)
 --- exit 0
 
 ### client ingest: already dumped
-$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
+$ mc ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-21 --yes
 --- stdout
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
@@ -1482,23 +1498,27 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      20250521_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server).
-error: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
+WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
+error: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
 --- exit 1
 
 ### client staging
 $ mc staging
 --- stdout
 local staging <W>/cli/staging  ·  <SIZE> used / <SIZE> free  ·  autoclean on (two backups)
-  20250521_<UUID>  on the server; kept in staging until a second backup exists (field set)
+  20250521_E2E-Field_A7SIII_mixed_<UUID>  on the server; kept in staging until a second backup exists (field set)
 --- stderr
 --- exit 0
 
 ### client staging clean: one backup only
 $ mc staging clean --yes
 --- stdout
-kept      20250521_<UUID>  (on the server; kept in staging until a second backup exists (field set))
+kept      20250521_E2E-Field_A7SIII_mixed_<UUID>  (on the server; kept in staging until a second backup exists (field set))
 0 removed
 --- stderr
 --- exit 0
@@ -1511,11 +1531,11 @@ $ mc projects new Dusk --require-fps 25 --notes Night unit
 --- exit 0
 
 ### client ingest into a local temp
-$ mc ingest <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
+$ mc ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --shoot-date 2025-05-22 --yes --force --no-sync
 --- stdout
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
-ingested 20250522_<UUID>
+ingested 20250522_E2E-Field_A7SIII_mixed_<UUID>
   route   card → local staging <W>/cli/staging → server
   server  pending (run `magvault sync`)
   staging kept
@@ -1537,10 +1557,14 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps
               card meets the project requirements
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      20250522_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250521_<UUID> (2 copies · on server).
-copying with rsync → <W>/cli/staging/.incoming/20250522_<UUID>/
-WARNING: no field-set backup and the server has not confirmed 20250522_<UUID>: the only copies are <W>/cli/staging/20250522_<UUID> and the card. Keep the card until `magvault sync` succeeds.
+WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
+copying with rsync → <W>/cli/staging/.incoming/20250522_E2E-Field_A7SIII_mixed_<UUID>/
+WARNING: no field-set backup and the server has not confirmed 20250522_E2E-Field_A7SIII_mixed_<UUID>: the only copies are <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID> and the card. Keep the card until `magvault sync` succeeds.
 --- exit 0
 
 ### client sync
@@ -1548,13 +1572,13 @@ $ mc sync
 --- stdout
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
-synced    20250522_<UUID>  (local staging)
-kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20250522_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+synced    20250522_E2E-Field_A7SIII_mixed_<UUID>  (local staging)
+kept      20250521_E2E-Field_A7SIII_mixed_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20250522_E2E-Field_A7SIII_mixed_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
 1 synced, 0 failed
 --- stderr
-sync 20250522_<UUID> (local staging) …
-copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250522_<UUID>/
+sync 20250522_E2E-Field_A7SIII_mixed_<UUID> (local staging) …
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250522_E2E-Field_A7SIII_mixed_<UUID>/
 --- exit 0
 
 ### usb status
@@ -1568,13 +1592,13 @@ USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pend
 --- exit 0
 
 ### client ingest to the field set
-$ mc ingest <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root <W>/usb --no-sync
+$ mc ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --camera sony-a7siii --shoot-date 2025-05-23 --yes --force --via set --set FIELD-B --scan-root <W>/usb --no-sync
 --- stdout
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=5/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=4/6)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=3/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=2/6)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=1/6)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=0/6)
 6 files copied (test double)
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
-ingested 20250523_<UUID>
+ingested 20250523_E2E-Field_A7SIII_mixed_<UUID>
   route   card → field set (master, then slave) → server
   server  pending (run `magvault sync`)
 --- stderr
@@ -1594,10 +1618,14 @@ probing <W>/cards/vol/A7SIII_128 …
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
   WARNING     Camera footage does not meet project requirements. (resolution 4K  mixed (project requires HD)). Not a hard stop; logged to the project.
+  location    E2E-Field
+  operator    not set (say who in Notes; a logger sets it)
+  kind        mixed
+  folder      20250523_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250522_<UUID> (2 copies · on server).
-copying with rsync → <W>/usb/FIELD-B_M/.incoming/20250523_<UUID>/
-copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_<UUID>/
+WARNING: already dumped: this card was ingested here as mag 20250522_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
+copying with rsync → <W>/usb/FIELD-B_M/.incoming/20250523_E2E-Field_A7SIII_mixed_<UUID>/
+copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_E2E-Field_A7SIII_mixed_<UUID>/
 --- exit 0
 
 ### usb status (pending)
@@ -1629,15 +1657,15 @@ error: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when e
 ### client sync (field set)
 $ mc sync --scan-root <W>/usb
 --- stdout
-kept      20250521_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20250522_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20250521_E2E-Field_A7SIII_mixed_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20250522_E2E-Field_A7SIII_mixed_<UUID>  (local staging: on the server; kept in staging until a second backup exists (field set))
          <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#1, to-chk=8/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#2, to-chk=7/9)         <BYTES>   <PCT>%    1.00MB/s    0:00:00 (xfr#3, to-chk=6/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#4, to-chk=5/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#5, to-chk=4/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#6, to-chk=3/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#7, to-chk=2/9)        <BYTES>  <PCT>%    1.00MB/s    0:00:00 (xfr#8, to-chk=1/9)        <BYTES> <PCT>%    1.00MB/s    0:00:00 (xfr#9, to-chk=0/9)
 9 files copied (test double)
-synced    20250523_<UUID>  (field set FIELD-B)
+synced    20250523_E2E-Field_A7SIII_mixed_<UUID>  (field set FIELD-B)
 1 synced, 0 failed
 --- stderr
-sync 20250523_<UUID> (field set FIELD-B) …
-copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250523_<UUID>/
+sync 20250523_E2E-Field_A7SIII_mixed_<UUID> (field set FIELD-B) …
+copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250523_E2E-Field_A7SIII_mixed_<UUID>/
 --- exit 0
 
 ### usb status (synced)
@@ -1764,7 +1792,7 @@ queue    PAUSED (p resumes)
 --- exit 0
 
 ### encoder clips
-$ ms encoder clips 20250520_<UUID>
+$ ms encoder clips 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 PRIVATE/M4ROOT/CLIP/C0001.MP4
 PRIVATE/M4ROOT/CLIP/C0002.MP4
@@ -1779,30 +1807,30 @@ error: no mag "nope"
 --- exit 1
 
 ### encoder new: unknown profile
-$ ms encoder new 20250520_<UUID> --profile ghost
+$ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile ghost
 --- stdout
 --- stderr
 error: refused by serve: no valid encoder profile "ghost"
 --- exit 1
 
 ### encoder new: file not in the mag
-$ ms encoder new 20250520_<UUID> --profile default-320p --file nope.MP4
+$ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile default-320p --file nope.MP4
 --- stdout
 --- stderr
-error: refused by serve: nope.MP4 is not a clip of mag 20250520_<UUID>
+error: refused by serve: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- exit 1
 
 ### encoder new
-$ ms encoder new 20250520_<UUID> --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
+$ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
 --- stdout
-custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
+custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- stderr
 --- exit 0
 
 ### encoder priority
 $ ms encoder priority <ID8> 3
 --- stdout
-custom job <ID8> for 20250520_<UUID>: priority 3
+custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
 --- stderr
 --- exit 0
 
@@ -1811,13 +1839,13 @@ $ ms encoder show <ID8>
 --- stdout
 custom job <ID8>
   mag       2025_05_20_Field_A7SIII_Mag01
-  folder    20250520_<UUID>
+  folder    20250520_E2E-Field_A7SIII_mixed_<UUID>
   project   Field
   profile   default-320p
   clips     0 of 1
   status    queued
   priority  +3
-  output    custom_encode/20250520_<UUID>/default-320p/
+  output    custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/
   created   <TIME>
   uuid      <UUID>
   not a Magvault proxy; not logged as an asset
@@ -1841,7 +1869,7 @@ error: refused by serve: priority 12 must be between -9 and 9 (0 is normal)
 ### encoder cancel
 $ ms encoder cancel <ID8>
 --- stdout
-custom job <ID8> for 20250520_<UUID> cancelled
+custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
 --- stderr
 --- exit 0
 
@@ -1855,7 +1883,7 @@ error: no encoder job <ID8>
 ### encoder requeue
 $ ms encoder requeue <ID8>
 --- stdout
-custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
 --- stderr
 --- exit 0
 
@@ -2109,25 +2137,25 @@ mag                                           project                   logged  
 --- exit 0
 
 ### logging set
-$ ms logging set 20250523_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 rating=4 tags=dusk; crowd slow_motion=yes
+$ ms logging set 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 rating=4 tags=dusk; crowd slow_motion=yes
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_<UUID>: saved rating, slow_motion, tags
-the logging of 20250523_<UUID> is on its mag card
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
+the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 --- stderr
 --- exit 0
 
 ### logging set: not a field
-$ ms logging set 20250523_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 mood=calm
+$ ms logging set 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 mood=calm
 --- stdout
 --- stderr
 error: "mood" is not a logging field (description, technical_note, rating, slow_motion, shot_type, tags, camera_operator, director_producer)
 --- exit 1
 
 ### logging show
-$ ms logging show 20250523_<UUID>
+$ ms logging show 20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_<UUID>
+folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 logged   1 of 2 clips
 
@@ -2141,16 +2169,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4  (3840x2160 · 25 fps · 0:04 · proxy pending)
 --- exit 0
 
 ### logging complete: unlogged clips, no --yes
-$ ms logging complete 20250523_<UUID>
+$ ms logging complete 20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
-error: mark the logging of 20250523_<UUID> complete with 1 of 2 clips logged (the unlogged clips stay as they are): add --yes to go ahead; nothing was done
+error: mark the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> complete with 1 of 2 clips logged (the unlogged clips stay as they are): add --yes to go ahead; nothing was done
 --- exit 1
 
 ### logging revert --yes
-$ ms logging revert 20250523_<UUID> --yes
+$ ms logging revert 20250523_E2E-Field_A7SIII_mixed_<UUID> --yes
 --- stdout
-logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 --- stderr
 --- exit 0
 
@@ -2166,10 +2194,10 @@ mag                                           state       project
 --- exit 0
 
 ### mags show
-$ ms mags show 20250523_<UUID>
+$ ms mags show 20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_<UUID>
+folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
 
@@ -2179,7 +2207,7 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 --- exit 0
 
 ### mags pull: a server
-$ ms mags pull 20250523_<UUID>
+$ ms mags pull 20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
 error: mags pull is for a client: the server has the proxies
@@ -2208,7 +2236,7 @@ error: there is an export named Cuts already (`exports add` adds to it)
 --- exit 1
 
 ### exports add
-$ ms exports add Cuts 20250523_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4
+$ ms exports add Cuts 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4
 --- stdout
 PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
 --- stderr
@@ -2221,7 +2249,7 @@ export   Cuts
 started  not started (`exports start`)
 
 clips (1)
-  20250523_<UUID> C0001.MP4                     online
+  20250523_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
 --- stderr
 --- exit 0
 
@@ -2240,10 +2268,10 @@ error: `logging` is a server command; this config directory is a client (`mode: 
 --- exit 1
 
 ### client mags show (through the gate)
-$ mc mags show 20250523_<UUID>
+$ mc mags show 20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_<UUID>
+folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
 
@@ -2259,7 +2287,7 @@ export   Cuts
 started  <TIME>
 
 clips (1)
-  20250523_<UUID> C0001.MP4                     online
+  20250523_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
 --- stderr
 --- exit 0
 

@@ -2,20 +2,20 @@
 
 === <W>/cli/staging/.magvault/synced  (1 file(s))
 format: magvault-synced/1
-20250521_<UUID>
-20250522_<UUID>
+20250521_E2E-Field_A7SIII_mixed_<UUID>
+20250522_E2E-Field_A7SIII_mixed_<UUID>
 
-=== <W>/cli/staging/20250521_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250521_<UUID>
+mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -42,16 +42,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/cli/staging/20250521_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/cli/staging/20250521_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/cli/staging/20250521_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/cli/staging/20250521_<UUID>/ascmhl/0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250521_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -98,26 +98,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/cli/staging/20250521_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250521_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/cli/staging/20250521_<UUID>/magcard.txt  (1 file(s))
+=== <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250521_<UUID>
+mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -144,17 +144,17 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/cli/staging/20250522_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250522_<UUID>
+mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -165,7 +165,7 @@ updated_at: <TIME>
 notes: 
 project_requirements: fps=25
 project_notes: Night unit
-reingest_of: 20250521_<UUID>
+reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -183,16 +183,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/cli/staging/20250522_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/cli/staging/20250522_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/cli/staging/20250522_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/cli/staging/20250522_<UUID>/ascmhl/0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250522_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -239,26 +239,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/cli/staging/20250522_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250522_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/cli/staging/20250522_<UUID>/magcard.txt  (1 file(s))
+=== <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250522_<UUID>
+mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -269,7 +269,7 @@ updated_at: <TIME>
 notes: 
 project_requirements: fps=25
 project_notes: Night unit
-reingest_of: 20250521_<UUID>
+reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -589,13 +589,14 @@ notes: Tightened. Requires top-level MP_ROOT so it does not claim AX53, FS5, A7 
 
 === <W>/client/dumps.txt  (1 file(s))
 format: magvault-dumps/1
-8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250521_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
-8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250522_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
-8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250523_<UUID> | server | FIELD-B | folder:<W>/cards/vol/A7SIII_128
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250521_E2E-Field_A7SIII_mixed_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250522_E2E-Field_A7SIII_mixed_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
+8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250523_E2E-Field_A7SIII_mixed_<UUID> | server | FIELD-B | folder:<W>/cards/vol/A7SIII_128
 
 === <W>/client/locations.cache  (1 file(s))
 format: magvault-locations/1
 # name | state | added_at | added_by
+E2E-Field | in use | <TIME> | e2e
 
 === <W>/client/magvault.conf  (1 file(s))
 format: magvault/1
@@ -1005,6 +1006,10 @@ container: mp4
 
 **Rules enforced at encode time (not editable)**
 
+=== <W>/server/locations.txt  (1 file(s))
+format: magvault-locations/1
+E2E-Field | in use | <TIME> | e2e
+
 === <W>/server/magvault.conf  (1 file(s))
 format: magvault/1
 # Non-path settings.
@@ -1054,7 +1059,7 @@ notes:
 
 # clips
 # mag_folder | original_filename | source_path | optional_in | optional_out
-20250523_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+20250523_E2E-Field_A7SIII_mixed_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
 
 === <W>/srv/bins/Cuts/exportcard.txt.backup  (1 file(s))
 format: magvault-exportcard/1
@@ -1069,16 +1074,16 @@ notes:
 
 # clips
 # mag_folder | original_filename | source_path | optional_in | optional_out
-20250523_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+20250523_E2E-Field_A7SIII_mixed_<UUID> | C0001.MP4 | <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
 
 === <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
 format: magvault-event/1
 seq: 1
 event: mag-committed
 at: <TIME>
-mag: 20250520_<UUID>
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 mag_id: <UUID>
-mag_path: <W>/srv/mags/20250520_<UUID>
+mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
 project: Field
 project_id: <UUID>
 project_kind: real
@@ -1094,18 +1099,18 @@ seq: 2
 event: problem
 at: <TIME>
 kind: integrity
-what: integrity problem in mag 20250520_<UUID>: size differs from manifest: INFO.TXT (8 vs 10 bytes)
-mag: 20250520_<UUID>
-mag_path: <W>/srv/mags/20250520_<UUID>
+what: integrity problem in mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: size differs from manifest: INFO.TXT (8 vs 10 bytes)
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
 
 === <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt  (1 file(s))
 format: magvault-event/1
 seq: 3
 event: mag-committed
 at: <TIME>
-mag: 20250521_<UUID>
+mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 mag_id: <UUID>
-mag_path: <W>/srv/mags/20250521_<UUID>
+mag_path: <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>
 project: Field
 project_id: <UUID>
 project_kind: real
@@ -1120,9 +1125,9 @@ format: magvault-event/1
 seq: 4
 event: mag-committed
 at: <TIME>
-mag: 20250522_<UUID>
+mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 mag_id: <UUID>
-mag_path: <W>/srv/mags/20250522_<UUID>
+mag_path: <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>
 project: Dusk
 project_id: <UUID>
 project_kind: temp
@@ -1137,9 +1142,9 @@ format: magvault-event/1
 seq: 5
 event: mag-committed
 at: <TIME>
-mag: 20250523_<UUID>
+mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 mag_id: <UUID>
-mag_path: <W>/srv/mags/20250523_<UUID>
+mag_path: <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>
 project: Field
 project_id: <UUID>
 project_kind: real
@@ -1193,22 +1198,22 @@ message: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_<UUID> cancelled
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_<UUID>/default-320p/ (not a proxy)
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_<UUID> re-queued (every clip is encoded again)
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_<UUID>: priority 3
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1243,7 +1248,7 @@ message: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_<UUID>: saved rating, slow_motion, tags
+message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1278,7 +1283,7 @@ message: export Cuts started: 1 warm clip(s) (the media copy comes later)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: logging of 20250523_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+message: logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1293,7 +1298,7 @@ message: real project Spare created (requires 50 fps)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: the logging of 20250523_<UUID> is on its mag card
+message: the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1313,7 +1318,7 @@ message: no valid encoder profile "ghost"
 format: magvault-outcome/1
 status: refused
 project: 
-message: nope.MP4 is not a clip of mag 20250520_<UUID>
+message: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1348,15 +1353,15 @@ sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut | 
 sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine | FS7
 sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709 | VG20
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250521_<UUID>.result  (1 file(s))
+=== <W>/srv/mags/.incoming/.results/dit-a/20250521_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250522_<UUID>.result  (1 file(s))
+=== <W>/srv/mags/.incoming/.results/dit-a/20250522_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250523_<UUID>.result  (1 file(s))
+=== <W>/srv/mags/.incoming/.results/dit-a/20250523_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
@@ -1369,6 +1374,7 @@ message: Field now requires 25 fps · HD · long-GOP
 === <W>/srv/mags/.incoming/.results/locations.txt  (1 file(s))
 format: magvault-locations/1
 # name | state | added_at | added_by
+E2E-Field | in use | <TIME> | e2e
 
 === <W>/srv/mags/.incoming/.results/people.txt  (1 file(s))
 format: magvault-people/1
@@ -1391,16 +1397,16 @@ format: magvault-requirements/1
 === <W>/srv/mags/.incoming/.results/serve.alive  (1 file(s))
 stopped <EPOCH>
 
-=== <W>/srv/mags/20250520_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/srv/mags/20250520_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/srv/mags/20250520_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/srv/mags/20250520_<UUID>/ascmhl/0001_20250520_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250520_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -1447,26 +1453,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/srv/mags/20250520_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250520_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250520_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/srv/mags/20250520_<UUID>/magcard.txt  (1 file(s))
+=== <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250520_<UUID>
+mag_folder: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-20
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1493,16 +1499,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/srv/mags/20250521_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/srv/mags/20250521_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/srv/mags/20250521_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/srv/mags/20250521_<UUID>/ascmhl/0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250521_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -1549,26 +1555,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/srv/mags/20250521_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250521_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250521_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/srv/mags/20250521_<UUID>/magcard.txt  (1 file(s))
+=== <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250521_<UUID>
+mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1595,17 +1601,17 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/srv/mags/20250522_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250522_<UUID>
+mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1616,7 +1622,7 @@ updated_at: <TIME>
 notes: 
 project_requirements: fps=25
 project_notes: Night unit
-reingest_of: 20250521_<UUID>
+reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -1634,18 +1640,18 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/srv/mags/20250522_<UUID>/.magvault/magcard.lock  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 
-=== <W>/srv/mags/20250522_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/srv/mags/20250522_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/srv/mags/20250522_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/srv/mags/20250522_<UUID>/ascmhl/0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250522_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -1692,26 +1698,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/srv/mags/20250522_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250522_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250522_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/srv/mags/20250522_<UUID>/magcard.txt  (1 file(s))
+=== <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250522_<UUID>
+mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1720,7 +1726,7 @@ ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
-reingest_of: 20250521_<UUID>
+reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -1738,17 +1744,17 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/srv/mags/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1758,7 +1764,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -1777,18 +1783,18 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 PRIVATE/M4ROOT/CLIP/C0001.MP4 | 4 | 1 |  | crowd; dusk |  |  |  | 
 
-=== <W>/srv/mags/20250523_<UUID>/.magvault/magcard.lock  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 
-=== <W>/srv/mags/20250523_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/srv/mags/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/srv/mags/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/srv/mags/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -1835,26 +1841,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/srv/mags/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/srv/mags/20250523_<UUID>/magcard.txt  (1 file(s))
+=== <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1864,7 +1870,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -1882,17 +1888,17 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -1902,7 +1908,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -1920,16 +1926,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -1976,26 +1982,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/usb/FIELD-B_M/20250523_<UUID>/magcard.txt  (1 file(s))
+=== <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -2005,7 +2011,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -2034,19 +2040,19 @@ host: test
 
 # mags
 # mag_folder | state | updated
-20250523_<UUID> | synced | <TIME>
+20250523_E2E-Field_A7SIII_mixed_<UUID> | synced | <TIME>
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -2056,7 +2062,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -2074,16 +2080,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/INFO.TXT  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
 spaces in name
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
 <xml>sidecar</xml>
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/ascmhl/0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
   <creatorinfo>
@@ -2130,26 +2136,26 @@ spaces in name
   </hashes>
 </hashlist>
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
 <?xml version="1.0" encoding="UTF-8"?>
 <ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
   <hashlist sequencenr="1">
-    <path>0001_20250523_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <path>0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
     <c4><MANIFEST-HASH></c4>
   </hashlist>
 </ascmhldirectory>
 
-=== <W>/usb/FIELD-B_S/20250523_<UUID>/magcard.txt  (1 file(s))
+=== <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>
-mag_folder: 20250523_<UUID>
+mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
 camera_profile_id: sony-a7siii
 camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
-location: 
+location: E2E-Field
 kind: mixed
 camera_operator: 
 primary_project: <UUID>
@@ -2159,7 +2165,7 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
-reingest_of: 20250522_<UUID>
+reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -2188,5 +2194,5 @@ host: test
 
 # mags
 # mag_folder | state | updated
-20250523_<UUID> | synced | <TIME>
+20250523_E2E-Field_A7SIII_mixed_<UUID> | synced | <TIME>
 

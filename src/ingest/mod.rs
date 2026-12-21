@@ -33,6 +33,7 @@ mod cards;
 mod check;
 mod commit;
 mod copy;
+mod facts;
 mod guard;
 mod naming;
 mod project;
@@ -45,6 +46,7 @@ pub use check::{
 use commit::resolve_320p_profile;
 pub use commit::{commit_db, proxy_profile_id};
 pub use copy::{parse_progress2, rsync_copy, rsync_to};
+pub use facts::{choose_facts, fact_lines, PickLists, NOT_ON_LIST};
 pub use guard::{warn_stale_incoming, Staged};
 pub use naming::{is_mag_folder, new_folder_name, new_named_folder, MagKind};
 pub use project::{
@@ -100,6 +102,10 @@ pub struct Args {
     pub force: bool,
     /// `--allow-empty`: ingest a card with no clips (its files only).
     pub allow_empty: bool,
+    /// `--location`: where the card was mainly shot, a name on the locations list (D37).
+    pub location: Option<String>,
+    /// `--operator`: the camera operator, a name or id on the people list (D39).
+    pub operator: Option<String>,
 }
 
 /// The project kind (owned by the projects store; named here as before).
@@ -195,6 +201,10 @@ pub struct Details {
     /// Location, kind and camera operator (D37, D39, D40); the primary project is the
     /// project chosen.
     pub facts: crate::mag::store::MagFacts,
+    /// The mag's folder name and UUID, made once the location is chosen ([`choose_facts`]),
+    /// so the operator sees the name before confirming.
+    pub folder: String,
+    pub mag_uuid: String,
 }
 
 /// One file of a new mag as it goes into the manifest, the database and the MHL.
@@ -268,7 +278,9 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     if !probe::ffprobe_available() {
         log.warn("ingest", probe::FFPROBE_MISSING);
     }
-    let d = choose_details(a, &probe, &cams, &src)?;
+    let mut d = choose_details(a, &probe, &cams, &src)?;
+    let lists = PickLists::server(cfg)?;
+    choose_facts(a, &lists, &mut d, ui)?;
     let project = choose_project(db, a)?;
     let req = project_requirements(db, &project)?;
     let (summary, check) = check_requirements(&req, &probe);
@@ -277,7 +289,7 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     if !probe.clips.is_empty() {
         extra.push(proxy_line(cfg, &proxy_profile.id));
     }
-    extra.push(format!("destination {}/{}_<new uuid>/", cfg.paths.mags.display(), d.shoot_date.replace('-', "")));
+    extra.extend(fact_lines(&d, &lists.people, &format!("{}/", cfg.paths.mags.display())));
     print_summary(&src, &probe, a, &d, &project, &extra, ui);
     confirm_clips(a, &probe, ui)?;
     confirm_mixed(a, &d, ui)?;
@@ -316,7 +328,7 @@ fn copy_and_commit(
     let hashes = hash_source(probe, ui)?;
     check_space(&cfg.paths.incoming, probe.total_bytes, 1 << 30)?;
     interrupt::check()?;
-    let (folder, mag_uuid) = new_folder_name(&d.shoot_date)?;
+    let (folder, mag_uuid) = (d.folder.clone(), d.mag_uuid.clone());
     let final_dir = cfg.paths.mags.join(&folder);
     if final_dir.exists() {
         crate::bail!("{folder} already exists in mags/ (UUID collision?); nothing was written");
@@ -463,6 +475,8 @@ mod tests {
             model_hint: None,
             mixed: Vec::new(),
             facts: crate::mag::store::MagFacts { kind: "video".into(), ..Default::default() },
+            folder: "20261201_cce28b9f-0000-4000-8000-0000000000f1".into(),
+            mag_uuid: "cce28b9f-0000-4000-8000-0000000000f1".into(),
         }
     }
 

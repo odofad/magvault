@@ -47,6 +47,8 @@ fn details(s: &Server) -> Details {
         model_hint: None,
         mixed: Vec::new(),
         facts: magvault::mag::store::MagFacts { kind: "video".into(), ..Default::default() },
+        folder: String::new(),
+        mag_uuid: String::new(),
     }
 }
 

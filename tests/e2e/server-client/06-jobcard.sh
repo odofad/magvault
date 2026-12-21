@@ -78,11 +78,11 @@ ms locations add Mara >/dev/null || fail "locations add Mara"
 ms locations retire Mara --yes >/dev/null || fail "locations retire"
 expect_fail "a retired name is not taken again" "was retired; a retired name is not taken again" ms locations add Mara
 sl=$(ms locations)
-grep -q "^Mara  *retired " <<<"$sl" && [ "$(tail -1 <<<"$sl")" = "1 in use, 1 retired" ] || { echo "$sl"; fail "server locations list"; }
+grep -q "^Mara  *retired " <<<"$sl" && [ "$(tail -1 <<<"$sl")" = "2 in use, 1 retired" ] || { echo "$sl"; fail "server locations list"; }
 grep -q "INFO   lists     location-add by [a-z_][a-z0-9_-]*: location Ngorongoro-Crater added$" "$SRV"/logs/*.log || fail "location add not in the server log"
 wait_for 10 grep -q "Ngorongoro-Crater | in use" "$SRV/mags/.incoming/.results/locations.txt" || true
 cl=$(mc locations) || fail "client locations"
-[ "$(head -1 <<<"$cl")" = "Ngorongoro-Crater" ] && grep -q "^1 location(s), synced 20[0-9][0-9]-" <<<"$cl" || { echo "$cl"; fail "client locations list"; }
+grep -qx "Ngorongoro-Crater" <<<"$cl" && ! grep -qx "Mara" <<<"$cl" && grep -q "^2 location(s), synced 20[0-9][0-9]-" <<<"$cl" || { echo "$cl"; fail "client locations list"; }
 expect_fail "a client does not change the list" "added and retired on the server" mc locations add Serengeti
 pass "locations: add, retire, refusals, the server log and the client's synced copy"
 
