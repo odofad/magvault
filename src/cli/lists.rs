@@ -70,7 +70,7 @@ pub(super) fn client_locations(cc: &config::ClientConfig, cli: &mut Cli) -> Resu
     only_list(cli, "locations are added and retired")?;
     let have: Locations = client::locations(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.in_use().collect();
-    print(&client_lines(&have, &names, ("locations", "location(s)"), local))
+    print(&client_lines(&have, &names, ("locations", "location(s)"), |s| cc.display.when(s)))
 }
 
 /// Client `magvault people`, as `locations`.
@@ -78,7 +78,7 @@ pub(super) fn client_people(cc: &config::ClientConfig, cli: &mut Cli) -> Result<
     only_list(cli, "people are added and corrected")?;
     let have: People = client::people(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.list.iter().map(|p| p.name.as_str()).collect();
-    print(&client_lines(&have, &names, ("people", "people"), local))
+    print(&client_lines(&have, &names, ("people", "people"), |s| cc.display.when(s)))
 }
 
 /// A client only lists: the lists change on the server.
@@ -136,12 +136,10 @@ fn client_lines<T>(
     };
     let mut out: Vec<String> = names.iter().map(|n| n.to_string()).collect();
     out.push(format!("{} {count}, synced {}", names.len(), when(time::system_time_secs(synced))));
+    if let Some(e) = &have.refresh_failed {
+        out.push(format!("not read from the server just now ({e}): this is the copy kept"));
+    }
     out
-}
-
-fn local(secs: i64) -> String {
-    let (y, mo, d, h, mi, _) = time::local(secs);
-    format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}")
 }
 
 #[cfg(test)]
@@ -183,11 +181,20 @@ mod tests {
             client_lines(&never, &[], ("locations", "location(s)"), |_| unreachable!()),
             ["no locations yet: connect to the server and run `magvault sync`"]
         );
-        let have = Locations { list: vec![loc("Mara", State::InUse)], synced: Some(std::time::UNIX_EPOCH) };
+        let mut have = Locations {
+            list: vec![loc("Mara", State::InUse)],
+            synced: Some(std::time::UNIX_EPOCH),
+            refresh_failed: None,
+        };
         assert_eq!(
             client_lines(&have, &["Mara"], ("locations", "location(s)"), |s| format!("at {s}")),
             ["Mara", "1 location(s), synced at 0"]
         );
-        assert_eq!(local(0).len(), "2026-12-01 09:05".len());
+        // A refresh that failed shows the copy kept, and says so.
+        have.refresh_failed = Some("cannot replace locations.cache".into());
+        assert_eq!(
+            client_lines(&have, &["Mara"], ("locations", "location(s)"), |s| format!("at {s}"))[2],
+            "not read from the server just now (cannot replace locations.cache): this is the copy kept"
+        );
     }
 }

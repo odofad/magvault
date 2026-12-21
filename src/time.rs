@@ -241,6 +241,12 @@ impl DisplayStyle {
         }
     }
 
+    /// Local date and time of an epoch second, to the minute: `28/11/2026 01:12`.
+    pub fn when(&self, secs: i64) -> String {
+        let (y, m, d, h, mi, _) = local(secs);
+        format!("{} {}", self.date(y, m, d), self.clock(h, mi))
+    }
+
     /// Local date and time of an epoch second: `28/11/2026  01:12:07`.
     pub fn now_line(&self, secs: i64) -> String {
         let (y, m, d, h, mi, s) = local(secs);

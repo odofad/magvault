@@ -258,7 +258,7 @@ pub fn recent_log(logs: &Path, n: usize) -> Vec<LogEntry> {
 /// The locations and people the pickers offer. A list that cannot be read is offered
 /// empty, with why: ingest then refuses and says so.
 fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> crate::ingest::PickLists {
-    crate::client::client_ingest::pick_lists(cc, t_online)
+    crate::client::pick_lists(cc, t_online)
         .unwrap_or_else(|e| crate::ingest::PickLists { why_short: e.into_msg(), ..Default::default() })
 }
 

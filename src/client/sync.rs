@@ -79,10 +79,16 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
     let mut sets = fieldset::sets(&fieldset::drives(scan_roots));
     let cams = client::server_cameras(cc, Some(&t));
     match client::locations(cc, Some(&t)) {
+        Ok(client::Locations { refresh_failed: Some(e), .. }) => {
+            log.warn("sync", &format!("the locations were not synced: {e}"))
+        }
         Ok(l) => log.info("sync", &format!("locations synced: {} in use", l.in_use().count())),
         Err(e) => log.warn("sync", &format!("the locations were not synced: {}", e.msg())),
     }
     match client::people(cc, Some(&t)) {
+        Ok(client::People { refresh_failed: Some(e), .. }) => {
+            log.warn("sync", &format!("the people list was not synced: {e}"))
+        }
         Ok(p) => log.info("sync", &format!("people synced: {}", p.list.len())),
         Err(e) => log.warn("sync", &format!("the people list was not synced: {}", e.msg())),
     }

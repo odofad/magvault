@@ -78,11 +78,13 @@ pub struct Synced<T> {
     pub list: Vec<T>,
     /// When the list was last read from the server (the cache's time); `None`: never.
     pub synced: Option<std::time::SystemTime>,
+    /// Why this read could not refresh the copy from the server, which is then the copy kept.
+    pub refresh_failed: Option<String>,
 }
 
 impl<T> Default for Synced<T> {
     fn default() -> Synced<T> {
-        Synced { list: Vec::new(), synced: None }
+        Synced { list: Vec::new(), synced: None, refresh_failed: None }
     }
 }
 
@@ -102,10 +104,7 @@ impl Locations {
 /// work; else the copy kept. A cache that cannot be read counts as never synced, which
 /// ingest refuses with "connect and sync".
 pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> {
-    let fresh = match t {
-        Some(t) => t.locations()?,
-        None => None,
-    };
+    let fresh = t.map(Transport::locations);
     let path = super::state::LOCATIONS_CACHE.at(cc);
     synced(&path, fresh, crate::lists::render_locations, crate::lists::parse_locations)
 }
@@ -113,27 +112,31 @@ pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> 
 /// The people list (PLAN.md D39), as [`locations`]: from the server when it answers, else
 /// the copy kept.
 pub fn people(cc: &ClientConfig, t: Option<&Transport>) -> Result<People> {
-    let fresh = match t {
-        Some(t) => t.people()?,
-        None => None,
-    };
+    let fresh = t.map(Transport::people);
     let path = super::state::PEOPLE_CACHE.at(cc);
     synced(&path, fresh, crate::lists::people::render_people, crate::lists::people::parse_people)
 }
 
-/// A fresh list is kept in `path` (its time is the sync's); then the copy kept is read.
+/// A fresh list is kept in `path` (its time is the sync's); then the copy kept is read. A
+/// refresh that fails (the server's answer, or the write) leaves the copy kept, and says why
+/// in `refresh_failed`: the next read tries again, so nothing sticks.
 fn synced<T>(
     path: &Path,
-    fresh: Option<Vec<T>>,
+    fresh: Option<Result<Option<Vec<T>>>>,
     render: fn(&[T]) -> String,
     parse: super::transport::ParseList<T>,
 ) -> Result<Synced<T>> {
-    if let Some(list) = fresh {
-        atomic_write(path, render(&list).as_bytes())?;
-    }
+    let refreshed = match fresh {
+        Some(Ok(Some(list))) => atomic_write(path, render(&list).as_bytes()),
+        Some(Err(e)) => Err(e),
+        Some(Ok(None)) | None => Ok(()),
+    };
+    let refresh_failed = refreshed.err().map(crate::error::Error::into_msg);
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Synced::default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Synced { refresh_failed, ..Synced::default() });
+        }
         Err(e) => crate::bail!("cannot read {}: {e}", path.display()),
     };
     let list = parse(&text).map_err(Error::new)?;
@@ -141,7 +144,27 @@ fn synced<T>(
         Ok(t) => t,
         Err(e) => crate::bail!("cannot read the time of {}: {e}", path.display()),
     };
-    Ok(Synced { list, synced: Some(synced) })
+    Ok(Synced { list, synced: Some(synced), refresh_failed })
+}
+
+/// The locations and people this client has: from the server when it answers, else the
+/// copies kept (D37: the SOP syncs them before a shoot; a missing location means connect
+/// and sync, and the card stays on its SD card until then).
+pub fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> Result<ingest::PickLists> {
+    let locations = locations(cc, t_online)?;
+    let people = people(cc, t_online)?;
+    let when = |t| cc.display.when(crate::time::system_time_secs(t));
+    let why_short = match (locations.synced, &locations.refresh_failed) {
+        (None, _) => {
+            "never synced: connect to the server and run `magvault sync`; keep the card until then".to_string()
+        }
+        (Some(t), Some(e)) => format!("this client's list, synced {}; the server's could not be read: {e}", when(t)),
+        (Some(t), None) if t_online.is_none() => {
+            format!("this client's list, synced {}: connect and sync for the server's", when(t))
+        }
+        (Some(_), None) => String::new(),
+    };
+    Ok(ingest::PickLists { locations: locations.list, people: people.list, why_short })
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {

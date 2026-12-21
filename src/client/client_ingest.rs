@@ -175,7 +175,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     }
     let mut d = ingest::choose_details(&a.base, &probe, &cams, &src)?;
     let t_online = if online { transport.as_ref() } else { None };
-    let lists = pick_lists(cc, t_online)?;
+    let lists = client::pick_lists(cc, t_online)?;
     ingest::choose_facts(&a.base, &lists, &mut d, ui)?;
     let known = client::projects(cc, t_online);
     let reqs = client::requirements(cc, t_online);
@@ -226,23 +226,6 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     };
     let result = job.copy_and_send(&mut set);
     job.finish(set.as_ref(), route, result)
-}
-
-/// The locations and people this client has: from the server when it answers, else the
-/// copies kept (D37: the SOP syncs them before a shoot; a missing location means connect
-/// and sync, and the card stays on its SD card until then).
-pub fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> Result<ingest::PickLists> {
-    let locations = client::locations(cc, t_online)?;
-    let people = client::people(cc, t_online)?;
-    let why_short = match locations.synced {
-        None => "never synced: connect to the server and run `magvault sync`; keep the card until then".to_string(),
-        Some(t) if t_online.is_none() => format!(
-            "this client's list, synced {}: connect and sync for the server's",
-            crate::time::iso_utc(crate::time::system_time_secs(t))
-        ),
-        Some(_) => String::new(),
-    };
-    Ok(ingest::PickLists { locations: locations.list, people: people.list, why_short })
 }
 
 /// The server must accept these camera values: checked before anything is copied when
