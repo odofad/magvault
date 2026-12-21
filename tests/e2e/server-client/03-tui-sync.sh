@@ -21,6 +21,24 @@ wait Frame rate  ◀ 24 fps ▶
 send \r
 wait Project    TuiTest (T)
 wait Temp · local · e edit · Del delete
+# Where it was shot (D37): 4 Details (three panes right of 1 Detected), the Location row,
+# from the synced list.
+right
+right
+right
+wait ╔ 4 Details
+down
+down
+down
+down
+down
+down
+down
+send \r
+wait the server's list only
+send \r
+wait Location   E2E-Field
+wait folder 20
 send p
 # The card was dumped here before: the TUI asks; Enter pulls again as a new mag.
 wait Already dumped: this card was ingested here
@@ -73,7 +91,7 @@ expect_fail "ui refuses without a terminal" "the TUI needs a terminal" mc ui </d
 [ "$("$MV" --config "$CCFG" </dev/null >/dev/null 2>&1; echo $?)" = 2 ] || fail "no command without a terminal should print help (exit 2)"
 
 echo "== offline ingest stays pending; sync later"
-mc ingest --location E2E-Field "$CARD" "${ING[@]}" --no-sync > "$W/i2.out" 2> "$W/i2.err"
+mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i2.out" 2> "$W/i2.err"
 F2=$(awk '/^ingested /{print $2}' "$W/i2.out")
 [ -d "$CLI/staging/$F2" ] || fail "offline mag not in staging"
 grep -q "WARNING: no field-set backup and the server has not confirmed $F2" "$W/i2.err" || { cat "$W/i2.err"; fail "no-backup warning"; }
@@ -91,7 +109,7 @@ kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
 grep -q "^stopped " "$SRV/mags/.incoming/.results/serve.alive" || fail "serve did not record its stop in the heartbeat"
 sed -i 's/^committer_wait:.*/committer_wait: 3/' "$CCFG/magvault.conf"
 grep -qx "serve down: stopped at .*" <<<"$(SSH_ORIGINAL_COMMAND=ping "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client dit-a | sed -n 2p)" || fail "gate ping does not report the committer"
-out=$(mc ingest --location E2E-Field "$CARD" "${ING[@]}" 2>&1) || { echo "$out"; fail "ingest with the committer down"; }
+out=$(mc ingest "$CARD" "${ING[@]}" 2>&1) || { echo "$out"; fail "ingest with the committer down"; }
 grep -q "WARNING: server up, committer down (stopped at" <<<"$out" || { echo "$out"; fail "no committer-down warning"; }
 grep -q "server up, committer down for 3 s" <<<"$out" || { echo "$out"; fail "no timeout message"; }
 grep -q "  server  pending" <<<"$out" || { echo "$out"; fail "ingest should leave the mag pending"; }
@@ -141,7 +159,7 @@ after=$(grep -c "DEBUG" "$CLI"/logs/*.log | awk -F: '{s+=$NF} END {print s}')
 pass "no DEBUG lines without debug: yes / --debug"
 
 echo "== a corrupted local copy is not sent"
-mc ingest --location E2E-Field "$CARD" "${ING[@]}" --no-sync > "$W/i3.out" 2>/dev/null
+mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i3.out" 2>/dev/null
 F3=$(awk '/^ingested /{print $2}' "$W/i3.out")
 python3 -I -c "import sys; p=sys.argv[1]; b=bytearray(open(p,'rb').read()); b[0]^=1; open(p,'wb').write(b)" "$CLI/staging/$F3/INFO.TXT" 2>/dev/null \
   || python3 -I -c "import sys; p=sys.argv[1]; b=bytearray(open(p,'rb').read()); b[0]^=1; open(p,'wb').write(b)" "$CLI/staging/$F3/DCIM/100MSDCF/DSC00001.JPG"
@@ -152,7 +170,7 @@ pass "local re-verify against stored SHA-256 fails; mag stays pending, nothing s
 rm -rf "${CLI:?}/staging/$F3"
 
 echo "== server refuses an upload that does not match its manifest"
-mc ingest --location E2E-Field "$CARD" "${ING[@]}" --no-sync > "$W/i4.out" 2>/dev/null
+mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i4.out" 2>/dev/null
 F4=$(awk '/^ingested /{print $2}' "$W/i4.out")
 SP="$SRV/mags/.incoming/.clients/dit-a"
 mkdir -p "$SP"; cp -a "$CLI/staging/$F4" "$SP/"

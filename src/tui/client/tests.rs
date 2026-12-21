@@ -108,6 +108,21 @@ pub(super) fn snapshot() -> Snapshot {
     s.dump = vec![crate::client::staging::DumpStatus::NotDumped];
     s.cameras = vec![camera()];
     s.projects = vec![real("cce28b9f-0000-4000-8000-000000000001", "CardTestFix")];
+    s.lists = crate::ingest::PickLists {
+        locations: vec![crate::lists::Location {
+            name: "Maasai-Mara".into(),
+            state: crate::lists::State::InUse,
+            added_at: "t".into(),
+            added_by: "w".into(),
+        }],
+        people: vec![crate::lists::Person {
+            id: "cce28b9f-0000-4000-8000-0000000000b1".into(),
+            name: "Anna Kirui".into(),
+            added_at: "t".into(),
+            added_by: "w".into(),
+        }],
+        why_short: String::new(),
+    };
     s.drives = vec![
         disk("/dev/sdb", 64 * GB, "NEW_64"),
         disk("/dev/sdc", 128 * GB, "NEW_128"),
@@ -167,6 +182,7 @@ pub(super) fn preview(path: &Path) -> Preview {
         model_hint: Some("ILCE-7M3 (clip sidecar XML)".into()),
         mixed: Vec::new(),
         ffprobe: true,
+        kind: "video".into(),
     }
 }
 
@@ -178,6 +194,8 @@ pub(super) fn in_ingest_with_card() -> App {
     let path = PathBuf::from("/media/op/A7SIII_128");
     assert!(matches!(acts.as_slice(), [Action::Probe(p)] if *p == path), "{acts:?}");
     app.set_preview(path.clone(), Ok(preview(&path)));
+    // Where it was shot: picked in Details (D37); the pickers have their own test.
+    app.details.location = Some("Maasai-Mara".into());
     app
 }
 

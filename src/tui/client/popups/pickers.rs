@@ -72,6 +72,11 @@ impl App {
                     Field::Format => self.details.format = v,
                     Field::Gamma => self.details.gamma = v,
                     Field::Gamut => self.details.gamut = v,
+                    Field::Location => self.details.location = Some(v),
+                    // The last choice is "not on the list": no operator.
+                    Field::Operator => {
+                        self.details.operator = self.snap.lists.people.get(sel).map(|p| p.id.clone());
+                    }
                     _ => {}
                 }
             }
@@ -162,6 +167,8 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize) -> Panel {
         Field::Format => "File format",
         Field::Gamma => "Gamma",
         Field::Gamut => "Gamut",
+        Field::Location => "Location",
+        Field::Operator => "Camera operator",
         _ => "",
     };
     let mut l = vec![Line::raw("")];
@@ -170,10 +177,10 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize) -> Panel {
     }
     l.push(Line::raw(""));
     l.push(Line::styled(
-        if field == Field::Project {
-            "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel"
-        } else {
-            "  values from existing profiles only · Enter pick · Esc cancel"
+        match field {
+            Field::Project => "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel",
+            Field::Location | Field::Operator => "  the server's list only · Enter pick · Esc cancel",
+            _ => "  values from existing profiles only · Enter pick · Esc cancel",
         },
         dim(),
     ));
@@ -185,6 +192,55 @@ mod tests {
     use super::*;
 
     use crate::tui::client::tests::*;
+
+    #[test]
+    fn location_and_operator_are_picked_from_the_synced_lists_and_pull_passes_them() {
+        let mut app = in_ingest_with_card();
+        app.details.location = None;
+        assert!(app.missing().contains(&"location".to_string()));
+        while app.pane != Pane::Details {
+            press(&mut app, &[key(KeyCode::Tab)]);
+        }
+        let to = |app: &mut App, f: Field| {
+            let want = FIELDS.iter().position(|x| *x == f).unwrap();
+            for _ in 0..FIELDS.len() {
+                let k = if app.detail_sel < want { KeyCode::Down } else { KeyCode::Up };
+                if app.detail_sel != want {
+                    press(app, &[key(k)]);
+                }
+            }
+            assert_eq!(FIELDS[app.detail_sel], f);
+        };
+        to(&mut app, Field::Location);
+        press(&mut app, &[key(KeyCode::Enter)]);
+        assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items == &vec!["Maasai-Mara".to_string()]));
+        press(&mut app, &[key(KeyCode::Enter)]);
+        assert_eq!(app.details.location.as_deref(), Some("Maasai-Mara"));
+        to(&mut app, Field::Operator);
+        press(&mut app, &[key(KeyCode::Enter)]);
+        assert!(
+            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items.last().map(String::as_str) == Some(crate::ingest::NOT_ON_LIST))
+        );
+        press(&mut app, &[key(KeyCode::Enter)]);
+        let anna = "cce28b9f-0000-4000-8000-0000000000b1";
+        assert_eq!(app.details.operator.as_deref(), Some(anna));
+        let s = screen(&app, 150, 42, "location-operator");
+        assert!(s.contains("Operator   Anna Kirui") && s.contains("folder 20110430_Maasai-Mara_"), "{s}");
+        // The last choice: nobody on the list.
+        press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Down), key(KeyCode::Enter)]);
+        assert_eq!(app.details.operator, None);
+        app.details.operator = Some(anna.into());
+        app.project = app.snap.projects.first().cloned();
+        let a = app.pull_args().unwrap();
+        assert_eq!((a.base.location.as_deref(), a.base.operator.as_deref()), (Some("Maasai-Mara"), Some(anna)));
+        // No list on this client: say why, offer nothing.
+        app.snap.lists = crate::ingest::PickLists { why_short: "never synced".into(), ..Default::default() };
+        to(&mut app, Field::Location);
+        press(&mut app, &[key(KeyCode::Enter)]);
+        assert!(
+            matches!(&app.popup, Some(Popup::Message(m)) if m[0] == "No locations on this client's list (never synced).")
+        );
+    }
 
     #[test]
     fn details_pickers_offer_profile_values_only_and_new_project() {

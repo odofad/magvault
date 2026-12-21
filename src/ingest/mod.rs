@@ -46,7 +46,7 @@ pub use check::{
 use commit::resolve_320p_profile;
 pub use commit::{commit_db, proxy_profile_id};
 pub use copy::{parse_progress2, rsync_copy, rsync_to};
-pub use facts::{choose_facts, fact_lines, PickLists, NOT_ON_LIST};
+pub use facts::{card_facts, choose_facts, fact_lines, PickLists, NOT_ON_LIST};
 pub use guard::{warn_stale_incoming, Staged};
 pub use naming::{is_mag_folder, new_folder_name, new_named_folder, MagKind};
 pub use project::{

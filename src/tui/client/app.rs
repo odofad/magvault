@@ -104,10 +104,23 @@ pub enum Field {
     ShootDate,
     Notes,
     Model,
+    /// Where the card was mainly shot: the locations list (D37).
+    Location,
+    /// The camera operator: the people list, or nobody on it (D39).
+    Operator,
 }
 
-pub const FIELDS: [Field; 7] =
-    [Field::Camera, Field::Format, Field::Gamma, Field::Gamut, Field::ShootDate, Field::Notes, Field::Model];
+pub const FIELDS: [Field; 9] = [
+    Field::Camera,
+    Field::Format,
+    Field::Gamma,
+    Field::Gamut,
+    Field::ShootDate,
+    Field::Notes,
+    Field::Model,
+    Field::Location,
+    Field::Operator,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
@@ -329,6 +342,10 @@ pub struct DetailsState {
     pub model_hint: Option<String>,
     /// The operator's own model name (passed as --model).
     pub model: Option<String>,
+    /// A name on the locations list (passed as --location).
+    pub location: Option<String>,
+    /// A person's id on the people list (passed as --operator); `None`: not on the list.
+    pub operator: Option<String>,
 }
 
 pub struct App {
@@ -654,6 +671,9 @@ impl App {
         if self.details.shoot_date.is_empty() {
             m.push("shoot day".into());
         }
+        if self.details.location.is_none() {
+            m.push("location".into());
+        }
         match self.route() {
             Err(e) => m.push(e),
             Ok((Via::Direct, _)) if !self.snap.ready() => m.push("server ready (direct needs it)".into()),
@@ -688,8 +708,8 @@ impl App {
                 mixed_ok: false,
                 force: false,
                 allow_empty: false,
-                location: None,
-                operator: None,
+                location: d.location.clone(),
+                operator: d.operator.clone(),
                 requirements,
             },
             via,

@@ -79,6 +79,9 @@ pub struct Snapshot {
     /// This client's key is a producer key (may change the Job card); None: never known.
     pub producer: Option<bool>,
     pub cameras: Vec<CameraProfile>,
+    /// The locations and people this client has (synced copies, D37, D39), with why a list
+    /// may be short (never synced, or synced when).
+    pub lists: crate::ingest::PickLists,
     /// The newest entries of the newest daily log, newest first.
     pub activity: Vec<LogEntry>,
     /// How dates and times are shown (magvault.conf).
@@ -103,6 +106,7 @@ impl Snapshot {
             temp_notes: BTreeMap::new(),
             producer: None,
             cameras: Vec::new(),
+            lists: crate::ingest::PickLists::default(),
             activity: Vec::new(),
             display: DisplayStyle::default(),
         }
@@ -130,6 +134,8 @@ pub struct Preview {
     pub mixed: Vec<String>,
     /// ffprobe was found (frame rate, resolution, GOP and clip times come from it).
     pub ffprobe: bool,
+    /// What the card holds (D40): `video`, `photo` or `mixed`.
+    pub kind: String,
 }
 
 pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
@@ -146,6 +152,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     let t_online = if online { t.as_ref() } else { None };
     let projects = client::projects(cc, t_online);
     let requirements = client::requirements(cc, t_online);
+    let lists = pick_lists(cc, t_online);
     let cameras = profiles::load_cameras(&cc.cameras).profiles;
     let cards = discover::find_cards(&discover::volumes(scan_roots), &cameras);
     let all_drives = fieldset::drives(scan_roots);
@@ -186,6 +193,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         temp_notes: crate::client::temps::load(cc).into_iter().map(|t| (t.id, t.notes)).collect(),
         producer: client::producer_role(cc, t_online),
         cameras,
+        lists,
         activity: recent_log(&cc.logs, 12),
         display: cc.display,
     }
@@ -247,6 +255,13 @@ pub fn recent_log(logs: &Path, n: usize) -> Vec<LogEntry> {
     log_entries(&text).into_iter().rev().take(n).collect()
 }
 
+/// The locations and people the pickers offer. A list that cannot be read is offered
+/// empty, with why: ingest then refuses and says so.
+fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> crate::ingest::PickLists {
+    crate::client::client_ingest::pick_lists(cc, t_online)
+        .unwrap_or_else(|e| crate::ingest::PickLists { why_short: e.into_msg(), ..Default::default() })
+}
+
 /// Probe a card for the preview (same probe and guesses as `ingest`, nothing printed).
 pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String> {
     let ffprobe = probe::ffprobe_available();
@@ -267,6 +282,7 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
         model_hint,
         mixed,
         ffprobe,
+        kind: crate::ingest::card_facts(&p).kind,
     })
 }
 

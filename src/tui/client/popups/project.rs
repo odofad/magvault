@@ -293,6 +293,7 @@ mod tests {
         press(&mut app, &[ch('i'), key(KeyCode::Enter)]);
         let path = PathBuf::from("/media/op/A7SIII_128");
         app.set_preview(path.clone(), Ok(preview(&path)));
+        app.details.location = Some("Maasai-Mara".into());
         press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter), key(KeyCode::Enter)]);
         let sc = screen(&app, 150, 42, "requirements-warning");
         for want in [

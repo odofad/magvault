@@ -10,6 +10,7 @@ use super::*;
 use crate::lists::{Location, Person};
 
 /// The lists the pickers offer, as this machine has them.
+#[derive(Debug, Clone, Default)]
 pub struct PickLists {
     pub locations: Vec<Location>,
     pub people: Vec<Person>,

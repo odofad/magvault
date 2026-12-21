@@ -40,7 +40,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let tech = app.show_tech;
     let st = app.snap.display;
     let targets = app.targets();
-    // The top row needs 23 lines (System time 3 + Project 7 + Details 13); Targets get
+    // The top row needs 23 lines (System time 3 + Project 6 + Details 14); Targets get
     // what is left (they scroll), the Log only when there is room for it.
     // At 150x42 that leaves four target rows and the Log (as in the mockup); more targets
     // scroll inside the pane.
@@ -62,7 +62,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let [det, cardp, right] =
         Layout::horizontal([Constraint::Length(det_w), Constraint::Fill(1), Constraint::Length(right_w)]).areas(mid);
     let [clock, proj, details_area] =
-        Layout::vertical([Constraint::Length(3), Constraint::Length(8), Constraint::Fill(1)]).areas(right);
+        Layout::vertical([Constraint::Length(3), Constraint::Length(7), Constraint::Fill(1)]).areas(right);
     let right_in = right_w.saturating_sub(2) as usize;
     let card_in = cardp.width.saturating_sub(2) as usize;
     let locked = app.job.as_ref().is_some_and(|j| j.inline);
@@ -329,26 +329,58 @@ fn details_pane(f: &mut Frame, details: Rect, app: &App) {
         (None, Some(h)) => format!("{} (from card)", h.split(" (").next().unwrap_or(h)),
         (None, None) => "(not on the card)".to_string(),
     };
-    let vals = [cam, d.format.clone(), d.gamma.clone(), d.gamut.clone(), shoot, notes, model];
-    let names = ["Camera", "Format", "Gamma", "Gamut", "Shoot day", "Notes", "Model"];
+    let location = d.location.clone().unwrap_or_else(|| "(pick one)".into());
+    let operator = match app.snap.lists.people.iter().find(|p| Some(&p.id) == d.operator.as_ref()) {
+        Some(p) => p.name.clone(),
+        None => "(not set: say who in Notes)".into(),
+    };
+    let vals = [cam, d.format.clone(), d.gamma.clone(), d.gamut.clone(), shoot, notes, model, location, operator];
+    let names = ["Camera", "Format", "Gamma", "Gamut", "Shoot day", "Notes", "Model", "Location", "Operator"];
     let mut l = Vec::new();
     for i in 0..FIELDS.len() {
         let v = if vals[i].is_empty() { "-".to_string() } else { vals[i].clone() };
-        let dd = if i < 4 { "  ▾" } else { "" };
+        // A picker opens on these; the others are typed.
+        use crate::tui::client::app::Field as F;
+        let picked = matches!(FIELDS[i], F::Camera | F::Format | F::Gamma | F::Gamut | F::Location | F::Operator);
+        let dd = if picked { "  ▾" } else { "" };
         l.push(Line::raw(format!("{}{:<10} {v}{dd}", sel(app.pane == Pane::Details && i == app.detail_sel), names[i])));
     }
     let missing = app.missing();
     let has = |what: &str| !missing.iter().any(|m| m.contains(what));
     let tick = |ok: bool| if ok { "✓" } else { "✗" };
     let target_ok = app.route().is_ok() && !missing.iter().any(|m| m.contains("server ready"));
-    l.push(Line::raw(if locked { " Inputs locked until verified" } else { " Confirm before pull" }));
-    let line1 = format!(" {} camera  {} gamma/gamut", tick(has("camera")), tick(app.camera().is_some()));
+    let line1 = format!(
+        " {} camera  {} gamma/gamut  {} location",
+        tick(has("camera")),
+        tick(app.camera().is_some()),
+        tick(has("location"))
+    );
     let line2 =
         format!(" {} project  {} shoot day  {} target", tick(has("project")), tick(has("shoot day")), tick(target_ok));
     let style = if missing.is_empty() { good() } else { Style::default() };
-    l.push(Line::styled(line1, style));
+    // Locked during a pull: the ticks of the inputs give way to the lock.
+    l.push(if locked { Line::raw(" Inputs locked until verified") } else { Line::styled(line1, style) });
     l.push(Line::styled(line2, style));
     f.render_widget(Paragraph::new(l).block(pane("4 Details", app.pane == Pane::Details)), details);
+}
+
+/// The mag's folder name as the pull will make it (D37), the UUID left out: it is fixed for
+/// good, so the operator sees it before pulling.
+fn folder_preview(app: &App) -> String {
+    let d = &app.details;
+    let date = d.shoot_date.replace('-', "");
+    let mixed = matches!(&app.preview, Some(Ok(p)) if !p.mixed.is_empty());
+    let camera = match app.camera() {
+        _ if mixed => crate::mag::names::MIXED.to_string(),
+        Some(c) => c.short_name.clone(),
+        None => "?".into(),
+    };
+    let kind = match &app.preview {
+        Some(Ok(p)) => p.kind.clone(),
+        _ => "?".into(),
+    };
+    let location = d.location.as_deref().unwrap_or("?");
+    format!("{}_{location}_{camera}_{kind}_…", if date.is_empty() { "?" } else { &date })
 }
 
 /// Ingest bar: PULL and the route, or the running pull (x ABORT, progress, stages).
@@ -391,7 +423,8 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
             f.render_widget(
                 Paragraph::new(vec![
                     Line::raw(format!(
-                        " [ p  PULL ]  {dest}{server}  · originals + magcard.txt + ascmhl/ · SHA-256 verified"
+                        " [ p  PULL ]  {dest}{server}  · SHA-256 verified · folder {}",
+                        folder_preview(app)
                     )),
                     Line::styled(format!(" Next: {}", ingest_next(app)), Style::default().add_modifier(Modifier::BOLD)),
                 ])

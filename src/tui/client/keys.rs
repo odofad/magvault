@@ -337,6 +337,21 @@ impl App {
         None
     }
 
+    /// The locations in use, or `None` with a message saying why there are none here.
+    fn location_items(&mut self) -> Option<Vec<String>> {
+        let lists = &self.snap.lists;
+        let names: Vec<String> = lists.locations.iter().filter(|l| l.in_use()).map(|l| l.name.clone()).collect();
+        if !names.is_empty() {
+            return Some(names);
+        }
+        let why = if lists.why_short.is_empty() { String::new() } else { format!(" ({})", lists.why_short) };
+        self.popup = Some(Popup::Message(vec![
+            format!("No locations on this client's list{why}."),
+            "A producer or the admin adds them on the server; then connect and sync.".into(),
+        ]));
+        None
+    }
+
     /// Enter on a detail: a picker of the camera profile's values, or the text to type.
     fn enter_detail(&mut self) -> Option<Action> {
         let field = FIELDS[self.detail_sel];
@@ -363,6 +378,11 @@ impl App {
                 let text = self.details.model.clone().unwrap_or_default();
                 self.popup = Some(Popup::Input { kind: InputKind::Model, text });
                 return None;
+            }
+            Field::Location => self.location_items()?,
+            Field::Operator => {
+                let people = self.snap.lists.people.iter().map(|p| p.name.clone());
+                people.chain([crate::ingest::NOT_ON_LIST.to_string()]).collect()
             }
         };
         if items.is_empty() {
