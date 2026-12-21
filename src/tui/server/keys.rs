@@ -5,7 +5,7 @@
 use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
 use crate::projects::{Request, RequestAction};
 use crate::tui::widgets::Note;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     /// A key. The status line belongs to the screen it was said on: it goes when the key
@@ -73,8 +73,12 @@ impl App {
         }
     }
 
-    /// A dashboard key: a module's letter ([`MODULES`]) opens it; `↑↓` and `Enter` too.
+    /// A dashboard key: a module's letter ([`MODULES`]) opens it; `↑↓` and `Enter` too. A
+    /// letter with Ctrl or Alt is not the letter (Ctrl+L opened the Library).
     fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
+        if k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
+            return None;
+        }
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
             KeyCode::Up => {
@@ -194,6 +198,16 @@ mod tests {
         assert!(matches!(a.popup, Some(Popup::About)));
         press(&mut a, &[ch('z')]);
         assert!(a.popup.is_none(), "any key closes it");
+    }
+
+    #[test]
+    fn a_letter_with_ctrl_on_the_dashboard_opens_nothing() {
+        let mut a = admin();
+        let ctrl_l = KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL);
+        assert!(press(&mut a, &[ctrl_l]).is_empty());
+        assert_eq!((a.screen, a.popup.is_none()), (Screen::Dashboard, true), "Ctrl+L is not l");
+        press(&mut a, &[ch('l')]);
+        assert_eq!(a.screen, Screen::Library, "l still opens it");
     }
 
     #[test]
