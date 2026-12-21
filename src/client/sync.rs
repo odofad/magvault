@@ -85,9 +85,6 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         Ok(l) => log.info("sync", &format!("locations synced: {} in use", l.in_use().count())),
         Err(e) => log.warn("sync", &format!("the locations were not synced: {}", e.msg())),
     }
-    // The project lists the screens and ingest offer, as the server has them now.
-    client::projects(cc, Some(&t));
-    client::requirements(cc, Some(&t));
     match client::people(cc, Some(&t)) {
         Ok(client::People { refresh_failed: Some(e), .. }) => {
             log.warn("sync", &format!("the people list was not synced: {e}"))
@@ -110,6 +107,10 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         pass.field_set(set, &confirmed)?;
     }
     forget_gone_temps(cc, &sets, &log);
+    // The project lists the screens and ingest offer, as the server has them after this
+    // sync's commits (a temp project that reached the server in it is listed).
+    client::projects(cc, Some(&t));
+    client::requirements(cc, Some(&t));
     // Assignment pull-back: cards in staging and on mounted sets follow the server's project
     // (a producer merged or approved a temp).
     let map = crate::projects::pullback::fetch(cc, Some(&t));
