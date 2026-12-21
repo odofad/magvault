@@ -184,6 +184,51 @@ pub fn paths_in(sys: &std::path::Path, name: &str) -> Vec<String> {
 pub struct Found {
     pub raw: Vec<RawDrive>,
     pub left_out: Vec<LeftOut>,
+    /// Every block device's serial and WWN, by name, so a pool's drives can be told apart
+    /// by more than `sdX` ([`ids`]).
+    pub ids: std::collections::BTreeMap<String, DriveId>,
+}
+
+/// What tells a disk apart beyond its kernel name, which can change at the next boot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DriveId {
+    pub serial: String,
+    pub wwn: String,
+}
+
+impl DriveId {
+    /// `ZA1B2C3D · 0x5000c500a1b2c3d4`, the parts known; empty when none is.
+    pub fn label(&self) -> String {
+        [self.serial.as_str(), self.wwn.as_str()]
+            .iter()
+            .filter(|p| !p.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+}
+
+/// Each device's [`DriveId`] by `NAME` and `KNAME`: a partition or a multipath device with
+/// none of its own takes its parent's (`PKNAME`), so `sdb1` and `dm-3` name their disk.
+pub fn ids(text: &str) -> std::collections::BTreeMap<String, DriveId> {
+    let rows: Vec<Row> = text.lines().map(crate::fieldset::disks::lsblk_pairs).collect();
+    let own = |r: &Row| DriveId { serial: get(r, "SERIAL"), wwn: get(r, "WWN") };
+    let mut by: std::collections::BTreeMap<String, DriveId> = std::collections::BTreeMap::new();
+    for r in rows.iter().filter(|r| !own(r).label().is_empty()) {
+        for n in [get(r, "NAME"), kname(r)] {
+            by.entry(n).or_insert_with(|| own(r));
+        }
+    }
+    for r in &rows {
+        let parent = by.get(&get(r, "PKNAME")).cloned();
+        if let (true, Some(p)) = (own(r).label().is_empty(), parent) {
+            for n in [get(r, "NAME"), kname(r)] {
+                by.entry(n).or_insert_with(|| p.clone());
+            }
+        }
+    }
+    by.remove("");
+    by
 }
 
 /// The raw drives on this machine, and those left out.
@@ -195,7 +240,7 @@ pub fn list() -> crate::error::Result<Found> {
         if std::path::Path::new(crate::fieldset::disks::ALLOW_LOOP).exists() { Loops::Listed } else { Loops::Hidden };
     let text =
         crate::cmd::Cmd::new("lsblk").args(["-P", "-b", "-o", COLUMNS]).c_locale().timeout(crate::cmd::QUICK).run()?;
-    Ok(Found { raw: raw(&text, loops), left_out: left_out(&text) })
+    Ok(Found { raw: raw(&text, loops), left_out: left_out(&text), ids: ids(&text) })
 }
 
 #[cfg(test)]
@@ -255,6 +300,17 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
         );
         assert_eq!((d[0].note(), d[0].serial.as_str()), ("multipath (sdm sdo)".into(), "PCKBJ6UX"), "from its path");
         assert!(left_out(&mp).is_empty(), "the paths hold a map: in use, not left out");
+        // Each name has its disk's serial and WWN; the multipath device its path's.
+        let id = ids(&mp);
+        assert_eq!(id["sdm"].label(), "PCKBJ6UX · 0x5000cca05859fccc");
+        assert_eq!((id["dm-0"].clone(), id["mpatha"].clone()), (id["sdm"].clone(), id["sdm"].clone()));
+        let part = line("sde1", "part", "sde", "", "");
+        let id = ids(&(line("sde", "disk", "", "ST4000VN006", "") + &part));
+        assert_eq!(
+            (id["sde"].label(), id["sde1"].label()),
+            ("PCKBJ6UX".into(), "PCKBJ6UX".into()),
+            "a partition its disk's"
+        );
         // A multipath device with an empty partition (a stale map) is not raw; it is named.
         let used = mp + &line("dm-1", "part", "dm-0", "", "").replacen("NAME=\"dm-1\"", "NAME=\"mpatha-part1\"", 1);
         assert!(raw(&used, Loops::Hidden).is_empty());

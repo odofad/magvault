@@ -54,6 +54,8 @@ pub struct Health {
     pub pick: Option<Pick>,
     /// A multipath drive's paths and their states (`dm-1` → `sdm`, `sdo`), shown beside it.
     pub paths: std::collections::BTreeMap<String, Vec<PathState>>,
+    /// Each drive's serial and WWN by name, shown beside it.
+    pub ids: std::collections::BTreeMap<String, crate::zmag::drives::DriveId>,
 }
 
 pub const HELP: &[&str] = &[
@@ -95,7 +97,7 @@ impl Health {
             self.error.get_or_insert_with(|| format!("drives not read: {}", e.msg()));
             crate::zmag::drives::Found::default()
         });
-        (self.raw, self.left_out) = (found.raw, found.left_out);
+        (self.raw, self.left_out, self.ids) = (found.raw, found.left_out, found.ids);
         crate::zmag::drives::mark_failing(&mut self.raw, failing);
         self.paths = self
             .status
@@ -300,12 +302,16 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
             l.push(Line::raw(cut(&format!(" errors  {}", s.errors), w)));
             l.push(Line::raw(cut(&format!(" scrub   {}", if s.scan.is_empty() { "none yet" } else { &s.scan }), w)));
             l.push(Line::raw(""));
-            l.push(Line::styled(format!(" {:<12}{:<12}read/write/cksum", "drive", "state"), dim()));
+            l.push(Line::styled(format!(" {:<12}{:<12}{:<18}serial", "drive", "state", "read/write/cksum"), dim()));
             for (i, dr) in s.drives.iter().enumerate() {
                 l.push(Line::from(vec![
                     Span::raw(format!(" {}{:<10}", sel(i == h.dsel && h.pane == Pane::Drives), dr.name)),
                     Span::styled(format!("{:<12}", dr.state), health_style(&dr.state)),
-                    Span::raw(format!("{} {} {}", dr.read, dr.write, dr.cksum)),
+                    Span::raw(format!(
+                        "{:<18}{}",
+                        format!("{} {} {}", dr.read, dr.write, dr.cksum),
+                        h.ids.get(&dr.name).map_or(String::new(), |i| i.serial.clone())
+                    )),
                     match h.paths.get(&dr.name) {
                         Some(p) => Span::styled(
                             format!("   {}", mpaths::note(p)),
@@ -387,10 +393,13 @@ mod tests {
         let path = |n: &str, st: &str| crate::zmag::paths::PathState { name: n.into(), state: st.into() };
         h.paths.insert("sdh".into(), vec![path("sdm", "running"), path("sdo", "running")]);
         h.raw = two_raw();
+        let id = crate::zmag::drives::DriveId { serial: "ZA1B2C3D".into(), wwn: String::new() };
+        h.ids.insert("sdg".into(), id);
         for (w, hh) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, hh);
             for want in [
                 "Zmag manager  ·  pool health",
+                "ZA1B2C3D",
                 "1 Pools",
                 "2 zmag-02 status",
                 "DEGRADED",

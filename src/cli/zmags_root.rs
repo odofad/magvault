@@ -240,22 +240,37 @@ fn read_hidden() -> Result<Secret> {
     done.map(|()| s).map_err(|why| Error::new(why.to_string()))
 }
 
-/// The health screen as text: the pool's state, layout, errors and scan, each drive.
+/// The health screen as text: the pool's state, layout, errors and scan, each drive with
+/// its serial and WWN (a kernel name can change at the next boot).
 fn status_lines(t: &Tab) -> Result<Vec<String>> {
     let s = crate::zmag::zfs::status(&t.id)?;
+    // Without lsblk the drives are still listed, by name only.
+    let ids = crate::zmag::drives::list().map(|f| f.ids).unwrap_or_default();
+    Ok(status_text(&t.id, &s, &ids))
+}
+
+fn status_text(
+    zmag: &str,
+    s: &crate::zmag::zfs::Status,
+    ids: &std::collections::BTreeMap<String, crate::zmag::drives::DriveId>,
+) -> Vec<String> {
+    let scan = if s.scan.is_empty() { "none yet" } else { s.scan.as_str() };
     let mut out = vec![
-        format!("zmag     {}", t.id),
+        format!("zmag     {zmag}"),
         format!("state    {}", s.state),
         format!("layout   {}", s.layout),
         format!("errors   {}", s.errors),
-        format!("scan     {}", s.scan),
+        format!("scan     {scan}"),
         String::new(),
-        format!("{:<16}{:<10}{:>6}{:>7}{:>7}", "drive", "state", "read", "write", "cksum"),
+        format!("{:<16}{:<10}{:>6}{:>7}{:>7}  serial · wwn", "drive", "state", "read", "write", "cksum"),
     ];
-    out.extend(
-        s.drives.iter().map(|d| format!("{:<16}{:<10}{:>6}{:>7}{:>7}", d.name, d.state, d.read, d.write, d.cksum)),
-    );
-    Ok(out)
+    out.extend(s.drives.iter().map(|d| {
+        let id = ids.get(&d.name).map(|i| i.label()).unwrap_or_default();
+        format!("{:<16}{:<10}{:>6}{:>7}{:>7}  {}", d.name, d.state, d.read, d.write, d.cksum, util::esc(&id))
+            .trim_end()
+            .to_string()
+    }));
+    out
 }
 
 /// The raw drives a new zmag can be made of, and those left out.
@@ -315,6 +330,19 @@ fn smart_lines(s: &crate::zmag::smart::Smart) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_names_each_drive_by_its_serial_and_says_when_no_scrub_ran() {
+        let s = crate::zmag::zfs::parse_status(
+            "  pool: zmag-02\n state: ONLINE\nconfig:\n\n\tNAME        STATE     READ WRITE CKSUM\n\tzmag-02     ONLINE       0     0     0\n\t  mirror-0  ONLINE       0     0     0\n\t    sdb     ONLINE       0     0     0\n\t    sdc     ONLINE       0     0     0\n\nerrors: No known data errors\n",
+        );
+        let id = crate::zmag::drives::DriveId { serial: "ZA1B2C3D".into(), wwn: "0x5000c500a1b2c3d4".into() };
+        let ids = [("sdb".to_string(), id)].into_iter().collect();
+        let t = status_text("zmag-02", &s, &ids);
+        assert!(t.contains(&"scan     none yet".to_string()), "{t:#?}");
+        assert!(t.iter().any(|l| l.starts_with("sdb") && l.ends_with("  ZA1B2C3D · 0x5000c500a1b2c3d4")), "{t:#?}");
+        assert!(t.iter().any(|l| l.starts_with("sdc") && l.ends_with('0')), "no id known: the name alone\n{t:#?}");
+    }
 
     fn d() -> ZData {
         let t = |id: &str, place| Tab {
