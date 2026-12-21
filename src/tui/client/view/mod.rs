@@ -68,6 +68,12 @@ pub fn scrub(s: &str, tech: bool) -> String {
         } else {
             None
         };
+        // "Mag <folder>" reads "Mag 2025-05-20 …", not "Mag mag 2025-05-20 …".
+        let after_mag = lead.is_empty() && out.last().is_some_and(|w: &String| w.eq_ignore_ascii_case("mag"));
+        let plain = plain.map(|p| match p.strip_prefix("mag ") {
+            Some(rest) if after_mag => rest.to_string(),
+            _ => p,
+        });
         match plain {
             Some(p) => out.push(format!("{lead}{p}{trail}")),
             None => out.push(tok.to_string()),
@@ -241,9 +247,11 @@ mod tests {
     #[test]
     fn plain_wording_hides_paths_uuids_devices() {
         let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
-        assert_eq!(scrub(&raw, false), "Mag mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
+        assert_eq!(scrub(&raw, false), "Mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
         assert_eq!(scrub(&raw, true), raw);
         let named = "20250520_Maasai-Mara_FX6_video_cce28b9f-0000-4000-8000-000000000002";
-        assert_eq!(scrub(&format!("Mag {named} synced."), false), "Mag mag 2025-05-20 Maasai-Mara FX6 synced.");
+        assert_eq!(scrub(&format!("Mag {named} synced."), false), "Mag 2025-05-20 Maasai-Mara FX6 synced.");
+        assert_eq!(scrub(&format!("(earlier mag {named})"), false), "(earlier mag 2025-05-20 Maasai-Mara FX6)");
+        assert_eq!(scrub(&format!("copied {named}"), false), "copied mag 2025-05-20 Maasai-Mara FX6");
     }
 }

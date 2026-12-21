@@ -80,7 +80,14 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let lines: Vec<Line> = if app.snap.activity.is_empty() {
         vec![Line::styled(" nothing logged yet", dim())]
     } else {
-        app.snap.activity.iter().flat_map(|a| activity(a, tech)).collect()
+        // Wrapped, not cut at the pane's edge: the newest lines are the ones read.
+        let width = usize::from(recent.width.saturating_sub(2));
+        app.snap
+            .activity
+            .iter()
+            .flat_map(|a| activity(a, tech))
+            .flat_map(|l| crate::tui::widgets::wrap_line(&l, width))
+            .collect()
     };
     f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
     f.render_widget(
