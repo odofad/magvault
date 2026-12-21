@@ -62,7 +62,7 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
         Popup::Message(m) => message::message_panel(app, m),
         Popup::Password { op, text } => password::panel(op, &text.0),
         Popup::Input { kind, text } => pickers::input_panel(*kind, text),
-        Popup::Picker { field, items, sel: s } => pickers::picker_panel(*field, items, *s),
+        Popup::Picker { field, items, sel: s } => pickers::picker_panel(*field, items, *s, &app.snap.lists.why_short),
         Popup::Clean { label, mags } => clean::panel(label, *mags),
         Popup::Prepare(ps) => prepare::panel(app, ps),
     };

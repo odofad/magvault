@@ -160,7 +160,9 @@ pub(super) fn input_panel(kind: InputKind, text: &str) -> Panel {
     ("Input".into(), l, 80)
 }
 
-pub(super) fn picker_panel(field: Field, items: &[String], s: usize) -> Panel {
+/// `lists_from`: why the lists may be short here (empty: the server's, just read), said in
+/// the footer of the Location and Operator pickers.
+pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from: &str) -> Panel {
     let name = match field {
         Field::Project => "Project",
         Field::Camera => "Camera profile",
@@ -176,14 +178,16 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize) -> Panel {
         l.push(Line::raw(format!("  {}{it}", sel(i == s))));
     }
     l.push(Line::raw(""));
-    l.push(Line::styled(
-        match field {
-            Field::Project => "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel",
-            Field::Location | Field::Operator => "  the server's list only · Enter pick · Esc cancel",
-            _ => "  values from existing profiles only · Enter pick · Esc cancel",
-        },
-        dim(),
-    ));
+    let foot = match field {
+        Field::Project => "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel".to_string(),
+        // Offline: the copy this client keeps, with its time.
+        Field::Location | Field::Operator if !lists_from.is_empty() => {
+            format!("  {lists_from} · Enter pick · Esc cancel")
+        }
+        Field::Location | Field::Operator => "  the server's list only · Enter pick · Esc cancel".to_string(),
+        _ => "  values from existing profiles only · Enter pick · Esc cancel".to_string(),
+    };
+    l.extend(crate::tui::widgets::wrap_line(&Line::styled(foot, dim()), 66));
     (name.into(), l, 70)
 }
 
@@ -233,6 +237,17 @@ mod tests {
         app.project = app.snap.projects.first().cloned();
         let a = app.pull_args().unwrap();
         assert_eq!((a.base.location.as_deref(), a.base.operator.as_deref()), (Some("Maasai-Mara"), Some(anna)));
+        // Offline: the footer says it is this client's copy, with its time.
+        app.snap.lists.why_short =
+            "this client's list, synced 21/12/2026 16:21: connect and sync for the server's".into();
+        to(&mut app, Field::Location);
+        press(&mut app, &[key(KeyCode::Enter)]);
+        let s = screen(&app, 150, 42, "location-offline");
+        assert!(
+            s.contains("this client's list, synced 21/12/2026 16:21") && !s.contains("the server's list only"),
+            "{s}"
+        );
+        press(&mut app, &[key(KeyCode::Esc)]);
         // No list on this client: say why, offer nothing.
         app.snap.lists = crate::ingest::PickLists { why_short: "never synced".into(), ..Default::default() };
         to(&mut app, Field::Location);
