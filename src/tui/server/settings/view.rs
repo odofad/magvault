@@ -139,7 +139,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     draw(f, body, &app.settings);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard",
             dim(),
         )),
         keys,
@@ -202,7 +202,7 @@ mod tests {
                 "Save is blocked while any root",
                 "7 ✓ exist or can be created",
                 "magvault.conf (nothing yet)",
-                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }

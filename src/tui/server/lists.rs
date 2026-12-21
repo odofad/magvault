@@ -29,16 +29,22 @@ pub struct Lists {
     pub tab: Tab,
     pub sel: usize,
     pub typing: Option<(Typing, String)>,
+    /// The location `r` asks about; `y` retires it.
+    pub retiring: Option<String>,
+    /// The last line said: what went wrong, or what was not done.
     pub error: Option<String>,
 }
 
 impl App {
-    /// `l` / Ctrl+L: the lists as serve last wrote them.
+    /// `l` / Ctrl+L: the lists, read again.
     pub(in crate::tui::server) fn open_lists(&mut self) -> Option<Action> {
-        if !self.busy() {
-            self.popup = Some(Popup::Lists(Lists { tab: Tab::Locations, sel: 0, typing: None, error: None }));
+        if self.busy() {
+            return None;
         }
-        None
+        self.popup =
+            Some(Popup::Lists(Lists { tab: Tab::Locations, sel: 0, typing: None, retiring: None, error: None }));
+        // Read again: another session may have changed the lists.
+        Some(Action::Refresh)
     }
 
     pub(in crate::tui::server) fn lists_key(&mut self, mut l: Lists, k: KeyEvent) -> Option<Action> {
@@ -46,12 +52,17 @@ impl App {
         if let Some((what, text)) = l.typing.take() {
             return self.lists_typing(l, what, text, k);
         }
+        if let Some(name) = l.retiring.take() {
+            return self.lists_retiring(l, name, k);
+        }
         let rows = rows(&l, &self.data);
         match k.code {
             KeyCode::Esc => return None,
             KeyCode::Tab | KeyCode::BackTab => {
                 l.tab = if l.tab == Tab::Locations { Tab::People } else { Tab::Locations };
                 l.sel = 0;
+                self.popup = Some(Popup::Lists(l));
+                return Some(Action::Refresh);
             }
             KeyCode::Up => l.sel = l.sel.saturating_sub(1),
             KeyCode::Down => l.sel = (l.sel + 1).min(rows.saturating_sub(1)),
@@ -60,15 +71,7 @@ impl App {
                 l.typing = Some((what, String::new()));
             }
             KeyCode::Char('r') if l.tab == Tab::Locations => match self.data.locations.get(l.sel) {
-                Some(loc) if loc.in_use() => {
-                    let r = Request::location_retire(&loc.name).ok()?;
-                    let text = vec![
-                        format!("Retire {}?", loc.name),
-                        "It leaves the pickers and is never taken again; mags that have it keep it.".into(),
-                    ];
-                    self.popup = Some(Popup::Confirm { text, reqs: vec![r] });
-                    return None;
-                }
+                Some(loc) if loc.in_use() => l.retiring = Some(loc.name.clone()),
                 Some(loc) => l.error = Some(format!("{} is retired already", loc.name)),
                 None => {}
             },
@@ -85,6 +88,23 @@ impl App {
 }
 
 impl App {
+    /// The retire question: `y` sends it; anything else keeps the list, saying nothing was sent.
+    fn lists_retiring(&mut self, mut l: Lists, name: String, k: KeyEvent) -> Option<Action> {
+        if k.code == KeyCode::Char('y') {
+            return match Request::location_retire(&name) {
+                Ok(r) => Some(Action::Submit(vec![r])),
+                Err(e) => {
+                    l.error = Some(e.into_msg());
+                    self.popup = Some(Popup::Lists(l));
+                    None
+                }
+            };
+        }
+        l.error = Some(format!("{name} not retired; nothing sent"));
+        self.popup = Some(Popup::Lists(l));
+        None
+    }
+
     /// A key while a name is typed: Enter sends it, Esc drops it.
     fn lists_typing(&mut self, mut l: Lists, what: Typing, mut text: String, k: KeyEvent) -> Option<Action> {
         match k.code {
@@ -153,7 +173,11 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
         Tab::People => lines.extend(people_lines(&d.people, l.sel)),
     }
     lines.push(Line::raw(""));
-    if let Some((what, text)) = &l.typing {
+    if let Some(name) = &l.retiring {
+        lines.push(Line::styled(format!("  Retire {name}?"), warn()));
+        lines.push(Line::raw("  It leaves the pickers and is never taken again; mags that have it keep it."));
+        lines.push(Line::styled("  y retire · n / Esc keep it", dim()));
+    } else if let Some((what, text)) = &l.typing {
         let label = match what {
             Typing::AddLocation => "New location (spaces become -)",
             Typing::AddPerson => "New person",
@@ -244,10 +268,16 @@ mod tests {
         press(&mut a, &[ch('r')]);
         assert!(screen(&a, 120, 36).contains("Arusha is retired already"));
         press(&mut a, &[key(KeyCode::Down), ch('r')]);
-        assert!(
-            matches!(&a.popup, Some(Popup::Confirm { text, reqs }) if text[0] == "Retire Maasai-Mara?" && reqs[0].action == RequestAction::LocationRetire)
-        );
-        press(&mut a, &[key(KeyCode::Esc), ch('l'), ch('a')]);
+        assert!(screen(&a, 120, 36).contains("Retire Maasai-Mara?"));
+        // n keeps the list open and says nothing was sent.
+        assert!(press(&mut a, &[ch('n')]).is_empty());
+        assert!(screen(&a, 120, 36).contains("Maasai-Mara not retired; nothing sent"));
+        let acts = press(&mut a, &[ch('r'), ch('y')]);
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!((r[0].action, r[0].list().unwrap().name.as_str()), (RequestAction::LocationRetire, "Maasai-Mara"));
+        // Opening the popup reads the lists again.
+        assert_eq!(press(&mut a, &[ch('l')]), [Action::Refresh]);
+        press(&mut a, &[ch('a')]);
         assert!(typed(&mut a, "maasai mara").is_empty(), "on the list already, in any case");
         assert!(screen(&a, 120, 36).contains("Maasai-Mara is on the list already (in use)"));
         press(&mut a, &[key(KeyCode::Esc), ch('a')]);
