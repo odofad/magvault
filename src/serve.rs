@@ -198,7 +198,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     retention();
     let mut retained = std::time::Instant::now();
     let mut held = Held::default();
-    let db = Db::open(&cfg.paths.db_file())?;
+    let db = Db::open_existing(&cfg.paths.db_file()).inspect_err(|e| log.error("system", e.msg(), &[]))?;
     db::ensure_schema_logged(&db, &log)?;
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
@@ -613,6 +613,22 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serve_refuses_to_start_without_a_database() {
+        let s = crate::testkit::server("serve-no-db");
+        std::fs::remove_file(s.cfg.paths.db_file()).unwrap();
+        let e = run(&s.cfg, true).unwrap_err().into_msg();
+        assert!(e.starts_with("no database at ") && e.contains("run `magvault init`"), "{e}");
+        assert!(!s.cfg.paths.db_file().exists(), "nothing made");
+        let logged: String = std::fs::read_dir(&s.cfg.paths.logs)
+            .unwrap()
+            .flatten()
+            .map(|f| std::fs::read_to_string(f.path()).unwrap_or_default())
+            .collect();
+        assert!(logged.contains("ERROR  system    no database at "), "{logged}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     #[test]
     fn a_list_that_cannot_be_published_is_said_once_and_tried_again() {

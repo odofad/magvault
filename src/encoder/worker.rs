@@ -59,7 +59,7 @@ fn sleep_unless(stop: &AtomicBool, d: Duration) {
 
 fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let log = Log::new(&cfg.paths.logs);
-    let db = match Db::open(&cfg.paths.db_file()) {
+    let db = match Db::open_existing(&cfg.paths.db_file()) {
         Ok(d) => d,
         Err(e) => {
             log.error("encoder", &format!("encoder not started: {}", e.msg()), &[]);

@@ -229,6 +229,22 @@ impl Db {
         Db::open_flags(path, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
     }
 
+    /// The server's database, which must exist: only `magvault init` makes one (owner,
+    /// 21 December 2026). A missing file is a wrong `path.conf` or an unmounted dataset, and
+    /// starting on an empty catalogue would hide it.
+    ///
+    /// # Errors
+    /// No file at `path`, or it cannot be opened.
+    pub fn open_existing(path: &Path) -> Result<Db> {
+        if !path.exists() {
+            crate::bail!(
+                "no database at {}: run `magvault init` (check path.conf if it should be there)",
+                path.display()
+            );
+        }
+        Db::open_flags(path, SQLITE_OPEN_READWRITE)
+    }
+
     /// Read-only (PLAN.md "Producer key": `magvault-producer` reads the database; every write
     /// goes through `serve`). The file must exist; nothing is created or migrated.
     pub fn open_readonly(path: &Path) -> Result<Db> {

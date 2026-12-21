@@ -34,7 +34,7 @@ pub struct Report {
 }
 
 pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> Result<Vec<Report>> {
-    let db = Db::open(&cfg.paths.db_file())?;
+    let db = Db::open_existing(&cfg.paths.db_file())?;
     let log = Log::new(&cfg.paths.logs);
     db::ensure_schema_logged(&db, &log)?;
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;

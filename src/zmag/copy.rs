@@ -60,7 +60,7 @@ pub fn start(cfg: &Config) -> Worker {
 
 fn worker(cfg: &Config, stop: &AtomicBool) {
     let log = Log::new(&cfg.paths.logs);
-    let db = match Db::open(&cfg.paths.db_file()) {
+    let db = match Db::open_existing(&cfg.paths.db_file()) {
         Ok(d) => d,
         Err(e) => {
             log.error("zmag", &format!("zmag worker not started: {}", e.msg()), &[]);

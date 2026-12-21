@@ -235,7 +235,7 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
-    let db = Db::open(&cfg.paths.db_file())?;
+    let db = Db::open_existing(&cfg.paths.db_file())?;
     db::ensure_schema_logged(&db, &log)?;
     let plan = prepare(cfg, &db, &log, &a, ui)?;
 
