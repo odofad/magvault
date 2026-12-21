@@ -36,8 +36,9 @@ pub fn run(cfg: &Config) -> Result<()> {
                     logs::load(cfg, &mut app.logs);
                 }
                 // Copy progress, pools coming and going (not while a question is open).
+                // A copy sent from here gets its "done" line then, not at the next key.
                 if app.screen == Screen::Zmag && app.zmag.ask.is_none() {
-                    zmag::load(cfg, &mut app.zmag);
+                    zmag::perform(cfg, &mut app, zmag::ZAct::Load);
                 }
             }
             terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
@@ -104,7 +105,7 @@ fn reload(cfg: &Config, app: &mut App) {
         Screen::Library => library::load(cfg, &mut app.lib),
         Screen::Settings => settings::load(cfg, &mut app.settings),
         Screen::Keys => clientkeys::load(cfg, &mut app.clientkeys),
-        Screen::Zmag => zmag::load(cfg, &mut app.zmag),
+        Screen::Zmag => zmag::perform(cfg, app, zmag::ZAct::Load),
         _ => {}
     }
 }
