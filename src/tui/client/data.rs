@@ -259,8 +259,9 @@ pub fn recent_log(logs: &Path, n: usize) -> Vec<LogEntry> {
 }
 
 /// Under scan roots (tests): the folders that may become a field set. Not a set already,
-/// not a camera layout, and not a volume offered as a card (a card with no camera layout,
-/// such as licence files only, is still a card).
+/// not a camera layout, not a volume offered as a card, and only one this client can write:
+/// a card image mounted read-only (the FX6 PMHOME image, licence files only, no layout) is
+/// never offered for preparing.
 fn folder_drives(
     all: &[fieldset::Drive],
     roots: &[PathBuf],
@@ -271,6 +272,7 @@ fn folder_drives(
         .filter(|d| !matches!(d.backup, Ok(Some(_))) && roots.iter().any(|r| d.mount.starts_with(r)))
         .filter(|d| discover::layout_of(&d.mount, cameras).is_none())
         .filter(|d| !cards.iter().any(|c| c.volume.mount == d.mount))
+        .filter(|d| crate::sys::writable(&d.mount))
         .map(|d| DriveRow::Folder(d.mount.clone()))
         .collect()
 }
@@ -326,7 +328,9 @@ mod tests {
 
     #[test]
     fn a_volume_offered_as_a_card_is_not_offered_as_a_drive() {
-        let root = PathBuf::from("/scan");
+        let root = crate::testkit::scratch("folder-drives");
+        std::fs::create_dir_all(root.join("SPARE")).unwrap();
+        std::fs::create_dir_all(root.join("FX6-PMHOME")).unwrap();
         let drive = |n: &str| fieldset::Drive { mount: root.join(n), backup: Ok(None) };
         let card = discover::Card {
             volume: discover::Volume { mount: root.join("FX6-PMHOME"), device: String::new(), fstype: String::new() },
@@ -339,7 +343,9 @@ mod tests {
             fingerprint: None,
             identity: None,
         };
-        let rows = folder_drives(&[drive("FX6-PMHOME"), drive("SPARE")], std::slice::from_ref(&root), &[card], &[]);
+        // READONLY stands for a card image mounted read-only: this client cannot write it.
+        let all = [drive("FX6-PMHOME"), drive("SPARE"), drive("READONLY")];
+        let rows = folder_drives(&all, std::slice::from_ref(&root), &[card], &[]);
         let mounts: Vec<String> = rows
             .iter()
             .map(|r| match r {
@@ -347,7 +353,8 @@ mod tests {
                 other => format!("{other:?}"),
             })
             .collect();
-        assert_eq!(mounts, ["/scan/SPARE"]);
+        assert_eq!(mounts, [root.join("SPARE").display().to_string()]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
