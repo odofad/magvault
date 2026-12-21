@@ -178,12 +178,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
             .map(DriveRow::Disk)
             .collect()
     } else {
-        all_drives
-            .iter()
-            .filter(|d| !matches!(d.backup, Ok(Some(_))) && scan_roots.iter().any(|r| d.mount.starts_with(r)))
-            .filter(|d| discover::layout_of(&d.mount, &cameras).is_none())
-            .map(|d| DriveRow::Folder(d.mount.clone()))
-            .collect()
+        folder_drives(&all_drives, scan_roots, &cards, &cameras)
     };
     Snapshot {
         server,
@@ -263,6 +258,23 @@ pub fn recent_log(logs: &Path, n: usize) -> Vec<LogEntry> {
     log_entries(&text).into_iter().rev().take(n).collect()
 }
 
+/// Under scan roots (tests): the folders that may become a field set. Not a set already,
+/// not a camera layout, and not a volume offered as a card (a card with no camera layout,
+/// such as licence files only, is still a card).
+fn folder_drives(
+    all: &[fieldset::Drive],
+    roots: &[PathBuf],
+    cards: &[discover::Card],
+    cameras: &[CameraProfile],
+) -> Vec<DriveRow> {
+    all.iter()
+        .filter(|d| !matches!(d.backup, Ok(Some(_))) && roots.iter().any(|r| d.mount.starts_with(r)))
+        .filter(|d| discover::layout_of(&d.mount, cameras).is_none())
+        .filter(|d| !cards.iter().any(|c| c.volume.mount == d.mount))
+        .map(|d| DriveRow::Folder(d.mount.clone()))
+        .collect()
+}
+
 /// The locations and people the pickers offer. A list that cannot be read is offered
 /// empty, with why: ingest then refuses and says so.
 fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> crate::ingest::PickLists {
@@ -311,6 +323,32 @@ mod tests {
     use super::*;
     use crate::tui::client::app::App;
     use crate::tui::client::tests::{screen, snapshot};
+
+    #[test]
+    fn a_volume_offered_as_a_card_is_not_offered_as_a_drive() {
+        let root = PathBuf::from("/scan");
+        let drive = |n: &str| fieldset::Drive { mount: root.join(n), backup: Ok(None) };
+        let card = discover::Card {
+            volume: discover::Volume { mount: root.join("FX6-PMHOME"), device: String::new(), fstype: String::new() },
+            layout: String::new(),
+            camera: None,
+            model_hint: None,
+            files: 3,
+            bytes: 0,
+            problem: None,
+            fingerprint: None,
+            identity: None,
+        };
+        let rows = folder_drives(&[drive("FX6-PMHOME"), drive("SPARE")], std::slice::from_ref(&root), &[card], &[]);
+        let mounts: Vec<String> = rows
+            .iter()
+            .map(|r| match r {
+                DriveRow::Folder(p) => p.display().to_string(),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(mounts, ["/scan/SPARE"]);
+    }
 
     #[test]
     fn the_first_frame_says_connecting_not_no_server() {
