@@ -3,6 +3,7 @@
 //! the TUI read and write them through it.
 
 pub mod names;
+pub mod rerate;
 pub mod store;
 
 use std::path::Path;

@@ -220,6 +220,7 @@ mod tests {
                 rel: format!("A001_C00{i}.mov"),
                 proxy: if i < 3 { ProxyStatus::Ready } else { ProxyStatus::Pending },
                 proxy_ext: if i < 3 { "mp4".into() } else { String::new() },
+                fps: String::new(),
             })
             .collect();
         let here = cache.join("db/20250517_0cd8e1");

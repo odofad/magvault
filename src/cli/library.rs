@@ -198,6 +198,7 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     ];
     let none = std::collections::BTreeSet::new();
     let clips = lib.read().clips(&m.mag.id)?;
+    out.insert(4, format!("rate     {}", rates(&clips)));
     // The path column fits the longest path, so a state never runs into it.
     let w = clips.iter().map(|c| c.rel.chars().count()).max().unwrap_or(0).max(46) + 2;
     for c in clips {
@@ -207,6 +208,21 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
         out.push(format!("{:<w$}320p {}{}", c.rel, c.proxy, here.unwrap_or_default()));
     }
     Ok(out)
+}
+
+/// The clips' frame rates as people say them (`25i`, `25i, 50`); `not known` when none is.
+fn rates(clips: &[LibClip]) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    for r in clips.iter().filter_map(|c| crate::cliplog::view::fps_label(&c.fps)) {
+        if !seen.contains(&r) {
+            seen.push(r);
+        }
+    }
+    if seen.is_empty() {
+        "not known".into()
+    } else {
+        seen.join(", ")
+    }
 }
 
 /// `mags pull <mag>` (client): the mag's 320p proxies the cache does not have yet.
@@ -333,8 +349,20 @@ mod tests {
         fn clips(&self, _: &str) -> Result<Vec<LibClip>> {
             let long = "PRIVATE/M4ROOT/CLIP/A039C001_261127_L34B_long_name_of_a_clip.MOV";
             Ok(vec![
-                LibClip { id: C.into(), rel: "A/C1.MP4".into(), proxy: ProxyStatus::Ready, proxy_ext: "mp4".into() },
-                LibClip { id: "c2".into(), rel: long.into(), proxy: ProxyStatus::Ready, proxy_ext: "mp4".into() },
+                LibClip {
+                    id: C.into(),
+                    rel: "A/C1.MP4".into(),
+                    proxy: ProxyStatus::Ready,
+                    proxy_ext: "mp4".into(),
+                    fps: "25/1i".into(),
+                },
+                LibClip {
+                    id: "c2".into(),
+                    rel: long.into(),
+                    proxy: ProxyStatus::Ready,
+                    proxy_ext: "mp4".into(),
+                    fps: "25/1i".into(),
+                },
             ])
         }
         fn exports(&self) -> Result<Vec<ExportName>> {
@@ -375,6 +403,7 @@ mod tests {
         let s = mag_show(&f, "20261201_a/").unwrap().join("\n");
         assert!(s.starts_with("mag      2026_12_01_Bamba_FX6_Mag01\nfolder   20261201_a\n"), "{s}");
         assert!(mag_show(&f, "2026_12_01_Bamba_FX6_Mag01").is_ok(), "found by its name too (D3)");
+        assert!(s.contains("\nrate     25i\n"), "the clips' frame rate, once\n{s}");
         assert!(s.contains("A/C1.MP4") && s.contains("320p ready") && !s.contains("here:"), "{s}");
         assert!(
             s.contains("_long_name_of_a_clip.MOV  320p ready"),

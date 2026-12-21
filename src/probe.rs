@@ -539,7 +539,7 @@ pub fn guess_shoot_day(probe: &Probe) -> Option<(String, &'static str)> {
 }
 
 /// An ffprobe rate (`25/1`, `30000/1001`) as a number; `None` when it is not one.
-fn fraction(r: &str) -> Option<f64> {
+pub fn fraction(r: &str) -> Option<f64> {
     let (n, d) = r.split_once('/')?;
     let (n, d): (f64, f64) = (n.trim().parse().ok()?, d.trim().parse().ok()?);
     (d != 0.0).then(|| n / d)

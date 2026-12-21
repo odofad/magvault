@@ -24,7 +24,9 @@ pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
 pub const MAGS_FORMAT: &str = "magvault-library-mags/3";
 /// The answer before mags had display names (read too: an older server's).
 const MAGS_FORMAT_2: &str = "magvault-library-mags/2";
-pub const CLIPS_FORMAT: &str = "magvault-library-clips/1";
+pub const CLIPS_FORMAT: &str = "magvault-library-clips/2";
+/// The answer before clips had their frame rate (read too: an older server's).
+const CLIPS_FORMAT_1: &str = "magvault-library-clips/1";
 pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
 pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
 const SEP: &str = " | ";
@@ -251,6 +253,8 @@ pub struct LibClip {
     pub proxy: ProxyStatus,
     /// The proxy file's extension on the server (`mp4`), empty when there is no file.
     pub proxy_ext: String,
+    /// The frame rate as stored (`25/1i`), empty when not known (or from a `/1` answer).
+    pub fps: String,
 }
 
 impl LibClip {
@@ -260,7 +264,7 @@ impl LibClip {
     }
 }
 
-/// `uuid | proxy state | proxy extension or - | path`, by path. The extension is the one
+/// `uuid | proxy state | proxy extension or - | frame rate or - | path`, by path. The extension is the one
 /// of the file in `proxies/db/<folder>/` (the encoder writes `<path>.<container>`).
 ///
 /// # Errors
@@ -273,7 +277,8 @@ pub fn clips_text(db: &Db, proxies: &Path, mag: &str) -> Result<String> {
         let ext = proxy_ext(&dir, &c.relative_path)
             .map_err(|e| unreadable(&format!("the proxies of {} in proxies/db", c.relative_path), &e))?
             .unwrap_or_else(|| "-".into());
-        out.push_str(&format!("{}{SEP}{}{SEP}{ext}{SEP}{}\n", c.id, c.proxy_status, c.relative_path));
+        let fps = c.fps.as_deref().filter(|f| !f.is_empty()).unwrap_or("-");
+        out.push_str(&format!("{}{SEP}{}{SEP}{ext}{SEP}{fps}{SEP}{}\n", c.id, c.proxy_status, c.relative_path));
     }
     Ok(out)
 }
@@ -304,13 +309,19 @@ fn unreadable(what: &str, e: &std::io::Error) -> crate::error::Error {
 }
 
 pub fn parse_clips(text: &str) -> Vec<LibClip> {
-    let Ok(text) = versioned(text, CLIPS_FORMAT) else { return Vec::new() };
+    let (text, rated) = match (versioned(text, CLIPS_FORMAT), versioned(text, CLIPS_FORMAT_1)) {
+        (Ok(t), _) => (t, true),
+        (_, Ok(t)) => (t, false),
+        _ => return Vec::new(),
+    };
+    let word = |v: &str| if v == "-" { String::new() } else { v.to_string() };
     text.lines()
         .filter_map(|l| {
-            let mut f = l.splitn(4, SEP);
-            let (id, proxy, ext, rel) = (f.next()?, f.next()?, f.next()?, f.next()?);
-            let proxy_ext = if ext == "-" { String::new() } else { ext.into() };
-            Some(LibClip { id: id.into(), proxy: proxy.parse().ok()?, proxy_ext, rel: rel.into() })
+            let mut f = l.splitn(if rated { 5 } else { 4 }, SEP);
+            let (id, proxy, ext) = (f.next()?, f.next()?, f.next()?);
+            let fps = if rated { word(f.next()?) } else { String::new() };
+            let rel = f.next()?;
+            Some(LibClip { id: id.into(), proxy: proxy.parse().ok()?, proxy_ext: word(ext), fps, rel: rel.into() })
         })
         .collect()
 }
@@ -441,6 +452,9 @@ mod tests {
             got,
             [("A/C1.MP4", ProxyStatus::Ready, Some("A/C1.MP4.mp4".to_string())), ("A/C2.MP4", ProxyStatus::None, None)]
         );
+        assert_eq!(cs[0].fps, "25", "the frame rate as stored");
+        let old = parse_clips("format: magvault-library-clips/1\nc1 | ready | mp4 | A/C1.MP4\n");
+        assert_eq!((old[0].rel.as_str(), old[0].fps.as_str()), ("A/C1.MP4", ""), "an older server's answer");
         assert_eq!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()), None, "no such export");
         let apply = |action, fill: &dyn Fn(&mut Request)| {
             let mut r = Request::new(action).unwrap();
@@ -487,7 +501,7 @@ mod tests {
         let e = clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap_err().to_string();
         assert!(e.starts_with("cannot read the proxies of A/C1.MP4 in proxies/db: "), "{e}");
         std::fs::remove_file(px.join("A")).unwrap();
-        assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | A/C1.MP4"), "no proxy yet");
+        assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | 25 | A/C1.MP4"), "no proxy yet");
         let mut r = Request::new(RequestAction::ExportCreate).unwrap();
         (r.library_mut().export, r.library_mut().name, r.library_mut().project) = (X.into(), "Cuts".into(), P.into());
         super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();

@@ -200,6 +200,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut held = Held::default();
     let db = Db::open_existing(&cfg.paths.db_file()).inspect_err(|e| log.error("system", e.msg(), &[]))?;
     db::ensure_schema_logged(&db, &log)?;
+    // Clips stored with a half interlaced rate are probed again (D57).
+    crate::mag::rerate::at_start(&db, &cfg.paths.mags, &log);
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
     if let Err(e) = crate::lists::keep_groups(cfg) {

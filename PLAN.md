@@ -65,6 +65,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
 | D55 | The encoder is split out later, after Phase 8 | decided 20 December; the split's form open |
 | D56 | Logging and MagPlay: no close event; a decode failure is reported | decided 20 December; Phase 8 |
+| D57 | Half interlaced frame rates are read again at serve's start | decided and built 21 December |
 
 ## Goal
 
@@ -2492,3 +2493,11 @@ The owner decided on 20 December 2026, from MagPlay's third round (`docs/magplay
 - **A proxy that fails to decode in the middle of a clip is reported.** MagPlay sends `decode_failed` with the file and the position. Logging shows a note on the clip, then fetches the cached proxy again. If the fresh copy fails too, Logging sends serve a request, and serve records a problem event, so the admin can re-encode that clip. The event's kind is added to `docs/formats.md` when this is built.
 - **For MagPlay:** under `lr`, one chosen channel plays on both sides. That is MagPlay's rule; it is noted here because Logging's channel choice relies on it.
 - **When:** Phase 8, with the Logging screen's MagPlay integration.
+
+### D57. Half interlaced frame rates are read again at serve's start (decided 2026-12-21)
+
+The owner decided on 21 December 2026, from the Phase 5 close run on serval (`827ecb7`, finding 6):
+
+- **The fault.** Before `effbf98` the probe took an interlaced MXF's `avg_frame_rate` even when ffprobe gave half the rate there (a CX350's 50i stored as `25/2i`, shown 12.5i). New ingests read 25i; mags ingested before kept 12.5i.
+- **The fix.** At each start serve probes again every clip whose stored rate is interlaced and below 20 frames a second, from its file in the mags folder, and stores what ffprobe now reads (`mag::rerate`). Each changed mag is logged (INFO `frame rate read again in <folder>: <clip> 12.5i → 25i; …`). A clip whose mag is not on the server, or that ffprobe cannot read, keeps its rate, with one WARN that says how many; a later start tries again. A fixed clip is not read again, so this runs once in practice.
+- **What shows it.** `magvault mags show` has a `rate` line (the clips' rates); the gate's `library-clips` answer carries each clip's rate (`magvault-library-clips/2`, `/1` still read).
