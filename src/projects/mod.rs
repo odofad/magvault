@@ -52,7 +52,7 @@ pub mod spool;
 pub mod store;
 
 pub use action::{Group, RequestAction, Slot};
-pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS, UNASSIGNED_FIXED};
+pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS, NOT_ADMIN_SETTINGS, UNASSIGNED_FIXED};
 pub use apply::{Applied, ApplyCtx};
 pub use body::{
     Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,

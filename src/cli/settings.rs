@@ -50,6 +50,8 @@ pub(super) fn server_settings(cfg: &config::Config, cli: &mut Cli) -> Result<()>
             Ok(())
         }
         Some("set") => {
+            // The role first: a producer's check of the roots would only say what it cannot write.
+            super::common::require_admin(cfg, projects::NOT_ADMIN_SETTINGS)?;
             let changes = server_changes(&cfg.dir, &now, &pairs(&pos[1..])?)?;
             let o = projects::run(cfg, &projects::Request::settings_save(changes)?, wait)?;
             println!("{}", util::esc(&o.message));

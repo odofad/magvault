@@ -46,6 +46,10 @@ pub fn check(config: &Path, key: &str, value: &str) -> RootCheck {
     if let Err(e) = crate::textfile::check_card_field(key, value) {
         return RootCheck::Error(e.into_msg());
     }
+    // Quotes are a shell's, not the path's: `""` would make a folder named `""`.
+    if value.contains(['"', '\'']) {
+        return RootCheck::Error("has a quote character: give the path without quotes".into());
+    }
     let path = resolved(config, value);
     if path.exists() {
         return if !path.is_dir() {
@@ -85,7 +89,7 @@ pub fn read(config: &Path) -> Result<Vec<(String, String)>> {
 /// serve: save `changes` (root key, new value) into `path.conf`. Every change is checked
 /// first; nothing is written when one has an error. Missing roots are created; the other
 /// lines of `path.conf` (comments, other keys) stay as they are. Returns what changed, as
-/// `key: old → new`.
+/// `key: old → new`, with ", folder created" when the save made the folder.
 ///
 /// # Errors
 /// An unknown key, a root with an error, or a folder or `path.conf` that cannot be written.
@@ -105,12 +109,13 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
         let old = now.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str()).unwrap_or("");
         said.push(format!("{k}: {old} → {}", v.trim()));
     }
-    for (_, v) in changes {
+    for ((_, v), line) in changes.iter().zip(said.iter_mut()) {
         let p = resolved(config, v);
         if !p.exists() {
             std::fs::create_dir_all(&p).map_err(|e| {
                 crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot create {}: {e}", p.display()))
             })?;
+            line.push_str(", folder created");
         }
     }
     let path = config.join("path.conf");
@@ -154,6 +159,12 @@ mod tests {
             );
             std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
+        assert_eq!(
+            check(c, "bins", "\"\""),
+            RootCheck::Error("has a quote character: give the path without quotes".into()),
+            "a shell's empty string is not a path"
+        );
+        assert!(matches!(check(c, "bins", &format!("'{root}/data'")), RootCheck::Error(_)));
         // Relative values are under the config folder.
         assert_eq!(resolved(c, "cams"), c.join("cams"));
         let _ = std::fs::remove_dir_all(&s.root);
@@ -166,7 +177,10 @@ mod tests {
         let before = std::fs::read_to_string(c.join("path.conf")).unwrap();
         let new_logs = s.root.join("var/log/magvault").display().to_string();
         let said = save(c, &[("logs".into(), new_logs.clone())]).unwrap();
-        assert!(said[0].starts_with("logs: ") && said[0].ends_with(&format!(" → {new_logs}")), "{said:?}");
+        assert!(
+            said[0].starts_with("logs: ") && said[0].ends_with(&format!(" → {new_logs}, folder created")),
+            "{said:?}"
+        );
         assert!(s.root.join("var/log/magvault").is_dir(), "created");
         let after = std::fs::read_to_string(c.join("path.conf")).unwrap();
         assert_eq!(before.lines().count(), after.lines().count(), "comments and other keys kept");

@@ -1233,7 +1233,7 @@ message: encoder queue paused (a running job finishes; no new job starts)
 format: magvault-outcome/1
 status: ok
 project: 
-message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
+message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
 --- next copy
 format: magvault-outcome/1
 status: ok

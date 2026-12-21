@@ -66,7 +66,7 @@ srv: INFO   project   merge by <USER>: Dusk (T) merged into Field: 1 mag(s); 1 m
 srv: INFO   project   rename by <USER>: Spare renamed to Spare2
 srv: INFO   project   reopen by <USER>: Spare2 reopened
 srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long-GOP
-srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
+srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
 srv: INFO   zmag      zmag-auto by <USER>: auto-backup off: copies only when asked (c)

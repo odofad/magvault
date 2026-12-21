@@ -2379,7 +2379,7 @@ error: `profiles` is a server command; this config directory is a client (`mode:
 ### settings set (serve applies it)
 $ ms settings set bins <W>/bins-moved
 --- stdout
-path.conf saved (bins: <W>/srv/bins → <W>/bins-moved); restart serve to use the new roots
+path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
 --- stderr
 --- exit 0
 
