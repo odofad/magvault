@@ -106,6 +106,34 @@ fn in_project(name: &str) -> String {
     }
 }
 
+/// A mag folder name without its UUID (`<day>_<location>_<camera>_<kind>`); an old
+/// `<day>_<uuid>` name, or one that is not a mag folder's, as it is.
+fn folder_head(folder: &str) -> String {
+    match crate::shared::rules::mag_folder(folder) {
+        Some(f) if f.location.is_some() => folder[..folder.len() - f.uuid.len() - 1].to_string(),
+        _ => folder.to_string(),
+    }
+}
+
+/// A folder name in rows of at most `w`, broken after a `_` where it can be.
+fn folder_rows(folder: &str, w: usize) -> Vec<String> {
+    let w = w.max(1);
+    let mut rows: Vec<String> = vec![String::new()];
+    for part in folder.split_inclusive('_') {
+        let last = rows.last_mut().expect("never empty");
+        if !last.is_empty() && last.chars().count() + part.chars().count() > w {
+            rows.push(String::new());
+        }
+        for ch in part.chars() {
+            if rows.last().is_some_and(|r| r.chars().count() >= w) {
+                rows.push(String::new());
+            }
+            rows.last_mut().expect("never empty").push(ch);
+        }
+    }
+    rows
+}
+
 fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let w = area.width.saturating_sub(4) as usize;
     let rows = area.height.saturating_sub(5) as usize;
@@ -113,12 +141,12 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
-        // d: the folder name, fixed for good; else the display name without the project.
-        // A folder name is cut at its end, keeping the day, location and camera; a display
-        // name in its middle, keeping the mag number.
+        // d: the folder name, fixed for good, without its UUID and cut at its end (the
+        // Player pane shows it whole); else the display name without the project, cut in its
+        // middle, keeping the mag number.
         let room = w.saturating_sub(word.len() + 3);
         let name = match (detail, l.names.get(&m.id)) {
-            (Detail::Tech, _) | (_, None) => cut(&m.folder, room),
+            (Detail::Tech, _) | (_, None) => cut(&folder_head(&m.folder), room),
             (Detail::Plain, Some(n)) => crate::tui::widgets::cut_name(&in_project(n), room),
         };
         let pad = w.saturating_sub(word.len() + 3);
@@ -182,6 +210,12 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     lines.push(Line::raw(""));
     if let Some(c) = l.clip() {
         lines.push(Line::raw(format!(" ▶  {}", cut_left(&c.rel, w.saturating_sub(4)))));
+    }
+    if let (Detail::Tech, Some(m)) = (detail, l.mags.get(l.msel)) {
+        lines.push(Line::styled(" mag folder", dim()));
+        // A UUID row fills the pane at 120 columns: it goes without the margin.
+        let rows = folder_rows(&m.folder, w).into_iter();
+        lines.extend(rows.map(|r| Line::raw(if r.chars().count() < w { format!(" {r}") } else { r })));
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(format!(" {}", "─".repeat(w.saturating_sub(2))), dim()));
@@ -351,6 +385,17 @@ mod tests {
             let t = screen_as(&l, w, h, Detail::Tech);
             assert!(t.contains("20261127_Serengeti_"), "{w}x{h}: a folder keeps its day and location\n{t}");
         }
+        // A long location: the list cuts it, the Player pane has the folder whole (d).
+        l.mags[1].folder = "20150101_Ngorongoro-Crater_FX6_video_0633749d-d09d-4155-b3f4-80f23f86eaa5".into();
+        l.msel = 1;
+        for (w, h) in [(120, 36), (150, 42)] {
+            let t = screen_as(&l, w, h, Detail::Tech);
+            assert!(t.contains("20150101_Ngorongoro"), "{w}x{h}\n{t}");
+            assert!(
+                t.contains("20150101_Ngorongoro-Crater_FX6_") && t.contains("0633749d-d09d-4155-b3f4-80f23f86eaa5"),
+                "{w}x{h}: whole\n{t}"
+            );
+        }
         l.names.insert(WARM.into(), "2025_05_17_ServalTest_FX6_Mag03".into());
         l.mags[1].folder = "20250412_55d0aa".into();
         for (w, h) in [(120, 36), (150, 42)] {
@@ -358,6 +403,18 @@ mod tests {
             assert!(s.contains("2025_05_17 FX6 Mag03"), "{w}x{h}\n{s}");
             assert!(screen_as(&l, w, h, Detail::Tech).contains("20250517_0cd8e1"), "{w}x{h}: d shows the folder");
         }
+    }
+
+    #[test]
+    fn a_folder_name_loses_its_uuid_in_the_list_and_wraps_after_its_underscores() {
+        let f = "20150101_Ngorongoro-Crater_FX6_video_0633749d-d09d-4155-b3f4-80f23f86eaa5";
+        assert_eq!(folder_head(f), "20150101_Ngorongoro-Crater_FX6_video");
+        assert_eq!(folder_head("20250412_0633749d-d09d-4155-b3f4-80f23f86eaa5").len(), 45, "old names whole");
+        assert_eq!(
+            folder_rows(f, 36),
+            ["20150101_Ngorongoro-Crater_FX6_", "video_", "0633749d-d09d-4155-b3f4-80f23f86eaa5"]
+        );
+        assert_eq!(folder_rows("abcdefgh", 3), ["abc", "def", "gh"], "a long part is broken");
     }
 
     #[test]
