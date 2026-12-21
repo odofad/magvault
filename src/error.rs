@@ -39,6 +39,9 @@ pub enum ErrorKind {
     Parse,
     /// A required value was not given (a new temp project's frame rate).
     Missing,
+    /// The server is not set up: no database (`magvault init` makes it). Its own exit
+    /// status, so systemd does not restart serve again and again.
+    NotSetUp,
 }
 
 impl ErrorKind {
@@ -56,7 +59,8 @@ impl ErrorKind {
             | ErrorKind::NotAdmin
             | ErrorKind::CommitterDown
             | ErrorKind::Parse
-            | ErrorKind::Missing => false,
+            | ErrorKind::Missing
+            | ErrorKind::NotSetUp => false,
         }
     }
 }

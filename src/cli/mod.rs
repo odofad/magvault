@@ -124,7 +124,9 @@ pub fn run() -> ExitCode {
         Ok(code) => code,
         Err(e) => {
             print_error(&e);
-            ExitCode::from(1)
+            // Not set up (no database): 78, EX_CONFIG. serve's unit names it in
+            // RestartPreventExitStatus=, so one clear error is the last word.
+            ExitCode::from(if e.kind() == crate::error::ErrorKind::NotSetUp { 78 } else { 1 })
         }
     }
 }

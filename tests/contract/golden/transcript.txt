@@ -798,6 +798,10 @@ SETTINGS (magvault.conf)
 FLAGS
   --once    one pass, then exit
 
+EXIT STATUS
+  78 not set up: no database at the path.conf's db root (run magvault init); the unit's
+  RestartPreventExitStatus=78 keeps systemd from starting it again and again
+
 EXAMPLE
   magvault --config /srv/magvault/config serve
 --- stderr

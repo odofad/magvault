@@ -237,10 +237,13 @@ impl Db {
     /// No file at `path`, or it cannot be opened.
     pub fn open_existing(path: &Path) -> Result<Db> {
         if !path.exists() {
-            crate::bail!(
-                "no database at {}: run `magvault init` (check path.conf if it should be there)",
-                path.display()
-            );
+            return Err(crate::error::Error::with(
+                crate::error::ErrorKind::NotSetUp,
+                format!(
+                    "no database at {}: run `magvault init` (check path.conf if it should be there)",
+                    path.display()
+                ),
+            ));
         }
         Db::open_flags(path, SQLITE_OPEN_READWRITE)
     }

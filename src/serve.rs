@@ -618,7 +618,9 @@ mod tests {
     fn serve_refuses_to_start_without_a_database() {
         let s = crate::testkit::server("serve-no-db");
         std::fs::remove_file(s.cfg.paths.db_file()).unwrap();
-        let e = run(&s.cfg, true).unwrap_err().into_msg();
+        let e = run(&s.cfg, true).unwrap_err();
+        assert_eq!(e.kind(), crate::error::ErrorKind::NotSetUp, "its own exit status (78)");
+        let e = e.into_msg();
         assert!(e.starts_with("no database at ") && e.contains("run `magvault init`"), "{e}");
         assert!(!s.cfg.paths.db_file().exists(), "nothing made");
         let logged: String = std::fs::read_dir(&s.cfg.paths.logs)

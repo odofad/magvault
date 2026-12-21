@@ -212,7 +212,11 @@ Setup on the server, until Phase 9's package ships it:
   [Service]
   RuntimeDirectory=magvault
   RuntimeDirectoryMode=0755
+  RestartPreventExitStatus=78
   ```
+
+  Exit status 78 is serve with no database (`magvault init` makes it): systemd then leaves it
+  stopped instead of restarting it every few seconds.
 
   Without it serve logs one WARN, `health file not written: /run/magvault is missing …`, and readers say `serve not running`.
 - For Vitalstatistix, `/etc/stix/apps.d/magvault` (root, mode 644):
