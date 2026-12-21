@@ -25,8 +25,8 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let wide = area.width >= 150;
     let [body, strip] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let [projects, mags, clips, right] = Layout::horizontal([
-        Constraint::Length(if wide { 26 } else { 24 }),
-        Constraint::Length(if wide { 33 } else { 31 }),
+        Constraint::Length(if wide { 26 } else { 22 }),
+        Constraint::Length(if wide { 36 } else { 33 }),
         Constraint::Fill(1),
         Constraint::Length(if wide { 50 } else { 38 }),
     ])
@@ -114,11 +114,13 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
         // d: the folder name, fixed for good; else the display name without the project.
+        // A folder name is cut at its end, keeping the day, location and camera; a display
+        // name in its middle, keeping the mag number.
+        let room = w.saturating_sub(word.len() + 3);
         let name = match (detail, l.names.get(&m.id)) {
-            (Detail::Tech, _) | (_, None) => m.folder.clone(),
-            (Detail::Plain, Some(n)) => in_project(n),
+            (Detail::Tech, _) | (_, None) => cut(&m.folder, room),
+            (Detail::Plain, Some(n)) => crate::tui::widgets::cut_name(&in_project(n), room),
         };
-        let name = crate::tui::widgets::cut_name(&name, w.saturating_sub(word.len() + 3));
         let pad = w.saturating_sub(word.len() + 3);
         lines.push(Line::from(vec![
             ratatui::text::Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))),
@@ -341,7 +343,16 @@ mod tests {
         assert_eq!(in_project("20250517_0cd8e1"), "20250517_0cd8e1", "not a display name: kept");
         let mut l = Library::default();
         fill(&mut l);
+        l.names.insert(WARM.into(), "2026_11_27_ServalTest_A7III_Mag13".into());
+        l.mags[1].folder = "20261127_Serengeti_CX350_video_0633749d-d09d-4155-b3f4-80f23f86eaa5".into();
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&l, w, h);
+            assert!(s.contains("2026_11_27 A7III Mag13"), "{w}x{h}: the camera whole\n{s}");
+            let t = screen_as(&l, w, h, Detail::Tech);
+            assert!(t.contains("20261127_Serengeti_"), "{w}x{h}: a folder keeps its day and location\n{t}");
+        }
         l.names.insert(WARM.into(), "2025_05_17_ServalTest_FX6_Mag03".into());
+        l.mags[1].folder = "20250412_55d0aa".into();
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&l, w, h);
             assert!(s.contains("2025_05_17 FX6 Mag03"), "{w}x{h}\n{s}");

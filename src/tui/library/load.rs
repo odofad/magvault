@@ -42,7 +42,9 @@ pub fn load(src: &dyn Source, ask: &LoadAsk) -> crate::error::Result<Loaded> {
     let mut l = Loaded { projects: src.projects()?, ..Loaded::default() };
     l.psel = at(l.projects.iter().map(|p| &p.id), &ask.keep.project, ask.psel);
     if let Some(p) = l.projects.get(l.psel) {
-        let mags = src.mags(&p.id)?;
+        // By display name, as `magvault mags` lists them: day, then camera and number.
+        let mut mags = src.mags(&p.id)?;
+        mags.sort_by(|a, b| a.name.cmp(&b.name));
         let hot = mags.iter().filter(|m| m.on_server && m.mag.status == MagStatus::Cold);
         l.hot = hot.map(|m| m.mag.id.clone()).collect();
         l.names = mags.iter().map(|m| (m.mag.id.clone(), m.name.clone())).collect();
