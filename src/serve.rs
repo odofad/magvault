@@ -199,7 +199,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut retained = std::time::Instant::now();
     let mut held = Held::default();
     let db = Db::open(&cfg.paths.db_file())?;
-    db::ensure_schema(&db)?;
+    db::ensure_schema_logged(&db, &log)?;
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
     if let Err(e) = crate::lists::keep_groups(cfg) {

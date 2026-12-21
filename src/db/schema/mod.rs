@@ -19,10 +19,28 @@ fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
 /// The database is in rollback-journal mode (PLAN.md "Producer key": `magvault-producer`
 /// opens it read-only, which WAL does not allow without write access to the folder).
 pub fn ensure_schema(db: &Db) -> Result<()> {
+    ensure_schema_from(db).map(drop)
+}
+
+/// [`ensure_schema`], logging an upgrade (INFO `system`: `database upgraded: schema 9 → 10`)
+/// so the daily log says when the database changed shape.
+///
+/// # Errors
+/// As [`ensure_schema`].
+pub fn ensure_schema_logged(db: &Db, log: &crate::log::Log) -> Result<()> {
+    if let Some(from) = ensure_schema_from(db)? {
+        log.info("system", &format!("database upgraded: schema {from} → {SCHEMA_VERSION}"));
+    }
+    Ok(())
+}
+
+/// The version the database was upgraded from, if it was.
+fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
     db.exec("PRAGMA journal_mode = DELETE;")?;
     db.exec(SCHEMA)?;
     db.init_meta(SCHEMA_VERSION)?;
     let mut v = db.schema_version()?;
+    let from = v;
     while let Some((_, step)) = STEPS.iter().find(|(from, _)| *from == v) {
         step(db)?;
         v += 1;
@@ -30,7 +48,8 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
     if v != SCHEMA_VERSION {
         crate::bail!("database schema version {v} is not supported by this build (expects {SCHEMA_VERSION})");
     }
-    crate::projects::store::ensure_unassigned(db)
+    crate::projects::store::ensure_unassigned(db)?;
+    Ok((from != v).then_some(from))
 }
 
 /// One upgrade: it starts at the version given beside it and sets the next one itself.
@@ -469,6 +488,29 @@ mod tests {
         assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by wium: 2 mag(s)")), Some(id));
         assert_eq!(merge_target("Merged into Night [not-a-uuid] by wium: 1 mag(s)"), None);
         assert_eq!(merge_target("Merged into Night"), None);
+    }
+
+    #[test]
+    fn an_upgrade_is_logged_once_and_a_current_database_says_nothing() {
+        let dir = std::env::temp_dir().join(format!("mv-db-uplog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("m.sqlite")).unwrap();
+        ensure_schema(&db).unwrap();
+        // Back at 9 (the columns stay; the step adds only what is missing).
+        db.exec("UPDATE meta SET value = '9' WHERE key = 'schema_version';").unwrap();
+        let log = crate::log::Log::new(&dir.join("logs"));
+        ensure_schema_logged(&db, &log).unwrap();
+        ensure_schema_logged(&db, &log).unwrap();
+        let text: String = std::fs::read_dir(dir.join("logs"))
+            .unwrap()
+            .flatten()
+            .map(|e| std::fs::read_to_string(e.path()).unwrap())
+            .collect();
+        let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
+        assert_eq!(lines.len(), 1, "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 10"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

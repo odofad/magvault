@@ -165,7 +165,7 @@ pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done>
     let db_file = cfg.paths.db_file();
     let fresh = !db_file.exists();
     let db = Db::open(&db_file)?;
-    db::ensure_schema(&db)?;
+    db::ensure_schema_logged(&db, &crate::log::Log::new(&cfg.paths.logs))?;
     if fresh {
         created.push(db_file);
     }

@@ -236,7 +236,7 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
     let db = Db::open(&cfg.paths.db_file())?;
-    db::ensure_schema(&db)?;
+    db::ensure_schema_logged(&db, &log)?;
     let plan = prepare(cfg, &db, &log, &a, ui)?;
 
     // ---- after confirmation: every failure is cleaned up and logged as ERROR ------------

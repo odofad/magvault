@@ -444,7 +444,7 @@ fn first_line(s: &str) -> &str {
 mod meta;
 mod schema;
 pub use meta::EncoderLive;
-pub use schema::{ensure_schema, SCHEMA_VERSION};
+pub use schema::{ensure_schema, ensure_schema_logged, SCHEMA_VERSION};
 
 #[cfg(test)]
 mod tests {
