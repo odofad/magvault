@@ -26,13 +26,13 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let [body, strip] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let [projects, mags, clips, right] = Layout::horizontal([
         Constraint::Length(if wide { 26 } else { 24 }),
-        Constraint::Length(if wide { 30 } else { 28 }),
+        Constraint::Length(if wide { 33 } else { 31 }),
         Constraint::Fill(1),
         Constraint::Length(if wide { 50 } else { 38 }),
     ])
     .areas(body);
     projects_pane(f, projects, l);
-    mags_pane(f, mags, l);
+    mags_pane(f, mags, l, detail);
     clips_pane(f, clips, l);
     export_pane(f, right, l, detail);
     let (warm, cold, pulling) = l.strip();
@@ -94,15 +94,31 @@ fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
     f.render_widget(Paragraph::new(lines).block(pane("1 Projects", l.pane() == Pane::Projects)), area);
 }
 
-fn mags_pane(f: &mut Frame, area: Rect, l: &Library) {
+/// A mag inside its project: the project is the one selected, so the name drops it
+/// (`2026_11_27 FX6 Mag03`); a name of another shape is kept.
+fn in_project(name: &str) -> String {
+    let mut back = name.rsplitn(3, '_');
+    match (back.next(), back.next(), back.next()) {
+        (Some(mag), Some(camera), Some(rest)) if rest.len() > 11 && rest.as_bytes()[10] == b'_' => {
+            format!("{} {camera} {mag}", &rest[..10])
+        }
+        _ => name.to_string(),
+    }
+}
+
+fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let w = area.width.saturating_sub(4) as usize;
     let rows = area.height.saturating_sub(5) as usize;
     let mut lines = vec![Line::raw("")];
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
-        let name = l.names.get(&m.id).unwrap_or(&m.folder);
-        let name = crate::tui::widgets::cut_name(name, w.saturating_sub(word.len() + 3));
+        // d: the folder name, fixed for good; else the display name without the project.
+        let name = match (detail, l.names.get(&m.id)) {
+            (Detail::Tech, _) | (_, None) => m.folder.clone(),
+            (Detail::Plain, Some(n)) => in_project(n),
+        };
+        let name = crate::tui::widgets::cut_name(&name, w.saturating_sub(word.len() + 3));
         let pad = w.saturating_sub(word.len() + 3);
         lines.push(Line::from(vec![
             ratatui::text::Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))),
@@ -272,8 +288,12 @@ mod tests {
     use ratatui::Terminal;
 
     fn screen(l: &Library, w: u16, h: u16) -> String {
+        screen_as(l, w, h, Detail::Plain)
+    }
+
+    fn screen_as(l: &Library, w: u16, h: u16, detail: Detail) -> String {
         let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-        t.draw(|f| draw(f, f.area(), l, Detail::Plain)).unwrap();
+        t.draw(|f| draw(f, f.area(), l, detail)).unwrap();
         let buf = t.backend().buffer();
         (0..h)
             .map(|y| (0..w).map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" ")).collect::<String>() + "\n")
@@ -308,6 +328,25 @@ mod tests {
         l.clips.clear();
         l.loading = true;
         assert!(screen(&l, 120, 36).contains("reading from the server"));
+    }
+
+    #[test]
+    fn a_mag_shows_its_day_camera_and_number_and_d_its_folder() {
+        assert_eq!(in_project("2026_11_27_ServalTest_FX6_Mag03"), "2026_11_27 FX6 Mag03");
+        assert_eq!(
+            in_project("2026_11_27_Big_Cat_Diary_VG20_Mag11"),
+            "2026_11_27 VG20 Mag11",
+            "underscores in the project"
+        );
+        assert_eq!(in_project("20250517_0cd8e1"), "20250517_0cd8e1", "not a display name: kept");
+        let mut l = Library::default();
+        fill(&mut l);
+        l.names.insert(WARM.into(), "2025_05_17_ServalTest_FX6_Mag03".into());
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&l, w, h);
+            assert!(s.contains("2025_05_17 FX6 Mag03"), "{w}x{h}\n{s}");
+            assert!(screen_as(&l, w, h, Detail::Tech).contains("20250517_0cd8e1"), "{w}x{h}: d shows the folder");
+        }
     }
 
     #[test]
