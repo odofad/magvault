@@ -338,7 +338,9 @@ wait Destination (fixed):
 wait custom_encode/$EF/default-320p/
 send y
 wait custom job
-wait queued: 2 clip(s), profile default-320p
+# One status row: the folder's UUID is shortened and the middle cut, so its end stays.
+wait ${EF: -36:8}… queued:
+wait default-320p/ (not a proxy)
 send e
 wait Profile Editor  ·  encoder profiles
 wait default-320p.enc

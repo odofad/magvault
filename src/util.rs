@@ -205,6 +205,39 @@ pub fn cut_in_project(name: &str, w: usize) -> String {
     }
 }
 
+/// A line for one row of `w` cells: a mag folder's UUID shortened to its first 8 characters
+/// (`…_video_a25b4c7b…`), then, if it still does not fit, `…` in its middle, so its end
+/// (what happened, where to) stays on screen.
+pub fn fit_line(s: &str, w: usize) -> String {
+    if s.chars().count() <= w {
+        return s.to_string();
+    }
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(at) = rest.find(|c: char| c.is_ascii_hexdigit()) {
+        let cand = rest.get(at..at + 36).unwrap_or("");
+        let before_ok = at == 0 || !rest.as_bytes()[at - 1].is_ascii_alphanumeric();
+        if before_ok && crate::shared::rules::mag_folder(&format!("20000101_{cand}")).is_some() {
+            out.push_str(&rest[..at + 8]);
+            out.push('…');
+            rest = &rest[at + 36..];
+        } else {
+            let next = at + rest[at..].chars().next().map_or(1, char::len_utf8);
+            out.push_str(&rest[..next]);
+            rest = &rest[next..];
+        }
+    }
+    out.push_str(rest);
+    let n = out.chars().count();
+    if n <= w {
+        return out;
+    }
+    let keep = w.saturating_sub(1);
+    let front: String = out.chars().take(keep / 2).collect();
+    let back: String = out.chars().skip(n - (keep - keep / 2)).collect();
+    format!("{front}…{back}")
+}
+
 /// The end of a text that does not fit, `…` in front: a path keeps its file name
 /// (`…STREAM/00000.MTS`).
 pub fn cut_left(s: &str, w: usize) -> String {
@@ -259,6 +292,22 @@ mod tests {
         assert_eq!(cut_in_project(n, 22), "2026_11_27 A7III Mag13");
         assert_eq!(cut_in_project(n, 20), "2026_11_27 A7… Mag13");
         assert_eq!(cut_in_project(n, 20).chars().count(), 20);
+    }
+
+    #[test]
+    fn a_long_line_shortens_its_uuids_then_cuts_its_middle() {
+        let f = "20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc";
+        let line =
+            format!("custom job b49385ed for {f} queued: 1 clip(s), to custom_encode/{f}/default-320p/ (not a proxy)");
+        assert_eq!(fit_line("short", 10), "short");
+        let fit = fit_line(&line, 180);
+        assert_eq!(
+            fit,
+            "custom job b49385ed for 20261127_Olduvai-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/20261127_Olduvai-Gorge_A7III_video_a25b4c7b…/default-320p/ (not a proxy)"
+        );
+        let cut = fit_line(&line, 100);
+        assert_eq!(cut.chars().count(), 100);
+        assert!(cut.starts_with("custom job b49385ed") && cut.ends_with("(not a proxy)"), "{cut}");
     }
 
     #[test]

@@ -57,7 +57,11 @@ pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
         (Some(p), _) => {
             Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
         }
-        (None, Some(n)) => Line::styled(format!(" {}", n.text), n.style()),
+        // One row: its end (where to, what happened) stays on screen.
+        (None, Some(n)) => Line::styled(
+            format!(" {}", crate::util::fit_line(&n.text, area.width.saturating_sub(1) as usize)),
+            n.style(),
+        ),
         _ => Line::styled(keys.to_string(), dim()),
     };
     f.render_widget(Paragraph::new(line), area);
