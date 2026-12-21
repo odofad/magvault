@@ -139,6 +139,11 @@ pub struct Preview {
     pub ffprobe: bool,
     /// What the card holds (D40): `video`, `photo` or `mixed`.
     pub kind: String,
+    /// Whether this card was dumped here, from its files and its volume: a typed path is
+    /// checked as a detected card is ([`with_dump`]).
+    pub dump: Option<DumpStatus>,
+    /// The card's files, as the dump ledger knows them.
+    pub fingerprint: String,
 }
 
 pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
@@ -265,6 +270,16 @@ fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> crate::ingest:
         .unwrap_or_else(|e| crate::ingest::PickLists { why_short: e.into_msg(), ..Default::default() })
 }
 
+/// The preview with the card's dump status, as `ingest` checks it before a pull (the
+/// fingerprint of its files and its volume's identity against this client's ledger).
+pub fn with_dump(mut p: Preview, path: &Path, cc: &ClientConfig, roots: &[PathBuf]) -> Preview {
+    let ledger = staging::dumps(cc);
+    let sets = fieldset::sets(&fieldset::drives(roots));
+    let identity = discover::identity_of_path(path, roots);
+    p.dump = Some(staging::card_status(&ledger, Some(&p.fingerprint), Some(&identity), &cc.staging, &sets));
+    p
+}
+
 /// Probe a card for the preview (same probe and guesses as `ingest`, nothing printed).
 pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String> {
     let ffprobe = probe::ffprobe_available();
@@ -286,6 +301,8 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
         mixed,
         ffprobe,
         kind: crate::ingest::card_facts(&p).kind,
+        dump: None,
+        fingerprint: crate::probe::card_fingerprint(&p.files),
     })
 }
 

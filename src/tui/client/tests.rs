@@ -183,6 +183,8 @@ pub(super) fn preview(path: &Path) -> Preview {
         mixed: Vec::new(),
         ffprobe: true,
         kind: "video".into(),
+        dump: None,
+        fingerprint: String::new(),
     }
 }
 

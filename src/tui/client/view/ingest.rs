@@ -29,11 +29,9 @@ fn dump_style(d: &DumpStatus) -> Style {
     }
 }
 
-/// Dump status of the chosen card (None: a typed path, not a detected card).
+/// Dump status of the chosen card (None: not read yet).
 fn chosen_dump(app: &App) -> Option<&DumpStatus> {
-    let src = app.source.as_ref()?;
-    let i = app.snap.cards.iter().position(|c| &c.volume.mount == src)?;
-    app.snap.dump.get(i)
+    app.chosen_dump()
 }
 
 pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
@@ -229,7 +227,7 @@ fn dump_lines(app: &App, s: &Path, card_in: usize) -> Vec<Line<'static>> {
             Span::raw(d.text()),
         ])),
         None if !app.snap.cards.iter().any(|c| c.volume.mount == s) => {
-            l.push(Line::styled(" Dump status  not checked (typed path)", dim()))
+            l.push(Line::styled(" Dump status  being checked", dim()))
         }
         None => {}
     }

@@ -204,5 +204,14 @@ mod tests {
             .find(|c| c.symbol() == "●")
             .unwrap();
         assert_eq!(dot.fg, ratatui::style::Color::Yellow, "never green on a match from another volume");
+        // A typed path is checked as a detected card is: its preview carries the status.
+        app.popup = None;
+        app.snap.cards.clear();
+        app.snap.dump.clear();
+        if let Some(Ok(p)) = app.preview.as_mut() {
+            p.dump = Some(DumpStatus::Safe { copies: 2 });
+        }
+        assert!(press(&mut app, &[ch('p')]).is_empty());
+        assert!(matches!(&app.popup, Some(Popup::Redump { .. })), "a typed path asks too");
     }
 }

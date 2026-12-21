@@ -36,10 +36,16 @@ fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], then: Op
     });
 }
 
-fn spawn_probe(tx: &Sender<Bg>, path: PathBuf, cameras: Vec<crate::profiles::CameraProfile>) {
-    let tx = tx.clone();
+fn spawn_probe(
+    tx: &Sender<Bg>,
+    cc: &ClientConfig,
+    roots: &[PathBuf],
+    path: PathBuf,
+    cameras: Vec<crate::profiles::CameraProfile>,
+) {
+    let (tx, cc, roots) = (tx.clone(), cc.clone(), roots.to_vec());
     std::thread::spawn(move || {
-        let r = data::preview(&path, &cameras);
+        let r = data::preview(&path, &cameras).map(|p| data::with_dump(p, &path, &cc, &roots));
         // The TUI has quit: nobody is waiting for this result.
         let _ = tx.send(Bg::Preview(path, r));
     });
@@ -178,7 +184,7 @@ impl Session<'_> {
         match action {
             Action::Quit => return ControlFlow::Break(()),
             Action::Refresh => self.refresh(app),
-            Action::Probe(path) => spawn_probe(&self.tx, path, app.snap.cameras.clone()),
+            Action::Probe(path) => spawn_probe(&self.tx, self.cc, &self.scan_roots, path, app.snap.cameras.clone()),
             Action::Cancel => interrupt::request(),
             Action::PrepareCancelled(what) => self.log.info("usb", &what),
             Action::Refused(line) => self.log.warn("fieldset", &line),

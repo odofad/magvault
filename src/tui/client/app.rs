@@ -601,12 +601,23 @@ impl App {
         v
     }
 
+    /// The chosen card's dump status: a detected card's from the scan, a typed path's from
+    /// its preview (`None` until it is read).
+    pub fn chosen_dump(&self) -> Option<&crate::client::staging::DumpStatus> {
+        let src = self.source.as_ref()?;
+        match self.snap.cards.iter().position(|c| &c.volume.mount == src) {
+            Some(i) => self.snap.dump.get(i),
+            None => match &self.preview {
+                Some(Ok(p)) => p.dump.as_ref(),
+                _ => None,
+            },
+        }
+    }
+
     /// "already dumped" text when the chosen card was dumped here, or its files match a mag.
     pub fn dumped_note(&self) -> Option<String> {
         use crate::client::staging::DumpStatus;
-        let src = self.source.as_ref()?;
-        let i = self.snap.cards.iter().position(|c| &c.volume.mount == src)?;
-        match self.snap.dump.get(i)? {
+        match self.chosen_dump()? {
             DumpStatus::NotDumped => None,
             d @ (DumpStatus::Safe { .. } | DumpStatus::Dumped { .. }) => Some(format!("Already dumped: this card was ingested here ({}).", d.text())),
             DumpStatus::Matches { .. } => Some("Already dumped: the files on this card match a mag ingested here from another volume (an image or copy of this card).".into()),
