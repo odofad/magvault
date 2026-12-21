@@ -246,6 +246,10 @@ fn from_db(cfg: &Config, d: &mut ZData, pools: &[Pool]) -> Result<()> {
     let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
     let named = crate::mag::names::Names::load(&db, &cams)?;
     d.names = all.iter().map(|m| (m.folder.clone(), named.or_folder(&m.id, &m.folder, None).to_string())).collect();
+    // By display name, as the Library and `magvault mags` list them: day, project, camera, number.
+    let by_name = |m: &crate::mag::store::MagSize| d.names.get(&m.folder).cloned().unwrap_or_default();
+    d.mags.sort_by_cached_key(by_name);
+    d.bin.sort_by_cached_key(by_name);
     d.all_mags = all;
     let names: std::collections::BTreeMap<String, String> =
         crate::projects::store::list(&db)?.into_iter().map(|p| (p.id, p.name)).collect();

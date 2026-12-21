@@ -16,9 +16,21 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-/// A mag as the lists show it: its display name (PLAN.md D1), cut in the middle to 16.
+/// A mag as the lists show it: its display name (PLAN.md D1), cut to [`NAME_W`] as D2 says.
 pub fn short(names: &std::collections::BTreeMap<String, String>, folder: &str) -> String {
-    crate::tui::widgets::cut_name(names.get(folder).map_or(folder, String::as_str), 16)
+    crate::tui::widgets::cut_name(names.get(folder).map_or(folder, String::as_str), NAME_W)
+}
+
+/// How wide a mag's name is in the lists: `2026_11_27 A7III Mag13` whole.
+pub const NAME_W: usize = 22;
+
+/// A mag in the mag list: inside its project when the list is filtered on one
+/// (`2026_11_27 A7III Mag13`, D1), else [`short`].
+fn listed(z: &Zmags, folder: &str) -> String {
+    match (z.project_id(), z.data.names.get(folder)) {
+        (Some(_), Some(n)) => crate::util::cut_in_project(n, NAME_W),
+        _ => short(&z.data.names, folder),
+    }
 }
 
 /// The whole screen: header, the view on show, keys line, footer, a question on top.
@@ -57,7 +69,7 @@ fn main_keys(w: u16) -> &'static str {
 /// The main view.
 pub fn draw(f: &mut Frame, area: Rect, z: &Zmags) {
     let [top, ops] = Layout::vertical([Constraint::Fill(1), Constraint::Length(7)]).areas(area);
-    let left_w = if area.width >= 150 { 62 } else { 50 };
+    let left_w = if area.width >= 150 { 68 } else { 56 };
     let [left, right] = Layout::horizontal([Constraint::Length(left_w), Constraint::Fill(1)]).areas(top);
     mags_pane(f, left, z);
     contents_pane(f, right, z);
@@ -78,7 +90,7 @@ fn mag_row(z: &Zmags, m: &MagSize, on: Focus, cols: &[&Tab]) -> Line<'static> {
     let n = z.data.copies(&m.id).len();
     let style = if n >= 2 { good() } else { warn() };
     let mut spans = vec![
-        Span::raw(format!(" {}{:<18}{:<11}", sel(on == Focus::On), short(&z.data.names, &m.folder), human(m.size))),
+        Span::raw(format!(" {}{:<24}{:<11}", sel(on == Focus::On), listed(z, &m.folder), human(m.size))),
         Span::styled(format!("{n:^6}"), style),
         Span::raw("  "),
     ];
@@ -106,7 +118,7 @@ fn columns(z: &Zmags, room: usize) -> (Vec<&Tab>, usize) {
 
 fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let w = area.width.saturating_sub(2) as usize;
-    let room = w.saturating_sub(42) / COL;
+    let room = w.saturating_sub(48) / COL;
     let (cols, hidden) = columns(z, room);
     let more = if hidden > 0 { format!("+{hidden}") } else { String::new() };
     let mut lines = vec![
@@ -115,7 +127,7 @@ fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         Line::raw(""),
         Line::styled(
             format!(
-                " {:<20}{:<11}{:<8}{}{more}",
+                " {:<26}{:<11}{:<8}{}{more}",
                 "  mag",
                 "size",
                 "copies",
@@ -230,7 +242,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
             let held = rows.iter().filter(|(p, _, _)| p.status == PlacementStatus::Complete).count();
             lines.extend(tab_head(t, held));
             lines.push(Line::raw(""));
-            lines.push(Line::styled(format!(" {:<20}{}", "mag", "size"), dim()));
+            lines.push(Line::styled(format!(" {:<26}{}", "mag", "size"), dim()));
             let room = (area.height as usize).saturating_sub(2 + lines.len() + 3);
             let start = (z.csel + 1).saturating_sub(room);
             for (i, (p, folder, size)) in rows.iter().enumerate().skip(start).take(room) {
@@ -238,12 +250,12 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
                     PlacementStatus::Complete => Span::styled(z.data.state_word(&p.mag_id), dim()),
                     PlacementStatus::Copying => Span::styled("copying", warn()),
                     PlacementStatus::Failed | PlacementStatus::Suspect => {
-                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(34)), warn())
+                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(40)), warn())
                     }
                 };
                 let on = i == z.csel && z.pane == Pane::Contents;
                 lines.push(Line::from(vec![
-                    Span::raw(format!(" {}{:<18}{:<12}", sel(on), short(&z.data.names, folder), human(*size))),
+                    Span::raw(format!(" {}{:<24}{:<12}", sel(on), short(&z.data.names, folder), human(*size))),
                     note,
                 ]));
             }

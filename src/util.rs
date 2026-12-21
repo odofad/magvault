@@ -178,6 +178,33 @@ fn without_day(s: &str) -> Option<&str> {
     day.then(|| &s[11..])
 }
 
+/// A mag's display name inside its project, the project in context (PLAN.md D1, D2): the
+/// project drops out (`2026_11_27 FX6 Mag03`); a name of another shape is kept.
+pub fn name_in_project(name: &str) -> String {
+    let mut back = name.rsplitn(3, '_');
+    match (back.next(), back.next(), back.next()) {
+        (Some(mag), Some(camera), Some(rest)) if rest.len() > 11 && rest.as_bytes()[10] == b'_' => {
+            format!("{} {camera} {mag}", &rest[..10])
+        }
+        _ => name.to_string(),
+    }
+}
+
+/// [`name_in_project`] cut to `w`: the number is kept whole, the camera cut at its end
+/// (`2026_11_27 PXW-F… Mag03`), the day last.
+pub fn cut_in_project(name: &str, w: usize) -> String {
+    let s = name_in_project(name);
+    if s.chars().count() <= w {
+        return s;
+    }
+    match s.rsplit_once(' ') {
+        Some((head, mag)) if w > mag.chars().count() + 2 => {
+            format!("{} {mag}", cut(head, w - mag.chars().count() - 1))
+        }
+        _ => cut_name(&s, w),
+    }
+}
+
 /// The end of a text that does not fit, `…` in front: a path keeps its file name
 /// (`…STREAM/00000.MTS`).
 pub fn cut_left(s: &str, w: usize) -> String {
@@ -221,6 +248,17 @@ mod tests {
         // Two projects' first mags no longer look the same.
         assert_ne!(cut_name("2026_12_20_ServalTest_VG20_Mag01", 16), cut_name("2026_12_20_P7-TempS_A7III_Mag01", 16));
         assert_eq!(cut_name("20261201_folder_without_a_day", 10), "202612…day", "not a display name");
+    }
+
+    #[test]
+    fn inside_its_project_a_name_drops_the_project_and_keeps_its_number() {
+        assert_eq!(name_in_project("2026_11_27_ServalTest_FX6_Mag03"), "2026_11_27 FX6 Mag03");
+        assert_eq!(name_in_project("2026_11_27_Big_Cat_Diary_VG20_Mag11"), "2026_11_27 VG20 Mag11");
+        assert_eq!(name_in_project("20250517_0cd8e1"), "20250517_0cd8e1", "not a display name: kept");
+        let n = "2026_11_27_ServalTest_A7III_Mag13";
+        assert_eq!(cut_in_project(n, 22), "2026_11_27 A7III Mag13");
+        assert_eq!(cut_in_project(n, 20), "2026_11_27 A7… Mag13");
+        assert_eq!(cut_in_project(n, 20).chars().count(), 20);
     }
 
     #[test]

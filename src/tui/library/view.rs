@@ -94,18 +94,6 @@ fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
     f.render_widget(Paragraph::new(lines).block(pane("1 Projects", l.pane() == Pane::Projects)), area);
 }
 
-/// A mag inside its project: the project is the one selected, so the name drops it
-/// (`2026_11_27 FX6 Mag03`); a name of another shape is kept.
-fn in_project(name: &str) -> String {
-    let mut back = name.rsplitn(3, '_');
-    match (back.next(), back.next(), back.next()) {
-        (Some(mag), Some(camera), Some(rest)) if rest.len() > 11 && rest.as_bytes()[10] == b'_' => {
-            format!("{} {camera} {mag}", &rest[..10])
-        }
-        _ => name.to_string(),
-    }
-}
-
 /// A mag folder name without its UUID (`<day>_<location>_<camera>_<kind>`); an old
 /// `<day>_<uuid>` name, or one that is not a mag folder's, as it is.
 fn folder_head(folder: &str) -> String {
@@ -147,7 +135,7 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
         let room = w.saturating_sub(word.len() + 3);
         let name = match (detail, l.names.get(&m.id)) {
             (Detail::Tech, _) | (_, None) => cut(&folder_head(&m.folder), room),
-            (Detail::Plain, Some(n)) => crate::tui::widgets::cut_name(&in_project(n), room),
+            (Detail::Plain, Some(n)) => crate::util::cut_in_project(n, room),
         };
         let pad = w.saturating_sub(word.len() + 3);
         lines.push(Line::from(vec![
@@ -368,13 +356,6 @@ mod tests {
 
     #[test]
     fn a_mag_shows_its_day_camera_and_number_and_d_its_folder() {
-        assert_eq!(in_project("2026_11_27_ServalTest_FX6_Mag03"), "2026_11_27 FX6 Mag03");
-        assert_eq!(
-            in_project("2026_11_27_Big_Cat_Diary_VG20_Mag11"),
-            "2026_11_27 VG20 Mag11",
-            "underscores in the project"
-        );
-        assert_eq!(in_project("20250517_0cd8e1"), "20250517_0cd8e1", "not a display name: kept");
         let mut l = Library::default();
         fill(&mut l);
         l.names.insert(WARM.into(), "2026_11_27_ServalTest_A7III_Mag13".into());

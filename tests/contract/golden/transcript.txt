@@ -1996,10 +1996,10 @@ bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
 $ ms zmags mags
 --- stdout
 mag                                           project             size      copies
-2025_05_23_Field_A7SIII_Mag03                 Field               380.0 KB  none
-2025_05_22_Field_A7SIII_Mag04                 Field               380.0 KB  none
-2025_05_21_Field_A7SIII_Mag02                 Field               380.0 KB  none
 2025_05_20_Field_A7SIII_Mag01                 Field               380.0 KB  none
+2025_05_21_Field_A7SIII_Mag02                 Field               380.0 KB  none
+2025_05_22_Field_A7SIII_Mag04                 Field               380.0 KB  none
+2025_05_23_Field_A7SIII_Mag03                 Field               380.0 KB  none
 --- stderr
 --- exit 0
 
@@ -2136,33 +2136,33 @@ error: --out: write the key to a full path (starting with /)
 $ ms logging
 --- stdout
 mag                                           project                   logged    complete
-2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
-2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
-2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
 2025_05_20_Field_A7SIII_Mag01                 Field                     0/2       
+2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
+2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
+2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
 --- stderr
 --- exit 0
 
 ### logging set
-$ ms logging set 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 rating=4 tags=dusk; crowd slow_motion=yes
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 rating=4 tags=dusk; crowd slow_motion=yes
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250523_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
-the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
+the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 --- stderr
 --- exit 0
 
 ### logging set: not a field
-$ ms logging set 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 mood=calm
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 mood=calm
 --- stdout
 --- stderr
 error: "mood" is not a logging field (description, technical_note, rating, slow_motion, shot_type, tags, camera_operator, director_producer)
 --- exit 1
 
 ### logging show
-$ ms logging show 20250523_E2E-Field_A7SIII_mixed_<UUID>
+$ ms logging show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
+mag      2025_05_20_Field_A7SIII_Mag01
+folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 logged   1 of 2 clips
 
@@ -2176,16 +2176,16 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4  (3840x2160 · 25 fps · 0:04 · proxy pending)
 --- exit 0
 
 ### logging complete: unlogged clips, no --yes
-$ ms logging complete 20250523_E2E-Field_A7SIII_mixed_<UUID>
+$ ms logging complete 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
-error: mark the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> complete with 1 of 2 clips logged (the unlogged clips stay as they are): add --yes to go ahead; nothing was done
+error: mark the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> complete with 1 of 2 clips logged (the unlogged clips stay as they are): add --yes to go ahead; nothing was done
 --- exit 1
 
 ### logging revert --yes
-$ ms logging revert 20250523_E2E-Field_A7SIII_mixed_<UUID> --yes
+$ ms logging revert 20250520_E2E-Field_A7SIII_mixed_<UUID> --yes
 --- stdout
-logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 --- stderr
 --- exit 0
 
@@ -2201,10 +2201,10 @@ mag                                           state       project
 --- exit 0
 
 ### mags show
-$ ms mags show 20250523_E2E-Field_A7SIII_mixed_<UUID>
+$ ms mags show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
+mag      2025_05_20_Field_A7SIII_Mag01
+folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
 
@@ -2214,7 +2214,7 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 --- exit 0
 
 ### mags pull: a server
-$ ms mags pull 20250523_E2E-Field_A7SIII_mixed_<UUID>
+$ ms mags pull 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
 error: mags pull is for a client: the server has the proxies
@@ -2243,7 +2243,7 @@ error: there is an export named Cuts already (`exports add` adds to it)
 --- exit 1
 
 ### exports add
-$ ms exports add Cuts 20250523_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4
+$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4
 --- stdout
 PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
 --- stderr
@@ -2256,7 +2256,7 @@ export   Cuts
 started  not started (`exports start`)
 
 clips (1)
-  20250523_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
+  20250520_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
 --- stderr
 --- exit 0
 
@@ -2275,10 +2275,10 @@ error: `logging` is a server command; this config directory is a client (`mode: 
 --- exit 1
 
 ### client mags show (through the gate)
-$ mc mags show 20250523_E2E-Field_A7SIII_mixed_<UUID>
+$ mc mags show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-mag      2025_05_23_Field_A7SIII_Mag03
-folder   20250523_E2E-Field_A7SIII_mixed_<UUID>
+mag      2025_05_20_Field_A7SIII_Mag01
+folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
 
@@ -2294,7 +2294,7 @@ export   Cuts
 started  <TIME>
 
 clips (1)
-  20250523_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
+  20250520_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
 --- stderr
 --- exit 0
 

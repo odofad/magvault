@@ -47,7 +47,7 @@ pub fn load(cfg: &Config) -> LogData {
         let projects = crate::projects::store::list(&db)?;
         let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
         let names = crate::mag::names::Names::load(&db, &crate::profiles::load_cameras(&cfg.paths.cameras).profiles)?;
-        let mags = store::log_mags(&db)?
+        let mut mags: Vec<MagRow> = store::log_mags(&db)?
             .into_iter()
             .map(|m| MagRow {
                 project: label(&m.project_id),
@@ -55,6 +55,8 @@ pub fn load(cfg: &Config) -> LogData {
                 mag: m,
             })
             .collect();
+        // By display name, as the Library and `magvault mags` list them.
+        mags.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(LogData { mags, tags: store::tag_names(&db)?, people: store::person_names(&db)?, error: None })
     };
     read().unwrap_or_else(|e| LogData { error: Some(e.into_msg()), ..Default::default() })

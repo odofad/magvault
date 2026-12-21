@@ -134,14 +134,14 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
         Line::raw(""),
         Line::raw(cut(&head, w)),
         Line::raw(""),
-        Line::styled(format!(" {:<24}{:<12}copies on", "    mag", "size"), dim()),
+        Line::styled(format!(" {:<30}{:<12}copies on", "    mag", "size"), dim()),
     ];
     let room = (area.height as usize).saturating_sub(2 + l.len() + 3);
     let start = (b.sel + 1).saturating_sub(room);
     for (i, m) in d.bin.iter().enumerate().skip(start).take(room) {
         let mark = if b.marked.contains(&m.id) { "[x]" } else { "[ ]" };
         let row = format!(
-            " {}{mark} {:<18}{:<12}{}",
+            " {}{mark} {:<24}{:<12}{}",
             sel(i == b.sel),
             super::view::short(&d.names, &m.folder),
             human(m.size),
@@ -159,7 +159,7 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
             crate::tui::widgets::warn(),
         ));
         for (f, size) in waiting.iter().take(4) {
-            l.push(Line::styled(format!("     {:<18}{}", super::view::short(&d.names, f), human(*size)), dim()));
+            l.push(Line::styled(format!("     {:<24}{}", super::view::short(&d.names, f), human(*size)), dim()));
         }
     }
     l.push(Line::raw(""));
@@ -307,7 +307,7 @@ mod tests {
         assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");
         assert!(
             s.contains(&format!(
-                "{:<18}{size}",
+                "{:<24}{size}",
                 super::super::view::short(&a.zmag.data.names, &a.zmag.data.bin[0].folder)
             )),
             "{s}"

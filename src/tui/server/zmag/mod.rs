@@ -690,7 +690,14 @@ mod tests {
         assert_eq!((d.tabs.len(), d.tabs[0].id.as_str()), (1, "zmag-07"), "known to the database, not plugged in");
         let sc = screen(&a, 120, 36);
         assert!(sc.contains("zmag-07  backup · not plugged in"), "{sc}");
-        assert!(sc.contains("queued  ACME_Campa…Mag01 → zmag-07 (waits until it is mounted)"), "{sc}");
+        assert!(sc.contains("queued  ACME_Campaign_20…Mag01 → zmag-07 (waits until it is mounted)"), "{sc}");
+        // Filtered on its project, a mag reads inside it: day, camera, number.
+        a.zmag.project = 1;
+        let name = a.zmag.data.names.values().next().unwrap().clone();
+        let inside = crate::util::name_in_project(&name);
+        assert!(inside.ends_with(" Mag01") && !inside.contains("ACME"), "{inside}");
+        assert!(screen(&a, 120, 36).contains(&inside), "{name}");
+        a.zmag.project = 0;
         // The helper is not installed here: it did not run; said on screen and in the log.
         perform(&s.cfg, &mut a, ZAct::Helper(Op::Scrub("zmag-07".into()), Some(Pw("pw".into()))));
         assert!(matches!(&a.popup, Some(Popup::Failed(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);

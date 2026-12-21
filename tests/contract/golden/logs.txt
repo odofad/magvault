@@ -52,8 +52,8 @@ srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq
 srv: INFO   library   export-add by <USER>: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
 srv: INFO   library   export-create by <USER>: export Cuts created for Field
 srv: INFO   library   export-start by <USER>: export Cuts started: 1 warm clip(s) (the media copy comes later)
-srv: INFO   logging   log-card by <USER>: the logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
-srv: INFO   logging   log-revert by <USER>: logging of 20250523_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+srv: INFO   logging   log-card by <USER>: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+srv: INFO   logging   log-revert by <USER>: logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 srv: INFO   profiles  encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   profiles  encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   profiles  profile-delete by <USER>: encoder profile review-540 deleted by <USER>: <W>/server/encoders/review-540.enc
