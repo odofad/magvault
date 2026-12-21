@@ -203,7 +203,7 @@ Problems, most serious first:
 - `copy of <mag> on <zmag> suspect`;
 - `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again.
 
-A reader treats a file missing or older than 5 minutes as `serve not running`. The gate's `health` answers that case in the same format, so a reader on another machine needs one parser.
+A reader treats a file missing or older than 5 minutes as `serve not running`. The gate's `health` answers that case in the same format, so a reader on another machine needs one parser. With the unit below, systemd removes `/run/magvault` when serve stops, so the file is gone at once and readers say `serve not running` from the first second; the 5 minutes are for a serve that hangs while its file stays.
 
 Setup on the server, until Phase 9's package ships it:
 - serve's unit makes the folder (`sudo systemctl edit magvault-serve`):

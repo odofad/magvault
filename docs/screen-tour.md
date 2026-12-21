@@ -14,9 +14,9 @@ Colour matters (PNG too): **[c]**.
 | Project manager | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
 | Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
 | Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |
-| Library | `library` | projects / mags / clips with nothing open; a hot & cold mag **[c]**; export name popup with existing exports listed; export name refused (another project's name) **[c]**; an export open with clips warm / cold / pulling **[c]**; export started |
+| Library | `library` | projects / mags / clips with nothing open; a hot & cold mag **[c]**; export name popup with the selected project's earlier exports listed (a project with none lists none); export name refused (another project's name) **[c]**; an export open with clips warm / cold / pulling **[c]**; export started |
 | Export bins | `bins` | list of exports; one export's clips; empty |
-| Settings | `settings` | as admin; as a producer (read-only); a value refused **[c]** |
+| Settings | `settings` | as admin; as a producer: refused with a notice (Settings are the admin's); a value refused **[c]** |
 | Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |
 | Key module | `keys` | key list; generate (key shown: redact the key body in the capture); Esc on the shown private key (revoked); USB export (until Phase 10 removes it); accept a public key |
 | Zmag manager, main | `zmag` | no zmag; one zmag selected with mags and copies; nine zmags (tab strip scrolled, ‹ ›); a forgotten zmag selected; a remote station's zmag; copy running with progress; a burst of `c` kept while waiting **[c]**; eject confirm; forget popup (name typed); import (`i`) password popup |
