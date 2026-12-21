@@ -87,7 +87,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let keys = if locked {
         " x abort ingest  ·  d details  ·  inputs locked until verified  ·  Esc blocked while copying"
     } else {
-        " ←→ pane · ↑↓ item · Enter pick · n new temp project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard"
+        " ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard"
     };
     f.render_widget(Paragraph::new(keys).style(dim()), foot);
 }
@@ -332,7 +332,7 @@ fn details_pane(f: &mut Frame, details: Rect, app: &App) {
     let location = d.location.clone().unwrap_or_else(|| "(pick one)".into());
     let operator = match app.snap.lists.people.iter().find(|p| Some(&p.id) == d.operator.as_ref()) {
         Some(p) => p.name.clone(),
-        None => "(not set: say who in Notes)".into(),
+        None => "(not set)".into(),
     };
     let vals = [cam, d.format.clone(), d.gamma.clone(), d.gamut.clone(), shoot, notes, model, location, operator];
     let names = ["Camera", "Format", "Gamma", "Gamut", "Shoot day", "Notes", "Model", "Location", "Operator"];
@@ -525,6 +525,7 @@ fn server_row(app: &App, cur: &str) -> String {
         }
         ServerState::Offline(..) => "offline — the mag waits locally".to_string(),
         ServerState::NotConfigured => "none configured".into(),
+        ServerState::Connecting => "connecting…".into(),
     };
     let host = if tech && !app.snap.server.host().is_empty() {
         format!("  ({})", app.snap.server.host())

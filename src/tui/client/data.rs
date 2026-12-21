@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 /// PLAN.md "Client ↔ server status": ready only when the committer answers.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerState {
+    /// Before the first answer: the screen opens before the server is reached.
+    Connecting,
     NotConfigured,
     /// Gate up and `magvault serve` alive (host).
     Ready(String),
@@ -34,12 +36,13 @@ impl ServerState {
             ServerState::CommitterDown(..) => crate::client::COMMITTER_DOWN,
             ServerState::Offline(..) => "server offline",
             ServerState::NotConfigured => "no server configured",
+            ServerState::Connecting => "connecting…",
         }
     }
     pub fn host(&self) -> &str {
         match self {
             ServerState::Ready(h) | ServerState::CommitterDown(h, _) | ServerState::Offline(h, _) => h,
-            ServerState::NotConfigured => "",
+            ServerState::NotConfigured | ServerState::Connecting => "",
         }
     }
 }
@@ -91,7 +94,7 @@ pub struct Snapshot {
 impl Snapshot {
     pub fn empty(staging: PathBuf) -> Snapshot {
         Snapshot {
-            server: ServerState::NotConfigured,
+            server: ServerState::Connecting,
             staging,
             staging_pending: Vec::new(),
             staging_synced: Vec::new(),
@@ -291,6 +294,13 @@ mod tests {
     use super::*;
     use crate::tui::client::app::App;
     use crate::tui::client::tests::{screen, snapshot};
+
+    #[test]
+    fn the_first_frame_says_connecting_not_no_server() {
+        let app = App::new(Snapshot::empty(PathBuf::from("/tmp/staging")), Vec::new());
+        let s = screen(&app, 120, 36, "connecting");
+        assert!(s.contains("○ connecting…") && !s.contains("no server configured"), "{s}");
+    }
 
     #[test]
     fn recent_activity_reads_daily_logs_only_and_keeps_context_with_its_entry() {

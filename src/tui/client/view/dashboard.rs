@@ -136,6 +136,7 @@ fn server_pane(f: &mut Frame, srv: Rect, app: &App) {
             }
         }
         ServerState::NotConfigured => s.push(Line::raw(" Mags stay local (no server in the config).")),
+        ServerState::Connecting => s.push(Line::raw(" Asking the server; nothing is sent yet.")),
     }
     if tech {
         s.push(Line::styled(format!(" host {}", app.snap.server.host()), dim()));

@@ -73,6 +73,7 @@ fn ingest_help() -> Vec<String> {
         "              are made in the Project manager. A card that does not meet the".to_string(),
         "              requirements is a warning, not a stop; it is logged to the project.".to_string(),
         "  4 Details   camera, format, gamma, gamut, shoot day, notes; location, operator".to_string(),
+        "              (an operator not on the list: leave it not set and say who in Notes)".to_string(),
         "  5 Targets   local staging, server, field set (Enter / space toggles)".to_string(),
         "".to_string(),
         "  p pull   o Prepare a USB drive   c Clean a synced set   y sync   r rescan   l log".to_string(),
