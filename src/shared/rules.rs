@@ -6,16 +6,76 @@
 
 use std::collections::BTreeMap;
 
-/// Mag folder name: `YYYYMMDD_<lowercase UUID>` (45 characters).
-pub fn is_mag_folder(name: &str) -> bool {
-    let b = name.as_bytes();
-    if b.len() != 45 || !b[..8].iter().all(u8::is_ascii_digit) || b[8] != b'_' {
-        return false;
+/// What a card holds, the last word of a folder name before its UUID (PLAN.md D40).
+pub const MAG_KINDS: [&str; 3] = ["video", "photo", "mixed"];
+/// The longest location in a folder name (D37).
+pub const FOLDER_LOCATION_MAX: usize = 24;
+/// The longest camera in a folder name (D37).
+pub const FOLDER_CAMERA_MAX: usize = 12;
+
+/// A mag folder name's parts (PLAN.md D37): `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>`,
+/// or `<YYYYMMDD>_<uuid>` as mags before Phase 7 have it. Read from the front (the date)
+/// and the end (the UUID), never by position in the middle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MagFolder<'a> {
+    /// `YYYYMMDD`, the shoot day.
+    pub date: &'a str,
+    pub location: Option<&'a str>,
+    pub camera: Option<&'a str>,
+    pub kind: Option<&'a str>,
+    /// The mag's UUID, lowercase.
+    pub uuid: &'a str,
+}
+
+/// The parts of a mag folder name; `None` when it is not one.
+pub fn mag_folder(name: &str) -> Option<MagFolder<'_>> {
+    if !name.is_ascii() || name.len() < 45 {
+        return None;
     }
-    b[9..].iter().enumerate().all(|(i, c)| match i {
-        8 | 13 | 18 | 23 => *c == b'-',
-        _ => c.is_ascii_digit() || (b'a'..=b'f').contains(c),
-    })
+    let (date, rest) = name.split_at(8);
+    let (head, uuid) = name.split_at(name.len() - 36);
+    if !date.bytes().all(|c| c.is_ascii_digit()) || !rest.starts_with('_') || !head.ends_with('_') {
+        return None;
+    }
+    let uuid_ok = uuid.bytes().enumerate().all(|(i, c)| match i {
+        8 | 13 | 18 | 23 => c == b'-',
+        _ => c.is_ascii_digit() || (b'a'..=b'f').contains(&c),
+    });
+    if !uuid_ok {
+        return None;
+    }
+    let mut f = MagFolder { date, location: None, camera: None, kind: None, uuid };
+    if name.len() == 45 {
+        return Some(f);
+    }
+    let middle = &name[9..name.len() - 37];
+    let parts: Vec<&str> = middle.split('_').collect();
+    let &[location, camera, kind] = parts.as_slice() else { return None };
+    if !folder_word(location, FOLDER_LOCATION_MAX) || !folder_word(camera, FOLDER_CAMERA_MAX) {
+        return None;
+    }
+    if !MAG_KINDS.contains(&kind) {
+        return None;
+    }
+    (f.location, f.camera, f.kind) = (Some(location), Some(camera), Some(kind));
+    Some(f)
+}
+
+/// A word of a folder name: letters, digits and `-`, a letter or digit first, at most `max`.
+fn folder_word(w: &str, max: usize) -> bool {
+    w.len() <= max
+        && w.bytes().next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && w.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+}
+
+/// A mag folder name, in either form ([`mag_folder`]).
+pub fn is_mag_folder(name: &str) -> bool {
+    mag_folder(name).is_some()
+}
+
+/// The mag's UUID, from the end of its folder name.
+pub fn mag_folder_uuid(name: &str) -> Option<&str> {
+    mag_folder(name).map(|f| f.uuid)
 }
 
 /// Set label: upper-case letters, digits and `-`, starting with a letter or digit, at most
@@ -184,6 +244,43 @@ mod tests {
         assert!(!is_mag_folder(&MAG.to_uppercase()), "upper-case hex is not ours");
         assert!(!is_mag_folder(&MAG.replace('_', "-")));
         assert!(!is_mag_folder(&MAG[..44]));
+    }
+
+    #[test]
+    fn a_folder_name_is_read_from_the_front_and_the_end() {
+        let uuid = &MAG[9..];
+        let old = mag_folder(MAG).unwrap();
+        assert_eq!((old.date, old.uuid, old.location, old.kind), ("20261120", uuid, None, None));
+        let name = format!("20250520_Maasai-Mara_FX6_video_{uuid}");
+        let new = mag_folder(&name).unwrap();
+        assert_eq!(
+            new,
+            MagFolder {
+                date: "20250520",
+                location: Some("Maasai-Mara"),
+                camera: Some("FX6"),
+                kind: Some("video"),
+                uuid
+            }
+        );
+        assert_eq!(mag_folder_uuid(&name), Some(uuid));
+        for ok in ["20250520_Mara_Mixed_mixed_", "20250520_Ngorongoro-Crater-East_ABCDEFGHIJKL_photo_"] {
+            assert!(is_mag_folder(&format!("{ok}{uuid}")), "{ok}");
+        }
+        for bad in [
+            "20250520_Mara_FX6_audio_",
+            "20250520_Mara_FX6_",
+            "20250520_Mara_FX6_video_x_",
+            "20250520_Mara__video_",
+            "20250520_-Mara_FX6_video_",
+            "20250520_Mara Plains_FX6_video_",
+            "20250520_Mara_ABCDEFGHIJKLM_video_",
+            "20250520_Ngorongoro-Crater-Eastern_FX6_video_",
+            "20250520_Märа_FX6_video_",
+            "2025052_Mara_FX6_video_",
+        ] {
+            assert!(!is_mag_folder(&format!("{bad}{uuid}")), "{bad}");
+        }
     }
 
     #[test]

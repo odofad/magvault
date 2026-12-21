@@ -45,7 +45,8 @@ def tree(root, skip_internal):
 
 
 # ---- folder name -----------------------------------------------------------------
-m = re.fullmatch(r"(\d{8})_([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})", folder)
+# Date from the front, UUID from the end; the location, camera and kind between them (D37).
+m = re.fullmatch(r"(\d{8})_(?:[A-Za-z0-9][A-Za-z0-9-]{0,23}_[A-Za-z0-9][A-Za-z0-9-]{0,11}_(?:video|photo|mixed)_)?([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})", folder)
 assert m, folder
 mag_uuid = m.group(2)
 if shutil.which("ffprobe"):

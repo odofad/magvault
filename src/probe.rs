@@ -29,6 +29,27 @@ pub fn is_media_name(name: &str) -> bool {
     MEDIA_EXT.contains(&ext_lower(name).as_str())
 }
 
+/// Still images: JPEG, HEIF and the cameras' RAW formats.
+const STILL_EXT: &[&str] = &[
+    "jpg", "jpeg", "heic", "heif", "hif", "tif", "tiff", "dng", "arw", "srf", "sr2", "cr2", "cr3", "crw", "nef", "nrw",
+    "raf", "rw2", "orf", "pef", "srw", "x3f", "3fr", "iiq",
+];
+
+/// A photo on a card: a still image in its `DCIM` folder (the DCF layout every stills camera
+/// writes). Stills elsewhere are a video camera's thumbnails (`THMBNL/C0001T01.JPG`).
+pub fn is_photo_path(rel: &str) -> bool {
+    let name = file_name(rel);
+    STILL_EXT.contains(&ext_lower(&name).as_str())
+        && !name.starts_with("._")
+        && Path::new(rel).components().any(|c| c.as_os_str().eq_ignore_ascii_case("DCIM"))
+}
+
+/// A clip on a card (by extension; an AppleDouble `._` file is not).
+pub fn is_video_path(rel: &str) -> bool {
+    let name = file_name(rel);
+    is_media_name(&name) && !name.starts_with("._")
+}
+
 /// `rel` (one or more `/`-separated parts) under `root`, matching each part
 /// case-insensitively (cards are FAT/exFAT; profiles write `PRIVATE/M4ROOT`).
 pub fn find_dir_ci(root: &Path, rel: &str) -> Option<PathBuf> {

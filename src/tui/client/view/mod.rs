@@ -32,8 +32,15 @@ pub const MIN_H: u16 = 36;
 
 // ---- plain wording ----------------------------------------------------------------------
 
+/// "mag 2025-05-20", with its location and camera when the name has them (D37).
 fn mag_day(folder: &str) -> String {
-    format!("mag {}-{}-{}", &folder[0..4], &folder[4..6], &folder[6..8])
+    let Some(f) = crate::shared::rules::mag_folder(folder) else { return folder.to_string() };
+    let d = f.date;
+    let day = format!("mag {}-{}-{}", &d[0..4], &d[4..6], &d[6..8]);
+    match (f.location, f.camera) {
+        (Some(l), Some(c)) => format!("{day} {l} {c}"),
+        _ => day,
+    }
 }
 
 /// Hide technical tokens unless details are on: a mag folder becomes "mag 2026-11-20",
@@ -236,5 +243,7 @@ mod tests {
         let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
         assert_eq!(scrub(&raw, false), "Mag mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
         assert_eq!(scrub(&raw, true), raw);
+        let named = "20250520_Maasai-Mara_FX6_video_cce28b9f-0000-4000-8000-000000000002";
+        assert_eq!(scrub(&format!("Mag {named} synced."), false), "Mag mag 2025-05-20 Maasai-Mara FX6 synced.");
     }
 }

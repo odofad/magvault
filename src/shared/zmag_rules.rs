@@ -62,16 +62,10 @@ pub fn dataset_refusal(pool: &str, listed: &str) -> Option<String> {
 /// deletes it (`zmag-clear`), which deletes nothing else.
 pub const CLEARING: &str = ".clearing-";
 
-/// A mag folder name: `YYYYMMDD_<uuid>` (36 characters of hex and dashes).
+/// A mag folder name, in either form (`rules::mag_folder`, PLAN.md D37). The helper
+/// compiles `rules` beside this file, as the main program does.
 pub fn valid_mag_folder(name: &str) -> bool {
-    let Some((date, id)) = name.split_once('_') else { return false };
-    date.len() == 8
-        && date.bytes().all(|c| c.is_ascii_digit())
-        && id.len() == 36
-        && id
-            .bytes()
-            .enumerate()
-            .all(|(i, c)| if [8, 13, 18, 23].contains(&i) { c == b'-' } else { c.is_ascii_hexdigit() })
+    super::rules::is_mag_folder(name)
 }
 
 /// `zmag-01` … `zmag-999`: two or three digits.
@@ -262,11 +256,13 @@ mod tests {
     #[test]
     fn mag_folder_names() {
         assert!(valid_mag_folder("20261127_fbbc7e00-0000-4000-8000-000000000000"));
+        assert!(valid_mag_folder("20261127_Maasai-Mara_FX6_video_fbbc7e00-0000-4000-8000-000000000000"), "D37");
         for bad in [
             "20261127_x",
             "2026112_fbbc7e00-0000-4000-8000-000000000000",
             "../etc",
             "20261127_fbbc7e00-0000-4000-8000-00000000000/",
+            "20261127_../x_FX6_video_fbbc7e00-0000-4000-8000-000000000000",
             "",
         ] {
             assert!(!valid_mag_folder(bad), "{bad}");

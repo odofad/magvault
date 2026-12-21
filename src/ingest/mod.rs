@@ -46,7 +46,7 @@ use commit::resolve_320p_profile;
 pub use commit::{commit_db, proxy_profile_id};
 pub use copy::{parse_progress2, rsync_copy, rsync_to};
 pub use guard::{warn_stale_incoming, Staged};
-pub use naming::{is_mag_folder, new_folder_name};
+pub use naming::{is_mag_folder, new_folder_name, new_named_folder, MagKind};
 pub use project::{
     choose_project, fps_needed, log_to_project, pick_project, project_name_arg, project_requirements,
     with_requirements, Known,
@@ -341,7 +341,8 @@ fn notes(db: &Db, log: &Log, plan: &Plan, folder: &str, ui: &dyn Ui) {
     let (project, check) = (&plan.project, &plan.check);
     if !check.ok() {
         ui.say(&format!("WARNING: {} {}; logged to project {}", cardinfo::WARNING, check.line(), project.name()));
-        log_to_project(db, log, project, &folder[9..], folder, &check.line());
+        let mag = crate::shared::rules::mag_folder_uuid(folder).unwrap_or(folder);
+        log_to_project(db, log, project, mag, folder, &check.line());
     }
     if !plan.d.mixed.is_empty() {
         log.warn(

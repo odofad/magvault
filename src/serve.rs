@@ -464,6 +464,13 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     let _ = std::fs::remove_file(&marker);
 }
 
+/// The mag card is the folder's: its folder, its UUID at the end and its shoot day at the
+/// front (D37: never a part found by position in the middle).
+fn card_names_folder(rec: &catalog::MagRecord, folder: &str) -> bool {
+    let named = crate::shared::rules::mag_folder(folder);
+    rec.folder == folder && named.is_some_and(|n| n.uuid == rec.mag_uuid && n.date == rec.shoot_date.replace('-', ""))
+}
+
 /// Verify an uploaded mag folder and commit it. Idempotent: a mag that is already committed
 /// reports success again (the client may have missed the first answer).
 pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
@@ -487,7 +494,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;
-    if rec.folder != folder || folder[9..] != rec.mag_uuid || folder[..8] != rec.shoot_date.replace('-', "") {
+    if !card_names_folder(&rec, folder) {
         crate::bail!("magcard does not match the folder name {folder}");
     }
     if !dir.join(crate::mhl::DIR).is_dir() {
