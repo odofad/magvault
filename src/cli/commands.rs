@@ -139,6 +139,12 @@ pub(super) const COMMANDS: &[Command] = &[
         |cc, cli| done(super::library::client("exports", cc, cli)),
     ),
     both(
+        "locations",
+        help::LOCATIONS,
+        |c, cli| done(super::locations::server_locations(c, cli)),
+        |cc, cli| done(super::locations::client_locations(cc, cli)),
+    ),
+    both(
         "logs",
         help::LOGS,
         |c, cli| done(super::logs::logs(&c.paths.logs, cli)),

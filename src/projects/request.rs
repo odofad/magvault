@@ -3,7 +3,9 @@
 //! (submit, then wait for the answer).
 
 use super::action::{Group, RequestAction};
-use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody};
+use super::body::{
+    Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,
+};
 use super::set_mode;
 use crate::config::Config;
 use crate::error::{Error, ErrorKind, Result};
@@ -107,6 +109,13 @@ impl Request {
         }
     }
 
+    pub fn list(&self) -> Result<&ListBody> {
+        match &self.body {
+            Body::Lists(b) => Ok(b),
+            _ => Err(not_of(self, "lists")),
+        }
+    }
+
     pub fn zmag(&self) -> Result<&ZmagBody> {
         match &self.body {
             Body::Zmag(b) => Ok(b),
@@ -181,6 +190,9 @@ fn check_fields(r: &Request) -> Result<()> {
         Group::Zmag => check_zmag(r),
         Group::Profiles => check_profile(r),
         Group::Project | Group::Encoder => Ok(()),
+        // A location needs a name; serve checks its form against the list (D37).
+        Group::Lists if r.list()?.name.trim().is_empty() => crate::bail!("{} needs a name", r.action),
+        Group::Lists => Ok(()),
     }
 }
 
@@ -509,7 +521,9 @@ mod tests {
                 "zmag-forget",
                 "drive-failing",
                 "profile-save",
-                "profile-delete"
+                "profile-delete",
+                "location-add",
+                "location-retire"
             ]
         );
         let encoder: Vec<&str> =

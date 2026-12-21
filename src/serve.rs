@@ -307,12 +307,14 @@ fn start_encoder(cfg: &Config, log: &Log) -> Result<crate::encoder::Worker> {
 
 /// Open projects for clients: `uuid | name | kind` per line (kind `real` or `temp`; PLAN.md
 /// "Producer key": the list includes open temps, marked as temp).
-/// The lists clients read: producers, projects and requirements, assignments, cameras.
+/// The lists clients read: producers, projects and requirements, assignments, cameras,
+/// locations.
 fn publish_lists(cfg: &Config, db: &Db, results: &Path) -> Result<()> {
     crate::projects::export_producers(cfg, results)?;
     export_projects(db, results)?;
     crate::projects::export_assignments(db, results)?;
-    export_cameras(cfg, results)
+    export_cameras(cfg, results)?;
+    crate::lists::publish(cfg, results)
 }
 
 /// A list not published this pass is a WARN, said once until the reason changes, and

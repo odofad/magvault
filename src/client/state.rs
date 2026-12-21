@@ -42,16 +42,28 @@ pub const PROJECTS_CACHE: StateFile = StateFile { name: "projects.cache", what: 
 /// Each project's requirements, as last read (`magvault-requirements/1`).
 pub const REQUIREMENTS_CACHE: StateFile =
     StateFile { name: "requirements.cache", what: "the server's project requirements" };
-/// The server's camera profiles, as last read (`magvault-cameras/1`).
+/// The server's camera profiles, as last read (`magvault-cameras/2`).
 pub const CAMERAS_CACHE: StateFile = StateFile { name: "cameras.cache", what: "the server's camera profiles" };
 /// Whether this client's key is a producer key, as last read (`magvault-role/1`).
 pub const ROLE_CACHE: StateFile = StateFile { name: "role.cache", what: "this key's role" };
-/// Mags assigned to the client's projects, for the pull-back (`magvault-assignments/1`).
+/// Mags assigned to the client's projects, for the pull-back (`magvault-assignments/2`).
 pub const ASSIGNMENTS_CACHE: StateFile = StateFile { name: "assignments.cache", what: "the server's mag assignments" };
+/// The server's locations, as last read (`magvault-locations/1`); its time is when this
+/// client last synced the list (PLAN.md D37: the SOP checks it before a shoot).
+pub const LOCATIONS_CACHE: StateFile = StateFile { name: "locations.cache", what: "the server's locations" };
 
 /// Every client state file.
-pub const FILES: [StateFile; 8] =
-    [TEMPS, DUMPS, ISSUES, PROJECTS_CACHE, REQUIREMENTS_CACHE, CAMERAS_CACHE, ROLE_CACHE, ASSIGNMENTS_CACHE];
+pub const FILES: [StateFile; 9] = [
+    TEMPS,
+    DUMPS,
+    ISSUES,
+    PROJECTS_CACHE,
+    REQUIREMENTS_CACHE,
+    CAMERAS_CACHE,
+    ROLE_CACHE,
+    ASSIGNMENTS_CACHE,
+    LOCATIONS_CACHE,
+];
 
 /// The client's folder on a staging disk: what is on that disk travels with it.
 pub const STAGING_DIR: &str = ".magvault";
@@ -93,7 +105,8 @@ mod tests {
                 "requirements.cache",
                 "cameras.cache",
                 "role.cache",
-                "assignments.cache"
+                "assignments.cache",
+                "locations.cache"
             ]
         );
         assert!(FILES.iter().all(|f| !f.what.is_empty()));

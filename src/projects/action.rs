@@ -45,6 +45,8 @@ crate::text_enum! {
         DriveFailing = "drive-failing",
         ProfileSave = "profile-save",
         ProfileDelete = "profile-delete",
+        LocationAdd = "location-add",
+        LocationRetire = "location-retire",
     }
 }
 
@@ -72,6 +74,9 @@ pub enum Group {
     /// The Profile Editor (admin only, PLAN.md D51): a camera or encoder profile saved or
     /// deleted.
     Profiles,
+    /// The shared lists (PLAN.md D37, D39): a location added or retired, by the admin or a
+    /// producer, on the server only (a client key's queues do not take them).
+    Lists,
 }
 
 impl Group {
@@ -86,6 +91,7 @@ impl Group {
             Group::Keys => "keys",
             Group::Zmag => "zmag",
             Group::Profiles => "profiles",
+            Group::Lists => "lists",
         }
     }
 
@@ -93,7 +99,7 @@ impl Group {
     pub fn admin_only(self) -> bool {
         match self {
             Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles => true,
-            Group::Project | Group::Logging | Group::Library => false,
+            Group::Project | Group::Logging | Group::Library | Group::Lists => false,
         }
     }
 }
@@ -127,6 +133,7 @@ impl RequestAction {
             DriveFailing => &[K::Name, K::Notes],
             ProfileSave => &[K::Kind, K::Profile, K::New, K::From, K::Value],
             ProfileDelete => &[K::Kind, K::Profile],
+            LocationAdd | LocationRetire => &[K::Name],
         }
     }
 
@@ -143,6 +150,7 @@ impl RequestAction {
             KeyAdd | KeyRevoke => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
+            LocationAdd | LocationRetire => Group::Lists,
         }
     }
 
@@ -248,6 +256,7 @@ mod tests {
                 ("encoder", true, 8),
                 ("keys", true, 2),
                 ("library", false, 3),
+                ("lists", false, 2),
                 ("logging", false, 5),
                 ("profiles", true, 2),
                 ("project", false, 7),

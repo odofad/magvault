@@ -54,7 +54,9 @@ pub mod store;
 pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, NOT_ADMIN_KEYS, UNASSIGNED_FIXED};
 pub use apply::{Applied, ApplyCtx};
-pub use body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody};
+pub use body::{
+    Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,
+};
 pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, gate_request, producer_keys};
 pub use request::{
     next_request_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT,

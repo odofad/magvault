@@ -69,4 +69,21 @@ ms projects close Spare >/dev/null
 expect_fail "the Job card of a closed project is refused by serve" "refused by serve: Spare is closed" gate "jobcard $(sql "select id from projects where name='Spare'") fps=25" dit-a
 pass "Job card TUI: j, the producer key changes the frame rate through serve; a closed project is refused"
 
+echo "== Locations: added and retired through serve, logged with who; a client syncs them"
+out=$(ms locations add Ngorongoro Crater) || fail "locations add"
+[ "$out" = "location Ngorongoro-Crater added" ] || { echo "$out"; fail "locations add answer"; }
+expect_fail "a location is on the list once, in any case" "location Ngorongoro-Crater is on the list" ms locations add ngorongoro-crater
+expect_fail "a location is a folder-name word" "letters, digits and -" ms locations add "Mara/North"
+ms locations add Mara >/dev/null || fail "locations add Mara"
+ms locations retire Mara --yes >/dev/null || fail "locations retire"
+expect_fail "a retired name is not taken again" "was retired; a retired name is not taken again" ms locations add Mara
+sl=$(ms locations)
+grep -q "^Mara  *retired " <<<"$sl" && [ "$(tail -1 <<<"$sl")" = "1 in use, 1 retired" ] || { echo "$sl"; fail "server locations list"; }
+grep -q "INFO   lists     location-add by [a-z_][a-z0-9_-]*: location Ngorongoro-Crater added$" "$SRV"/logs/*.log || fail "location add not in the server log"
+wait_for 10 grep -q "Ngorongoro-Crater | in use" "$SRV/mags/.incoming/.results/locations.txt" || true
+cl=$(mc locations) || fail "client locations"
+[ "$(head -1 <<<"$cl")" = "Ngorongoro-Crater" ] && grep -q "^1 location(s), synced 20[0-9][0-9]-" <<<"$cl" || { echo "$cl"; fail "client locations list"; }
+expect_fail "a client does not change the list" "added and retired on the server" mc locations add Serengeti
+pass "locations: add, retire, refusals, the server log and the client's synced copy"
+
 # ---------------------------------------------------------------------------------------

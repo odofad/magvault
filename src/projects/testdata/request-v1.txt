@@ -234,3 +234,15 @@ action: profile-delete
 kind: encoder
 profile: 320p
 ---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-add
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-retire
+name: Night
+---

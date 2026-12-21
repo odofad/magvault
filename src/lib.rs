@@ -28,6 +28,7 @@ pub mod interrupt;
 pub mod keys;
 pub mod layout;
 pub mod library;
+pub mod lists;
 pub mod log;
 pub mod logretention;
 pub mod logview;

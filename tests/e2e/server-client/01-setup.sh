@@ -56,8 +56,9 @@ echo "== help"
 top=$("$MV" --help)
 for c in init ingest reconcile serve gate cards sync usb projects project-log staging ui; do grep -qE "^  $c +" <<<"$top" || fail "--help misses $c"; done
 grep -qE -- "--(project|camera|via|device|spool|verify-hashes|once|scan-root)" <<<"$top" && { echo "$top"; fail "--help dumps command flags"; }
-# One line per command, so it grows with the modules (PLAN.md "Help"): short is under 45.
-[ "$(wc -l <<<"$top")" -lt 45 ] || fail "--help is long ($(wc -l <<<"$top") lines)"
+# One line per command, so it grows with the modules (PLAN.md "Help"): short is under 50,
+# a terminal's height.
+[ "$(wc -l <<<"$top")" -lt 50 ] || fail "--help is long ($(wc -l <<<"$top") lines)"
 pass "magvault --help: commands only, grouped, no flag lists"
 ih=$("$MV" ingest --help)
 grep -q "^magvault ingest — " <<<"$ih" && grep -q -- "--camera" <<<"$ih" && grep -q -- "--via" <<<"$ih" && grep -q "^EXAMPLE" <<<"$ih" || { echo "$ih"; fail "ingest --help"; }

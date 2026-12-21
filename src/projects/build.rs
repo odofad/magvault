@@ -6,7 +6,9 @@
 //! Each returns `Err` only when no request id can be made (no random source).
 
 use super::action::{Group, RequestAction, Slot};
-use super::body::{Body, EncoderBody, KeyBody, LibraryBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody};
+use super::body::{
+    Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,
+};
 use super::request::Request;
 use crate::cardinfo::Requirements;
 use crate::cliplog::ClipLog;
@@ -174,6 +176,17 @@ impl Request {
     /// `zmag-auto`: auto-backup on or off.
     pub fn zmag_auto(auto: crate::zmag::Auto) -> Result<Request> {
         with(RequestAction::ZmagAuto, Body::Zmag(ZmagBody { auto: Some(auto), ..ZmagBody::default() }))
+    }
+
+    /// `location-add`: a location joins the list (PLAN.md D37), as typed; serve puts it in
+    /// folder form and checks it.
+    pub fn location_add(name: &str) -> Result<Request> {
+        with(RequestAction::LocationAdd, Body::Lists(ListBody { name: name.into() }))
+    }
+
+    /// `location-retire`: a location leaves the pickers; mags that have it keep it.
+    pub fn location_retire(name: &str) -> Result<Request> {
+        with(RequestAction::LocationRetire, Body::Lists(ListBody { name: name.into() }))
     }
 
     /// `zmag-forget`.

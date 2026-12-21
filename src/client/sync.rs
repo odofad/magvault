@@ -78,6 +78,10 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
     interrupt::install();
     let mut sets = fieldset::sets(&fieldset::drives(scan_roots));
     let cams = client::server_cameras(cc, Some(&t));
+    match client::locations(cc, Some(&t)) {
+        Ok(l) => log.info("sync", &format!("locations synced: {} in use", l.in_use().count())),
+        Err(e) => log.warn("sync", &format!("the locations were not synced: {}", e.msg())),
+    }
     let mut pass = Pass {
         cc,
         t: &t,

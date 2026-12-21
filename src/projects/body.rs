@@ -115,6 +115,13 @@ pub struct ProfileBody {
     pub values: Vec<(String, String)>,
 }
 
+/// The shared lists (PLAN.md D37): the entry a request adds or retires.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListBody {
+    /// The location (file: `name:`), as typed for `location-add`.
+    pub name: String,
+}
+
 /// A request's fields, by its action's group.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Body {
@@ -126,6 +133,7 @@ pub enum Body {
     Keys(KeyBody),
     Zmag(ZmagBody),
     Profiles(ProfileBody),
+    Lists(ListBody),
 }
 
 impl Default for Body {
@@ -146,6 +154,7 @@ impl Body {
             Group::Keys => Body::Keys(KeyBody::default()),
             Group::Zmag => Body::Zmag(ZmagBody::default()),
             Group::Profiles => Body::Profiles(ProfileBody::default()),
+            Group::Lists => Body::Lists(ListBody::default()),
         }
     }
 
@@ -205,6 +214,7 @@ impl Body {
                 line("mag", &b.mag);
             }
             Body::Profiles(b) => s.push_str(&render_profile(b)),
+            Body::Lists(b) => line("name", &b.name),
         }
     }
 
@@ -234,6 +244,11 @@ impl Body {
             }
             Group::Zmag => Body::Zmag(parse_zmag(action, kv)?),
             Group::Profiles => Body::Profiles(parse_profile(kv)?),
+            Group::Lists => {
+                let b = ListBody { name: get("name") };
+                check_card_field("list entry", &b.name)?;
+                Body::Lists(b)
+            }
         })
     }
 }

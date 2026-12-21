@@ -39,6 +39,7 @@ BOTH
   projects    projects and requirements; Project manager requests (server)
   mags        the Library's mags and clips (320p proxies; a client pulls them)
   exports     export lists: new, add clips, start (cold mags are pulled back)
+  locations   shoot locations for mag folder names; add, retire (server: admins, producers)
   logs        the daily log, newest first, by module and level; --follow
   settings    path.conf as the Settings screen edits it (server roots: admin)
 
@@ -628,6 +629,29 @@ USAGE
 
 EXAMPLE
   magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 A001/C002.MP4
+";
+
+pub(super) const LOCATIONS: &str = "\
+magvault locations — the shoot locations (server and client)
+
+A mag's folder name carries its location, picked from this list at ingest. Admins and
+producers add names on the server; serve applies each change and logs who made it. A name
+is never renamed: retire it and add the new one. A retired name leaves the pickers, stays
+on the mags that carry it and is never taken again. A name is letters, digits and -, at
+most 24; spaces become -.
+
+USAGE
+  magvault locations [list]          server: every name with its state, when and by whom
+                                     client: the names in use, how many and when this
+                                     client last synced them (read from the server when
+                                     it answers)
+  magvault locations add <name>      server: a new location
+  magvault locations retire <name> [--yes]
+                                     server: no longer offered (asks first)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault locations add Ngorongoro Crater
 ";
 
 pub(super) const PROFILES: &str = "\

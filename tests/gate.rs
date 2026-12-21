@@ -98,6 +98,18 @@ fn ping_answers_with_the_committers_state() {
 }
 
 #[test]
+fn the_locations_are_served_as_serve_published_them() {
+    let (root, spool, results) = gate_dirs("gate-locations");
+    let out = gate(&spool, &results, "dit-a", "locations");
+    assert!(out.status.success() && out.stdout.is_empty(), "not published yet: nothing, not a refusal");
+    let list = "format: magvault-locations/1\nMara | in use | 2026-12-21T09:00:00Z | anna\n";
+    std::fs::write(results.join(magvault::lists::LOCATIONS_FILE), list).unwrap();
+    let out = gate(&spool, &results, "dit-a", "locations");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), list);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn an_unknown_command_is_refused_with_the_protocols_word_on_stderr() {
     let (root, spool, results) = gate_dirs("gate-unknown");
     for command in ["cameras-v9", "rm -rf /"] {

@@ -269,6 +269,21 @@ impl Transport {
         Ok((!v.is_empty()).then_some(v))
     }
 
+    /// The server's locations (PLAN.md D37), as published: `None` when the server does not
+    /// publish them yet (an older gate, or serve has not run since the update). A list that
+    /// cannot be read is an error, never an empty list: a client would then offer none.
+    pub fn locations(&self) -> Result<Option<Vec<crate::lists::Location>>> {
+        let out = match self.call("locations") {
+            Ok(o) => o,
+            Err(e) if e.kind() == ErrorKind::Refused => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        if out.is_empty() {
+            return Ok(None);
+        }
+        crate::lists::parse_locations(&out).map(Some).map_err(|e| Error::new(format!("the server's locations: {e}")))
+    }
+
     /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.
     pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path, ui: &dyn Ui) -> Result<()> {
         match &self.link {

@@ -72,6 +72,44 @@ pub fn with_server_short_names(cc: &ClientConfig, cams: &mut [crate::profiles::C
     }
 }
 
+/// The server's locations as this client has them, and when it last synced them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Locations {
+    pub list: Vec<crate::lists::Location>,
+    /// When the list was last read from the server (the cache's time); `None`: never.
+    pub synced: Option<std::time::SystemTime>,
+}
+
+impl Locations {
+    /// The names offered in pickers (retired ones are not).
+    pub fn in_use(&self) -> impl Iterator<Item = &str> {
+        self.list.iter().filter(|l| l.in_use()).map(|l| l.name.as_str())
+    }
+}
+
+/// The locations (PLAN.md D37): read from the server when it answers, and kept for offline
+/// work; else the copy kept. A cache that cannot be read counts as never synced, which
+/// ingest refuses with "connect and sync".
+pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> {
+    let path = super::state::LOCATIONS_CACHE.at(cc);
+    if let Some(t) = t {
+        if let Some(list) = t.locations()? {
+            atomic_write(&path, crate::lists::render_locations(&list).as_bytes())?;
+        }
+    }
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Locations::default()),
+        Err(e) => crate::bail!("cannot read {}: {e}", path.display()),
+    };
+    let list = crate::lists::parse_locations(&text).map_err(Error::new)?;
+    let synced = match std::fs::metadata(&path).and_then(|m| m.modified()) {
+        Ok(t) => t,
+        Err(e) => crate::bail!("cannot read the time of {}: {e}", path.display()),
+    };
+    Ok(Locations { list, synced: Some(synced) })
+}
+
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
     super::state::REQUIREMENTS_CACHE.at(cc)
 }
@@ -263,6 +301,23 @@ mod tests {
             }
         }
         assert_eq!(parse_role("format: magvault-role/2\nproducer\n"), None);
+    }
+
+    #[test]
+    fn locations_offline_are_the_copy_kept_and_a_bad_copy_is_said() {
+        let dir = crate::testkit::scratch("client-locations");
+        let cc = ClientConfig::for_tests(&dir);
+        assert_eq!(locations(&cc, None).unwrap(), Locations::default(), "never synced");
+        let path = super::super::state::LOCATIONS_CACHE.at(&cc);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let text = "format: magvault-locations/1\nMara | in use | t | anna\nArusha | retired | t | anna\n";
+        std::fs::write(&path, text).unwrap();
+        let have = locations(&cc, None).unwrap();
+        assert_eq!(have.in_use().collect::<Vec<_>>(), ["Mara"]);
+        assert!(have.synced.is_some());
+        std::fs::write(&path, "format: magvault-locations/1\nMara\n").unwrap();
+        assert!(locations(&cc, None).is_err(), "a list that cannot be read is not an empty list");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

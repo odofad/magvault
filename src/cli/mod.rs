@@ -16,6 +16,7 @@ pub mod help;
 mod init;
 mod keys;
 mod library;
+mod locations;
 mod logging;
 mod logs;
 mod profiles;

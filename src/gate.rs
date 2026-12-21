@@ -23,8 +23,10 @@
 //!                      applies it (logged with this key's label) and the answer is printed
 //!   assignments        `mag_uuid | project_uuid | project_name | kind` for every mag (the
 //!                      client rewrites its cards after a producer merge or approve)
-//!   cameras            the server's camera profiles as `id | formats | gammas | gamuts`
-//!                      lines (the client checks a mag against them before uploading)
+//!   cameras            the server's camera profiles as `id | formats | gammas | gamuts |
+//!                      short_name` lines (the client checks a mag against them before
+//!                      uploading, and names mags with the server's short names)
+//!   locations          the shoot locations (`magvault-locations/1`, PLAN.md D37)
 //!   ping               `magvault-gate ok <client>`, then `serve alive` or `serve down: …`
 //!                      (the heartbeat `magvault serve` writes while it accepts commits)
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
@@ -285,6 +287,8 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             reply(&crate::health::gate_text(file, crate::time::now_secs()))
         }
         ["cameras"] => reply(&published(results, List::Cameras.file_name())?),
+        // PLAN.md D37: the locations list, which a client keeps for offline ingest.
+        ["locations"] => reply(&published(results, List::Locations.file_name())?),
         ["commit", folder] => {
             check_folder(folder)?;
             let dir = mine.join(folder);

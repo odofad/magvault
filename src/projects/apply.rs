@@ -30,13 +30,23 @@ pub(super) fn not_admin(a: RequestAction) -> &'static str {
         Group::Zmag => crate::zmag::apply::NOT_ADMIN,
         Group::Profiles => crate::profile_edit::NOT_ADMIN,
         // Never asked: these are open to any account that may send requests.
-        Group::Encoder | Group::Project | Group::Logging | Group::Library => crate::encoder::NOT_ADMIN,
+        Group::Encoder | Group::Project | Group::Logging | Group::Library | Group::Lists => crate::encoder::NOT_ADMIN,
     }
 }
 
 /// Why a Settings change from another account is refused.
 pub const NOT_ADMIN_SETTINGS: &str =
     "Settings are the admin's (the account serve runs as); this account cannot change path.conf";
+
+/// A location added to or retired from the list (PLAN.md D37); serve publishes the list for
+/// clients on its next pass.
+fn list_apply(cx: &ApplyCtx, r: &Request) -> Result<String> {
+    match r.action {
+        RequestAction::LocationAdd => crate::lists::add_location(cx.cfg, &r.list()?.name, cx.by, cx.now),
+        RequestAction::LocationRetire => crate::lists::retire_location(cx.cfg, &r.list()?.name),
+        a => crate::bail!("{a} is not a list request"),
+    }
+}
 
 /// A client key added to or revoked from the managed keys file (sshd reads it through
 /// `magvault authorized-keys`; nothing edits authorized_keys).
@@ -241,7 +251,13 @@ fn after_commit(cx: &ApplyCtx, r: &Request, msg: String) -> String {
     let done = match r.action.group() {
         Group::Library => crate::library::apply::after(cx, r),
         Group::Logging => crate::cliplog::apply::after(cx, r),
-        Group::Project | Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles => return msg,
+        Group::Project
+        | Group::Encoder
+        | Group::Settings
+        | Group::Keys
+        | Group::Zmag
+        | Group::Profiles
+        | Group::Lists => return msg,
     };
     let module = r.action.module();
     match done {
@@ -266,6 +282,7 @@ fn module_apply(cx: &ApplyCtx, r: &Request) -> Option<Result<Applied>> {
         Group::Keys => key_apply(cx.cfg, r).map(Applied::said),
         Group::Zmag => crate::zmag::apply::apply_tx(cx, r),
         Group::Profiles => crate::profile_edit::apply_tx(cx, r),
+        Group::Lists => list_apply(cx, r).map(Applied::said),
         Group::Settings => r.settings().and_then(|b| crate::config::roots::save(&cx.cfg.dir, &b.roots)).map(|said| {
             Applied::said(format!("path.conf saved ({}); restart serve to use the new roots", said.join("; ")))
         }),
