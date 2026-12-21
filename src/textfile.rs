@@ -180,17 +180,12 @@ enum Durability {
 fn write_replace(path: &Path, data: &[u8], mode: Option<u32>, durability: Durability) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = dir.join(format!(".{name}.tmp"));
-    {
-        // A temp name left over (or planted: a zmag is untrusted, security review
-        // 2026-12-12, S3) is removed, never followed: `remove_file` unlinks a symlink itself,
-        // and `create_new` (O_CREAT|O_EXCL) refuses one that appears in between.
-        match std::fs::remove_file(&tmp) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                return Err(e).ctx(format!("cannot remove {}", tmp.display()));
-            }
-            _ => {}
-        }
+    // A temp name of this write alone: two processes replacing the same file (two client
+    // TUIs refreshing one cache) must not remove each other's temp file. `create_new`
+    // (O_CREAT|O_EXCL) refuses a name that is there already, a planted symlink included (a
+    // zmag is untrusted, security review 2026-12-12, S3).
+    let tmp = dir.join(format!(".{name}.{}.{}.tmp", std::process::id(), &crate::util::uuid_v4()?[..8]));
+    let written = (|| -> Result<()> {
         let mut f = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -205,8 +200,13 @@ fn write_replace(path: &Path, data: &[u8], mode: Option<u32>, durability: Durabi
         if durability == Durability::Synced {
             f.sync_all()?;
         }
+        std::fs::rename(&tmp, path).ctx(format!("cannot replace {}", path.display()))
+    })();
+    if written.is_err() {
+        // Ours alone, so ours to remove; already gone after a rename.
+        let _ = std::fs::remove_file(&tmp);
     }
-    std::fs::rename(&tmp, path).ctx(format!("cannot replace {}", path.display()))?;
+    written?;
     if durability == Durability::Synced {
         sync_dir(dir);
     }
@@ -281,6 +281,28 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("manifest.txt")).unwrap(), "new text");
         assert!(!std::fs::symlink_metadata(dir.join("manifest.txt")).unwrap().file_type().is_symlink());
         // ignore: test scratch
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_writers_replacing_one_file_do_not_break_each_other() {
+        let dir = std::env::temp_dir().join(format!("mv-atomic-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("locations.cache");
+        let writers: Vec<_> = (0..4)
+            .map(|w| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    (0..200).map(|i| atomic_write(&path, format!("{w} {i}\n").as_bytes())).collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for w in writers {
+            assert!(w.join().unwrap().iter().all(Result::is_ok), "a writer failed");
+        }
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["locations.cache"], "no temp file left behind");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
