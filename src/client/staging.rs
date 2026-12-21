@@ -47,6 +47,20 @@ pub fn mags(staging: &Path) -> Vec<String> {
     v
 }
 
+/// When staging last changed: its folder (a mag added or removed) and its synced list (a
+/// mag on the server). A screen that shows staging reads it again when this changes, so a
+/// pull or sync in another session shows too.
+pub fn stamp(staging: &Path) -> (Option<std::time::SystemTime>, Option<std::time::SystemTime>) {
+    // A file that is not there has no time. One that cannot be read counts as the epoch:
+    // the screen keeps what it shows until the next change it can see.
+    let when = |p: &Path| match std::fs::metadata(p).and_then(|m| m.modified()) {
+        Ok(t) => Some(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => Some(std::time::UNIX_EPOCH),
+    };
+    (when(staging), when(&synced_path(staging)))
+}
+
 fn synced_path(staging: &Path) -> PathBuf {
     super::state::synced(staging)
 }
@@ -445,6 +459,11 @@ mod tests {
         std::fs::create_dir_all(d.join(F2)).unwrap();
         std::fs::create_dir_all(d.join(".incoming")).unwrap();
         assert_eq!(pending(&d), vec![F1.to_string(), F2.to_string()]);
+        // A mag marked synced changes the stamp a screen watches.
+        let before = stamp(&d);
+        assert!(before.1.is_none(), "no synced list yet");
+        mark_synced(&d, F1).unwrap();
+        assert!(stamp(&d).1.is_some() && stamp(&d) != before);
         mark_synced(&d, F1).unwrap();
         assert_eq!(pending(&d), vec![F2.to_string()]);
         assert!(synced(&d).contains(F1));

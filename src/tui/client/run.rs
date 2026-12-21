@@ -36,6 +36,9 @@ fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], then: Op
     });
 }
 
+/// How often the TUI looks whether staging changed.
+const STAGING_LOOK: Duration = Duration::from_secs(2);
+
 fn spawn_probe(
     tx: &Sender<Bg>,
     cc: &ClientConfig,
@@ -97,8 +100,20 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let s = Session { cc, scan_roots, log, tx, otx, orx };
     spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let mut terminal = ratatui::init();
+    // Staging as last seen: a change (a pull or sync here or in another session) reads the
+    // screen's data again, so the Targets counts follow.
+    let mut stamp = crate::client::staging::stamp(&cc.staging);
+    let mut looked = std::time::Instant::now();
     let res = (|| -> Result<()> {
         loop {
+            if looked.elapsed() >= STAGING_LOOK && !app.refreshing && app.job.is_none() {
+                looked = std::time::Instant::now();
+                let now = crate::client::staging::stamp(&cc.staging);
+                if now != stamp {
+                    stamp = now;
+                    s.refresh(&mut app);
+                }
+            }
             while let Ok(m) = s.orx.try_recv() {
                 app.job_msg(m);
             }
