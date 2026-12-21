@@ -181,12 +181,23 @@ impl Request {
     /// `location-add`: a location joins the list (PLAN.md D37), as typed; serve puts it in
     /// folder form and checks it.
     pub fn location_add(name: &str) -> Result<Request> {
-        with(RequestAction::LocationAdd, Body::Lists(ListBody { name: name.into() }))
+        with(RequestAction::LocationAdd, Body::Lists(ListBody { name: name.into(), ..ListBody::default() }))
     }
 
     /// `location-retire`: a location leaves the pickers; mags that have it keep it.
     pub fn location_retire(name: &str) -> Result<Request> {
-        with(RequestAction::LocationRetire, Body::Lists(ListBody { name: name.into() }))
+        with(RequestAction::LocationRetire, Body::Lists(ListBody { name: name.into(), ..ListBody::default() }))
+    }
+
+    /// `person-add`: a person joins the people list (PLAN.md D39), as typed; serve gives them
+    /// an id and checks the name.
+    pub fn person_add(name: &str) -> Result<Request> {
+        with(RequestAction::PersonAdd, Body::Lists(ListBody { name: name.into(), ..ListBody::default() }))
+    }
+
+    /// `person-rename`: the person `id` gets a corrected name, everywhere it is shown.
+    pub fn person_rename(id: &str, name: &str) -> Result<Request> {
+        with(RequestAction::PersonRename, Body::Lists(ListBody { person: id.into(), name: name.into() }))
     }
 
     /// `zmag-forget`.

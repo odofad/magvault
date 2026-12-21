@@ -246,3 +246,16 @@ request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: location-retire
 name: Night
 ---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: person-add
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: person-rename
+person: cce28b9f-0000-4000-8000-0000000000a1
+name: Night
+---

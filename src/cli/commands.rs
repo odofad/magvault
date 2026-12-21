@@ -141,8 +141,14 @@ pub(super) const COMMANDS: &[Command] = &[
     both(
         "locations",
         help::LOCATIONS,
-        |c, cli| done(super::locations::server_locations(c, cli)),
-        |cc, cli| done(super::locations::client_locations(cc, cli)),
+        |c, cli| done(super::lists::server_locations(c, cli)),
+        |cc, cli| done(super::lists::client_locations(cc, cli)),
+    ),
+    both(
+        "people",
+        help::PEOPLE,
+        |c, cli| done(super::lists::server_people(c, cli)),
+        |cc, cli| done(super::lists::client_people(cc, cli)),
     ),
     both(
         "logs",

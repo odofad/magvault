@@ -1,9 +1,10 @@
 //! The shared lists people pick from (PLAN.md D37, D39): `locations.txt`
-//! (`magvault-locations/1`) and, from step 7b, `people.txt`, in the config folder. They are
-//! added to on the server only, through serve: the admin's and the producers' requests
-//! (`location-add`, `location-retire`), each logged with the account. serve publishes each
-//! list for clients (gate `locations`), which keep a copy for offline work. Nobody types a
-//! value where a list exists: ingest and Logging pick from it.
+//! (`magvault-locations/1`, here) and `people.txt` ([`people`]), in the config folder. They
+//! are added to on the server only, through serve: the admin's and the producers' requests
+//! (`location-add`, `location-retire`, `person-add`, `person-rename`), each logged with the
+//! account. serve publishes each list for clients (gate `locations`, `people`), which keep
+//! a copy for offline work. Nobody types a value where a list exists: ingest and Logging
+//! pick from it.
 //!
 //! A location is spelt once, already in folder form: letters, digits and `-` (a space typed
 //! becomes `-`), at most 24 characters, unique in any letter case. It is never renamed once
@@ -15,6 +16,9 @@ use crate::error::Result;
 use crate::layout::{List, SHARED_FILE};
 use crate::textfile::{atomic_write_mode, version_line, versioned};
 use std::path::{Path, PathBuf};
+
+pub mod people;
+pub use people::{find_person, people, person_name, Person};
 
 pub const LOCATIONS_FORMAT: &str = "magvault-locations/1";
 pub const LOCATIONS_FILE: &str = "locations.txt";
@@ -179,11 +183,17 @@ pub fn retire_location(cfg: &Config, name: &str) -> Result<String> {
     Ok(format!("location {name} retired; mags that have it keep it"))
 }
 
-/// serve: the list for clients (`.results/locations.txt`, gate `locations`).
+/// serve: the lists for clients (`.results/locations.txt` and `people.txt`, gate
+/// `locations` and `people`), each written only when it changed.
 ///
 /// # Errors
-/// The list cannot be read or the copy written.
+/// A list cannot be read or its copy written.
 pub fn publish(cfg: &Config, results: &Path) -> Result<()> {
+    publish_locations(cfg, results)?;
+    people::publish(cfg, results)
+}
+
+fn publish_locations(cfg: &Config, results: &Path) -> Result<()> {
     let list = locations(cfg)?;
     crate::textfile::publish(results, List::Locations.file_name(), &render_locations(&list))
 }

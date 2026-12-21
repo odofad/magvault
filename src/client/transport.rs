@@ -87,6 +87,9 @@ fn ssh_args(key: &Option<PathBuf>, control: &Option<PathBuf>) -> Vec<String> {
     v
 }
 
+/// How a picker list's text is read (`lists::parse_*`).
+pub type ParseList<T> = fn(&str) -> std::result::Result<Vec<T>, String>;
+
 impl Transport {
     pub fn new(cc: &ClientConfig) -> Option<Transport> {
         let control = super::state::ssh_control(cc);
@@ -269,11 +272,21 @@ impl Transport {
         Ok((!v.is_empty()).then_some(v))
     }
 
-    /// The server's locations (PLAN.md D37), as published: `None` when the server does not
-    /// publish them yet (an older gate, or serve has not run since the update). A list that
-    /// cannot be read is an error, never an empty list: a client would then offer none.
+    /// The server's locations (PLAN.md D37), as published.
     pub fn locations(&self) -> Result<Option<Vec<crate::lists::Location>>> {
-        let out = match self.call("locations") {
+        self.picker_list("locations", crate::lists::parse_locations)
+    }
+
+    /// The server's people list (PLAN.md D39), as published.
+    pub fn people(&self) -> Result<Option<Vec<crate::lists::Person>>> {
+        self.picker_list("people", crate::lists::people::parse_people)
+    }
+
+    /// A list pickers offer: `None` when the server does not publish it yet (an older gate,
+    /// or serve has not run since the update). A list that cannot be read is an error, never
+    /// an empty list: a client would then offer nothing.
+    fn picker_list<T>(&self, verb: &str, parse: ParseList<T>) -> Result<Option<Vec<T>>> {
+        let out = match self.call(verb) {
             Ok(o) => o,
             Err(e) if e.kind() == ErrorKind::Refused => return Ok(None),
             Err(e) => return Err(e),
@@ -281,7 +294,7 @@ impl Transport {
         if out.is_empty() {
             return Ok(None);
         }
-        crate::lists::parse_locations(&out).map(Some).map_err(|e| Error::new(format!("the server's locations: {e}")))
+        parse(&out).map(Some).map_err(|e| Error::new(format!("the server's {verb}: {e}")))
     }
 
     /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.

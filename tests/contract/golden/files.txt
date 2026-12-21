@@ -620,6 +620,10 @@ local_results: <W>/srv/mags/.incoming/.results
 local_label: dit-a
 local_config: <W>/server
 
+=== <W>/client/people.cache  (1 file(s))
+format: magvault-people/1
+# id | name | added_at | added_by
+
 === <W>/client/projects.cache  (1 file(s))
 format: magvault-projects/1
 <UUID> | Dusk | temp
@@ -1349,6 +1353,10 @@ message: Field now requires 25 fps · HD · long-GOP
 === <W>/srv/mags/.incoming/.results/locations.txt  (1 file(s))
 format: magvault-locations/1
 # name | state | added_at | added_by
+
+=== <W>/srv/mags/.incoming/.results/people.txt  (1 file(s))
+format: magvault-people/1
+# id | name | added_at | added_by
 
 === <W>/srv/mags/.incoming/.results/producers.txt  (1 file(s))
 format: magvault-producers/1

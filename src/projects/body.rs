@@ -115,10 +115,13 @@ pub struct ProfileBody {
     pub values: Vec<(String, String)>,
 }
 
-/// The shared lists (PLAN.md D37): the entry a request adds or retires.
+/// The shared lists (PLAN.md D37, D39): the entry a request adds, renames or retires.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListBody {
-    /// The location (file: `name:`), as typed for `location-add`.
+    /// The person's id (file: `person:`), for `person-rename`.
+    pub person: String,
+    /// The location or person's name (file: `name:`), as typed for `location-add` and
+    /// `person-add`; the new name for `person-rename`.
     pub name: String,
 }
 
@@ -214,7 +217,7 @@ impl Body {
                 line("mag", &b.mag);
             }
             Body::Profiles(b) => s.push_str(&render_profile(b)),
-            Body::Lists(b) => line("name", &b.name),
+            Body::Lists(b) => [("person", &b.person), ("name", &b.name)].into_iter().for_each(|(k, v)| line(k, v)),
         }
     }
 
@@ -245,7 +248,7 @@ impl Body {
             Group::Zmag => Body::Zmag(parse_zmag(action, kv)?),
             Group::Profiles => Body::Profiles(parse_profile(kv)?),
             Group::Lists => {
-                let b = ListBody { name: get("name") };
+                let b = ListBody { person: get("person"), name: get("name") };
                 check_card_field("list entry", &b.name)?;
                 Body::Lists(b)
             }

@@ -190,8 +190,11 @@ fn check_fields(r: &Request) -> Result<()> {
         Group::Zmag => check_zmag(r),
         Group::Profiles => check_profile(r),
         Group::Project | Group::Encoder => Ok(()),
-        // A location needs a name; serve checks its form against the list (D37).
+        // A name is needed; serve checks its form against the list (D37, D39).
         Group::Lists if r.list()?.name.trim().is_empty() => crate::bail!("{} needs a name", r.action),
+        Group::Lists if r.action == RequestAction::PersonRename && !crate::util::uuid_ok(&r.list()?.person) => {
+            crate::bail!("{} needs the person's id", r.action)
+        }
         Group::Lists => Ok(()),
     }
 }
@@ -523,7 +526,9 @@ mod tests {
                 "profile-save",
                 "profile-delete",
                 "location-add",
-                "location-retire"
+                "location-retire",
+                "person-add",
+                "person-rename"
             ]
         );
         let encoder: Vec<&str> =
@@ -667,6 +672,7 @@ mod tests {
                 Slot::New => "new: yes".into(),
                 Slot::From => "from: default-320p".into(),
                 Slot::Value => "value: name Review 540\nvalue: height 540".into(),
+                Slot::Person => format!("person: {U}"),
             };
             text.push_str(&lines);
             text.push('\n');

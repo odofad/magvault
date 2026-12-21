@@ -47,6 +47,8 @@ crate::text_enum! {
         ProfileDelete = "profile-delete",
         LocationAdd = "location-add",
         LocationRetire = "location-retire",
+        PersonAdd = "person-add",
+        PersonRename = "person-rename",
     }
 }
 
@@ -133,7 +135,8 @@ impl RequestAction {
             DriveFailing => &[K::Name, K::Notes],
             ProfileSave => &[K::Kind, K::Profile, K::New, K::From, K::Value],
             ProfileDelete => &[K::Kind, K::Profile],
-            LocationAdd | LocationRetire => &[K::Name],
+            LocationAdd | LocationRetire | PersonAdd => &[K::Name],
+            PersonRename => &[K::Person, K::Name],
         }
     }
 
@@ -150,7 +153,7 @@ impl RequestAction {
             KeyAdd | KeyRevoke => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
-            LocationAdd | LocationRetire => Group::Lists,
+            LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
         }
     }
 
@@ -195,6 +198,8 @@ pub enum Slot {
     From,
     /// `value: <key> <value>`, repeatable: a profile's fields as the editor has them.
     Value,
+    /// A person on the people list, by id (`person-rename`).
+    Person,
 }
 
 impl Slot {
@@ -220,6 +225,7 @@ impl Slot {
             Slot::New => &["new"],
             Slot::From => &["from"],
             Slot::Value => &["value"],
+            Slot::Person => &["person"],
             Slot::Log => &[
                 "description",
                 "technical_note",
@@ -256,7 +262,7 @@ mod tests {
                 ("encoder", true, 8),
                 ("keys", true, 2),
                 ("library", false, 3),
-                ("lists", false, 2),
+                ("lists", false, 4),
                 ("logging", false, 5),
                 ("profiles", true, 2),
                 ("project", false, 7),

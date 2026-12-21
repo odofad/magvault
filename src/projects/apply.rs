@@ -38,12 +38,15 @@ pub(super) fn not_admin(a: RequestAction) -> &'static str {
 pub const NOT_ADMIN_SETTINGS: &str =
     "Settings are the admin's (the account serve runs as); this account cannot change path.conf";
 
-/// A location added to or retired from the list (PLAN.md D37); serve publishes the list for
-/// clients on its next pass.
+/// A location added to or retired from the list (PLAN.md D37), a person added or renamed
+/// (D39); serve publishes the lists for clients on its next pass.
 fn list_apply(cx: &ApplyCtx, r: &Request) -> Result<String> {
+    let b = r.list()?;
     match r.action {
-        RequestAction::LocationAdd => crate::lists::add_location(cx.cfg, &r.list()?.name, cx.by, cx.now),
-        RequestAction::LocationRetire => crate::lists::retire_location(cx.cfg, &r.list()?.name),
+        RequestAction::LocationAdd => crate::lists::add_location(cx.cfg, &b.name, cx.by, cx.now),
+        RequestAction::LocationRetire => crate::lists::retire_location(cx.cfg, &b.name),
+        RequestAction::PersonAdd => crate::lists::people::add_person(cx.cfg, &b.name, cx.by, cx.now),
+        RequestAction::PersonRename => crate::lists::people::rename_person(cx.cfg, &b.person, &b.name),
         a => crate::bail!("{a} is not a list request"),
     }
 }

@@ -86,11 +86,19 @@ pub enum List {
     Assignments,
     Producers,
     Locations,
+    People,
 }
 
 impl List {
-    pub const ALL: [List; 6] =
-        [List::Projects, List::Requirements, List::Cameras, List::Assignments, List::Producers, List::Locations];
+    pub const ALL: [List; 7] = [
+        List::Projects,
+        List::Requirements,
+        List::Cameras,
+        List::Assignments,
+        List::Producers,
+        List::Locations,
+        List::People,
+    ];
 
     pub fn file_name(self) -> &'static str {
         match self {
@@ -100,6 +108,7 @@ impl List {
             List::Assignments => "assignments.txt",
             List::Producers => "producers.txt",
             List::Locations => "locations.txt",
+            List::People => "people.txt",
         }
     }
 }
@@ -118,7 +127,15 @@ mod tests {
         let lists: Vec<&str> = List::ALL.iter().map(|l| l.file_name()).collect();
         assert_eq!(
             lists,
-            ["projects.txt", "requirements.txt", "cameras.txt", "assignments.txt", "producers.txt", "locations.txt"]
+            [
+                "projects.txt",
+                "requirements.txt",
+                "cameras.txt",
+                "assignments.txt",
+                "producers.txt",
+                "locations.txt",
+                "people.txt"
+            ]
         );
         assert_eq!((JOBCARD, LIBRARY, ALIVE_FILE, CLIENT_LOG), ("jobcard", "library", "serve.alive", ".client-log"));
     }

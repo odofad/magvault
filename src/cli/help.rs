@@ -40,6 +40,7 @@ BOTH
   mags        the Library's mags and clips (320p proxies; a client pulls them)
   exports     export lists: new, add clips, start (cold mags are pulled back)
   locations   shoot locations for mag folder names; add, retire (server: admins, producers)
+  people      the people list (camera operators, people on clips); add, correct (server)
   logs        the daily log, newest first, by module and level; --follow
   settings    path.conf as the Settings screen edits it (server roots: admin)
 
@@ -652,6 +653,29 @@ USAGE
 
 EXAMPLE
   magvault locations add Ngorongoro Crater
+";
+
+pub(super) const PEOPLE: &str = "\
+magvault people — the people list (server and client)
+
+The people a mag's camera operator and a clip's People are picked from. Admins and
+producers add names on the server and correct them; serve applies each change and logs
+who made it. Each person keeps one id, so a corrected name shows everywhere they are
+named. Nobody adds a name from the field: an unknown person goes into Notes. A name is
+letters, digits, spaces and - ' . only, at most 48, and is on the list once.
+
+USAGE
+  magvault people [list]             server: every name, when and by whom it was added,
+                                     and its id; client: the names, how many and when
+                                     this client last synced them (read from the server
+                                     when it answers)
+  magvault people add <name>         server: a new person
+  magvault people correct <name or id> <new name>
+                                     server: a corrected name (quote names with spaces)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault people correct \"John Smith\" \"John Smyth\"
 ";
 
 pub(super) const PROFILES: &str = "\

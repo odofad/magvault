@@ -98,7 +98,7 @@ fn ping_answers_with_the_committers_state() {
 }
 
 #[test]
-fn the_locations_are_served_as_serve_published_them() {
+fn the_picker_lists_are_served_as_serve_published_them() {
     let (root, spool, results) = gate_dirs("gate-locations");
     let out = gate(&spool, &results, "dit-a", "locations");
     assert!(out.status.success() && out.stdout.is_empty(), "not published yet: nothing, not a refusal");
@@ -106,6 +106,9 @@ fn the_locations_are_served_as_serve_published_them() {
     std::fs::write(results.join(magvault::lists::LOCATIONS_FILE), list).unwrap();
     let out = gate(&spool, &results, "dit-a", "locations");
     assert_eq!(String::from_utf8(out.stdout).unwrap(), list);
+    let people = "format: magvault-people/1\ncce28b9f-0000-4000-8000-000000000001 | Anna Kirui | t | wium\n";
+    std::fs::write(results.join(magvault::lists::people::PEOPLE_FILE), people).unwrap();
+    assert_eq!(String::from_utf8(gate(&spool, &results, "dit-a", "people").stdout).unwrap(), people);
     let _ = std::fs::remove_dir_all(root);
 }
 

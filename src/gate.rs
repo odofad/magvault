@@ -27,6 +27,7 @@
 //!                      short_name` lines (the client checks a mag against them before
 //!                      uploading, and names mags with the server's short names)
 //!   locations          the shoot locations (`magvault-locations/1`, PLAN.md D37)
+//!   people             the people list (`magvault-people/1`, PLAN.md D39)
 //!   ping               `magvault-gate ok <client>`, then `serve alive` or `serve down: …`
 //!                      (the heartbeat `magvault serve` writes while it accepts commits)
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
@@ -289,6 +290,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         ["cameras"] => reply(&published(results, List::Cameras.file_name())?),
         // PLAN.md D37: the locations list, which a client keeps for offline ingest.
         ["locations"] => reply(&published(results, List::Locations.file_name())?),
+        ["people"] => reply(&published(results, List::People.file_name())?),
         ["commit", folder] => {
             check_folder(folder)?;
             let dir = mine.join(folder);

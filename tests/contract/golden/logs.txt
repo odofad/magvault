@@ -17,6 +17,7 @@ cli: INFO   sync      Mag 20250523_<UUID> committed on the server; marked synced
 cli: INFO   sync      Mag 20250523_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B master; previous card backed up)
 cli: INFO   sync      Mag 20250523_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B slave; previous card backed up)
 cli: INFO   sync      locations synced: 0 in use
+cli: INFO   sync      people synced: 0
 cli: WARN   encoder   encoder status refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)
 cli: WARN   fieldset  Clean of FIELD-B refused: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when every mag is synced
 cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_<UUID>: the only copies are <W>/cli/staging/20250522_<UUID> and the card. Keep the card until `magvault sync` succeeds.

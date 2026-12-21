@@ -51,9 +51,11 @@ pub const ASSIGNMENTS_CACHE: StateFile = StateFile { name: "assignments.cache", 
 /// The server's locations, as last read (`magvault-locations/1`); its time is when this
 /// client last synced the list (PLAN.md D37: the SOP checks it before a shoot).
 pub const LOCATIONS_CACHE: StateFile = StateFile { name: "locations.cache", what: "the server's locations" };
+/// The server's people list, as last read (`magvault-people/1`, PLAN.md D39).
+pub const PEOPLE_CACHE: StateFile = StateFile { name: "people.cache", what: "the server's people list" };
 
 /// Every client state file.
-pub const FILES: [StateFile; 9] = [
+pub const FILES: [StateFile; 10] = [
     TEMPS,
     DUMPS,
     ISSUES,
@@ -63,6 +65,7 @@ pub const FILES: [StateFile; 9] = [
     ROLE_CACHE,
     ASSIGNMENTS_CACHE,
     LOCATIONS_CACHE,
+    PEOPLE_CACHE,
 ];
 
 /// The client's folder on a staging disk: what is on that disk travels with it.
@@ -106,7 +109,8 @@ mod tests {
                 "cameras.cache",
                 "role.cache",
                 "assignments.cache",
-                "locations.cache"
+                "locations.cache",
+                "people.cache"
             ]
         );
         assert!(FILES.iter().all(|f| !f.what.is_empty()));

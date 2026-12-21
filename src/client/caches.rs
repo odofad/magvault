@@ -14,7 +14,7 @@ use crate::published::{
 };
 use crate::textfile::{atomic_write, versioned};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Camera values a mag will carry, checked against the server's profiles before anything
 /// is uploaded (the server checks again on commit; it is authoritative).
@@ -73,12 +73,23 @@ pub fn with_server_short_names(cc: &ClientConfig, cams: &mut [crate::profiles::C
 }
 
 /// The server's locations as this client has them, and when it last synced them.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Locations {
-    pub list: Vec<crate::lists::Location>,
+#[derive(Debug, Clone, PartialEq)]
+pub struct Synced<T> {
+    pub list: Vec<T>,
     /// When the list was last read from the server (the cache's time); `None`: never.
     pub synced: Option<std::time::SystemTime>,
 }
+
+impl<T> Default for Synced<T> {
+    fn default() -> Synced<T> {
+        Synced { list: Vec::new(), synced: None }
+    }
+}
+
+/// The server's locations as this client has them, and when it last synced them.
+pub type Locations = Synced<crate::lists::Location>;
+/// The server's people list as this client has it, and when it last synced it.
+pub type People = Synced<crate::lists::Person>;
 
 impl Locations {
     /// The names offered in pickers (retired ones are not).
@@ -91,23 +102,46 @@ impl Locations {
 /// work; else the copy kept. A cache that cannot be read counts as never synced, which
 /// ingest refuses with "connect and sync".
 pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> {
+    let fresh = match t {
+        Some(t) => t.locations()?,
+        None => None,
+    };
     let path = super::state::LOCATIONS_CACHE.at(cc);
-    if let Some(t) = t {
-        if let Some(list) = t.locations()? {
-            atomic_write(&path, crate::lists::render_locations(&list).as_bytes())?;
-        }
+    synced(&path, fresh, crate::lists::render_locations, crate::lists::parse_locations)
+}
+
+/// The people list (PLAN.md D39), as [`locations`]: from the server when it answers, else
+/// the copy kept.
+pub fn people(cc: &ClientConfig, t: Option<&Transport>) -> Result<People> {
+    let fresh = match t {
+        Some(t) => t.people()?,
+        None => None,
+    };
+    let path = super::state::PEOPLE_CACHE.at(cc);
+    synced(&path, fresh, crate::lists::people::render_people, crate::lists::people::parse_people)
+}
+
+/// A fresh list is kept in `path` (its time is the sync's); then the copy kept is read.
+fn synced<T>(
+    path: &Path,
+    fresh: Option<Vec<T>>,
+    render: fn(&[T]) -> String,
+    parse: super::transport::ParseList<T>,
+) -> Result<Synced<T>> {
+    if let Some(list) = fresh {
+        atomic_write(path, render(&list).as_bytes())?;
     }
-    let text = match std::fs::read_to_string(&path) {
+    let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Locations::default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Synced::default()),
         Err(e) => crate::bail!("cannot read {}: {e}", path.display()),
     };
-    let list = crate::lists::parse_locations(&text).map_err(Error::new)?;
-    let synced = match std::fs::metadata(&path).and_then(|m| m.modified()) {
+    let list = parse(&text).map_err(Error::new)?;
+    let synced = match std::fs::metadata(path).and_then(|m| m.modified()) {
         Ok(t) => t,
         Err(e) => crate::bail!("cannot read the time of {}: {e}", path.display()),
     };
-    Ok(Locations { list, synced: Some(synced) })
+    Ok(Synced { list, synced: Some(synced) })
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
@@ -317,6 +351,7 @@ mod tests {
         assert!(have.synced.is_some());
         std::fs::write(&path, "format: magvault-locations/1\nMara\n").unwrap();
         assert!(locations(&cc, None).is_err(), "a list that cannot be read is not an empty list");
+        assert_eq!(people(&cc, None).unwrap(), People::default(), "each list has its own copy");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
