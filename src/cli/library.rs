@@ -175,7 +175,10 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
     };
     let mut out = vec![format!("{:<46}{:<12}project", "mag", "state")];
     for p in &chosen {
-        out.extend(lib.read().mags(&p.id)?.iter().map(|m| format!("{:<46}{:<12}{}", m.name, state(m), p.label())));
+        // By display name: the shoot day first, then the camera and the mag number.
+        let mut mags = lib.read().mags(&p.id)?;
+        mags.sort_by(|a, b| a.name.cmp(&b.name));
+        out.extend(mags.iter().map(|m| format!("{:<46}{:<12}{}", m.name, state(m), p.label())));
     }
     if out.len() == 1 {
         out.push("no mags".into());
@@ -317,7 +320,12 @@ mod tests {
         }
         fn mags(&self, _: &str) -> Result<Vec<LibMag>> {
             let mag = MagState { id: M.into(), folder: "20261201_a".into(), status: MagStatus::Cold };
-            Ok(vec![LibMag { mag, name: "2026_12_01_Bamba_FX6_Mag01".into(), on_server: true }])
+            let later = MagState { id: "m2".into(), folder: "20261202_b".into(), status: MagStatus::Cold };
+            // Not in name order, as the store may give them.
+            Ok(vec![
+                LibMag { mag: later, name: "2026_12_02_Bamba_FX6_Mag02".into(), on_server: true },
+                LibMag { mag, name: "2026_12_01_Bamba_FX6_Mag01".into(), on_server: true },
+            ])
         }
         fn clips(&self, _: &str) -> Result<Vec<LibClip>> {
             Ok(vec![LibClip {
@@ -360,6 +368,7 @@ mod tests {
         let f = fake();
         let l = mag_list(&f, Some("Bamba")).unwrap();
         assert!(l[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && l[1].contains("hot & cold"), "{l:?}");
+        assert!(l[2].starts_with("2026_12_02_Bamba_FX6_Mag02"), "by display name: {l:?}");
         assert!(mag_list(&f, Some("Nope")).is_err());
         let s = mag_show(&f, "20261201_a/").unwrap().join("\n");
         assert!(s.starts_with("mag      2026_12_01_Bamba_FX6_Mag01\nfolder   20261201_a\n"), "{s}");

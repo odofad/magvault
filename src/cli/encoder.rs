@@ -4,6 +4,9 @@ use super::args::Cli;
 use crate::error::{Error, Result};
 use crate::{config, db, encoder, mag, projects, util};
 
+/// Finished jobs `magvault encoder` lists without `--all`.
+const STATUS_FINISHED: usize = 10;
+
 /// One job line for `magvault encoder` (and its status).
 fn job_line(j: &encoder::queue::Job) -> String {
     use encoder::queue::JobStatus;
@@ -32,7 +35,8 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     let sub = pos.first().map(String::as_str).unwrap_or("status");
     let action: projects::RequestAction = match sub {
         "status" => {
-            cli.reject_unknown(&[])?;
+            let all = cli.flag(&["--all"]);
+            cli.reject_unknown(&["--all"])?;
             let db = db()?;
             let paused = encoder::paused(&db)?;
             // What the running serve uses (not the caller's reading of the config).
@@ -50,10 +54,19 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             }
             // §14 allowed: the queue's on-screen word (not paused), not a job state.
             println!("queue    {}", if paused { "PAUSED (p resumes)" } else { "running" });
-            let mut jobs = encoder::queue::jobs(&db, 10)?;
+            // The latest 10 finished jobs unless --all; the rest are counted, not hidden.
+            let mut jobs = encoder::queue::jobs(&db, usize::MAX)?;
+            use encoder::queue::JobStatus;
+            let finished = |j: &encoder::queue::Job| matches!(j.status, JobStatus::Done | JobStatus::Cancelled);
+            let older =
+                if all { 0 } else { jobs.iter().filter(|j| finished(j)).count().saturating_sub(STATUS_FINISHED) };
+            jobs.truncate(jobs.len() - older);
             encoder::name_jobs(cfg, &db, &mut jobs)?;
             for j in jobs {
                 println!("{}", job_line(&j));
+            }
+            if older > 0 {
+                println!("… {older} older finished job(s): magvault encoder status --all");
             }
             return Ok(());
         }

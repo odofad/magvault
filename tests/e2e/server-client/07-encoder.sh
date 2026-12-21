@@ -112,6 +112,7 @@ grep -q "^custom job [0-9a-f]\{8\} for $EF queued: 1 clip(s), profile broken, to
 JB=$(job_of "$EF" custom); wait_job "$JB" failed
 grep -q "1 of 1 clip(s) failed; first: PRIVATE/M4ROOT/CLIP/C0002.MP4: ffmpeg exit [0-9]*: .*libnope" <<<"$(sql "select error from encoder_jobs where id='$JB'")" || { sql "select error from encoder_jobs where id='$JB'"; fail "failure reason"; }
 grep -q "FAILED   1 of 1 clip(s) failed" <<<"$(ms encoder status)" || fail "status shows the failure"
+[ "$(ms encoder status --all | wc -l)" -ge "$(ms encoder status | grep -vc '^… ')" ] || fail "status --all lists every job"
 grep -q "WARN   encoder   custom job ${JB:0:8} for $EF failed on the CPU: " "$SRV"/logs/*.log || fail "failure not logged"
 sed -i 's/^codec: libnope/codec: libx264/' "$ENC/broken.enc"
 grep -q "custom job ${JB:0:8} for $EF queued again" <<<"$(ms encoder retry "${JB:0:8}")" || fail "retry"

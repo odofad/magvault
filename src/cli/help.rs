@@ -464,9 +464,10 @@ request that serve applies and logs; it is for the admin (the account serve runs
 the producer.
 
 USAGE
-  magvault encoder [status]               what the running serve uses (GPU / CPU and why),
+  magvault encoder [status] [--all]       what the running serve uses (GPU / CPU and why),
                                           paused or running,
-                                          running / waiting / failed / latest done jobs
+                                          running / waiting / failed jobs, the latest 10
+                                          finished ones (--all: every one)
   magvault encoder show <job>             one job: mag, project, profile, clips, state,
                                           priority, output folder, runs, error, times, UUID
   magvault encoder clips <mag>            a mag's clips (relative paths), for --file
