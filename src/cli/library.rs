@@ -197,11 +197,14 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
         String::new(),
     ];
     let none = std::collections::BTreeSet::new();
-    for c in lib.read().clips(&m.mag.id)? {
+    let clips = lib.read().clips(&m.mag.id)?;
+    // The path column fits the longest path, so a state never runs into it.
+    let w = clips.iter().map(|c| c.rel.chars().count()).max().unwrap_or(0).max(46) + 2;
+    for c in clips {
         let here = lib
             .cache()
             .map(|cache| format!("  here: {}", crate::library::gate::proxy_of(cache, &m.mag.folder, &c, &none).word()));
-        out.push(format!("{:<48}320p {}{}", c.rel, c.proxy, here.unwrap_or_default()));
+        out.push(format!("{:<w$}320p {}{}", c.rel, c.proxy, here.unwrap_or_default()));
     }
     Ok(out)
 }
@@ -328,12 +331,11 @@ mod tests {
             ])
         }
         fn clips(&self, _: &str) -> Result<Vec<LibClip>> {
-            Ok(vec![LibClip {
-                id: C.into(),
-                rel: "A/C1.MP4".into(),
-                proxy: ProxyStatus::Ready,
-                proxy_ext: "mp4".into(),
-            }])
+            let long = "PRIVATE/M4ROOT/CLIP/A039C001_261127_L34B_long_name_of_a_clip.MOV";
+            Ok(vec![
+                LibClip { id: C.into(), rel: "A/C1.MP4".into(), proxy: ProxyStatus::Ready, proxy_ext: "mp4".into() },
+                LibClip { id: "c2".into(), rel: long.into(), proxy: ProxyStatus::Ready, proxy_ext: "mp4".into() },
+            ])
         }
         fn exports(&self) -> Result<Vec<ExportName>> {
             Ok(vec![ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }])
@@ -374,6 +376,10 @@ mod tests {
         assert!(s.starts_with("mag      2026_12_01_Bamba_FX6_Mag01\nfolder   20261201_a\n"), "{s}");
         assert!(mag_show(&f, "2026_12_01_Bamba_FX6_Mag01").is_ok(), "found by its name too (D3)");
         assert!(s.contains("A/C1.MP4") && s.contains("320p ready") && !s.contains("here:"), "{s}");
+        assert!(
+            s.contains("_long_name_of_a_clip.MOV  320p ready"),
+            "a long path keeps two spaces before its state\n{s}"
+        );
         assert!(mag_pull(&f, M).unwrap_err().msg().contains("for a client"));
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));
         let e = export_show(&f, &find_export(&f, "Cuts").unwrap()).unwrap().join("\n");
