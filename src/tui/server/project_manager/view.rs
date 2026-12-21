@@ -93,17 +93,25 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
 }
 
-/// The project's latest log lines, newest first; a long line wraps under its own start.
+/// How many log lines the pane shows: the mags below must stay in sight.
+const LOG_SHOWN: usize = 4;
+
+/// The project's latest log lines, newest first, at most [`LOG_SHOWN`]; a long line wraps
+/// under its own start. The rest are counted and left to `magvault projects show`.
 fn log_part(d: &mut Vec<Line<'static>>, lines: &[LogLine], width: u16) {
     d.push(Line::styled("  Project log (latest first)", Style::default().add_modifier(Modifier::BOLD)));
     if lines.is_empty() {
         d.push(Line::styled("  (nothing logged)", dim()));
     }
     let inner = (width as usize).saturating_sub(2);
-    for LogLine { at, level, message: msg } in lines.iter().rev() {
+    for LogLine { at, level, message: msg } in lines.iter().rev().take(LOG_SHOWN) {
         let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
         let line = Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st);
         d.extend(crate::tui::widgets::wrap_line(&line, inner));
+    }
+    if lines.len() > LOG_SHOWN {
+        let more = lines.len() - LOG_SHOWN;
+        d.push(Line::styled(format!("  … {more} older line(s): magvault projects show <name>"), dim()));
     }
 }
 
@@ -342,5 +350,24 @@ mod tests {
         // A long camera and frame rates are cut with a space left before the next column.
         let long = s.lines().find(|l| l.contains("Mag03")).unwrap();
         assert!(long.contains("sony-ilc… ") && long.contains("… 2025-05-20"), "{long}");
+        // Many long WARN lines: the latest few, the rest counted, and the mags still in sight.
+        let warn = |i: usize| crate::tui::server::LogLine {
+            at: format!("2026-12-21T10:{i:02}:00Z"),
+            level: "WARN".into(),
+            message: format!(
+                "line {i}: camera footage does not meet the project's frame rate, logged for the producer {}",
+                "x".repeat(60)
+            ),
+        };
+        let id = a.data.projects[0].id.clone();
+        a.data.logs.insert(id, (0..12).map(warn).collect());
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("line 11:") && !s.contains("line 7:"), "{s}");
+            assert!(
+                s.contains("… 8 older line(s): magvault projects show <name>") && s.contains("ACME_FX6_Mag01"),
+                "{s}"
+            );
+        }
     }
 }
