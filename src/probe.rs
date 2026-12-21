@@ -387,9 +387,13 @@ pub fn parse_flat(text: &str) -> MediaInfo {
                 info.interlaced = matches!(field, "tt" | "bb" | "tb" | "bt");
                 let rate = |k: &str| kv.get(&format!("{p}{k}")).filter(|v| v.as_str() != "0/0").cloned();
                 // r_frame_rate of interlaced video can be the field rate (50/1 for 1080i25);
-                // avg_frame_rate is the frame rate.
+                // avg_frame_rate is the frame rate. In an MXF whose material track ffprobe
+                // cannot read, avg_frame_rate is half the frame rate (25/2 on a CX350's 50i,
+                // whose r_frame_rate is 25/1): no camera records interlaced video below 20
+                // frames a second, so r_frame_rate is taken then.
                 info.fps = if info.interlaced {
-                    rate("avg_frame_rate").or_else(|| rate("r_frame_rate")).map(|r| format!("{r}i"))
+                    let avg = rate("avg_frame_rate").filter(|r| fraction(r).is_some_and(|f| f >= 20.0));
+                    avg.or_else(|| rate("r_frame_rate")).map(|r| format!("{r}i"))
                 } else {
                     rate("r_frame_rate")
                 };
@@ -534,6 +538,13 @@ pub fn guess_shoot_day(probe: &Probe) -> Option<(String, &'static str)> {
     Some((format!("{y:04}-{m:02}-{d:02}"), src))
 }
 
+/// An ffprobe rate (`25/1`, `30000/1001`) as a number; `None` when it is not one.
+fn fraction(r: &str) -> Option<f64> {
+    let (n, d) = r.split_once('/')?;
+    let (n, d): (f64, f64) = (n.trim().parse().ok()?, d.trim().parse().ok()?);
+    (d != 0.0).then(|| n / d)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,6 +596,16 @@ mod tests {
         std::fs::rename(dir.join("ffmpeg.off"), &tool).unwrap();
         assert_eq!(look(), Some(tool), "restored: found again without a restart");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_mxf_with_half_its_frame_rate_as_average_takes_the_real_one() {
+        // The CX350's 50i MXF: ffprobe gives r_frame_rate 25/1 and avg_frame_rate 25/2.
+        let t = "streams.stream.0.codec_type=\"video\"\nstreams.stream.0.r_frame_rate=\"25/1\"\n\
+streams.stream.0.avg_frame_rate=\"25/2\"\nstreams.stream.0.field_order=\"tt\"\n";
+        assert_eq!(parse_flat(t).fps.as_deref(), Some("25/1i"));
+        assert_eq!(fraction("30000/1001").map(|f| (f * 100.0).round()), Some(2997.0));
+        assert_eq!(fraction("25/0"), None);
     }
 
     #[test]
