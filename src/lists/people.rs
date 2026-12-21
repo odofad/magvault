@@ -9,8 +9,8 @@
 
 use crate::config::Config;
 use crate::error::Result;
-use crate::layout::{List, SHARED_FILE};
-use crate::textfile::{atomic_write_mode, version_line, versioned};
+use crate::layout::List;
+use crate::textfile::{version_line, versioned};
 use std::path::{Path, PathBuf};
 
 pub const PEOPLE_FORMAT: &str = "magvault-people/1";
@@ -171,9 +171,8 @@ pub fn publish(cfg: &Config, results: &Path) -> Result<()> {
     crate::textfile::publish(results, List::People.file_name(), &render_people(&list))
 }
 
-/// The server's file, readable by serve's group (producers list it with `magvault people`).
 fn write(cfg: &Config, list: &[Person]) -> Result<()> {
-    atomic_write_mode(&people_path(cfg), render_people(list).as_bytes(), SHARED_FILE)
+    super::write_config_list(cfg, &people_path(cfg), &render_people(list))
 }
 
 #[cfg(test)]

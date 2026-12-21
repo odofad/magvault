@@ -202,6 +202,9 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     db::ensure_schema(&db)?;
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
+    if let Err(e) = crate::lists::keep_groups(cfg) {
+        log.warn("system", &format!("the lists may not be readable by producers: {}", e.msg()));
+    }
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     let results = crate::layout::CLIENT_ANSWERS.at(cfg);
     mkdir_mode(&spool, crate::layout::CLIENT_SPOOL.mode)?;

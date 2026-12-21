@@ -198,9 +198,41 @@ fn publish_locations(cfg: &Config, results: &Path) -> Result<()> {
     crate::textfile::publish(results, List::Locations.file_name(), &render_locations(&list))
 }
 
-/// The server's file, readable by serve's group (producers list it with `magvault locations`).
 fn write(cfg: &Config, list: &[Location]) -> Result<()> {
-    atomic_write_mode(&locations_path(cfg), render_locations(list).as_bytes(), SHARED_FILE)
+    write_config_list(cfg, &locations_path(cfg), &render_locations(list))
+}
+
+/// A list in the config folder, as serve writes it: mode `0640` and the config folder's own
+/// group, so the accounts that run `magvault locations` and `magvault people` (producers,
+/// in that group) can read it. serve runs with its own group, and the folder is not setgid:
+/// without the chown the file would be serve's group only, and a producer could not read it.
+pub(crate) fn write_config_list(cfg: &Config, path: &Path, text: &str) -> Result<()> {
+    atomic_write_mode(path, text.as_bytes(), SHARED_FILE)?;
+    folder_group(cfg, path)
+}
+
+/// serve at start: the lists already there get the config folder's group, as a write gives
+/// them (lists written by a build that left them in serve's group). A missing list is fine.
+///
+/// # Errors
+/// A list's group cannot be read or set.
+pub fn keep_groups(cfg: &Config) -> Result<()> {
+    for path in [locations_path(cfg), people::people_path(cfg)] {
+        if path.exists() {
+            folder_group(cfg, &path)?;
+        }
+    }
+    Ok(())
+}
+
+fn folder_group(cfg: &Config, path: &Path) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let failed = |e: std::io::Error| crate::error::Error::new(format!("{}: group not set: {e}", path.display()));
+    let folder = std::fs::metadata(&cfg.dir).map_err(failed)?.gid();
+    if std::fs::metadata(path).map_err(failed)?.gid() != folder {
+        std::os::unix::fs::chown(path, None, Some(folder)).map_err(failed)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -246,6 +278,37 @@ mod tests {
         for f in [results.join("locations.txt"), locations_path(&s.cfg)] {
             assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o640, "{}", f.display());
         }
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_list_takes_the_config_folders_group_so_producers_can_read_it() {
+        use std::os::unix::fs::MetadataExt;
+        let s = testkit::server("lists-group");
+        // A group of this process other than the one its files get: root may use any.
+        let own = std::fs::metadata(&s.root).unwrap().gid();
+        let other = if crate::sys::is_root() {
+            Some(own + 4242)
+        } else {
+            let out = crate::cmd::Cmd::new("id").arg("-G").output().unwrap();
+            let groups = String::from_utf8_lossy(&out.stdout).into_owned();
+            groups.split_whitespace().filter_map(|g| g.parse::<u32>().ok()).find(|g| *g != own)
+        };
+        let Some(group) = other else {
+            eprintln!("skipped: this account has one group only");
+            return;
+        };
+        std::os::unix::fs::chown(&s.cfg.dir, None, Some(group)).unwrap();
+        add_location(&s.cfg, "Maasai Mara", "serve", "t").unwrap();
+        crate::lists::people::add_person(&s.cfg, "Anna Kirui", "serve", "t").unwrap();
+        for f in [locations_path(&s.cfg), crate::lists::people::people_path(&s.cfg)] {
+            let m = std::fs::metadata(&f).unwrap();
+            assert_eq!((m.gid(), m.mode() & 0o777), (group, 0o640), "{}", f.display());
+            // A list an older build left in serve's group gets the folder's at serve's start.
+            std::os::unix::fs::chown(&f, None, Some(own)).unwrap();
+        }
+        keep_groups(&s.cfg).unwrap();
+        assert_eq!(std::fs::metadata(locations_path(&s.cfg)).unwrap().gid(), group);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
