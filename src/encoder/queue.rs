@@ -685,12 +685,13 @@ mod tests {
     fn jobs_made_in_the_same_second_run_in_the_order_they_were_made() {
         let (db, dir) = db("same-second");
         let now = "2026-12-03T10:00:00Z";
-        // Their ids are random: make jobs until a later one sorts before the first.
+        // Their ids are random: make jobs until a later one sorts before an earlier one (the
+        // first id alone can be so low that none sorts before it).
         let mut ids = vec![new_job(&db, JobType::Custom, 0, now)];
-        while ids.len() < 64 && ids.last() >= ids.first() {
+        while ids.len() < 64 && ids.is_sorted() {
             ids.push(new_job(&db, JobType::Custom, 0, now));
         }
-        assert!(ids.last() < ids.first(), "{ids:?}");
+        assert!(!ids.is_sorted(), "{ids:?}");
         assert_eq!(next_queued(&db).unwrap().as_deref(), Some(ids[0].as_str()));
         let listed: Vec<String> = jobs(&db, 0).unwrap().into_iter().map(|j| j.id).collect();
         assert_eq!(listed, ids, "the list in the same order");
