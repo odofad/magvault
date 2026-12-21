@@ -77,6 +77,12 @@ impl App {
                             Popup::Merge { temp: p, into, sel: 0 }
                         }
                     }
+                    // serve refuses it: said before the question, in serve's words.
+                    ('c', true, Kind::Temp) if p.mags > 0 => Popup::Message(vec![format!(
+                        "{} holds {} mag(s); a temp with mags is merged (m) or approved (a), not closed.",
+                        p.label(),
+                        p.mags
+                    )]),
                     ('c', _, _) => {
                         let action = if p.open { RequestAction::Close } else { RequestAction::Reopen };
                         let r = Request::on_project(action, &p.id).ok()?;
@@ -304,6 +310,14 @@ mod tests {
             ),
             ("merge", a.data.projects[1].id.as_str(), a.data.projects[0].id.as_str())
         );
+        // A temp with mags is not closed: said at once, no question.
+        press(&mut a, &[ch('c')]);
+        assert!(
+            matches!(&a.popup, Some(Popup::Message(m)) if m[0] == "Night (T) holds 2 mag(s); a temp with mags is merged (m) or approved (a), not closed."),
+            "{:?}",
+            a.popup
+        );
+        press(&mut a, &[key(KeyCode::Esc)]);
         // Approve under a new name.
         press(&mut a, &[ch('a')]);
         for _ in 0.."Night".len() {
