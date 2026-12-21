@@ -1,0 +1,282 @@
+//! The lists pickers offer (PLAN.md D37, D39), on the server: the locations and the people.
+//! One popup, opened with `l` in the Project manager (producers and the admin) and with
+//! Ctrl+L in Settings (the admin; D10's Logging setup takes it over in Phase 8). Tab switches
+//! the list; `a` adds a name; `r` retires a location (asks first: a retired name is never
+//! taken again); `c` corrects a person's name (the id stays). Each change is a request serve
+//! applies and logs with the account. `magvault locations` and `magvault people` do the same.
+
+use super::*;
+use crate::lists::{Location, Person};
+
+/// Which list the popup shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Locations,
+    People,
+}
+
+/// What the line being typed becomes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Typing {
+    AddLocation,
+    AddPerson,
+    /// A corrected name for the person with this id.
+    Correct(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lists {
+    pub tab: Tab,
+    pub sel: usize,
+    pub typing: Option<(Typing, String)>,
+    pub error: Option<String>,
+}
+
+impl App {
+    /// `l` / Ctrl+L: the lists as serve last wrote them.
+    pub(in crate::tui::server) fn open_lists(&mut self) -> Option<Action> {
+        if !self.busy() {
+            self.popup = Some(Popup::Lists(Lists { tab: Tab::Locations, sel: 0, typing: None, error: None }));
+        }
+        None
+    }
+
+    pub(in crate::tui::server) fn lists_key(&mut self, mut l: Lists, k: KeyEvent) -> Option<Action> {
+        l.error = None;
+        if let Some((what, text)) = l.typing.take() {
+            return self.lists_typing(l, what, text, k);
+        }
+        let rows = rows(&l, &self.data);
+        match k.code {
+            KeyCode::Esc => return None,
+            KeyCode::Tab | KeyCode::BackTab => {
+                l.tab = if l.tab == Tab::Locations { Tab::People } else { Tab::Locations };
+                l.sel = 0;
+            }
+            KeyCode::Up => l.sel = l.sel.saturating_sub(1),
+            KeyCode::Down => l.sel = (l.sel + 1).min(rows.saturating_sub(1)),
+            KeyCode::Char('a') => {
+                let what = if l.tab == Tab::Locations { Typing::AddLocation } else { Typing::AddPerson };
+                l.typing = Some((what, String::new()));
+            }
+            KeyCode::Char('r') if l.tab == Tab::Locations => match self.data.locations.get(l.sel) {
+                Some(loc) if loc.in_use() => {
+                    let r = Request::location_retire(&loc.name).ok()?;
+                    let text = vec![
+                        format!("Retire {}?", loc.name),
+                        "It leaves the pickers and is never taken again; mags that have it keep it.".into(),
+                    ];
+                    self.popup = Some(Popup::Confirm { text, reqs: vec![r] });
+                    return None;
+                }
+                Some(loc) => l.error = Some(format!("{} is retired already", loc.name)),
+                None => {}
+            },
+            KeyCode::Char('c') if l.tab == Tab::People => {
+                if let Some(p) = self.data.people.get(l.sel) {
+                    l.typing = Some((Typing::Correct(p.id.clone()), p.name.clone()));
+                }
+            }
+            _ => {}
+        }
+        self.popup = Some(Popup::Lists(l));
+        None
+    }
+}
+
+impl App {
+    /// A key while a name is typed: Enter sends it, Esc drops it.
+    fn lists_typing(&mut self, mut l: Lists, what: Typing, mut text: String, k: KeyEvent) -> Option<Action> {
+        match k.code {
+            KeyCode::Esc => {}
+            KeyCode::Enter => match typed_request(&what, &text, &self.data) {
+                Ok(r) => return Some(Action::Submit(vec![r])),
+                Err(e) => {
+                    l.error = Some(e);
+                    l.typing = Some((what, text));
+                }
+            },
+            KeyCode::Backspace => {
+                text.pop();
+                l.typing = Some((what, text));
+            }
+            KeyCode::Char(c) if !c.is_control() => {
+                text.push(c);
+                l.typing = Some((what, text));
+            }
+            _ => l.typing = Some((what, text)),
+        }
+        self.popup = Some(Popup::Lists(l));
+        None
+    }
+}
+
+fn rows(l: &Lists, d: &Data) -> usize {
+    match l.tab {
+        Tab::Locations => d.locations.len(),
+        Tab::People => d.people.len(),
+    }
+}
+
+/// The request a typed line sends. The screen checks what it can; serve checks again.
+fn typed_request(what: &Typing, text: &str, d: &Data) -> std::result::Result<Request, String> {
+    let made = |r: crate::error::Result<Request>| r.map_err(|e| e.into_msg());
+    match what {
+        Typing::AddLocation => {
+            let name = crate::lists::location_name(text)?;
+            if let Some(l) = d.locations.iter().find(|l| l.name.eq_ignore_ascii_case(&name)) {
+                return Err(format!("{} is on the list already ({})", l.name, l.state.as_str()));
+            }
+            made(Request::location_add(&name))
+        }
+        Typing::AddPerson => made(Request::person_add(&crate::lists::person_name(text)?)),
+        Typing::Correct(id) => {
+            let name = crate::lists::person_name(text)?;
+            if d.people.iter().any(|p| p.id == *id && p.name == name) {
+                return Err("nothing changed".into());
+            }
+            made(Request::person_rename(id, &name))
+        }
+    }
+}
+
+/// The popup's lines.
+pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
+    let tab = |t: Tab, name: &str| if l.tab == t { format!("[{name}]") } else { format!(" {name} ") };
+    let mut lines = vec![
+        Line::raw(""),
+        Line::raw(format!("  {}  {}", tab(Tab::Locations, "Locations"), tab(Tab::People, "People"))),
+        Line::raw(""),
+    ];
+    match l.tab {
+        Tab::Locations => lines.extend(location_lines(&d.locations, l.sel)),
+        Tab::People => lines.extend(people_lines(&d.people, l.sel)),
+    }
+    lines.push(Line::raw(""));
+    if let Some((what, text)) = &l.typing {
+        let label = match what {
+            Typing::AddLocation => "New location (spaces become -)",
+            Typing::AddPerson => "New person",
+            Typing::Correct(_) => "Corrected name",
+        };
+        lines.push(Line::raw(format!("  {label}: {text}▏")));
+        lines.push(Line::styled("  Enter send to serve · Esc cancel", dim()));
+    } else {
+        lines.push(Line::styled(
+            match l.tab {
+                Tab::Locations => "  ↑↓ · a add · r retire (asks) · Tab people · Esc close",
+                Tab::People => "  ↑↓ · a add · c correct the name · Tab locations · Esc close",
+            },
+            dim(),
+        ));
+    }
+    if let Some(e) = &l.error {
+        lines.push(Line::styled(format!("  {e}"), warn()));
+    }
+    ("Locations and people".into(), lines, 84)
+}
+
+fn location_lines(list: &[Location], at: usize) -> Vec<Line<'static>> {
+    if list.is_empty() {
+        return vec![Line::styled("  no locations yet: a adds one", dim())];
+    }
+    let mut out: Vec<Line<'static>> = list
+        .iter()
+        .enumerate()
+        .map(|(i, x)| {
+            let line = format!("  {}{:<26}{:<9}added by {}", sel(i == at), x.name, x.state.as_str(), x.added_by);
+            if x.in_use() {
+                Line::raw(line)
+            } else {
+                Line::styled(line, dim())
+            }
+        })
+        .collect();
+    out.push(Line::styled(format!("  {} in use", list.iter().filter(|x| x.in_use()).count()), dim()));
+    out
+}
+
+fn people_lines(list: &[Person], at: usize) -> Vec<Line<'static>> {
+    if list.is_empty() {
+        return vec![Line::styled("  nobody on the list yet: a adds a person", dim())];
+    }
+    let mut out: Vec<Line<'static>> = list
+        .iter()
+        .enumerate()
+        .map(|(i, p)| Line::raw(format!("  {}{:<50}added by {}", sel(i == at), p.name, p.added_by)))
+        .collect();
+    out.push(Line::styled(format!("  {} people", list.len()), dim()));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{app, ch, key, press, screen};
+    use super::*;
+    use crate::lists::State;
+
+    fn with_lists(mut a: App) -> App {
+        let loc = |n: &str, state| Location { name: n.into(), state, added_at: "t".into(), added_by: "anna".into() };
+        a.data.locations = vec![loc("Arusha", State::Retired), loc("Maasai-Mara", State::InUse)];
+        a.data.people = vec![Person {
+            id: "cce28b9f-0000-4000-8000-0000000000b1".into(),
+            name: "John Smith".into(),
+            added_at: "t".into(),
+            added_by: "wium".into(),
+        }];
+        a
+    }
+
+    fn typed(a: &mut App, text: &str) -> Vec<Action> {
+        for c in text.chars() {
+            press(a, &[ch(c)]);
+        }
+        press(a, &[key(KeyCode::Enter)])
+    }
+
+    #[test]
+    fn a_producer_adds_and_retires_locations_from_the_project_manager() {
+        let mut a = with_lists(app());
+        press(&mut a, &[ch('m'), ch('l')]);
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("[Locations]") && s.contains("Maasai-Mara") && s.contains("1 in use"), "{s}");
+        // Retire: the retired one says so; the one in use asks first.
+        press(&mut a, &[ch('r')]);
+        assert!(screen(&a, 120, 36).contains("Arusha is retired already"));
+        press(&mut a, &[key(KeyCode::Down), ch('r')]);
+        assert!(
+            matches!(&a.popup, Some(Popup::Confirm { text, reqs }) if text[0] == "Retire Maasai-Mara?" && reqs[0].action == RequestAction::LocationRetire)
+        );
+        press(&mut a, &[key(KeyCode::Esc), ch('l'), ch('a')]);
+        assert!(typed(&mut a, "maasai mara").is_empty(), "on the list already, in any case");
+        assert!(screen(&a, 120, 36).contains("Maasai-Mara is on the list already (in use)"));
+        press(&mut a, &[key(KeyCode::Esc), ch('a')]);
+        let acts = typed(&mut a, "Ngorongoro Crater");
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!(
+            (r[0].action, r[0].list().unwrap().name.as_str()),
+            (RequestAction::LocationAdd, "Ngorongoro-Crater")
+        );
+    }
+
+    #[test]
+    fn people_are_added_and_corrected_by_id() {
+        let mut a = with_lists(app());
+        press(&mut a, &[ch('m'), ch('l'), key(KeyCode::Tab)]);
+        assert!(screen(&a, 120, 36).contains("[People]") && screen(&a, 120, 36).contains("John Smith"));
+        press(&mut a, &[ch('c')]);
+        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
+        assert!(screen(&a, 120, 36).contains("nothing changed"));
+        press(&mut a, &[key(KeyCode::Backspace), key(KeyCode::Backspace), key(KeyCode::Backspace)]);
+        let acts = typed(&mut a, "yth");
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        let b = r[0].list().unwrap();
+        assert_eq!(
+            (r[0].action, b.person.as_str(), b.name.as_str()),
+            (RequestAction::PersonRename, "cce28b9f-0000-4000-8000-0000000000b1", "John Smyth")
+        );
+        press(&mut a, &[ch('l'), key(KeyCode::Tab), ch('a')]);
+        assert!(typed(&mut a, "Anna_K").is_empty());
+        assert!(screen(&a, 120, 36).contains("a name has letters, digits, spaces and - ' . only"));
+    }
+}

@@ -161,6 +161,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  an error. A save moves no data: restart serve to use the new roots.",
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
         "  magvault.conf has no settings yet.",
+        "  Ctrl+L the locations and people lists ingest picks from (also l in the",
+        "  Project manager).",
         "",
     ];
     ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)

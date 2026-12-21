@@ -25,6 +25,7 @@ impl App {
             }
             KeyCode::Char('r') => Some(Action::Refresh),
             KeyCode::Char('z') => self.send_to_zmag(),
+            KeyCode::Char('l') => self.open_lists(),
             KeyCode::Char('n') => {
                 if !self.busy() {
                     self.popup = Some(Popup::Form(Form {

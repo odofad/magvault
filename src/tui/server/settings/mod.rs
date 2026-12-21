@@ -37,6 +37,11 @@ impl App {
     /// A key on the Settings screen (no popup open). Ctrl+S sends the changed roots to
     /// serve as one `settings-save` request, one at a time.
     pub fn settings_key(&mut self, k: KeyEvent) -> Option<Action> {
+        // Ctrl+L: the locations and people lists (D37; Logging setup takes it in Phase 8).
+        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+        if k.code == KeyCode::Char('l') && k.modifiers.contains(KeyModifiers::CONTROL) {
+            return self.open_lists();
+        }
         match self.settings.key(k) {
             Step::Stay => None,
             Step::Save(changes) => Some(Action::Submit(vec![Request::settings_save(changes).ok()?])),

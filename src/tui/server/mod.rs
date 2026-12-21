@@ -49,6 +49,7 @@ mod data;
 mod encoder;
 mod keys;
 pub mod library;
+pub mod lists;
 pub mod logging;
 pub mod logs;
 pub mod profiles;

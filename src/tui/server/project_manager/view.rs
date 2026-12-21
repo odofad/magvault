@@ -218,12 +218,12 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 fn keys_line(app: &App, width: u16) -> String {
     let z = if app.producer { "" } else { " · z to a zmag" };
     let full =
-        format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r refresh · Esc · F1");
+        format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · l lists · r refresh · Esc · F1");
     if full.chars().count() <= width as usize {
         return full;
     }
     let z = if app.producer { "" } else { " · z zmag" };
-    format!(" ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen{z} · r · Esc · F1")
+    format!(" ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen{z} · l lists · r · Esc · F1")
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -250,6 +250,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  z   (admin) send the project to a zmag mounted here: its mags",
         "      not there yet are copied, after a free-space check; cold mags",
         "      are skipped",
+        "  l   the locations and people lists ingest picks from: add a name,",
+        "      retire a location (never taken again), correct a person's name",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
         "",
     ];
@@ -286,7 +288,7 @@ mod tests {
         press(&mut admin, &[ch('m')]);
         assert!(screen(&admin, 160, 42).contains("z to a zmag"));
         let narrow = screen(&admin, 120, 36);
-        assert!(narrow.contains("z zmag · r · Esc · F1"), "F1 kept at 120\n{narrow}");
+        assert!(narrow.contains("z zmag · l lists · r · Esc · F1"), "F1 kept at 120\n{narrow}");
         assert!(super::keys_line(&a, 120).ends_with("Esc · F1") && !super::keys_line(&a, 120).contains("zmag"));
     }
 

@@ -121,6 +121,7 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 | `a` | approve a temp (optionally renamed) | `projects approve [--name]` | same |
 | `m` | merge a temp into a real project | `projects merge --into` | same |
 | `c` | close / reopen (confirm) | `projects close`, `projects reopen` | same |
+| `l` | the locations and people lists (also Ctrl+L in Settings): `a` add, `r` retire a location (confirm), `c` correct a person's name | `magvault locations [add\|retire]`, `magvault people [add\|correct]` | same |
 
 ### Logging screen
 

@@ -10,6 +10,14 @@ use crate::projects::Counts;
 use crate::projects::Kind;
 
 /// Read everything the screens show (read-only database).
+/// The lists pickers offer (D37, D39); one that cannot be read is the screen's error.
+fn read_lists(cfg: &Config, d: &mut Data) {
+    match (crate::lists::locations(cfg), crate::lists::people(cfg)) {
+        (Ok(l), Ok(p)) => (d.locations, d.people) = (l, p),
+        (Err(e), _) | (_, Err(e)) => d.error = Some(e.into_msg()),
+    }
+}
+
 pub fn gather(cfg: &Config) -> Data {
     let mut d = Data {
         serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
@@ -45,6 +53,7 @@ pub fn gather(cfg: &Config) -> Data {
     if let Err(e) = r {
         d.error = Some(e.into_msg());
     }
+    read_lists(cfg, &mut d);
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
     d.profiles = encs.iter().map(|e| (e.id.clone(), e.kind.clone(), e.summary())).collect();
     if let Ok(db) = Db::open_readonly(&cfg.paths.db_file()) {

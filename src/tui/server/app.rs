@@ -93,6 +93,9 @@ pub struct Data {
     /// The health file (PLAN.md D34) as a reader sees it; `None` before the first read.
     pub health: Option<crate::health::Check>,
     pub error: Option<String>,
+    /// The lists pickers offer (D37, D39), as serve last wrote them.
+    pub locations: Vec<crate::lists::Location>,
+    pub people: Vec<crate::lists::Person>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,6 +170,8 @@ pub enum Popup {
     Discard(Form),
     /// Project manager `z`: send the project to a mounted zmag (PLAN.md D6).
     ToZmag(super::project_manager::tozmag::ToZmag),
+    /// The locations and people lists (`l` in the Project manager, Ctrl+L in Settings).
+    Lists(super::lists::Lists),
 }
 
 #[derive(Debug, Clone, PartialEq)]
