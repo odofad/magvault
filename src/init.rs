@@ -42,13 +42,38 @@ fn install_shipped(
                 created.push(p);
             }
             Ok(local) if local == *text => {}
-            _ => notes.push(format!(
-                "kept {} (differs from the shipped {name}; replace it by hand to take the new one)",
-                p.display()
+            Ok(local) => notes.push(format!(
+                "kept {} (differs from the shipped {name} in {}; replace it by hand to take the new one)",
+                p.display(),
+                differing_keys(&local, text)
             )),
+            Err(e) => notes.push(format!("kept {} (cannot be read: {e}; not compared)", p.display())),
         }
     }
     Ok(())
+}
+
+/// Which `key:` lines differ between a local profile and the shipped one, so a stale
+/// profile is not taken for the shipped one: `short_name, gammas` (at most four, then "…").
+fn differing_keys(local: &str, shipped: &str) -> String {
+    let keyed = |t: &str| -> std::collections::BTreeMap<String, Vec<String>> {
+        let mut m = std::collections::BTreeMap::<String, Vec<String>>::new();
+        for l in t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let key = l.split_once(':').map_or(l, |(k, _)| k).trim().to_string();
+            m.entry(key).or_default().push(l.to_string());
+        }
+        m
+    };
+    let (a, b) = (keyed(local), keyed(shipped));
+    let mut keys: Vec<&String> = a.keys().chain(b.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let differ: Vec<&str> = keys.into_iter().filter(|k| a.get(*k) != b.get(*k)).map(String::as_str).collect();
+    match differ.len() {
+        0 => "comments or spacing only".into(),
+        1..=4 => differ.join(", "),
+        _ => format!("{}, …", differ[..4].join(", ")),
+    }
 }
 
 fn path_conf(root: &Path) -> String {
@@ -215,6 +240,28 @@ pub fn run_client(dir: &Path, root: Option<&Path>, server: Option<&str>, write_p
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kept_profile_says_which_keys_differ_from_the_shipped_one() {
+        let shipped = "# Sony FX6\nid: sony-fx6\nshort_name: FX6\ngammas: S-Log3\n";
+        assert_eq!(differing_keys(shipped, shipped), "comments or spacing only");
+        assert_eq!(
+            differing_keys("id: sony-fx6\nshort_name: FX6\ngammas: S-Log3\n", shipped),
+            "comments or spacing only"
+        );
+        assert_eq!(differing_keys("id: sony-fx6\ngammas: S-Log2\n", shipped), "gammas, short_name");
+        let many = "id: x\na: 1\nb: 2\nc: 3\n";
+        assert_eq!(differing_keys(many, shipped), "a, b, c, gammas, …");
+        let dir = crate::testkit::scratch("init-kept");
+        std::fs::write(dir.join("sony-fx6.txt"), "id: sony-fx6\ngammas: S-Log2\n").unwrap();
+        let (mut created, mut notes) = (Vec::new(), Vec::new());
+        install_shipped(&dir, &[("sony-fx6.txt", shipped)], &mut created, &mut notes).unwrap();
+        assert!(
+            created.is_empty() && notes[0].contains("differs from the shipped sony-fx6.txt in gammas, short_name;"),
+            "{notes:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_files_init_writes_hold_only_known_keys() {
