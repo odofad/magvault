@@ -24,6 +24,7 @@ pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
 fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
     let sets = fieldset::sets(&fieldset::drives(roots));
     let synced = staging::synced(&cc.staging);
+    let on_server = staging::server_mags(crate::client::Transport::new(cc).as_ref());
     let all = staging::mags(&cc.staging);
     let (used, free) = staging::usage(&cc.staging);
     println!(
@@ -42,11 +43,44 @@ fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
             field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
         };
         let state = match staging::clean_rule(&b) {
+            _ if staging::gone_from_server(&f, &synced, on_server.as_ref()) => staging::GONE_FROM_SERVER.to_string(),
             Ok(()) => "two backups (server + field set); cleaned by autoclean or `staging clean`".to_string(),
             Err(why) => why,
         };
         println!("  {f}  {state}");
     }
+}
+
+/// `staging clean` with no folder: every staged mag with two backups goes.
+fn clean_all(
+    cc: &config::ClientConfig,
+    log: &log::Log,
+    sets: &[fieldset::FieldSet],
+    synced: &std::collections::BTreeSet<String>,
+    gone: &dyn Fn(&str) -> bool,
+) -> Result<()> {
+    let mut n = 0;
+    for f in staging::mags(&cc.staging) {
+        if gone(&f) {
+            println!("kept      {f}  ({})", staging::GONE_FROM_SERVER);
+            continue;
+        }
+        let b = staging::Backups {
+            server: synced.contains(&f),
+            field_set: staging::set_holding(sets, &f).map(|s| s.label.clone()),
+        };
+        match staging::clean_rule(&b) {
+            Ok(()) => {
+                staging::remove(&cc.staging, &f)?;
+                log.info("staging", &format!("Mag {f} removed from local staging by the operator: two backups exist"));
+                println!("removed   {f}  (two backups)");
+                n += 1;
+            }
+            Err(why) => println!("kept      {f}  ({why})"),
+        }
+    }
+    println!("{n} removed");
+    Ok(())
 }
 
 /// `magvault staging clean [<folder>]`: the two-backup rule for all; one named mag the server
@@ -55,35 +89,20 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
     let log = log::Log::new(&cc.logs);
     let sets = fieldset::sets(&fieldset::drives(roots));
     let synced = staging::synced(&cc.staging);
+    // What the server has now, when it answers: a mag cleared there is not a backup.
+    let on_server = staging::server_mags(crate::client::Transport::new(cc).as_ref());
+    let gone = |f: &str| staging::gone_from_server(f, &synced, on_server.as_ref());
     match folder {
-        None => {
-            let mut n = 0;
-            for f in staging::mags(&cc.staging) {
-                let b = staging::Backups {
-                    server: synced.contains(&f),
-                    field_set: staging::set_holding(&sets, &f).map(|s| s.label.clone()),
-                };
-                match staging::clean_rule(&b) {
-                    Ok(()) => {
-                        staging::remove(&cc.staging, &f)?;
-                        log.info(
-                            "staging",
-                            &format!("Mag {f} removed from local staging by the operator: two backups exist"),
-                        );
-                        println!("removed   {f}  (two backups)");
-                        n += 1;
-                    }
-                    Err(why) => println!("kept      {f}  ({why})"),
-                }
-            }
-            println!("{n} removed");
-        }
+        None => clean_all(cc, &log, &sets, &synced, &gone)?,
         Some(f) => {
             if !staging::mags(&cc.staging).contains(f) {
                 bail!("{f} is not in local staging");
             }
             if !synced.contains(f) {
                 bail!("{f} is not on the server yet: staging is the only copy besides the card; never removed (run `magvault sync`)");
+            }
+            if gone(f) {
+                bail!("{f} is {}", staging::GONE_FROM_SERVER);
             }
             let b =
                 staging::Backups { server: true, field_set: staging::set_holding(&sets, f).map(|s| s.label.clone()) };

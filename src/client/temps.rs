@@ -185,6 +185,28 @@ fn change<T>(cc: &ClientConfig, f: impl FnOnce(&mut Vec<Temp>) -> Result<Option<
     })
 }
 
+/// At sync, the server answering: a local temp's mag that is on this client no more (not in
+/// staging, not on a mounted field set; `here` says) never reaches the server with it, so
+/// the temp lets it go, and is free again when none is left. Returns (temp, mag) let go.
+///
+/// # Errors
+/// The temps file cannot be read in this version or written.
+pub fn forget_gone(cc: &ClientConfig, here: &dyn Fn(&str) -> bool) -> Result<Vec<(String, String)>> {
+    let gone = change(cc, |all| {
+        let mut gone = Vec::new();
+        for t in all.iter_mut() {
+            t.mags.retain(|m| {
+                here(m) || {
+                    gone.push((t.name.clone(), m.clone()));
+                    false
+                }
+            });
+        }
+        Ok((!gone.is_empty()).then_some(gone))
+    })?;
+    Ok(gone.unwrap_or_default())
+}
+
 /// Where the server's project list came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListFrom {
@@ -395,6 +417,12 @@ mod tests {
         assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::Pending(1));
         assert!(edit(&cc, &known, &t.id, "Night2", fps(25), "").unwrap_err().msg().contains("locked"));
         assert!(delete(&cc, &known, &t.id).unwrap_err().msg().contains("locked"));
+        // A mag still on this client keeps it locked; one gone from it is let go at sync.
+        assert!(forget_gone(&cc, &|_| true).unwrap().is_empty());
+        assert_eq!(forget_gone(&cc, &|_| false).unwrap(), [("Night".to_string(), "20261202_aaaa".to_string())]);
+        let known = merge(&cc, server.clone(), ListFrom::Server);
+        assert_eq!(known.iter().find(|k| k.id == t.id).unwrap().lock, Lock::Free, "free again");
+        mark_mag(&cc, &t.id, "20261202_aaaa").unwrap();
         // The server lists it: server-owned, dropped from the local file.
         let mut s2 = server.clone();
         s2.push(ProjectRow { id: t.id.clone(), name: "Night".into(), kind: Kind::Temp });

@@ -61,6 +61,25 @@ pub fn stamp(staging: &Path) -> (Option<std::time::SystemTime>, Option<std::time
     (when(staging), when(&synced_path(staging)))
 }
 
+/// The mags the server has now (their UUIDs, from the gate's `assignments`), when it
+/// answers; `None` offline or when it cannot be read: then this client's own record stands.
+pub fn server_mags(t: Option<&crate::client::Transport>) -> Option<BTreeSet<String>> {
+    match t?.assignments() {
+        Ok(text) => Some(crate::published::parse_assignments(&text).into_keys().collect()),
+        Err(_) => None,
+    }
+}
+
+/// A staged mag this client marked synced that the server does not have now (cleared there).
+pub fn gone_from_server(folder: &str, synced: &BTreeSet<String>, on_server: Option<&BTreeSet<String>>) -> bool {
+    let uuid = crate::shared::rules::mag_folder_uuid(folder).unwrap_or(folder);
+    synced.contains(folder) && on_server.is_some_and(|s| !s.contains(uuid))
+}
+
+/// Said when a staged mag is [`gone_from_server`].
+pub const GONE_FROM_SERVER: &str =
+    "marked synced, but the server does not have it now (cleared there?): staging is the only copy besides the card; never removed";
+
 fn synced_path(staging: &Path) -> PathBuf {
     super::state::synced(staging)
 }
@@ -459,6 +478,14 @@ mod tests {
         std::fs::create_dir_all(d.join(F2)).unwrap();
         std::fs::create_dir_all(d.join(".incoming")).unwrap();
         assert_eq!(pending(&d), vec![F1.to_string(), F2.to_string()]);
+        // Synced here, but a server that does not have it now: not a backup.
+        let mut on_server = BTreeSet::new();
+        assert!(!gone_from_server(F1, &BTreeSet::new(), Some(&on_server)), "not synced: pending, not gone");
+        let synced_f1: BTreeSet<String> = [F1.to_string()].into();
+        assert!(gone_from_server(F1, &synced_f1, Some(&on_server)));
+        assert!(!gone_from_server(F1, &synced_f1, None), "offline: this client's record stands");
+        on_server.insert(crate::shared::rules::mag_folder_uuid(F1).unwrap().to_string());
+        assert!(!gone_from_server(F1, &synced_f1, Some(&on_server)));
         // A mag marked synced changes the stamp a screen watches.
         let before = stamp(&d);
         assert!(before.1.is_none(), "no synced list yet");

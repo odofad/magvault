@@ -85,6 +85,9 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         Ok(l) => log.info("sync", &format!("locations synced: {} in use", l.in_use().count())),
         Err(e) => log.warn("sync", &format!("the locations were not synced: {}", e.msg())),
     }
+    // The project lists the screens and ingest offer, as the server has them now.
+    client::projects(cc, Some(&t));
+    client::requirements(cc, Some(&t));
     match client::people(cc, Some(&t)) {
         Ok(client::People { refresh_failed: Some(e), .. }) => {
             log.warn("sync", &format!("the people list was not synced: {e}"))
@@ -106,6 +109,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
     for set in sets.iter_mut().filter(|s| set_label.is_none_or(|l| l == s.label)) {
         pass.field_set(set, &confirmed)?;
     }
+    forget_gone_temps(cc, &sets, &log);
     // Assignment pull-back: cards in staging and on mounted sets follow the server's project
     // (a producer merged or approved a temp).
     let map = crate::projects::pullback::fetch(cc, Some(&t));
@@ -113,6 +117,22 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         crate::out!("assigned  {}  now in project {}  ({}; card rewritten)", r.folder, r.project, r.place);
     }
     Ok(pass.rep)
+}
+
+/// Local temps let go of mags no longer on this client (temps::forget_gone): in neither
+/// staging nor a mounted field set. Logged one by one; a temps file that cannot be changed
+/// is a WARN and waits for the next sync.
+fn forget_gone_temps(cc: &ClientConfig, sets: &[fieldset::FieldSet], log: &Log) {
+    let staged = staging::mags(&cc.staging);
+    let here = |m: &str| staged.iter().any(|s| s == m) || sets.iter().any(|s| s.mags.iter().any(|x| x.folder == m));
+    match crate::client::temps::forget_gone(cc, &here) {
+        Ok(gone) => {
+            for (temp, mag) in gone {
+                log.info("sync", &format!("temp project {temp}: mag {mag} is no longer on this client; let go"));
+            }
+        }
+        Err(e) => log.warn("sync", &format!("temp projects not checked: {}", e.msg())),
+    }
 }
 
 /// One sync pass: what every mag's send needs, and what the pass found so far.
