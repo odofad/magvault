@@ -192,6 +192,9 @@ pub struct Details {
     /// Models named by live media when the card holds clips of more than one camera
     /// (empty otherwise). One mag is one camera: ingest warns and asks.
     pub mixed: Vec<String>,
+    /// Location, kind and camera operator (D37, D39, D40); the primary project is the
+    /// project chosen.
+    pub facts: crate::mag::store::MagFacts,
 }
 
 /// One file of a new mag as it goes into the manifest, the database and the MHL.
@@ -459,6 +462,7 @@ mod tests {
             source_label: "CARD1".into(),
             model_hint: None,
             mixed: Vec::new(),
+            facts: crate::mag::store::MagFacts { kind: "video".into(), ..Default::default() },
         }
     }
 

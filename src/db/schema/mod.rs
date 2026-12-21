@@ -4,7 +4,10 @@
 use super::Db;
 use crate::error::Result;
 
-pub const SCHEMA_VERSION: i64 = 9;
+mod tables;
+use tables::SCHEMA;
+
+pub const SCHEMA_VERSION: i64 = 10;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -34,8 +37,17 @@ pub fn ensure_schema(db: &Db) -> Result<()> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 8] =
-    [(1, to_2), (2, to_3), (3, to_4), (4, to_5), (5, |db| migrate(db, || to_6(db))), (6, to_7), (7, to_8), (8, to_9)];
+const STEPS: [(i64, Step); 9] = [
+    (1, to_2),
+    (2, to_3),
+    (3, to_4),
+    (4, to_5),
+    (5, |db| migrate(db, || to_6(db))),
+    (6, to_7),
+    (7, to_8),
+    (8, to_9),
+    (9, to_10),
+];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
 /// warning"). project_log comes from SCHEMA.
@@ -130,6 +142,30 @@ fn to_9(db: &Db) -> Result<()> {
     })
 }
 
+/// 9 → 10 (PLAN.md D37, D39, D40): a mag's facts from ingest. `location` (a name on the
+/// locations list), `kind` (`video`, `photo`, `mixed`), `camera_operator` (a person's id on
+/// the people list) are empty for mags made before; `primary_project_id` is each mag's first
+/// project now. A mags table SCHEMA made has them already.
+fn to_10(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "mags", "kind")? {
+            db.exec(
+                "ALTER TABLE mags ADD COLUMN location TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE mags ADD COLUMN kind TEXT NOT NULL DEFAULT '' CHECK (kind IN ('','video','photo','mixed'));
+                 ALTER TABLE mags ADD COLUMN camera_operator TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE mags ADD COLUMN primary_project_id TEXT REFERENCES projects(id);",
+            )?;
+        }
+        db.exec(
+            "UPDATE mags SET primary_project_id =
+               (SELECT l.project_id FROM mag_projects l WHERE l.mag_id = mags.id AND l.removed_at IS NULL
+                 ORDER BY l.added_at, l.rowid LIMIT 1)
+             WHERE primary_project_id IS NULL;",
+        )?;
+        db.set_schema_version(10)
+    })
+}
+
 /// Run `f` and set `version` in one transaction with foreign keys off, then check every
 /// foreign key before the commit (SQLite's procedure for a table rebuild; the pragma cannot
 /// change inside a transaction). Foreign keys are on again afterwards, whatever happened.
@@ -220,272 +256,6 @@ fn merge_target(line: &str) -> Option<&str> {
     let id = line.get(end.checked_sub(36)?..end)?;
     crate::util::uuid_ok(id).then_some(id)
 }
-
-/// The tables. `seq` is a project's place in the order (`projects::store::next_order`).
-/// (Comments here, not in the SQL, keep the stored schema text the same for old and new
-/// databases.)
-const SCHEMA: &str = r#"
-CREATE TABLE IF NOT EXISTS meta (
-  key   TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS projects (
-  id              TEXT PRIMARY KEY,
-  name            TEXT NOT NULL,
-  season_or_year  TEXT,
-  notes           TEXT,
-  status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
-  created_at      TEXT NOT NULL,
-  updated_at      TEXT NOT NULL,
-  seq             INTEGER NOT NULL DEFAULT 0,
-  -- `fps=25 res=HD gop=intra`; FPS required for projects created from Phase 2 on.
-  requirements    TEXT,
-  -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
-  -- real: created in the Project manager. Projects from schema 2 migrate as real.
-  kind            TEXT NOT NULL DEFAULT 'temp' CHECK (kind IN ('temp','real','unassigned')),
-  approved_at     TEXT,
-  approved_by     TEXT,
-  merged_into     TEXT REFERENCES projects(id),
-  -- The number the next mag to join gets (schema 7, PLAN.md D3), never lowered.
-  next_mag_number INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE IF NOT EXISTS project_log (
-  id          INTEGER PRIMARY KEY,
-  project_id  TEXT NOT NULL REFERENCES projects(id),
-  mag_id      TEXT,
-  at          TEXT NOT NULL,
-  level       TEXT NOT NULL CHECK (level IN ('INFO','WARN','ERROR')),
-  message     TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS mags (
-  id                TEXT PRIMARY KEY,
-  folder            TEXT NOT NULL UNIQUE,
-  shoot_date        TEXT NOT NULL,
-  camera_profile_id TEXT,
-  file_format       TEXT NOT NULL,
-  gamma             TEXT NOT NULL,
-  gamut             TEXT NOT NULL,
-  status            TEXT NOT NULL CHECK (status IN ('ingesting','online','cold','pulling','failed')),
-  logging_complete  INTEGER NOT NULL DEFAULT 0,
-  size_bytes        INTEGER NOT NULL,
-  file_count        INTEGER NOT NULL,
-  source_label      TEXT,
-  ingested_by       TEXT NOT NULL,
-  ingested_at       TEXT NOT NULL,
-  notes             TEXT,
-  updated_at        TEXT NOT NULL,
-  -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.
-  mixed_cameras     INTEGER NOT NULL DEFAULT 0
-);
-
--- Which projects a mag is in, and its number in each (schema 7, PLAN.md D3). A link is
--- never deleted, only marked removed, so a mag that rejoins gets its old number back.
-CREATE TABLE IF NOT EXISTS mag_projects (
-  mag_id      TEXT NOT NULL REFERENCES mags(id),
-  project_id  TEXT NOT NULL REFERENCES projects(id),
-  mag_number  INTEGER NOT NULL,
-  added_at    TEXT NOT NULL,
-  added_by    TEXT NOT NULL,
-  removed_at  TEXT,
-  removed_by  TEXT,
-  PRIMARY KEY (mag_id, project_id),
-  UNIQUE (project_id, mag_number)
-);
-
-CREATE TABLE IF NOT EXISTS clips (
-  id                TEXT PRIMARY KEY,
-  mag_id            TEXT NOT NULL REFERENCES mags(id),
-  relative_path     TEXT NOT NULL,
-  original_filename TEXT NOT NULL,
-  size              INTEGER NOT NULL,
-  checksum          TEXT NOT NULL,
-  duration_ms       INTEGER,
-  fps               TEXT,
-  width             INTEGER,
-  height            INTEGER,
-  audio_streams     INTEGER,
-  audio_channels    TEXT,
-  proxy_status      TEXT NOT NULL DEFAULT 'none' CHECK (proxy_status IN ('none','pending','ready','failed')),
-  hq_status         TEXT NOT NULL DEFAULT 'none' CHECK (hq_status IN ('none','pending','ready','failed')),
-  description       TEXT,
-  rating            INTEGER CHECK (rating BETWEEN 1 AND 5),
-  slow_motion       INTEGER NOT NULL DEFAULT 0,
-  technical_note    TEXT,
-  shot_type         TEXT,
-  created_at        TEXT NOT NULL,
-  updated_at        TEXT NOT NULL,
-  UNIQUE (mag_id, relative_path)
-);
-
-CREATE TABLE IF NOT EXISTS files (
-  mag_id         TEXT NOT NULL REFERENCES mags(id),
-  relative_path  TEXT NOT NULL,
-  size           INTEGER NOT NULL,
-  mtime          TEXT NOT NULL,
-  sha256         TEXT NOT NULL,
-  role           TEXT NOT NULL CHECK (role IN ('media','sidecar','other')),
-  clip_id        TEXT REFERENCES clips(id),
-  PRIMARY KEY (mag_id, relative_path)
-);
-
-CREATE TABLE IF NOT EXISTS tags (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS clip_tags (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  tag     TEXT NOT NULL REFERENCES tags(name),
-  PRIMARY KEY (clip_id, tag)
-);
-
-CREATE TABLE IF NOT EXISTS people (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS clip_people (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  role    TEXT NOT NULL CHECK (role IN ('camera_operator','director_producer')),
-  name    TEXT NOT NULL REFERENCES people(name),
-  PRIMARY KEY (clip_id, role, name)
-);
-
-CREATE TABLE IF NOT EXISTS clip_field_times (
-  clip_id    TEXT NOT NULL REFERENCES clips(id),
-  field      TEXT NOT NULL,
-  edited_at  TEXT NOT NULL,
-  edited_by  TEXT NOT NULL,
-  PRIMARY KEY (clip_id, field)
-);
-
--- Events for outside scripts (schema 5, PLAN.md D29): recorded in the step's own
--- transaction, written out as files in the events folder by serve, then deleted here.
--- AUTOINCREMENT: a seq is never given out twice, even after its row is gone.
-CREATE TABLE IF NOT EXISTS event_outbox (
-  seq    INTEGER PRIMARY KEY AUTOINCREMENT,
-  at     TEXT NOT NULL,
-  event  TEXT NOT NULL,
-  body   TEXT NOT NULL
-);
-
--- Drives the root helper refused because SMART calls them failing (schema 4): shown red and
--- skipped in the Zmag manager's drive lists. Kept by serial; the kernel name moves.
-CREATE TABLE IF NOT EXISTS failing_drives (
-  serial   TEXT PRIMARY KEY,
-  said     TEXT NOT NULL,
-  seen_at  TEXT NOT NULL,
-  seen_by  TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS zmags (
-  id             TEXT PRIMARY KEY,
-  role           TEXT NOT NULL CHECK (role IN ('primary','backup')),
-  pool_guid      TEXT NOT NULL UNIQUE,
-  station        TEXT NOT NULL DEFAULT 'local',
-  capacity_bytes INTEGER,
-  created_at     TEXT NOT NULL,
-  last_seen_at   TEXT,
-  notes          TEXT
-);
-
-CREATE TABLE IF NOT EXISTS placements (
-  id          TEXT PRIMARY KEY,
-  mag_id      TEXT NOT NULL REFERENCES mags(id),
-  zmag_id     TEXT NOT NULL REFERENCES zmags(id),
-  copy_number INTEGER,
-  status      TEXT NOT NULL CHECK (status IN ('copying','complete','failed','suspect')),
-  copied_at   TEXT,
-  verified_at TEXT,
-  error       TEXT,
-  notes       TEXT,
-  UNIQUE (mag_id, zmag_id)
-);
-
-CREATE TABLE IF NOT EXISTS exports (
-  id          TEXT PRIMARY KEY,
-  name        TEXT NOT NULL UNIQUE,
-  project_id  TEXT REFERENCES projects(id),
-  created_by  TEXT NOT NULL,
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL,
-  notes       TEXT
-);
-
-CREATE TABLE IF NOT EXISTS export_clips (
-  export_id   TEXT NOT NULL REFERENCES exports(id),
-  clip_id     TEXT NOT NULL REFERENCES clips(id),
-  in_point    TEXT,
-  out_point   TEXT,
-  copy_status TEXT NOT NULL DEFAULT 'pending' CHECK (copy_status IN ('pending','copying','done','failed')),
-  PRIMARY KEY (export_id, clip_id)
-);
-
-CREATE TABLE IF NOT EXISTS cold_pull_requests (
-  id           TEXT PRIMARY KEY,
-  mag_id       TEXT NOT NULL REFERENCES mags(id),
-  zmag_id      TEXT REFERENCES zmags(id),
-  export_id    TEXT REFERENCES exports(id),
-  requested_by TEXT NOT NULL,
-  status       TEXT NOT NULL CHECK (status IN ('pending','dock_needed','pulling','complete','failed','cancelled')),
-  error        TEXT,
-  created_at   TEXT NOT NULL,
-  completed_at TEXT,
-  notes        TEXT
-);
-
-CREATE TABLE IF NOT EXISTS encoder_jobs (
-  id               TEXT PRIMARY KEY,
-  type             TEXT NOT NULL CHECK (type IN ('320p','hq','custom')),
-  mag_id           TEXT NOT NULL REFERENCES mags(id),
-  profile_id       TEXT NOT NULL,
-  priority         INTEGER NOT NULL DEFAULT 0,
-  status           TEXT NOT NULL CHECK (status IN ('queued','running','done','failed','cancelled')),
-  cancel_requested INTEGER NOT NULL DEFAULT 0,
-  clips_total      INTEGER NOT NULL,
-  clips_done       INTEGER NOT NULL DEFAULT 0,
-  progress         INTEGER NOT NULL DEFAULT 0,
-  output_root      TEXT NOT NULL,
-  attempts         INTEGER NOT NULL DEFAULT 0,
-  requested_by     TEXT NOT NULL,
-  created_at       TEXT NOT NULL,
-  started_at       TEXT,
-  finished_at      TEXT,
-  error            TEXT
-);
-
-CREATE TABLE IF NOT EXISTS encoder_job_clips (
-  job_id  TEXT NOT NULL REFERENCES encoder_jobs(id),
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  status  TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
-  error   TEXT,
-  PRIMARY KEY (job_id, clip_id)
-);
-
-CREATE TABLE IF NOT EXISTS copy_jobs (
-  id               TEXT PRIMARY KEY,
-  kind             TEXT NOT NULL CHECK (kind IN ('zmag_copy','export_copy','incoming_commit')),
-  mag_id           TEXT REFERENCES mags(id),
-  zmag_id          TEXT REFERENCES zmags(id),
-  export_id        TEXT REFERENCES exports(id),
-  status           TEXT NOT NULL CHECK (status IN ('queued','running','done','failed','cancelled')),
-  cancel_requested INTEGER NOT NULL DEFAULT 0,
-  bytes_total      INTEGER,
-  bytes_done       INTEGER NOT NULL DEFAULT 0,
-  attempts         INTEGER NOT NULL DEFAULT 0,
-  requested_by     TEXT NOT NULL,
-  created_at       TEXT NOT NULL,
-  started_at       TEXT,
-  finished_at      TEXT,
-  error            TEXT
-);
-
-CREATE INDEX IF NOT EXISTS clips_by_mag      ON clips(mag_id);
-CREATE INDEX IF NOT EXISTS files_by_clip     ON files(clip_id);
-CREATE INDEX IF NOT EXISTS placements_by_mag ON placements(mag_id);
-CREATE INDEX IF NOT EXISTS jobs_queue        ON encoder_jobs(status, priority DESC, created_at);
-"#;
 
 #[cfg(test)]
 mod tests {
@@ -773,6 +543,15 @@ mod tests {
                 "cold",
                 "rows kept by the rebuild"
             );
+            // Schema 10: each mag's first project is its primary one; its facts are empty.
+            let facts: Vec<String> = db
+                .query("SELECT id, primary_project_id, kind, location, camera_operator FROM mags ORDER BY id", &[])
+                .unwrap()
+                .iter()
+                .map(|r| format!("{} {} [{}{}{}]", r[0].s(), r[1].s(), r[2].s(), r[3].s(), r[4].s()))
+                .collect();
+            assert_eq!(facts, ["m1 pa []", "m2 pa []", "m3 pb []", "m4 pa []"]);
+            assert!(db.execute("UPDATE mags SET kind = 'audio' WHERE id = 'm1'", &[]).is_err(), "kind is checked");
             (rows, next)
         };
         let (rows, next) = links(&first);

@@ -46,6 +46,7 @@ fn details(s: &Server) -> Details {
         source_label: "CARD".into(),
         model_hint: None,
         mixed: Vec::new(),
+        facts: magvault::mag::store::MagFacts { kind: "video".into(), ..Default::default() },
     }
 }
 

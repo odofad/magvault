@@ -68,6 +68,7 @@ pub fn build_record(
         notes: d.notes.clone(),
         status: "online".into(),
         mixed_cameras: !d.mixed.is_empty(),
+        facts: crate::mag::store::MagFacts { primary_project: project.id().into(), ..d.facts.clone() },
         manifest: entries
             .iter()
             .map(|e| ManifestRow {

@@ -15,6 +15,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -113,6 +117,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -146,6 +154,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -246,6 +258,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1450,6 +1466,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1548,6 +1568,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1581,6 +1605,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1683,6 +1711,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1716,6 +1748,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1818,6 +1854,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1852,6 +1892,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1951,6 +1995,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -1998,6 +2046,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
@@ -2097,6 +2149,10 @@ camera_model: Sony A7S III
 file_format: ProRes RAW
 gamma: S-Log3
 gamut: S-Gamut3.Cine
+location: 
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
 source_label: A7SIII_128
 ingested_by: <USER>@<HOST>
 ingested_at: <TIME>

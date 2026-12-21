@@ -120,6 +120,7 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
         now: NOW,
         notes: "",
         mixed_cameras: false,
+        facts: &Default::default(),
     };
     mags::insert(db, &m).unwrap();
     for (i, (rel, bytes)) in files.iter().enumerate() {

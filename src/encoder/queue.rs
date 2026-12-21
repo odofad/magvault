@@ -642,6 +642,7 @@ mod tests {
             now: "t",
             notes: "",
             mixed_cameras: false,
+            facts: &Default::default(),
         };
         mags::insert(&db, &m).unwrap();
         for (id, rel) in [("c1", "A/C1.MP4"), ("c2", "A/C2.MP4")] {

@@ -58,6 +58,7 @@ fn text(r: &NamedRow, c: &str) -> Result<String> {
 /// A mag row (what its magcard is rewritten from).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mag {
+    pub facts: MagFacts,
     pub id: String,
     pub folder: String,
     pub project_id: String,
@@ -76,9 +77,28 @@ pub struct Mag {
     pub mixed_cameras: bool,
 }
 
+/// A mag's facts from ingest (schema 10, PLAN.md D37, D39, D40); empty for mags made before.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MagFacts {
+    /// A name on the locations list.
+    pub location: String,
+    /// `video`, `photo` or `mixed` (`ingest::MagKind`).
+    pub kind: String,
+    /// A person's id on the people list; empty: not known at ingest.
+    pub camera_operator: String,
+    /// The project the card was shot for (D39); a merge moves it to its target.
+    pub primary_project: String,
+}
+
 impl FromRow for Mag {
     fn from_row(r: &NamedRow) -> Result<Self> {
         Ok(Mag {
+            facts: MagFacts {
+                location: text(r, "location")?,
+                kind: text(r, "kind")?,
+                camera_operator: text(r, "camera_operator")?,
+                primary_project: text(r, "primary_project_id")?,
+            },
             id: r.text("id")?,
             folder: r.text("folder")?,
             project_id: r.text("project_id")?,
@@ -103,7 +123,8 @@ impl FromRow for Mag {
 fn select_mag() -> String {
     format!(
         "SELECT m.id, m.folder, {FIRST_PROJECT}, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
-                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, m.mixed_cameras
+                m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, m.mixed_cameras,
+                m.location, m.kind, m.camera_operator, m.primary_project_id
            FROM mags m"
     )
 }
@@ -296,6 +317,8 @@ pub fn move_project(db: &Db, from: &str, to: &str, now: &str, by: &str) -> Resul
         unlink_mag(db, &m.id, from, now, by)?;
         db.execute("UPDATE mags SET updated_at = ?2 WHERE id = ?1", &[m.id.as_str().into(), now.into()])?;
     }
+    // A mag shot for the merged project was shot for its target (D39).
+    db.execute("UPDATE mags SET primary_project_id = ?2 WHERE primary_project_id = ?1", &[from.into(), to.into()])?;
     Ok(())
 }
 
@@ -318,6 +341,8 @@ pub struct NewMag<'a> {
     pub notes: &'a str,
     /// A card of several cameras (the magcard's `mixed_cameras`).
     pub mixed_cameras: bool,
+    /// Location, kind and camera operator; the primary project is `project_id`.
+    pub facts: &'a MagFacts,
 }
 
 /// # Errors
@@ -326,8 +351,8 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
         "INSERT INTO mags(id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
-                          updated_at, mixed_cameras)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15)",
+                          updated_at, mixed_cameras, location, kind, camera_operator, primary_project_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15, ?16, ?17, ?18, ?19)",
         &[
             m.id.into(),
             m.folder.into(),
@@ -344,6 +369,10 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
             m.now.into(),
             Value::from(Some(m.notes).filter(|n| !n.is_empty())),
             i64::from(m.mixed_cameras).into(),
+            m.facts.location.as_str().into(),
+            m.facts.kind.as_str().into(),
+            m.facts.camera_operator.as_str().into(),
+            m.project_id.into(),
         ],
     )?;
     // Its first project, and its number there (PLAN.md D3).
@@ -614,6 +643,7 @@ mod tests {
             now: "2026-12-03T10:00:00Z",
             notes: "",
             mixed_cameras: false,
+            facts: &Default::default(),
         };
         insert(db, &m).unwrap();
     }
@@ -663,8 +693,10 @@ mod tests {
             [("m1", 2)]
         );
         assert_eq!(count_by_project(&db).unwrap().get("p1"), Some(&1));
+        assert_eq!(get(&db, "m2").unwrap().unwrap().facts.primary_project, "p2", "the project it came in with");
         move_project(&db, "p2", "p1", "t2", "op").unwrap();
         assert_eq!(of_project(&db, "p1").unwrap().len(), 2);
+        assert_eq!(get(&db, "m2").unwrap().unwrap().facts.primary_project, "p1", "a merge moves it (D39)");
         assert!(!count_by_project(&db).unwrap().contains_key("p2"));
         let _ = std::fs::remove_dir_all(dir);
     }

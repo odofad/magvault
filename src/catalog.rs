@@ -4,6 +4,7 @@
 use crate::db::Db;
 use crate::error::Result;
 use crate::mag::names::Camera;
+use crate::mag::store::MagFacts;
 use crate::magcard::{CardProject, LoggingRow, MagCard, ManifestRow, FORMAT};
 use crate::profiles::CameraProfile;
 
@@ -34,6 +35,8 @@ pub struct MagRecord {
     pub status: String,
     /// The card is of several cameras (`mixed_cameras` on it; schema 9 in the database).
     pub mixed_cameras: bool,
+    /// Location, kind, camera operator and primary project (schema 10, D37, D39, D40).
+    pub facts: MagFacts,
     pub manifest: Vec<ManifestRow>,
     pub logging: Vec<LoggingRow>,
 }
@@ -50,6 +53,10 @@ pub const COMPARED_KEYS: &[&str] = &[
     "file_format",
     "gamma",
     "gamut",
+    "location",
+    "kind",
+    "camera_operator",
+    "primary_project",
     "source_label",
     "ingested_by",
     "ingested_at",
@@ -70,6 +77,10 @@ pub fn card_from_record(r: &MagRecord, camera: Option<&CameraProfile>) -> MagCar
     c.set("file_format", &r.file_format);
     c.set("gamma", &r.gamma);
     c.set("gamut", &r.gamut);
+    c.set("location", &r.facts.location);
+    c.set("kind", &r.facts.kind);
+    c.set("camera_operator", &r.facts.camera_operator);
+    c.set("primary_project", &r.facts.primary_project);
     c.set("source_label", &r.source_label);
     c.set("ingested_by", &r.ingested_by);
     c.set("ingested_at", &r.ingested_at);
@@ -180,6 +191,7 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         notes: m.notes,
         status: m.status.as_str().to_string(),
         mixed_cameras: m.mixed_cameras,
+        facts: m.facts,
         manifest,
         logging: load_logging(db, mag_id)?,
     }))
@@ -192,6 +204,22 @@ fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
         .filter(|(_, l)| l.is_logged())
         .map(|(c, l)| l.to_row(&c.relative_path))
         .collect())
+}
+
+/// A client card's facts (D37, D39, D40), as the database takes them: a location in folder
+/// form, a kind of [`crate::shared::rules::MAG_KINDS`], a person's id; each may be empty
+/// (a card from before Phase 7).
+fn check_facts(f: &MagFacts) -> Result<()> {
+    if !f.location.is_empty() && crate::lists::location_name(&f.location).as_deref() != Ok(f.location.as_str()) {
+        crate::bail!("magcard location {:?} is not a location", f.location);
+    }
+    if !f.kind.is_empty() && !crate::shared::rules::MAG_KINDS.contains(&f.kind.as_str()) {
+        crate::bail!("magcard kind {:?} is not one of {}", f.kind, crate::shared::rules::MAG_KINDS.join(", "));
+    }
+    if !f.camera_operator.is_empty() && !crate::util::uuid_ok(&f.camera_operator) {
+        crate::bail!("magcard camera_operator must be a person's id");
+    }
+    Ok(())
 }
 
 /// A mag record from a `magcard.txt` written by a client (server commit of an upload).
@@ -228,9 +256,22 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         notes: get("notes"),
         status: "online".into(),
         mixed_cameras: !get("mixed_cameras").is_empty(),
+        // A card from a client before Phase 7 has none; its project is the primary one.
+        facts: MagFacts {
+            location: get("location"),
+            kind: get("kind"),
+            camera_operator: get("camera_operator"),
+            primary_project: first.uuid.clone(),
+        },
         manifest: card.manifest.clone(),
         logging: Vec::new(),
     };
+    check_record(&rec)?;
+    Ok(rec)
+}
+
+/// A client card's record, checked value by value before anything is committed.
+fn check_record(rec: &MagRecord) -> Result<()> {
     if !crate::util::uuid_ok(&rec.mag_uuid) || !crate::util::uuid_ok(&rec.project_uuid) {
         crate::bail!("magcard mag_uuid / project_uuid must be UUIDs");
     }
@@ -246,6 +287,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
     if rec.manifest.is_empty() {
         crate::bail!("magcard manifest is empty");
     }
+    check_facts(&rec.facts)?;
     for m in &rec.manifest {
         safe_rel(&m.rel)?;
         if crate::time::parse_iso(&m.mtime).is_none()
@@ -255,7 +297,7 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
             crate::bail!("magcard manifest line for {} is malformed", crate::util::esc(&m.rel));
         }
     }
-    Ok(rec)
+    Ok(())
 }
 
 /// A relative path from a card or manifest: no leading `/`, no `.`/`..` or empty parts, no
@@ -306,6 +348,14 @@ mod tests {
         assert_eq!(rec.folder, testkit::folder(M));
         assert_eq!(rec.manifest, card.manifest);
         assert_eq!(rec.status, MagStatus::Online.as_str(), "an upload is online once committed");
+        assert_eq!(rec.facts.primary_project, P, "a client card's project is the primary one");
+        let mut card = card;
+        card.set("location", "Maasai-Mara");
+        card.set("kind", "photo");
+        card.set("camera_operator", M);
+        let rec = record_from_card(&card).unwrap();
+        assert_eq!((rec.facts.location.as_str(), rec.facts.kind.as_str()), ("Maasai-Mara", "photo"));
+        card.set("primary_project", P);
         let again = card_from_record(&rec, None);
         for k in COMPARED_KEYS {
             assert_eq!(again.get(k), card.get(k), "{k}");
@@ -349,7 +399,7 @@ mod tests {
     #[test]
     fn a_client_card_with_a_bad_value_is_refused_before_anything_is_committed() {
         type Change = fn(&mut MagCard);
-        let bad: [(&str, Change); 12] = [
+        let bad: [(&str, Change); 15] = [
             ("no project", |c| c.projects.clear()),
             ("format", |c| c.set("format", "magvault-mag/0")),
             ("mag uuid", |c| c.set("mag_uuid", "not-a-uuid")),
@@ -362,6 +412,9 @@ mod tests {
             ("unsafe path", |c| c.manifest[0].rel = "../etc/passwd".into()),
             ("short hash", |c| c.manifest[0].sha256 = "abc".into()),
             ("bad time", |c| c.manifest[0].mtime = "2026-12-01".into()),
+            ("location", |c| c.set("location", "Maasai Mara")),
+            ("kind", |c| c.set("kind", "audio")),
+            ("camera operator", |c| c.set("camera_operator", "John Smith")),
         ];
         for (what, change) in bad {
             let mut card = client_card();

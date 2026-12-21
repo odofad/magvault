@@ -99,7 +99,7 @@ TEXT_ENUM_VARIANT = re.compile(r'^\s*[A-Z]\w* = "[^"]*",?\s*$')
 ALLOWED = "§14 allowed:"
 # The schema's CHECK lists and migrations define the stored words; tests tie each enum to them
 # (db::schema typed_vocabulary_matches_the_schema_checks).
-SCHEMA = ("src/db/schema.rs",)
+SCHEMA = ("src/db/schema/mod.rs", "src/db/schema/tables.rs")
 
 
 def grep(rx, files=None, exclude=(), in_strings=False):

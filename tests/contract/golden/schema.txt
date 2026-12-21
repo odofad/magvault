@@ -167,7 +167,13 @@ CREATE TABLE mags (
   notes             TEXT,
   updated_at        TEXT NOT NULL,
   -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.
-  mixed_cameras     INTEGER NOT NULL DEFAULT 0
+  mixed_cameras     INTEGER NOT NULL DEFAULT 0,
+  -- The facts from ingest (schema 10, D37, D39, D40); empty for mags made before.
+  location          TEXT NOT NULL DEFAULT '',
+  kind              TEXT NOT NULL DEFAULT '' CHECK (kind IN ('','video','photo','mixed')),
+  camera_operator   TEXT NOT NULL DEFAULT '',
+  -- The project the card was shot for, chosen at ingest; a merge moves it to its target.
+  primary_project_id TEXT REFERENCES projects(id)
 );
 CREATE TABLE meta (
   key   TEXT PRIMARY KEY,
@@ -241,4 +247,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-9
+10
