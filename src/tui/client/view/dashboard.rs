@@ -104,7 +104,7 @@ fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
         lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(" g l h s: later phases", dim()));
+    lines.push(Line::styled(" g h: later phases", dim()));
     lines.push(Line::raw(""));
     lines.push(Line::styled(" ↑↓ move   Enter open", dim()));
     lines.push(Line::styled(" y sync   r refresh", dim()));

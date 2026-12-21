@@ -39,6 +39,51 @@ fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], then: Op
 /// How often the TUI looks whether staging changed.
 const STAGING_LOOK: Duration = Duration::from_secs(2);
 
+/// How often the dashboard reads everything again by itself, so the server's state follows
+/// serve (a "committer down" stayed until `r`).
+const DASHBOARD_LOOK: Duration = Duration::from_secs(30);
+
+/// When the screen's data is read again by itself.
+struct Looks {
+    /// Staging as last seen: a change (a pull or sync here or in another session) reads the
+    /// data again, so the Targets counts follow.
+    stamp: (Option<std::time::SystemTime>, Option<std::time::SystemTime>),
+    looked: std::time::Instant,
+    read_at: std::time::Instant,
+}
+
+impl Looks {
+    fn new(cc: &ClientConfig) -> Self {
+        let now = std::time::Instant::now();
+        Self { stamp: crate::client::staging::stamp(&cc.staging), looked: now, read_at: now }
+    }
+
+    /// Staging changed, or the dashboard is due its own read.
+    fn due(&mut self, app: &App, cc: &ClientConfig) -> bool {
+        let mut due = dashboard_due(app, self.read_at.elapsed());
+        if self.looked.elapsed() >= STAGING_LOOK && !app.refreshing && app.job.is_none() {
+            self.looked = std::time::Instant::now();
+            let now = crate::client::staging::stamp(&cc.staging);
+            due |= now != self.stamp;
+            self.stamp = now;
+        }
+        if due {
+            self.read_at = std::time::Instant::now();
+        }
+        due
+    }
+}
+
+/// The dashboard is due a read of its own: shown with nothing on top, nothing running, the
+/// last read [`DASHBOARD_LOOK`] ago.
+fn dashboard_due(app: &App, since: Duration) -> bool {
+    since >= DASHBOARD_LOOK
+        && app.screen == app::Screen::Dashboard
+        && app.popup.is_none()
+        && !app.refreshing
+        && app.job.is_none()
+}
+
 fn spawn_probe(
     tx: &Sender<Bg>,
     cc: &ClientConfig,
@@ -100,19 +145,11 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let s = Session { cc, scan_roots, log, tx, otx, orx };
     spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let mut terminal = ratatui::init();
-    // Staging as last seen: a change (a pull or sync here or in another session) reads the
-    // screen's data again, so the Targets counts follow.
-    let mut stamp = crate::client::staging::stamp(&cc.staging);
-    let mut looked = std::time::Instant::now();
+    let mut looks = Looks::new(cc);
     let res = (|| -> Result<()> {
         loop {
-            if looked.elapsed() >= STAGING_LOOK && !app.refreshing && app.job.is_none() {
-                looked = std::time::Instant::now();
-                let now = crate::client::staging::stamp(&cc.staging);
-                if now != stamp {
-                    stamp = now;
-                    s.refresh(&mut app);
-                }
+            if looks.due(&app, cc) {
+                s.refresh(&mut app);
             }
             while let Ok(m) = s.orx.try_recv() {
                 app.job_msg(m);
@@ -411,6 +448,19 @@ mod tests {
         spawn_job(&tx, Some("FIELD-A".into()), || Err(crate::error::Error::new("refused".to_string())));
         let Ok(Bg::Done(r, prepared)) = rx.recv() else { panic!("a step's end") };
         assert_eq!((r, prepared), (Err("refused".to_string()), None), "a failed master is not prepared");
+    }
+
+    #[test]
+    fn the_dashboard_reads_again_every_half_minute_when_nothing_else_is_going_on() {
+        let mut app = App::new(snapshot(), Vec::new());
+        let late = DASHBOARD_LOOK + Duration::from_secs(1);
+        assert!(!dashboard_due(&app, Duration::from_secs(5)));
+        assert!(dashboard_due(&app, late), "the server's state follows serve");
+        app.refreshing = true;
+        assert!(!dashboard_due(&app, late), "a read already runs");
+        app.refreshing = false;
+        app.screen = app::Screen::Ingest;
+        assert!(!dashboard_due(&app, late), "another screen keeps its own reads");
     }
 
     #[test]
