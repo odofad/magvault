@@ -8,6 +8,16 @@ The hardware test of Phase 7 step 7 (PLAN.md D37, D39, D40): schema 10 on serval
 - **Report:** `docs/tests/phase7-step7-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (§10, §11).
 - **Rules:** every rule in `docs/testing-guidelines.md` §9, §10 and §11, whether or not a step repeats it. No commits to `main` while the test is open: the report goes on its own branch.
 
+## The rerun (after 870d8db)
+
+The first run at `870d8db` stopped at S04.1: producers could not read the lists serve wrote (finding 1, fixed in `97d5108`); the schema upgrade was not logged (finding 2, fixed in `d8fe3e7`). serval is at schema 10 already and its 11 cards have the four keys. Rerun from S00 on the head of `main`, with these changes:
+
+- **S02:** schema 10 is already there, so there is no upgrade line to see; check the rest of S02. After the restart, `config/locations.txt` and `people.txt` (left by the first run) have the config folder's group (`magvault-producer`) and mode `0640` (`ls -l`).
+- **Before S04:** stop serve, delete those two files (they hold the first run's adds), start serve. S04 then starts from empty lists as written.
+- **S03:** every mag `ok` on the first pass (the first run rewrote them).
+- The upgrade's log line is checked in S07 instead: after the fresh `magvault init` nothing is logged (a new database starts at 10).
+- No `zpool` command, read-only ones included (the first run ran `zpool list`).
+
 ## What is tested
 
 | What | PLAN | Steps |
