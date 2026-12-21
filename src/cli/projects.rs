@@ -95,11 +95,17 @@ fn project_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
     if cli.positional.len() > 2 {
         bail!("projects show: too many arguments (quote names with spaces)");
     }
-    cli.reject_unknown(&[])?;
+    let all = cli.flag(&["--all"]);
+    cli.reject_unknown(&["--all"])?;
     let p = projects::store::find(db, &key)?;
     let mags: Vec<String> = mag::store::of_project(db, &p.id)?.into_iter().map(|m| m.folder).collect();
-    for line in project_lines(&p, &mags, &projects::store::log_lines(db, &p.id, 8)?) {
+    let log = if all { projects::store::all_log_lines(db, &p.id)? } else { projects::store::log_lines(db, &p.id, 8)? };
+    for line in project_lines(&p, &mags, &log) {
         println!("{line}");
+    }
+    let more = projects::store::log_count(db, &p.id)?.saturating_sub(log.len());
+    if more > 0 {
+        println!("    … {more} older line(s): magvault projects show {} --all", util::shell_word(&p.name));
     }
     Ok(())
 }

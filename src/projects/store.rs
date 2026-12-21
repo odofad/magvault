@@ -425,6 +425,24 @@ pub fn log_lines(db: &Db, id: &str, n: usize) -> Result<Vec<LogLine>> {
     Ok(rows)
 }
 
+/// How many log lines a project has.
+///
+/// # Errors
+/// A database error.
+pub fn log_count(db: &Db, id: &str) -> Result<usize> {
+    struct Count {
+        n: i64,
+    }
+    impl FromRow for Count {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Count { n: r.int("n")? })
+        }
+    }
+    let c: Option<Count> =
+        db.query_one_as("SELECT COUNT(*) AS n FROM project_log WHERE project_id = ?1", &[id.into()])?;
+    Ok(c.map_or(0, |c| usize::try_from(c.n).unwrap_or(0)))
+}
+
 /// Every log line, oldest first (`project-log`).
 ///
 /// # Errors

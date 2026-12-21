@@ -86,38 +86,61 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         }
         d.push(Line::raw(""));
         // The log before the mags, newest first: a long mag list never hides today's lines.
-        log_part(&mut d, app.data.logs.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
+        let log = Log {
+            lines: app.data.logs.get(&p.id).map_or(&[], Vec::as_slice),
+            total: app.data.log_totals.get(&p.id).copied().unwrap_or(0),
+            project: &p.name,
+        };
+        log_part(&mut d, &log, detail.width);
         d.push(Line::raw(""));
-        mag_lines(&mut d, app.data.project_mags.get(&p.id).map_or(&[], Vec::as_slice), detail.width);
+        // The mags get the rows left; the rest are counted, never drawn below the pane.
+        let room = (detail.height as usize).saturating_sub(2 + d.len());
+        mag_lines(&mut d, app.data.project_mags.get(&p.id).map_or(&[], Vec::as_slice), detail.width, room);
     }
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
 }
 
-/// How many log lines the pane shows: the mags below must stay in sight.
-const LOG_SHOWN: usize = 4;
+/// A project's log for the pane: its latest lines, how many it has in all, its name.
+struct Log<'a> {
+    lines: &'a [LogLine],
+    total: usize,
+    project: &'a str,
+}
 
-/// The project's latest log lines, newest first, at most [`LOG_SHOWN`]; a long line wraps
-/// under its own start. The rest are counted and left to `magvault projects show`.
-fn log_part(d: &mut Vec<Line<'static>>, lines: &[LogLine], width: u16) {
+/// How many log lines the pane shows: 4 when it is wide, 2 when narrow (a line wraps over
+/// several rows there), so the mags below stay in sight.
+fn log_shown(width: u16) -> usize {
+    if width >= 90 {
+        4
+    } else {
+        2
+    }
+}
+
+/// The project's latest log lines, newest first; a long line wraps under its own start.
+/// The rest are counted (all of the project's lines) and left to `magvault projects show`.
+fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     d.push(Line::styled("  Project log (latest first)", Style::default().add_modifier(Modifier::BOLD)));
-    if lines.is_empty() {
+    if log.lines.is_empty() {
         d.push(Line::styled("  (nothing logged)", dim()));
     }
     let inner = (width as usize).saturating_sub(2);
-    for LogLine { at, level, message: msg } in lines.iter().rev().take(LOG_SHOWN) {
+    let shown = log_shown(width).min(log.lines.len());
+    for LogLine { at, level, message: msg } in log.lines.iter().rev().take(shown) {
         let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
         let line = Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st);
         d.extend(crate::tui::widgets::wrap_line(&line, inner));
     }
-    if lines.len() > LOG_SHOWN {
-        let more = lines.len() - LOG_SHOWN;
-        d.push(Line::styled(format!("  … {more} older line(s): magvault projects show <name>"), dim()));
+    let more = log.total.max(log.lines.len()).saturating_sub(shown);
+    if more > 0 {
+        let name = crate::util::shell_word(log.project);
+        d.push(Line::styled(format!("  … {more} older line(s): magvault projects show {name} --all"), dim()));
     }
 }
 
 /// The selected project's mags, read only (PLAN.md D6): name, camera, frame rate, shoot
 /// day, logged count. Sorting them into projects is the Library's.
-fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRow], width: u16) {
+fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRow], width: u16, room: usize) {
     let bold = Style::default().add_modifier(Modifier::BOLD);
     d.push(Line::styled(format!("  Mags ({})", mags.len()), bold));
     if mags.is_empty() {
@@ -128,7 +151,9 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
     // logged count 7 and the state 6 (`  cold`): the name gets the rest. Each column is cut
     // to leave a space before the next.
     let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 10 + 12 + 12 + 7 + 6).clamp(16, 40);
-    for m in mags {
+    // The header took a row; a list longer than the rest ends with how many are left out.
+    let fit = if mags.len() < room { mags.len() } else { room.saturating_sub(2) };
+    for m in &mags[..fit] {
         let logged = format!("{}/{}", m.logged, m.clips);
         let text = format!(
             "  {:<name_w$}  {:<10}{:<12}{:<12}{logged}",
@@ -142,6 +167,9 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
         } else {
             d.push(Line::styled(format!("{text}  {}", m.state), dim()));
         }
+    }
+    if fit < mags.len() {
+        d.push(Line::styled(format!("  … {} more: the Library, or magvault mags --project", mags.len() - fit), dim()));
     }
 }
 
@@ -360,14 +388,24 @@ mod tests {
             ),
         };
         let id = a.data.projects[0].id.clone();
-        a.data.logs.insert(id, (0..12).map(warn).collect());
+        // The pane holds the latest 8 lines; the project has 13 in all.
+        a.data.logs.insert(id.clone(), (4..12).map(warn).collect());
+        a.data.log_totals.insert(id.clone(), 13);
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("line 11:") && !s.contains("line 7:"), "{s}");
+            assert!(s.contains("line 11:") && !s.contains("line 9:"), "{s}");
             assert!(
-                s.contains("… 8 older line(s): magvault projects show <name>") && s.contains("ACME_FX6_Mag01"),
+                s.contains("… 11 older line(s): magvault projects show ACME --all") && s.contains("ACME_FX6_Mag01"),
                 "{s}"
             );
+        }
+        // More mags than rows: the rest are counted, never drawn below the pane.
+        let many: Vec<ProjectMagRow> = (1..=9).cycle().take(30).map(|n| row(n, "FX6", "25 fps", 0, 1, "")).collect();
+        a.data.project_mags.insert(id, many);
+        for (w, h) in [(150, 42), (120, 36)] {
+            let s = screen(&a, w, h);
+            let more = s.lines().find(|l| l.contains(" more: the Library, or magvault mags --project"));
+            assert!(more.is_some() && s.contains("Mags (30)"), "{w}x{h}\n{s}");
         }
     }
 }

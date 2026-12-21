@@ -189,9 +189,26 @@ pub fn cut_left(s: &str, w: usize) -> String {
     format!("…{keep}")
 }
 
+/// A word as the operator types it in a command: quoted when it holds a space or a shell
+/// character (`"Big Cat Diary"`), as is otherwise.
+pub fn shell_word(w: &str) -> String {
+    if !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || "-_.,/:@+".contains(c)) {
+        w.to_string()
+    } else {
+        format!("\"{}\"", w.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_word_with_a_space_is_quoted_for_a_command() {
+        assert_eq!(shell_word("ServalTest"), "ServalTest");
+        assert_eq!(shell_word("Big Cat Diary"), "\"Big Cat Diary\"");
+        assert_eq!(shell_word("a\"b"), "\"a\\\"b\"");
+    }
 
     #[test]
     fn a_long_name_gives_up_its_day_first_and_keeps_its_project_and_number() {

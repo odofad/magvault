@@ -29,6 +29,7 @@ pub fn gather(cfg: &Config) -> Data {
         d.projects = projects::store::list(&db)?;
         for p in &d.projects {
             d.logs.insert(p.id.clone(), projects::store::log_lines(&db, &p.id, 8)?);
+            d.log_totals.insert(p.id.clone(), projects::store::log_count(&db, &p.id)?);
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
         crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;

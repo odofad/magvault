@@ -87,6 +87,8 @@ pub struct Data {
     pub project_mags: std::collections::BTreeMap<String, Vec<ProjectMagRow>>,
     /// Last lines of each project's log (id → lines), for the details pane.
     pub logs: std::collections::BTreeMap<String, Vec<LogLine>>,
+    /// How many log lines each project has in all (the pane shows the latest few).
+    pub log_totals: std::collections::BTreeMap<String, usize>,
     pub counts: Counts,
     /// `None` before the first read.
     pub serve: Option<crate::gate::ServeState>,
