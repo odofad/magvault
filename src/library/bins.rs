@@ -79,7 +79,8 @@ impl Bin {
 pub fn mag_status(copy: ExportState, mag: Option<MagStatus>) -> BinStatus {
     match (copy, mag) {
         (ExportState::Done, _) => BinStatus::Done,
-        (ExportState::Copying, _) => BinStatus::Copying,
+        // Checked or copied: being worked on either way.
+        (ExportState::Checking | ExportState::Copying, _) => BinStatus::Copying,
         (ExportState::Failed, _) => BinStatus::Failed,
         (ExportState::Queued, Some(MagStatus::Online)) => BinStatus::Warm,
         // Waiting for its pull, or not online.

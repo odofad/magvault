@@ -210,20 +210,19 @@ fn wait_for_pull(cfg: &Config, db: &Db, log: &Log, w: &Waiting) -> Result<()> {
 
 /// Copy one mag and record how it went.
 fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &AtomicBool) {
-    if let Err(err) = store::set_state(db, &e.id, &w.mag_id, ExportState::Copying, None, &now()) {
-        log.error("export", &format!("cannot start the copy of {}: {}", w.folder, err.msg()), &[]);
+    // A mag there already is checked first (`checking`), and copied again only if it must be.
+    let there = home(cfg, &e.name).join(&w.folder).is_dir();
+    if there && !begin(cfg, db, log, e, w, ExportState::Checking) {
         return;
     }
-    card(cfg, db, log, &e.id);
-    // A mag there already is checked first, and copied again only if it must be.
-    let line = if home(cfg, &e.name).join(&w.folder).is_dir() {
-        format!("checking {} in {}", w.folder, e.name)
-    } else {
-        format!("copying {} into {}", w.folder, e.name)
+    let checked = if there { check_mag(cfg, db, e, w) } else { Ok(None) };
+    let copied = match checked {
+        Ok(Some(c)) => Ok(c),
+        Ok(None) if !begin(cfg, db, log, e, w, ExportState::Copying) => return,
+        Ok(None) => copy_in(cfg, db, e, w, stop),
+        Err(err) => Err(err),
     };
-    log.info("export", &line);
-    let copied = copy_mag(cfg, db, e, w, stop);
-    // serve is stopping: the copy stays `copying` and is queued again at the next start.
+    // serve is stopping: the copy stays `checking` or `copying`, queued again at the next start.
     if copied.is_err() && stop.load(Ordering::SeqCst) {
         return;
     }
@@ -251,6 +250,22 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
         }
     }
     card(cfg, db, log, &e.id);
+}
+
+/// The mag's state is `checking` or `copying`, said in the log and on the card; `false` when
+/// the state could not be recorded (nothing is done then).
+fn begin(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, state: ExportState) -> bool {
+    if let Err(err) = store::set_state(db, &e.id, &w.mag_id, state, None, &now()) {
+        log.error("export", &format!("cannot start the {} of {}: {}", state.as_str(), w.folder, err.msg()), &[]);
+        return false;
+    }
+    card(cfg, db, log, &e.id);
+    let line = match state {
+        ExportState::Checking => format!("checking {} in {}", w.folder, e.name),
+        _ => format!("copying {} into {}", w.folder, e.name),
+    };
+    log.info("export", &line);
+    true
 }
 
 /// Every mag of the export copied and checked: a hidden export is shown, and `export-done`
@@ -314,19 +329,47 @@ pub struct Copied {
 /// The mag is not in the mags folder, a file cannot be copied, the copy does not match the
 /// stored hashes, or a folder cannot be renamed. Nothing half-copied is ever shown.
 pub fn copy_mag(cfg: &Config, db: &Db, e: &Export, w: &Waiting, stop: &AtomicBool) -> Result<Copied> {
+    match check_mag(cfg, db, e, w)? {
+        Some(c) => Ok(c),
+        None => copy_in(cfg, db, e, w, stop),
+    }
+}
+
+/// The mag's files as stored at ingest: (rel, size, SHA-256), and their bytes.
+type Expected = (Vec<crate::mag::store::File>, u64);
+
+fn expected(db: &Db, w: &Waiting) -> Result<Expected> {
+    let stored = crate::mag::store::files_of(db, &w.mag_id)?;
+    let bytes = stored.iter().map(|f| f.size).sum();
+    Ok((stored, bytes))
+}
+
+/// The mag is in its export already and every file checks out: what it holds; `None` when
+/// it is not there or must be copied again.
+///
+/// # Errors
+/// A database error.
+pub fn check_mag(cfg: &Config, db: &Db, e: &Export, w: &Waiting) -> Result<Option<Copied>> {
+    let (stored, bytes) = expected(db, w)?;
+    let want: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
+    let place = home(cfg, &e.name).join(&w.folder);
+    let good = place.is_dir() && crate::ingest::verify_tree(&place, &want, "checking", &Quiet).is_ok();
+    Ok(good.then_some(Copied { files: stored.len(), bytes, skipped: true }))
+}
+
+/// Copy the mag into its export (a copy there that did not check out is replaced), check
+/// it, and put it in place.
+fn copy_in(cfg: &Config, db: &Db, e: &Export, w: &Waiting, stop: &AtomicBool) -> Result<Copied> {
     let src = cfg.paths.mags.join(&w.folder);
     if w.folder.is_empty() || !src.is_dir() {
         crate::bail!("{} is not in the mags folder on the server", w.folder);
     }
-    let stored = crate::mag::store::files_of(db, &w.mag_id)?;
+    let (stored, bytes) = expected(db, w)?;
     let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
-    let bytes = stored.iter().map(|f| f.size).sum();
     let home = home(cfg, &e.name);
     let new = home != shown(cfg, &e.name);
     let place = home.join(&w.folder);
-    let checks = |dir: &Path| dir.is_dir() && crate::ingest::verify_tree(dir, &expected, "checking", &Quiet).is_ok();
-    let skipped = checks(&place);
-    if !skipped {
+    {
         // In a hidden export the mag is built in place; in a shown one beside it, hidden.
         let build = if new { place.clone() } else { home.join(format!("{BUILDING}{}", w.folder)) };
         if build.exists() {
@@ -345,7 +388,7 @@ pub fn copy_mag(cfg: &Config, db: &Db, e: &Export, w: &Waiting, stop: &AtomicBoo
             rename(&build, &place)?;
         }
     }
-    Ok(Copied { files: stored.len(), bytes, skipped })
+    Ok(Copied { files: stored.len(), bytes, skipped: false })
 }
 
 fn rename(from: &Path, to: &Path) -> Result<()> {

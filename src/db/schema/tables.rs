@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS exports (
 CREATE TABLE IF NOT EXISTS export_mags (
   export_id   TEXT NOT NULL REFERENCES exports(id),
   mag_id      TEXT NOT NULL REFERENCES mags(id),
-  state       TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','pulling','copying','done','failed')),
+  state       TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','pulling','checking','copying','done','failed')),
   error       TEXT,
   added_at    TEXT NOT NULL,
   done_at     TEXT,

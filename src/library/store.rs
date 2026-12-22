@@ -14,6 +14,9 @@ crate::text_enum! {
         Queued = "queued",
         /// Cold: waiting for its pull back from a zmag.
         Pulling = "pulling",
+        /// There in the export already: every file being checked (copied again if one
+        /// does not match).
+        Checking = "checking",
         Copying = "copying",
         /// Copied and checked against its hashes.
         Done = "done",
@@ -246,15 +249,16 @@ pub fn waiting(db: &Db) -> Result<Vec<Waiting>> {
     )
 }
 
-/// Copies that were running when serve stopped go back to the queue (the ones moved).
+/// Checks and copies that were running when serve stopped go back to the queue (the ones
+/// moved).
 ///
 /// # Errors
 /// A database error.
 pub fn requeue_copying(db: &Db, now: &str) -> Result<Vec<Waiting>> {
     let rows: Vec<Waiting> = db.query_as(
         "SELECT e.export_id, e.mag_id, m.folder, m.status, e.state
-           FROM export_mags e JOIN mags m ON m.id = e.mag_id WHERE e.state = ?1",
-        &[ExportState::Copying.as_str().into()],
+           FROM export_mags e JOIN mags m ON m.id = e.mag_id WHERE e.state IN (?1, ?2)",
+        &[ExportState::Checking.as_str().into(), ExportState::Copying.as_str().into()],
     )?;
     for r in &rows {
         set_state(db, &r.export_id, &r.mag_id, ExportState::Queued, None, now)?;

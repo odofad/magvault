@@ -7,7 +7,7 @@ use crate::error::Result;
 mod tables;
 use tables::SCHEMA;
 
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -56,7 +56,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 10] = [
+const STEPS: [(i64, Step); 11] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -67,6 +67,7 @@ const STEPS: [(i64, Step); 10] = [
     (8, to_9),
     (9, to_10),
     (10, to_11),
+    (11, to_12),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -199,6 +200,13 @@ fn to_11(db: &Db) -> Result<()> {
         )?;
         db.set_schema_version(11)
     })
+}
+
+/// 11 → 12 (PLAN.md D35): an export's mag may be `checking`,
+/// there already and being checked before it is copied again. A CHECK cannot change in
+/// place, so `export_mags` is rebuilt.
+fn to_12(db: &Db) -> Result<()> {
+    with_foreign_keys_off(db, 12, || rebuild(db, "export_mags", "export_id, mag_id, state, error, added_at, done_at"))
 }
 
 /// Run `f` and set `version` in one transaction with foreign keys off, then check every
@@ -507,6 +515,45 @@ mod tests {
     }
 
     #[test]
+    fn schema_12_lets_an_exports_mag_be_checking_and_keeps_the_rows() {
+        use crate::projects::Request;
+        let s = crate::testkit::server("db-to12");
+        let (p, m, x) = (
+            "cce28b9f-0000-4000-8000-0000000000a1",
+            "cce28b9f-0000-4000-8000-0000000000b1",
+            "cce28b9f-0000-4000-8000-0000000000c1",
+        );
+        crate::testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, Some(25));
+        crate::testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+        for r in [Request::export_create(x, p, "Cuts").unwrap(), Request::export_add(x, m).unwrap()] {
+            crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
+        }
+        // export_mags as schema 11 made it, with its row.
+        s.db.exec(
+            "PRAGMA foreign_keys = OFF;
+             CREATE TABLE em_old AS SELECT * FROM export_mags;
+             DROP TABLE export_mags;
+             CREATE TABLE export_mags (
+               export_id TEXT NOT NULL REFERENCES exports(id), mag_id TEXT NOT NULL REFERENCES mags(id),
+               state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','pulling','copying','done','failed')),
+               error TEXT, added_at TEXT NOT NULL, done_at TEXT, PRIMARY KEY (export_id, mag_id));
+             INSERT INTO export_mags SELECT * FROM em_old;
+             DROP TABLE em_old;
+             PRAGMA foreign_keys = ON;
+             UPDATE meta SET value = '11' WHERE key = 'schema_version';",
+        )
+        .unwrap();
+        assert!(s.db.exec("UPDATE export_mags SET state = 'checking'").is_err(), "11 refuses it");
+        ensure_schema(&s.db).unwrap();
+        assert_eq!(s.db.schema_version().unwrap(), 12);
+        let set = crate::library::store::ExportState::Checking;
+        crate::library::store::set_state(&s.db, x, m, set, None, "t2").unwrap();
+        let rows = crate::library::store::mags(&s.db, x).unwrap();
+        assert_eq!((rows.len(), rows[0].state), (1, set), "the row kept, and checking taken");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn an_upgrade_is_logged_once_and_a_current_database_says_nothing() {
         let dir = std::env::temp_dir().join(format!("mv-db-uplog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -525,7 +572,7 @@ mod tests {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 11"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 12"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

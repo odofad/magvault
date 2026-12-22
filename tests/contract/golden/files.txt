@@ -1184,7 +1184,7 @@ notes:
 
 # mags
 # mag_folder | state
-20250520_E2E-Field_A7SIII_mixed_<UUID> | copying
+20250520_E2E-Field_A7SIII_mixed_<UUID> | checking
 
 === <W>/srv/db/exports.lock  (1 file(s))
 

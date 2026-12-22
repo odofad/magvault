@@ -346,7 +346,7 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         let style = match state {
             ExportState::Done => good(),
             ExportState::Failed | ExportState::Pulling => warn(),
-            ExportState::Queued | ExportState::Copying => dim(),
+            ExportState::Queued | ExportState::Checking | ExportState::Copying => dim(),
         };
         let label = if i == 0 { "exports" } else { "" };
         let pad = w.saturating_sub(12 + state.as_str().len() + 1);
