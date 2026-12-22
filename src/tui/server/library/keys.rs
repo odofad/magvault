@@ -1,5 +1,5 @@
-//! Keys of the Library screen: the four panes, `a` add the selected mag to the export (with
-//! the name prompt the first time; serve queues its copy), `Esc` dashboard.
+//! Keys of the Library screen: the four panes, `e` export the selected mag and `E` every mag
+//! of the project (with the name prompt; serve queues the copies), `Esc` dashboard.
 
 use crate::tui::library::Waiting;
 use crate::tui::server::{Action, App, Screen};
@@ -29,13 +29,25 @@ impl App {
             KeyCode::Up => self.lib.move_sel(-1).then_some(Action::LibLoad),
             KeyCode::Down => self.lib.move_sel(1).then_some(Action::LibLoad),
             KeyCode::Char('r') => Some(Action::LibLoad),
+            KeyCode::Char('e' | 'E') if self.producer => {
+                self.lib.note = Some("exports are the admin's (magvault): this account browses".into());
+                None
+            }
             // A request: one at a time.
-            KeyCode::Char('a') if self.busy() => None,
-            KeyCode::Char('a') => self.lib.add().map(Action::Submit),
+            KeyCode::Char('e' | 'E') if self.busy() => None,
+            KeyCode::Char('e') => {
+                self.lib.export_mag();
+                None
+            }
+            KeyCode::Char('E') => {
+                self.lib.export_project();
+                None
+            }
             _ => None,
         }
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::*;
@@ -69,35 +81,46 @@ mod tests {
         press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Tab)]);
         assert_eq!(a.lib.pane(), Pane::Projects, "round");
         press(&mut a, &[key(KeyCode::BackTab)]);
-        assert_eq!(a.lib.pane(), Pane::Export);
+        assert_eq!(a.lib.pane(), Pane::Details);
     }
 
     #[test]
     fn the_name_is_typed_into_its_prompt_and_esc_gives_up() {
         let mut a = library();
-        assert!(press(&mut a, &[ch('a')]).is_empty());
+        assert!(press(&mut a, &[ch('e')]).is_empty());
+        a.lib.naming.as_mut().unwrap().input.set("");
         press(&mut a, &[ch('C'), ch('u'), ch('t'), ch('s')]);
-        assert_eq!(a.lib.naming.as_ref().unwrap().text(), "Cuts");
+        assert_eq!(a.lib.naming.as_ref().unwrap().input.text(), "Cuts");
         assert_eq!(a.screen, Screen::Library, "letters are the name's, not keys");
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         assert!(
             matches!(acts.as_slice(), [Action::Submit(r)] if r.len() == 2 && r[0].library().unwrap().name == "Cuts")
         );
-        press(&mut a, &[ch('a')]);
+        press(&mut a, &[ch('E')]);
+        assert_eq!(a.lib.naming.as_ref().unwrap().mags.len(), 2, "every mag of the project");
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(a.lib.naming.is_none() && a.screen == Screen::Library);
     }
 
     #[test]
-    fn an_add_waits_for_serve_to_answer_the_last_request() {
+    fn a_producer_browses_and_is_told_exports_are_the_admins() {
+        let mut a = app();
+        press(&mut a, &[ch('l')]);
+        crate::tui::library::fixtures::fill(&mut a.lib);
+        press(&mut a, &[ch('e'), ch('E')]);
+        assert!(a.lib.naming.is_none() && a.lib.note.as_deref().unwrap().contains("the admin's"));
+    }
+
+    #[test]
+    fn an_export_waits_for_serve_to_answer_the_last_request() {
         let mut a = library();
-        with_export(&mut a);
-        a.lib.export.as_mut().unwrap().mags.clear();
         a.requests.sent(vec![Request::new(RequestAction::ExportAdd).unwrap()], None);
-        assert!(press(&mut a, &[ch('a')]).is_empty());
+        assert!(press(&mut a, &[ch('e')]).is_empty());
+        assert!(a.lib.naming.is_none());
         assert_eq!(a.status, Some(Note::warn(crate::tui::server::WAITING.into())));
         a.requests = Default::default();
-        let acts = press(&mut a, &[ch('a')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::ExportAdd));
+        press(&mut a, &[ch('e')]);
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r.last().unwrap().action == RequestAction::ExportAdd));
     }
 }

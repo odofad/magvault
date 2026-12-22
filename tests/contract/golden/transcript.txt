@@ -2252,9 +2252,9 @@ $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 ### exports add: the same mag again
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
+20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
 --- stderr
-error: refused by serve: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already
---- exit 1
+--- exit 0
 
 ### exports add --all: nothing left
 $ ms exports add Cuts --all

@@ -1,75 +1,84 @@
 //! Fixtures for the Library screen's tests (the shared ones, `tui::library::fixtures`, on
 //! the server's App), and the tests of the screen as the server TUI draws it.
 
-pub(super) use super::super::tests::{app, ch, key, press, screen};
+pub(super) use super::super::tests::{admin, app, ch, key, press, screen};
 use super::*;
 use crate::tui::library::fixtures;
 
 /// The Library screen: Bamba (open) and Karoo (closed); Bamba's warm and cold mags; the
 /// warm mag's three clips.
 pub(super) fn library() -> App {
-    let mut a = app();
+    let mut a = admin();
     press(&mut a, &[ch('l')]);
     fixtures::fill(&mut a.lib);
     a
 }
 
-/// The export Bamba-Cutaways with both of Bamba's mags, whole.
-pub(super) fn with_export(a: &mut App) {
-    fixtures::with_export(&mut a.lib);
-}
-
 #[test]
 fn the_four_panes_and_the_strip_at_both_sizes() {
     let mut a = library();
-    with_export(&mut a);
+    a.lib.names.insert(fixtures::WARM.into(), "2025_05_17_Bamba_Cutaways_FX6_Mag01".into());
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
         for want in [
             "1 Projects",
             "2 Mags",
             "3 Clips",
-            "4 Player and export list",
+            "4 Details",
             "▶ Bamba_Cutaways",
             "closed",
-            "20250517_0cd8e1",
+            "2025_05_17 FX6 Mag01",
+            "25, 50 fps · 2/3 logged",
+            "20250412_55d0aa",
+            "25 fps · 0/9 logged",
             "warm",
             "cold",
-            "▶ +20250517_0cd8e1",
             "A001_C002.mov",
-            "Export list (exportcard.txt)",
-            "name  Bamba-Cutaways",
-            "20250412_55d0aa",
-            "pulling",
-            "Export list   warm 1   cold 1   pulling 0",
-            "a add the mag to the export",
+            "Bamba_Cutaways: 2 mag(s)   warm 1   cold 1   pulling 0",
+            "e export the mag",
         ] {
             assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
         }
     }
     // A deep camera path keeps its file name at 120x36.
     a.lib.clips[2].rel = "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into();
+    a.lib.csel = 2;
     let s = screen(&a, 120, 36);
     assert!(s.contains("STREAM/00000.MTS") && s.contains('…'), "{s}");
 }
 
 #[test]
-fn an_export_shows_its_cold_pull_and_the_name_prompt_its_rules() {
+fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
+    let s = crate::testkit::server("lib-tui-details");
+    crate::testkit::project(&s.db, fixtures::P, "Bamba", crate::projects::Kind::Real, Some(25));
+    crate::testkit::mag(&s.db, fixtures::WARM, fixtures::P, &[("A/C1.MP4", b"one")]);
     let mut a = library();
-    assert!(screen(&a, 120, 36).contains("no export open: a asks for its name"));
-    with_export(&mut a);
-    let s = screen(&a, 120, 36);
-    assert!(s.contains("pull requested: 20250412_55d0aa"), "{s}");
-    let mut a = library();
+    a.lib.detail = crate::library::source::Database::open(&s.cfg).unwrap().detail(fixtures::WARM).unwrap();
+    a.lib.detail.as_mut().unwrap().exports = vec![("Bamba-Sel".into(), crate::library::store::ExportState::Done)];
+    let sc = screen(&a, 120, 36);
+    for want in [
+        "state     warm",
+        "camera    sony-pxw-fs5",
+        "shoot day 2026-12-01",
+        "3 B in 1 files",
+        "Bamba-Sel",
+        "done",
+        "mag folder",
+    ] {
+        assert!(sc.contains(want), "{want}\n{sc}");
+    }
     let x =
         crate::library::ExportName { id: "x".into(), name: "Bamba-Cutaways".into(), project_id: fixtures::P.into() };
     a.lib.exports = vec![x];
-    assert!(screen(&a, 120, 36).contains("(1 earlier: its name reopens it)"));
-    a.lib.add();
-    let s = screen(&a, 120, 36);
-    for want in
-        ["An export of Bamba_Cutaways", "Its exports (type one's name", "Bamba-Cutaways", "Enter create or reopen"]
-    {
-        assert!(s.contains(want), "{want}\n{s}");
+    a.lib.export_project();
+    let sc = screen(&a, 120, 36);
+    for want in [
+        "Export every mag of Bamba_Cutaways (2)",
+        "This project's exports (a name of one adds",
+        "Bamba-Cutaways",
+        "Enter export",
+    ] {
+        assert!(sc.contains(want), "{want}\n{sc}");
     }
+    let _ = std::fs::remove_dir_all(&s.root);
 }

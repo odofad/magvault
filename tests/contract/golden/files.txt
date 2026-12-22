@@ -1366,6 +1366,11 @@ message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its co
 format: magvault-outcome/1
 status: ok
 project: <UUID>
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
 message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
 --- next copy
 format: magvault-outcome/1
@@ -1417,11 +1422,6 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
---- next copy
-format: magvault-outcome/1
-status: refused
-project: 
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already
 --- next copy
 format: magvault-outcome/1
 status: refused

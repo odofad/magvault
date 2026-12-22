@@ -57,9 +57,32 @@ pub fn check_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A name the bins can take, made from `text` (a project's or a mag's name): every other
+/// character becomes `-`, no leading `.`, at most [`NAME_MAX`] characters. The name prompt
+/// offers it; the admin may change it.
+pub fn suggest_name(text: &str) -> String {
+    let s: String = text
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '-' })
+        .collect();
+    s.trim_start_matches('.').chars().take(NAME_MAX).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_suggested_name_is_one_the_bins_can_take() {
+        assert_eq!(suggest_name("Lions At Home"), "Lions-At-Home");
+        assert_eq!(suggest_name("2026_11_27_Bamba_A7III_Mag13"), "2026_11_27_Bamba_A7III_Mag13");
+        assert_eq!(suggest_name(" .Ågo/2 "), "-go-2");
+        assert_eq!(suggest_name(&"x".repeat(80)).len(), NAME_MAX);
+        for t in ["Lions At Home", " .Ågo/2 ", "Ngorongoro Crater (2025)"] {
+            assert_eq!(check_name(&suggest_name(t)), Ok(()), "{t}");
+        }
+    }
 
     #[test]
     fn an_export_name_is_a_safe_folder_name() {

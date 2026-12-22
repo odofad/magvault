@@ -240,7 +240,10 @@ mod tests {
     fn a_screen_taking_text_keeps_the_shared_keys() {
         let mut a = app();
         a.screen = Screen::Library;
-        a.lib.naming = Some(crate::tui::input::TextInput::new("", 40));
+        a.lib.export_project();
+        assert!(a.lib.naming.is_none(), "no project yet");
+        crate::tui::library::fixtures::fill(&mut a.lib);
+        a.lib.export_project();
         press(&mut a, &[key(KeyCode::F(1)), ch('d')]);
         assert!(a.popup.is_none() && !a.show_tech, "typed into the export's name");
     }

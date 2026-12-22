@@ -122,10 +122,10 @@ impl App {
         }
     }
 
-    /// `e` / `l`: the Library on this export's project, its export list open.
+    /// `e` / `l`: the Library on this export's project.
     fn edit_in_library(&mut self) -> Option<Action> {
         let b = self.bins.selected()?;
-        let (Some(id), Some(card)) = (b.export_id.clone(), b.card.as_ref()) else {
+        let (Some(_), Some(card)) = (b.export_id.as_ref(), b.card.as_ref()) else {
             self.bins.note = Some(match &b.card {
                 None => format!("{} has no readable export card: nothing to edit", b.name),
                 Some(_) => format!("{} is not in the database: the Library cannot open it", b.name),
@@ -135,8 +135,7 @@ impl App {
         let project = card.project_uuid.clone();
         self.screen = Screen::Library;
         self.lib = Library {
-            export_id: id,
-            pane: Some(LibPane::Export),
+            pane: Some(LibPane::Mags),
             select: Some(Selected { project, ..Selected::default() }),
             ..Library::default()
         };
@@ -280,7 +279,7 @@ mod tests {
             let mut a = browser();
             assert!(matches!(press(&mut a, &[ch(k)]).as_slice(), [Action::LibLoad]));
             assert_eq!(a.screen, Screen::Library);
-            assert_eq!((a.lib.export_id.as_str(), a.lib.pane()), (X, LibPane::Export));
+            assert_eq!(a.lib.pane(), LibPane::Mags);
             assert_eq!(a.lib.keep().project, P, "the export's project is selected");
             assert!(a.lib.select.is_none() && a.lib.keep().project.is_empty(), "once");
         }
@@ -332,8 +331,8 @@ mod tests {
         crate::tui::server::library::load(&s.cfg, &mut a.lib);
         let l = &a.lib;
         assert_eq!(l.project().map(|p| p.name.as_str()), Some("Bamba"), "not the first project, {:?}", l.error);
-        assert_eq!(l.export.as_ref().map(|e| (e.name.as_str(), e.mags.len())), Some(("Cuts", 1)));
-        assert_eq!(l.pane(), LibPane::Export);
+        assert_eq!((l.mags.len(), l.exports.len()), (1, 1), "its mag, and the export by name");
+        assert_eq!(l.pane(), LibPane::Mags);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

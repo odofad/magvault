@@ -8,7 +8,7 @@ use crate::library::source::Database;
 
 /// Read the lists again, keeping the selection on the same project, mag and clip.
 pub fn load(cfg: &Config, lib: &mut Library) {
-    let ask = lib.load_ask(0);
+    let ask = lib.load_ask();
     match Database::open(cfg).and_then(|src| crate::tui::library::load(&src, &ask)) {
         Ok(l) => {
             lib.clips = lib.take(l).into_iter().map(|c| ClipRow { id: c.id, rel: c.rel }).collect();
@@ -22,7 +22,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_screen_reads_projects_mags_clips_and_the_export_from_the_database() {
+    fn the_screen_reads_projects_mags_clips_and_a_mags_details_from_the_database() {
         use crate::projects::Request;
         use crate::testkit;
         const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -33,23 +33,32 @@ mod tests {
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
         let mut lib = Library::default();
         load(&s.cfg, &mut lib);
-        assert_eq!((lib.projects.len(), lib.mags.len(), lib.clips.len()), (1, 1, 2), "{:?}", lib.error);
-        assert!(lib.export.is_none() && lib.hot.is_empty());
+        let names: Vec<&str> = lib.projects.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Unassigned", "Bamba"], "Unassigned first");
+        assert_eq!((lib.mags.len(), lib.clips.len()), (0, 0), "{:?}", lib.error);
+        lib.select = Some(crate::tui::library::Selected { project: P.into(), ..Default::default() });
+        load(&s.cfg, &mut lib);
+        assert_eq!((lib.psel, lib.mags.len(), lib.clips.len()), (1, 1, 2), "{:?}", lib.error);
+        let f = &lib.facts[M];
+        assert_eq!((f.number, f.clips, f.fps.as_slice()), (1, 2, ["25".to_string()].as_slice()));
+        let d = lib.detail.as_ref().unwrap();
+        assert_eq!((d.files, d.bytes, d.exports.len()), (2, 6, 0));
+        assert!(lib.hot.is_empty());
         // Cold with its folder still on the server: hot & cold.
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
         std::fs::create_dir_all(s.cfg.paths.mags.join(&lib.mags[0].folder)).unwrap();
         load(&s.cfg, &mut lib);
         assert!(lib.hot.contains(M), "{:?}", lib.error);
-        // serve creates the export and adds the mag; the next read shows it.
+        // serve creates the export and adds the mag; the next read shows it in the details.
         for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, M).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
         }
-        lib.export_id = X.into();
         lib.csel = 1;
         load(&s.cfg, &mut lib);
-        let e = lib.export.as_ref().unwrap();
-        assert_eq!((e.name.as_str(), e.mags.len()), ("Cuts", 1));
-        assert!(lib.listed(M) && lib.csel == 1, "the selection is kept");
+        let d = lib.detail.as_ref().unwrap();
+        assert_eq!(d.exports, [("Cuts".to_string(), crate::library::store::ExportState::Pulling)]);
+        assert_eq!(lib.exports.len(), 1);
+        assert!(lib.csel == 1, "the selection is kept");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

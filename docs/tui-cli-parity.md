@@ -136,9 +136,11 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | projects (open and closed), a project's mags with warm / cold, a mag's clips | `magvault mags [--project <p>]`, `mags show <mag>` | done |
-| `a` | add the selected mag, whole, to the export; the first creates the export (`export-create`, `export-add`); a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>…` or `--all` | done |
-| — | the export (the card): its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
+| — | projects (Unassigned, open, closed), a project's mags with warm / cold, frame rates and logged count, a mag's clips (read-only) | `magvault mags [--project <p>]`, `mags show <mag>` | done |
+| — | the selected mag's details: camera, shoot day, location, kind, frame rates, clips, size, the exports it is on, its folder | `magvault mags show <mag>` (its exports: `magvault exports show <export>`) | done |
+| `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
+| `E` | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
+| — | an export: its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 
 ### Export bins screen
 
@@ -148,7 +150,7 @@ Read-only (PLAN.md "Export bins browser"). `magvault bins` was added in Phase 5 
 |---|---|---|---|
 | — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `magvault bins` | done |
 | Enter | an export's card with each clip's status, and its folder on disk | `magvault bins show <export>` | done |
-| `e` / `l` | open the export in the Library for editing | — | n/a (navigation; the Library's own gap is G8) |
+| `e` / `l` | open the export's project in the Library | — | n/a (navigation) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
 
 ### Logs screen

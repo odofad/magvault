@@ -40,6 +40,41 @@ impl<'a> Database<'a> {
     }
 }
 
+/// A mag as the Library's details show it: its record, its size, and the exports it is on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MagDetail {
+    pub mag: crate::mag::store::Mag,
+    pub files: usize,
+    pub bytes: u64,
+    pub exports: Vec<(String, super::store::ExportState)>,
+}
+
+/// What only the server's Library screen reads, straight from the database.
+impl Database<'_> {
+    /// A project's mags with their number, day, camera, frame rates and logged count.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn facts(&self, project: &str) -> Result<Vec<crate::mag::store::ProjectMag>> {
+        crate::mag::store::project_mags(&self.db, project)
+    }
+
+    /// One mag's details; `None` for a mag that is not there.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn detail(&self, mag: &str) -> Result<Option<MagDetail>> {
+        let Some(m) = crate::mag::store::get(&self.db, mag)? else { return Ok(None) };
+        let files = crate::mag::store::files_of(&self.db, mag)?;
+        Ok(Some(MagDetail {
+            files: files.len(),
+            bytes: files.iter().map(|f| f.size).sum(),
+            exports: super::store::exports_of_mag(&self.db, mag)?,
+            mag: m,
+        }))
+    }
+}
+
 impl Source for Database<'_> {
     fn projects(&self) -> Result<Vec<LibProject>> {
         Ok(lg::parse_projects(&lg::projects_text(&self.db)?))
@@ -74,5 +109,28 @@ impl Source for Transport {
     }
     fn export(&self, id: &str) -> Result<Option<ExportView>> {
         self.library_export(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit;
+
+    const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+    const M: &str = "cce28b9f-0000-4000-8000-0000000000b1";
+
+    #[test]
+    fn the_database_gives_a_projects_mag_facts_and_one_mags_details() {
+        let s = testkit::server("lib-source");
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
+        testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C2.XML", b"sidecar")]);
+        let src = Database::open(&s.cfg).unwrap();
+        let facts = src.facts(P).unwrap();
+        assert_eq!((facts.len(), facts[0].number, facts[0].clips, facts[0].logged), (1, 1, 1, 0));
+        let d = src.detail(M).unwrap().unwrap();
+        assert_eq!((d.mag.id.as_str(), d.files, d.bytes, d.exports.len()), (M, 2, 10, 0));
+        assert_eq!(src.detail("cce28b9f-0000-4000-8000-0000000000ff").unwrap(), None);
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }

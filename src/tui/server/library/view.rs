@@ -15,7 +15,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     app.draw_library(f, body);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter next pane · a add the mag to the export · r refresh · F1 · Esc dashboard",
+            " Tab pane · ↑↓ move · e export the mag · E export the project · d details · r refresh · F1 · Esc dashboard",
             dim(),
         )),
         keys,
@@ -26,16 +26,19 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
-        "  Browse every project (closed ones too), its mags and their clips, and",
-        "  export whole mags, as ingested, into a folder in the bins: the export",
-        "  list is the export card in bins/<name>/. Every change is a request to",
-        "  serve, and exports are the admin's.",
+        "  Browse every project (Unassigned, open, closed), its mags and their",
+        "  clips (read-only), and export whole mags, as ingested, into a folder",
+        "  in the bins. Every change is a request to serve; exports are the",
+        "  admin's.",
         "",
         "  Tab / ← →  pane · ↑↓ project, mag or clip · Enter next pane",
-        "  a   add the selected mag, whole, to the export; the first a asks for",
-        "      the export's name (its folder in the bins). One project per",
-        "      export. A cold mag gets a cold-pull request for the Zmag manager",
-        "      first. The card before each add is kept as exportcard.txt.backup",
+        "  e   export the selected mag: a name prompt offers its name",
+        "  E   export every mag of the project: the prompt offers its name",
+        "      The name is the folder in the bins; a name of one of this",
+        "      project's exports adds to it. serve copies each mag, checks every",
+        "      file against its stored SHA-256, and shows the folder when every",
+        "      mag is in. A cold mag is pulled back from its zmag first; a mag",
+        "      exported again is checked, and copied again if it must be.",
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",
         "",

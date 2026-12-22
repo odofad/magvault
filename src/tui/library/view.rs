@@ -1,16 +1,16 @@
-//! Drawing the Library screen (docs/mockups/library.md): Projects, Mags, Clips, and the
-//! Player above the export list (the export card), with the status strip under them. The
-//! client's Library went with D35 (PLAN.md, Phase 8a).
+//! Drawing the Library screen (docs/mockups/library.md): Projects, Mags (two lines each:
+//! the name and state, then frame rates and the logged count), Clips (read-only) and the
+//! selected mag's Details, with the project's strip under them.
 
 use super::{Library, Pane};
-use crate::library::store::{ExportState, PullStatus};
-use crate::library::ExportView;
+use crate::library::source::MagDetail;
+use crate::library::store::ExportState;
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
@@ -26,21 +26,21 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let [body, strip] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let [projects, mags, clips, right] = Layout::horizontal([
         Constraint::Length(if wide { 26 } else { 22 }),
-        Constraint::Length(if wide { 36 } else { 33 }),
         Constraint::Fill(1),
-        Constraint::Length(if wide { 50 } else { 38 }),
+        Constraint::Length(if wide { 36 } else { 26 }),
+        Constraint::Length(if wide { 48 } else { 38 }),
     ])
     .areas(body);
     projects_pane(f, projects, l);
     mags_pane(f, mags, l, detail);
     clips_pane(f, clips, l);
-    export_pane(f, right, l, detail);
+    details_pane(f, right, l, detail);
     let (warm, cold, pulling) = l.strip();
-    // Counted over the export list's clips, so it says so (serval first run, finding 2).
-    let text = format!(" Export list   warm {warm}   cold {cold}   pulling {pulling}");
+    let project = l.project().map(|p| p.label()).unwrap_or_default();
+    let text = format!(" {project}: {} mag(s)   warm {warm}   cold {cold}   pulling {pulling}", l.mags.len());
     f.render_widget(Paragraph::new(Line::raw(text)), strip);
-    if let Some(t) = &l.naming {
-        naming(f, area, l, &t.with_cursor(44));
+    if let Some(n) = &l.naming {
+        naming(f, area, l, &n.what, &n.input.with_cursor(44));
     }
 }
 
@@ -128,32 +128,38 @@ fn folder_rows(folder: &str, w: usize) -> Vec<String> {
     rows
 }
 
+/// A mag's frame rates and logged count: `25, 50 fps · 2/3 logged`.
+fn facts_line(l: &Library, id: &str) -> String {
+    let Some(f) = l.facts.get(id) else { return String::new() };
+    let fps: Vec<String> = f.fps.iter().filter_map(|r| crate::cliplog::view::fps_label(r)).collect();
+    let fps = if fps.is_empty() { "fps ?".to_string() } else { format!("{} fps", fps.join(", ")) };
+    format!("{fps} · {}/{} logged", f.logged, f.clips)
+}
+
 fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let w = area.width.saturating_sub(4) as usize;
-    let rows = area.height.saturating_sub(5) as usize;
+    let rows = (area.height.saturating_sub(7) / 2) as usize;
     let mut lines = vec![Line::raw("")];
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
         // d: the folder name, fixed for good, without its UUID and cut at its end (the
-        // Player pane shows it whole); else the display name without the project, cut in its
+        // Details pane shows it whole); else the display name without the project, cut in its
         // middle, keeping the mag number.
         let room = w.saturating_sub(word.len() + 3);
         let name = match (detail, l.names.get(&m.id)) {
             (Detail::Tech, _) | (_, None) => cut(&folder_head(&m.folder), room),
             (Detail::Plain, Some(n)) => crate::util::cut_in_project(n, room),
         };
-        let pad = w.saturating_sub(word.len() + 4);
-        let mark = if l.listed(&m.id) { "+" } else { " " };
-        lines.push(Line::from(vec![
-            ratatui::text::Span::raw(format!("{}{mark}{name:<pad$} ", sel(i == l.msel))),
-            ratatui::text::Span::styled(word, style),
-        ]));
+        let pad = w.saturating_sub(word.len() + 3);
+        lines
+            .push(Line::from(vec![Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))), Span::styled(word, style)]));
+        lines.push(Line::styled(format!("  {}", cut(&facts_line(l, &m.id), w.saturating_sub(2))), dim()));
     }
     if l.mags.is_empty() {
         lines.push(Line::styled("  no mags", dim()));
     }
-    let legend = ["+ on the export", "warm = online on server", "cold = on a zmag only", "hot & cold = both"];
+    let legend = ["warm = online on server", "cold = on a zmag only", "hot & cold = both"];
     let lines = with_legend(lines, &legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
 }
@@ -167,49 +173,46 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         // A deep path keeps its file name: `…STREAM/00000.MTS`.
         lines.push(Line::raw(format!("{} {}", sel(i == l.csel), cut_left(&c.rel, w))));
     }
-    if l.loading {
-        lines.push(Line::styled("  reading from the server …", dim()));
-    } else if l.clips.is_empty() {
+    if l.clips.is_empty() {
         lines.push(Line::styled("  no clips", dim()));
     }
-    let lines = with_legend(lines, &["read-only: a mag is exported whole", "a adds the selected mag"], area);
+    let lines = with_legend(lines, &["read-only: mags are", "exported whole"], area);
     f.render_widget(Paragraph::new(lines).block(pane("3 Clips", l.pane() == Pane::Clips)), area);
 }
 
-/// The Player (playback comes later), then the export list, grouped by mag.
-fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
+/// `label  value`, the value cut to the pane.
+fn field(label: &str, value: &str, w: usize) -> Line<'static> {
+    Line::from(vec![Span::styled(format!(" {label:<10}"), dim()), Span::raw(cut(value, w.saturating_sub(12)))])
+}
+
+/// The selected mag: its state, camera, day, place, frame rates, clips, size, the exports it
+/// is on and its folder; then the selected clip.
+fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let w = area.width.saturating_sub(2) as usize;
     let mut lines = vec![Line::raw("")];
-    for t in ["Playback comes in a later pass", "(mpv on the 320p proxy)"] {
-        lines.push(Line::styled(format!("{t:^w$}"), dim()));
-    }
-    lines.push(Line::raw(""));
-    if let Some(c) = l.clip() {
-        lines.push(Line::raw(format!(" ▶  {}", cut_left(&c.rel, w.saturating_sub(4)))));
-    }
-    if let (Detail::Tech, Some(m)) = (detail, l.mags.get(l.msel)) {
-        lines.push(Line::styled(" mag folder", dim()));
-        // With the margin of the other lines: a UUID wider than that breaks after a `-`.
-        let rows = folder_rows(&m.folder, w.saturating_sub(1)).into_iter();
-        lines.extend(rows.map(|r| Line::raw(format!(" {r}"))));
-    }
-    lines.push(Line::raw(""));
-    lines.push(Line::styled(format!(" {}", "─".repeat(w.saturating_sub(2))), dim()));
-    lines.push(Line::raw(" Export list (exportcard.txt)"));
-    match &l.export {
-        None => {
-            lines.push(Line::styled(" no export open: a asks for its name", dim()));
-            match l.project_exports().len() {
-                0 => {}
-                n => lines.push(Line::styled(format!(" ({n} earlier: its name reopens it)"), dim())),
+    match l.mag() {
+        Some(m) => {
+            lines.push(Line::raw(cut(&format!(" {}", l.name_of(m)), w)));
+            lines.push(Line::raw(""));
+            let (word, style) = mag_word(l, &m.id, m.status);
+            lines.push(Line::from(vec![Span::styled(format!(" {:<10}", "state"), dim()), Span::styled(word, style)]));
+            if let Some(d) = l.detail.as_ref().filter(|d| d.mag.id == m.id) {
+                record_lines(&mut lines, l, d, w);
             }
-        }
-        Some(e) => {
+            lines.push(Line::raw(""));
+            lines.push(Line::styled(" mag folder", dim()));
+            // With the margin of the other lines: a UUID wider than that breaks after a `-`.
+            let rows = folder_rows(&m.folder, w.saturating_sub(1)).into_iter();
+            lines.extend(rows.map(|r| Line::raw(format!(" {r}"))));
             if detail == Detail::Tech {
-                lines.push(Line::styled(cut(&format!(" export {}", e.id), w), dim()));
+                lines.push(Line::styled(cut(&format!(" mag {}", m.id), w), dim()));
             }
-            export_lines(&mut lines, l, e, w);
+            if let Some(c) = l.clip() {
+                lines.push(Line::raw(""));
+                lines.push(Line::raw(format!(" clip  {}", cut_left(&c.rel, w.saturating_sub(7)))));
+            }
         }
+        None => lines.push(Line::styled(" no mag selected", dim())),
     }
     if let Some(n) = &l.note {
         lines.push(Line::raw(""));
@@ -218,58 +221,69 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     if let Some(e) = &l.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
-    f.render_widget(Paragraph::new(lines).block(pane("4 Player and export list", l.pane() == Pane::Export)), area);
+    let lines = with_legend(lines, &["e export the mag", "E export the project"], area);
+    f.render_widget(Paragraph::new(lines).block(pane("4 Details", l.pane() == Pane::Details)), area);
 }
 
-fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: usize) {
-    lines.push(Line::raw(cut(&format!(" name  {}", e.name), w)));
-    lines.push(Line::styled(format!(" {:<pad$}copy", "mag", pad = w.saturating_sub(9)), dim()));
-    for m in &e.mags {
-        let word = m.state.as_str();
-        let style = match m.state {
+/// The mag's record: camera, day, place, frame rates, clips, size and the exports it is on.
+fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: usize) {
+    let camera =
+        if d.mag.mixed_cameras { "mixed".to_string() } else { d.mag.camera_profile_id.clone().unwrap_or_default() };
+    lines.push(field("camera", &camera, w));
+    lines.push(field("shoot day", &d.mag.shoot_date, w));
+    for (label, v) in [("location", &d.mag.facts.location), ("kind", &d.mag.facts.kind)] {
+        if !v.is_empty() {
+            lines.push(field(label, v, w));
+        }
+    }
+    if let Some(f) = l.facts.get(&d.mag.id) {
+        let fps: Vec<String> = f.fps.iter().filter_map(|r| crate::cliplog::view::fps_label(r)).collect();
+        lines.push(field("fps", &fps.join(", "), w));
+        lines.push(field("clips", &format!("{} ({} logged)", f.clips, f.logged), w));
+    }
+    lines.push(field("size", &format!("{} in {} files", crate::util::human(d.bytes), d.files), w));
+    if d.exports.is_empty() {
+        lines.push(field("exports", "none", w));
+    }
+    for (i, (name, state)) in d.exports.iter().enumerate() {
+        let style = match state {
             ExportState::Done => good(),
             ExportState::Failed | ExportState::Pulling => warn(),
             ExportState::Queued | ExportState::Copying => dim(),
         };
-        let shown = l.names.get(&m.mag_id).map_or(m.folder.as_str(), String::as_str);
-        let pad = w.saturating_sub(10);
+        let label = if i == 0 { "exports" } else { "" };
+        let pad = w.saturating_sub(12 + state.as_str().len() + 1);
         lines.push(Line::from(vec![
-            ratatui::text::Span::raw(format!(" {:<pad$} ", cut(shown, pad))),
-            ratatui::text::Span::styled(word, style),
+            Span::styled(format!(" {label:<10}"), dim()),
+            Span::raw(format!("{} ", cut(name, pad))),
+            Span::styled(state.as_str(), style),
         ]));
-    }
-    lines.push(Line::raw(""));
-    lines.push(Line::styled(" whole mags, as ingested; the card", dim()));
-    lines.push(Line::styled(" is updated on every add", dim()));
-    for p in e.pulls.iter().filter(|p| p.status.open()) {
-        let folder = e.mags.iter().find(|m| m.mag_id == p.mag_id).map(|m| m.folder.as_str()).unwrap_or("");
-        let word = if p.status == PullStatus::Pending { "requested" } else { p.status.as_str() };
-        lines.push(Line::styled(cut(&format!(" pull {word}: {folder}"), w), warn()));
     }
 }
 
-/// The first `a`: the export's name.
-fn naming(f: &mut Frame, area: Rect, l: &Library, typed: &str) {
-    let project = l.project().map(|p| p.label()).unwrap_or_default();
+/// `e` / `E`: the export's name.
+fn naming(f: &mut Frame, area: Rect, l: &Library, what: &str, typed: &str) {
     let mut lines = vec![
         Line::raw(""),
-        Line::raw(format!("  An export of {project}: its folder name in the bins")),
-        Line::styled("  letters, digits, - _ . (the card goes in bins/<name>/)", dim()),
+        Line::raw(format!("  Export {}", cut(what, 48))),
+        Line::raw("  whole, as ingested, into a folder in the bins:"),
+        Line::styled("  letters, digits, - _ . only", dim()),
     ];
     lines.extend(text_box(typed, "name", 50, Focus::On).map(|line| {
-        let mut spans = vec![ratatui::text::Span::raw("  ")];
+        let mut spans = vec![Span::raw("  ")];
         spans.extend(line.spans);
         Line::from(spans).style(line.style)
     }));
     let open = l.project_exports();
     if !open.is_empty() {
-        lines.push(Line::raw("  Its exports (type one's name to add the clip to it):"));
+        lines.push(Line::raw("  This project's exports (a name of one adds to it):"));
         lines.push(Line::raw(format!("  {}", cut(&open.join(", "), 54))));
     }
     if let Some(n) = &l.note {
         lines.push(Line::styled(format!("  {}", cut(n, 54)), warn()));
     }
-    lines.push(Line::styled("  Enter create or reopen, add the clip · Esc cancel", dim()));
+    lines.push(Line::styled("  A cold mag is pulled back from its zmag first.", dim()));
+    lines.push(Line::styled("  Enter export · Esc cancel", dim()));
     popup_frame(f, area, "Export name", lines, 60);
 }
 
@@ -346,17 +360,15 @@ mod tests {
     }
 
     #[test]
-    fn the_servers_screen_has_no_proxy_words() {
+    fn a_cold_mag_still_on_the_server_is_hot_and_cold() {
         let mut l = Library::default();
         fill(&mut l);
         let s = screen(&l, 120, 36);
-        assert!(!s.contains("Proxies") && !s.contains("p pull") && s.contains("(mpv on the 320p proxy)"), "{s}");
+        assert!(!s.contains("Proxies") && !s.contains("p pull") && !s.contains("Player"), "no playback (D35)\n{s}");
         assert_eq!(state_word(MagStatus::Pulling).0, "pulling");
-        // A cold mag still on the server is hot & cold, in the Mags pane and the export list.
-        with_export(&mut l);
-        assert!(!screen(&l, 150, 42).contains("hot & cold  "), "only the legend");
+        assert_eq!(screen(&l, 150, 42).matches("hot & cold").count(), 1, "only the legend");
         l.hot.insert(COLD.into());
         let s = screen(&l, 150, 42);
-        assert_eq!(s.matches("hot & cold").count(), 2, "the mag and the legend; the export says the copy\n{s}");
+        assert_eq!(s.matches("hot & cold").count(), 2, "the mag and the legend\n{s}");
     }
 }

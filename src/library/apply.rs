@@ -97,8 +97,8 @@ fn files(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
     write_card(cfg, db, &e)
 }
 
-/// A whole mag onto the export: one of the export's project, once (a mag whose copy failed
-/// may be added again). Its copy is queued; a cold mag gets a cold-pull request for the Zmag
+/// A whole mag onto the export: one of the export's project, once; added again, its copy
+/// is queued again. Its copy is queued; a cold mag gets a cold-pull request for the Zmag
 /// manager first (once per mag and export).
 fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     let b = r.library()?;
@@ -108,9 +108,16 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
         crate::bail!("{} is not in the project of {}", m.folder, e.name);
     }
     // A mag whose copy failed is added again: its copy is queued once more.
+    // A mag on the export already: done or failed, it is queued again (checked, and copied
+    // again if it must be: people may delete from the drop folder, D38); waiting or being
+    // copied, nothing changes.
     let again = match store::mags(db, &e.id)?.into_iter().find(|x| x.mag_id == m.id) {
-        Some(x) if x.state == ExportState::Failed => true,
-        Some(_) => crate::bail!("{} is on {} already", m.folder, e.name),
+        Some(x) if matches!(x.state, ExportState::Done | ExportState::Failed) => true,
+        Some(x) => {
+            let n = store::mags(db, &e.id)?.len();
+            let msg = format!("{} is on {} already ({n} mag(s)); its copy is {}", m.folder, e.name, x.state.as_str());
+            return Ok((msg, e.project_id));
+        }
         None => false,
     };
     let cold = m.status == MagStatus::Cold;
@@ -257,8 +264,17 @@ mod tests {
         assert_eq!(ExportCard::parse(&backup.unwrap()).unwrap().mags.len(), 1, "the card before");
         let started = s.db.query("SELECT seq FROM event_outbox WHERE event = 'export-started'", &[]).unwrap();
         assert_eq!(started.len(), 2, "one per mag added");
-        // Refused: twice, another project's mag, a taken name.
-        assert!(add(&s, WARM).unwrap_err().msg().contains("already"));
+        // Twice: nothing changes while it waits; once copied, it is checked again.
+        let (msg, _) = add(&s, WARM).unwrap();
+        assert!(msg.ends_with("is on Bamba-Cutaways already (2 mag(s)); its copy is queued"), "{msg}");
+        store::set_state(&s.db, X, WARM, ExportState::Done, None, "t").unwrap();
+        let (msg, _) = add(&s, WARM).unwrap();
+        assert!(msg.contains("added again to Bamba-Cutaways"), "{msg}");
+        assert_eq!(
+            store::mags(&s.db, X).unwrap().iter().find(|m| m.mag_id == WARM).unwrap().state,
+            ExportState::Queued
+        );
+        // Refused: another project's mag, a taken name.
         assert!(add(&s, OTHER).unwrap_err().msg().contains("is not in the project of Bamba-Cutaways"));
         let again = req(&s, RequestAction::ExportCreate, |r| {
             (r.library_mut().export, r.library_mut().name, r.library_mut().project) =

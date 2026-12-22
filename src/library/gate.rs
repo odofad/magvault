@@ -79,8 +79,8 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
 /// `uuid | status | kind | name` (the name last: it may hold the separator).
 pub fn projects_text(db: &Db) -> Result<String> {
     let mut out = version_line(PROJECTS_FORMAT);
-    // Unassigned holds no mags until they can be sorted (PLAN.md D4, Phase 8a): not listed.
-    for p in crate::projects::store::list(db)?.into_iter().filter(|p| p.kind != Kind::Unassigned) {
+    // Unassigned first, then open, then closed (PLAN.md D35).
+    for p in crate::projects::store::list(db)? {
         out.push_str(&format!("{}{SEP}{}{SEP}{}{SEP}{}\n", p.id, p.status().as_str(), p.kind.as_str(), p.name));
     }
     Ok(out)
@@ -344,8 +344,9 @@ mod tests {
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
         let ps = parse_projects(&projects_text(&s.db).unwrap());
+        assert_eq!((ps[0].name.as_str(), ps[0].kind), ("Unassigned", Kind::Unassigned), "first (D35)");
         assert_eq!(
-            (ps[0].id.as_str(), ps[0].name.as_str(), ps[0].status, ps[0].kind),
+            (ps[1].id.as_str(), ps[1].name.as_str(), ps[1].status, ps[1].kind),
             (P, "Bamba Cuts", ProjectStatus::Open, Kind::Real)
         );
         let ms = parse_mags(&mags_text(&s.db, &s.cfg, P).unwrap());

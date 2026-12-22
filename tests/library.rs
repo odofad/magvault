@@ -99,7 +99,7 @@ fn a_client_key_browses_the_library_and_its_export_requests_are_refused() {
 
     // Browsing, read-only: projects, mags with their state, clips with their proxy.
     let ps = lib::parse_projects(&answer(&gate(&s, "dit-a", "library-projects")));
-    assert_eq!(ps.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Bamba"]);
+    assert_eq!(ps.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Unassigned", "Bamba"]);
     let ms = lib::parse_mags(&answer(&gate(&s, "dit-a", &format!("library-mags {}", uuid(1)))));
     let states: Vec<_> = ms.iter().map(|m| (m.mag.id.clone(), m.mag.status.as_str(), m.on_server)).collect();
     // The cold mag's folder is still on the server: hot & cold.

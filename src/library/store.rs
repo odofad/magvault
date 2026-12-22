@@ -185,6 +185,30 @@ pub fn set_state(db: &Db, export: &str, mag: &str, state: ExportState, error: Op
     touch(db, export, now)
 }
 
+/// The exports a mag is on, by name, with its copy state on each (the Library's details).
+///
+/// # Errors
+/// A database error.
+pub fn exports_of_mag(db: &Db, mag: &str) -> Result<Vec<(String, ExportState)>> {
+    let rows: Vec<OnExport> = db.query_as(
+        "SELECT x.name, e.state FROM export_mags e JOIN exports x ON x.id = e.export_id
+          WHERE e.mag_id = ?1 ORDER BY x.name",
+        &[mag.into()],
+    )?;
+    Ok(rows.into_iter().map(|r| (r.name, r.state)).collect())
+}
+
+struct OnExport {
+    name: String,
+    state: ExportState,
+}
+
+impl FromRow for OnExport {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(OnExport { name: r.text("name")?, state: r.parse("state")? })
+    }
+}
+
 /// A mag waiting on an export (queued or pulling), with its state on the server: what the
 /// export worker looks at.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -381,6 +405,7 @@ mod tests {
         set_state(&s.db, X, M, ExportState::Failed, Some("a file did not match"), "t4").unwrap();
         assert_eq!(mags(&s.db, X).unwrap()[0].error, "a file did not match");
         set_state(&s.db, X, M, ExportState::Done, None, "t5").unwrap();
+        assert_eq!(exports_of_mag(&s.db, M).unwrap(), [("Cutaways".to_string(), ExportState::Done)]);
         let m = &mags(&s.db, X).unwrap()[0];
         assert_eq!((m.state, m.error.as_str(), m.done_at.as_str()), (ExportState::Done, "", "t5"));
         assert_eq!(get(&s.db, X).unwrap().unwrap().updated_at, "t5");
