@@ -440,9 +440,14 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     answer(format!("{}\n", crate::gate::CommitAnswer::Verifying));
     match commit_upload(cfg, db, log, &dir, folder) {
         Ok(msg) => {
-            // The mapping first: a client reads it right after "committed" (pull-back of
-            // a mag that named a merged temp).
+            // The mapping and the lists first: a client reads them right after "committed"
+            // (pull-back of a mag that named a merged temp; sync refreshes its projects
+            // cache, which must list a temp this commit made). A list not published here is
+            // published, or said once as a WARN, by the loop's next pass.
             let _ = crate::projects::export_assignments(db, results);
+            if let Err(e) = publish_lists(cfg, db, results) {
+                log.debug("serve", &format!("lists not published before the answer: {}", e.msg()));
+            }
             answer(format!("{}\n", crate::gate::CommitAnswer::Committed));
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
             log.info("ingest", &format!("Mag {folder} committed from client {client} · {msg}"));
