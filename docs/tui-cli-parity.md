@@ -156,6 +156,8 @@ Read-only (PLAN.md "Export bins browser"). `magvault bins` was added in Phase 5 
 | — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `magvault bins` | done |
 | Enter | an export's card with each clip's status, and its folder on disk | `magvault bins show <export>` | done |
 | `e` / `l` | open the export's project in the Library | — | n/a (navigation) |
+| — | an export being built (hidden from the share until every mag is in): dim, its card titled `(hidden: being built)` | `magvault bins` (`hidden until every mag is in`) | done |
+| — | the group `magvault-bins` may read and delete exports (the bins folder's ACL, D38) | `magvault bins grant` | n/a (setup, run once; docs/sop/samba-exports.md) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
 
 ### Logs screen

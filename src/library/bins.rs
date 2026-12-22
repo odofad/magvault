@@ -52,6 +52,8 @@ pub struct Bin {
     /// The export in the database (the Library opens it by this id); `None` for a folder
     /// the database does not know.
     pub export_id: Option<String>,
+    /// Still being built: hidden as `bins/.exporting-<name>/` until every mag is in (D35).
+    pub building: bool,
     pub mags: Vec<BinMag>,
 }
 
@@ -118,10 +120,18 @@ pub fn scan(cfg: &Config, db: &Db) -> Result<Vec<Bin>> {
     let mut out = Vec::new();
     for dir in dirs {
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if name.starts_with('.') {
-            continue;
+        // An export being built is hidden; only Magvault's own are listed, not other hidden
+        // folders.
+        let building = name.strip_prefix(super::export::BUILDING).map(str::to_string);
+        match building {
+            Some(n) if exports::by_name(db, &n)?.is_some() => {
+                let mut b = bin(db, &states, &named, n, dir)?;
+                b.building = true;
+                out.push(b);
+            }
+            _ if name.starts_with('.') => {}
+            _ => out.push(bin(db, &states, &named, name, dir)?),
         }
-        out.push(bin(db, &states, &named, name, dir)?);
     }
     out.sort_by(|a, b| b.card.is_some().cmp(&a.card.is_some()).then(b.date().cmp(a.date())).then(a.name.cmp(&b.name)));
     Ok(out)
@@ -147,6 +157,7 @@ fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: Strin
         card: None,
         problem: None,
         export_id: export.as_ref().map(|e| e.id.clone()),
+        building: false,
         mags: Vec::new(),
         dir,
     };
@@ -193,7 +204,9 @@ pub struct DiskLine {
 /// marked; its hidden `.exporting-…` folder is not listed.
 pub fn on_disk(b: &Bin) -> Vec<DiskLine> {
     let line = |depth, name: String, note: &str| DiskLine { depth, name, note: note.into() };
-    let mut out = vec![line(0, format!("bins/{}/", b.name), "")];
+    let shown = b.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| b.name.clone());
+    let hidden = if b.building { "hidden until every mag is in" } else { "" };
+    let mut out = vec![line(0, format!("bins/{shown}/"), hidden)];
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     // A folder that is there but cannot be read says so: never an empty export folder.
     let entries = match std::fs::read_dir(&b.dir) {
@@ -279,6 +292,27 @@ mod tests {
     const WARM: &str = "cce28b9f-0000-4000-8000-0000000000b1";
     const COLD: &str = "cce28b9f-0000-4000-8000-0000000000b2";
     const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+
+    #[test]
+    fn an_export_being_built_is_listed_as_building_and_other_hidden_folders_are_not() {
+        let s = testkit::server("lib-bins-building");
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
+        testkit::mag(&s.db, WARM, P, &[("A/C1.MP4", b"one")]);
+        let apply = |r: Request| {
+            super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
+        };
+        apply(Request::export_create(X, P, "Cuts").unwrap());
+        apply(Request::export_add(X, WARM).unwrap());
+        std::fs::create_dir_all(s.cfg.paths.bins.join(".exporting-Unknown")).unwrap();
+        let list = scan(&s.cfg, &s.db).unwrap();
+        assert_eq!(list.len(), 1, "a hidden folder the database does not know is not listed");
+        let b = &list[0];
+        assert_eq!((b.name.as_str(), b.building, b.export_id.as_deref()), ("Cuts", true, Some(X)));
+        assert_eq!(b.mags.len(), 1);
+        let top = &on_disk(b)[0];
+        assert_eq!((top.name.as_str(), top.note.as_str()), ("bins/.exporting-Cuts/", "hidden until every mag is in"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     #[test]
     fn the_bins_are_listed_from_their_cards_with_status_and_files() {

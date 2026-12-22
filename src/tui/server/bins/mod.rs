@@ -174,6 +174,7 @@ pub(super) mod fixtures {
             dir: format!("/srv/bins/{name}").into(),
             card: Some(card),
             problem: None,
+            building: false,
             export_id: Some(X.into()),
             mags,
         }
@@ -203,6 +204,7 @@ pub(super) mod fixtures {
                 dir: "/srv/bins/Loose".into(),
                 card: None,
                 problem: Some("no exportcard.txt in this folder".into()),
+                building: false,
                 export_id: None,
                 mags: Vec::new(),
             },

@@ -30,6 +30,69 @@ const FILE_MODE: u32 = 0o640;
 /// Folders in an export: the bins group may delete in them (D38).
 pub const DIR_MODE: u32 = 0o770;
 
+/// The group of the people who may take exports from the bins over Samba (D38).
+pub const BINS_GROUP: &str = "magvault-bins";
+
+/// The bins folder's access for [`BINS_GROUP`] (D38, `magvault bins grant`): the group is
+/// made when this runs as root (Phase 9's install will), and the folder gets `group:magvault-bins:rwx` and
+/// its default entry, so every export folder made in it lets the group read and delete
+/// (files stay 0640: read only). What was done or is still to do, as notes; never an error,
+/// so init goes on.
+pub fn grant_bins(bins: &Path) -> Vec<String> {
+    let has_group = crate::cmd::Cmd::new("getent").args(["group", BINS_GROUP]).run().is_ok();
+    match grant_step(Machine { has_group, root: crate::sys::is_root() }) {
+        Grant::AskForGroup => return vec![ask_for_group()],
+        Grant::MakeGroup => {
+            if let Err(e) = crate::cmd::Cmd::new("groupadd").args(["-f", BINS_GROUP]).run() {
+                return vec![format!("the group {BINS_GROUP} was not made: {}", e.msg())];
+            }
+        }
+        Grant::SetAcl => {}
+    }
+    let entry = format!("g:{BINS_GROUP}:rwx,d:g:{BINS_GROUP}:rwx");
+    vec![acl_note(bins, crate::cmd::Cmd::new("setfacl").arg("-m").arg(&entry).arg(bins).run())]
+}
+
+/// What [`grant_bins`] does first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Grant {
+    /// No group, and not root: the admin is asked to make it.
+    AskForGroup,
+    /// No group, as root (the install): made, then the ACL.
+    MakeGroup,
+    SetAcl,
+}
+
+/// What [`grant_bins`] finds on this machine.
+#[derive(Debug, Clone, Copy)]
+struct Machine {
+    has_group: bool,
+    root: bool,
+}
+
+fn grant_step(m: Machine) -> Grant {
+    match (m.has_group, m.root) {
+        (true, _) => Grant::SetAcl,
+        (false, true) => Grant::MakeGroup,
+        (false, false) => Grant::AskForGroup,
+    }
+}
+
+fn ask_for_group() -> String {
+    format!("the group {BINS_GROUP} is not there: `sudo groupadd {BINS_GROUP}`, then `magvault bins grant` again (docs/sop/samba-exports.md)")
+}
+
+/// What `setfacl` came to, in one line.
+fn acl_note(bins: &Path, r: Result<String>) -> String {
+    match r {
+        Ok(_) => format!("{}: the group {BINS_GROUP} may read and delete exports (ACL)", bins.display()),
+        Err(e) if e.kind() == ErrorKind::ToolMissing => {
+            format!("setfacl not found: install the acl package, then `magvault bins grant` again ({BINS_GROUP} has no access to {} yet)", bins.display())
+        }
+        Err(e) => format!("the ACL on {} was not set ({BINS_GROUP} has no access yet): {}", bins.display(), e.msg()),
+    }
+}
+
 /// The export's folder once shown: `bins/<name>`.
 pub fn shown(cfg: &Config, name: &str) -> PathBuf {
     cfg.paths.bins.join(name)
@@ -559,6 +622,22 @@ mod tests {
         pass(&s);
         assert_eq!(state(&s, OTHER), ExportState::Done);
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn granting_the_bins_makes_the_group_only_as_root_and_says_what_is_left() {
+        // The steps and notes only: a test never makes a group or sets an ACL here.
+        let on = |has_group, root| grant_step(Machine { has_group, root });
+        assert_eq!(on(true, false), Grant::SetAcl);
+        assert_eq!(on(false, true), Grant::MakeGroup, "the install runs as root");
+        assert_eq!(on(false, false), Grant::AskForGroup);
+        assert!(ask_for_group().contains("sudo groupadd magvault-bins"));
+        let bins = Path::new("/srv/exports/magvault");
+        assert!(acl_note(bins, Ok(String::new())).ends_with("magvault-bins may read and delete exports (ACL)"));
+        let missing = Err(Error::with(ErrorKind::ToolMissing, "setfacl not found"));
+        assert!(acl_note(bins, missing).contains("install the acl package"));
+        let refused = Err(Error::with(ErrorKind::ToolFailed, "setfacl failed (exit 1): Operation not supported"));
+        assert!(acl_note(bins, refused).contains("Operation not supported"));
     }
 
     #[test]

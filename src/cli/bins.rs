@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::library::bins::{self, Bin};
 use crate::{config, db, util};
 
-/// Server `magvault bins [list]` / `magvault bins show <export>`.
+/// Server `magvault bins [list]` / `magvault bins show <export>` / `magvault bins grant`.
 pub(super) fn server_bins(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let pos = cli.positional.clone();
     cli.reject_unknown(&[])?;
@@ -17,8 +17,9 @@ pub(super) fn server_bins(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         [] | ["list"] => list_lines(&list),
         ["show", name] => show_lines(find(&list, name)?),
         ["show"] => bail!("bins show needs an export's name (from `magvault bins`)"),
+        ["grant"] => crate::library::export::grant_bins(&cfg.paths.bins),
         [sub, ..] if *sub == "list" || *sub == "show" => bail!("bins {sub}: too many arguments"),
-        [other, ..] => bail!("unknown bins action {other:?} (list, show)"),
+        [other, ..] => bail!("unknown bins action {other:?} (list, show, grant)"),
     };
     // Names under bins can come from people (Samba users may drop files there, D38).
     for l in lines {
@@ -44,6 +45,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
     for b in list {
         let project = b.card.as_ref().map(|c| c.project_name.as_str()).unwrap_or("—");
         let (status, counts) = match b.status() {
+            Some(s) if b.building => (s.as_str().to_string(), format!("{} · hidden until every mag is in", counts(b))),
             Some(s) => (s.as_str().to_string(), counts(b)),
             None => ("no card".into(), b.problem.clone().unwrap_or_default()),
         };

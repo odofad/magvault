@@ -56,13 +56,20 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
             Some(s) => (s.as_str(), status_style(s)),
             None => ("no card", dim()),
         };
-        lines.push(Line::from(vec![Span::raw(head), Span::styled(word, style)]));
+        // Being built: dim, as it is not on the share yet.
+        let row = if x.building {
+            vec![Span::styled(head, dim()), Span::styled(word, dim())]
+        } else {
+            vec![Span::raw(head), Span::styled(word, style)]
+        };
+        lines.push(Line::from(row));
     }
     if b.list.is_empty() {
         lines.push(Line::styled("   no exports in bins/ yet (the Library makes them)", dim()));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled(" status: warm · cold · copying · done", dim()));
+    lines.push(Line::styled(" status: warm · cold · copying · done · failed", dim()));
+    lines.push(Line::styled(" dim: being built, hidden from the share", dim()));
     if let Some(e) = &b.error {
         lines.push(Line::styled(format!(" {e}"), warn()));
     }
@@ -80,6 +87,7 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
 fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
     let w = area.width.saturating_sub(2) as usize;
     let title = match b.selected() {
+        Some(x) if x.building => format!("2 Export card · {} (hidden: being built)", x.name),
         Some(x) => format!("2 Export card · {}", x.name),
         None => "2 Export card".to_string(),
     };
@@ -220,6 +228,16 @@ mod tests {
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
+        }
+    }
+
+    #[test]
+    fn an_export_being_built_is_marked_hidden() {
+        let mut a = browser();
+        a.bins.list[0].building = true;
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("(hidden: being built)") && s.contains("dim: being built, hidden"), "{w}x{h}\n{s}");
         }
     }
 

@@ -306,15 +306,15 @@ EXAMPLE
 ### help bins
 $ magvault help bins
 --- stdout
-magvault bins — the exports under bins/ (server, read-only)
+magvault bins — the exports under bins/ (server)
 
-What the Export bins browser shows. Exports are made and changed in the Library; nothing
-here writes. Status: warm (every mag online), cold (a mag must come back from a zmag first),
-copying, done.
+What Export bins shows; exports are made in the Library. An export being built is hidden.
+Status: warm, cold (a mag comes back from a zmag first), copying, done, failed.
 
 USAGE
-  magvault bins [list]            each export: name, project, card date, status, clip counts
-  magvault bins show <export>     its card, each clip with its status, and the folder on disk
+  magvault bins [list]            each export: name, project, card date, status, mag counts
+  magvault bins show <export>     its card, each mag with its status, and the folder on disk
+  magvault bins grant             let the group magvault-bins read and delete exports (D38)
 
 EXAMPLE
   magvault bins show Bamba-cuts
