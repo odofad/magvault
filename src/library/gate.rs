@@ -15,10 +15,9 @@ use crate::error::{Error, Result};
 use crate::mag::store::{self as mags, MagState, MagStatus, ProxyStatus};
 use crate::projects::store::ProjectStatus;
 use crate::projects::Kind;
-use crate::projects::{Request, RequestAction};
+use crate::projects::RequestAction;
 use crate::textfile::{version_line, versioned};
 use std::path::Path;
-use std::time::Duration;
 
 pub const PROJECTS_FORMAT: &str = "magvault-library-projects/1";
 pub const MAGS_FORMAT: &str = "magvault-library-mags/3";
@@ -30,8 +29,6 @@ const CLIPS_FORMAT_1: &str = "magvault-library-clips/1";
 pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
 pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
 const SEP: &str = " | ";
-/// How long the gate waits for serve to answer an export request.
-const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 crate::text_enum! {
     /// The gate's Library verbs that read (the export requests are the request actions).
@@ -50,20 +47,19 @@ crate::text_enum! {
 }
 
 /// The gate's Library verbs: the reply, or `None` when `words` is not one of them. `cfg`
-/// loads the server config, only for these verbs.
-pub fn gate_verb(
-    words: &[&str],
-    cfg: &dyn Fn() -> Result<Config>,
-    mine: &Path,
-    results: &Path,
-    client: &str,
-) -> Option<Result<String>> {
+/// loads the server config, only for these verbs. An export request is refused.
+pub fn gate_verb(words: &[&str], cfg: &dyn Fn() -> Result<Config>) -> Option<Result<String>> {
     let (first, args) = words.split_first()?;
     if let Ok(v) = first.parse::<LibraryVerb>() {
         return Some(cfg().and_then(|cfg| read_verb(&cfg, v, args)));
     }
+    // Exports are the server admin's (D35): a client's export request is refused, said
+    // plainly rather than as an unknown command.
     let action = first.parse::<RequestAction>().ok().filter(|a| a.group() == crate::projects::Group::Library)?;
-    Some(request_verb(action, args, mine, results, client))
+    Some(Err(Error::with(
+        crate::error::ErrorKind::Refused,
+        format!("{action}: exports are the server admin's (PLAN.md D35); nothing was sent"),
+    )))
 }
 
 fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
@@ -79,28 +75,6 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
         LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
         LibraryVerb::Exports => exports_text(&db),
     }
-}
-
-/// `export-create <export> <project> <name>`, `export-add <export> <clip>`,
-/// `export-start <export>`: queued in the client's `library/` folder with its sequence
-/// number (D2); serve's answer is the reply, `ok <message>`.
-fn request_verb(action: RequestAction, args: &[&str], mine: &Path, results: &Path, client: &str) -> Result<String> {
-    let uuid = |s: &str| if crate::util::uuid_ok(s) { Ok(s.to_string()) } else { crate::bail!("{s:?} is not a UUID") };
-    let r = match (action, args) {
-        (RequestAction::ExportCreate, [export, project, name]) => {
-            super::check_name(name).map_err(Error::new)?;
-            Request::export_create(&uuid(export)?, &uuid(project)?, name)?
-        }
-        (RequestAction::ExportAdd, [export, clip]) => Request::export_add(&uuid(export)?, &uuid(clip)?)?,
-        (RequestAction::ExportStart, [export]) => Request::export_start(&uuid(export)?)?,
-        _ => crate::bail!("{action}: wrong arguments"),
-    };
-    if let Err(st) = crate::gate::serve_state(results).alive() {
-        crate::bail!("{st}; nothing was sent");
-    }
-    let o =
-        crate::projects::gate_request(mine, results, client, r, crate::layout::LIBRARY, ANSWER_WAIT)?.into_result()?;
-    Ok(format!("ok {}\n", o.message))
 }
 
 /// `uuid | status | kind | name` (the name last: it may hold the separator).
@@ -190,58 +164,6 @@ pub fn parse_mags(text: &str) -> Vec<LibMag> {
             Some(LibMag { mag, name, on_server: here == "yes" })
         })
         .collect()
-}
-
-/// Where a clip's 320p proxy is, as the client's Clips pane shows it (PLAN.md: "local /
-/// missing / pulling").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClipProxy {
-    /// In the client's proxy cache.
-    Local,
-    /// On the server, not here: `p` pulls it.
-    Missing,
-    /// Being pulled.
-    Pulling,
-    /// The server has not made it yet (nothing to pull).
-    NotMade,
-}
-
-impl ClipProxy {
-    pub fn word(self) -> &'static str {
-        match self {
-            ClipProxy::Local => "local",
-            ClipProxy::Missing => "missing",
-            ClipProxy::Pulling => "pulling",
-            ClipProxy::NotMade => "not made",
-        }
-    }
-}
-
-/// Where clip `c` of mag `folder` has its proxy.
-pub fn proxy_of(
-    cache: &std::path::Path,
-    folder: &str,
-    c: &LibClip,
-    pulling: &std::collections::BTreeSet<String>,
-) -> ClipProxy {
-    match c.proxy_rel() {
-        None => ClipProxy::NotMade,
-        Some(rel) if cache.join("db").join(folder).join(&rel).is_file() => ClipProxy::Local,
-        Some(_) if pulling.contains(folder) => ClipProxy::Pulling,
-        Some(_) => ClipProxy::Missing,
-    }
-}
-
-/// The gate words of an export request after its verb, as the client sends them;
-/// [`request_verb`] reads them back on the server: `export-create <export> <project>
-/// <name>`, `export-add <export> <clip>`, `export-start <export>`.
-pub fn request_words(r: &Request) -> Vec<String> {
-    let Ok(b) = r.library() else { return Vec::new() };
-    match r.action {
-        RequestAction::ExportCreate => vec![b.export.clone(), b.project.clone(), b.name.clone()],
-        RequestAction::ExportAdd => vec![b.export.clone(), b.clip.clone()],
-        _ => vec![b.export.clone()],
-    }
 }
 
 /// A clip as the client's Library sees it.
@@ -415,6 +337,7 @@ fn pull(v: &str, export: &str) -> Option<exports::ColdPull> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::projects::Request;
     use crate::testkit;
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";

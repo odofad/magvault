@@ -8,7 +8,7 @@ Status: 19 December 2026, from the Phase 5 hardware test on serval (`docs/tests/
 
 The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`) and reads its answers from `.results`. Phase 1's setup covers those.
 
-The Library verbs (`magvault mags`, `mags show`, `mags pull`, `exports` on a client) need more. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
+The Library verbs (`magvault mags` and `mags show` on a client) need more. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
 
 | Path | Access for `magvaultclient` | Why |
 |---|---|---|
@@ -19,7 +19,7 @@ The Library verbs (`magvault mags`, `mags show`, `mags pull`, `exports` on a cli
 | the database folder (`db` in path.conf) | `x` | to open the database and to see a journal file. `rx` does no harm. |
 | `<db>/magvault.sqlite` | `r` | the gate opens it read-only |
 | the database folder, as a default entry | `r` | a journal file left by a crash is made with the database's mode. The gate must read it, or every read fails until serve opens the database again. |
-| `<proxies>/db` and `<bins>`, and the folders made in them later | `rX` | the proxy list, `mags pull` (rsync read-only) and the export cards. Often already readable through `other`; check first. |
+| `<proxies>/db` and `<bins>`, and the folders made in them later | `rX` | the proxy list and the export cards (the read-only proxy download stays for the client proxy cache of Phase 8, D41). Often already readable through `other`; check first. |
 | `<mags>` | `x` | to see whether a mag folder is there (hot). The spool setup already gives this. |
 
 The gate reads nothing else from the config: not the settings, profiles, roots or client keys.

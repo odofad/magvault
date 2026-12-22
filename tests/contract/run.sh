@@ -277,7 +277,7 @@ run "logging complete: unlogged clips, no --yes" ms logging complete "$LM"
 run "logging revert --yes" ms logging revert "$LM" --yes
 run "mags (one project)" ms mags --project Field
 run "mags show" ms mags show "$LM"
-run "mags pull: a server" ms mags pull "$LM"
+run "mags pull: gone with the client Library (D35)" ms mags pull "$LM"
 run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field
 run "exports new: the same name" ms exports new Cuts --project Field
@@ -286,7 +286,7 @@ run "exports show" ms exports show Cuts
 run "exports start" ms exports start Cuts
 run "client logging refused" mc logging
 run "client mags show (through the gate)" mc mags show "$LM"
-run "client exports show" mc exports show Cuts
+run "client exports: the server admin's (D35)" mc exports show Cuts
 run "profiles (encoders)" ms profiles --type encoder
 run "profiles show" ms profiles show default-320p
 run "profiles set: default_gamma off its list" ms profiles set sony-a7siii default_gamma=HLG

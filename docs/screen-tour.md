@@ -37,7 +37,6 @@ Colour matters (PNG too): **[c]**.
 | Prepare (USB) | `prepare` | drive list; confirm; password popup; done |
 | Clean | `clean` | confirm with the mags count; done |
 | Job card | `jobcard` | an open project's requirements; editing as a producer key; refused for a non-producer key **[c]** |
-| Library | `clibrary` | as on the server, through the gate: nothing open; export name popup; export open; pull proxies (`p`) |
 | Settings | `csettings` | client values; a value refused **[c]** |
 | Stubs | `cstub` | Logging and Server dashboard stubs (say what they are) |
 | About | `cabout` | F1 help with the `F2 About Magvault` line; the About popup, as on the server (D44) |

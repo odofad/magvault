@@ -1,8 +1,8 @@
 //! Drawing the Library screen (docs/mockups/library.md): Projects, Mags, Clips, and the
 //! Player above the export list (the export card), with the status strip under them. The
-//! client's Clips pane shows where each clip's proxy is, and its strip counts them.
+//! client's Library went with D35 (PLAN.md, Phase 8a).
 
-use super::{ClipProxy, Library, Pane, Side};
+use super::{Library, Pane};
 use crate::library::store::PullStatus;
 use crate::library::ExportView;
 use crate::mag::store::MagStatus;
@@ -37,10 +37,7 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     export_pane(f, right, l, detail);
     let (warm, cold, pulling) = l.strip();
     // Counted over the export list's clips, so it says so (serval first run, finding 2).
-    let mut text = format!(" Export list   warm {warm}   cold {cold}   pulling {pulling}");
-    if let Some((here, missing, pulling)) = l.proxy_strip() {
-        text.push_str(&format!("      Proxies   local {here}   missing {missing}   pulling {pulling}"));
-    }
+    let text = format!(" Export list   warm {warm}   cold {cold}   pulling {pulling}");
     f.render_widget(Paragraph::new(Line::raw(text)), strip);
     if let Some(t) = &l.naming {
         naming(f, area, l, &t.with_cursor(44));
@@ -167,32 +164,15 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
     for i in window(l.clips.len(), l.csel, rows) {
         let c = &l.clips[i];
         let mark = if l.listed(&c.id) { "+" } else { " " };
-        let Some(p) = c.proxy else {
-            lines.push(Line::raw(format!("{}{mark}{}", sel(i == l.csel), cut_left(&c.rel, w))));
-            continue;
-        };
-        let style = match p {
-            ClipProxy::Local => good(),
-            ClipProxy::Missing | ClipProxy::Pulling => warn(),
-            ClipProxy::NotMade => dim(),
-        };
-        let pad = w.saturating_sub(p.word().len() + 1);
-        lines.push(Line::from(vec![
-            // A deep path keeps its file name: `…STREAM/00000.MTS`.
-            ratatui::text::Span::raw(format!("{}{mark}{:<pad$} ", sel(i == l.csel), cut_left(&c.rel, pad))),
-            ratatui::text::Span::styled(p.word(), style),
-        ]));
+        // A deep path keeps its file name: `…STREAM/00000.MTS`.
+        lines.push(Line::raw(format!("{}{mark}{}", sel(i == l.csel), cut_left(&c.rel, w))));
     }
     if l.loading {
         lines.push(Line::styled("  reading from the server …", dim()));
     } else if l.clips.is_empty() {
         lines.push(Line::styled("  no clips", dim()));
     }
-    let legend: &[&str] = match l.side {
-        Side::Server => &["+ on the export list", "a add to list"],
-        Side::Client => &["+ on the export list", "p pull missing proxies"],
-    };
-    let lines = with_legend(lines, legend, area);
+    let lines = with_legend(lines, &["+ on the export list", "a add to list"], area);
     f.render_widget(Paragraph::new(lines).block(pane("3 Clips", l.pane() == Pane::Clips)), area);
 }
 
@@ -200,8 +180,7 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
 fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     let w = area.width.saturating_sub(2) as usize;
     let mut lines = vec![Line::raw("")];
-    let on = if l.side == Side::Client { "(mpv on the local 320p proxy)" } else { "(mpv on the 320p proxy)" };
-    for t in ["Playback comes in a later pass", on] {
+    for t in ["Playback comes in a later pass", "(mpv on the 320p proxy)"] {
         lines.push(Line::styled(format!("{t:^w$}"), dim()));
     }
     lines.push(Line::raw(""));
@@ -243,7 +222,6 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
 }
 
 fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: usize) {
-    let side = l.side;
     lines.push(Line::raw(cut(&format!(" name  {}", e.name), w)));
     lines.push(Line::styled(format!(" {:<pad$}in     out", "mag / clip", pad = w.saturating_sub(14)), dim()));
     let mut last = "";
@@ -264,9 +242,6 @@ fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: 
     lines.push(Line::raw(""));
     lines.push(Line::styled(" card updated on every add", dim()));
     lines.push(Line::styled(" previous version kept as .backup", dim()));
-    if side == Side::Client {
-        lines.push(Line::styled(" (on the server: serve writes it)", dim()));
-    }
     lines.push(Line::raw(""));
     if e.started.is_empty() {
         for t in ["e starts the export.", "Cold clips create a cold-pull", "request for the Zmag manager."] {
@@ -276,9 +251,6 @@ fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: 
         lines.push(Line::raw(cut(&format!(" started {}", e.started), w)));
         for t in wrap("the media copy comes in a later pass", w.saturating_sub(2)) {
             lines.push(Line::styled(format!(" {t}"), dim()));
-        }
-        if side == Side::Client && e.pulls.iter().any(|p| p.status.open()) {
-            lines.push(Line::styled(" waiting for its cold mags", dim()));
         }
         for p in e.pulls.iter().filter(|p| p.status.open()) {
             let folder = e.clips.iter().find(|c| c.mag_id == p.mag_id).map(|c| c.mag_folder.as_str()).unwrap_or("");
@@ -331,36 +303,6 @@ mod tests {
         (0..h)
             .map(|y| (0..w).map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" ")).collect::<String>() + "\n")
             .collect()
-    }
-
-    #[test]
-    fn the_clients_clips_show_their_proxy_and_the_strip_counts_them() {
-        let mut l = Library { side: Side::Client, ..Library::default() };
-        fill(&mut l);
-        with_export(&mut l);
-        for (c, p) in l.clips.iter_mut().zip([ClipProxy::Local, ClipProxy::Pulling, ClipProxy::NotMade]) {
-            c.proxy = Some(p);
-        }
-        for (w, h) in [(120, 36), (150, 42)] {
-            let s = screen(&l, w, h);
-            for want in [
-                "A001_C001.mov",
-                "local",
-                "pulling",
-                "not made",
-                "p pull missing proxies",
-                "(mpv on the local 320p proxy)",
-                "Export list   warm 1   cold 1   pulling 0      Proxies   local 1   missing 0   pulling 1",
-            ] {
-                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
-            }
-        }
-        started(&mut l);
-        let s = screen(&l, 120, 36);
-        assert!(s.contains("waiting for its cold mags"), "{s}");
-        l.clips.clear();
-        l.loading = true;
-        assert!(screen(&l, 120, 36).contains("reading from the server"));
     }
 
     #[test]

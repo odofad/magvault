@@ -7,9 +7,7 @@
 //! Keys follow PLAN.md "Shared key convention": Esc back to the dashboard (or closes a
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /
 //! Down the item, Enter selects, F1 help for the current screen. Dashboard letters: i
-//! Ingest, g Logging, l Library, h server dashboard, s Settings. Library letters (its own
-//! file): a add to the export list, e export, p pull proxies, r read again. Settings
-//! (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
+//! Ingest, j Job card, g Logging, h server dashboard, s Settings. Settings (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
 //! project (with its requirements), r rescan, p pull, o Prepare, c Clean, l log. Both
 //! screens: y sync pending mags, d show / hide technical details (paths, UUIDs, devices).
 //! While a step runs (pull, sync, Prepare, Clean) only x / Ctrl-C (abort) and d work.
@@ -71,8 +69,6 @@ pub enum Screen {
     /// PLAN.md "Job card (client)": an open project's requirements; a producer key may
     /// change them.
     JobCard,
-    /// PLAN.md "Library module", client (`library`).
-    Library,
     /// PLAN.md "Settings module", client (`settings`).
     Settings,
     Stub(Stub),
@@ -311,15 +307,6 @@ pub enum Action {
         label: String,
         why: String,
     },
-    /// Read the Library from the server (on a thread).
-    LibLoad,
-    /// Send export requests through the gate, in order; serve answers each.
-    LibSend(Vec<crate::projects::Request>),
-    /// Pull these proxies (`<clip path>.<ext>`) of mag `folder` into the proxy cache.
-    LibPull {
-        folder: String,
-        rels: Vec<String>,
-    },
     /// Settings: read the client's `path.conf` again.
     SetLoad,
     /// Settings: save these (key, value) changes into the client's `path.conf`.
@@ -383,20 +370,12 @@ pub struct App {
     pub needs_sudo: bool,
     /// Fixed wall clock for tests (None: the system clock).
     pub clock: Option<i64>,
-    /// The Library screen.
-    pub lib: super::library::ClientLib,
     /// The Settings screen.
     pub settings: crate::tui::settings::Settings,
 }
 
-pub const MENU: [(char, &str); 6] = [
-    ('i', "Ingest"),
-    ('j', "Job card"),
-    ('g', "Logging"),
-    ('l', "Library"),
-    ('h', "Server dashboard"),
-    ('s', "Settings"),
-];
+pub const MENU: [(char, &str); 5] =
+    [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('h', "Server dashboard"), ('s', "Settings")];
 
 impl App {
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {
@@ -429,7 +408,6 @@ impl App {
             show_tech: false,
             needs_sudo: true,
             clock: None,
-            lib: Default::default(),
             settings: Default::default(),
         }
     }

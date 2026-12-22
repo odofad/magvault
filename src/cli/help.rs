@@ -610,26 +610,24 @@ EXAMPLE
 pub(super) const MAGS: &str = "\
 magvault mags — the Library's mags (server or client)
 
-The Library's Projects, Mags and Clips panes. A client asks the server through the gate and
-sees where each 320p proxy is in its cache. A mag is named by its display name, folder or
-UUID. Phase 8
-adds `mags move|copy|remove|push` (D10a).
+The Library's Projects, Mags and Clips panes, read-only. A client asks the server through
+the gate. A mag is named by its display name, folder or UUID. Phase 8a adds
+`mags move|copy|remove|push` (D10a).
 
 USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
-  magvault mags show <mag>                its clips and their 320p (client: here or not)
-  magvault mags pull <mag>                client: the 320p proxies the cache does not have
+  magvault mags show <mag>                its frame rates, its clips and their 320p
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
 ";
 
 pub(super) const EXPORTS: &str = "\
-magvault exports — export lists (server or client)
+magvault exports — export lists (server)
 
-The Library's export list. Each change is a request to serve (from a client through the
-gate). Starting an export asks for its cold mags to be pulled back from a zmag; the media
-copy into bins/ comes in Phase 8. `magvault bins` shows the export folders.
+The Library's export list, the server admin's (PLAN.md D35). Each change is a request to
+serve. Starting an export asks for its cold mags to be pulled back from a zmag; the media
+copy into bins/ comes in Phase 8a. `magvault bins` shows the export folders.
 
 USAGE
   magvault exports [list]                 each export and its project
@@ -639,7 +637,7 @@ USAGE
   magvault exports add <export> <mag> <clip>...
                                           clips by their path in the mag
   magvault exports start <export>
-  --wait <seconds>      server: how long to wait for serve's answer (default 30)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
   magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 A001/C002.MP4

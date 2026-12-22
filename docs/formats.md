@@ -83,8 +83,6 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
-| `<proxy_cache>/db/<mag folder>/<clip path>.<ext>` | rsync (Library `p`, through the gate) | the client's Library | copy of the server's `proxies/db` | none (media files, not ours) | — | no |
-| `<proxy_cache>/.pull-<mag folder>.list` | the proxy pull | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 
 ### Gate answers (Library)
 

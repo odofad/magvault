@@ -1,6 +1,6 @@
 //! What the server's Library screen reads: the shared screen's one read
 //! (`tui::library::load`) from the database, opened read-only, the way the gate answers a
-//! client. Its clips have no proxy column.
+//! client.
 
 use super::{ClipRow, Library};
 use crate::config::Config;
@@ -11,7 +11,7 @@ pub fn load(cfg: &Config, lib: &mut Library) {
     let ask = lib.load_ask(0);
     match Database::open(cfg).and_then(|src| crate::tui::library::load(&src, &ask)) {
         Ok(l) => {
-            lib.clips = lib.take(l).into_iter().map(|c| ClipRow { id: c.id, rel: c.rel, proxy: None }).collect();
+            lib.clips = lib.take(l).into_iter().map(|c| ClipRow { id: c.id, rel: c.rel }).collect();
         }
         Err(e) => lib.error = Some(e.into_msg()),
     }

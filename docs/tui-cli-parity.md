@@ -67,16 +67,7 @@ New commands are additions and change no existing behaviour.
 
 ### Library screen (client)
 
-The same screen as the server's, read through the gate (PLAN.md "Library module", client).
-`magvault mags` and `magvault exports` use the same gate verbs (Phase 5, G8).
-
-| Key | Action | CLI | Status |
-|---|---|---|---|
-| — | projects (open and closed), a project's mags with warm / cold, a mag's clips with their proxy (local / missing / pulling / not made) | `magvault mags [--project <p>]`, `mags show <mag>` (with where each proxy is here) | done |
-| `p` | pull the browsed mag's missing 320p proxies into `proxy_cache` | `magvault mags pull <mag>` | done |
-| `a` | add a clip to the export list; the first asks for the export's name: a new name creates it (`export-create`, `export-add` through the gate), the name of one of the project's exports reopens it (`export-add` only; the names from gate verb `library-exports`) | `magvault exports new <name> --project <p>`, `exports add <export> <mag> <clip>…` | done |
-| `e` | start the export (`export-start` through the gate) | `magvault exports start <export>` | done |
-| — | the export list and its cold pulls | `magvault exports show <export>` | done |
+Removed with D35 (Phase 8a, 22 December 2026): the client has no Library screen, no proxy pull and no export requests. `magvault mags [--project <p>]` and `mags show <mag>` still read a project's mags and a mag's clips through the gate's read-only `library-*` verbs; `magvault exports` is the server's only.
 
 ### Settings screen (client)
 

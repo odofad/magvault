@@ -10,7 +10,6 @@ mod dashboard;
 mod ingest;
 mod job;
 mod jobcard;
-mod library;
 mod settings;
 
 use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
@@ -177,7 +176,6 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => dashboard::draw(f, area, app),
         Screen::Ingest => ingest::draw(f, area, app),
         Screen::JobCard => jobcard::draw(f, area, app),
-        Screen::Library => library::draw(f, area, app),
         Screen::Settings => settings::draw(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }

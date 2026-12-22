@@ -6,9 +6,8 @@
 //!
 //! This module holds the state and its keys' effects, reads it from a `library::source`
 //! ([`load`]: the server's database or the gate), and draws the panes ([`view`]). The
-//! client also shows where each clip's 320p proxy is (`tui::client::library`).
+//! client's Library went with D35 (PLAN.md, Phase 8a).
 
-use crate::library::gate::ClipProxy;
 use crate::library::gate::LibProject;
 use crate::library::ExportView;
 use crate::mag::store::{MagState, MagStatus};
@@ -36,21 +35,10 @@ const PANES: [Pane; 4] = [Pane::Projects, Pane::Mags, Pane::Clips, Pane::Export]
 pub struct ClipRow {
     pub id: String,
     pub rel: String,
-    /// The client's proxy state (`None` on the server).
-    pub proxy: Option<ClipProxy>,
-}
-
-/// Which TUI shows the screen: the client's shows where each clip's proxy is.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Side {
-    #[default]
-    Server,
-    Client,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Library {
-    pub side: Side,
     pub projects: Vec<LibProject>,
     pub psel: usize,
     pub mags: Vec<MagState>,
@@ -134,13 +122,6 @@ impl Library {
         let clips = self.export.as_ref().map(|e| e.clips.as_slice()).unwrap_or_default();
         let n = |s: MagStatus| clips.iter().filter(|c| c.mag_status == s).count();
         (n(MagStatus::Online), n(MagStatus::Cold), n(MagStatus::Pulling))
-    }
-
-    /// The browsed mag's clips by where their proxy is: (local, missing, pulling); `None`
-    /// on the server.
-    pub fn proxy_strip(&self) -> Option<(usize, usize, usize)> {
-        let n = |s: ClipProxy| self.clips.iter().filter(|c| c.proxy == Some(s)).count();
-        (self.side == Side::Client).then(|| (n(ClipProxy::Local), n(ClipProxy::Missing), n(ClipProxy::Pulling)))
     }
 
     /// `a`: the selected clip onto the export; the first time, ask for the export's name.
@@ -301,7 +282,7 @@ pub(crate) mod fixtures {
             MagState { id: WARM.into(), folder: "20250517_0cd8e1".into(), status: MagStatus::Online },
             MagState { id: COLD.into(), folder: "20250412_55d0aa".into(), status: MagStatus::Cold },
         ];
-        l.clips = (1..=3).map(|n| ClipRow { id: clip_id(n), rel: format!("A001_C00{n}.mov"), proxy: None }).collect();
+        l.clips = (1..=3).map(|n| ClipRow { id: clip_id(n), rel: format!("A001_C00{n}.mov") }).collect();
     }
 
     fn export_clip(clip: String, mag: &str, folder: &str, status: MagStatus, name: &str) -> ExportClip {
@@ -439,19 +420,6 @@ mod tests {
         assert_eq!(l.strip(), (1, 1, 0));
         let reqs = l.start().unwrap();
         assert_eq!((reqs[0].action, reqs[0].library().unwrap().export.as_str()), (RequestAction::ExportStart, X));
-    }
-
-    #[test]
-    fn the_proxy_strip_counts_the_clients_clips_only() {
-        let mut l = library();
-        assert_eq!(l.proxy_strip(), None, "the server shows no proxy counts");
-        l.side = Side::Client;
-        for (c, p) in l.clips.iter_mut().zip([ClipProxy::Local, ClipProxy::Missing, ClipProxy::NotMade]) {
-            c.proxy = Some(p);
-        }
-        assert_eq!(l.proxy_strip(), Some((1, 1, 0)));
-        l.clips.clear();
-        assert_eq!(l.proxy_strip(), Some((0, 0, 0)));
     }
 
     #[test]

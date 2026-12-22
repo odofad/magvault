@@ -1,9 +1,8 @@
 //! `magvault mags …` and `magvault exports …` (PLAN.md "Library module"; parity gap G8): the
-//! Library screen from the command line, on the server and on a client. The server reads
-//! its database the way the gate answers a client (the same `library::gate` texts), so both
-//! print the same; a client asks the gate, sees where each 320p proxy is in its cache and
-//! pulls the missing ones (`mags pull`). Export requests (`export-create`, `export-add`,
-//! `export-start`) go to serve, from a client through the gate, as the screen sends them.
+//! Library screen from the command line. The server reads its database the way the gate
+//! answers a client (the same `library::gate` texts), so both print the same; a client may
+//! list and show mags through the gate, read-only. Exports are the server admin's (D35):
+//! their requests go to serve on the server only.
 //!
 //! Phase 8 extends these with the screen (D7, D11): `mags move|copy|remove|push` and
 //! `magvault search` are added (D10a); the export folder names change in serve.
@@ -15,7 +14,7 @@ use crate::library::gate::{LibClip, LibMag};
 use crate::library::source::{Database, Source};
 use crate::library::ExportName;
 use crate::projects::Request;
-use crate::{client, config, log, projects, util};
+use crate::{client, config, projects, util};
 use std::time::Duration;
 
 /// What the Library sends, on top of what it reads (`library::source`): serve, or the gate.
@@ -24,10 +23,6 @@ trait Lib {
     fn read(&self) -> &dyn Source;
     /// Send a request; serve's answer.
     fn send(&self, r: &Request) -> Result<String>;
-    /// The client's proxy cache (none on the server).
-    fn cache(&self) -> Option<&std::path::Path>;
-    /// Pull a mag's proxies into the cache (a client only).
-    fn pull(&self, folder: &str, rels: &[String]) -> Result<()>;
 }
 
 struct Server<'a> {
@@ -43,47 +38,18 @@ impl Lib for Server<'_> {
     fn send(&self, r: &Request) -> Result<String> {
         Ok(projects::run(self.cfg, r, self.wait)?.message)
     }
-    fn cache(&self) -> Option<&std::path::Path> {
-        None
-    }
-    fn pull(&self, _: &str, _: &[String]) -> Result<()> {
-        bail!("mags pull is for a client: the server has the proxies")
-    }
 }
 
-struct Client<'a> {
-    cc: &'a config::ClientConfig,
+struct Client {
     t: client::Transport,
 }
 
-impl Lib for Client<'_> {
+impl Lib for Client {
     fn read(&self) -> &dyn Source {
         &self.t
     }
-    /// Through the gate, logged in the client's log as the client's Library logs it.
     fn send(&self, r: &Request) -> Result<String> {
-        let args = crate::library::gate::request_words(r);
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let log = log::Log::new(&self.cc.logs);
-        let answer = self.t.export_request(r.action, &args);
-        match &answer {
-            Ok(m) => log.info("library", &format!("{}: {m}", r.action)),
-            Err(e) => log.warn("library", &format!("{} not applied: {}", r.action, e.msg())),
-        }
-        answer
-    }
-    fn cache(&self) -> Option<&std::path::Path> {
-        Some(&self.cc.proxy_cache)
-    }
-    /// Through the gate, logged in the client's log as the client's Library logs it.
-    fn pull(&self, folder: &str, rels: &[String]) -> Result<()> {
-        let log = log::Log::new(&self.cc.logs);
-        let r = self.t.pull_proxies(folder, rels, &self.cc.proxy_cache);
-        match &r {
-            Ok(()) => log.info("library", &format!("pulled {} proxies of {folder}", rels.len())),
-            Err(e) => log.warn("library", &format!("proxy pull of {folder} failed: {}", e.msg())),
-        }
-        r
+        bail!("{}: exports are the server admin's (PLAN.md D35); nothing was sent", r.action)
     }
 }
 
@@ -98,7 +64,10 @@ pub(super) fn server(cmd: &str, cfg: &config::Config, cli: &mut Cli) -> Result<(
 pub(super) fn client(cmd: &str, cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     let t = client::Transport::new(cc)
         .ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
-    run(cmd, &Client { cc, t }, cli)
+    if cmd == "exports" {
+        bail!("exports are the server admin's (PLAN.md D35): run `magvault exports` on the server");
+    }
+    run(cmd, &Client { t }, cli)
 }
 
 fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
@@ -110,7 +79,6 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
     let lines = match (cmd, sub, args) {
         ("mags", "list", []) => mag_list(lib, project.as_deref())?,
         ("mags", "show", [m]) => mag_show(lib, m)?,
-        ("mags", "pull", [m]) => mag_pull(lib, m)?,
         ("exports", "new", [name]) => {
             let p = project.ok_or_else(|| Error::new("exports new needs --project <project>".into()))?;
             vec![export_new(lib, name, &p)?]
@@ -122,7 +90,7 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         ("exports", "start", [e]) => {
             vec![lib.send(&Request::export_start(&find_export(lib, e)?.id)?)?]
         }
-        ("mags", "list" | "show" | "pull", _) | ("exports", "list" | "show" | "new" | "add" | "start", _) => {
+        ("mags", "list" | "show", _) | ("exports", "list" | "show" | "new" | "add" | "start", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
         }
         (_, other, _) => bail!("unknown {cmd} action {other:?} (see `magvault {cmd} --help`)"),
@@ -186,7 +154,7 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// A mag's clips with the server's 320p proxy, and on a client where it is in the cache.
+/// A mag's clips with the server's 320p proxy.
 fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let (p, m) = find_mag(lib, key)?;
     let mut out = vec![
@@ -196,16 +164,12 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
         format!("state    {}", state(&m)),
         String::new(),
     ];
-    let none = std::collections::BTreeSet::new();
     let clips = lib.read().clips(&m.mag.id)?;
     out.insert(4, format!("rate     {}", rates(&clips)));
     // The path column fits the longest path, so a state never runs into it.
     let w = clips.iter().map(|c| c.rel.chars().count()).max().unwrap_or(0).max(46) + 2;
     for c in clips {
-        let here = lib
-            .cache()
-            .map(|cache| format!("  here: {}", crate::library::gate::proxy_of(cache, &m.mag.folder, &c, &none).word()));
-        out.push(format!("{:<w$}320p {}{}", c.rel, c.proxy, here.unwrap_or_default()));
+        out.push(format!("{:<w$}320p {}", c.rel, c.proxy));
     }
     Ok(out)
 }
@@ -224,27 +188,6 @@ fn rates(clips: &[LibClip]) -> String {
     } else {
         format!("{} fps", seen.join("/"))
     }
-}
-
-/// `mags pull <mag>` (client): the mag's 320p proxies the cache does not have yet.
-fn mag_pull(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
-    let Some(cache) = lib.cache() else { bail!("mags pull is for a client: the server has the proxies") };
-    let (_, m) = find_mag(lib, key)?;
-    let none = std::collections::BTreeSet::new();
-    let rels: Vec<String> = lib
-        .read()
-        .clips(&m.mag.id)?
-        .iter()
-        .filter(|c| {
-            crate::library::gate::proxy_of(cache, &m.mag.folder, c, &none) == crate::library::gate::ClipProxy::Missing
-        })
-        .filter_map(LibClip::proxy_rel)
-        .collect();
-    if rels.is_empty() {
-        return Ok(vec![format!("nothing to pull: {} has every proxy the server has made", m.mag.folder)]);
-    }
-    lib.pull(&m.mag.folder, &rels)?;
-    Ok(vec![format!("pulled {} proxies of {}", rels.len(), m.mag.folder)])
 }
 
 /// Every export: name and project.
@@ -382,12 +325,6 @@ mod tests {
             self.sent.borrow_mut().push(r.clone());
             Ok(format!("{} applied", r.action))
         }
-        fn cache(&self) -> Option<&std::path::Path> {
-            None
-        }
-        fn pull(&self, _: &str, _: &[String]) -> Result<()> {
-            bail!("not here")
-        }
     }
 
     fn fake() -> Fake {
@@ -410,7 +347,6 @@ mod tests {
             s.contains("_long_name_of_a_clip.MOV  320p ready"),
             "a long path keeps two spaces before its state\n{s}"
         );
-        assert!(mag_pull(&f, M).unwrap_err().msg().contains("for a client"));
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));
         let e = export_show(&f, &find_export(&f, "Cuts").unwrap()).unwrap().join("\n");
         assert!(e.contains("not started") && e.contains("clips (0)"), "{e}");

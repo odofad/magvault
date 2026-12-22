@@ -33,12 +33,10 @@
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
 //!                      the server log (PLAN.md "Client issues on the server log")
 //!   library-projects, library-mags <project>, library-clips <mag>, library-export <export>,
-//!   library-exports    the client's Library browsing (versioned answers, `library::gate`)
-//!   export-create <export> <project> <name>, export-add <export> <clip>,
-//!   export-start <export>
-//!                      export requests, queued in `<spool>/<client>/library/` with a
-//!                      sequence number; serve applies them (logged with this key's label)
-//!                      and the answer is printed
+//!   library-exports    read-only Library answers (versioned, `library::gate`): `magvault
+//!                      mags` on a client, and the Library sister project
+//!   export-…           refused: exports are the server admin's (PLAN.md D35); the refusal
+//!                      is queued for the server log
 //!
 //! The Library verbs and the proxy download read the server's database (read-only) and
 //! paths, so the gate loads the server config named on the key's command line
@@ -244,7 +242,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             crate::bail!("this needs the server config: add --config <server config dir> to this key's gate command")
         }
     };
-    if let Some(answer) = crate::library::gate::gate_verb(&words, &server_cfg, &mine, results, client) {
+    if let Some(answer) = crate::library::gate::gate_verb(&words, &server_cfg) {
         // As a Job card refusal: one that never reached serve goes to the server log here.
         if let (Err(e), Some(v)) = (&answer, words.first().filter(|v| v.starts_with("export-"))) {
             queue_lines(&mine, &[(Level::Warn, format!("{v} by client key {client} refused: {}", e.msg()))]);
@@ -253,8 +251,9 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
     }
     match words.as_slice() {
         ["rsync", "--server", rest @ ..] => {
-            // PLAN.md "Library module", client: `p` pulls 320p proxies. Read-only, and only
-            // `proxies/db`. Otherwise an upload into this client's spool.
+            // A 320p proxy download: read-only, and only `proxies/db`. The client Library's
+            // `p` went with D35; the client's proxy cache of Phase 8 (D41) uses it. Otherwise
+            // an upload into this client's spool.
             let (mode, root) = if rest.contains(&"--sender") {
                 ("-ro", server_cfg()?.paths.proxies.join("db"))
             } else {

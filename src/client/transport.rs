@@ -412,62 +412,6 @@ impl Transport {
     pub fn library_exports(&self) -> Result<Vec<crate::library::ExportName>> {
         Ok(lib::parse_exports(&self.call(LibraryVerb::Exports.as_str())?))
     }
-
-    /// An export request (`export-create <export> <project> <name>`, …): the gate queues it
-    /// for serve and returns serve's message.
-    pub fn export_request(&self, action: crate::projects::RequestAction, args: &[&str]) -> Result<String> {
-        let out = self.call(&format!("{action} {}", args.join(" "))).map_err(|e| {
-            let m = e.msg().trim_start_matches(&format!("server gate refused `{action}`: ")).to_string();
-            Error::with(e.kind(), m.strip_prefix("error: ").unwrap_or(&m).to_string())
-        })?;
-        Ok(out.strip_prefix("ok ").unwrap_or(&out).to_string())
-    }
-
-    /// rsync the proxies `rels` (paths under the mag folder, `<clip path>.<ext>`) of mag
-    /// `folder` from the server's `proxies/db` into `<cache>/db/<folder>/`, read-only on
-    /// the server's side (the gate runs `rrsync -ro`). rsync writes each file under a
-    /// temporary name first, so a file in the cache is whole.
-    pub fn pull_proxies(&self, folder: &str, rels: &[String], cache: &Path) -> Result<()> {
-        if !crate::ingest::is_mag_folder(folder) {
-            crate::bail!("{folder:?} is not a mag folder");
-        }
-        let dest = cache.join("db").join(folder);
-        std::fs::create_dir_all(&dest).ctx(format!("cannot create {}", dest.display()))?;
-        let list = cache.join(format!(".pull-{folder}.list"));
-        let mut bytes = Vec::new();
-        for r in rels {
-            bytes.extend_from_slice(r.as_bytes());
-            bytes.push(0);
-        }
-        std::fs::write(&list, bytes).ctx(format!("cannot write {}", list.display()))?;
-        let (src, extra) = match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                (format!("{user}@{host}:{folder}/"), vec!["-e".to_string(), rsync_shell(key, &self.control)?])
-            }
-            ServerLink::Local { config, .. } => {
-                let Some(dir) = config else { crate::bail!("the local test transport needs local_config for proxies") };
-                let proxies = crate::config::load(dir)?.paths.proxies.join("db").join(folder);
-                (format!("{}/", proxies.display()), Vec::new())
-            }
-        };
-        crate::log::dbg("rsync", &format!("pull {} proxies of {folder}", rels.len()));
-        let out = Cmd::new(rsync_program())
-            .args(["-t", "--no-links", "--no-devices", "--no-specials", "--from0"])
-            .arg(format!("--files-from={}", list.display()))
-            .args(extra)
-            .arg(&src)
-            .arg(format!("{}/", dest.display()))
-            .c_locale()
-            .same_group()
-            .output();
-        let _ = std::fs::remove_file(&list); // A leftover list is rewritten by the next pull.
-        let out = out.map_err(|e| Error::with(e.kind(), format!("cannot start rsync: {}", e.msg())))?;
-        if !out.status.success() {
-            let why = String::from_utf8_lossy(&out.stderr);
-            crate::bail!("proxy pull of {folder} failed: {}", esc(&first_line(why.trim())));
-        }
-        Ok(())
-    }
 }
 
 /// The `-e` command rsync runs: ssh with the client's options and key, as one string that
@@ -496,20 +440,6 @@ fn shell_word(a: &str) -> Result<String> {
         (true, false) => format!("\"{a}\""),
         (true, true) => crate::bail!("the path in {a:?} has both kinds of quote; rsync cannot be given it"),
     })
-}
-
-/// The rsync the proxy pull runs. Unit tests on a machine without rsync use the test
-/// double `tests/fake-bin/rsync` (as tests/e2e.sh does).
-fn rsync_program() -> PathBuf {
-    #[cfg(test)]
-    {
-        let on_path =
-            std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("rsync").is_file()));
-        if !on_path {
-            return PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-bin/rsync"));
-        }
-    }
-    PathBuf::from("rsync")
 }
 
 /// A gate call that failed. The gate's own refusal (an unknown verb, a command this key may
@@ -589,34 +519,6 @@ mod tests {
         assert_eq!(e.kind(), ErrorKind::Other, "ssh failing is not the gate refusing");
         assert_eq!(gate_error("commit x", Some(1), "error: x has not been uploaded").kind(), ErrorKind::Other);
         assert_eq!(gate_error("cameras", None, "").kind(), ErrorKind::Other, "killed by a signal");
-    }
-
-    #[test]
-    fn proxies_are_pulled_into_the_cache_by_mag_folder() {
-        let s = crate::testkit::server("transport-pull");
-        let folder = "20261208_cce28b9f-0000-4000-8000-0000000000b1";
-        let src = s.cfg.paths.proxies.join("db").join(folder).join("A");
-        std::fs::create_dir_all(&src).unwrap();
-        std::fs::write(src.join("C1.MP4.mp4"), b"proxy").unwrap();
-        std::fs::write(src.join("C2.MP4.mp4"), b"other").unwrap();
-        let cache = s.root.join("client-proxies");
-        let t = Transport {
-            link: ServerLink::Local {
-                spool: s.root.join("spool"),
-                results: s.root.join("results"),
-                label: "dit-a".into(),
-                config: Some(s.cfg.dir.clone()),
-                exe: None,
-            },
-            issues: None,
-            control: None,
-        };
-        t.pull_proxies(folder, &["A/C1.MP4.mp4".into()], &cache).unwrap();
-        let got = cache.join("db").join(folder).join("A");
-        assert_eq!(std::fs::read(got.join("C1.MP4.mp4")).unwrap(), b"proxy");
-        assert!(!got.join("C2.MP4.mp4").exists(), "only the listed proxies");
-        assert!(t.pull_proxies("../etc", &[], &cache).is_err(), "only a mag folder");
-        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]

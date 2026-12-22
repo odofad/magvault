@@ -1,6 +1,7 @@
 //! The Library through serve's spool (PLAN.md "Library module", "exportcard.txt"): an export
 //! created, clips added (the card follows, with its backup), and the export started, which
-//! asks the Zmag manager to pull the cold mag.
+//! asks the Zmag manager to pull the cold mag. A client key browses read-only through the
+//! gate; its export requests are refused (D35).
 
 #![allow(clippy::unwrap_used)]
 
@@ -73,7 +74,7 @@ fn answer(o: &std::process::Output) -> String {
 }
 
 #[test]
-fn a_client_key_browses_the_library_and_its_export_requests_are_applied_by_serve() {
+fn a_client_key_browses_the_library_and_its_export_requests_are_refused() {
     use magvault::library::gate as lib;
     let s = server("lib-client");
     project(&s, &uuid(1), "Bamba", Kind::Real, Some(25));
@@ -85,62 +86,25 @@ fn a_client_key_browses_the_library_and_its_export_requests_are_applied_by_serve
     std::fs::create_dir_all(&px).unwrap();
     std::fs::write(px.join("C1.MP4.mp4"), b"proxy").unwrap();
 
-    // Browsing: projects, mags with their state, clips with their proxy.
+    // Browsing, read-only: projects, mags with their state, clips with their proxy.
     let ps = lib::parse_projects(&answer(&gate(&s, "dit-a", "library-projects")));
     assert_eq!(ps.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Bamba"]);
     let ms = lib::parse_mags(&answer(&gate(&s, "dit-a", &format!("library-mags {}", uuid(1)))));
     let states: Vec<_> = ms.iter().map(|m| (m.mag.id.clone(), m.mag.status.as_str(), m.on_server)).collect();
     // The cold mag's folder is still on the server: hot & cold.
     assert!(states.contains(&(uuid(21), "cold", true)) && states.contains(&(uuid(20), "online", true)), "{states:?}");
-    let names = lib::parse_exports(&answer(&gate(&s, "dit-a", "library-exports")));
-    assert!(names.is_empty(), "no export yet: {names:?}");
     let cs = lib::parse_clips(&answer(&gate(&s, "dit-a", &format!("library-clips {}", uuid(20)))));
     assert_eq!(cs.iter().map(|c| c.proxy_rel()).collect::<Vec<_>>(), [Some("A/C1.MP4.mp4".into()), None]);
 
-    // Export requests wait for serve's answer: serve runs beside the gate here.
-    let (spool, results) = (s.root.join("gate/clients"), s.root.join("gate/results"));
-    std::fs::create_dir_all(&results).unwrap();
-    std::fs::write(results.join(magvault::layout::ALIVE_FILE), format!("alive {} 1 idle\n", now_secs())).unwrap();
-    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let serve = {
-        let (cfg, stop, spool, results) = (s.cfg.clone(), stop.clone(), spool.clone(), results.clone());
-        std::thread::spawn(move || {
-            let db = magvault::db::Db::open(&cfg.paths.db_file()).unwrap();
-            let log = magvault::log::Log::new(&cfg.paths.logs);
-            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
-                magvault::library::apply::apply_client_requests(&cfg, &db, &log, &spool, &results);
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-        })
-    };
+    // Exports are the server admin's (D35): a client key's request is refused at the gate,
+    // nothing is queued, and the server log says so.
     let x = uuid(90);
-    let out = answer(&gate(&s, "dit-a", &format!("export-create {x} {} Bamba-Cuts", uuid(1))));
-    assert!(out.starts_with("ok "), "{out}");
-    for c in [clip_id(&uuid(20), 0), clip_id(&uuid(21), 0)] {
-        answer(&gate(&s, "dit-a", &format!("export-add {x} {c}")));
-    }
-    answer(&gate(&s, "dit-a", &format!("export-start {x}")));
-    let refused = gate(&s, "dit-a", &format!("export-add {x} {}", clip_id(&uuid(20), 0)));
-    assert!(!refused.status.success(), "a clip is on the card once");
-    stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    serve.join().unwrap();
-
-    let e = lib::parse_export(&answer(&gate(&s, "dit-a", &format!("library-export {x}")))).unwrap();
-    assert_eq!((e.name.as_str(), e.clips.len(), e.pulls.len()), ("Bamba-Cuts", 2, 1));
-    assert!(!e.started.is_empty(), "started");
-    assert_eq!(ExportCard::read(&s.cfg.paths.bins.join("Bamba-Cuts")).unwrap().clips.len(), 2);
-    let pulls = exports::pulls_of(&s.db, &x).unwrap();
-    assert_eq!((pulls.len(), pulls[0].status), (1, PullStatus::Pending));
-    let lines = log_lines(&s, "INFO", "library");
-    assert!(lines.iter().any(|l| l.contains("by client key dit-a")), "{lines:?}");
-    // The requests were numbered in the key's queue, as the Project manager's (D2).
-    assert_eq!(
-        std::fs::read_to_string(spool.join("dit-a/library/seq")).unwrap().lines().last(),
-        Some("5"),
-        "five requests, the refused one too"
-    );
-}
-
-fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+    let refused = gate(&s, "dit-a", &format!("export-create {x} {} Bamba-Cuts", uuid(1)));
+    assert!(!refused.status.success());
+    let err = String::from_utf8_lossy(&refused.stderr);
+    assert!(err.contains("exports are the server admin's"), "{err}");
+    assert!(!s.root.join("gate/clients/dit-a/library").exists(), "nothing queued");
+    // Queued for serve's log, as every refusal the gate makes for a key.
+    let queued = std::fs::read_to_string(s.root.join("gate/clients/dit-a").join(magvault::layout::CLIENT_LOG)).unwrap();
+    assert!(queued.contains("WARN export-create by client key dit-a refused"), "{queued}");
 }
