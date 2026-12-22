@@ -42,6 +42,21 @@ pub fn check_server_camera(
     Ok(())
 }
 
+/// The lock of a cache that is fetched and written (`.<name>.lock` beside it), held from
+/// before the server is asked until the answer is written. Two clients (a sync and a TUI's
+/// timed read) then write in the order they asked, so an answer read before a commit cannot
+/// replace one read after it. `None` when it cannot be taken: the cache is written anyway,
+/// as before.
+fn held(cache: &Path) -> Option<std::fs::File> {
+    let name = cache.file_name()?.to_string_lossy();
+    let lock = cache.with_file_name(format!(".{name}.lock"));
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(lock);
+    match f {
+        Ok(f) if f.lock().is_ok() => Some(f),
+        Ok(_) | Err(_) => None,
+    }
+}
+
 fn cameras_cache(cc: &ClientConfig) -> PathBuf {
     super::state::CAMERAS_CACHE.at(cc)
 }
@@ -50,6 +65,7 @@ fn cameras_cache(cc: &ClientConfig) -> PathBuf {
 /// `None` when nothing is known (no server list yet).
 pub fn server_cameras(cc: &ClientConfig, t: Option<&Transport>) -> Option<Vec<ServerCamera>> {
     if let Some(t) = t {
+        let _held = held(&cameras_cache(cc));
         if let Ok(Some(v)) = t.cameras() {
             // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&cameras_cache(cc), render_cameras(&v).as_bytes());
@@ -176,6 +192,7 @@ fn req_cache_path(cc: &ClientConfig) -> PathBuf {
 pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String, Requirements> {
     let mut server = None;
     if let Some(t) = t {
+        let _held = held(&req_cache_path(cc));
         if let Ok(r) = t.requirements() {
             // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&req_cache_path(cc), render_requirements(&r).as_bytes());
@@ -225,6 +242,7 @@ fn cache_path(cc: &ClientConfig) -> PathBuf {
 pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
     let mut server = None;
     if let Some(t) = t {
+        let _held = held(&cache_path(cc));
         if let Ok(p) = t.projects() {
             // The cache only serves offline use; the fresh list is returned either way.
             let _ = atomic_write(&cache_path(cc), render_projects(&p).as_bytes());
@@ -320,6 +338,28 @@ mod tests {
     use super::*;
     use crate::projects::Kind;
     use std::path::Path;
+
+    #[test]
+    fn two_writers_of_a_cache_write_in_the_order_they_asked() {
+        let dir = std::env::temp_dir().join(format!("mv-held-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("projects.cache");
+        // A asks first (before a commit) and is slow to answer; B asks after the commit.
+        let a = held(&cache).expect("the lock");
+        let (path, (tx, rx)) = (cache.clone(), std::sync::mpsc::channel());
+        let b = std::thread::spawn(move || {
+            tx.send(()).unwrap();
+            let _held = held(&path).expect("the lock");
+            atomic_write(&path, b"new").unwrap();
+        });
+        rx.recv().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        atomic_write(&cache, b"old").unwrap();
+        drop(a);
+        b.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&cache).unwrap(), "new", "the answer read after the commit stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn server_camera_list_roundtrip_and_check() {
