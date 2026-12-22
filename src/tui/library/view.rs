@@ -103,20 +103,29 @@ fn folder_head(folder: &str) -> String {
     }
 }
 
-/// A folder name in rows of at most `w`, broken after a `_` where it can be.
+/// A folder name in rows of at most `w`, broken after a `_` where it can be, then after a
+/// `-` (a UUID wider than the pane), then anywhere.
 fn folder_rows(folder: &str, w: usize) -> Vec<String> {
     let w = w.max(1);
     let mut rows: Vec<String> = vec![String::new()];
+    let fits = |s: &str| s.chars().count() <= w;
     for part in folder.split_inclusive('_') {
-        let last = rows.last_mut().expect("never empty");
-        if !last.is_empty() && last.chars().count() + part.chars().count() > w {
+        let pieces: Vec<&str> = if fits(part) { vec![part] } else { part.split_inclusive('-').collect() };
+        // A part broken in pieces starts its own row, so a UUID reads in two halves.
+        if pieces.len() > 1 && rows.last().is_some_and(|r| !r.is_empty()) {
             rows.push(String::new());
         }
-        for ch in part.chars() {
-            if rows.last().is_some_and(|r| r.chars().count() >= w) {
+        for piece in pieces {
+            let last = rows.last_mut().expect("never empty");
+            if !last.is_empty() && last.chars().count() + piece.chars().count() > w {
                 rows.push(String::new());
             }
-            rows.last_mut().expect("never empty").push(ch);
+            for ch in piece.chars() {
+                if rows.last().is_some_and(|r| r.chars().count() >= w) {
+                    rows.push(String::new());
+                }
+                rows.last_mut().expect("never empty").push(ch);
+            }
         }
     }
     rows
@@ -201,9 +210,9 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     }
     if let (Detail::Tech, Some(m)) = (detail, l.mags.get(l.msel)) {
         lines.push(Line::styled(" mag folder", dim()));
-        // A UUID row fills the pane at 120 columns: it goes without the margin.
-        let rows = folder_rows(&m.folder, w).into_iter();
-        lines.extend(rows.map(|r| Line::raw(if r.chars().count() < w { format!(" {r}") } else { r })));
+        // With the margin of the other lines: a UUID wider than that breaks after a `-`.
+        let rows = folder_rows(&m.folder, w.saturating_sub(1)).into_iter();
+        lines.extend(rows.map(|r| Line::raw(format!(" {r}"))));
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(format!(" {}", "─".repeat(w.saturating_sub(2))), dim()));
@@ -373,9 +382,12 @@ mod tests {
             let t = screen_as(&l, w, h, Detail::Tech);
             assert!(t.contains("20150101_Ngorongoro"), "{w}x{h}\n{t}");
             assert!(
-                t.contains("20150101_Ngorongoro-Crater_FX6_") && t.contains("0633749d-d09d-4155-b3f4-80f23f86eaa5"),
+                t.contains("20150101_Ngorongoro-Crater_FX6_")
+                    && t.contains("0633749d-d09d-4155-b3f4-")
+                    && t.contains("80f23f86eaa5"),
                 "{w}x{h}: whole\n{t}"
             );
+            assert!(!t.contains("│0633749d") && !t.contains("│80f23f86"), "{w}x{h}: the margin kept\n{t}");
         }
         l.names.insert(WARM.into(), "2025_05_17_ServalTest_FX6_Mag03".into());
         l.mags[1].folder = "20250412_55d0aa".into();
@@ -394,6 +406,11 @@ mod tests {
         assert_eq!(
             folder_rows(f, 36),
             ["20150101_Ngorongoro-Crater_FX6_", "video_", "0633749d-d09d-4155-b3f4-80f23f86eaa5"]
+        );
+        assert_eq!(
+            folder_rows(f, 35),
+            ["20150101_Ngorongoro-Crater_FX6_", "video_", "0633749d-d09d-4155-b3f4-", "80f23f86eaa5"],
+            "a UUID wider than the pane breaks after a hyphen"
         );
         assert_eq!(folder_rows("abcdefgh", 3), ["abc", "def", "gh"], "a long part is broken");
     }
