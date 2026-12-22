@@ -321,7 +321,9 @@ send p
 wait encoder queue resumed
 send n
 wait New job · 1 of 3 · mag
-# Newest shoot date first: EncTest's 2-clip mag (the interlaced one is a day older).
+# In display-name order (D2): EncTest's 2-clip mag has the newest shoot date, so it is last
+# (the interlaced one is a day older). ↓ stops at the last.
+$(for _ in $(seq 40); do echo down; done)
 wait ▶ $EN  EncTest  · 2 clip(s)
 send \\r
 wait New job · 2 of 3 · files

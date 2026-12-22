@@ -18,6 +18,23 @@ fn read_lists(cfg: &Config, d: &mut Data) {
     }
 }
 
+/// Online mags with clips, of real projects (the ad-hoc job's first step), in display-name
+/// order as every list of mags (PLAN.md D2).
+fn job_mags(db: &Db, projects: &[Project], names: &crate::mag::names::Names) -> Result<Vec<super::app::JobMag>> {
+    let real: std::collections::BTreeMap<&str, &Project> =
+        projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
+    let mut mags: Vec<super::app::JobMag> = crate::mag::store::online_with_clips(db)?
+        .into_iter()
+        .filter_map(|(m, n)| {
+            let p = real.get(m.project_id.as_str())?;
+            let name = names.or_folder(&m.id, &m.folder, None).to_string();
+            Some(super::app::JobMag { id: m.id, folder: m.folder, name, project: p.label(), clips: n })
+        })
+        .collect();
+    mags.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(mags)
+}
+
 pub fn gather(cfg: &Config) -> Data {
     let mut d = Data {
         serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
@@ -37,17 +54,7 @@ pub fn gather(cfg: &Config) -> Data {
         let names = crate::mag::names::Names::load(&db, &cams)?;
         d.paused = crate::encoder::paused(&db)?;
         d.project_mags = project_mags(&db, &d.projects, &cams, &names)?;
-        // Online mags with clips, of real projects (the ad-hoc job's first step).
-        let real: std::collections::BTreeMap<&str, &Project> =
-            d.projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
-        d.mags = crate::mag::store::online_with_clips(&db)?
-            .into_iter()
-            .filter_map(|(m, n)| {
-                let p = real.get(m.project_id.as_str())?;
-                let name = names.or_folder(&m.id, &m.folder, None).to_string();
-                Some(super::app::JobMag { id: m.id, folder: m.folder, name, project: p.label(), clips: n })
-            })
-            .collect();
+        d.mags = job_mags(&db, &d.projects, &names)?;
         d.counts = Counts::of(&d.projects, crate::encoder::queue::count_queued(&db)?);
         Ok(())
     })();

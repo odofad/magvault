@@ -128,7 +128,8 @@ impl ZData {
         self.placements.iter().find(|p| p.mag_id == mag && p.zmag_id == zmag)
     }
 
-    /// The mags on a zmag (complete, copying or failed), newest first, with their size.
+    /// The mags on a zmag (complete, copying or failed) in display-name order, with their
+    /// size.
     pub fn contents(&self, zmag: &str) -> Vec<(&Placement, String, u64)> {
         let mut v: Vec<(&Placement, String, u64)> = self
             .placements
@@ -139,7 +140,7 @@ impl ZData {
                 (p, m.map(|m| m.folder.clone()).unwrap_or_else(|| p.mag_id.clone()), m.map_or(0, |m| m.size))
             })
             .collect();
-        v.sort_by(|a, b| b.1.cmp(&a.1));
+        v.sort_by_cached_key(|(_, folder, _)| self.names.get(folder).cloned().unwrap_or_else(|| folder.clone()));
         v
     }
 }
