@@ -74,6 +74,11 @@ fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
     }
 }
 
+/// A password asked for and answered with nothing (Enter alone, an empty stdin line).
+fn empty_answer(password: Option<&Secret>) -> bool {
+    password.is_some_and(|p| p.0.is_empty())
+}
+
 /// sudo by its absolute path, never found through PATH (security review 2026-12-12, S11).
 fn sudo() -> &'static str {
     ["/usr/bin/sudo", "/bin/sudo"].into_iter().find(|p| Path::new(p).exists()).unwrap_or("/usr/bin/sudo")
@@ -134,6 +139,11 @@ fn run_inner(helper: &Path, args: &[&str], sudo: Sudo) -> Result<(Result<String>
     if tui && !is_root() && password.is_none() {
         crate::bail!("sudo needs the password; nothing was run");
     }
+    // An empty answer is not sent: sudo would count it as a failed login (it locks the
+    // account after a few).
+    if empty_answer(password.as_ref()) {
+        crate::bail!("no password was given; nothing was run");
+    }
     let launch = match (is_root(), password.as_ref().map(|s| s.0.as_str())) {
         (true, _) => Launch::Direct,
         (false, Some(pw)) => Launch::SudoWithPassword(pw),
@@ -166,6 +176,13 @@ fn helper_failure(stderr: &str, helper: &Path, verb: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_answer_is_not_sent_to_sudo() {
+        assert!(empty_answer(Some(&Secret(String::new()))), "refused before sudo: no failed login");
+        assert!(!empty_answer(Some(&Secret("pw".into()))));
+        assert!(!empty_answer(None), "root, or sudo asks on the terminal itself");
+    }
 
     #[test]
     fn sudo_runs_in_the_c_locale_and_its_refusals_are_told_apart() {
