@@ -75,6 +75,27 @@ fn setfacl_files(entry: &str, paths: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
+/// Files Magvault just wrote in an export (a mag's copy, the card): where they inherited the
+/// bins folder's default entry (`rwx`, held to read by the mask only), the group's entry is
+/// set to `r--`, as a grant leaves it, so no later mask change gives the group write. Where
+/// the folder has no such entry (no grant yet, no ACLs, no `getfacl`) nothing is done.
+///
+/// # Errors
+/// The entry is there but `setfacl` cannot set it.
+pub fn read_only(dir: &Path, files: &[PathBuf]) -> Result<()> {
+    let has = Cmd::new("getfacl").args(["-c", "-p", "--"]).arg(dir).run();
+    if !has.is_ok_and(|acl| inherits(&acl)) {
+        return Ok(());
+    }
+    setfacl_files(&format!("g:{BINS_GROUP}:r--"), files)
+        .map_err(|e| Error::new(format!("cannot make {} read-only for {BINS_GROUP}: {}", dir.display(), e.msg())))
+}
+
+/// `getfacl`'s text names the group's default entry: what new files take.
+fn inherits(acl: &str) -> bool {
+    acl.lines().any(|l| l.trim().starts_with(&format!("default:group:{BINS_GROUP}:")))
+}
+
 fn setfacl(entry: &str, paths: &[PathBuf]) -> Result<()> {
     for chunk in paths.chunks(CHUNK) {
         Cmd::new("setfacl").arg("-m").arg(entry).args(chunk).run()?;
@@ -176,6 +197,17 @@ mod tests {
         assert!(acl_note(bins, missing).contains("install the acl package"));
         let refused = Err(Error::with(ErrorKind::ToolFailed, "setfacl failed (exit 1): Operation not supported"));
         assert!(acl_note(bins, refused).contains("Operation not supported"));
+    }
+
+    #[test]
+    fn only_a_folder_with_the_groups_default_entry_has_its_new_files_made_read_only() {
+        let granted = "user::rwx\ngroup::r-x\ngroup:magvault-bins:rwx\nmask::rwx\nother::---\ndefault:user::rwx\ndefault:group:magvault-bins:rwx\n";
+        assert!(inherits(granted));
+        assert!(!inherits("user::rwx\ngroup::r-x\ngroup:magvault-bins:rwx\nother::---\n"), "no default entry");
+        assert!(!inherits("user::rwx\ngroup::r-x\nother::---\n"));
+        // Here there is no getfacl, or no entry: nothing to do, no error.
+        let dir = std::env::temp_dir();
+        assert!(read_only(&dir, &[]).is_ok());
     }
 
     #[test]

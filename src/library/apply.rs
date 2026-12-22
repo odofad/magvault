@@ -190,7 +190,11 @@ pub(super) fn write_card(cfg: &Config, db: &Db, e: &Export) -> Result<()> {
         notes: old.notes,
         mags,
     };
-    card.write(&dir)
+    card.write(&dir)?;
+    // Read only for the bins group by its own entry, as the mags' files (D38).
+    let files = [super::card::FILE_NAME, super::card::BACKUP_NAME].map(|n| dir.join(n));
+    let there: Vec<_> = files.into_iter().filter(|f| f.is_file()).collect();
+    super::grant::read_only(&dir, &there)
 }
 
 #[cfg(test)]

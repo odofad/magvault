@@ -399,7 +399,8 @@ fn rename(from: &Path, to: &Path) -> Result<()> {
 }
 
 /// Copy every file of `src` into `dest` (made here) but Magvault's `.magvault/`:
-/// `std::fs::copy`, the source's time, files 0640, folders 0770.
+/// `std::fs::copy`, the source's time, files 0640 (and read-only for the bins group where
+/// they inherit its entry), folders 0770.
 fn copy_tree(src: &Path, dest: &Path, stop: &AtomicBool) -> Result<()> {
     make_dir(dest)?;
     // Magvault's own state beside the card (backups, its lock) is not part of the mag.
@@ -412,11 +413,13 @@ fn copy_tree(src: &Path, dest: &Path, stop: &AtomicBool) -> Result<()> {
     for d in dirs {
         make_dir(&dest.join(d))?;
     }
+    let mut written = Vec::new();
     for f in &files {
         if stop.load(Ordering::SeqCst) {
             crate::bail!("serve is stopping");
         }
         let to = dest.join(&f.rel);
+        written.push(to.clone());
         std::fs::copy(&f.abs, &to).map_err(|e| io(format!("cannot copy {}: {e}", f.abs.display())))?;
         set_mode(&to, FILE_MODE)?;
         let modified = std::fs::metadata(&f.abs).and_then(|m| m.modified());
@@ -425,7 +428,8 @@ fn copy_tree(src: &Path, dest: &Path, stop: &AtomicBool) -> Result<()> {
             crate::log::dbg("export", &format!("the time of {} was not kept: {e}", to.display()));
         }
     }
-    Ok(())
+    // Read only for the bins group by its own entry, not only by the mask (D38).
+    super::grant::read_only(dest, &written)
 }
 
 /// The check draws nothing: the worker has no operator.
