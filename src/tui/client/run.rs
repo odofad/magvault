@@ -132,6 +132,7 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
     let (otx, orx) = channel::<out::Msg>();
     let log = Log::new(&cc.logs);
+    crate::client::sweep_temps(cc, &log);
     let mut app = App::new(Snapshot::empty(cc.staging.clone()), scan_roots.clone());
     app.lib.cache = cc.proxy_cache.clone();
     app.refreshing = true;

@@ -291,6 +291,10 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 === <W>/client/.dumps.txt.lock  (1 file(s))
 
+=== <W>/client/.locations.cache.lock  (1 file(s))
+
+=== <W>/client/.people.cache.lock  (1 file(s))
+
 === <W>/client/.projects.cache.lock  (1 file(s))
 
 === <W>/client/.requirements.cache.lock  (1 file(s))

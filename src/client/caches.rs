@@ -120,16 +120,18 @@ impl Locations {
 /// work; else the copy kept. A cache that cannot be read counts as never synced, which
 /// ingest refuses with "connect and sync".
 pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> {
-    let fresh = t.map(Transport::locations);
     let path = super::state::LOCATIONS_CACHE.at(cc);
+    let _held = t.and_then(|_| held(&path));
+    let fresh = t.map(Transport::locations);
     synced(&path, fresh, crate::lists::render_locations, crate::lists::parse_locations)
 }
 
 /// The people list (PLAN.md D39), as [`locations`]: from the server when it answers, else
 /// the copy kept.
 pub fn people(cc: &ClientConfig, t: Option<&Transport>) -> Result<People> {
-    let fresh = t.map(Transport::people);
     let path = super::state::PEOPLE_CACHE.at(cc);
+    let _held = t.and_then(|_| held(&path));
+    let fresh = t.map(Transport::people);
     synced(&path, fresh, crate::lists::people::render_people, crate::lists::people::parse_people)
 }
 

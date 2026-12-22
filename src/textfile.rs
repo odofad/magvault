@@ -177,6 +177,32 @@ enum Durability {
     Quick,
 }
 
+/// Remove the temp files of writes whose process is gone (`.<name>.<pid>.<8 hex>.tmp`, see
+/// [`atomic_write`]): a write killed between its temp file and its rename leaves one. A temp
+/// file of a running process (or of a pid used again) is kept. Returns the names removed.
+pub fn sweep_temps(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut gone = Vec::new();
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Some(pid) = temp_pid(&name) else { continue };
+        if !Path::new(&format!("/proc/{pid}")).exists() && std::fs::remove_file(e.path()).is_ok() {
+            gone.push(name);
+        }
+    }
+    gone.sort();
+    gone
+}
+
+/// The pid in a temp file name of [`atomic_write`]; `None` for any other name.
+fn temp_pid(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix('.')?.strip_suffix(".tmp")?;
+    let mut back = rest.rsplitn(3, '.');
+    let (hex, pid, file) = (back.next()?, back.next()?, back.next()?);
+    let hex_ok = hex.len() == 8 && hex.chars().all(|c| c.is_ascii_hexdigit());
+    (hex_ok && !file.is_empty()).then(|| pid.parse().ok()).flatten()
+}
+
 fn write_replace(path: &Path, data: &[u8], mode: Option<u32>, durability: Durability) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -244,6 +270,23 @@ pub fn set_keys(text: &str, changes: &[(String, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temp_files_of_gone_writes_are_swept_and_others_kept() {
+        let d = std::env::temp_dir().join(format!("mv-sweep-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let me = std::process::id();
+        let dead = ".people.cache.4194399.8d611e7b.tmp";
+        for n in [dead, &format!(".people.cache.{me}.0123abcd.tmp"), "people.cache", ".people.cache.1.zz.tmp"] {
+            std::fs::write(d.join(n), b"x").unwrap();
+        }
+        assert_eq!(temp_pid(dead), Some(4_194_399));
+        assert_eq!(temp_pid("people.cache"), None);
+        assert_eq!(sweep_temps(&d), [dead], "pid 4194399 is not running");
+        assert!(d.join(format!(".people.cache.{me}.0123abcd.tmp")).exists(), "a running write's file stays");
+        assert!(d.join(".people.cache.1.zz.tmp").exists(), "not a temp name of ours");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file() {

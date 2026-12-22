@@ -27,6 +27,14 @@ pub use caches::{
 pub use issues::{finish_issues, queue_issue, Issues};
 pub use transport::{parse_serve, ServerStatus, Transport, COMMITTER_DOWN};
 
+/// Temp files in the config folder of cache writes killed before their rename (a TUI closed
+/// mid-write); each removed one is logged.
+pub fn sweep_temps(cc: &crate::config::ClientConfig, log: &crate::log::Log) {
+    for name in crate::textfile::sweep_temps(&cc.dir) {
+        log.info("system", &format!("left-over temp file removed: {name}"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::ingest;

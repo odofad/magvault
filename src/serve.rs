@@ -204,9 +204,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     crate::mag::rerate::at_start(&db, &cfg.paths.mags, &log);
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
-    if let Err(e) = crate::lists::keep_groups(cfg) {
-        log.warn("system", &format!("the lists may not be readable by producers: {}", e.msg()));
-    }
+    tidy_config(cfg, &log);
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     let results = crate::layout::CLIENT_ANSWERS.at(cfg);
     mkdir_mode(&spool, crate::layout::CLIENT_SPOOL.mode)?;
@@ -314,6 +312,17 @@ fn start_encoder(cfg: &Config, log: &Log) -> Result<crate::encoder::Worker> {
 /// "Producer key": the list includes open temps, marked as temp).
 /// The lists clients read: producers, projects and requirements, assignments, cameras,
 /// locations.
+/// The config folder at start: temp files of writes killed before their rename (a list,
+/// path.conf) are removed; the lists get the folder's group back.
+fn tidy_config(cfg: &Config, log: &Log) {
+    for name in crate::textfile::sweep_temps(&cfg.dir) {
+        log.info("system", &format!("left-over temp file removed: {name}"));
+    }
+    if let Err(e) = crate::lists::keep_groups(cfg) {
+        log.warn("system", &format!("the lists may not be readable by producers: {}", e.msg()));
+    }
+}
+
 fn publish_lists(cfg: &Config, db: &Db, results: &Path) -> Result<()> {
     crate::projects::export_producers(cfg, results)?;
     export_projects(db, results)?;

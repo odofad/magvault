@@ -71,6 +71,7 @@ fn precheck(cams: Option<&[crate::published::ServerCamera]>, mag_dir: &Path, fol
 
 pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -> Result<Report> {
     let log = Log::new(&cc.logs);
+    super::sweep_temps(cc, &log);
     let t = Transport::new(cc).ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
     t.ping().map_err(|e| {
         Error::new(format!("the server is not reachable; nothing synced, mags stay pending ({})", e.msg()))
