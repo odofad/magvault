@@ -2207,7 +2207,7 @@ mag      2025_05_20_Field_A7SIII_Mag01
 folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
-rate     25
+rate     25 fps
 
 PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p pending
 PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
@@ -2282,7 +2282,7 @@ mag      2025_05_20_Field_A7SIII_Mag01
 folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 state    warm
-rate     25
+rate     25 fps
 
 PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p pending  here: not made
 PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending  here: not made

@@ -210,7 +210,8 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// The clips' frame rates as people say them (`25i`, `25i, 50`); `not known` when none is.
+/// The clips' frame rates as the Project manager says them (`25i fps`, `25i/50 fps`); `not
+/// known` when none is.
 fn rates(clips: &[LibClip]) -> String {
     let mut seen: Vec<String> = Vec::new();
     for r in clips.iter().filter_map(|c| crate::cliplog::view::fps_label(&c.fps)) {
@@ -221,7 +222,7 @@ fn rates(clips: &[LibClip]) -> String {
     if seen.is_empty() {
         "not known".into()
     } else {
-        seen.join(", ")
+        format!("{} fps", seen.join("/"))
     }
 }
 
@@ -403,7 +404,7 @@ mod tests {
         let s = mag_show(&f, "20261201_a/").unwrap().join("\n");
         assert!(s.starts_with("mag      2026_12_01_Bamba_FX6_Mag01\nfolder   20261201_a\n"), "{s}");
         assert!(mag_show(&f, "2026_12_01_Bamba_FX6_Mag01").is_ok(), "found by its name too (D3)");
-        assert!(s.contains("\nrate     25i\n"), "the clips' frame rate, once\n{s}");
+        assert!(s.contains("\nrate     25i fps\n"), "the clips' frame rate, once\n{s}");
         assert!(s.contains("A/C1.MP4") && s.contains("320p ready") && !s.contains("here:"), "{s}");
         assert!(
             s.contains("_long_name_of_a_clip.MOV  320p ready"),
