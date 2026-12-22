@@ -7,7 +7,8 @@
 //! (`bins/.exporting-<name>/`) and appears once every mag on it checks out; a mag added to
 //! an export already shown is built in `bins/<name>/.exporting-<mag folder>/`. A mag already
 //! there that still checks out is not copied again. Files are 0640 and folders 0770, so the
-//! bins folder's default ACL entry for `magvault-bins` (D38) gives that group read and delete.
+//! bins folder's default ACL entry for `magvault-bins` (D38, [`super::grant`]) gives that
+//! group read and delete.
 
 use super::store::{self, Export, ExportState, Waiting};
 use crate::config::Config;
@@ -29,69 +30,6 @@ pub const BUILDING: &str = ".exporting-";
 const FILE_MODE: u32 = 0o640;
 /// Folders in an export: the bins group may delete in them (D38).
 pub const DIR_MODE: u32 = 0o770;
-
-/// The group of the people who may take exports from the bins over Samba (D38).
-pub const BINS_GROUP: &str = "magvault-bins";
-
-/// The bins folder's access for [`BINS_GROUP`] (D38, `magvault bins grant`): the group is
-/// made when this runs as root (Phase 9's install will), and the folder gets `group:magvault-bins:rwx` and
-/// its default entry, so every export folder made in it lets the group read and delete
-/// (files stay 0640: read only). What was done or is still to do, as notes; never an error,
-/// so init goes on.
-pub fn grant_bins(bins: &Path) -> Vec<String> {
-    let has_group = crate::cmd::Cmd::new("getent").args(["group", BINS_GROUP]).run().is_ok();
-    match grant_step(Machine { has_group, root: crate::sys::is_root() }) {
-        Grant::AskForGroup => return vec![ask_for_group()],
-        Grant::MakeGroup => {
-            if let Err(e) = crate::cmd::Cmd::new("groupadd").args(["-f", BINS_GROUP]).run() {
-                return vec![format!("the group {BINS_GROUP} was not made: {}", e.msg())];
-            }
-        }
-        Grant::SetAcl => {}
-    }
-    let entry = format!("g:{BINS_GROUP}:rwx,d:g:{BINS_GROUP}:rwx");
-    vec![acl_note(bins, crate::cmd::Cmd::new("setfacl").arg("-m").arg(&entry).arg(bins).run())]
-}
-
-/// What [`grant_bins`] does first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Grant {
-    /// No group, and not root: the admin is asked to make it.
-    AskForGroup,
-    /// No group, as root (the install): made, then the ACL.
-    MakeGroup,
-    SetAcl,
-}
-
-/// What [`grant_bins`] finds on this machine.
-#[derive(Debug, Clone, Copy)]
-struct Machine {
-    has_group: bool,
-    root: bool,
-}
-
-fn grant_step(m: Machine) -> Grant {
-    match (m.has_group, m.root) {
-        (true, _) => Grant::SetAcl,
-        (false, true) => Grant::MakeGroup,
-        (false, false) => Grant::AskForGroup,
-    }
-}
-
-fn ask_for_group() -> String {
-    format!("the group {BINS_GROUP} is not there: `sudo groupadd {BINS_GROUP}`, then `magvault bins grant` again (docs/sop/samba-exports.md)")
-}
-
-/// What `setfacl` came to, in one line.
-fn acl_note(bins: &Path, r: Result<String>) -> String {
-    match r {
-        Ok(_) => format!("{}: the group {BINS_GROUP} may read and delete exports (ACL)", bins.display()),
-        Err(e) if e.kind() == ErrorKind::ToolMissing => {
-            format!("setfacl not found: install the acl package, then `magvault bins grant` again ({BINS_GROUP} has no access to {} yet)", bins.display())
-        }
-        Err(e) => format!("the ACL on {} was not set ({BINS_GROUP} has no access yet): {}", bins.display(), e.msg()),
-    }
-}
 
 /// The export's folder once shown: `bins/<name>`.
 pub fn shown(cfg: &Config, name: &str) -> PathBuf {
@@ -189,6 +127,10 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         ),
         Err(e) => log.error("export", &format!("cannot queue the interrupted export copies again: {}", e.msg()), &[]),
     }
+    match store::waiting(&db) {
+        Ok(w) => log.info("export", &format!("export worker started: {} mag(s) waiting", w.len())),
+        Err(e) => log.warn("export", &format!("export worker started; its queue cannot be read: {}", e.msg())),
+    }
     let mut said = None;
     while !stop.load(Ordering::SeqCst) {
         // Said once until it changes or reads again.
@@ -273,7 +215,13 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
         return;
     }
     card(cfg, db, log, &e.id);
-    log.info("export", &format!("copying {} into {}", w.folder, e.name));
+    // A mag there already is checked first, and copied again only if it must be.
+    let line = if home(cfg, &e.name).join(&w.folder).is_dir() {
+        format!("checking {} in {}", w.folder, e.name)
+    } else {
+        format!("copying {} into {}", w.folder, e.name)
+    };
+    log.info("export", &line);
     let copied = copy_mag(cfg, db, e, w, stop);
     // serve is stopping: the copy stays `copying` and is queued again at the next start.
     if copied.is_err() && stop.load(Ordering::SeqCst) {
@@ -288,7 +236,7 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
             }
             let how = if c.skipped { "already there and checked" } else { "copied and checked" };
             log.info("export", &format!("{} in {}: {how} ({} file(s), {} bytes)", w.folder, e.name, c.files, c.bytes));
-            if let Err(err) = complete(cfg, db, log, e) {
+            if let Err(err) = complete(cfg, db, log, e, &c) {
                 log.error("export", &format!("{} is copied but not shown: {}", e.name, err.msg()), &[]);
             }
         }
@@ -306,22 +254,27 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
 }
 
 /// Every mag of the export copied and checked: a hidden export is shown, and `export-done`
-/// says the export is complete (again, after mags were added to it).
+/// says the export is complete (again, after mags were added to it). A mag that was only
+/// checked (there already, nothing copied) writes no event, unless it shows the export.
 ///
 /// # Errors
 /// The export cannot be read, or its folder cannot be renamed into place.
-fn complete(cfg: &Config, db: &Db, log: &Log, e: &Export) -> Result<()> {
+fn complete(cfg: &Config, db: &Db, log: &Log, e: &Export, c: &Copied) -> Result<()> {
     let mags = store::mags(db, &e.id)?;
     if mags.iter().any(|m| m.state != ExportState::Done) {
         return Ok(());
     }
     let to = shown(cfg, &e.name);
-    {
+    let revealed = {
         let _held = held(cfg);
         let from = home(cfg, &e.name);
         if from != to {
             rename(&from, &to)?;
         }
+        from != to
+    };
+    if c.skipped && !revealed {
+        return Ok(());
     }
     log.info("export", &format!("{} is complete: {} mag(s), every file checked", e.name, mags.len()));
     let f = [
@@ -579,6 +532,30 @@ mod tests {
     }
 
     #[test]
+    fn a_mag_exported_again_that_checks_out_is_only_checked_and_writes_no_event() {
+        let s = install("export-recheck");
+        add(&s, WARM);
+        pass(&s);
+        assert_eq!((events(&s, "export-started").len(), events(&s, "export-done").len()), (1, 1));
+        add(&s, WARM);
+        assert_eq!(state(&s, WARM), ExportState::Queued);
+        pass(&s);
+        assert_eq!(state(&s, WARM), ExportState::Done);
+        assert_eq!((events(&s, "export-started").len(), events(&s, "export-done").len()), (1, 1), "no event");
+        let log = testkit::log_text(&s.cfg.paths.logs);
+        assert!(log.contains(&format!("checking {} in {NAME}", testkit::folder(WARM))), "{log}");
+        assert!(log.contains("already there and checked"), "{log}");
+        // A file deleted from the share: copied again, and said.
+        let mag = shown(&s.cfg, NAME).join(testkit::folder(WARM));
+        std::fs::remove_file(mag.join("A/C1.MP4")).unwrap();
+        add(&s, WARM);
+        pass(&s);
+        assert_eq!(std::fs::read(mag.join("A/C1.MP4")).unwrap(), b"one");
+        assert_eq!(events(&s, "export-done").len(), 2);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn a_copy_that_does_not_match_its_hashes_fails_and_shows_nothing() {
         let s = install("export-bad");
         add(&s, WARM);
@@ -622,22 +599,6 @@ mod tests {
         pass(&s);
         assert_eq!(state(&s, OTHER), ExportState::Done);
         let _ = std::fs::remove_dir_all(&s.root);
-    }
-
-    #[test]
-    fn granting_the_bins_makes_the_group_only_as_root_and_says_what_is_left() {
-        // The steps and notes only: a test never makes a group or sets an ACL here.
-        let on = |has_group, root| grant_step(Machine { has_group, root });
-        assert_eq!(on(true, false), Grant::SetAcl);
-        assert_eq!(on(false, true), Grant::MakeGroup, "the install runs as root");
-        assert_eq!(on(false, false), Grant::AskForGroup);
-        assert!(ask_for_group().contains("sudo groupadd magvault-bins"));
-        let bins = Path::new("/srv/exports/magvault");
-        assert!(acl_note(bins, Ok(String::new())).ends_with("magvault-bins may read and delete exports (ACL)"));
-        let missing = Err(Error::with(ErrorKind::ToolMissing, "setfacl not found"));
-        assert!(acl_note(bins, missing).contains("install the acl package"));
-        let refused = Err(Error::with(ErrorKind::ToolFailed, "setfacl failed (exit 1): Operation not supported"));
-        assert!(acl_note(bins, refused).contains("Operation not supported"));
     }
 
     #[test]

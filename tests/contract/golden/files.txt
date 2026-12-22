@@ -1289,29 +1289,6 @@ export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 1
 
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000008-export-started.txt  (1 file(s))
-format: magvault-event/1
-seq: 8
-event: export-started
-at: <TIME>
-export: Cuts
-export_id: <UUID>
-export_path: <W>/srv/bins/Cuts
-mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
-cold_pulls: 0
-by: root
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000009-export-done.txt  (1 file(s))
-format: magvault-event/1
-seq: 9
-event: export-done
-at: <TIME>
-export: Cuts
-export_id: <UUID>
-export_path: <W>/srv/bins/Cuts
-mags: 1
-
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
 34

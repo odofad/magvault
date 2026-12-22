@@ -241,8 +241,8 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
-| `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added (D35) |
-| `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added; D35) |
+| `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event, D35) |
+| `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export; D35) |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |
 
 **Request order (D2).** Every request writer takes the next number of its spool

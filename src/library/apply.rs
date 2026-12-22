@@ -138,7 +138,8 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     } else {
         store::add_mag(db, &e.id, &m.id, state, now)?;
     }
-    // For outside scripts, committed with the add (PLAN.md D29).
+    // For outside scripts, committed with the first add (PLAN.md D29). Added again, the mag
+    // is only checked unless something is missing: the worker says so if it copies.
     let f = [
         ("export", e.name.clone()),
         ("export_id", e.id.clone()),
@@ -148,7 +149,9 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
         ("cold_pulls", u8::from(cold).to_string()),
         ("by", by.to_string()),
     ];
-    crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
+    if !again {
+        crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
+    }
     let n = store::mags(db, &e.id)?.len();
     let how = if cold { "cold: a pull request for the Zmag manager first" } else { "its copy is queued" };
     let added = if again { "added again to" } else { "added to" };

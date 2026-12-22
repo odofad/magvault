@@ -4,7 +4,7 @@
 //! only). `/1` listed clips; those exports went with schema 11.
 
 use crate::error::Result;
-use crate::textfile::{atomic_write, check_card_field, version_line, versioned};
+use crate::textfile::{atomic_write_mode, check_card_field, version_line, versioned};
 use std::path::Path;
 
 pub const FILE_NAME: &str = "exportcard.txt";
@@ -139,9 +139,10 @@ impl ExportCard {
             if let Some(named) = crate::textfile::newer_version(&String::from_utf8_lossy(&old), FORMAT) {
                 crate::bail!("{}", crate::textfile::newer_refusal(&path.display().to_string(), &named, FORMAT));
             }
-            atomic_write(&dir.join(BACKUP_NAME), &old)?;
+            // 0640, as every file of an export (D38): the bins group reads it, others do not.
+            atomic_write_mode(&dir.join(BACKUP_NAME), &old, 0o640)?;
         }
-        atomic_write(&path, text.as_bytes())
+        atomic_write_mode(&path, text.as_bytes(), 0o640)
     }
 }
 
@@ -190,6 +191,9 @@ mod tests {
         c.mags = card().mags;
         c.write(&dir).unwrap();
         assert_eq!(ExportCard::read(&dir).unwrap().mags.len(), 2);
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |n: &str| std::fs::metadata(dir.join(n)).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(FILE_NAME), mode(BACKUP_NAME)), (0o640, 0o640), "as every file of an export");
         let backup = ExportCard::parse(&std::fs::read_to_string(dir.join(BACKUP_NAME)).unwrap()).unwrap();
         assert!(backup.mags.is_empty(), "the backup is the card before");
         c.notes = "for the edit".into();

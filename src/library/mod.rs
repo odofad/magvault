@@ -13,6 +13,7 @@ pub mod bins;
 pub mod card;
 pub mod export;
 pub mod gate;
+pub mod grant;
 pub mod search;
 pub mod sort;
 pub mod source;

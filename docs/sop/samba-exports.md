@@ -36,7 +36,7 @@ Then, as the admin (the account serve runs as):
 magvault bins grant
 ```
 
-It gives the group `magvault-bins` read and delete on the bins folder, with a default entry, so every export folder Magvault makes there inherits it (a POSIX ACL; it needs the `acl` package and a filesystem with ACLs, `acltype=posixacl` on ZFS). It says what it did, or what is still to do (the group missing, `setfacl` missing, ACLs off). Run it again after any of those is fixed; it changes nothing else.
+It gives the group `magvault-bins` read and delete on the bins folder, with a default entry, so every export folder Magvault makes there inherits it (a POSIX ACL; it needs the `acl` package and a filesystem with ACLs, `acltype=posixacl` on ZFS). The exports already in the bins get it too: their folders read and delete, their files read only. It says what it did. When something is missing (the group, `setfacl`, ACLs on the filesystem) it says what to do and exits with an error. Run it again after that is fixed; running it twice changes nothing more.
 
 - Each person has their own system account, in `magvault-bins`, with a Samba password. Give it no login shell unless the person needs one for something else.
 - **Never** give Samba access to Magvault's own accounts: the account serve runs as, `magvaultclient`, or the `mg_*` users (from Phase 10).

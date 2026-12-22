@@ -17,7 +17,7 @@ pub(super) fn server_bins(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         [] | ["list"] => list_lines(&list),
         ["show", name] => show_lines(find(&list, name)?),
         ["show"] => bail!("bins show needs an export's name (from `magvault bins`)"),
-        ["grant"] => crate::library::export::grant_bins(&cfg.paths.bins),
+        ["grant"] => crate::library::grant::grant_bins(&cfg.paths.bins)?,
         [sub, ..] if *sub == "list" || *sub == "show" => bail!("bins {sub}: too many arguments"),
         [other, ..] => bail!("unknown bins action {other:?} (list, show, grant)"),
     };

@@ -150,6 +150,18 @@ impl Named {
     }
 }
 
+/// Why a card was not read: an old clip-list card (`magvault-exportcard/1`, before schema
+/// 11) says so; otherwise it cannot be read.
+fn unread(file: &std::path::Path) -> String {
+    match std::fs::read_to_string(file) {
+        Ok(t) if t.lines().any(|l| l.trim() == "format: magvault-exportcard/1") => {
+            "an old clip-list card (magvault-exportcard/1, before D35): not an export".into()
+        }
+        Ok(_) => format!("{} is not an export card Magvault reads", card::FILE_NAME),
+        Err(e) => format!("{} cannot be read: {e}", card::FILE_NAME),
+    }
+}
+
 fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: String, dir: PathBuf) -> Result<Bin> {
     let export = exports::by_name(db, &name)?;
     let mut b = Bin {
@@ -166,7 +178,7 @@ fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: Strin
         return Ok(b);
     }
     let Some(c) = ExportCard::read(&b.dir) else {
-        b.problem = Some(format!("{} cannot be read", card::FILE_NAME));
+        b.problem = Some(unread(&b.dir.join(card::FILE_NAME)));
         return Ok(b);
     };
     // Each mag's copy state from the database; for a folder it does not know, the card's.
@@ -292,6 +304,22 @@ mod tests {
     const WARM: &str = "cce28b9f-0000-4000-8000-0000000000b1";
     const COLD: &str = "cce28b9f-0000-4000-8000-0000000000b2";
     const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
+
+    #[test]
+    fn an_old_clip_list_card_is_named_as_such() {
+        let s = testkit::server("lib-bins-old-card");
+        let old = s.cfg.paths.bins.join("P5-close");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(card::FILE_NAME), "format: magvault-exportcard/1\nname: P5-close\n").unwrap();
+        let odd = s.cfg.paths.bins.join("Odd");
+        std::fs::create_dir_all(&odd).unwrap();
+        std::fs::write(odd.join(card::FILE_NAME), "hello\n").unwrap();
+        let list = scan(&s.cfg, &s.db).unwrap();
+        let problem = |n: &str| list.iter().find(|b| b.name == n).unwrap().problem.clone().unwrap();
+        assert_eq!(problem("P5-close"), "an old clip-list card (magvault-exportcard/1, before D35): not an export");
+        assert_eq!(problem("Odd"), "exportcard.txt is not an export card Magvault reads");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     #[test]
     fn an_export_being_built_is_listed_as_building_and_other_hidden_folders_are_not() {
