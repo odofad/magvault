@@ -47,6 +47,8 @@ pub struct MagDetail {
     pub files: usize,
     pub bytes: u64,
     pub exports: Vec<(String, super::store::ExportState)>,
+    /// Every project it is in, with its number there (a mag copied with `c` is in several).
+    pub projects: Vec<(String, i64)>,
 }
 
 /// What only the server's Library screen reads, straight from the database.
@@ -79,6 +81,10 @@ impl Database<'_> {
             files: files.len(),
             bytes: files.iter().map(|f| f.size).sum(),
             exports: super::store::exports_of_mag(&self.db, mag)?,
+            projects: crate::mag::store::projects_of(&self.db, mag)?
+                .into_iter()
+                .map(|p| (p.project_name, p.mag_number))
+                .collect(),
             mag: m,
         }))
     }
@@ -139,6 +145,7 @@ mod tests {
         assert_eq!((facts.len(), facts[0].number, facts[0].clips, facts[0].logged), (1, 1, 1, 0));
         let d = src.detail(M).unwrap().unwrap();
         assert_eq!((d.mag.id.as_str(), d.files, d.bytes, d.exports.len()), (M, 2, 10, 0));
+        assert_eq!(d.projects, [("Bamba".to_string(), 1)]);
         assert_eq!(src.detail("cce28b9f-0000-4000-8000-0000000000ff").unwrap(), None);
         let _ = std::fs::remove_dir_all(&s.root);
     }

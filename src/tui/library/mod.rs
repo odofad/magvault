@@ -151,6 +151,28 @@ impl Library {
         self.select.take().unwrap_or_else(|| self.selected())
     }
 
+    /// The mag Clips and Details show: the highlighted mag found while the search lists
+    /// them, otherwise the selected mag; with its name.
+    pub fn shown(&self) -> Option<(MagState, String)> {
+        if let Some(h) = self.search.as_ref().filter(|s| !s.typing).and_then(|s| s.hits.get(s.sel)) {
+            let m = MagState { id: h.mag_id.clone(), folder: h.folder.clone(), status: h.status };
+            return Some((m, h.name.clone()));
+        }
+        self.mag().map(|m| (m.clone(), self.name_of(m).to_string()))
+    }
+
+    /// The mag shown is on an export still on its way (queued, pulling, copying), and no
+    /// popup is open: the screen reads again by itself.
+    pub fn follows_an_export(&self) -> bool {
+        use crate::library::store::ExportState::{Copying, Pulling, Queued};
+        let open = self.naming.is_some() || self.picker.is_some() || self.search.as_ref().is_some_and(|s| s.typing);
+        let moving = self
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.exports.iter().any(|(_, s)| matches!(s, Queued | Pulling | Copying)));
+        moving && !open
+    }
+
     /// A mag's name in the project; its folder without one.
     pub fn name_of<'a>(&'a self, m: &'a MagState) -> &'a str {
         self.names.get(&m.id).map_or(m.folder.as_str(), String::as_str)
@@ -336,8 +358,14 @@ impl Library {
                 s.input.key(&k);
             }
             (false, KeyCode::Char('/')) => s.typing = true,
-            (false, KeyCode::Up) => s.sel = s.sel.saturating_sub(1),
-            (false, KeyCode::Down) => s.sel = (s.sel + 1).min(s.hits.len().saturating_sub(1)),
+            // Another mag found: Clips and Details follow it.
+            (false, KeyCode::Up | KeyCode::Down) => {
+                let up = k.code == KeyCode::Up;
+                let to = if up { s.sel.saturating_sub(1) } else { (s.sel + 1).min(s.hits.len().saturating_sub(1)) };
+                let moved = to != s.sel;
+                s.sel = to;
+                return Some(moved);
+            }
             (false, KeyCode::Enter) => {
                 let h = s.hits.get(s.sel)?.clone();
                 self.search = None;
@@ -564,7 +592,11 @@ mod tests {
             clips: 2,
         };
         l.search.as_mut().unwrap().hits = vec![hit(WARM), hit(COLD)];
-        assert_eq!(l.search_key(k(KeyCode::Down)), Some(false));
+        assert_eq!(l.shown().unwrap().0.id, WARM, "Clips and Details show the highlighted mag found");
+        assert_eq!(l.search_key(k(KeyCode::Down)), Some(true), "another one: read again");
+        assert_eq!(l.load_ask().hit, 1);
+        assert_eq!(l.shown().unwrap().0.id, COLD);
+        assert_eq!(l.search_key(k(KeyCode::Down)), Some(false), "the last: nothing to read");
         assert_eq!(l.search_key(k(KeyCode::Enter)), Some(true), "open");
         assert!(l.search.is_none() && l.pane() == Pane::Mags);
         assert_eq!(

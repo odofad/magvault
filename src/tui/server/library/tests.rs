@@ -104,6 +104,31 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     a.lib.detail = crate::library::source::Database::open(&s.cfg).unwrap().detail(fixtures::WARM).unwrap();
     a.lib.detail.as_mut().unwrap().exports = vec![("Bamba-Sel".into(), crate::library::store::ExportState::Done)];
     let sc = screen(&a, 120, 36);
+    assert!(sc.contains("project   Bamba (Mag01)"), "{sc}");
+    // Done: nothing to follow. On its way: the screen reads again by itself, unless a popup
+    // is open.
+    assert!(!a.lib.follows_an_export());
+    a.lib.detail.as_mut().unwrap().exports[0].1 = crate::library::store::ExportState::Copying;
+    assert!(a.lib.follows_an_export());
+    a.lib.search_open();
+    assert!(!a.lib.follows_an_export(), "the words are being typed");
+    a.lib.search = None;
+    a.lib.detail.as_mut().unwrap().exports[0].1 = crate::library::store::ExportState::Done;
+    a.show_tech = true;
+    for (w, h) in [(120, 36), (150, 42)] {
+        let sc = screen(&a, w, h);
+        assert!(sc.contains("mag id") && sc.contains(&fixtures::WARM[..24]), "{w}x{h}\n{sc}");
+        assert!(sc.contains(&fixtures::WARM[24..]), "the id's end is shown, not cut: {w}x{h}\n{sc}");
+    }
+    a.show_tech = false;
+    a.lib.detail.as_mut().unwrap().projects.push(("Unassigned".into(), 4));
+    let sc = screen(&a, 120, 36);
+    assert!(
+        sc.contains("projects  Bamba (Mag01)") && sc.contains("          Unassigned (Mag04)"),
+        "one row each\n{sc}"
+    );
+    a.lib.detail.as_mut().unwrap().projects.pop();
+    let sc = screen(&a, 120, 36);
     for want in [
         "state     warm",
         "camera    sony-pxw-fs5",

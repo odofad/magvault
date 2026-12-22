@@ -2209,7 +2209,7 @@ $ ms mags show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 mag      2025_05_20_Field_A7SIII_Mag01
 folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
-project  Field
+projects Field (2025_05_20_Field_A7SIII_Mag01)
 state    warm
 rate     25 fps
 
@@ -2358,7 +2358,7 @@ $ mc mags show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 mag      2025_05_20_Field_A7SIII_Mag01
 folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
-project  Field
+projects Field (2025_05_20_Field_A7SIII_Mag01)
 state    warm
 rate     25 fps
 

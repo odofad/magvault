@@ -40,6 +40,11 @@ pub fn run(cfg: &Config) -> Result<()> {
                 if app.screen == Screen::Zmag && app.zmag.ask.is_none() {
                     zmag::perform(cfg, &mut app, zmag::ZAct::Load);
                 }
+                // An export of the mag shown is on its way: its state follows (queued,
+                // copying, done) without `r`.
+                if app.screen == Screen::Library && app.lib.follows_an_export() {
+                    library::load(cfg, &mut app.lib);
+                }
             }
             terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
             if !event::poll(Duration::from_millis(250))

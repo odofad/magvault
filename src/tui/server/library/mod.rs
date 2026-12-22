@@ -25,8 +25,9 @@ impl App {
 
     /// Draw the Library in `area`.
     pub fn draw_library(&self, f: &mut ratatui::Frame, area: ratatui::layout::Rect) {
-        use crate::tui::library::view::Detail;
+        use crate::tui::library::view::{Detail, Viewer};
         let detail = if self.show_tech { Detail::Tech } else { Detail::Plain };
-        crate::tui::library::draw(f, area, &self.lib, detail);
+        let viewer = if self.producer { Viewer::Producer } else { Viewer::Admin };
+        crate::tui::library::draw(f, area, &self.lib, (detail, viewer));
     }
 }

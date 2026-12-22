@@ -224,11 +224,18 @@ fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
 
 /// A mag's clips with the server's 320p proxy.
 fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
-    let (p, m) = find_mag(lib, key)?;
+    let (_, m) = find_mag(lib, key)?;
+    // Every project it is in, with its name there (a mag copied with `c` is in several).
+    let mut inn = Vec::new();
+    for p in lib.read().projects()? {
+        if let Some(x) = lib.read().mags(&p.id)?.into_iter().find(|x| x.mag.id == m.mag.id) {
+            inn.push(format!("{} ({})", p.label(), x.name));
+        }
+    }
     let mut out = vec![
         format!("mag      {}", m.name),
         format!("folder   {}", m.mag.folder),
-        format!("project  {}", p.label()),
+        format!("projects {}", inn.join(", ")),
         format!("state    {}", state(&m)),
         String::new(),
     ];
@@ -245,12 +252,7 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
 /// The clips' frame rates as the Project manager says them (`25i fps`, `25i/50 fps`); `not
 /// known` when none is.
 fn rates(clips: &[LibClip]) -> String {
-    let mut seen: Vec<String> = Vec::new();
-    for r in clips.iter().filter_map(|c| crate::cliplog::view::fps_label(&c.fps)) {
-        if !seen.contains(&r) {
-            seen.push(r);
-        }
-    }
+    let seen = crate::cliplog::view::rate_labels(clips.iter().map(|c| c.fps.as_str()));
     if seen.is_empty() {
         "not known".into()
     } else {

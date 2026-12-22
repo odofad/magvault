@@ -33,7 +33,7 @@ impl App {
                 None
             }
             KeyCode::Char('e' | 'E' | 'm' | 'c' | 'u' | 'z') if self.producer => {
-                self.lib.note = Some("exports and sorting are the admin's (magvault): this account browses".into());
+                self.lib.note = Some("admin only: you can browse".into());
                 None
             }
             // A request: one at a time.
@@ -149,7 +149,12 @@ mod tests {
             a.lib.note = None;
             assert!(press(&mut a, &[ch(c)]).is_empty(), "{c}");
             assert!(a.lib.naming.is_none() && a.lib.picker.is_none() && a.popup.is_none(), "{c}");
-            assert!(a.lib.note.as_deref().unwrap().contains("the admin's"), "{c}");
+            assert!(a.lib.note.as_deref().unwrap().contains("admin only: you can browse"), "{c}");
+        }
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("admin only: you can browse"), "whole\n{s}");
+            assert!(!s.contains("e/E export") && !s.contains("e export the mag") && s.contains("/ search"), "{s}");
         }
     }
 

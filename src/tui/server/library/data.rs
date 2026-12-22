@@ -66,6 +66,7 @@ mod tests {
         load(&s.cfg, &mut lib);
         let hits = &lib.search.as_ref().unwrap().hits;
         assert_eq!((hits.len(), hits[0].mag_id.as_str(), hits[0].matched), (1, M, 2), "{:?}", lib.error);
+        assert_eq!(lib.detail.as_ref().unwrap().mag.id, M, "the details of the mag found");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

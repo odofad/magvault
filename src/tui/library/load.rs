@@ -14,8 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct LoadAsk {
     pub keep: Selected,
     pub psel: usize,
-    /// The search's words, once typed.
+    /// The search's words, once typed, and the mag found that is highlighted.
     pub search: Option<String>,
+    pub hit: usize,
 }
 
 /// One read.
@@ -55,23 +56,30 @@ pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
         l.facts = src.facts(&p.id)?.into_iter().map(|f| (f.id.clone(), f)).collect();
     }
     l.msel = at(l.mags.iter().map(|m| &m.id), &ask.keep.mag, 0);
-    if let Some(m) = l.mags.get(l.msel) {
-        l.clips = src.clips(&m.id)?;
-        l.detail = src.detail(&m.id)?;
-    }
-    l.csel = at(l.clips.iter().map(|c| &c.id), &ask.keep.clip, 0);
     l.exports = src.exports()?;
     if let Some(q) = &ask.search {
         l.hits = Some(src.search(q)?);
     }
+    // Clips and Details show the mag found that is highlighted while the search lists
+    // them, otherwise the selected mag.
+    let focus = match l.hits.as_deref() {
+        Some(h) if !h.is_empty() => Some(h[ask.hit.min(h.len() - 1)].mag_id.clone()),
+        _ => l.mags.get(l.msel).map(|m| m.id.clone()),
+    };
+    if let Some(id) = focus {
+        l.clips = src.clips(&id)?;
+        l.detail = src.detail(&id)?;
+    }
+    l.csel = at(l.clips.iter().map(|c| &c.id), &ask.keep.clip, 0);
     Ok(l)
 }
 
 impl Library {
     /// What to read next, keeping the selection.
     pub fn load_ask(&mut self) -> LoadAsk {
-        let search = self.search.as_ref().filter(|s| !s.typing).map(|s| s.input.text().to_string());
-        LoadAsk { keep: self.keep(), psel: self.psel, search }
+        let open = self.search.as_ref().filter(|s| !s.typing);
+        let (search, hit) = (open.map(|s| s.input.text().to_string()), open.map_or(0, |s| s.sel));
+        LoadAsk { keep: self.keep(), psel: self.psel, search, hit }
     }
 
     /// Take a read's lists. The clips come back: the screen makes its rows from them.

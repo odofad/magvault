@@ -21,7 +21,14 @@ pub enum Detail {
     Tech,
 }
 
-pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
+/// Who looks: the admin's keys (export, sort) are shown to the admin only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Viewer {
+    Admin,
+    Producer,
+}
+
+pub fn draw(f: &mut Frame, area: Rect, l: &Library, (detail, viewer): (Detail, Viewer)) {
     let wide = area.width >= 150;
     let [body, strip] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let [projects, mags, clips, right] = Layout::horizontal([
@@ -37,7 +44,7 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
         None => mags_pane(f, mags, l, detail),
     }
     clips_pane(f, clips, l);
-    details_pane(f, right, l, detail);
+    details_pane(f, right, l, detail, viewer);
     let (warm, cold, pulling) = l.strip();
     let project = l.project().map(|p| p.label()).unwrap_or_default();
     let text = format!(" {project}: {} mag(s)   warm {warm}   cold {cold}   pulling {pulling}", l.mags.len());
@@ -164,7 +171,7 @@ fn folder_rows(folder: &str, w: usize) -> Vec<String> {
 /// A mag's frame rates and logged count: `25, 50 fps · 2/3 logged`.
 fn facts_line(l: &Library, id: &str) -> String {
     let Some(f) = l.facts.get(id) else { return String::new() };
-    let fps: Vec<String> = f.fps.iter().filter_map(|r| crate::cliplog::view::fps_label(r)).collect();
+    let fps = crate::cliplog::view::rate_labels(f.fps.iter().map(String::as_str));
     let fps = if fps.is_empty() { "fps ?".to_string() } else { format!("{} fps", fps.join(", ")) };
     format!("{fps} · {}/{} logged", f.logged, f.clips)
 }
@@ -228,7 +235,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
             lines.push(Line::styled(format!("  {}", cut(&what, w.saturating_sub(2))), dim()));
         }
         if s.hits.is_empty() {
-            lines.push(Line::styled("  nothing logged matches every word", dim()));
+            lines.push(Line::styled("  no match for every word", dim()));
         }
     }
     let legend = ["words ANDed: logging, mag names,", "camera, location, project", "Enter open · / words · Esc close"];
@@ -259,12 +266,12 @@ fn field(label: &str, value: &str, w: usize) -> Line<'static> {
 
 /// The selected mag: its state, camera, day, place, frame rates, clips, size, the exports it
 /// is on and its folder; then the selected clip.
-fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
+fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: Viewer) {
     let w = area.width.saturating_sub(2) as usize;
     let mut lines = vec![Line::raw("")];
-    match l.mag() {
-        Some(m) => {
-            lines.push(Line::raw(cut(&format!(" {}", l.name_of(m)), w)));
+    match l.shown() {
+        Some((m, name)) => {
+            lines.push(Line::raw(cut(&format!(" {name}"), w)));
             lines.push(Line::raw(""));
             let (word, style) = mag_word(l, &m.id, m.status);
             lines.push(Line::from(vec![Span::styled(format!(" {:<10}", "state"), dim()), Span::styled(word, style)]));
@@ -277,7 +284,10 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
             let rows = folder_rows(&m.folder, w.saturating_sub(1)).into_iter();
             lines.extend(rows.map(|r| Line::raw(format!(" {r}"))));
             if detail == Detail::Tech {
-                lines.push(Line::styled(cut(&format!(" mag {}", m.id), w), dim()));
+                // Whole: broken after a `-` where the pane is narrower than the id.
+                lines.push(Line::styled(" mag id", dim()));
+                let rows = folder_rows(&m.id, w.saturating_sub(1)).into_iter();
+                lines.extend(rows.map(|r| Line::styled(format!(" {r}"), dim())));
             }
             if let Some(c) = l.clip() {
                 lines.push(Line::raw(""));
@@ -293,7 +303,11 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     if let Some(e) = &l.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
-    let lines = with_legend(lines, &["e export the mag", "E export the project", "/ search"], area);
+    let legend: &[&str] = match viewer {
+        Viewer::Admin => &["e export the mag", "E export the project", "/ search"],
+        Viewer::Producer => &["/ search", "exports and sorting: admin only"],
+    };
+    let lines = with_legend(lines, legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("4 Details", l.pane() == Pane::Details)), area);
 }
 
@@ -302,6 +316,17 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
     let camera =
         if d.mag.mixed_cameras { "mixed".to_string() } else { d.mag.camera_profile_id.clone().unwrap_or_default() };
     lines.push(field("camera", &camera, w));
+    // One row each: a mag copied with `c` is in several.
+    for (i, (p, n)) in d.projects.iter().enumerate() {
+        let label = if i > 0 {
+            ""
+        } else if d.projects.len() > 1 {
+            "projects"
+        } else {
+            "project"
+        };
+        lines.push(field(label, &format!("{p} (Mag{n:02})"), w));
+    }
     lines.push(field("shoot day", &d.mag.shoot_date, w));
     for (label, v) in [("location", &d.mag.facts.location), ("kind", &d.mag.facts.kind)] {
         if !v.is_empty() {
@@ -309,7 +334,7 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         }
     }
     if let Some(f) = l.facts.get(&d.mag.id) {
-        let fps: Vec<String> = f.fps.iter().filter_map(|r| crate::cliplog::view::fps_label(r)).collect();
+        let fps = crate::cliplog::view::rate_labels(f.fps.iter().map(String::as_str));
         lines.push(field("fps", &fps.join(", "), w));
         lines.push(field("clips", &format!("{} ({} logged)", f.clips, f.logged), w));
     }
@@ -372,7 +397,7 @@ mod tests {
 
     fn screen_as(l: &Library, w: u16, h: u16, detail: Detail) -> String {
         let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-        t.draw(|f| draw(f, f.area(), l, detail)).unwrap();
+        t.draw(|f| draw(f, f.area(), l, (detail, Viewer::Admin))).unwrap();
         let buf = t.backend().buffer();
         (0..h)
             .map(|y| (0..w).map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(" ")).collect::<String>() + "\n")

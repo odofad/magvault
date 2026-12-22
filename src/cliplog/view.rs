@@ -97,22 +97,51 @@ pub fn media_line(c: &Clip) -> String {
 /// A frame rate as stored (`25`, `25/1`, `30000/1001`, interlaced `25/1i`), as people say
 /// it (`25`, `29.97`, `25i`).
 pub fn fps_label(raw: &str) -> Option<String> {
-    let (raw, i) = match raw.trim().strip_suffix('i') {
-        Some(r) => (r, "i"),
-        None => (raw.trim(), ""),
+    let (fps, interlaced) = rate(raw)?;
+    let s = format!("{fps:.3}");
+    let i = if interlaced { "i" } else { "" };
+    Some(format!("{}{i}", s.trim_end_matches('0').trim_end_matches('.')))
+}
+
+/// A stored rate (`25/1`, `30000/1001`, `25/1i`): frames a second, and whether it is
+/// interlaced.
+fn rate(raw: &str) -> Option<(f64, bool)> {
+    let (raw, interlaced) = match raw.trim().strip_suffix('i') {
+        Some(r) => (r, true),
+        None => (raw.trim(), false),
     };
     let (n, d) = raw.split_once('/').unwrap_or((raw, "1"));
     let (n, d): (f64, f64) = (n.trim().parse().ok()?, d.trim().parse().ok()?);
     if d == 0.0 {
         return None;
     }
-    let s = format!("{:.3}", n / d);
-    Some(format!("{}{i}", s.trim_end_matches('0').trim_end_matches('.')))
+    Some((n / d, interlaced))
+}
+
+/// Frame rates as labels, each once, in one order everywhere (the Library, `mags show`):
+/// the slowest first, progressive before interlaced at the same rate. Unreadable ones are
+/// left out.
+pub fn rate_labels<'a>(raws: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut rates: Vec<(f64, bool, String)> = Vec::new();
+    for raw in raws {
+        let (Some((value, interlaced)), Some(label)) = (rate(raw), fps_label(raw)) else { continue };
+        if !rates.iter().any(|(_, _, l)| *l == label) {
+            rates.push((value, interlaced, label));
+        }
+    }
+    rates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    rates.into_iter().map(|(_, _, l)| l).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rates_are_listed_once_slowest_first_progressive_before_interlaced() {
+        assert_eq!(rate_labels(["50/1", "25/1i", "25/1", "50/1", "x"]), ["25", "25i", "50"]);
+        assert_eq!(rate_labels(["30000/1001", "24000/1001"]), ["23.976", "29.97"]);
+    }
 
     #[test]
     fn the_media_line_says_size_rate_and_length() {
