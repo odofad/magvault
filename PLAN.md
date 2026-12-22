@@ -1,6 +1,6 @@
 # Magvault Planning Document
 
-The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 21 December 2026: Phases 0–4 built and closed on hardware. Phase 5 built. Its hardware test on serval (`caa16e6`) passed P00–P17 and was closed there on 19 December, dora's RAM having failed (`docs/tests/phase5-serval-caa16e6-20261219.md`). The closing run on serval (`827ecb7`, 21 December, `docs/tests/phase5-close-serval-827ecb7-20261221.md` on its branch) passed P18–P27 and the step 7 fixes with 17 findings and no blocking FAIL. Their fixes were seen on serval on 22 December (`b965c55`, `docs/tests/phase5-fixes-serval-b965c55-20261222.md` on its branch), with 7 smaller findings, now fixed. Phase 5's sudo steps (P21.3–6, P22.1–2, P24) are Wednesday's. Built since `caa16e6`, in that retest: the server dashboard's arrow keys (D25), the health file (D34) and the archive sharing check (D38), the Phase 5 security review's fixes (`docs/tests/security-phase5-20261218.md`) and the About page (D44). Phase 7 is being built: steps 1–6 (D1–D6) are built and were tested on serval on 20–21 December 2026 (`docs/tests/phase7-names-serval-80f08bb-20261220.md`, `docs/tests/phase7-fixes-serval-ec03615-20261221.md`); step 7 (the ingest facts, D37, D39, D40) is built and was tested on serval on 21 December 2026 (`docs/tests/phase7-step7-serval-9cf7dc3-20261221.md`, then the retest of its fixes, `docs/tests/phase7-step7-fixes-serval-d183c52-20261221.md`, on their branches); the retest's 13 findings were seen fixed in the Phase 5 closing run. Phases 8a, 8, 8b, 9 and 10 are decided (D26), not started; remote zmag stations (Phase 12) moved out to a sister project on 21 December 2026. Clients and Connections, workbees, transcripts, the desktop client and most of the Library moved out to sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`). "Decisions at a glance" below lists every decision and where it stands.
+The design, the decisions and the roadmap. Builds on the README and NOTES.md; `docs/architecture.md` says how the code is laid out. Status on 22 December 2026: Phases 0–5 and Phase 7 built and closed on hardware. Phase 5's test on serval (`caa16e6`, `docs/tests/phase5-serval-caa16e6-20261219.md`) stopped at P17 when dora's RAM failed; its closing runs on serval on 21–22 December passed the rest: P18–P27 and what was built since `caa16e6` (`827ecb7`), the fixes' retests (`b965c55`, `a42ac86`, `1d2da64`) and the sudo steps (`1d2da64`, `docs/tests/sudo-serval-1d2da64-20261222.md`, run by the Grok bot), the reports on their branches; every finding is fixed. Phase 7 (D1–D6, D37, D39's ingest part, D40's folder name) was tested on serval on 20–22 December (`docs/tests/phase7-names-serval-80f08bb-20261220.md`, `docs/tests/phase7-step7-serval-9cf7dc3-20261221.md` and the runs above). Phases 8a, 8, 8b, 9 and 10 are decided (D26), not started; remote zmag stations (Phase 12) moved out to a sister project on 21 December 2026. Clients and Connections, workbees, transcripts, the desktop client and most of the Library moved out to sister projects (`docs/project-scope-features.md` in `odofad/MagStudio`). "Decisions at a glance" below lists every decision and where it stands.
 
 ## Decisions at a glance
 
@@ -8,12 +8,12 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 
 | D | What | Stands |
 |---|---|---|
-| D1 | Names on screen | Phase 7 |
-| D2 | Mag display names | Phase 7 |
-| D3 | Projects are folders of mags (many-to-many) | Phase 7 |
-| D4 | Unassigned and temp projects | Phase 7 |
-| D5 | 320p for every committed mag | Phase 7 |
-| D6 | Project manager (server): right pane, `z` | Phase 7 |
+| D1 | Names on screen | Phase 7, closed 22 December |
+| D2 | Mag display names | Phase 7, closed 22 December |
+| D3 | Projects are folders of mags (many-to-many) | Phase 7, closed 22 December |
+| D4 | Unassigned and temp projects | Phase 7, closed 22 December |
+| D5 | 320p for every committed mag | Phase 7, closed 22 December |
+| D6 | Project manager (server): right pane, `z` | Phase 7, closed 22 December |
 | D7 | Library sorting and finding | mostly replaced by D35; `m` `c` `u` `z` stay (Phase 8a) |
 | D8 | Shared keys | Phase 8 |
 | D9 | Logging | fields and names replaced by D39; numbers, Complete, pickers stay (Phase 8) |
@@ -45,7 +45,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D34 | The health file | built 18 December |
 | D35 | The basic Library | Phase 8a |
 | D36 | Read access for other programs | Phase 8a; snapshots, remote reader keys and pull requests decided, the rest proposed |
-| D37 | Location, camera (and kind) in the mag folder name | Phase 7 |
+| D37 | Location, camera (and kind) in the mag folder name | Phase 7, closed 22 December |
 | D38 | Samba: only the export drop folder | Phase 8a; the sharing check built 18 December |
 | D39 | Logging: the absolutes | Phase 8 |
 | D40 | Photos | Phase 8b |
@@ -1453,7 +1453,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 ### Phase 5 – Remaining modules
 
-Status on 16 December 2026 (checked against the code):
+**Closed on hardware on 22 December 2026** (serval; the status line at the top names the runs). The table below is the status on 16 December 2026 (checked against the code):
 
 | Module | Status |
 |---|---|
