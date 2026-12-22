@@ -81,10 +81,12 @@ impl Database<'_> {
             files: files.len(),
             bytes: files.iter().map(|f| f.size).sum(),
             exports: super::store::exports_of_mag(&self.db, mag)?,
-            projects: crate::mag::store::projects_of(&self.db, mag)?
-                .into_iter()
-                .map(|p| (p.project_name, p.mag_number))
-                .collect(),
+            projects: {
+                // In the order it joined them, Unassigned last (as `magvault mags show`).
+                let mut ps = crate::mag::store::projects_of(&self.db, mag)?;
+                ps.sort_by_key(|p| p.project_id == crate::projects::store::UNASSIGNED_ID);
+                ps.into_iter().map(|p| (p.project_name, p.mag_number)).collect()
+            },
             mag: m,
         }))
     }
@@ -146,6 +148,12 @@ mod tests {
         let d = src.detail(M).unwrap().unwrap();
         assert_eq!((d.mag.id.as_str(), d.files, d.bytes, d.exports.len()), (M, 2, 10, 0));
         assert_eq!(d.projects, [("Bamba".to_string(), 1)]);
+        // In Unassigned first, then in Bamba too: Unassigned is listed last.
+        let m2 = "cce28b9f-0000-4000-8000-0000000000b2";
+        testkit::mag(&s.db, m2, crate::projects::store::UNASSIGNED_ID, &[("B/C1.MP4", b"two")]);
+        crate::mag::store::link_mag(&s.db, m2, P, "2099-01-01T00:00:00Z", "op").unwrap();
+        let names: Vec<String> = src.detail(m2).unwrap().unwrap().projects.into_iter().map(|p| p.0).collect();
+        assert_eq!(names, ["Bamba", "Unassigned"]);
         assert_eq!(src.detail("cce28b9f-0000-4000-8000-0000000000ff").unwrap(), None);
         let _ = std::fs::remove_dir_all(&s.root);
     }

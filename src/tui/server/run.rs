@@ -40,9 +40,8 @@ pub fn run(cfg: &Config) -> Result<()> {
                 if app.screen == Screen::Zmag && app.zmag.ask.is_none() {
                     zmag::perform(cfg, &mut app, zmag::ZAct::Load);
                 }
-                // An export of the mag shown is on its way: its state follows (queued,
-                // copying, done) without `r`.
-                if app.screen == Screen::Library && app.lib.follows_an_export() {
+                // Exports' states follow, and exports made in another TUI show, without `r`.
+                if app.screen == Screen::Library && app.lib.rereads() {
                     library::load(cfg, &mut app.lib);
                 }
             }

@@ -154,23 +154,20 @@ impl Library {
     /// The mag Clips and Details show: the highlighted mag found while the search lists
     /// them, otherwise the selected mag; with its name.
     pub fn shown(&self) -> Option<(MagState, String)> {
-        if let Some(h) = self.search.as_ref().filter(|s| !s.typing).and_then(|s| s.hits.get(s.sel)) {
+        if let Some(s) = self.search.as_ref().filter(|s| !s.typing) {
+            // Nothing found: no mag.
+            let h = s.hits.get(s.sel)?;
             let m = MagState { id: h.mag_id.clone(), folder: h.folder.clone(), status: h.status };
             return Some((m, h.name.clone()));
         }
         self.mag().map(|m| (m.clone(), self.name_of(m).to_string()))
     }
 
-    /// The mag shown is on an export still on its way (queued, pulling, copying), and no
-    /// popup is open: the screen reads again by itself.
-    pub fn follows_an_export(&self) -> bool {
-        use crate::library::store::ExportState::{Copying, Pulling, Queued};
-        let open = self.naming.is_some() || self.picker.is_some() || self.search.as_ref().is_some_and(|s| s.typing);
-        let moving = self
-            .detail
-            .as_ref()
-            .is_some_and(|d| d.exports.iter().any(|(_, s)| matches!(s, Queued | Pulling | Copying)));
-        moving && !open
+    /// No popup of the screen is open: it reads again by itself with the screen's refresh,
+    /// so an export's state follows and an export made in another TUI shows.
+    pub fn rereads(&self) -> bool {
+        let typing = self.search.as_ref().is_some_and(|s| s.typing);
+        self.naming.is_none() && self.picker.is_none() && !typing
     }
 
     /// A mag's name in the project; its folder without one.
@@ -597,6 +594,9 @@ mod tests {
         assert_eq!(l.load_ask().hit, 1);
         assert_eq!(l.shown().unwrap().0.id, COLD);
         assert_eq!(l.search_key(k(KeyCode::Down)), Some(false), "the last: nothing to read");
+        let found = std::mem::take(&mut l.search.as_mut().unwrap().hits);
+        assert_eq!(l.shown(), None, "nothing found: no mag shown");
+        l.search.as_mut().unwrap().hits = found;
         assert_eq!(l.search_key(k(KeyCode::Enter)), Some(true), "open");
         assert!(l.search.is_none() && l.pane() == Pane::Mags);
         assert_eq!(

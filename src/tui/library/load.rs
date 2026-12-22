@@ -62,9 +62,11 @@ pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
     }
     // Clips and Details show the mag found that is highlighted while the search lists
     // them, otherwise the selected mag.
+    // A search that found nothing shows no mag.
     let focus = match l.hits.as_deref() {
-        Some(h) if !h.is_empty() => Some(h[ask.hit.min(h.len() - 1)].mag_id.clone()),
-        _ => l.mags.get(l.msel).map(|m| m.id.clone()),
+        Some([]) => None,
+        Some(h) => Some(h[ask.hit.min(h.len() - 1)].mag_id.clone()),
+        None => l.mags.get(l.msel).map(|m| m.id.clone()),
     };
     if let Some(id) = focus {
         l.clips = src.clips(&id)?;

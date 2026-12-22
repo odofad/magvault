@@ -225,13 +225,16 @@ fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
 /// A mag's clips with the server's 320p proxy.
 fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let (_, m) = find_mag(lib, key)?;
-    // Every project it is in, with its name there (a mag copied with `c` is in several).
+    // Every project it is in, with its name there (a mag copied with `c` is in several):
+    // Unassigned last, as the Library's Details has them.
     let mut inn = Vec::new();
     for p in lib.read().projects()? {
         if let Some(x) = lib.read().mags(&p.id)?.into_iter().find(|x| x.mag.id == m.mag.id) {
-            inn.push(format!("{} ({})", p.label(), x.name));
+            inn.push((p.kind == crate::projects::Kind::Unassigned, format!("{} ({})", p.label(), x.name)));
         }
     }
+    inn.sort_by_key(|(unassigned, _)| *unassigned);
+    let inn: Vec<String> = inn.into_iter().map(|(_, l)| l).collect();
     let mut out = vec![
         format!("mag      {}", m.name),
         format!("folder   {}", m.mag.folder),
