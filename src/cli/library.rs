@@ -4,8 +4,8 @@
 //! list and show mags through the gate, read-only. Exports are the server admin's (D35):
 //! their requests go to serve on the server only.
 //!
-//! Phase 8 extends these with the screen (D7, D11): `mags move|copy|remove|push` and
-//! `magvault search` are added (D10a); the export folder names change in serve.
+//! `mags search` is the screen's `/` (D35), on the server. Phase 8a adds
+//! `mags move|copy|remove|push` (D7).
 
 use super::args::Cli;
 use crate::error::{Error, Result};
@@ -23,6 +23,8 @@ trait Lib {
     fn read(&self) -> &dyn Source;
     /// Send a request; serve's answer.
     fn send(&self, r: &Request) -> Result<String>;
+    /// The basic search (D35): on the server only.
+    fn search(&self, query: &str) -> Result<Vec<crate::library::search::Hit>>;
 }
 
 struct Server<'a> {
@@ -38,6 +40,9 @@ impl Lib for Server<'_> {
     fn send(&self, r: &Request) -> Result<String> {
         Ok(projects::run(self.cfg, r, self.wait)?.message)
     }
+    fn search(&self, query: &str) -> Result<Vec<crate::library::search::Hit>> {
+        self.src.search(query)
+    }
 }
 
 struct Client {
@@ -50,6 +55,9 @@ impl Lib for Client {
     }
     fn send(&self, r: &Request) -> Result<String> {
         bail!("{}: exports are the server admin's (PLAN.md D35); nothing was sent", r.action)
+    }
+    fn search(&self, _: &str) -> Result<Vec<crate::library::search::Hit>> {
+        bail!("the search runs on the server: run `magvault mags search` there")
     }
 }
 
@@ -80,6 +88,7 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
     let lines = match (cmd, sub, args) {
         ("mags", "list", []) => mag_list(lib, project.as_deref())?,
         ("mags", "show", [m]) => mag_show(lib, m)?,
+        ("mags", "search", words) if !words.is_empty() => mag_search(lib, &words.join(" "))?,
         ("exports", "new", [name]) => {
             let p = project.ok_or_else(|| Error::new("exports new needs --project <project>".into()))?;
             vec![export_new(lib, name, &p)?]
@@ -90,7 +99,7 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         ("exports", "list", []) => export_list(lib)?,
         ("exports", "show", [e]) => export_show(lib, &find_export(lib, e)?)?,
         ("exports", "add", [e, mags @ ..]) if !mags.is_empty() => export_add(lib, e, mags)?,
-        ("mags", "list" | "show", _) | ("exports", "list" | "show" | "new" | "add", _) => {
+        ("mags", "list" | "show" | "search", _) | ("exports", "list" | "show" | "new" | "add", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
         }
         (_, other, _) => bail!("unknown {cmd} action {other:?} (see `magvault {cmd} --help`)"),
@@ -150,6 +159,30 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
     }
     if out.len() == 1 {
         out.push("no mags".into());
+    }
+    Ok(out)
+}
+
+/// `mags search <words>…`: the mags found, with their project and how many clips matched.
+fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
+    let hits = lib.search(query)?;
+    let projects = lib.read().projects()?;
+    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
+    let mut out = vec![format!("{:<46}{:<12}{:<16}project", "mag", "state", "clips matched")];
+    for h in &hits {
+        let state = match h.status {
+            crate::mag::store::MagStatus::Online => "warm",
+            s => s.as_str(),
+        };
+        out.push(format!(
+            "{:<46}{state:<12}{:<16}{}",
+            h.name,
+            format!("{} of {}", h.matched, h.clips),
+            label(&h.project_id)
+        ));
+    }
+    if hits.is_empty() {
+        out.push(format!("no mags match {query:?} (words ANDed over what was logged and the mags' names)"));
     }
     Ok(out)
 }
@@ -342,6 +375,18 @@ mod tests {
             self.sent.borrow_mut().push(r.clone());
             Ok(format!("{} applied", r.action))
         }
+        fn search(&self, query: &str) -> Result<Vec<crate::library::search::Hit>> {
+            let hit = crate::library::search::Hit {
+                mag_id: M.into(),
+                folder: "20261201_a".into(),
+                status: MagStatus::Online,
+                name: "2026_12_01_Bamba_FX6_Mag01".into(),
+                project_id: P.into(),
+                matched: 2,
+                clips: 5,
+            };
+            Ok(if query == "lion" { vec![hit] } else { Vec::new() })
+        }
     }
 
     fn fake() -> Fake {
@@ -367,6 +412,10 @@ mod tests {
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));
         let e = export_show(&f, &find_export(&f, "Cuts").unwrap()).unwrap().join("\n");
         assert!(e.contains("mags (0: copy, on the server, folder)") && e.contains("none yet"), "{e}");
+        let found = mag_search(&f, "lion").unwrap();
+        assert!(found[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && found[1].contains("warm"), "{found:?}");
+        assert!(found[1].contains("2 of 5") && found[1].ends_with("Bamba"), "{found:?}");
+        assert!(mag_search(&f, "zebra").unwrap()[1].starts_with("no mags match \"zebra\""));
     }
 
     #[test]

@@ -14,6 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct LoadAsk {
     pub keep: Selected,
     pub psel: usize,
+    /// The search's words, once typed.
+    pub search: Option<String>,
 }
 
 /// One read.
@@ -32,6 +34,8 @@ pub struct Loaded {
     pub clips: Vec<LibClip>,
     pub csel: usize,
     pub exports: Vec<ExportName>,
+    /// The search's words, when it is to run; the mags it found.
+    pub hits: Option<Vec<crate::library::search::Hit>>,
 }
 
 /// Read every project (Unassigned, open, closed), the selected project's mags with their
@@ -57,13 +61,17 @@ pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
     }
     l.csel = at(l.clips.iter().map(|c| &c.id), &ask.keep.clip, 0);
     l.exports = src.exports()?;
+    if let Some(q) = &ask.search {
+        l.hits = Some(src.search(q)?);
+    }
     Ok(l)
 }
 
 impl Library {
     /// What to read next, keeping the selection.
     pub fn load_ask(&mut self) -> LoadAsk {
-        LoadAsk { keep: self.keep(), psel: self.psel }
+        let search = self.search.as_ref().filter(|s| !s.typing).map(|s| s.input.text().to_string());
+        LoadAsk { keep: self.keep(), psel: self.psel, search }
     }
 
     /// Take a read's lists. The clips come back: the screen makes its rows from them.
@@ -71,6 +79,10 @@ impl Library {
         self.error = None;
         (self.projects, self.psel, self.mags, self.msel, self.csel) = (l.projects, l.psel, l.mags, l.msel, l.csel);
         (self.exports, self.hot, self.names, self.facts, self.detail) = (l.exports, l.hot, l.names, l.facts, l.detail);
+        if let (Some(s), Some(hits)) = (self.search.as_mut(), l.hits) {
+            s.sel = s.sel.min(hits.len().saturating_sub(1));
+            s.hits = hits;
+        }
         l.clips
     }
 }

@@ -14,7 +14,7 @@ Colour matters (PNG too): **[c]**.
 | Project manager | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
 | Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
 | Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |
-| Library | `library` | Unassigned, open and closed projects; a project's mags (frame rates, logged count) with the Details pane; a hot & cold mag **[c]**; `e` name popup offering the mag's name, with the project's exports listed; `E` offering the project's name; a name refused (another project's export) **[c]**; a producer's `e` refused **[c]**; the Details pane after an export (the mag's exports with their copy state) |
+| Library | `library` | Unassigned, open and closed projects; a project's mags (frame rates, logged count) with the Details pane; a hot & cold mag **[c]**; `e` name popup offering the mag's name, with the project's exports listed; `E` offering the project's name; a name refused (another project's export) **[c]**; a producer's `e` refused **[c]**; `/` words being typed; search results (mags with project and matching clips); a search that finds nothing; the Details pane after an export (the mag's exports with their copy state) |
 | Export bins | `bins` | list of exports; one export's clips; empty |
 | Settings | `settings` | as admin; as a producer: refused with a notice (Settings are the admin's); a value refused **[c]** |
 | Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |

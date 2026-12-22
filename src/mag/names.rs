@@ -121,6 +121,11 @@ impl Names {
         in_project.or(names.first()).map(|(_, n)| n.as_str())
     }
 
+    /// Every name the mag has, one per project.
+    pub fn all(&self, mag: &str) -> impl Iterator<Item = &str> {
+        self.by_mag.get(mag).into_iter().flatten().map(|(_, n)| n.as_str())
+    }
+
     /// The mag with this name in any of its projects (PLAN.md D3: a mag is found by any of
     /// its names).
     pub fn find(&self, name: &str) -> Option<&str> {

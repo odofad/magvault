@@ -46,6 +46,16 @@ pub struct Naming {
     pub what: String,
 }
 
+/// `/`: the basic search (D35). While it is open the Mags pane lists the mags it found.
+#[derive(Debug, Clone)]
+pub struct Search {
+    pub input: TextInput,
+    /// The words are being typed; Enter runs the search.
+    pub typing: bool,
+    pub hits: Vec<crate::library::search::Hit>,
+    pub sel: usize,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     pub projects: Vec<LibProject>,
@@ -66,6 +76,7 @@ pub struct Library {
     /// Every export's name and project: a name typed again adds to that export.
     pub exports: Vec<crate::library::ExportName>,
     pub naming: Option<Naming>,
+    pub search: Option<Search>,
     /// Why the name was not taken, or a key's refusal.
     pub note: Option<String>,
     pub error: Option<String>,
@@ -195,6 +206,46 @@ impl Library {
         self.naming = None;
         self.note = None;
         Some(reqs)
+    }
+
+    /// `/`: type the search's words (the last ones kept).
+    pub fn search_open(&mut self) {
+        let input = self.search.take().map(|s| s.input).unwrap_or_else(|| TextInput::new("", 80));
+        self.search = Some(Search { input, typing: true, hits: Vec::new(), sel: 0 });
+        self.note = None;
+    }
+
+    /// A key while the search is open. `Some(true)`: read again (run the search, or open
+    /// the mag found in its project); `Some(false)`: the key was the search's; `None`: it
+    /// closed.
+    pub fn search_key(&mut self, k: KeyEvent) -> Option<bool> {
+        let s = self.search.as_mut()?;
+        match (s.typing, k.code) {
+            (_, KeyCode::Esc) => {
+                self.search = None;
+                return None;
+            }
+            (true, KeyCode::Enter) if crate::library::search::words(s.input.text()).is_empty() => {}
+            (true, KeyCode::Enter) => {
+                s.typing = false;
+                return Some(true);
+            }
+            (true, _) => {
+                s.input.key(&k);
+            }
+            (false, KeyCode::Char('/')) => s.typing = true,
+            (false, KeyCode::Up) => s.sel = s.sel.saturating_sub(1),
+            (false, KeyCode::Down) => s.sel = (s.sel + 1).min(s.hits.len().saturating_sub(1)),
+            (false, KeyCode::Enter) => {
+                let h = s.hits.get(s.sel)?.clone();
+                self.search = None;
+                self.select = Some(Selected { project: h.project_id, mag: h.mag_id, clip: String::new() });
+                self.pane = Some(Pane::Mags);
+                return Some(true);
+            }
+            _ => {}
+        }
+        Some(false)
     }
 
     /// Tab / Shift-Tab, Left / Right, Enter: the next or previous pane, round.
@@ -387,6 +438,42 @@ mod tests {
         let reqs = l.name_entered().unwrap();
         assert_eq!(actions(&reqs), [RequestAction::ExportAdd], "no create");
         assert_eq!((reqs[0].library().unwrap().export.as_str(), reqs[0].library().unwrap().mag.as_str()), (X, COLD));
+    }
+
+    #[test]
+    fn a_search_is_typed_run_with_enter_and_opens_the_mag_found_in_its_project() {
+        use ratatui::crossterm::event::KeyModifiers;
+        let k = |c: KeyCode| KeyEvent::new(c, KeyModifiers::NONE);
+        let mut l = library();
+        l.search_open();
+        assert_eq!(l.search_key(k(KeyCode::Enter)), Some(false), "no words: nothing to run");
+        for c in "lion".chars() {
+            assert_eq!(l.search_key(k(KeyCode::Char(c))), Some(false));
+        }
+        assert_eq!(l.search_key(k(KeyCode::Enter)), Some(true), "run");
+        assert_eq!(l.load_ask().search.as_deref(), Some("lion"));
+        let hit = |mag: &str| crate::library::search::Hit {
+            mag_id: mag.into(),
+            folder: String::new(),
+            status: MagStatus::Online,
+            name: String::new(),
+            project_id: "cce28b9f-0000-4000-8000-0000000000a2".into(),
+            matched: 1,
+            clips: 2,
+        };
+        l.search.as_mut().unwrap().hits = vec![hit(WARM), hit(COLD)];
+        assert_eq!(l.search_key(k(KeyCode::Down)), Some(false));
+        assert_eq!(l.search_key(k(KeyCode::Enter)), Some(true), "open");
+        assert!(l.search.is_none() && l.pane() == Pane::Mags);
+        assert_eq!(
+            l.keep(),
+            Selected { project: "cce28b9f-0000-4000-8000-0000000000a2".into(), mag: COLD.into(), clip: String::new() }
+        );
+        // After a mag was opened `/` starts with no words; Esc closes.
+        l.search_open();
+        assert_eq!(l.search.as_ref().unwrap().input.text(), "");
+        assert_eq!(l.search_key(k(KeyCode::Esc)), None);
+        assert!(l.search.is_none() && l.load_ask().search.is_none());
     }
 
     #[test]

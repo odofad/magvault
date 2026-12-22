@@ -277,6 +277,9 @@ run "logging complete: unlogged clips, no --yes" ms logging complete "$LM"
 run "logging revert --yes" ms logging revert "$LM" --yes
 run "mags (one project)" ms mags --project Field
 run "mags show" ms mags show "$LM"
+run "mags search (the location and the camera)" ms mags search e2e-field a7siii
+run "mags search: nothing matches" ms mags search zebra
+run "client mags search: the server's" mc mags search dusk
 run "mags pull: gone with the client Library (D35)" ms mags pull "$LM"
 run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field

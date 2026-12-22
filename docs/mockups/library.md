@@ -156,6 +156,7 @@ Behaviour source of truth is `PLAN.md` (D35 "The basic Library", D7 for `m` `c` 
 | ↑↓ | project, mag or clip |
 | `e` | export the selected mag: the name popup offers its display name (in a form the bins take) |
 | `E` | export every mag of the project: the popup offers the project's name |
+| `/` | the basic search: type the words, Enter runs it; the Mags pane becomes `2 Search` with the mags found (name and state, then project and matching clips); Enter opens one in its project, `/` changes the words, Esc closes |
 | `d`, `r`, F1, Esc | details, read again, help, dashboard |
 
 In the name popup, a name of one of the project's exports adds the mags to it; a new name
@@ -166,6 +167,4 @@ shows the folder in the bins once every mag is in (D35 step 2).
 
 ## Still to come (D35 step 3)
 
-- `/`: the basic search (words ANDed over the logged fields and the mag's name, camera and
-  project; results are mags with their count of matching clips).
 - `m`, `c`, `u`, `z` with the project popup (D7), admin only.

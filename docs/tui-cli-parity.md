@@ -132,13 +132,14 @@ in Phase 5 (G7); Phase 8 extends it with the screen (D9 fields, `logging picks|s
 
 The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags` and
 `magvault exports` were added in Phase 5 (G8); Phase 8 extends them with the screen (D7:
-`mags move|copy|remove|push`, `magvault search`).
+`mags move|copy|remove|push`; the search is `magvault mags search`).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | projects (Unassigned, open, closed), a project's mags with warm / cold, frame rates and logged count, a mag's clips (read-only) | `magvault mags [--project <p>]`, `mags show <mag>` | done |
 | — | the selected mag's details: camera, shoot day, location, kind, frame rates, clips, size, the exports it is on, its folder | `magvault mags show <mag>` (its exports: `magvault exports show <export>`) | done |
 | `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
+| `/` | the basic search (D35): words ANDed over the logging and the mags' names, folder, camera, location and projects; the mags found with their project and count of matching clips; Enter opens one | `magvault mags search <word>…` (server) | done |
 | `E` | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
 | — | an export: its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 

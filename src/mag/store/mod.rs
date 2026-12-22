@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod links;
 mod logging;
 mod rates;
+mod search;
 pub use links::{link_mag, mag_number, named_links, projects_of, unlink_mag, MagProject, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
@@ -17,6 +18,7 @@ pub use logging::{
     tag_names, tags_of, ClipPlace, LogMag, ProjectMag,
 };
 pub use rates::{half_rates, set_fps, HalfRate};
+pub use search::{search_clips, search_mags, SearchClip, SearchMag};
 
 crate::text_enum! {
     /// `mags.status`.

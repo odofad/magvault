@@ -59,6 +59,13 @@ mod tests {
         assert_eq!(d.exports, [("Cuts".to_string(), crate::library::store::ExportState::Pulling)]);
         assert_eq!(lib.exports.len(), 1);
         assert!(lib.csel == 1, "the selection is kept");
+        // The search runs with the read once its words are typed.
+        lib.search_open();
+        lib.search.as_mut().unwrap().input.set("bamba fs5");
+        lib.search.as_mut().unwrap().typing = false;
+        load(&s.cfg, &mut lib);
+        let hits = &lib.search.as_ref().unwrap().hits;
+        assert_eq!((hits.len(), hits[0].mag_id.as_str(), hits[0].matched), (1, M, 2), "{:?}", lib.error);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

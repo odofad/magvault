@@ -12,6 +12,12 @@ impl App {
             let waiting = if self.requests.waiting() { Waiting::Yes } else { Waiting::No };
             return self.lib.name_key(k, waiting).map(Action::Submit);
         }
+        if self.lib.search.is_some() {
+            return match self.lib.search_key(k) {
+                Some(false) => None,
+                Some(true) | None => Some(Action::LibLoad),
+            };
+        }
         match k.code {
             KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
@@ -29,6 +35,10 @@ impl App {
             KeyCode::Up => self.lib.move_sel(-1).then_some(Action::LibLoad),
             KeyCode::Down => self.lib.move_sel(1).then_some(Action::LibLoad),
             KeyCode::Char('r') => Some(Action::LibLoad),
+            KeyCode::Char('/') => {
+                self.lib.search_open();
+                None
+            }
             KeyCode::Char('e' | 'E') if self.producer => {
                 self.lib.note = Some("exports are the admin's (magvault): this account browses".into());
                 None

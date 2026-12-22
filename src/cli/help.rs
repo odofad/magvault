@@ -617,6 +617,10 @@ the gate. A mag is named by its display name, folder or UUID. Phase 8a adds
 USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
   magvault mags show <mag>                its frame rates, its clips and their 320p
+  magvault mags search <word>...          the basic search (server): words ANDed, matched
+                                          against the logging and the mags' names, camera,
+                                          location and projects; each mag found with how
+                                          many of its clips matched
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
@@ -627,8 +631,9 @@ magvault exports — exports of whole mags (server)
 
 An export is a folder in the bins holding whole mags, as ingested (PLAN.md D35); the
 server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
-is pulled back from a zmag first. The media copy into bins/ comes in Phase 8a's next step.
-`magvault bins` shows the export folders.
+is pulled back from a zmag first. serve copies each mag into bins/, checks every file against
+its stored SHA-256 and shows the export once every mag is in; a mag added again is checked,
+and copied again if it must be. `magvault bins` shows the export folders.
 
 USAGE
   magvault exports [list]                 each export and its project

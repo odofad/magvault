@@ -15,7 +15,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     app.draw_library(f, body);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · e export the mag · E export the project · d details · r refresh · F1 · Esc dashboard",
+            " Tab pane · ↑↓ move · e export the mag · E export the project · / search · d details · r refresh · F1 · Esc dashboard",
             dim(),
         )),
         keys,
@@ -39,6 +39,11 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      file against its stored SHA-256, and shows the folder when every",
         "      mag is in. A cold mag is pulled back from its zmag first; a mag",
         "      exported again is checked, and copied again if it must be.",
+        "  /   search: words, ANDed, matched without case against what was",
+        "      logged (description, technical note, shot type, tags, people)",
+        "      and the mags' names, folder, camera, location and projects.",
+        "      Enter runs it; the mags found list with how many clips matched;",
+        "      Enter opens one in its project, Esc closes",
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",
         "",

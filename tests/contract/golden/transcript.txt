@@ -380,8 +380,9 @@ magvault exports — exports of whole mags (server)
 
 An export is a folder in the bins holding whole mags, as ingested (PLAN.md D35); the
 server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
-is pulled back from a zmag first. The media copy into bins/ comes in Phase 8a's next step.
-`magvault bins` shows the export folders.
+is pulled back from a zmag first. serve copies each mag into bins/, checks every file against
+its stored SHA-256 and shows the export once every mag is in; a mag added again is checked,
+and copied again if it must be. `magvault bins` shows the export folders.
 
 USAGE
   magvault exports [list]                 each export and its project
@@ -642,6 +643,10 @@ the gate. A mag is named by its display name, folder or UUID. Phase 8a adds
 USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
   magvault mags show <mag>                its frame rates, its clips and their 320p
+  magvault mags search <word>...          the basic search (server): words ANDed, matched
+                                          against the logging and the mags' names, camera,
+                                          location and projects; each mag found with how
+                                          many of its clips matched
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
@@ -2212,6 +2217,32 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p pending
 PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 --- stderr
 --- exit 0
+
+### mags search (the location and the camera)
+$ ms mags search e2e-field a7siii
+--- stdout
+mag                                           state       clips matched   project
+2025_05_20_Field_A7SIII_Mag01                 warm        2 of 2          Field
+2025_05_21_Field_A7SIII_Mag02                 warm        2 of 2          Field
+2025_05_22_Field_A7SIII_Mag04                 warm        2 of 2          Field
+2025_05_23_Field_A7SIII_Mag03                 warm        2 of 2          Field
+--- stderr
+--- exit 0
+
+### mags search: nothing matches
+$ ms mags search zebra
+--- stdout
+mag                                           state       clips matched   project
+no mags match "zebra" (words ANDed over what was logged and the mags' names)
+--- stderr
+--- exit 0
+
+### client mags search: the server's
+$ mc mags search dusk
+--- stdout
+--- stderr
+error: the search runs on the server: run `magvault mags search` there
+--- exit 1
 
 ### mags pull: gone with the client Library (D35)
 $ ms mags pull 20250520_E2E-Field_A7SIII_mixed_<UUID>

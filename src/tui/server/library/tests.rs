@@ -48,6 +48,32 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
 }
 
 #[test]
+fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
+    let mut a = library();
+    press(&mut a, &[ch('/'), ch('l'), ch('i'), ch('o'), ch('n')]);
+    let s = screen(&a, 120, 36);
+    assert!(s.contains("2 Search") && s.contains("lion") && s.contains("Enter search · Esc close"), "{s}");
+    assert_eq!(press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Enter)]), [Action::LibLoad]);
+    a.lib.search.as_mut().unwrap().hits = vec![crate::library::search::Hit {
+        mag_id: fixtures::WARM.into(),
+        folder: "20250517_0cd8e1".into(),
+        status: crate::mag::store::MagStatus::Online,
+        name: "2025_05_17_Bamba_Cutaways_FX6_Mag01".into(),
+        project_id: fixtures::P.into(),
+        matched: 2,
+        clips: 3,
+    }];
+    for (w, h) in [(120, 36), (150, 42)] {
+        let s = screen(&a, w, h);
+        for want in ["1 mag(s) found", "2025_05_17 FX6 Mag01", "Bamba_Cutaways · 2/3 clips", "Enter open"] {
+            assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+        }
+    }
+    assert_eq!(press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Enter)]), [Action::LibLoad]);
+    assert!(a.lib.search.is_none());
+}
+
+#[test]
 fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     let s = crate::testkit::server("lib-tui-details");
     crate::testkit::project(&s.db, fixtures::P, "Bamba", crate::projects::Kind::Real, Some(25));

@@ -59,6 +59,15 @@ impl Database<'_> {
         crate::mag::store::project_mags(&self.db, project)
     }
 
+    /// The basic search (D35): the mags found, each with its count of matching clips.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn search(&self, query: &str) -> Result<Vec<super::search::Hit>> {
+        let cams = crate::profiles::load_cameras(&self.cfg.paths.cameras).profiles;
+        super::search::run(&self.db, &cams, query)
+    }
+
     /// One mag's details; `None` for a mag that is not there.
     ///
     /// # Errors

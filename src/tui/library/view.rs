@@ -32,7 +32,10 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     ])
     .areas(body);
     projects_pane(f, projects, l);
-    mags_pane(f, mags, l, detail);
+    match &l.search {
+        Some(s) => search_pane(f, mags, l, s),
+        None => mags_pane(f, mags, l, detail),
+    }
     clips_pane(f, clips, l);
     details_pane(f, right, l, detail);
     let (warm, cold, pulling) = l.strip();
@@ -88,7 +91,8 @@ fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
         lines.push(Line::styled(format!("  {}", p.status.as_str()), dim()));
     }
     let lines = with_legend(lines, &["open + closed shown"], area);
-    f.render_widget(Paragraph::new(lines).block(pane("1 Projects", l.pane() == Pane::Projects)), area);
+    let focus = l.pane() == Pane::Projects && l.search.is_none();
+    f.render_widget(Paragraph::new(lines).block(pane("1 Projects", focus)), area);
 }
 
 /// A mag folder name without its UUID (`<day>_<location>_<camera>_<kind>`); an old
@@ -164,6 +168,45 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
 }
 
+/// `/`: the words, then the mags found, two lines each: name and state, then the project and
+/// how many clips matched.
+fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
+    let w = area.width.saturating_sub(4) as usize;
+    let mut lines = vec![Line::raw("")];
+    let typed = if s.typing { s.input.with_cursor(w.saturating_sub(6)) } else { s.input.text().to_string() };
+    let focus = if s.typing { Focus::On } else { Focus::Off };
+    lines.extend(text_box(&typed, "words", w.saturating_sub(2).min(60), focus).map(|line| {
+        let mut spans = vec![Span::raw(" ")];
+        spans.extend(line.spans);
+        Line::from(spans).style(line.style)
+    }));
+    if s.typing {
+        lines.push(Line::styled("  Enter search · Esc close", dim()));
+    } else {
+        lines.push(Line::styled(format!("  {} mag(s) found", s.hits.len()), dim()));
+        let rows = (area.height.saturating_sub(12) / 2) as usize;
+        for i in window(s.hits.len(), s.sel, rows) {
+            let h = &s.hits[i];
+            let (word, style) = state_word(h.status);
+            let room = w.saturating_sub(word.len() + 3);
+            let name = crate::util::cut_in_project(&h.name, room);
+            lines.push(Line::from(vec![
+                Span::raw(format!("{}{name:<room$} ", sel(i == s.sel))),
+                Span::styled(word, style),
+            ]));
+            let project = l.projects.iter().find(|p| p.id == h.project_id).map(|p| p.label()).unwrap_or_default();
+            let what = format!("{project} · {}/{} clips", h.matched, h.clips);
+            lines.push(Line::styled(format!("  {}", cut(&what, w.saturating_sub(2))), dim()));
+        }
+        if s.hits.is_empty() {
+            lines.push(Line::styled("  nothing logged matches every word", dim()));
+        }
+    }
+    let legend = ["words ANDed: logging, mag names,", "camera, location, project", "Enter open · / words · Esc close"];
+    let lines = with_legend(lines, &legend, area);
+    f.render_widget(Paragraph::new(lines).block(pane("2 Search", true)), area);
+}
+
 fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
     let w = area.width.saturating_sub(5) as usize;
     let rows = area.height.saturating_sub(5) as usize;
@@ -221,7 +264,7 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     if let Some(e) = &l.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
-    let lines = with_legend(lines, &["e export the mag", "E export the project"], area);
+    let lines = with_legend(lines, &["e export the mag", "E export the project", "/ search"], area);
     f.render_widget(Paragraph::new(lines).block(pane("4 Details", l.pane() == Pane::Details)), area);
 }
 
