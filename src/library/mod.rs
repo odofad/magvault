@@ -1,12 +1,11 @@
 //! The Library module's server side (PLAN.md "Library module", "Export bins",
-//! "exportcard.txt"): exports, their cards in the bins folder, and the cold-pull requests an
-//! export makes for the Zmag manager. The server TUI's Library screen sends the changes as
-//! requests; serve applies them ([`apply`]). A client's Library reads and asks through the
-//! gate ([`gate`]).
+//! "exportcard.txt", D35): exports of whole mags, their cards in the bins folder, and the
+//! cold-pull requests an export makes for the Zmag manager. The server TUI's Library screen
+//! and `magvault exports` send the changes as requests; serve applies them ([`apply`]). The
+//! gate answers read-only questions about them ([`gate`]).
 //!
-//! An export is a folder `bins/<name>/` holding `exportcard.txt` (the record, [`card`]); the
-//! database indexes it ([`store`]). This pass writes the card and the cold-pull requests;
-//! copying the media into the folder comes later.
+//! An export is a folder `bins/<name>/` holding `exportcard.txt` (the record, [`card`]) and
+//! a copy of each of its mags; the database indexes it ([`store`]).
 
 pub mod apply;
 pub mod bins;
@@ -15,15 +14,14 @@ pub mod gate;
 pub mod source;
 pub mod store;
 
-/// An export as the Library screens show it: its header, its clips and its cold pulls.
+/// An export as the Library screens show it: its header, its mags with their copy state and
+/// its cold pulls.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExportView {
     pub id: String,
     pub name: String,
     pub project_id: String,
-    /// When `e` started it (the card's `started`); empty before.
-    pub started: String,
-    pub clips: Vec<store::ExportClip>,
+    pub mags: Vec<store::ExportMag>,
     pub pulls: Vec<store::ColdPull>,
 }
 

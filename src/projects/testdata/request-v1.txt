@@ -145,13 +145,7 @@ seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: export-add
 export: cce28b9f-0000-4000-8000-0000000000a1
-clip: cce28b9f-0000-4000-8000-0000000000a1
----
-format: magvault-request/1
-seq: 7
-request_id: cce28b9f-0000-4000-8000-0000000000ff
-action: export-start
-export: cce28b9f-0000-4000-8000-0000000000a1
+mag: cce28b9f-0000-4000-8000-0000000000a1
 ---
 format: magvault-request/1
 seq: 7

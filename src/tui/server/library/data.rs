@@ -23,7 +23,7 @@ mod tests {
 
     #[test]
     fn the_screen_reads_projects_mags_clips_and_the_export_from_the_database() {
-        use crate::projects::{Request, RequestAction};
+        use crate::projects::Request;
         use crate::testkit;
         const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
         const M: &str = "cce28b9f-0000-4000-8000-0000000000b1";
@@ -40,23 +40,16 @@ mod tests {
         std::fs::create_dir_all(s.cfg.paths.mags.join(&lib.mags[0].folder)).unwrap();
         load(&s.cfg, &mut lib);
         assert!(lib.hot.contains(M), "{:?}", lib.error);
-        // serve creates the export and adds the second clip; the next read shows it.
-        let apply = |action, fill: &dyn Fn(&mut Request)| {
-            let mut r = Request::new(action).unwrap();
-            r.library_mut().export = X.into();
-            fill(&mut r);
+        // serve creates the export and adds the mag; the next read shows it.
+        for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, M).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
-        };
-        apply(RequestAction::ExportCreate, &|r| {
-            (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into())
-        });
-        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(M, 1));
+        }
         lib.export_id = X.into();
         lib.csel = 1;
         load(&s.cfg, &mut lib);
         let e = lib.export.as_ref().unwrap();
-        assert_eq!((e.name.as_str(), e.clips.len()), ("Cuts", 1));
-        assert!(lib.listed(&testkit::clip_id(M, 1)) && lib.csel == 1, "the selection is kept");
+        assert_eq!((e.name.as_str(), e.mags.len()), ("Cuts", 1));
+        assert!(lib.listed(M) && lib.csel == 1, "the selection is kept");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

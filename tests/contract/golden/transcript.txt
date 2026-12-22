@@ -376,24 +376,25 @@ EXAMPLE
 ### help exports
 $ magvault help exports
 --- stdout
-magvault exports — export lists (server)
+magvault exports — exports of whole mags (server)
 
-The Library's export list, the server admin's (PLAN.md D35). Each change is a request to
-serve. Starting an export asks for its cold mags to be pulled back from a zmag; the media
-copy into bins/ comes in Phase 8a. `magvault bins` shows the export folders.
+An export is a folder in the bins holding whole mags, as ingested (PLAN.md D35); the
+server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
+is pulled back from a zmag first. The media copy into bins/ comes in Phase 8a's next step.
+`magvault bins` shows the export folders.
 
 USAGE
   magvault exports [list]                 each export and its project
-  magvault exports show <export>          its clips with their mag's state; cold pulls
+  magvault exports show <export>          its mags with where each copy stands; cold pulls
   magvault exports new <name> --project <p>
                                           letters, digits, - _ . (the folder in bins/)
-  magvault exports add <export> <mag> <clip>...
-                                          clips by their path in the mag
-  magvault exports start <export>
+  magvault exports add <export> <mag>...  whole mags, by display name, folder or UUID
+  magvault exports add <export> --all     every mag of the export's project not on it yet
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 A001/C002.MP4
+  magvault exports new Bamba-cuts --project Bamba
+  magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04
 --- stderr
 --- exit 0
 
@@ -2241,30 +2242,43 @@ $ ms exports new Cuts --project Field
 error: there is an export named Cuts already (`exports add` adds to it)
 --- exit 1
 
-### exports add
-$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4
+### exports add (a whole mag)
+$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
+20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 --- stderr
 --- exit 0
+
+### exports add: the same mag again
+$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stdout
+--- stderr
+error: refused by serve: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already
+--- exit 1
+
+### exports add --all: nothing left
+$ ms exports add Cuts --all
+--- stdout
+--- stderr
+error: unknown option --all for `exports` (see `magvault exports --help`)
+--- exit 1
 
 ### exports show
 $ ms exports show Cuts
 --- stdout
 export   Cuts
-started  not started (`exports start`)
 
-clips (1)
-  20250520_E2E-Field_A7SIII_mixed_<UUID>C0001.MP4                     online
+mags (1: copy, on the server, folder)
+  queued   warm     20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 
-### exports start
+### exports start: gone (D35)
 $ ms exports start Cuts
 --- stdout
-export Cuts started: 1 warm clip(s) (the media copy comes later)
 --- stderr
---- exit 0
+error: unknown exports action "start" (see `magvault exports --help`)
+--- exit 1
 
 ### client logging refused
 $ mc logging

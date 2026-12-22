@@ -1,17 +1,21 @@
-//! The `exports`, `export_clips` and `cold_pull_requests` tables (rulebook §15: only this
-//! module reads or writes them). The export card in the bins folder is the record; these
-//! rows index it, so the TUI (read-only) can show an export and the Zmag manager can find
-//! the pulls asked of it.
+//! The `exports`, `export_mags` and `cold_pull_requests` tables (rulebook §15: only this
+//! module reads or writes them). An export is whole mags (PLAN.md D35); the export card in
+//! the bins folder is the record, and these rows index it, so the screens can show an export
+//! and its mags' copy state, and the Zmag manager can find the pulls asked of it.
 
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
 use crate::mag::store::MagStatus;
 
 crate::text_enum! {
-    /// `export_clips.copy_status`.
-    pub enum CopyStatus {
-        Pending = "pending",
+    /// `export_mags.state`: where a mag's copy into the export stands.
+    pub enum ExportState {
+        /// Waiting for the export worker.
+        Queued = "queued",
+        /// Cold: waiting for its pull back from a zmag.
+        Pulling = "pulling",
         Copying = "copying",
+        /// Copied and checked against its hashes.
         Done = "done",
         Failed = "failed",
     }
@@ -108,14 +112,14 @@ pub fn names(db: &Db) -> Result<Vec<super::ExportName>> {
     db.query_as("SELECT id, name, project_id FROM exports ORDER BY name", &[])
 }
 
-/// Put a clip on an export (copy pending).
+/// Put a mag on an export, in `state` (queued, or pulling for a cold mag).
 ///
 /// # Errors
-/// A database error.
-pub fn add_clip(db: &Db, export: &str, clip: &str, now: &str) -> Result<()> {
+/// A database error (the mag on the export already included).
+pub fn add_mag(db: &Db, export: &str, mag: &str, state: ExportState, now: &str) -> Result<()> {
     db.execute(
-        "INSERT INTO export_clips(export_id, clip_id, copy_status) VALUES (?1, ?2, ?3)",
-        &[export.into(), clip.into(), CopyStatus::Pending.as_str().into()],
+        "INSERT INTO export_mags(export_id, mag_id, state, added_at) VALUES (?1, ?2, ?3, ?4)",
+        &[export.into(), mag.into(), state.as_str().into(), now.into()],
     )?;
     touch(db, export, now)
 }
@@ -126,49 +130,59 @@ pub fn touch(db: &Db, export: &str, now: &str) -> Result<()> {
     db.execute("UPDATE exports SET updated_at = ?2 WHERE id = ?1", &[export.into(), now.into()]).map(drop)
 }
 
-/// A clip on an export, with what the card and the screen show of it.
+/// A mag on an export, with what the card and the screens show of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExportClip {
-    pub clip_id: String,
+pub struct ExportMag {
     pub mag_id: String,
-    pub mag_folder: String,
+    pub folder: String,
     pub mag_status: MagStatus,
-    pub rel: String,
-    pub original_filename: String,
-    pub in_point: String,
-    pub out_point: String,
-    pub copy_status: CopyStatus,
+    pub state: ExportState,
+    /// Why its copy failed (empty otherwise).
+    pub error: String,
+    pub added_at: String,
+    /// When its copy was checked (empty before).
+    pub done_at: String,
 }
 
-impl FromRow for ExportClip {
+impl FromRow for ExportMag {
     fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(ExportClip {
-            clip_id: r.text("clip_id")?,
+        Ok(ExportMag {
             mag_id: r.text("mag_id")?,
-            mag_folder: r.text("folder")?,
+            folder: r.text("folder")?,
             mag_status: r.parse("status")?,
-            rel: r.text("relative_path")?,
-            original_filename: r.text("original_filename")?,
-            in_point: r.opt_text("in_point")?.unwrap_or_default(),
-            out_point: r.opt_text("out_point")?.unwrap_or_default(),
-            copy_status: r.parse("copy_status")?,
+            state: r.parse("state")?,
+            error: r.opt_text("error")?.unwrap_or_default(),
+            added_at: r.text("added_at")?,
+            done_at: r.opt_text("done_at")?.unwrap_or_default(),
         })
     }
 }
 
-/// An export's clips, by mag folder, then path.
+/// An export's mags, by folder.
 ///
 /// # Errors
 /// A database error.
-pub fn clips(db: &Db, export: &str) -> Result<Vec<ExportClip>> {
+pub fn mags(db: &Db, export: &str) -> Result<Vec<ExportMag>> {
     db.query_as(
-        "SELECT e.clip_id, c.mag_id, m.folder, m.status, c.relative_path, c.original_filename, e.in_point,
-                e.out_point, e.copy_status
-           FROM export_clips e JOIN clips c ON c.id = e.clip_id JOIN mags m ON m.id = c.mag_id
+        "SELECT e.mag_id, m.folder, m.status, e.state, e.error, e.added_at, e.done_at
+           FROM export_mags e JOIN mags m ON m.id = e.mag_id
           WHERE e.export_id = ?1
-          ORDER BY m.folder, c.relative_path",
+          ORDER BY m.folder",
         &[export.into()],
     )
+}
+
+/// A mag's copy into an export moves on; `done` gets its time, any other state none.
+///
+/// # Errors
+/// A database error.
+pub fn set_state(db: &Db, export: &str, mag: &str, state: ExportState, error: Option<&str>, now: &str) -> Result<()> {
+    let done = (state == ExportState::Done).then_some(now);
+    db.execute(
+        "UPDATE export_mags SET state = ?3, error = ?4, done_at = ?5 WHERE export_id = ?1 AND mag_id = ?2",
+        &[export.into(), mag.into(), state.as_str().into(), Value::from(error), Value::from(done)],
+    )?;
+    touch(db, export, now)
 }
 
 /// A cold-pull request.
@@ -288,7 +302,7 @@ mod tests {
     const X: &str = "cce28b9f-0000-4000-8000-0000000000f3";
 
     #[test]
-    fn an_export_lists_its_clips_with_their_mags_and_its_pulls() {
+    fn an_export_lists_its_mags_with_their_state_and_its_pulls() {
         let s = testkit::server("lib-store");
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("B/C2.MP4", b"two"), ("A/C1.MP4", b"one")]);
@@ -303,14 +317,21 @@ mod tests {
         create(&s.db, &e).unwrap();
         assert!(create(&s.db, &Export { id: "other".into(), ..e.clone() }).is_err(), "names are unique");
         assert_eq!(by_name(&s.db, "Cutaways").unwrap(), Some(e.clone()));
-        add_clip(&s.db, X, &testkit::clip_id(M, 0), "t2").unwrap();
-        add_clip(&s.db, X, &testkit::clip_id(M, 1), "t3").unwrap();
-        assert!(add_clip(&s.db, X, &testkit::clip_id(M, 1), "t4").is_err(), "once per export");
-        let list = clips(&s.db, X).unwrap();
-        assert_eq!(list.iter().map(|c| c.rel.as_str()).collect::<Vec<_>>(), ["A/C1.MP4", "B/C2.MP4"]);
-        assert_eq!((list[0].mag_status, list[0].copy_status), (MagStatus::Online, CopyStatus::Pending));
-        assert_eq!(get(&s.db, X).unwrap().unwrap().updated_at, "t3");
-        request_pull(&s.db, "pull-1", M, X, "op", "t5").unwrap();
+        add_mag(&s.db, X, M, ExportState::Queued, "t2").unwrap();
+        assert!(add_mag(&s.db, X, M, ExportState::Queued, "t3").is_err(), "once per export");
+        let list = mags(&s.db, X).unwrap();
+        assert_eq!((list.len(), list[0].folder.as_str()), (1, testkit::folder(M).as_str()));
+        assert_eq!(
+            (list[0].mag_status, list[0].state, list[0].done_at.as_str()),
+            (MagStatus::Online, ExportState::Queued, "")
+        );
+        set_state(&s.db, X, M, ExportState::Failed, Some("a file did not match"), "t4").unwrap();
+        assert_eq!(mags(&s.db, X).unwrap()[0].error, "a file did not match");
+        set_state(&s.db, X, M, ExportState::Done, None, "t5").unwrap();
+        let m = &mags(&s.db, X).unwrap()[0];
+        assert_eq!((m.state, m.error.as_str(), m.done_at.as_str()), (ExportState::Done, "", "t5"));
+        assert_eq!(get(&s.db, X).unwrap().unwrap().updated_at, "t5");
+        request_pull(&s.db, "pull-1", M, X, "op", "t6").unwrap();
         let pulls = pulls_of(&s.db, X).unwrap();
         assert_eq!((pulls.len(), pulls[0].status, pulls[0].status.open()), (1, PullStatus::Pending, true));
         assert!(!PullStatus::Complete.open());

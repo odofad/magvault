@@ -55,8 +55,8 @@ pub struct LibraryBody {
     /// `export-create`: the export's project and name.
     pub project: String,
     pub name: String,
-    /// `export-add`: the clip's id.
-    pub clip: String,
+    /// `export-add`: the mag's id (a whole mag, PLAN.md D35).
+    pub mag: String,
 }
 
 /// Settings (admin only): the changed `path.conf` roots as (key, value).
@@ -200,7 +200,7 @@ impl Body {
                 line("project", &b.project);
                 line("name", &b.name);
                 line("export", &b.export);
-                line("clip", &b.clip);
+                line("mag", &b.mag);
             }
             Body::Settings(b) => {
                 for (k, v) in &b.roots {
@@ -230,12 +230,8 @@ impl Body {
             Group::Encoder => Body::Encoder(parse_encoder(kv)?),
             Group::Logging => Body::Logging(LogBody { mag: get("mag"), clip: get("clip"), log: parse_log(kv)? }),
             Group::Library => {
-                let b = LibraryBody {
-                    export: get("export"),
-                    project: get("project"),
-                    name: get("name"),
-                    clip: get("clip"),
-                };
+                let b =
+                    LibraryBody { export: get("export"), project: get("project"), name: get("name"), mag: get("mag") };
                 check_card_field("project name", &b.name)?;
                 Body::Library(b)
             }

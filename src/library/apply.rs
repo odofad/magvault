@@ -1,31 +1,27 @@
-//! serve's side of the Library (PLAN.md "Library module", "Export bins"): the export
-//! requests, applied in serve's transaction. The card in `bins/<name>/` is rewritten from the
-//! database at every change, the card before kept as its backup.
+//! serve's side of the Library (PLAN.md "Library module", "Export bins", D35): the export
+//! requests, applied in serve's transaction. An export is a folder in the bins of whole mags,
+//! as ingested; `export-add` puts a mag on it and queues its copy (a cold mag is pulled back
+//! first). The card in `bins/<name>/` is rewritten from the database at every change, the
+//! card before kept as its backup. Exports are the admin's.
 
-use super::card::{CardClip, ExportCard};
-use super::store::{self, Export};
+use super::card::{CardMag, ExportCard};
+use super::store::{self, Export, ExportState};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
-use crate::log::Log;
 use crate::mag::store::{self as mags, MagStatus};
 use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-/// serve: the Library requests clients sent through the gate (PLAN.md "Library module",
-/// client: "Export creates a request on the server"), in the order sent (D2). Only the
-/// Library's actions; applied as the server's own, logged with the key's label. The answer
-/// goes to `<results>/<label>/library-<id>.result`, where the gate waits for it.
-pub fn apply_client_requests(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    use crate::projects::spool::{apply_clients, Held, Queue};
-    apply_clients(cfg, db, log, (spool, results), Queue::Library, &mut Held::default())
-}
+/// Why another account may not ask for an export (D35).
+pub const NOT_ADMIN: &str =
+    "exports are the admin's (the account serve runs as); this account cannot make or change them";
 
 /// Apply a Library request: (serve's answer, the project it concerns).
 ///
 /// # Errors
-/// What makes serve refuse it (a name taken, a clip of another project or already on the
-/// export, nothing to export), or a file or database error.
+/// What makes serve refuse it (a name taken, a mag not in the export's project or already on
+/// it), or a file or database error.
 pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
     apply(cx.cfg, cx.db, r, cx.by, cx.now).map(|(message, project)| Applied::about(message, project))
 }
@@ -33,8 +29,7 @@ pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
 fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     match r.action {
         RequestAction::ExportCreate => create(cfg, db, r, by, now),
-        RequestAction::ExportAdd => add(db, r, now),
-        RequestAction::ExportStart => start(cfg, db, r, by, now),
+        RequestAction::ExportAdd => add(cfg, db, r, by, now),
         other => crate::bail!("{other} is not a Library request"),
     }
 }
@@ -80,7 +75,7 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
 #[cfg(test)]
 pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     let out = db.transaction(|db| apply(cfg, db, r, by, now))?;
-    files(cfg, db, r, now)?;
+    files(cfg, db, r)?;
     Ok(out)
 }
 
@@ -92,16 +87,11 @@ pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -
 /// # Errors
 /// The folder or card cannot be written: serve logs it and says so in its answer.
 pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
-    files(cx.cfg, cx.db, r, cx.now)
+    files(cx.cfg, cx.db, r)
 }
 
-fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
+fn files(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
     let b = r.library()?;
-    let started = match r.action {
-        RequestAction::ExportCreate | RequestAction::ExportAdd => None,
-        RequestAction::ExportStart => Some(now),
-        _ => return Ok(()),
-    };
     let e = export(db, &b.export)?;
     if r.action == RequestAction::ExportCreate {
         let dir = folder(cfg, &e);
@@ -109,74 +99,49 @@ fn files(cfg: &Config, db: &Db, r: &Request, now: &str) -> Result<()> {
             crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot create {}: {err}", dir.display()))
         })?;
     }
-    write_card(cfg, db, &e, started)
+    write_card(cfg, db, &e)
 }
 
-/// A clip onto the export: of the export's project, once.
-fn add(db: &Db, r: &Request, now: &str) -> Result<(String, String)> {
+/// A whole mag onto the export: one of the export's project, once. Its copy is queued; a cold
+/// mag gets a cold-pull request for the Zmag manager first (once per mag and export).
+fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     let b = r.library()?;
     let e = export(db, &b.export)?;
-    let place = mags::clip_place(db, &b.clip)?.ok_or_else(|| Error::new(format!("no clip {}", b.clip)))?;
-    let m = mags::get(db, &place.mag)?.ok_or_else(|| Error::new(format!("no mag {}", place.mag)))?;
-    if m.project_id != e.project_id {
-        let theirs = crate::projects::store::by_id(db, &m.project_id)?.map(|p| p.label()).unwrap_or_default();
-        crate::bail!("{} is in {theirs}; {} is an export of another project", place.rel, e.name);
+    let m = mags::get(db, &b.mag)?.ok_or_else(|| Error::new(format!("no mag {}", b.mag)))?;
+    if !mags::projects_of(db, &m.id)?.iter().any(|p| p.project_id == e.project_id) {
+        crate::bail!("{} is not in the project of {}", m.folder, e.name);
     }
-    if store::clips(db, &e.id)?.iter().any(|c| c.clip_id == b.clip) {
-        crate::bail!("{} is on {} already", place.rel, e.name);
+    if store::mags(db, &e.id)?.iter().any(|x| x.mag_id == m.id) {
+        crate::bail!("{} is on {} already", m.folder, e.name);
     }
-    store::add_clip(db, &e.id, &b.clip, now)?;
-    let n = store::clips(db, &e.id)?.len();
-    Ok((format!("{} added to {} ({n} clip(s))", place.rel, e.name), e.project_id))
-}
-
-/// `e`: the cold mags on the export get a cold-pull request each (once per export); the card
-/// says when the export started. The media copy comes in a later pass.
-fn start(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
-    let b = r.library()?;
-    let e = export(db, &b.export)?;
-    let clips = store::clips(db, &e.id)?;
-    if clips.is_empty() {
-        crate::bail!("nothing on {} yet", e.name);
+    let cold = m.status == MagStatus::Cold;
+    let open = store::pulls_of(db, &e.id)?.into_iter().any(|p| p.mag_id == m.id && p.status.open());
+    if cold && !open {
+        store::request_pull(db, &crate::util::uuid_v4()?, &m.id, &e.id, by, now)?;
     }
-    let open: Vec<String> =
-        store::pulls_of(db, &e.id)?.into_iter().filter(|p| p.status.open()).map(|p| p.mag_id).collect();
-    let mut cold: Vec<&str> =
-        clips.iter().filter(|c| c.mag_status == MagStatus::Cold).map(|c| c.mag_id.as_str()).collect();
-    cold.dedup();
-    let mut asked = 0;
-    for mag in cold.iter().filter(|m| !open.iter().any(|o| o == *m)) {
-        store::request_pull(db, &crate::util::uuid_v4()?, mag, &e.id, by, now)?;
-        asked += 1;
-    }
-    store::touch(db, &e.id, now)?;
-    // For outside scripts, committed with the start (PLAN.md D29).
+    store::add_mag(db, &e.id, &m.id, if cold { ExportState::Pulling } else { ExportState::Queued }, now)?;
+    // For outside scripts, committed with the add (PLAN.md D29).
     let f = [
         ("export", e.name.clone()),
         ("export_id", e.id.clone()),
         ("export_path", folder(cfg, &e).display().to_string()),
-        ("clips", clips.len().to_string()),
-        ("cold_pulls", (asked + open.len()).to_string()),
+        ("mag", m.folder.clone()),
+        ("clips", mags::clips_of(db, &m.id)?.len().to_string()),
+        ("cold_pulls", u8::from(cold).to_string()),
         ("by", by.to_string()),
     ];
     crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
-    let warm = clips.iter().filter(|c| c.mag_status == MagStatus::Online).count();
-    let mut msg = format!("export {} started: {warm} warm clip(s) (the media copy comes later)", e.name);
-    if asked > 0 || !open.is_empty() {
-        msg.push_str(&format!("; cold mag(s): {asked} pull request(s) for the Zmag manager"));
-        if !open.is_empty() {
-            msg.push_str(&format!(", {} asked before", open.len()));
-        }
-    }
-    Ok((msg, e.project_id))
+    let n = store::mags(db, &e.id)?.len();
+    let how = if cold { "cold: a pull request for the Zmag manager first" } else { "its copy is queued" };
+    Ok((format!("{} added to {} ({n} mag(s)); {how}", m.folder, e.name), e.project_id))
 }
 
-/// Rewrite the export's card from the database (`started` given, or kept from the card).
+/// Rewrite the export's card from the database.
 ///
 /// # Errors
-/// The old card is there but cannot be read: refused, never rewritten without its
-/// `started` and `notes` lines.
-fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Result<()> {
+/// The old card is there but cannot be read: refused, never rewritten without its `notes`
+/// line.
+fn write_card(cfg: &Config, db: &Db, e: &Export) -> Result<()> {
     let dir = folder(cfg, e);
     let old = ExportCard::load(&dir)
         .map_err(|err| {
@@ -187,15 +152,9 @@ fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Resul
         })?
         .unwrap_or_default();
     let p = crate::projects::store::by_id(db, &e.project_id)?;
-    let clips = store::clips(db, &e.id)?
+    let mags = store::mags(db, &e.id)?
         .into_iter()
-        .map(|c| CardClip {
-            source_path: cfg.paths.mags.join(&c.mag_folder).join(&c.rel).display().to_string(),
-            mag_folder: c.mag_folder,
-            original_filename: c.original_filename,
-            in_point: c.in_point,
-            out_point: c.out_point,
-        })
+        .map(|m| CardMag { folder: m.folder, state: m.state.as_str().to_string() })
         .collect();
     let card = ExportCard {
         name: e.name.clone(),
@@ -204,9 +163,8 @@ fn write_card(cfg: &Config, db: &Db, e: &Export, started: Option<&str>) -> Resul
         created: e.created_at.clone(),
         created_by: e.created_by.clone(),
         updated: store::get(db, &e.id)?.map(|x| x.updated_at).unwrap_or_default(),
-        started: started.map(str::to_string).unwrap_or(old.started),
         notes: old.notes,
-        clips,
+        mags,
     };
     card.write(&dir)
 }
@@ -243,7 +201,7 @@ mod tests {
         fill(&mut r);
         let now = "2026-12-08T20:00:00Z";
         let out = s.db.transaction(|db| apply(&s.cfg, db, &r, "odofad", now))?;
-        files(&s.cfg, &s.db, &r, now)?;
+        files(&s.cfg, &s.db, &r)?;
         Ok(out)
     }
 
@@ -254,8 +212,8 @@ mod tests {
         .unwrap();
     }
 
-    fn add(s: &Server, clip: String) -> Result<(String, String)> {
-        req(s, RequestAction::ExportAdd, |r| r.library_mut().clip = clip)
+    fn add(s: &Server, mag: &str) -> Result<(String, String)> {
+        req(s, RequestAction::ExportAdd, |r| r.library_mut().mag = mag.into())
     }
 
     fn card(s: &Server) -> ExportCard {
@@ -263,7 +221,7 @@ mod tests {
     }
 
     #[test]
-    fn an_export_is_a_bins_folder_whose_card_follows_every_add() {
+    fn an_export_is_a_bins_folder_of_whole_mags_whose_card_follows_every_add() {
         let s = install("lib-apply-add");
         create(&s);
         let c = card(&s);
@@ -271,31 +229,35 @@ mod tests {
             (c.name.as_str(), c.project_name.as_str(), c.created_by.as_str()),
             ("Bamba-Cutaways", "Bamba", "odofad")
         );
-        assert!(c.clips.is_empty());
-        let (msg, project) = add(&s, testkit::clip_id(WARM, 1)).unwrap();
-        assert_eq!((msg.as_str(), project.as_str()), ("A/C2.MP4 added to Bamba-Cutaways (1 clip(s))", P));
-        add(&s, testkit::clip_id(COLD, 0)).unwrap();
+        assert!(c.mags.is_empty());
+        let (msg, project) = add(&s, WARM).unwrap();
+        let warm = testkit::folder(WARM);
+        assert_eq!(msg, format!("{warm} added to Bamba-Cutaways (1 mag(s)); its copy is queued"));
+        assert_eq!(project, P);
+        assert!(store::pulls_of(&s.db, X).unwrap().is_empty(), "a warm mag needs no pull");
+        let (msg, _) = add(&s, COLD).unwrap();
+        assert!(msg.ends_with("(2 mag(s)); cold: a pull request for the Zmag manager first"), "{msg}");
+        let pulls = store::pulls_of(&s.db, X).unwrap();
+        assert_eq!((pulls.len(), pulls[0].mag_id.as_str(), pulls[0].status), (1, COLD, PullStatus::Pending));
         let c = card(&s);
-        assert_eq!(c.clips.iter().map(|c| c.original_filename.as_str()).collect::<Vec<_>>(), ["C2.MP4", "C10.MP4"]);
-        assert!(c.clips[1].source_path.ends_with(&format!("{}/B/C10.MP4", testkit::folder(COLD))));
+        let got: Vec<(&str, &str)> = c.mags.iter().map(|m| (m.folder.as_str(), m.state.as_str())).collect();
+        let cold = testkit::folder(COLD);
+        let mut want = vec![(warm.as_str(), "queued"), (cold.as_str(), "pulling")];
+        want.sort();
+        assert_eq!(got, want);
         let backup =
             std::fs::read_to_string(s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::BACKUP_NAME));
-        assert_eq!(ExportCard::parse(&backup.unwrap()).unwrap().clips.len(), 1, "the card before");
-        // Refused: twice, another project's clip, a taken name.
-        assert!(add(&s, testkit::clip_id(WARM, 1)).unwrap_err().msg().contains("already"));
-        assert!(add(&s, testkit::clip_id(OTHER, 0)).unwrap_err().msg().contains("is in Karoo"));
+        assert_eq!(ExportCard::parse(&backup.unwrap()).unwrap().mags.len(), 1, "the card before");
+        let started = s.db.query("SELECT seq FROM event_outbox WHERE event = 'export-started'", &[]).unwrap();
+        assert_eq!(started.len(), 2, "one per mag added");
+        // Refused: twice, another project's mag, a taken name.
+        assert!(add(&s, WARM).unwrap_err().msg().contains("already"));
+        assert!(add(&s, OTHER).unwrap_err().msg().contains("is not in the project of Bamba-Cutaways"));
         let again = req(&s, RequestAction::ExportCreate, |r| {
             (r.library_mut().export, r.library_mut().name, r.library_mut().project) =
                 ("cce28b9f-0000-4000-8000-0000000000c2".into(), "Bamba-Cutaways".into(), P.into())
         });
         assert!(again.unwrap_err().msg().contains("already named"));
-        // A card that is there but cannot be read (a folder in its place) is not rewritten
-        // without its started and notes lines: the add is refused.
-        let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
-        std::fs::remove_file(&card_file).unwrap();
-        std::fs::create_dir(&card_file).unwrap();
-        let e = add(&s, testkit::clip_id(WARM, 0)).unwrap_err().into_msg();
-        assert!(e.starts_with("cannot read the export card of Bamba-Cutaways: "), "{e}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -313,40 +275,19 @@ mod tests {
         assert!(failed.is_err());
         assert!(!s.cfg.paths.bins.join("Bamba-Cutaways").exists(), "no folder without the row");
         apply_for_test(&s.cfg, &s.db, &r, "odofad", "t").unwrap();
-        assert!(card(&s).clips.is_empty(), "sent again: created, with its card");
+        assert!(card(&s).mags.is_empty(), "sent again: created, with its card");
         // When the files cannot be written after the commit, serve says so in its answer.
         let log = crate::log::Log::new(&s.cfg.paths.logs);
-        let mut add = Request::new(RequestAction::ExportAdd).unwrap();
-        (add.library_mut().export, add.library_mut().clip) = (X.into(), testkit::clip_id(WARM, 0));
+        let add = Request::export_add(X, WARM).unwrap();
         let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
         std::fs::remove_file(&card_file).unwrap();
         std::fs::create_dir(&card_file).unwrap();
         let (msg, _) = crate::projects::apply(&s.cfg, &s.db, &log, &add, "odofad").unwrap();
-        assert!(msg.contains("added to Bamba-Cutaways (1 clip(s)); but its files were not written: "), "{msg}");
+        assert!(
+            msg.contains("added to Bamba-Cutaways (1 mag(s)); its copy is queued; but its files were not written: "),
+            "{msg}"
+        );
         assert!(testkit::log_text(&s.cfg.paths.logs).contains("ERROR  library   export-add: done, but its files"));
-        let _ = std::fs::remove_dir_all(&s.root);
-    }
-
-    #[test]
-    fn export_start_asks_the_zmag_manager_once_per_cold_mag() {
-        let s = install("lib-apply-start");
-        create(&s);
-        assert!(req(&s, RequestAction::ExportStart, |_| {}).unwrap_err().msg().contains("nothing on"));
-        add(&s, testkit::clip_id(WARM, 0)).unwrap();
-        add(&s, testkit::clip_id(WARM, 1)).unwrap();
-        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
-        assert!(msg.ends_with("2 warm clip(s) (the media copy comes later)"), "no cold mag, no pull: {msg}");
-        assert!(store::pulls_of(&s.db, X).unwrap().is_empty());
-        assert_eq!(card(&s).started, "2026-12-08T20:00:00Z");
-        add(&s, testkit::clip_id(COLD, 0)).unwrap();
-        assert_eq!(card(&s).started, "2026-12-08T20:00:00Z", "an add keeps the start");
-        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
-        assert!(msg.contains("cold mag(s): 1 pull request(s)"), "{msg}");
-        let pulls = store::pulls_of(&s.db, X).unwrap();
-        assert_eq!((pulls.len(), pulls[0].mag_id.as_str(), pulls[0].status), (1, COLD, PullStatus::Pending));
-        let (msg, _) = req(&s, RequestAction::ExportStart, |_| {}).unwrap();
-        assert!(msg.contains("0 pull request(s) for the Zmag manager, 1 asked before"), "{msg}");
-        assert_eq!(store::pulls_of(&s.db, X).unwrap().len(), 1, "once per mag and export");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

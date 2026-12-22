@@ -14,7 +14,7 @@ pub(super) fn library() -> App {
     a
 }
 
-/// The export Bamba-Cutaways with the warm mag's second clip and a clip of the cold mag.
+/// The export Bamba-Cutaways with both of Bamba's mags, whole.
 pub(super) fn with_export(a: &mut App) {
     fixtures::with_export(&mut a.lib);
 }
@@ -35,13 +35,14 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "20250517_0cd8e1",
             "warm",
             "cold",
-            " +A001_C002.mov",
+            "▶ +20250517_0cd8e1",
+            "A001_C002.mov",
             "Export list (exportcard.txt)",
             "name  Bamba-Cutaways",
-            "B002_C010.mov",
-            "e starts the export.",
+            "20250412_55d0aa",
+            "pulling",
             "Export list   warm 1   cold 1   pulling 0",
-            "a add to list · e export",
+            "a add the mag to the export",
         ] {
             assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
         }
@@ -53,13 +54,11 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
 }
 
 #[test]
-fn a_started_export_shows_its_cold_pull_and_the_name_prompt_its_rules() {
+fn an_export_shows_its_cold_pull_and_the_name_prompt_its_rules() {
     let mut a = library();
     assert!(screen(&a, 120, 36).contains("no export open: a asks for its name"));
     with_export(&mut a);
-    fixtures::started(&mut a.lib);
     let s = screen(&a, 120, 36);
-    assert!(s.contains("started 2026-12-08T21:00:00Z"), "{s}");
     assert!(s.contains("pull requested: 20250412_55d0aa"), "{s}");
     let mut a = library();
     let x =

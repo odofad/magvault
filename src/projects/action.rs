@@ -32,7 +32,6 @@ crate::text_enum! {
         LogRevert = "log-revert",
         ExportCreate = "export-create",
         ExportAdd = "export-add",
-        ExportStart = "export-start",
         SettingsSave = "settings-save",
         KeyAdd = "key-add",
         KeyRevoke = "key-revoke",
@@ -100,8 +99,9 @@ impl Group {
     /// The admin's only (the account serve runs as).
     pub fn admin_only(self) -> bool {
         match self {
-            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles => true,
-            Group::Project | Group::Logging | Group::Library | Group::Lists => false,
+            // Exports are the admin's (PLAN.md D35).
+            Group::Encoder | Group::Settings | Group::Keys | Group::Zmag | Group::Profiles | Group::Library => true,
+            Group::Project | Group::Logging | Group::Lists => false,
         }
     }
 }
@@ -125,8 +125,7 @@ impl RequestAction {
             LogClip => &[K::Clip, K::Log],
             LogCard | LogComplete | LogReopen | LogRevert => &[K::Mag],
             ExportCreate => &[K::Export, K::Project, K::Name],
-            ExportAdd => &[K::Export, K::Clip],
-            ExportStart => &[K::Export],
+            ExportAdd => &[K::Export, K::Mag],
             SettingsSave => &[K::Setting],
             KeyAdd => &[K::Name, K::PublicKey],
             KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
@@ -148,7 +147,7 @@ impl RequestAction {
                 Group::Encoder
             }
             LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
-            ExportCreate | ExportAdd | ExportStart => Group::Library,
+            ExportCreate | ExportAdd => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
@@ -261,7 +260,7 @@ mod tests {
             [
                 ("encoder", true, 8),
                 ("keys", true, 2),
-                ("library", false, 3),
+                ("library", true, 2),
                 ("lists", false, 4),
                 ("logging", false, 5),
                 ("profiles", true, 2),

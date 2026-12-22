@@ -54,7 +54,7 @@ impl Source for Database<'_> {
         Ok(lg::parse_exports(&lg::exports_text(&self.db)?))
     }
     fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        Ok(lg::parse_export(&lg::export_text(self.cfg, &self.db, id)?))
+        Ok(lg::parse_export(&lg::export_text(&self.db, id)?))
     }
 }
 

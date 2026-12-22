@@ -281,9 +281,11 @@ run "mags pull: gone with the client Library (D35)" ms mags pull "$LM"
 run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field
 run "exports new: the same name" ms exports new Cuts --project Field
-run "exports add" ms exports add Cuts "$LM" "$LC"
+run "exports add (a whole mag)" ms exports add Cuts "$LM"
+run "exports add: the same mag again" ms exports add Cuts "$LM"
+run "exports add --all: nothing left" ms exports add Cuts --all
 run "exports show" ms exports show Cuts
-run "exports start" ms exports start Cuts
+run "exports start: gone (D35)" ms exports start Cuts
 run "client logging refused" mc logging
 run "client mags show (through the gate)" mc mags show "$LM"
 run "client exports: the server admin's (D35)" mc exports show Cuts

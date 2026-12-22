@@ -623,24 +623,25 @@ EXAMPLE
 ";
 
 pub(super) const EXPORTS: &str = "\
-magvault exports — export lists (server)
+magvault exports — exports of whole mags (server)
 
-The Library's export list, the server admin's (PLAN.md D35). Each change is a request to
-serve. Starting an export asks for its cold mags to be pulled back from a zmag; the media
-copy into bins/ comes in Phase 8a. `magvault bins` shows the export folders.
+An export is a folder in the bins holding whole mags, as ingested (PLAN.md D35); the
+server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
+is pulled back from a zmag first. The media copy into bins/ comes in Phase 8a's next step.
+`magvault bins` shows the export folders.
 
 USAGE
   magvault exports [list]                 each export and its project
-  magvault exports show <export>          its clips with their mag's state; cold pulls
+  magvault exports show <export>          its mags with where each copy stands; cold pulls
   magvault exports new <name> --project <p>
                                           letters, digits, - _ . (the folder in bins/)
-  magvault exports add <export> <mag> <clip>...
-                                          clips by their path in the mag
-  magvault exports start <export>
+  magvault exports add <export> <mag>...  whole mags, by display name, folder or UUID
+  magvault exports add <export> --all     every mag of the export's project not on it yet
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 A001/C002.MP4
+  magvault exports new Bamba-cuts --project Bamba
+  magvault exports add Bamba-cuts 2026_12_03_Bamba_FX6_Mag04
 ";
 
 pub(super) const LOCATIONS: &str = "\

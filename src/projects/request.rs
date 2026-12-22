@@ -478,9 +478,10 @@ mod tests {
         assert_eq!(Request::parse(&create.render()).unwrap(), create);
         create.library_mut().name = "has space".into();
         assert!(Request::parse(&create.render()).unwrap_err().msg().contains("export name"));
-        let start = Request::new(RequestAction::ExportStart).unwrap();
-        assert!(Request::parse(&start.render()).unwrap_err().msg().contains("export is not an export UUID"));
-        assert_eq!(RequestAction::ExportStart.module(), "library");
+        let empty = Request::new(RequestAction::ExportAdd).unwrap();
+        assert!(Request::parse(&empty.render()).unwrap_err().msg().contains("export is not an export UUID"));
+        assert_eq!(RequestAction::ExportAdd.module(), "library");
+        assert!(RequestAction::ExportAdd.is_admin_only(), "exports are the admin's (D35)");
     }
 
     #[test]
@@ -512,7 +513,6 @@ mod tests {
                 "log-revert",
                 "export-create",
                 "export-add",
-                "export-start",
                 "settings-save",
                 "key-add",
                 "key-revoke",

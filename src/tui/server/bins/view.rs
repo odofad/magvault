@@ -29,7 +29,7 @@ pub fn draw(f: &mut Frame, area: Rect, app: &App) {
 fn status_style(s: BinStatus) -> Style {
     match s {
         BinStatus::Done => good(),
-        BinStatus::Cold | BinStatus::Copying => warn(),
+        BinStatus::Cold | BinStatus::Copying | BinStatus::Failed => warn(),
         BinStatus::Warm => Style::default(),
     }
 }
@@ -110,24 +110,21 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
         lines.push(Line::styled(cut(&format!(" {:<14}{}", "folder", x.dir.display()), w), dim()));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::raw(" Clips"));
-    lines.push(Line::styled(format!("   {:<18}{:<10}{:<10}status", "original_filename", "in", "out"), dim()));
-    let mut last = "";
-    let dot = |s: &str| if s.is_empty() { "·".to_string() } else { s.to_string() };
-    for k in &x.clips {
-        if k.mag_folder != last {
-            last = &k.mag_folder;
-            lines.push(Line::raw(cut(&format!(" {}", k.mag_name), w)));
-        }
-        let head = format!("   {:<18}{:<10}{:<10}", cut(&k.original_filename, 17), dot(&k.in_point), dot(&k.out_point));
-        lines.push(Line::from(vec![Span::raw(head), Span::styled(k.status.as_str(), status_style(k.status))]));
+    lines.push(Line::raw(" Mags (whole, as ingested)"));
+    let pad = w.saturating_sub(11);
+    lines.push(Line::styled(format!("   {:<pad$}status", "mag", pad = pad.saturating_sub(2)), dim()));
+    for m in &x.mags {
+        // d: the folder it is copied under; else its name in the export's project.
+        let shown = if detail == Detail::Tech { &m.folder } else { &m.name };
+        let head = format!("   {:<pad$}", cut(shown, pad.saturating_sub(3)), pad = pad.saturating_sub(2));
+        lines.push(Line::from(vec![Span::raw(head), Span::styled(m.status.as_str(), status_style(m.status))]));
     }
     if let Some(s) = x.status() {
         lines.push(Line::from(vec![Span::raw(" Export status: "), Span::styled(s.as_str(), status_style(s))]));
     }
     let counts: Vec<String> = x.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
-    let counts = if counts.is_empty() { "no clips on the card yet".to_string() } else { counts.join(" · ") };
-    lines.push(Line::raw(format!(" clips: {counts}")));
+    let counts = if counts.is_empty() { "no mags on the card yet".to_string() } else { counts.join(" · ") };
+    lines.push(Line::raw(format!(" mags: {counts}")));
 }
 
 fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
@@ -209,12 +206,12 @@ mod tests {
                 "project_name  Bamba_Cutaways",
                 "created       2026-11-22T14:30:00 by odofad",
                 "notes         rough cut cutaways",
-                "20261120_f4e219",
-                "00:01:12  00:01:45  done",
+                "Mags (whole, as ingested)",
+                "2025_11_18_Bamba_Cutaways_FX6_Mag01",
                 "Export status: cold",
-                "clips: 2 done · 1 copying · 1 warm · 2 cold",
+                "mags: 1 done · 1 copying · 1 cold",
                 "bins/Bamba-Cutaways/",
-                "A001_C003.mov (copying)",
+                "20261121_9c0d11/  (copying)",
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
                 "e / l  open in Library for editing",

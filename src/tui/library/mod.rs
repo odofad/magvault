@@ -55,9 +55,9 @@ pub struct Library {
     pub export: Option<ExportView>,
     /// Every export's name and project: a name typed again reopens that export.
     pub exports: Vec<crate::library::ExportName>,
-    /// The first `a`: the export's name being typed, and the clip it adds.
+    /// The first `a`: the export's name being typed, and the mag it adds.
     pub naming: Option<TextInput>,
-    pub naming_clip: String,
+    pub naming_mag: String,
     /// Why the name was not taken, or a key's refusal.
     pub note: Option<String>,
     pub error: Option<String>,
@@ -112,36 +112,37 @@ impl Library {
         self.select.take().unwrap_or_else(|| self.selected())
     }
 
-    /// The clip is on the export list.
-    pub fn listed(&self, clip: &str) -> bool {
-        self.export.as_ref().is_some_and(|e| e.clips.iter().any(|c| c.clip_id == clip))
+    /// The mag is on the export (a whole mag, PLAN.md D35).
+    pub fn listed(&self, mag: &str) -> bool {
+        self.export.as_ref().is_some_and(|e| e.mags.iter().any(|m| m.mag_id == mag))
     }
 
-    /// Clips on the export list by their mag's state: (warm, cold, pulling).
+    /// Mags on the export by their state on the server: (warm, cold, pulling).
     pub fn strip(&self) -> (usize, usize, usize) {
-        let clips = self.export.as_ref().map(|e| e.clips.as_slice()).unwrap_or_default();
-        let n = |s: MagStatus| clips.iter().filter(|c| c.mag_status == s).count();
+        let mags = self.export.as_ref().map(|e| e.mags.as_slice()).unwrap_or_default();
+        let n = |s: MagStatus| mags.iter().filter(|m| m.mag_status == s).count();
         (n(MagStatus::Online), n(MagStatus::Cold), n(MagStatus::Pulling))
     }
 
-    /// `a`: the selected clip onto the export; the first time, ask for the export's name.
+    /// `a`: the selected mag onto the export, whole; the first time, ask for the export's
+    /// name. serve queues its copy.
     pub fn add(&mut self) -> Option<Vec<Request>> {
-        let clip = self.clip()?.clone();
+        let mag = self.mag()?.clone();
         self.note = None;
-        if self.listed(&clip.id) {
-            self.note = Some(format!("{} is on the export list already", clip.rel));
-            return None;
-        }
         // An export belongs to one project: in another project `a` closes it (its name
         // reopens it later) and asks for one of this project's.
         let other = |e: &ExportView| self.project().is_some_and(|p| p.id != e.project_id);
         if self.export.as_ref().is_none_or(other) {
             (self.export, self.export_id) = (None, String::new());
             self.naming = Some(TextInput::new("", crate::library::NAME_MAX));
-            self.naming_clip = clip.id;
+            self.naming_mag = mag.id;
             return None;
         }
-        Some(vec![Request::export_add(&self.export_id, &clip.id).ok()?])
+        if self.listed(&mag.id) {
+            self.note = Some(format!("{} is on the export already", mag.folder));
+            return None;
+        }
+        Some(vec![Request::export_add(&self.export_id, &mag.id).ok()?])
     }
 
     /// This project's exports, by name (the name prompt offers them).
@@ -151,7 +152,7 @@ impl Library {
     }
 
     /// Enter on the name: an export of this project by that name is reopened and gets the
-    /// clip; a new name is created by serve, then gets the clip. A name another project's
+    /// mag; a new name is created by serve, then gets the mag. A name another project's
     /// export has is refused here, so nothing is sent.
     pub fn name_entered(&mut self) -> Option<Vec<Request>> {
         let name = self.naming.as_ref()?.text().trim().to_string();
@@ -173,19 +174,10 @@ impl Library {
                 reqs.push(Request::export_create(&self.export_id, &project, &name).ok()?);
             }
         }
-        reqs.push(Request::export_add(&self.export_id, &std::mem::take(&mut self.naming_clip)).ok()?);
+        reqs.push(Request::export_add(&self.export_id, &std::mem::take(&mut self.naming_mag)).ok()?);
         self.naming = None;
         self.note = None;
         Some(reqs)
-    }
-
-    /// `e`: start the export.
-    pub fn start(&mut self) -> Option<Vec<Request>> {
-        if self.export.is_none() {
-            self.note = Some("nothing to export yet: a adds the selected clip".into());
-            return None;
-        }
-        Some(vec![Request::export_start(&self.export_id).ok()?])
     }
 
     /// Tab / Shift-Tab, Left / Right, Enter: the next or previous pane, round.
@@ -254,9 +246,9 @@ pub enum Waiting {
 #[cfg(test)]
 pub(crate) mod fixtures {
     //! The screen on two projects, the first with a warm and a cold mag and three clips of
-    //! the warm one; an export of two of its clips. Both TUIs' tests use them.
+    //! the warm one; an export of both mags.
     use super::*;
-    use crate::library::store::{ColdPull, CopyStatus, ExportClip, PullStatus};
+    use crate::library::store::{ColdPull, ExportMag, ExportState, PullStatus};
     use crate::projects::store::{Kind, ProjectStatus};
 
     pub const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -285,47 +277,37 @@ pub(crate) mod fixtures {
         l.clips = (1..=3).map(|n| ClipRow { id: clip_id(n), rel: format!("A001_C00{n}.mov") }).collect();
     }
 
-    fn export_clip(clip: String, mag: &str, folder: &str, status: MagStatus, name: &str) -> ExportClip {
-        ExportClip {
-            clip_id: clip,
+    fn export_mag(mag: &str, folder: &str, status: MagStatus, state: ExportState) -> ExportMag {
+        ExportMag {
             mag_id: mag.into(),
-            mag_folder: folder.into(),
+            folder: folder.into(),
             mag_status: status,
-            rel: name.into(),
-            original_filename: name.into(),
-            in_point: String::new(),
-            out_point: String::new(),
-            copy_status: CopyStatus::Pending,
+            state,
+            error: String::new(),
+            added_at: String::new(),
+            done_at: String::new(),
         }
     }
 
-    /// The export Bamba-Cutaways with the warm mag's second clip and a clip of the cold mag.
+    /// The export Bamba-Cutaways with the warm mag (queued) and the cold one (its pull
+    /// asked for).
     pub fn with_export(l: &mut Library) {
         l.export_id = X.into();
         l.export = Some(ExportView {
             id: X.into(),
             name: "Bamba-Cutaways".into(),
             project_id: P.into(),
-            started: String::new(),
-            clips: vec![
-                export_clip(clip_id(2), WARM, "20250517_0cd8e1", MagStatus::Online, "A001_C002.mov"),
-                export_clip(clip_id(9), COLD, "20250412_55d0aa", MagStatus::Cold, "B002_C010.mov"),
+            mags: vec![
+                export_mag(WARM, "20250517_0cd8e1", MagStatus::Online, ExportState::Queued),
+                export_mag(COLD, "20250412_55d0aa", MagStatus::Cold, ExportState::Pulling),
             ],
-            pulls: Vec::new(),
-        });
-    }
-
-    /// The export started: its cold mag's pull requested.
-    pub fn started(l: &mut Library) {
-        if let Some(e) = l.export.as_mut() {
-            e.started = "2026-12-08T21:00:00Z".into();
-            e.pulls = vec![ColdPull {
+            pulls: vec![ColdPull {
                 id: "p".into(),
                 mag_id: COLD.into(),
                 export_id: X.into(),
                 status: PullStatus::Pending,
-            }];
-        }
+            }],
+        });
     }
 }
 
@@ -342,9 +324,8 @@ mod tests {
     }
 
     #[test]
-    fn the_first_add_asks_for_a_name_then_creates_the_export_and_adds_the_clip() {
+    fn the_first_add_asks_for_a_name_then_creates_the_export_and_adds_the_mag() {
         let mut l = library();
-        l.csel = 1;
         assert_eq!(l.add(), None);
         assert!(l.naming.is_some());
         l.naming.as_mut().unwrap().set("has space");
@@ -364,7 +345,7 @@ mod tests {
             crate::util::uuid_ok(&reqs[0].library().unwrap().export)
                 && reqs[1].library().unwrap().export == reqs[0].library().unwrap().export
         );
-        assert_eq!(reqs[1].library().unwrap().clip, clip_id(2));
+        assert_eq!(reqs[1].library().unwrap().mag, WARM, "the selected mag, whole");
         assert!(l.naming.is_none() && l.export_id == reqs[0].library().unwrap().export);
     }
 
@@ -379,6 +360,7 @@ mod tests {
         l.exports =
             vec![name(X, "Bamba-Cutaways", P), name("other", "Karoo-Sel", "cce28b9f-0000-4000-8000-0000000000a2")];
         assert_eq!(l.project_exports(), ["Bamba-Cutaways"]);
+        l.msel = 1;
         l.add();
         l.naming.as_mut().unwrap().set("Karoo-Sel");
         assert_eq!(l.name_entered(), None, "nothing is sent");
@@ -389,37 +371,36 @@ mod tests {
             (reqs.len(), reqs[0].action, reqs[0].library().unwrap().export.as_str()),
             (1, RequestAction::ExportAdd, X)
         );
-        assert_eq!((reqs[0].library().unwrap().clip.clone(), l.export_id.as_str()), (clip_id(1), X));
+        assert_eq!((reqs[0].library().unwrap().mag.as_str(), l.export_id.as_str()), (COLD, X));
     }
 
     #[test]
-    fn later_adds_go_to_the_export_once_and_for_its_project_only() {
+    fn a_mag_goes_on_the_export_once_and_for_its_project_only() {
         let mut l = library();
         with_export(&mut l);
+        assert_eq!(l.add(), None, "the warm mag is on it");
+        assert!(l.note.as_deref().unwrap().contains("already"));
+        if let Some(e) = l.export.as_mut() {
+            e.mags.truncate(1);
+        }
+        l.msel = 1;
         let reqs = l.add().unwrap();
         assert_eq!(
-            (reqs[0].action, reqs[0].library().unwrap().export.as_str(), reqs[0].library().unwrap().clip.clone()),
-            (RequestAction::ExportAdd, X, clip_id(1))
+            (reqs[0].action, reqs[0].library().unwrap().export.as_str(), reqs[0].library().unwrap().mag.as_str()),
+            (RequestAction::ExportAdd, X, COLD)
         );
-        l.csel = 1;
-        assert_eq!(l.add(), None);
-        assert!(l.note.as_deref().unwrap().contains("already"));
         // In another project `a` closes this export and asks for a name.
-        (l.psel, l.csel) = (1, 0);
+        (l.psel, l.msel) = (1, 0);
         assert_eq!(l.add(), None);
         assert!(l.naming.is_some() && l.export.is_none() && l.export_id.is_empty());
     }
 
     #[test]
-    fn export_needs_a_list_and_the_strip_counts_its_clips() {
+    fn the_strip_counts_the_exports_mags_by_their_state() {
         let mut l = library();
-        assert_eq!(l.start(), None);
-        assert!(l.note.as_deref().unwrap().contains("nothing to export"));
         assert_eq!(l.strip(), (0, 0, 0));
         with_export(&mut l);
         assert_eq!(l.strip(), (1, 1, 0));
-        let reqs = l.start().unwrap();
-        assert_eq!((reqs[0].action, reqs[0].library().unwrap().export.as_str()), (RequestAction::ExportStart, X));
     }
 
     #[test]

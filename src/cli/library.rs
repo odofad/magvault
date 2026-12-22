@@ -72,6 +72,7 @@ pub(super) fn client(cmd: &str, cc: &config::ClientConfig, cli: &mut Cli) -> Res
 
 fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
     let project = cli.take("--project");
+    let all = cli.flag(&["--all"]);
     cli.reject_unknown(&[])?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
@@ -84,13 +85,12 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
             vec![export_new(lib, name, &p)?]
         }
         _ if project.is_some() => bail!("--project is for `mags list` and `exports new`"),
+        ("exports", "add", [e]) if all => export_add_all(lib, e)?,
+        _ if all => bail!("--all is for `exports add <export> --all`"),
         ("exports", "list", []) => export_list(lib)?,
         ("exports", "show", [e]) => export_show(lib, &find_export(lib, e)?)?,
-        ("exports", "add", [e, m, clips @ ..]) if !clips.is_empty() => export_add(lib, e, m, clips)?,
-        ("exports", "start", [e]) => {
-            vec![lib.send(&Request::export_start(&find_export(lib, e)?.id)?)?]
-        }
-        ("mags", "list" | "show", _) | ("exports", "list" | "show" | "new" | "add" | "start", _) => {
+        ("exports", "add", [e, mags @ ..]) if !mags.is_empty() => export_add(lib, e, mags)?,
+        ("mags", "list" | "show", _) | ("exports", "list" | "show" | "new" | "add", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
         }
         (_, other, _) => bail!("unknown {cmd} action {other:?} (see `magvault {cmd} --help`)"),
@@ -213,19 +213,32 @@ fn find_export(lib: &dyn Lib, name: &str) -> Result<ExportName> {
         .ok_or_else(|| Error::new(format!("no export {name:?} (see `magvault exports`)")))
 }
 
-/// The export list as the screen shows it: its clips with their mag's state, and the cold
-/// pulls of a started export.
+/// An export as the screen shows it: its mags with where each copy stands, and the cold
+/// pulls it asked for.
 fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
     let v = lib.read().export(&e.id)?.ok_or_else(|| Error::new(format!("the server has no export {:?}", e.name)))?;
-    let started = if v.started.is_empty() { "not started (`exports start`)".to_string() } else { v.started.clone() };
-    let mut out = vec![format!("export   {}", v.name), format!("started  {started}"), String::new()];
-    out.push(format!("clips ({})", v.clips.len()));
-    out.extend(v.clips.iter().map(|c| format!("  {:<46}{:<30}{}", c.mag_folder, c.original_filename, c.mag_status)));
+    let mut out = vec![
+        format!("export   {}", v.name),
+        String::new(),
+        format!("mags ({}: copy, on the server, folder)", v.mags.len()),
+    ];
+    out.extend(v.mags.iter().map(|m| format!("  {:<9}{:<9}{}", m.state, state_word(m.mag_status), m.folder)));
+    if v.mags.is_empty() {
+        out.push("  none yet (`exports add`)".into());
+    }
     if !v.pulls.is_empty() {
         out.push("cold pulls".into());
         out.extend(v.pulls.iter().map(|p| format!("  {}  {}", p.mag_id, p.status)));
     }
     Ok(out)
+}
+
+/// A mag's state on the server as the Library says it.
+fn state_word(s: crate::mag::store::MagStatus) -> &'static str {
+    match s {
+        crate::mag::store::MagStatus::Online => "warm",
+        other => other.as_str(),
+    }
 }
 
 /// `exports new <name> --project <p>`: a name the bins can take, not used yet.
@@ -238,20 +251,24 @@ fn export_new(lib: &dyn Lib, name: &str, key: &str) -> Result<String> {
     lib.send(&Request::export_create(&util::uuid_v4()?, &p.id, name)?)
 }
 
-/// `exports add <export> <mag> <clip>…`: each clip (its path in the mag) added in order.
-fn export_add(lib: &dyn Lib, export: &str, mag: &str, clips: &[String]) -> Result<Vec<String>> {
+/// `exports add <export> <mag>…`: each whole mag (by name, folder or UUID) added in order.
+fn export_add(lib: &dyn Lib, export: &str, keys: &[String]) -> Result<Vec<String>> {
     let e = find_export(lib, export)?;
-    let (_, m) = find_mag(lib, mag)?;
-    let all = lib.read().clips(&m.mag.id)?;
-    let mut reqs = Vec::new();
-    for k in clips {
-        let c = all
-            .iter()
-            .find(|c| c.rel == *k || c.id == *k)
-            .ok_or_else(|| Error::new(format!("no clip {k:?} in {} (see `mags show`)", m.mag.folder)))?;
-        reqs.push(Request::export_add(&e.id, &c.id)?);
+    let ids: Vec<String> = keys.iter().map(|k| find_mag(lib, k).map(|(_, m)| m.mag.id)).collect::<Result<_>>()?;
+    ids.iter().map(|m| lib.send(&Request::export_add(&e.id, m)?)).collect()
+}
+
+/// `exports add <export> --all`: every mag of the export's project not on it yet.
+fn export_add_all(lib: &dyn Lib, export: &str) -> Result<Vec<String>> {
+    let e = find_export(lib, export)?;
+    let on: Vec<String> =
+        lib.read().export(&e.id)?.map(|v| v.mags.into_iter().map(|m| m.mag_id).collect()).unwrap_or_default();
+    let left: Vec<String> =
+        lib.read().mags(&e.project_id)?.into_iter().map(|m| m.mag.id).filter(|id| !on.contains(id)).collect();
+    if left.is_empty() {
+        bail!("every mag of the project is on {} already", e.name);
     }
-    reqs.iter().map(|r| lib.send(r)).collect()
+    left.iter().map(|m| lib.send(&Request::export_add(&e.id, m)?)).collect()
 }
 
 #[cfg(test)]
@@ -313,7 +330,7 @@ mod tests {
             Ok(vec![ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }])
         }
         fn export(&self, _: &str) -> Result<Option<ExportView>> {
-            Ok(Some(ExportView { id: X.into(), name: "Cuts".into(), ..Default::default() }))
+            Ok(Some(ExportView { id: X.into(), name: "Cuts".into(), project_id: P.into(), ..Default::default() }))
         }
     }
 
@@ -349,7 +366,7 @@ mod tests {
         );
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));
         let e = export_show(&f, &find_export(&f, "Cuts").unwrap()).unwrap().join("\n");
-        assert!(e.contains("not started") && e.contains("clips (0)"), "{e}");
+        assert!(e.contains("mags (0: copy, on the server, folder)") && e.contains("none yet"), "{e}");
     }
 
     #[test]
@@ -358,17 +375,20 @@ mod tests {
         assert!(export_new(&f, "Cuts", "Bamba").unwrap_err().msg().contains("already"));
         assert!(export_new(&f, ".hidden", "Bamba").is_err());
         export_new(&f, "Dusk", "Bamba").unwrap();
-        let clips = vec!["A/C1.MP4".to_string()];
-        export_add(&f, "Cuts", "20261201_a", &clips).unwrap();
-        assert!(export_add(&f, "Cuts", "20261201_a", &["A/C9.MP4".to_string()]).is_err());
+        export_add(&f, "Cuts", &["20261201_a".to_string()]).unwrap();
+        assert!(export_add(&f, "Cuts", &["nope".to_string()]).is_err(), "no such mag: nothing sent");
+        // --all: every mag of the export's project, in the list's order.
+        export_add_all(&f, "Cuts").unwrap();
         let sent = f.sent.borrow();
         assert_eq!(
             (sent[0].action, sent[0].library().unwrap().project.as_str(), sent[0].library().unwrap().name.as_str()),
             (RequestAction::ExportCreate, P, "Dusk")
         );
         assert_eq!(
-            (sent[1].action, sent[1].library().unwrap().export.as_str(), sent[1].library().unwrap().clip.as_str()),
-            (RequestAction::ExportAdd, X, C)
+            (sent[1].action, sent[1].library().unwrap().export.as_str(), sent[1].library().unwrap().mag.as_str()),
+            (RequestAction::ExportAdd, X, M)
         );
+        let all: Vec<&str> = sent[2..].iter().map(|r| r.library().unwrap().mag.as_str()).collect();
+        assert_eq!(all.len(), 2, "{all:?}");
     }
 }

@@ -119,15 +119,10 @@ impl Request {
         with(RequestAction::ExportCreate, Body::Library(b))
     }
 
-    /// `export-add`: a clip, by its id.
-    pub fn export_add(export: &str, clip: &str) -> Result<Request> {
-        let b = LibraryBody { export: export.into(), clip: clip.into(), ..LibraryBody::default() };
+    /// `export-add`: a whole mag, by its id; serve queues its copy (PLAN.md D35).
+    pub fn export_add(export: &str, mag: &str) -> Result<Request> {
+        let b = LibraryBody { export: export.into(), mag: mag.into(), ..LibraryBody::default() };
         with(RequestAction::ExportAdd, Body::Library(b))
-    }
-
-    /// `export-start`.
-    pub fn export_start(export: &str) -> Result<Request> {
-        with(RequestAction::ExportStart, Body::Library(LibraryBody { export: export.into(), ..LibraryBody::default() }))
     }
 
     // ---- Settings, keys, zmags ---------------------------------------------------------
@@ -234,7 +229,6 @@ mod tests {
             Request::on_mag(RequestAction::MagEvict, U).unwrap(),
             Request::export_create(U, U, "night-select").unwrap(),
             Request::export_add(U, U).unwrap(),
-            Request::export_start(U).unwrap(),
             Request::settings_save(vec![("bins".into(), "/srv/bins".into())]).unwrap(),
             Request::key_add("cart-p", crate::keys::fixtures::ED_B).unwrap(),
             Request::key_revoke("cart-p").unwrap(),

@@ -137,9 +137,8 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | projects (open and closed), a project's mags with warm / cold, a mag's clips | `magvault mags [--project <p>]`, `mags show <mag>` | done |
-| `a` | add a clip to the export list; the first creates the export (`export-create`, `export-add`) | `magvault exports new <name> --project <p>`, `exports add <export> <mag> <clip>…` | done |
-| `e` | start the export: cold-pull requests for its cold mags (`export-start`) | `magvault exports start <export>` | done |
-| — | the export list (the card) and its cold pulls | `magvault exports`, `exports show <export>` | done |
+| `a` | add the selected mag, whole, to the export; the first creates the export (`export-create`, `export-add`); a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>…` or `--all` | done |
+| — | the export (the card): its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 
 ### Export bins screen
 

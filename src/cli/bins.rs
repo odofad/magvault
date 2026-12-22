@@ -57,7 +57,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
     out
 }
 
-/// `2 warm · 1 cold`, or that the card has no clips.
+/// `2 warm · 1 cold`, or that the card has no mags.
 fn counts(b: &Bin) -> String {
     let c: Vec<String> = b.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
     if c.is_empty() {
@@ -78,23 +78,14 @@ fn show_lines(b: &Bin) -> Vec<String> {
     out.push(format!("project  {} ({})", util::esc(&c.project_name), c.project_uuid));
     out.push(format!("created  {} by {}", c.created, util::esc(&c.created_by)));
     out.push(format!("updated  {}", c.updated));
-    out.push(format!("started  {}", if c.started.is_empty() { "not started" } else { &c.started }));
     if !c.notes.is_empty() {
         out.push(format!("notes    {}", util::esc(&c.notes)));
     }
     out.push(format!("status   {}  ({})", b.status().map(|s| s.as_str()).unwrap_or(""), counts(b)));
     out.push(String::new());
-    out.push("clips (mag, file, in, out, status)".into());
-    let dot = |s: &str| if s.is_empty() { "·".to_string() } else { s.to_string() };
-    for k in &b.clips {
-        out.push(format!(
-            "  {}  {}  {}  {}  {}",
-            k.mag_name,
-            util::esc(&k.original_filename),
-            dot(&k.in_point),
-            dot(&k.out_point),
-            k.status
-        ));
+    out.push(format!("mags ({}: name, status, folder)", b.mags.len()));
+    for m in &b.mags {
+        out.push(format!("  {}  {}  {}", m.name, m.status, util::esc(&m.folder)));
     }
     out.push(String::new());
     out.push("on disk".into());
@@ -108,7 +99,7 @@ fn show_lines(b: &Bin) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::projects::{Request, RequestAction};
+    use crate::projects::Request;
     use crate::testkit;
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -116,7 +107,7 @@ mod tests {
     const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
 
     #[test]
-    fn the_exports_are_listed_and_one_is_shown_with_its_clips_and_folder() {
+    fn the_exports_are_listed_and_one_is_shown_with_its_mags_and_folder() {
         let s = testkit::server("cli-bins");
         assert_eq!(
             list_lines(&bins::scan(&s.cfg, &s.db).unwrap())[0],
@@ -124,10 +115,7 @@ mod tests {
         );
         testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
-        for action in [RequestAction::ExportCreate, RequestAction::ExportAdd] {
-            let mut r = Request::new(action).unwrap();
-            (r.library_mut().export, r.library_mut().name, r.library_mut().project, r.library_mut().clip) =
-                (X.into(), "Cuts".into(), P.into(), testkit::clip_id(M, 0));
+        for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, M).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();
@@ -141,10 +129,13 @@ mod tests {
         assert!(l[2].starts_with("Loose ") && l[2].contains("no card") && l[2].contains("no exportcard.txt"), "{l:?}");
 
         let shown = show_lines(find(&list, "Cuts").unwrap()).join("\n");
-        assert!(shown.contains(&format!("in db    {X}")) && shown.contains("started  not started"), "{shown}");
-        assert!(shown.contains("  C1.MP4  ·  ·  warm") && shown.contains("on disk\n  bins/Cuts/"), "{shown}");
         assert!(
-            shown.contains("  2026_12_01_Bamba_FS5_Mag01  C1.MP4"),
+            shown.contains(&format!("in db    {X}")) && shown.contains("mags (1: name, status, folder)"),
+            "{shown}"
+        );
+        assert!(shown.contains("on disk\n  bins/Cuts/"), "{shown}");
+        assert!(
+            shown.contains(&format!("  2026_12_01_Bamba_FS5_Mag01  warm  {}", testkit::folder(M))),
             "the mag by its name, as the screen (D1)\n{shown}"
         );
         assert!(show_lines(find(&list, "Loose").unwrap()).join("\n").contains("PROBLEM  no exportcard.txt"));

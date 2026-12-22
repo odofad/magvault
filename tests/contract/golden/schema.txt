@@ -105,13 +105,14 @@ CREATE TABLE event_outbox (
   event  TEXT NOT NULL,
   body   TEXT NOT NULL
 );
-CREATE TABLE export_clips (
+CREATE TABLE export_mags (
   export_id   TEXT NOT NULL REFERENCES exports(id),
-  clip_id     TEXT NOT NULL REFERENCES clips(id),
-  in_point    TEXT,
-  out_point   TEXT,
-  copy_status TEXT NOT NULL DEFAULT 'pending' CHECK (copy_status IN ('pending','copying','done','failed')),
-  PRIMARY KEY (export_id, clip_id)
+  mag_id      TEXT NOT NULL REFERENCES mags(id),
+  state       TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','pulling','copying','done','failed')),
+  error       TEXT,
+  added_at    TEXT NOT NULL,
+  done_at     TEXT,
+  PRIMARY KEY (export_id, mag_id)
 );
 CREATE TABLE exports (
   id          TEXT PRIMARY KEY,
@@ -247,4 +248,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-10
+11

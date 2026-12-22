@@ -29,8 +29,9 @@ pub(super) fn not_admin(a: RequestAction) -> &'static str {
         Group::Keys => NOT_ADMIN_KEYS,
         Group::Zmag => crate::zmag::apply::NOT_ADMIN,
         Group::Profiles => crate::profile_edit::NOT_ADMIN,
+        Group::Library => crate::library::apply::NOT_ADMIN,
         // Never asked: these are open to any account that may send requests.
-        Group::Encoder | Group::Project | Group::Logging | Group::Library | Group::Lists => crate::encoder::NOT_ADMIN,
+        Group::Encoder | Group::Project | Group::Logging | Group::Lists => crate::encoder::NOT_ADMIN,
     }
 }
 

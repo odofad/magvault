@@ -6,7 +6,6 @@
 //! These verbs read the server's database (read-only) and the export cards, so the gate
 //! needs the server config: `--config <dir>` on the key's command line.
 
-use super::card::ExportCard;
 use super::store as exports;
 use super::ExportView;
 use crate::config::Config;
@@ -26,7 +25,7 @@ const MAGS_FORMAT_2: &str = "magvault-library-mags/2";
 pub const CLIPS_FORMAT: &str = "magvault-library-clips/2";
 /// The answer before clips had their frame rate (read too: an older server's).
 const CLIPS_FORMAT_1: &str = "magvault-library-clips/1";
-pub const EXPORT_FORMAT: &str = "magvault-library-export/1";
+pub const EXPORT_FORMAT: &str = "magvault-library-export/2";
 pub const EXPORTS_FORMAT: &str = "magvault-library-exports/1";
 const SEP: &str = " | ";
 
@@ -72,7 +71,7 @@ fn read_verb(cfg: &Config, v: LibraryVerb, args: &[&str]) -> Result<String> {
         LibraryVerb::Projects => projects_text(&db),
         LibraryVerb::Mags => mags_text(&db, cfg, &id(args)?),
         LibraryVerb::Clips => clips_text(&db, &cfg.paths.proxies, &id(args)?),
-        LibraryVerb::Export => export_text(cfg, &db, &id(args)?),
+        LibraryVerb::Export => export_text(&db, &id(args)?),
         LibraryVerb::Exports => exports_text(&db),
     }
 }
@@ -248,18 +247,15 @@ pub fn parse_clips(text: &str) -> Vec<LibClip> {
         .collect()
 }
 
-/// `id:`, `name:`, `project:`, `started:`, then `clip: uuid | mag uuid | mag state | mag
-/// folder | file name` and `pull: mag uuid | state` lines.
-pub fn export_text(cfg: &Config, db: &Db, export: &str) -> Result<String> {
+/// `id:`, `name:`, `project:`, then `mag: uuid | mag state | copy state | folder` (the folder
+/// last) and `pull: mag uuid | state` lines.
+pub fn export_text(db: &Db, export: &str) -> Result<String> {
     let mut out = version_line(EXPORT_FORMAT);
     let Some(e) = exports::get(db, export)? else { return Ok(out) };
-    let card = ExportCard::load(&cfg.paths.bins.join(&e.name))
-        .map_err(|err| unreadable(&format!("the export card of {} in bins", e.name), &err))?;
-    let started = card.map(|c| c.started).unwrap_or_default();
-    out.push_str(&format!("id: {}\nname: {}\nproject: {}\nstarted: {started}\n", e.id, e.name, e.project_id));
-    for c in exports::clips(db, export)? {
-        let f = [c.clip_id.as_str(), &c.mag_id, c.mag_status.as_str(), &c.mag_folder, &c.original_filename];
-        out.push_str(&format!("clip: {}\n", f.join(SEP)));
+    out.push_str(&format!("id: {}\nname: {}\nproject: {}\n", e.id, e.name, e.project_id));
+    for m in exports::mags(db, export)? {
+        let f = [m.mag_id.as_str(), m.mag_status.as_str(), m.state.as_str(), &m.folder];
+        out.push_str(&format!("mag: {}\n", f.join(SEP)));
     }
     for p in exports::pulls_of(db, export)? {
         out.push_str(&format!("pull: {}{SEP}{}\n", p.mag_id, p.status));
@@ -299,8 +295,7 @@ pub fn parse_export(text: &str) -> Option<ExportView> {
             "id" => e.id = v.into(),
             "name" => e.name = v.into(),
             "project" => e.project_id = v.into(),
-            "started" => e.started = v.into(),
-            "clip" => e.clips.extend(export_clip(v)),
+            "mag" => e.mags.extend(export_mag(v)),
             "pull" => e.pulls.extend(pull(v, &e.id)),
             _ => {}
         }
@@ -308,19 +303,17 @@ pub fn parse_export(text: &str) -> Option<ExportView> {
     (!e.id.is_empty()).then_some(e)
 }
 
-fn export_clip(v: &str) -> Option<exports::ExportClip> {
-    let mut f = v.splitn(5, SEP);
-    let (clip, mag, state, folder, name) = (f.next()?, f.next()?, f.next()?, f.next()?, f.next()?);
-    Some(exports::ExportClip {
-        clip_id: clip.into(),
+fn export_mag(v: &str) -> Option<exports::ExportMag> {
+    let mut f = v.splitn(4, SEP);
+    let (mag, status, state, folder) = (f.next()?, f.next()?, f.next()?, f.next()?);
+    Some(exports::ExportMag {
         mag_id: mag.into(),
-        mag_status: state.parse::<MagStatus>().ok()?,
-        mag_folder: folder.into(),
-        rel: name.into(),
-        original_filename: name.into(),
-        in_point: String::new(),
-        out_point: String::new(),
-        copy_status: exports::CopyStatus::Pending,
+        folder: folder.into(),
+        mag_status: status.parse::<MagStatus>().ok()?,
+        state: state.parse().ok()?,
+        error: String::new(),
+        added_at: String::new(),
+        done_at: String::new(),
     })
 }
 
@@ -378,23 +371,15 @@ mod tests {
         assert_eq!(cs[0].fps, "25", "the frame rate as stored");
         let old = parse_clips("format: magvault-library-clips/1\nc1 | ready | mp4 | A/C1.MP4\n");
         assert_eq!((old[0].rel.as_str(), old[0].fps.as_str()), ("A/C1.MP4", ""), "an older server's answer");
-        assert_eq!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()), None, "no such export");
-        let apply = |action, fill: &dyn Fn(&mut Request)| {
-            let mut r = Request::new(action).unwrap();
-            r.library_mut().export = X.into();
-            fill(&mut r);
+        assert_eq!(parse_export(&export_text(&s.db, X).unwrap()), None, "no such export");
+        for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, M).unwrap()] {
             super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
-        };
-        apply(RequestAction::ExportCreate, &|r| {
-            (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into())
-        });
-        apply(RequestAction::ExportAdd, &|r| r.library_mut().clip = testkit::clip_id(M, 1));
-        apply(RequestAction::ExportStart, &|_| {});
-        let e = parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).unwrap();
-        assert_eq!((e.name.as_str(), e.project_id.as_str(), e.started.as_str()), ("Cuts", P, "t"));
+        }
+        let e = parse_export(&export_text(&s.db, X).unwrap()).unwrap();
+        assert_eq!((e.name.as_str(), e.project_id.as_str()), ("Cuts", P));
         assert_eq!(
-            (e.clips.len(), e.clips[0].mag_status, e.clips[0].original_filename.as_str()),
-            (1, MagStatus::Cold, "C2.MP4")
+            (e.mags.len(), e.mags[0].mag_status, e.mags[0].state, e.mags[0].folder.as_str()),
+            (1, MagStatus::Cold, exports::ExportState::Pulling, folder.as_str())
         );
         assert_eq!((e.pulls.len(), e.pulls[0].status), (1, exports::PullStatus::Pending));
         let names = parse_exports(&exports_text(&s.db).unwrap());
@@ -425,15 +410,6 @@ mod tests {
         assert!(e.starts_with("cannot read the proxies of A/C1.MP4 in proxies/db: "), "{e}");
         std::fs::remove_file(px.join("A")).unwrap();
         assert!(clips_text(&s.db, &s.cfg.paths.proxies, M).unwrap().contains(" | - | 25 | A/C1.MP4"), "no proxy yet");
-        let mut r = Request::new(RequestAction::ExportCreate).unwrap();
-        (r.library_mut().export, r.library_mut().name, r.library_mut().project) = (X.into(), "Cuts".into(), P.into());
-        super::super::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "t").unwrap();
-        let card = s.cfg.paths.bins.join("Cuts").join(super::super::card::FILE_NAME);
-        std::fs::remove_file(&card).unwrap();
-        assert!(parse_export(&export_text(&s.cfg, &s.db, X).unwrap()).is_some(), "no card: not started");
-        std::fs::create_dir(&card).unwrap();
-        let e = export_text(&s.cfg, &s.db, X).unwrap_err().to_string();
-        assert!(e.starts_with("cannot read the export card of Cuts in bins: "), "{e}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

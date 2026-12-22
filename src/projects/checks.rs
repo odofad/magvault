@@ -18,7 +18,7 @@ pub(super) fn check_keys(r: &Request) -> Result<()> {
 }
 
 /// A Library request names its export; `export-create` its project and a name the bins can
-/// take, `export-add` its clip.
+/// take, `export-add` its mag.
 pub(super) fn check_library(r: &Request) -> Result<()> {
     let b = r.library()?;
     if !crate::util::uuid_ok(&b.export) {
@@ -31,7 +31,7 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
                 crate::bail!("an export-create request names its project");
             }
         }
-        RequestAction::ExportAdd if !crate::util::uuid_ok(&b.clip) => crate::bail!("clip is not a clip UUID"),
+        RequestAction::ExportAdd if !crate::util::uuid_ok(&b.mag) => crate::bail!("mag is not a mag UUID"),
         _ => {}
     }
     Ok(())

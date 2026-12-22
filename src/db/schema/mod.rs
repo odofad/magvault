@@ -7,7 +7,7 @@ use crate::error::Result;
 mod tables;
 use tables::SCHEMA;
 
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -56,7 +56,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 9] = [
+const STEPS: [(i64, Step); 10] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -66,6 +66,7 @@ const STEPS: [(i64, Step); 9] = [
     (7, to_8),
     (8, to_9),
     (9, to_10),
+    (10, to_11),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -182,6 +183,21 @@ fn to_10(db: &Db) -> Result<()> {
              WHERE primary_project_id IS NULL;",
         )?;
         db.set_schema_version(10)
+    })
+}
+
+/// 10 → 11 (PLAN.md D35): exports are whole mags. `export_mags` (from SCHEMA) replaces
+/// `export_clips`; the clip-list exports made before (test data only) go with their rows and
+/// their cold pulls. Their folders in the bins are cleared by hand.
+fn to_11(db: &Db) -> Result<()> {
+    migrate(db, || {
+        db.exec(
+            "DELETE FROM cold_pull_requests WHERE export_id IS NOT NULL;
+             DELETE FROM copy_jobs WHERE export_id IS NOT NULL;
+             DROP TABLE IF EXISTS export_clips;
+             DELETE FROM exports;",
+        )?;
+        db.set_schema_version(11)
     })
 }
 
@@ -306,8 +322,8 @@ mod tests {
         assert_eq!(check_values("encoder_jobs", "type"), names(JobType::ALL, JobType::as_str));
         assert_eq!(check_values("encoder_jobs", "status"), names(JobStatus::ALL, JobStatus::as_str));
         assert_eq!(check_values("encoder_job_clips", "status"), names(JobClipStatus::ALL, JobClipStatus::as_str));
-        use crate::library::store::{CopyStatus, PullStatus};
-        assert_eq!(check_values("export_clips", "copy_status"), names(CopyStatus::ALL, CopyStatus::as_str));
+        use crate::library::store::{ExportState, PullStatus};
+        assert_eq!(check_values("export_mags", "state"), names(ExportState::ALL, ExportState::as_str));
         assert_eq!(check_values("cold_pull_requests", "status"), names(PullStatus::ALL, PullStatus::as_str));
     }
 
@@ -509,7 +525,7 @@ mod tests {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 10"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 11"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

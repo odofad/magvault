@@ -1057,34 +1057,31 @@ encoders: encoders
 events: <W>/srv/events
 
 === <W>/srv/bins/Cuts/exportcard.txt  (1 file(s))
-format: magvault-exportcard/1
+format: magvault-exportcard/2
 name: Cuts
 project_uuid: <UUID>
 project_name: Field
 created: <TIME>
 created_by: root
 updated: <TIME>
-started: <TIME>
 notes: 
 
-# clips
-# mag_folder | original_filename | source_path | optional_in | optional_out
-20250520_E2E-Field_A7SIII_mixed_<UUID> | C0001.MP4 | <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+# mags
+# mag_folder | state
+20250520_E2E-Field_A7SIII_mixed_<UUID> | queued
 
 === <W>/srv/bins/Cuts/exportcard.txt.backup  (1 file(s))
-format: magvault-exportcard/1
+format: magvault-exportcard/2
 name: Cuts
 project_uuid: <UUID>
 project_name: Field
 created: <TIME>
 created_by: root
 updated: <TIME>
-started: 
 notes: 
 
-# clips
-# mag_folder | original_filename | source_path | optional_in | optional_out
-20250520_E2E-Field_A7SIII_mixed_<UUID> | C0001.MP4 | <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001.MP4 |  | 
+# mags
+# mag_folder | state
 
 === <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
 format: magvault-event/1
@@ -1172,7 +1169,8 @@ at: <TIME>
 export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
-clips: 1
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
 cold_pulls: 0
 by: root
 
@@ -1248,12 +1246,12 @@ message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: PRIVATE/M4ROOT/CLIP/C0001.MP4 added to Cuts (1 clip(s))
+message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1288,11 +1286,6 @@ message: export Cuts created for Field
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: export Cuts started: 1 warm clip(s) (the media copy comes later)
---- next copy
-format: magvault-outcome/1
-status: ok
-project: <UUID>
 message: logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 --- next copy
 format: magvault-outcome/1
@@ -1309,6 +1302,11 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+--- next copy
+format: magvault-outcome/1
+status: refused
+project: 
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already
 --- next copy
 format: magvault-outcome/1
 status: refused

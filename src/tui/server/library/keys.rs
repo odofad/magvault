@@ -1,5 +1,5 @@
-//! Keys of the Library screen: the four panes, `a` add to the export list (with the name
-//! prompt the first time), `e` export, `Esc` dashboard.
+//! Keys of the Library screen: the four panes, `a` add the selected mag to the export (with
+//! the name prompt the first time; serve queues its copy), `Esc` dashboard.
 
 use crate::tui::library::Waiting;
 use crate::tui::server::{Action, App, Screen};
@@ -30,9 +30,8 @@ impl App {
             KeyCode::Down => self.lib.move_sel(1).then_some(Action::LibLoad),
             KeyCode::Char('r') => Some(Action::LibLoad),
             // A request: one at a time.
-            KeyCode::Char('a' | 'e') if self.busy() => None,
+            KeyCode::Char('a') if self.busy() => None,
             KeyCode::Char('a') => self.lib.add().map(Action::Submit),
-            KeyCode::Char('e') => self.lib.start().map(Action::Submit),
             _ => None,
         }
     }
@@ -90,14 +89,15 @@ mod tests {
     }
 
     #[test]
-    fn add_and_export_wait_for_serve_to_answer_the_last_request() {
+    fn an_add_waits_for_serve_to_answer_the_last_request() {
         let mut a = library();
         with_export(&mut a);
+        a.lib.export.as_mut().unwrap().mags.clear();
         a.requests.sent(vec![Request::new(RequestAction::ExportAdd).unwrap()], None);
-        assert!(press(&mut a, &[ch('a'), ch('e')]).is_empty());
+        assert!(press(&mut a, &[ch('a')]).is_empty());
         assert_eq!(a.status, Some(Note::warn(crate::tui::server::WAITING.into())));
         a.requests = Default::default();
-        let acts = press(&mut a, &[ch('e')]);
-        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::ExportStart));
+        let acts = press(&mut a, &[ch('a')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::ExportAdd));
     }
 }

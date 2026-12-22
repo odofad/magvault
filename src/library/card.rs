@@ -1,6 +1,7 @@
-//! `exportcard.txt` (PLAN.md "exportcard.txt"): an export's header and its clips, in the
-//! export's folder. Rewritten from the database on every change; the card it replaces is
-//! kept as `exportcard.txt.backup` (one previous version only).
+//! `exportcard.txt` (PLAN.md "exportcard.txt", D35): an export's header and its mags, each
+//! with where its copy stands, in the export's folder. Rewritten from the database on every
+//! change; the card it replaces is kept as `exportcard.txt.backup` (one previous version
+//! only). `/1` listed clips; those exports went with schema 11.
 
 use crate::error::Result;
 use crate::textfile::{atomic_write, check_card_field, version_line, versioned};
@@ -9,21 +10,18 @@ use std::path::Path;
 pub const FILE_NAME: &str = "exportcard.txt";
 pub const BACKUP_NAME: &str = "exportcard.txt.backup";
 /// The version line (rulebook §17).
-pub const FORMAT: &str = "magvault-exportcard/1";
-pub const CLIP_COLUMNS: &str = "mag_folder | original_filename | source_path | optional_in | optional_out";
+pub const FORMAT: &str = "magvault-exportcard/2";
+pub const MAG_COLUMNS: &str = "mag_folder | state";
 const SEP: &str = " | ";
 /// Header keys, in the order written.
-const HEADER: [&str; 8] =
-    ["name", "project_uuid", "project_name", "created", "created_by", "updated", "started", "notes"];
+const HEADER: [&str; 7] = ["name", "project_uuid", "project_name", "created", "created_by", "updated", "notes"];
 
-/// One clip on the card.
+/// One mag on the card: its folder (as ingested, the folder's name in the export) and its
+/// copy state (`queued`, `pulling`, `copying`, `done`, `failed`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CardClip {
-    pub mag_folder: String,
-    pub original_filename: String,
-    pub source_path: String,
-    pub in_point: String,
-    pub out_point: String,
+pub struct CardMag {
+    pub folder: String,
+    pub state: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -34,14 +32,12 @@ pub struct ExportCard {
     pub created: String,
     pub created_by: String,
     pub updated: String,
-    /// When `e` started the export (empty before).
-    pub started: String,
     pub notes: String,
-    pub clips: Vec<CardClip>,
+    pub mags: Vec<CardMag>,
 }
 
 impl ExportCard {
-    fn header(&self) -> [&str; 8] {
+    fn header(&self) -> [&str; 7] {
         [
             &self.name,
             &self.project_uuid,
@@ -49,7 +45,6 @@ impl ExportCard {
             &self.created,
             &self.created_by,
             &self.updated,
-            &self.started,
             &self.notes,
         ]
     }
@@ -62,14 +57,11 @@ impl ExportCard {
             check_card_field(&format!("export card {k}"), v)?;
             out.push_str(&format!("{k}: {v}\n"));
         }
-        out.push_str(&format!("\n# clips\n# {CLIP_COLUMNS}\n"));
-        for c in &self.clips {
-            let f = [&c.mag_folder, &c.original_filename, &c.source_path, &c.in_point, &c.out_point];
-            for v in f {
-                check_card_field("export card clip field", v)?;
-            }
-            out.push_str(&f.map(String::as_str).join(SEP));
-            out.push('\n');
+        out.push_str(&format!("\n# mags\n# {MAG_COLUMNS}\n"));
+        for m in &self.mags {
+            check_card_field("export card mag folder", &m.folder)?;
+            check_card_field("export card mag state", &m.state)?;
+            out.push_str(&format!("{}{SEP}{}\n", m.folder, m.state));
         }
         Ok(out)
     }
@@ -78,16 +70,18 @@ impl ExportCard {
     pub fn parse(text: &str) -> std::result::Result<ExportCard, String> {
         let text = versioned(text, FORMAT)?;
         let mut card = ExportCard::default();
-        let mut in_clips = false;
+        let mut in_mags = false;
         for (n, line) in text.lines().enumerate() {
             let line = line.strip_suffix('\r').unwrap_or(line);
-            if line.trim().is_empty() || (line.starts_with('#') && line.trim() != "# clips") {
+            if line.trim().is_empty() || (line.starts_with('#') && line.trim() != "# mags") {
                 continue;
             }
-            if line.trim() == "# clips" {
-                in_clips = true;
-            } else if in_clips {
-                card.clips.push(clip_line(line).ok_or_else(|| format!("line {}: a clip line needs 5 fields", n + 1))?);
+            if line.trim() == "# mags" {
+                in_mags = true;
+            } else if in_mags {
+                let (folder, state) =
+                    line.split_once(SEP).ok_or_else(|| format!("line {}: a mag line needs 2 fields", n + 1))?;
+                card.mags.push(CardMag { folder: folder.trim().into(), state: state.trim().into() });
             } else if let Some((k, v)) = line.split_once(':') {
                 card.set(k.trim(), v.trim());
             } else {
@@ -105,7 +99,6 @@ impl ExportCard {
             "created" => &mut self.created,
             "created_by" => &mut self.created_by,
             "updated" => &mut self.updated,
-            "started" => &mut self.started,
             "notes" => &mut self.notes,
             // A key a later version adds: not read by this one.
             _ => return,
@@ -152,20 +145,6 @@ impl ExportCard {
     }
 }
 
-fn clip_line(line: &str) -> Option<CardClip> {
-    let f: Vec<&str> = line.split(SEP).collect();
-    if f.len() != 5 || line.matches('|').count() != 4 {
-        return None;
-    }
-    Some(CardClip {
-        mag_folder: f[0].into(),
-        original_filename: f[1].into(),
-        source_path: f[2].into(),
-        in_point: f[3].trim().into(),
-        out_point: f[4].trim().into(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,20 +157,9 @@ mod tests {
             created: "2026-12-08T20:00:00Z".into(),
             created_by: "odofad".into(),
             updated: "2026-12-08T20:05:00Z".into(),
-            clips: vec![
-                CardClip {
-                    mag_folder: "20261118_abc".into(),
-                    original_filename: "clip001.MOV".into(),
-                    source_path: "/srv/mags/20261118_abc/clip001.MOV".into(),
-                    ..Default::default()
-                },
-                CardClip {
-                    mag_folder: "20261118_abc".into(),
-                    original_filename: "clip002.MOV".into(),
-                    source_path: "/srv/mags/20261118_abc/A/clip002.MOV".into(),
-                    in_point: "00:01:12".into(),
-                    out_point: "00:01:45".into(),
-                },
+            mags: vec![
+                CardMag { folder: "20261118_Serengeti_FX6_video_abc".into(), state: "done".into() },
+                CardMag { folder: "20261119_abc".into(), state: "pulling".into() },
             ],
             ..Default::default()
         }
@@ -200,14 +168,13 @@ mod tests {
     #[test]
     fn the_card_reads_back_with_or_without_its_version_line() {
         let text = card().render().unwrap();
-        assert!(text.starts_with("format: magvault-exportcard/1\nname: Bamba-Cutaways\n"), "{text}");
-        assert!(text.contains("# clips\n# mag_folder | original_filename | source_path | optional_in | optional_out\n"));
-        assert!(text.contains("20261118_abc | clip001.MOV | /srv/mags/20261118_abc/clip001.MOV |  | \n"));
+        assert!(text.starts_with("format: magvault-exportcard/2\nname: Bamba-Cutaways\n"), "{text}");
+        assert!(text.contains("# mags\n# mag_folder | state\n20261118_Serengeti_FX6_video_abc | done\n"), "{text}");
         assert_eq!(ExportCard::parse(&text), Ok(card()));
-        let bare = text.strip_prefix("format: magvault-exportcard/1\n").unwrap();
+        let bare = text.strip_prefix("format: magvault-exportcard/2\n").unwrap();
         assert_eq!(ExportCard::parse(bare), Ok(card()));
-        assert!(ExportCard::parse("format: magvault-exportcard/2\n").is_err());
-        assert!(ExportCard::parse("name: x\n# clips\na | b\n").unwrap_err().contains("5 fields"));
+        assert!(ExportCard::parse("format: magvault-exportcard/1\n").is_err(), "a clip-list card is not read");
+        assert!(ExportCard::parse("name: x\n# mags\njust-a-folder\n").unwrap_err().contains("2 fields"));
         let bad = ExportCard { notes: "a | b".into(), ..card() };
         assert!(bad.render().is_err());
     }
@@ -217,22 +184,22 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mv-exportcard-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut c = ExportCard { clips: Vec::new(), ..card() };
+        let mut c = ExportCard { mags: Vec::new(), ..card() };
         c.write(&dir).unwrap();
         assert!(!dir.join(BACKUP_NAME).exists(), "nothing to back up the first time");
-        c.clips = card().clips;
+        c.mags = card().mags;
         c.write(&dir).unwrap();
-        assert_eq!(ExportCard::read(&dir).unwrap().clips.len(), 2);
+        assert_eq!(ExportCard::read(&dir).unwrap().mags.len(), 2);
         let backup = ExportCard::parse(&std::fs::read_to_string(dir.join(BACKUP_NAME)).unwrap()).unwrap();
-        assert!(backup.clips.is_empty(), "the backup is the card before");
-        c.started = "2026-12-08T21:00:00Z".into();
+        assert!(backup.mags.is_empty(), "the backup is the card before");
+        c.notes = "for the edit".into();
         c.write(&dir).unwrap();
         let backup = ExportCard::parse(&std::fs::read_to_string(dir.join(BACKUP_NAME)).unwrap()).unwrap();
-        assert_eq!((backup.clips.len(), backup.started.as_str()), (2, ""), "one previous version only");
+        assert_eq!((backup.mags.len(), backup.notes.as_str()), (2, ""), "one previous version only");
         // The version guard (PLAN.md D3): a newer card is never written over.
-        let newer = "format: magvault-exportcard/2\nname: Cuts\nlater: kept\n";
+        let newer = "format: magvault-exportcard/3\nname: Cuts\nlater: kept\n";
         std::fs::write(dir.join(FILE_NAME), newer).unwrap();
-        assert!(c.write(&dir).unwrap_err().msg().contains("magvault-exportcard/2, newer than this build"));
+        assert!(c.write(&dir).unwrap_err().msg().contains("magvault-exportcard/3, newer than this build"));
         assert_eq!(std::fs::read_to_string(dir.join(FILE_NAME)).unwrap(), newer);
         let _ = std::fs::remove_dir_all(&dir);
     }

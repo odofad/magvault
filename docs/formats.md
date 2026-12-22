@@ -28,7 +28,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/2` (`# projects`: `project_uuid \| project_name \| mag_number \| display_name`, PLAN.md D3; from schema 10 the header has `location:`, `kind:`, `camera_operator:` (a person's id) and `primary_project:`, D37, D39, D40, empty or missing on older cards); `/1` still read (one project from `project_uuid:` / `project_name:`, no number); a newer version is never rewritten (D3 guard) | `magcard::roundtrip`, `reconcile::a_newer_card_is_said_and_never_replaced_or_rewritten` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
-| `<bins>/<export>/exportcard.txt` | `serve` (Library requests) | `library`, the server TUI, the gate (`library-export`), people | no (the client gets the gate's answer) | `format: magvault-exportcard/1`; a newer version is never written over (D3 guard) | `card::the_card_reads_back_…`, `card::a_write_keeps_the_card_before_as_the_one_backup` | no |
+| `<bins>/<export>/exportcard.txt` | `serve` (Library requests) | `library`, the server TUI, the gate (`library-export`), people | no (the client gets the gate's answer) | `format: magvault-exportcard/2`: the header (`name`, `project_uuid`, `project_name`, `created`, `created_by`, `updated`, `notes`), then `# mags` and one `mag folder \| copy state` line each (`queued`, `pulling`, `copying`, `done`, `failed`; D35). `/1` listed clips and is not read (its exports went with schema 11). A newer version is never written over (D3 guard) | `card::the_card_reads_back_…`, `card::a_write_keeps_the_card_before_as_the_one_backup` | no |
 | `<bins>/<export>/exportcard.txt.backup` | `serve` | people | no | (copy of the export card before the last change) | `card::a_write_keeps_…` | no |
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
@@ -95,12 +95,11 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | `library-projects` | `magvault-library-projects/1` | `uuid \| open/closed \| real/temp \| name`, every project | `library::gate::parse_projects` | empty list | `library::gate::the_answers_read_back_on_the_client` |
 | `library-mags <project>` | `magvault-library-mags/3` | `uuid \| state \| on server \| name \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …; on server: `yes` when the folder is in the mags folder, so a cold one is hot & cold; name: the mag's display name in that project, PLAN.md D2; `/2` had no name and is still read, each mag named by its folder; `/1` had no on-server field) | `parse_mags` | empty list | same |
 | `library-clips <mag>` | `magvault-library-clips/2` | `uuid \| proxy state \| extension or - \| frame rate or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file; the clip's frame rate as stored (`25/1i`), `-` when not known. `/1` had no frame rate and is still read | `parse_clips` | empty list | same |
-| `library-export <export>` | `magvault-library-export/1` | `id:`, `name:`, `project:`, `started:`, then `clip: uuid \| mag uuid \| mag state \| mag folder \| file name` and `pull: mag uuid \| state` lines; nothing after the version line when there is no such export | `parse_export` | no export | same |
+| `library-export <export>` | `magvault-library-export/2` | `id:`, `name:`, `project:`, then `mag: mag uuid \| mag state \| copy state \| mag folder` and `pull: mag uuid \| state` lines; nothing after the version line when there is no such export (`/1` listed clips; not read) | `parse_export` | no export | same |
 | `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
 
-The export requests (`export-create <export> <project> <name>`, `export-add <export>
-<clip>`, `export-start <export>`) answer `ok <serve's message>`; a refusal is the gate's
-error line.
+An export request through the gate (`export-create`, `export-add`) is refused: exports are
+the server admin's (PLAN.md D35). The refusal is queued for the server log.
 
 ## Wave 6: version lines
 
@@ -141,9 +140,10 @@ together in step 2.
 `log-revert` carry `mag:`. The version line stays `magvault-request/1`: an older serve
 refuses the new actions as unknown.
 
-**Library requests.** `export-create` carries `export:` (the new export's UUID), `name:`
-(its folder in the bins) and `project:`; `export-add` carries `export:` and `clip:`;
-`export-start` carries `export:`.
+**Library requests** (admin only, PLAN.md D35). `export-create` carries `export:` (the new
+export's UUID), `name:` (its folder in the bins) and `project:`; `export-add` carries
+`export:` and `mag:` (a whole mag; serve queues its copy, a cold mag's pull first).
+`export-start` and `export-add`'s `clip:` went with the clip lists (schema 11).
 
 **Key requests.** `key-add` and `key-revoke` (admin only, from the Key module) carry the
 client label in `name:`; `key-add` also carries `public_key: <type> <base64> [comment]`,
@@ -237,7 +237,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
-| `export-started` | `export`, `export_id`, `export_path`, `clips`, `cold_pulls`, `by` |
+| `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added (D35) |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |
 
 **Request order (D2).** Every request writer takes the next number of its spool

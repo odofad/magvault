@@ -149,24 +149,17 @@ pub(super) mod fixtures {
     //! The browser on the mockup's sample, for this module's tests and the drawing's.
     use super::super::tests::{app, ch, press};
     use super::*;
-    use crate::library::bins::{BinClip, BinStatus};
-    use crate::library::card::{CardClip, ExportCard};
+    use crate::library::bins::{BinMag, BinStatus};
+    use crate::library::card::{CardMag, ExportCard};
 
     pub const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
     pub const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
 
-    fn clip(folder: &str, name: &str, status: BinStatus, points: (&str, &str)) -> BinClip {
-        BinClip {
-            mag_folder: folder.into(),
-            mag_name: folder.into(),
-            original_filename: name.into(),
-            in_point: points.0.into(),
-            out_point: points.1.into(),
-            status,
-        }
+    fn mag(folder: &str, name: &str, status: BinStatus) -> BinMag {
+        BinMag { folder: folder.into(), name: name.into(), status }
     }
 
-    fn bin(name: &str, project: &str, created: &str, clips: Vec<BinClip>) -> Bin {
+    fn bin(name: &str, project: &str, created: &str, mags: Vec<BinMag>) -> Bin {
         let card = ExportCard {
             name: name.into(),
             project_uuid: P.into(),
@@ -175,17 +168,7 @@ pub(super) mod fixtures {
             created_by: "odofad".into(),
             updated: "2026-11-22T16:15:00".into(),
             notes: "rough cut cutaways".into(),
-            clips: clips
-                .iter()
-                .map(|c| CardClip {
-                    mag_folder: c.mag_folder.clone(),
-                    original_filename: c.original_filename.clone(),
-                    source_path: String::new(),
-                    in_point: c.in_point.clone(),
-                    out_point: c.out_point.clone(),
-                })
-                .collect(),
-            ..ExportCard::default()
+            mags: mags.iter().map(|m| CardMag { folder: m.folder.clone(), state: m.status.as_str().into() }).collect(),
         };
         Bin {
             name: name.into(),
@@ -193,7 +176,7 @@ pub(super) mod fixtures {
             card: Some(card),
             problem: None,
             export_id: Some(X.into()),
-            clips,
+            mags,
         }
     }
 
@@ -203,34 +186,26 @@ pub(super) mod fixtures {
         use BinStatus::*;
         let mut a = app();
         assert!(matches!(press(&mut a, &[ch('e')]).as_slice(), [Action::BinsLoad]));
-        let (m1, m2) = ("20261118_abc123", "20261120_f4e219");
+        let (m1, m2, m3) = ("20261118_abc123", "20261120_f4e219", "20261121_9c0d11");
         a.bins.list = vec![
             bin(
                 "Bamba-Cutaways",
                 "Bamba_Cutaways",
                 "2026-11-22T14:30:00",
                 vec![
-                    clip(m1, "A001_C001.mov", Done, ("", "")),
-                    clip(m1, "A001_C002.mov", Done, ("00:01:12", "00:01:45")),
-                    clip(m1, "A001_C003.mov", Copying, ("", "")),
-                    clip(m2, "B002_C004.mov", Warm, ("", "")),
-                    clip(m2, "B002_C005.mov", Cold, ("00:00:20", "00:00:48")),
-                    clip(m2, "B002_C006.mov", Cold, ("", "")),
+                    mag(m1, "2025_11_18_Bamba_Cutaways_FX6_Mag01", Done),
+                    mag(m2, "2025_11_20_Bamba_Cutaways_FX6_Mag02", Cold),
+                    mag(m3, "2025_11_21_Bamba_Cutaways_FX6_Mag03", Copying),
                 ],
             ),
-            bin(
-                "ACME-Teaser-v2",
-                "ACME_Campaign_2025",
-                "2026-11-18T09:00:00",
-                vec![clip(m1, "A001_C001.mov", Done, ("", ""))],
-            ),
+            bin("ACME-Teaser-v2", "ACME_Campaign_2025", "2026-11-18T09:00:00", vec![mag(m1, m1, Done)]),
             Bin {
                 name: "Loose".into(),
                 dir: "/srv/bins/Loose".into(),
                 card: None,
                 problem: Some("no exportcard.txt in this folder".into()),
                 export_id: None,
-                clips: Vec::new(),
+                mags: Vec::new(),
             },
         ];
         let line = |depth, name: &str, note: &str| DiskLine { depth, name: name.into(), note: note.into() };
@@ -240,8 +215,8 @@ pub(super) mod fixtures {
             line(1, "exportcard.txt.backup", ""),
             line(1, "20261118_abc123/", ""),
             line(2, "A001_C001.mov", ""),
-            line(2, "A001_C003.mov", "copying"),
             line(1, "20261120_f4e219/", "no files yet"),
+            line(1, "20261121_9c0d11/", "copying"),
         ];
         a
     }
@@ -339,24 +314,14 @@ mod tests {
 
     #[test]
     fn the_jump_opens_the_export_and_its_project_in_the_library() {
-        use crate::projects::{Request, RequestAction};
+        use crate::projects::Request;
         let s = crate::testkit::server("tui-bins-jump");
         let other = "cce28b9f-0000-4000-8000-0000000000a0";
         crate::testkit::project(&s.db, other, "Aardvark", crate::projects::Kind::Real, Some(25));
         crate::testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
         let mag = "cce28b9f-0000-4000-8000-0000000000b1";
         crate::testkit::mag(&s.db, mag, P, &[("A/C1.MP4", b"one")]);
-        for (action, fill) in [
-            (
-                RequestAction::ExportCreate,
-                &(|r: &mut Request| (r.library_mut().name, r.library_mut().project) = ("Cuts".into(), P.into()))
-                    as &dyn Fn(&mut Request),
-            ),
-            (RequestAction::ExportAdd, &|r: &mut Request| r.library_mut().clip = crate::testkit::clip_id(mag, 0)),
-        ] {
-            let mut r = Request::new(action).unwrap();
-            r.library_mut().export = X.into();
-            fill(&mut r);
+        for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, mag).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
         let mut a = app();
@@ -366,7 +331,7 @@ mod tests {
         crate::tui::server::library::load(&s.cfg, &mut a.lib);
         let l = &a.lib;
         assert_eq!(l.project().map(|p| p.name.as_str()), Some("Bamba"), "not the first project, {:?}", l.error);
-        assert_eq!(l.export.as_ref().map(|e| (e.name.as_str(), e.clips.len())), Some(("Cuts", 1)));
+        assert_eq!(l.export.as_ref().map(|e| (e.name.as_str(), e.mags.len())), Some(("Cuts", 1)));
         assert_eq!(l.pane(), LibPane::Export);
         let _ = std::fs::remove_dir_all(&s.root);
     }

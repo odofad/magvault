@@ -1,7 +1,7 @@
-//! The Library through serve's spool (PLAN.md "Library module", "exportcard.txt"): an export
-//! created, clips added (the card follows, with its backup), and the export started, which
-//! asks the Zmag manager to pull the cold mag. A client key browses read-only through the
-//! gate; its export requests are refused (D35).
+//! The Library through serve's spool (PLAN.md "Library module", "exportcard.txt", D35): an
+//! export created and whole mags added (the card follows, with its backup); a cold mag asks
+//! the Zmag manager to pull it. A client key browses read-only through the gate; its export
+//! requests are refused.
 
 #![allow(clippy::unwrap_used)]
 
@@ -13,42 +13,43 @@ use magvault::projects::Kind;
 use magvault::projects::{self, RequestAction as A};
 
 #[test]
-fn add_clips_then_export_writes_the_card_and_asks_for_the_cold_mag() {
+fn whole_mags_added_through_the_spool_write_the_card_and_ask_for_the_cold_mag() {
     let s = server("lib-spool");
     project(&s, &uuid(1), "Bamba", Kind::Real, Some(25));
-    mag(&s, &uuid(20), &uuid(1), &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
-    mag(&s, &uuid(21), &uuid(1), &[("B/C10.MP4", b"ten")]);
+    let warm = mag(&s, &uuid(20), &uuid(1), &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
+    let cold = mag(&s, &uuid(21), &uuid(1), &[("B/C10.MP4", b"ten")]);
     s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[uuid(21).as_str().into()]).unwrap();
     let export = uuid(90);
     let create = request(A::ExportCreate, |r| {
         (r.library_mut().export, r.library_mut().name, r.library_mut().project) =
             (export.clone(), "Bamba-Cutaways".into(), uuid(1));
     });
-    let adds: Vec<_> = [clip_id(&uuid(20), 1), clip_id(&uuid(21), 0)]
+    let adds: Vec<_> = [uuid(20), uuid(21)]
         .into_iter()
-        .map(|c| request(A::ExportAdd, |r| (r.library_mut().export, r.library_mut().clip) = (export.clone(), c)))
+        .map(|m| request(A::ExportAdd, |r| (r.library_mut().export, r.library_mut().mag) = (export.clone(), m)))
         .collect();
-    let start = request(A::ExportStart, |r| r.library_mut().export = export.clone());
-    let all: Vec<_> = std::iter::once(&create).chain(&adds).chain(std::iter::once(&start)).collect();
+    let all: Vec<_> = std::iter::once(&create).chain(&adds).collect();
     for (seq, r) in all.iter().enumerate() {
         let mut r = (*r).clone();
         r.seq = Some(seq as u64 + 1);
         queue(&s, &r);
     }
-    assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 4);
+    assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 3);
     for r in &all {
         let o = projects::result(&s.cfg, &r.id).unwrap();
         assert!(o.ok(), "{:?}: {}", r.action, o.message);
     }
     let dir = s.cfg.paths.bins.join("Bamba-Cutaways");
     let card = ExportCard::read(&dir).unwrap();
-    let paths: Vec<&str> = card.clips.iter().map(|c| c.source_path.as_str()).collect();
-    assert!(paths.len() == 2 && paths[0].ends_with("/A/C2.MP4") && paths[1].ends_with("/B/C10.MP4"), "{paths:?}");
-    assert!(!card.started.is_empty());
+    let name = |p: &std::path::Path| p.file_name().unwrap().to_string_lossy().into_owned();
+    let got: Vec<(String, String)> = card.mags.iter().map(|m| (m.folder.clone(), m.state.clone())).collect();
+    let mut want = vec![(name(&warm), "queued".to_string()), (name(&cold), "pulling".to_string())];
+    want.sort();
+    assert_eq!(got, want);
     assert!(dir.join("exportcard.txt.backup").is_file());
     let pulls = exports::pulls_of(&s.db, &export).unwrap();
     assert_eq!((pulls.len(), pulls[0].mag_id.clone(), pulls[0].status), (1, uuid(21), PullStatus::Pending));
-    assert!(log_lines(&s, "INFO", "library").iter().any(|l| l.contains("export-start by ")));
+    assert!(log_lines(&s, "INFO", "library").iter().any(|l| l.contains("export-add by ")));
 }
 
 /// The gate as a client key runs it (`magvault --config <server> gate …`), with

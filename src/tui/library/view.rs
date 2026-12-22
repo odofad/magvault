@@ -3,11 +3,11 @@
 //! client's Library went with D35 (PLAN.md, Phase 8a).
 
 use super::{Library, Pane};
-use crate::library::store::PullStatus;
+use crate::library::store::{ExportState, PullStatus};
 use crate::library::ExportView;
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn, wrap};
+use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::Line;
@@ -143,16 +143,17 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
             (Detail::Tech, _) | (_, None) => cut(&folder_head(&m.folder), room),
             (Detail::Plain, Some(n)) => crate::util::cut_in_project(n, room),
         };
-        let pad = w.saturating_sub(word.len() + 3);
+        let pad = w.saturating_sub(word.len() + 4);
+        let mark = if l.listed(&m.id) { "+" } else { " " };
         lines.push(Line::from(vec![
-            ratatui::text::Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))),
+            ratatui::text::Span::raw(format!("{}{mark}{name:<pad$} ", sel(i == l.msel))),
             ratatui::text::Span::styled(word, style),
         ]));
     }
     if l.mags.is_empty() {
         lines.push(Line::styled("  no mags", dim()));
     }
-    let legend = ["warm = online on server", "cold = on a zmag only", "hot & cold = both"];
+    let legend = ["+ on the export", "warm = online on server", "cold = on a zmag only", "hot & cold = both"];
     let lines = with_legend(lines, &legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
 }
@@ -163,16 +164,15 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
     let mut lines = vec![Line::raw("")];
     for i in window(l.clips.len(), l.csel, rows) {
         let c = &l.clips[i];
-        let mark = if l.listed(&c.id) { "+" } else { " " };
         // A deep path keeps its file name: `…STREAM/00000.MTS`.
-        lines.push(Line::raw(format!("{}{mark}{}", sel(i == l.csel), cut_left(&c.rel, w))));
+        lines.push(Line::raw(format!("{} {}", sel(i == l.csel), cut_left(&c.rel, w))));
     }
     if l.loading {
         lines.push(Line::styled("  reading from the server …", dim()));
     } else if l.clips.is_empty() {
         lines.push(Line::styled("  no clips", dim()));
     }
-    let lines = with_legend(lines, &["+ on the export list", "a add to list"], area);
+    let lines = with_legend(lines, &["read-only: a mag is exported whole", "a adds the selected mag"], area);
     f.render_widget(Paragraph::new(lines).block(pane("3 Clips", l.pane() == Pane::Clips)), area);
 }
 
@@ -223,40 +223,28 @@ fn export_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
 
 fn export_lines(lines: &mut Vec<Line<'static>>, l: &Library, e: &ExportView, w: usize) {
     lines.push(Line::raw(cut(&format!(" name  {}", e.name), w)));
-    lines.push(Line::styled(format!(" {:<pad$}in     out", "mag / clip", pad = w.saturating_sub(14)), dim()));
-    let mut last = "";
-    for c in &e.clips {
-        if c.mag_folder != last {
-            last = &c.mag_folder;
-            let (word, style) = mag_word(l, &c.mag_id, c.mag_status);
-            let name = cut(&c.mag_folder, w.saturating_sub(word.len() + 3));
-            lines.push(Line::from(vec![
-                ratatui::text::Span::raw(format!(" {name:<pad$} ", pad = w.saturating_sub(word.len() + 3))),
-                ratatui::text::Span::styled(word, style),
-            ]));
-        }
-        let points = format!("{:>5}  {:>5}", c.in_point, c.out_point);
-        let name = cut(&c.original_filename, w.saturating_sub(18));
-        lines.push(Line::raw(format!("   {name:<pad$}{points}", pad = w.saturating_sub(18))));
+    lines.push(Line::styled(format!(" {:<pad$}copy", "mag", pad = w.saturating_sub(9)), dim()));
+    for m in &e.mags {
+        let word = m.state.as_str();
+        let style = match m.state {
+            ExportState::Done => good(),
+            ExportState::Failed | ExportState::Pulling => warn(),
+            ExportState::Queued | ExportState::Copying => dim(),
+        };
+        let shown = l.names.get(&m.mag_id).map_or(m.folder.as_str(), String::as_str);
+        let pad = w.saturating_sub(10);
+        lines.push(Line::from(vec![
+            ratatui::text::Span::raw(format!(" {:<pad$} ", cut(shown, pad))),
+            ratatui::text::Span::styled(word, style),
+        ]));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled(" card updated on every add", dim()));
-    lines.push(Line::styled(" previous version kept as .backup", dim()));
-    lines.push(Line::raw(""));
-    if e.started.is_empty() {
-        for t in ["e starts the export.", "Cold clips create a cold-pull", "request for the Zmag manager."] {
-            lines.push(Line::styled(format!(" {t}"), dim()));
-        }
-    } else {
-        lines.push(Line::raw(cut(&format!(" started {}", e.started), w)));
-        for t in wrap("the media copy comes in a later pass", w.saturating_sub(2)) {
-            lines.push(Line::styled(format!(" {t}"), dim()));
-        }
-        for p in e.pulls.iter().filter(|p| p.status.open()) {
-            let folder = e.clips.iter().find(|c| c.mag_id == p.mag_id).map(|c| c.mag_folder.as_str()).unwrap_or("");
-            let word = if p.status == PullStatus::Pending { "requested" } else { p.status.as_str() };
-            lines.push(Line::styled(cut(&format!(" pull {word}: {folder}"), w), warn()));
-        }
+    lines.push(Line::styled(" whole mags, as ingested; the card", dim()));
+    lines.push(Line::styled(" is updated on every add", dim()));
+    for p in e.pulls.iter().filter(|p| p.status.open()) {
+        let folder = e.mags.iter().find(|m| m.mag_id == p.mag_id).map(|m| m.folder.as_str()).unwrap_or("");
+        let word = if p.status == PullStatus::Pending { "requested" } else { p.status.as_str() };
+        lines.push(Line::styled(cut(&format!(" pull {word}: {folder}"), w), warn()));
     }
 }
 
@@ -369,6 +357,6 @@ mod tests {
         assert!(!screen(&l, 150, 42).contains("hot & cold  "), "only the legend");
         l.hot.insert(COLD.into());
         let s = screen(&l, 150, 42);
-        assert_eq!(s.matches("hot & cold").count(), 3, "mag, export list and legend\n{s}");
+        assert_eq!(s.matches("hot & cold").count(), 2, "the mag and the legend; the export says the copy\n{s}");
     }
 }
