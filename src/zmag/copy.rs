@@ -93,11 +93,19 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
                 }
                 said_unreadable = failed;
             }
-            // serve is stopping: its own signal ended the tool, which says nothing of ZFS.
-            Err(_) if stop.load(Ordering::SeqCst) => {}
-            // No ZFS tools (or no module): nothing to do; said once.
+            // serve is stopping: its own signal ended the tool, which says nothing of ZFS. The
+            // stop may reach the tool (systemd signals every process of the unit) a moment
+            // before serve's flag is set: that moment is waited for.
+            Err(_) if stopping(stop) => {}
+            // No ZFS tools (or no module): nothing to do; said once. The package is named
+            // only when a tool is missing.
             Err(e) if !said_no_zfs => {
-                log.warn("zmag", &format!("zmags not read: {} (the Zmag manager needs zfsutils-linux)", e.msg()));
+                let hint = if e.kind() == crate::error::ErrorKind::ToolMissing {
+                    " (the Zmag manager needs zfsutils-linux)"
+                } else {
+                    ""
+                };
+                log.warn("zmag", &format!("zmags not read: {}{hint}", e.msg()));
                 said_no_zfs = true;
             }
             Err(_) => {}
@@ -107,6 +115,19 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
             std::thread::sleep(Duration::from_millis(100));
         }
     }
+}
+
+/// Whether serve is stopping, given 2 s to say so: a tool ended by the unit's stop fails a
+/// moment before the flag is set.
+fn stopping(stop: &AtomicBool) -> bool {
+    let end = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < end {
+        if stop.load(Ordering::SeqCst) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    stop.load(Ordering::SeqCst)
 }
 
 /// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy, then
@@ -378,6 +399,19 @@ mod tests {
             role: Some(role),
             mountpoint: Some(mount),
         }
+    }
+
+    #[test]
+    fn a_tool_failing_just_before_the_stop_flag_counts_as_stopping() {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let later = std::sync::Arc::clone(&stop);
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            later.store(true, Ordering::SeqCst);
+        });
+        assert!(stopping(&stop), "the flag set 0.2 s after the failure");
+        t.join().unwrap();
+        assert!(!stopping(&AtomicBool::new(false)), "no stop: the failure is said");
     }
 
     #[test]
