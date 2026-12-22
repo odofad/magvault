@@ -228,6 +228,10 @@ pub fn fit_line(s: &str, w: usize) -> String {
         }
     }
     out.push_str(rest);
+    if out.chars().count() <= w {
+        return out;
+    }
+    let out = cut_long_words(said_once(&out), w);
     let n = out.chars().count();
     if n <= w {
         return out;
@@ -236,6 +240,40 @@ pub fn fit_line(s: &str, w: usize) -> String {
     let front: String = out.chars().take(keep / 2).collect();
     let back: String = out.chars().skip(n - (keep - keep / 2)).collect();
     format!("{front}…{back}")
+}
+
+/// A long name said a second time (a folder in a path after the same folder) is `…` there:
+/// `to custom_encode/…/default-320p/`.
+fn said_once(line: &str) -> String {
+    let mut out = String::new();
+    for (i, word) in line.split(' ').enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let parts: Vec<String> = word
+            .split('/')
+            .map(|p| if p.chars().count() >= 20 && out.contains(p) { "…".to_string() } else { p.to_string() })
+            .collect();
+        out.push_str(&parts.join("/"));
+    }
+    out
+}
+
+/// The longest words (paths, folder names) cut at their start, longest first, down to
+/// [`WORD_KEPT`] each, until the line fits: what happened ("queued") stays whole.
+fn cut_long_words(mut line: String, w: usize) -> String {
+    const WORD_KEPT: usize = 16;
+    loop {
+        let over = line.chars().count().saturating_sub(w);
+        let longest = line.split(' ').max_by_key(|t| t.chars().count()).unwrap_or("").to_string();
+        let len = longest.chars().count();
+        if over == 0 || len <= WORD_KEPT {
+            return line;
+        }
+        let keep = len.saturating_sub(over).max(WORD_KEPT) - 1;
+        let cut: String = std::iter::once('…').chain(longest.chars().skip(len - keep)).collect();
+        line = line.replacen(&longest, &cut, 1);
+    }
 }
 
 /// The end of a text that does not fit, `…` in front: a path keeps its file name
@@ -305,9 +343,17 @@ mod tests {
             fit,
             "custom job b49385ed for 20261127_Olduvai-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/20261127_Olduvai-Gorge_A7III_video_a25b4c7b…/default-320p/ (not a proxy)"
         );
-        let cut = fit_line(&line, 100);
-        assert_eq!(cut.chars().count(), 100);
-        assert!(cut.starts_with("custom job b49385ed") && cut.ends_with("(not a proxy)"), "{cut}");
+        // Narrower: the long words lose their start, the verb stays.
+        let cut = fit_line(&line, 119);
+        assert!(cut.chars().count() <= 119, "{cut}");
+        assert!(cut.starts_with("custom job b49385ed for ") && cut.contains(" queued: 1 clip(s), to "), "{cut}");
+        assert_eq!(
+            cut,
+            "custom job b49385ed for …-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/…/default-320p/ (not a proxy)",
+            "the folder said once, then cut at its start"
+        );
+        let tiny = fit_line(&line, 60);
+        assert_eq!(tiny.chars().count(), 60, "past the words, the middle: {tiny}");
     }
 
     #[test]
