@@ -38,8 +38,8 @@ pub const PRODUCER_SPOOL: Folder = Folder { name: ".producer", mode: 0o3770, wha
 pub const PRODUCER_ANSWERS: Folder =
     Folder { name: ".producer-results", mode: 0o2750, what: "serve's answers to the admin and the producers" };
 
-/// One folder per client key ([`CLIENT_FOLDER_MODE`]): its uploads, its Job card and
-/// Library requests, its log lines.
+/// One folder per client key ([`CLIENT_FOLDER_MODE`]): its uploads, its Job card requests,
+/// its log lines.
 pub const CLIENT_SPOOL: Folder =
     Folder { name: ".clients", mode: 0o2770, what: "each client key's uploads and requests" };
 
@@ -56,9 +56,8 @@ pub const CLIENT_FOLDER_MODE: u32 = 0o2770;
 pub const CLIENT_ANSWERS_MODE: u32 = 0o2750;
 
 /// A client's Job card requests, in its spool folder; their answers are `jobcard-<id>.result`.
+/// (A client's Library requests went with D35: serve reads no `library/` folder.)
 pub const JOBCARD: &str = "jobcard";
-/// A client's Library requests, likewise.
-pub const LIBRARY: &str = "library";
 
 /// serve's heartbeat (`gate::serve_state`), in both answer folders.
 pub const ALIVE_FILE: &str = "serve.alive";
@@ -137,6 +136,6 @@ mod tests {
                 "people.txt"
             ]
         );
-        assert_eq!((JOBCARD, LIBRARY, ALIVE_FILE, CLIENT_LOG), ("jobcard", "library", "serve.alive", ".client-log"));
+        assert_eq!((JOBCARD, ALIVE_FILE, CLIENT_LOG), ("jobcard", "serve.alive", ".client-log"));
     }
 }

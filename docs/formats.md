@@ -52,8 +52,7 @@ marked **recorded**, so any change to them shows up as a difference.
 | `.admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
 | `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `.clients/<label>/jobcard/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.clients/<label>/library/<id>.req` | gate (a client's export request) | `serve` | yes (client → gate) | `format: magvault-request/1` (Library actions only) | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.producer/seq`, `.admin/seq`, `.clients/<label>/jobcard/seq`, `.clients/<label>/library/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
+| `.producer/seq`, `.admin/seq`, `.clients/<label>/jobcard/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
 | `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
@@ -249,7 +248,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_request_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
 writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
-every producer account) and each client key's Job card and Library folders. serve applies a spool's
+every producer account) and each client key's Job card folder (a client's `library/` folder went with D35 and is never read). serve applies a spool's
 requests by `seq:`, lowest first; requests without one (written before D2, or unreadable)
 come after, in the spool's old order: oldest first for the Project manager, by file name
 for Job cards. The old order also breaks ties.

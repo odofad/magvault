@@ -8,7 +8,7 @@
 //! Who sent a request comes from the queue it was in, and for a local account from the
 //! file's owner; never from the request's content (PLAN D42).
 
-use super::action::{Group, RequestAction};
+use super::action::RequestAction;
 use super::request::{render_outcome, Outcome, Request, Status};
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
@@ -60,19 +60,16 @@ impl std::fmt::Display for Sender {
 pub enum Queue {
     Admin,
     Producer,
-    /// A client key's Job card requests: `requirements`, from a producer key.
+    /// A client key's Job card requests: `requirements`, from a producer key. A client key
+    /// has no other queue: its Library requests went with D35, and a `library/` folder a
+    /// client uploads is never read.
     JobCard,
-    /// A client key's Library requests: the Library's actions only.
-    Library,
 }
 
 impl Queue {
     /// The log module of a request that cannot even be read.
     fn module(self) -> &'static str {
-        match self {
-            Queue::Library => "library",
-            Queue::Admin | Queue::Producer | Queue::JobCard => "project",
-        }
+        "project"
     }
 }
 
@@ -83,8 +80,7 @@ struct Refusal {
 }
 
 /// What a queue lets its sender ask: the rules as data, one place (the admin's actions from
-/// the admin's own spool only, S2; the Job card's requirements from a producer key; a
-/// client's Library queue the Library's actions).
+/// the admin's own spool only, S2; the Job card's requirements from a producer key).
 fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> Result<(), Refusal> {
     match queue {
         Queue::Admin | Queue::Producer if r.action.is_admin_only() && !matches!(sender, Sender::Admin { .. }) => {
@@ -105,10 +101,6 @@ fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> 
                 Err(Refusal { message: "the Job card comes from a client key".into(), log: None })
             }
         },
-        Queue::Library if r.action.group() != Group::Library => {
-            Err(Refusal { message: "a client's Library queue takes export requests only".into(), log: None })
-        }
-        Queue::Library => Ok(()),
     }
 }
 
@@ -299,7 +291,7 @@ impl Pass<'_> {
         };
         let owner = q.read.as_ref().map(|(uid, _)| *uid).unwrap_or(u32::MAX);
         let sender = match (queue, client) {
-            (Queue::JobCard | Queue::Library, Some(label)) => Sender::Client { label: label.into() },
+            (Queue::JobCard, Some(label)) => Sender::Client { label: label.into() },
             (Queue::Admin, _) if is_admin(owner, own_uid()) => Sender::Admin { uid: owner, name: user_name(owner) },
             _ => Sender::Producer { uid: owner, name: user_name(owner) },
         };
@@ -399,8 +391,8 @@ pub fn apply_local(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
         + pass.run(&PRODUCER_SPOOL.at(cfg), Queue::Producer, None, &answers)
 }
 
-/// `serve`: every client key's queue of this kind (`Queue::JobCard` or `Queue::Library`)
-/// in the client spool `spool`, answered in `results`.
+/// `serve`: every client key's queue of this kind (`Queue::JobCard`) in the client spool
+/// `spool`, answered in `results`.
 pub fn apply_clients(
     cfg: &Config,
     db: &Db,
@@ -411,7 +403,6 @@ pub fn apply_clients(
 ) -> usize {
     let sub = match queue {
         Queue::JobCard => crate::layout::JOBCARD,
-        Queue::Library => crate::layout::LIBRARY,
         Queue::Admin | Queue::Producer => return 0,
     };
     let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
@@ -469,10 +460,28 @@ mod tests {
     }
 
     #[test]
+    fn a_library_request_a_client_uploads_is_never_read() {
+        // A client key may upload any file into its spool (rrsync -wo); exports and sorting
+        // are the admin's (D35), so serve reads no `library/` folder there.
+        let s = crate::testkit::server("spool-client-library");
+        let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
+        let lib = spool.join("dit-a").join("library");
+        std::fs::create_dir_all(&lib).unwrap();
+        let p = crate::projects::store::UNASSIGNED_ID;
+        let r = Request::export_create("cce28b9f-0000-4000-8000-0000000000f3", p, "Stolen").unwrap();
+        std::fs::write(lib.join(format!("{}.req", r.id)), r.render()).unwrap();
+        let log = Log::new(&s.root.join("logs"));
+        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::JobCard, &mut Held::default()), 0);
+        assert!(crate::library::store::names(&s.db).unwrap().is_empty(), "no export made");
+        assert!(lib.join(format!("{}.req", r.id)).exists(), "left alone, unread");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered() {
         let s = crate::testkit::server("spool-client-links");
         let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
-        let lib = spool.join("dit-a").join(crate::layout::LIBRARY);
+        let lib = spool.join("dit-a").join(crate::layout::JOBCARD);
         std::fs::create_dir_all(&lib).unwrap();
         let outside = s.root.join("secret.txt");
         std::fs::write(&outside, "format: magvault-request/1\n").unwrap();
@@ -481,16 +490,16 @@ mod tests {
         std::fs::create_dir(lib.join(format!("{b}.req"))).unwrap();
         let logs = s.root.join("logs");
         let log = Log::new(&logs);
-        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::Library, &mut Held::default()), 2);
+        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::JobCard, &mut Held::default()), 2);
         for id in [a, b] {
-            let answer = std::fs::read_to_string(results.join("dit-a").join(format!("library-{id}.result"))).unwrap();
+            let answer = std::fs::read_to_string(results.join("dit-a").join(format!("jobcard-{id}.result"))).unwrap();
             assert!(answer.contains("status: refused") && answer.contains("not a plain request file"), "{answer}");
         }
         assert!(std::fs::read_dir(&lib).unwrap().next().is_none(), "both removed");
         assert!(outside.exists(), "the link's target is left alone");
         let text = crate::testkit::log_text(&logs);
         assert_eq!(
-            text.lines().filter(|l| l.contains("  WARN   library ") && l.contains("refused")).count(),
+            text.lines().filter(|l| l.contains("  WARN   project ") && l.contains("refused")).count(),
             2,
             "{text}"
         );

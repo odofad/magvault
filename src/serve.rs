@@ -1,6 +1,6 @@
 //! `magvault serve` — runs on the server as `magvault`, the one writer of the archive
 //! (rulebook §13). Each pass it applies the request spools (the admin's, the producer's,
-//! the clients' Job cards and Library requests), commits the mags clients uploaded into
+//! the clients' Job cards), commits the mags clients uploaded into
 //! their spool (`<incoming>/.clients/<client>/<folder>/`) after the gate's `commit
 //! <folder>`, publishes the lists clients read, and writes the event files and the health
 //! file. It also runs the encoder and zmag workers, each on its own thread. Its start line
@@ -249,8 +249,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         }
         // The one spool pass; a request the database is busy for waits in `held`.
         let answered = apply_local(cfg, &db, &log, &mut held)
-            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::JobCard, &mut held)
-            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::Library, &mut held);
+            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::JobCard, &mut held);
         if answered > 0 {
             beat.set("idle");
         }
@@ -390,9 +389,9 @@ fn wait_for_work(cfg: &Config, spool: &Path) {
 }
 
 /// Every request file and commit marker waiting for serve: the admin's and the producers'
-/// requests, each client key's Job card and Library requests and its `.ready` markers.
+/// requests, each client key's Job card requests and its `.ready` markers.
 fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
-    use crate::layout::{ADMIN_SPOOL, JOBCARD, LIBRARY, PRODUCER_SPOOL};
+    use crate::layout::{ADMIN_SPOOL, JOBCARD, PRODUCER_SPOOL};
     let requests = |dir: &Path| -> Vec<PathBuf> {
         let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
         rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect()
@@ -405,7 +404,6 @@ fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
     let Ok(clients) = std::fs::read_dir(spool) else { return out };
     for c in clients.flatten().filter(|c| crate::gate::valid_client(&c.file_name().to_string_lossy())) {
         out.extend(requests(&c.path().join(JOBCARD)));
-        out.extend(requests(&c.path().join(LIBRARY)));
     }
     out
 }

@@ -157,7 +157,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     draw(f, body, app);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
+            " Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard",
             dim(),
         )),
         keys,
@@ -172,11 +172,12 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  (the folders are the record). Read-only: no editing and no delete here.",
         "",
         "  Tab / Shift+Tab  pane · ↑↓ export · Enter open its card",
-        "  e / l  open the export in the Library, where its list is edited",
-        "  Status: done = every clip copied · copying = some copied or being copied",
-        "          cold = a clip's mag is on a zmag only (a cold pull is needed)",
+        "  e / l  open the export's project in the Library, where mags are exported",
+        "  Status: done = every mag copied and checked · copying = some are",
+        "          cold = a mag is on a zmag only (its cold pull comes first)",
+        "          failed = a mag's copy failed (export it again from the Library)",
         "          warm = every mag online, nothing copied yet",
-        "  The media copy comes in a later pass. d details · r read again · Esc dashboard",
+        "  An export is shown here once every mag on it is in. d details · r read again",
         "",
     ];
     ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
@@ -215,7 +216,7 @@ mod tests {
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
                 "e / l  open in Library for editing",
-                "Tab pane · ↑↓ move · Enter open · e / l edit in Library · r refresh · F1 · Esc dashboard",
+                "Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
@@ -241,7 +242,7 @@ mod tests {
         let mut a = browser();
         press(&mut a, &[key(KeyCode::F(1))]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Help · Export bins") && s.contains("cold = a clip's mag is on a zmag only"), "{s}");
+        assert!(s.contains("Help · Export bins") && s.contains("cold = a mag is on a zmag only"), "{s}");
         let s = screen(&app(), 120, 36);
         assert!(s.contains("e  Export bins") && s.contains("e Export bins ·"), "{s}");
         let mut a = browser();

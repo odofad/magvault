@@ -1,5 +1,5 @@
 //! `magvault bins …` on the server (PLAN.md "Export bins browser"; parity gap G9): the
-//! exports found under `bins/` with their status, and one export's card, clips and folder on
+//! exports found under `bins/` with their status, and one export's card, mags and folder on
 //! disk. Read-only, as the browser is: exports are made and changed in the Library.
 
 use super::args::Cli;
@@ -34,13 +34,13 @@ fn find<'a>(list: &'a [Bin], name: &str) -> Result<&'a Bin> {
     })
 }
 
-/// One line per export, newest card first: name, project, card date, status, clip counts.
+/// One line per export, newest card first: name, project, card date, status, mag counts.
 fn list_lines(list: &[Bin]) -> Vec<String> {
     if list.is_empty() {
         return vec!["no exports in bins/ yet (the Library makes them)".into()];
     }
     let nw = list.iter().map(|b| b.name.chars().count()).max().unwrap_or(4).clamp(4, 40) + 2;
-    let mut out = vec![format!("{:<nw$}{:<20}{:<12}{:<9}clips", "name", "project", "date", "status")];
+    let mut out = vec![format!("{:<nw$}{:<20}{:<12}{:<9}mags", "name", "project", "date", "status")];
     for b in list {
         let project = b.card.as_ref().map(|c| c.project_name.as_str()).unwrap_or("—");
         let (status, counts) = match b.status() {
