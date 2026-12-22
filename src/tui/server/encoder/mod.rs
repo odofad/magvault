@@ -188,6 +188,7 @@ mod tests {
     fn encoder_new_job_picks_files_and_profile() {
         let mut a = admin();
         press(&mut a, &[ch('t'), ch('n')]);
+        assert!(screen(&a, 120, 36).contains("a temp project's mags wait for approval"), "why a mag is missing");
         assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::LoadClips("m1".into())]);
         a.set_clips(vec!["A001/C001.mov".into(), "A001/C002.mov".into(), "A001/C003.mov".into()]);
         assert!(screen(&a, 150, 42).contains("[x] whole mag (3 clip(s))"));

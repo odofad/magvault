@@ -170,6 +170,13 @@ pub(in crate::tui::server) fn new_job_panel(app: &App, nj: &NewJob) -> Panel {
     let skip = cur.saturating_sub(14);
     l.extend(rows.into_iter().skip(skip).take(16).map(|r| Line::raw(format!("  {r}"))));
     l.push(Line::raw(""));
+    if nj.step == 0 {
+        // Said, so a missing mag is not a puzzle: a temp project's mags wait for the producer.
+        l.push(Line::styled(
+            "  Online mags with clips, of real projects: a temp project's mags wait for approval.",
+            dim(),
+        ));
+    }
     l.push(Line::styled(
         match nj.step {
             0 => "  ↑↓ pick a mag · Enter next · Esc cancel",
