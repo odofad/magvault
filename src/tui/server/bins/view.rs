@@ -95,7 +95,11 @@ fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
     match b.selected() {
         None => {}
         Some(x) => match &x.card {
-            None => lines.push(Line::styled(format!(" {}", x.problem.as_deref().unwrap_or("no export card")), warn())),
+            None => {
+                // Wrapped: the reason is the whole content of the pane.
+                let why = Line::styled(format!(" {}", x.problem.as_deref().unwrap_or("no export card")), warn());
+                lines.extend(crate::tui::widgets::wrap_line(&why, w));
+            }
             Some(_) => card_lines(&mut lines, x, w, detail),
         },
     }
@@ -248,6 +252,12 @@ mod tests {
         a.bins.disk.clear();
         let s = screen(&a, 120, 36);
         assert!(s.contains("no exportcard.txt in this folder"), "{s}");
+        // A long reason wraps whole at the minimum size.
+        a.bins.list[2].problem =
+            Some("an old clip-list card (magvault-exportcard/1, before D35): not an export".into());
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("before D35): not │") && s.contains("│ an export "), "wrapped, nothing cut\n{s}");
+        assert!(screen(&a, 150, 42).contains("before D35): not an export"), "whole on one row");
         a.bins.list.clear();
         let s = screen(&a, 120, 36);
         assert!(s.contains("no exports in bins/ yet"), "{s}");

@@ -1,12 +1,14 @@
 //! `magvault bins grant` (PLAN.md D38): the group `magvault-bins` may read and delete the
 //! exports in the bins. The bins folder gets `group:magvault-bins:rwx` and its default entry,
 //! so every export folder made there later inherits it; the exports already there get it
-//! too: their folders `rwx` with the default entry, their files read only (they are 0640).
+//! too: their folders `rwx` with the default entry, their files read only and 0640. A folder
+//! without an export card Magvault reads (an old clip-list export) is named and left alone.
 //! The group is made when this runs as root (Phase 9's install will); otherwise the admin is
 //! asked to make it. A step that cannot be done fails the command, saying what is left.
 
 use crate::cmd::Cmd;
 use crate::error::{Error, ErrorKind, Result};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// The group of the people who may take exports from the bins over Samba (D38).
@@ -37,17 +39,40 @@ pub fn grant_bins(bins: &Path) -> Result<Vec<String>> {
     let dirs = format!("g:{BINS_GROUP}:rwx,d:g:{BINS_GROUP}:rwx");
     setfacl(&dirs, std::slice::from_ref(&bins.to_path_buf())).map_err(|e| Error::new(acl_note(bins, Err(e))))?;
     out.push(acl_note(bins, Ok(String::new())));
-    // The exports made before: read for their files, read and delete in their folders.
-    let exports = folders(bins);
+    // The exports made before (only folders with an export card Magvault reads): read for
+    // their files, read and delete in their folders.
+    let (exports, others): (Vec<PathBuf>, Vec<PathBuf>) =
+        folders(bins).into_iter().partition(|d| super::card::ExportCard::read(d).is_some());
     for x in &exports {
-        let read = format!("g:{BINS_GROUP}:rX");
-        let files = Cmd::new("setfacl").args(["-R", "-P", "-m", read.as_str()]).arg(x).run();
-        files.map_err(|e| Error::new(format!("the ACL on {} was not set: {}", x.display(), e.msg())))?;
-        setfacl(&dirs, &folders_in(x))
+        let (dirs_in, files_in) = tree(x);
+        setfacl(&dirs, &dirs_in)
             .map_err(|e| Error::new(format!("the ACL on the folders of {} was not set: {}", x.display(), e.msg())))?;
+        // No mask recalculation, then 0640: the group reads and nobody gains execute (an
+        // `rX` would give `r-x` where an inherited entry has it).
+        let read = format!("g:{BINS_GROUP}:r--");
+        setfacl_files(&read, &files_in)
+            .map_err(|e| Error::new(format!("the ACL on the files of {} was not set: {}", x.display(), e.msg())))?;
+        for f in &files_in {
+            std::fs::set_permissions(f, std::fs::Permissions::from_mode(FILE_MODE))
+                .map_err(|e| Error::new(format!("cannot set the mode of {}: {e}", f.display())))?;
+        }
     }
     out.push(format!("{} export(s) already in the bins granted too", exports.len()));
+    for o in &others {
+        let name = o.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        out.push(format!("{name}: not an export (no export card Magvault reads), left as it is"));
+    }
     Ok(out)
+}
+
+/// Files of an export: read by the group, as the export worker writes them.
+const FILE_MODE: u32 = 0o640;
+
+fn setfacl_files(entry: &str, paths: &[PathBuf]) -> Result<()> {
+    for chunk in paths.chunks(CHUNK) {
+        Cmd::new("setfacl").args(["-n", "-m", entry]).args(chunk).run()?;
+    }
+    Ok(())
 }
 
 fn setfacl(entry: &str, paths: &[PathBuf]) -> Result<()> {
@@ -70,15 +95,23 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
-/// A folder and every folder under it, parents first; links are not followed.
-fn folders_in(top: &Path) -> Vec<PathBuf> {
-    let mut out = vec![top.to_path_buf()];
+/// A folder and every folder under it (parents first), and every file in them; links are
+/// neither followed nor listed.
+fn tree(top: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let (mut dirs, mut files) = (vec![top.to_path_buf()], Vec::new());
     let mut i = 0;
-    while let Some(dir) = out.get(i).cloned() {
-        out.extend(folders(&dir));
+    while let Some(dir) = dirs.get(i).cloned() {
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            match e.file_type() {
+                Ok(t) if t.is_dir() => dirs.push(e.path()),
+                Ok(t) if t.is_file() => files.push(e.path()),
+                _ => {}
+            }
+        }
         i += 1;
     }
-    out
+    files.sort();
+    (dirs, files)
 }
 
 /// What [`grant_bins`] does first.
@@ -146,23 +179,28 @@ mod tests {
     }
 
     #[test]
-    fn every_export_and_its_folders_are_found_parents_first_and_links_are_not_followed() {
+    fn every_export_and_its_folders_and_files_are_found_and_links_are_not_followed() {
         let root = std::env::temp_dir().join(format!("mv-grant-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for d in ["Cuts/MAG1/A/sub", "Cuts/MAG2", ".exporting-New/MAG3", "elsewhere"] {
             std::fs::create_dir_all(root.join("bins").join(d)).unwrap();
         }
-        std::fs::write(root.join("bins/Cuts/exportcard.txt"), "x").unwrap();
+        for f in ["Cuts/exportcard.txt", "Cuts/MAG1/A/C1.MP4", "Cuts/MAG1/A/sub/C1.XML"] {
+            std::fs::write(root.join("bins").join(f), "x").unwrap();
+        }
         std::os::unix::fs::symlink(root.join("bins/elsewhere"), root.join("bins/Cuts/link")).unwrap();
         let bins = root.join("bins");
         let names: Vec<String> =
             folders(&bins).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(names, [".exporting-New", "Cuts", "elsewhere"]);
-        let rel: Vec<String> = folders_in(&bins.join("Cuts"))
-            .iter()
-            .map(|p| p.strip_prefix(&bins).unwrap().display().to_string())
-            .collect();
-        assert_eq!(rel, ["Cuts", "Cuts/MAG1", "Cuts/MAG2", "Cuts/MAG1/A", "Cuts/MAG1/A/sub"], "no link, no file");
+        let rel = |v: Vec<PathBuf>| -> Vec<String> {
+            v.iter().map(|p| p.strip_prefix(&bins).unwrap().display().to_string()).collect()
+        };
+        let (dirs, files) = tree(&bins.join("Cuts"));
+        let mut dirs = rel(dirs);
+        dirs[1..3].sort();
+        assert_eq!(dirs, ["Cuts", "Cuts/MAG1", "Cuts/MAG2", "Cuts/MAG1/A", "Cuts/MAG1/A/sub"], "no link");
+        assert_eq!(rel(files), ["Cuts/MAG1/A/C1.MP4", "Cuts/MAG1/A/sub/C1.XML", "Cuts/exportcard.txt"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
