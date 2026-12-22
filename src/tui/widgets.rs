@@ -139,7 +139,8 @@ pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, wid
 }
 
 /// `line` word-wrapped to `width` cells, each piece keeping its span's style. A word longer
-/// than the width is broken; a continuation line drops the spaces it would start with and
+/// than the width is broken after a `/`, `_` or `-` where it can be, else where the row ends;
+/// a continuation line drops the spaces it would start with and
 /// takes the line's own indent instead (when that leaves room), so wrapped text stays lined
 /// up with its first row.
 pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
@@ -154,7 +155,7 @@ pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
         indent
     };
     for span in &line.spans {
-        for run in runs(&span.content) {
+        for run in runs(&span.content).into_iter().flat_map(|r| pieces(r, width - indent)) {
             let w = Span::raw(run).width();
             let space = run.starts_with(char::is_whitespace);
             if space && used == indent && rows.len() > 1 {
@@ -186,6 +187,15 @@ pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
 }
 
 /// `text` cut into runs of spaces and runs of other characters, in order.
+/// A word wider than a row in pieces broken after a `/`, `_` or `-` (a path, a folder name),
+/// so it wraps there; a piece still too wide is broken where the row ends.
+fn pieces(run: &str, room: usize) -> Vec<&str> {
+    if Span::raw(run).width() <= room || run.starts_with(char::is_whitespace) {
+        return vec![run];
+    }
+    run.split_inclusive(['/', '_', '-']).collect()
+}
+
 fn runs(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -272,6 +282,10 @@ mod tests {
         let long = wrap_line(&Line::raw("abcdefghij"), 4);
         assert_eq!(long.iter().map(|r| r.to_string()).collect::<Vec<_>>(), ["abcd", "efgh", "ij"]);
         assert_eq!(wrap_line(&Line::raw(""), 10).len(), 1, "an empty line keeps its row");
+        // A path wider than the row wraps after a `/`, `_` or `-`, not inside a word.
+        let path = Line::raw("  custom_encode/20261127_Olduvai-Gorge_A7III_video_0633749d/default-320p/");
+        let rows: Vec<String> = wrap_line(&path, 30).iter().map(|r| r.to_string()).collect();
+        assert_eq!(rows, ["  custom_encode/20261127_", "  Olduvai-Gorge_A7III_video_", "  0633749d/default-320p/"]);
     }
 
     #[test]
