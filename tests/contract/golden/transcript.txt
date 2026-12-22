@@ -1830,7 +1830,7 @@ error: refused by serve: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII
 ### encoder new
 $ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
 --- stdout
-custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s) to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- stderr
 --- exit 0
 

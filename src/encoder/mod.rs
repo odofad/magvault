@@ -197,11 +197,11 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
             clip_ids: &chosen,
         },
     )?;
+    // The destination names the profile: it is not said twice (the line fits a status row).
     Ok(format!(
-        "custom job {} for {folder} queued: {} clip(s), profile {}, to custom_encode/{folder}/{}/ (not a proxy)",
+        "custom job {} for {folder} queued: {} clip(s) to custom_encode/{folder}/{}/ (not a proxy)",
         short(&id),
         chosen.len(),
-        p.id,
         p.id
     ))
 }

@@ -33,7 +33,7 @@ srv: INFO   encoder   320p proxy job queued for 20250520_E2E-Field_A7SIII_mixed_
 srv: INFO   encoder   encoder-pause by <USER>: encoder queue paused (a running job finishes; no new job starts)
 srv: INFO   encoder   encoder: CPU · default-320p (encoder: cpu in magvault.conf)
 srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
-srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s) to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
 srv: INFO   encoder   job-requeue by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
 srv: INFO   events    event 1 mag-committed written: <TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt

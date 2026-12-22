@@ -1209,7 +1209,7 @@ message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s), profile default-320p, to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s) to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- next copy
 format: magvault-outcome/1
 status: ok

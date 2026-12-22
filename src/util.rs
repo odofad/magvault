@@ -259,18 +259,26 @@ fn said_once(line: &str) -> String {
     out
 }
 
-/// The longest words (paths, folder names) cut at their start, longest first, down to
-/// [`WORD_KEPT`] each, until the line fits: what happened ("queued") stays whole.
+/// The longest words cut at their start until the line fits: names of 20 characters or more
+/// first, down to 10 (`…0633749d…`), then paths, down to 16 (`…/default-320p/`). What happened
+/// ("queued") and where to (`custom_encode/…`) stay whole as long as they can.
 fn cut_long_words(mut line: String, w: usize) -> String {
-    const WORD_KEPT: usize = 16;
+    let kept = |word: &str| if word.contains('/') { 16 } else { 10 };
     loop {
         let over = line.chars().count().saturating_sub(w);
-        let longest = line.split(' ').max_by_key(|t| t.chars().count()).unwrap_or("").to_string();
-        let len = longest.chars().count();
-        if over == 0 || len <= WORD_KEPT {
+        let longer = |path: bool| {
+            line.split(' ')
+                // A short word ("default-320p,") is said whole: only names of 20 and more.
+                .filter(|t| t.contains('/') == path && t.chars().count() > kept(t).max(if path { 0 } else { 19 }))
+                .max_by_key(|t| t.chars().count())
+                .map(str::to_string)
+        };
+        let Some(longest) = longer(false).or_else(|| longer(true)) else { return line };
+        if over == 0 {
             return line;
         }
-        let keep = len.saturating_sub(over).max(WORD_KEPT) - 1;
+        let len = longest.chars().count();
+        let keep = len.saturating_sub(over).max(kept(&longest)) - 1;
         let cut: String = std::iter::once('…').chain(longest.chars().skip(len - keep)).collect();
         line = line.replacen(&longest, &cut, 1);
     }
@@ -351,6 +359,14 @@ mod tests {
             cut,
             "custom job b49385ed for …-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/…/default-320p/ (not a proxy)",
             "the folder said once, then cut at its start"
+        );
+        // The run's line at 120x36: the name is cut before the path.
+        let f = "20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5";
+        let enc =
+            format!("custom job a5aaf08a for {f} queued: 1 clip(s) to custom_encode/{f}/default-320p/ (not a proxy)");
+        assert_eq!(
+            fit_line(&enc, 119),
+            "custom job a5aaf08a for …i-Gorge_A7III_video_0633749d… queued: 1 clip(s) to custom_encode/…/default-320p/ (not a proxy)"
         );
         let tiny = fit_line(&line, 60);
         assert_eq!(tiny.chars().count(), 60, "past the words, the middle: {tiny}");
