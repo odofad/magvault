@@ -41,6 +41,7 @@ flowchart LR
     BINS[("bins/ (exportcard.txt)")]
     ENC["encoder worker"]
     ZW["zmag worker"]
+    EW["export worker"]
     ZM[("zmags (ZFS, 2–12 drives, parity)")]
     STUI["server TUI / CLI"]
     HELP["magvault-helper (root, sudo)"]
@@ -61,6 +62,7 @@ flowchart LR
   SERVE --> BINS
   SERVE --- ENC --> PROX
   SERVE --- ZW --> ZM
+  SERVE --- EW --> BINS
   STUI -. "read-only" .-> DB
   STUI -- "pool and drive actions" --> HELP --> ZM
   CUI -- "USB format / clean" --> HELP
@@ -123,10 +125,10 @@ flowchart LR
 | `lists.rs`, `lists/` | The lists admins and producers keep on the server for pickers: the shoot locations (`locations.txt`, D37), added and retired, and the people (`lists/people.rs`, `people.txt`, D39), added and renamed, each through serve and published to clients. |
 | `layout.rs` | Every folder and published file under the incoming root, with its mode: the spools, the answer folders, the lists for clients, the heartbeat (`FOLDERS`, `List`). |
 | `gate.rs` | Forced command of every client SSH key: upload spool (`rrsync -wo`), proxy download (`rrsync -ro`), results, and the small verbs (projects, job card, library). Never writes the database. |
-| `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, writes the event files, runs log retention, hosts the encoder and zmag workers. |
+| `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, writes the event files, runs log retention, hosts the encoder, zmag and export workers. |
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, one pass over every request queue (`spool`, `Sender`), applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
 | `encoder/` | The encoder queue (`queue` owns its tables), settings and backend (CPU / VAAPI), the ffmpeg runner, the worker thread in serve that makes 320p proxies: on VAAPI each clip is decoded, scaled and encoded on the card, decoded on the CPU only for a format the card cannot decode, and run on the CPU profile only when both fail. |
-| `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, cold-pull requests, the Export bins scan, the gate's read-only Library answers (`magvault mags` on a client, the Library sister project), and `source` (where the Library reads from: the database or the gate). |
+| `library/` | Exports (`store`), `exportcard.txt` in `bins/<name>/`, the export worker in serve (`export`: whole mags copied into the bins and checked), cold-pull requests, the Export bins scan, the gate's read-only Library answers (`magvault mags` on a client, the Library sister project), and `source` (where the Library reads from: the database or the gate). |
 | `zmag/` | Zmags (ZFS cold storage, 2 to 12 drives in one parity group, D33): read pools / status / snapshots / SMART / raw drives, `store` for `zmags`, `placements`, `copy_jobs`, `failing_drives`; the serve worker (whole-mag rsync, hash check, auto-backup, cold pulls) and the multipath path watch beside it; requests; the helper calls; `view`: what the Zmag manager and `magvault zmags` read. |
 | `keys/` | Client SSH keys (`client-keys.txt`, public keys only), what sshd reads through `authorized-keys`, the generate-and-hand-over flow. |
 | `init.rs` | `magvault init`: config directory, data roots, starter profiles, database. |
@@ -156,16 +158,19 @@ flowchart LR
   the server; `magvault-backup.txt` on each drive lists them. Formatting and cleaning go through
   the root helper.
 - **Proxies.** The encoder worker writes 320p proxies under `proxies/db/<mag folder>/`, the
-  camera's relative paths kept. Clients pull them read-only through the gate into their proxy
-  cache for the Library.
+  camera's relative paths kept. Clients will pull them read-only through the gate into their
+  proxy cache for Logging (D41).
 - **Events (D29).** A step records its event in `event_outbox`, inside its own transaction where
   it has one (a commit, a Logging sign-off, an export start, a drive-failing request) and just
   after it otherwise (a finished encode or zmag copy, a reconcile finding, a lost path). Every
   2 s serve writes the pending ones as `magvault-event/1` files into the `events:` folder (0640
   in a 2750 folder) and deletes the rows; files go after 30 days. Nothing reads the folder back.
-- **Exports and cold pulls.** The Library writes export requests; serve keeps the export in the
-  database and rewrites `bins/<name>/exportcard.txt`. Clips of mags not online become cold-pull
-  requests for the Zmag manager.
+- **Exports and cold pulls.** The server's Library writes export requests (D35: the admin's
+  only); serve keeps the export in the database and rewrites its `exportcard.txt`. The export
+  worker copies each queued mag whole into the bins with `std::fs::copy` (a block clone where
+  OpenZFS allows), checks every file against its stored SHA-256 and only then renames it into
+  place: a new export stays hidden (`bins/.exporting-<name>/`) until every mag on it checks out.
+  A mag not online gets a cold-pull request for the Zmag manager and is copied once it is back.
 - **Zmags.** The zmag worker in serve records mounted zmags, writes each zmag's
   `magvault-zmag.txt`, and copies whole mags by rsync into `<zmag>/mags/<folder>/`, then checks
   every file against its stored SHA-256 before the placement counts. Pool and drive actions go
@@ -196,7 +201,7 @@ flowchart LR
 | Which config | `--config <dir>`, else `MAGVAULT_CONFIG`, else `~/.config/magvault/config-dir`, else `/etc/magvault/config-dir`. |
 | Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …) and the optional `events:` folder (D29; `imports:` comes with D31); on a client also staging, the proxy cache and the server host / user. |
 | Settings | `<config>/magvault.conf` (debug, encoder, log retention, producer keys, zmag auto-backup, …); camera and encoder profiles in `<config>/cameras/`, `<config>/encoders/`. |
-| State (server) | The SQLite database in the db root (schema 10; written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`, `events/`; zmags under `/mnt/zmags/<name>/`. |
+| State (server) | The SQLite database in the db root (schema 11; written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`, `events/`; zmags under `/mnt/zmags/<name>/`. |
 | Accounts and groups (server) | `magvault` (the admin; serve; group `render` for VAAPI), `magvault-producer` (Project manager, reads the database), `magvaultclient` (every client key, through the gate), the spool group `magvault-spool` (may write mag files), and `magvault-scripts` for outside scripts (reads `events/`, never in `magvault-spool`). From Phase 10 (PLAN.md D32): one system user per key (`mg_<label>`) instead of `magvaultclient` and `magvault-producer`, with the groups `magvault-producers` (projects) and `magvault-admins` (system, zmags and destructive work) as independent flags. |
 | State (client) | Staging, the caches of server data (`*.cache`), the proxy cache, `issues.pending`, field sets on their drives. |
 | Secrets | A client's SSH private key lives only on that client; the server keeps public keys only (`<config>/client-keys.txt`). A key generated on the server is shown once and written to a file or USB drive, never stored. sudo passwords are typed each time and never stored or logged. There are no other secrets. |
@@ -222,6 +227,7 @@ compliance baseline name the same measures.
 | A request action's module (who applies it, its log module, who may send it) and its fields | `RequestAction::group` and `RequestAction::keys` in `projects/action.rs` (exhaustive matches) | `group()`, `module()`, `is_admin_only()`, `keys()`; dispatch is a `match` on `Group`; parse refuses a field the action does not carry | test `every_action_is_in_one_group_with_its_log_module_and_admin_rule`, test `every_action_round_trips_with_its_fields_and_refuses_another` |
 | A request's fields in memory, and the `/1` file | `Body` in `projects/body.rs`: one struct per group, each field named for what it means (a key `label`, a `zmag`, an `auto` switch, a drive `serial`) | A reader asks its group's accessor (`r.zmag()?`, `r.library()?`, …); `render` and `parse` | test `version_1_files_stay_byte_for_byte`, test `the_zmag_bodys_one_name_line_is_its_actions_own_meaning` |
 | Building a request | One constructor per action in `projects/build.rs` (`Request::zmag_copy`, `Request::on_mag`, …) | Them; a writer never fills a request's fields | measure `requests_built_by_hand`, test `each_constructor_fills_only_its_actions_fields` |
+| A folder in the bins: an export's folder (hidden or shown), a mag copied into it, its card | `library::export`: where an export is (`shown`, `hidden`, `home`), the copy and its check, the folder and file modes, `held` while a card is written or a folder moved; the card through `library::apply::write_card` | Them; nothing else writes under `bins/` (the Export bins scan only reads) | test `a_new_export_is_built_hidden_and_shown_once_every_mag_checks_out`, test `a_copy_that_does_not_match_its_hashes_fails_and_shows_nothing` |
 | Server writes | serve, applying spool requests: `projects::apply` dispatches by group to each module's `apply_tx(&ApplyCtx, &Request) -> Result<Applied>` and, after the commit, its `after` (file work) | A `Request`, sent with `projects::submit` | review only (rulebook §13) |
 | Reading a spool: the order, the link refusal, who sent it, what each queue may ask, the answer and its logging | `projects/spool.rs`: one pass for every queue (`Queue::{Admin, Producer, JobCard, Library}`, the rules in `allowed`), `Sender` for who sent it (`Display` as the log and `created_by` show it, `id()` to compare), `Held` for the requests that wait for a busy database (serve keeps one) | `apply_spool`, `apply_jobcards`, `library::apply::apply_client_requests` (thin entry points) | test `a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered`, test `requests_are_ordered_by_seq_then_age_then_name_reading_each_once`, test `a_busy_database_leaves_the_request_and_those_after_it_in_the_spool`; review only for a second pass |
 | Requests from the server TUI | `tui/server/requests.rs`, asked by `tui/server/run.rs` | `Action::Submit`; `App::busy` before a change starts | measure `requests_outside_tracker`, test `a_batch_ends_when_every_answer_is_in_with_the_refusal_before_it` |

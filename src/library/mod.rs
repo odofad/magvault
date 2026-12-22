@@ -5,11 +5,13 @@
 //! gate answers read-only questions about them ([`gate`]).
 //!
 //! An export is a folder `bins/<name>/` holding `exportcard.txt` (the record, [`card`]) and
-//! a copy of each of its mags; the database indexes it ([`store`]).
+//! a copy of each of its mags; the database indexes it ([`store`]). serve's worker copies
+//! the mags in ([`export`]).
 
 pub mod apply;
 pub mod bins;
 pub mod card;
+pub mod export;
 pub mod gate;
 pub mod source;
 pub mod store;

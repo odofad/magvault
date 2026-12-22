@@ -24,6 +24,7 @@ pub enum Event {
     MagLogged,
     ZmagCopyDone,
     ExportStarted,
+    ExportDone,
     Problem,
 }
 
@@ -35,6 +36,7 @@ impl Event {
             Event::MagLogged => "mag-logged",
             Event::ZmagCopyDone => "zmag-copy-done",
             Event::ExportStarted => "export-started",
+            Event::ExportDone => "export-done",
             Event::Problem => "problem",
         }
     }

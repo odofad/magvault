@@ -42,7 +42,11 @@ srv: INFO   events    event 3 mag-committed written: <TODAYC>T<HHMMSS>Z-00000003
 srv: INFO   events    event 4 mag-committed written: <TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt
 srv: INFO   events    event 5 mag-committed written: <TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt
 srv: INFO   events    event 6 export-started written: <TODAYC>T<HHMMSS>Z-00000006-export-started.txt
+srv: INFO   events    event 7 export-done written: <TODAYC>T<HHMMSS>Z-00000007-export-done.txt
 srv: INFO   events    event files for outside scripts are written to <W>/srv/events
+srv: INFO   export    20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
+srv: INFO   export    Cuts is complete: 1 mag(s), every file checked
+srv: INFO   export    copying 20250520_E2E-Field_A7SIII_mixed_<UUID> into Cuts
 srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk

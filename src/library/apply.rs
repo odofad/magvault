@@ -5,13 +5,13 @@
 //! card before kept as its backup. Exports are the admin's.
 
 use super::card::{CardMag, ExportCard};
+use super::export;
 use super::store::{self, Export, ExportState};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::mag::store::{self as mags, MagStatus};
 use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
-use std::path::PathBuf;
 
 /// Why another account may not ask for an export (D35).
 pub const NOT_ADMIN: &str =
@@ -32,10 +32,6 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
         RequestAction::ExportAdd => add(cfg, db, r, by, now),
         other => crate::bail!("{other} is not a Library request"),
     }
-}
-
-fn folder(cfg: &Config, e: &Export) -> PathBuf {
-    cfg.paths.bins.join(&e.name)
 }
 
 fn export(db: &Db, id: &str) -> Result<Export> {
@@ -59,9 +55,10 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
         created_at: now.to_string(),
         updated_at: now.to_string(),
     };
-    let dir = folder(cfg, &e);
-    if dir.exists() {
-        crate::bail!("{} already exists in the bins", dir.display());
+    for dir in [export::shown(cfg, &e.name), export::hidden(cfg, &e.name)] {
+        if dir.exists() {
+            crate::bail!("{} already exists in the bins", dir.display());
+        }
     }
     store::create(db, &e)?;
     // The folder and its card are made once the database has committed ([`after`]).
@@ -94,16 +91,15 @@ fn files(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
     let b = r.library()?;
     let e = export(db, &b.export)?;
     if r.action == RequestAction::ExportCreate {
-        let dir = folder(cfg, &e);
-        std::fs::create_dir_all(&dir).map_err(|err| {
-            crate::error::Error::with(crate::error::ErrorKind::Io, format!("cannot create {}: {err}", dir.display()))
-        })?;
+        // Hidden until every mag on it is copied and checked (D35, D38).
+        export::make_dir(&export::hidden(cfg, &e.name))?;
     }
     write_card(cfg, db, &e)
 }
 
-/// A whole mag onto the export: one of the export's project, once. Its copy is queued; a cold
-/// mag gets a cold-pull request for the Zmag manager first (once per mag and export).
+/// A whole mag onto the export: one of the export's project, once (a mag whose copy failed
+/// may be added again). Its copy is queued; a cold mag gets a cold-pull request for the Zmag
+/// manager first (once per mag and export).
 fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     let b = r.library()?;
     let e = export(db, &b.export)?;
@@ -111,20 +107,28 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     if !mags::projects_of(db, &m.id)?.iter().any(|p| p.project_id == e.project_id) {
         crate::bail!("{} is not in the project of {}", m.folder, e.name);
     }
-    if store::mags(db, &e.id)?.iter().any(|x| x.mag_id == m.id) {
-        crate::bail!("{} is on {} already", m.folder, e.name);
-    }
+    // A mag whose copy failed is added again: its copy is queued once more.
+    let again = match store::mags(db, &e.id)?.into_iter().find(|x| x.mag_id == m.id) {
+        Some(x) if x.state == ExportState::Failed => true,
+        Some(_) => crate::bail!("{} is on {} already", m.folder, e.name),
+        None => false,
+    };
     let cold = m.status == MagStatus::Cold;
     let open = store::pulls_of(db, &e.id)?.into_iter().any(|p| p.mag_id == m.id && p.status.open());
     if cold && !open {
         store::request_pull(db, &crate::util::uuid_v4()?, &m.id, &e.id, by, now)?;
     }
-    store::add_mag(db, &e.id, &m.id, if cold { ExportState::Pulling } else { ExportState::Queued }, now)?;
+    let state = if cold { ExportState::Pulling } else { ExportState::Queued };
+    if again {
+        store::set_state(db, &e.id, &m.id, state, None, now)?;
+    } else {
+        store::add_mag(db, &e.id, &m.id, state, now)?;
+    }
     // For outside scripts, committed with the add (PLAN.md D29).
     let f = [
         ("export", e.name.clone()),
         ("export_id", e.id.clone()),
-        ("export_path", folder(cfg, &e).display().to_string()),
+        ("export_path", export::shown(cfg, &e.name).display().to_string()),
         ("mag", m.folder.clone()),
         ("clips", mags::clips_of(db, &m.id)?.len().to_string()),
         ("cold_pulls", u8::from(cold).to_string()),
@@ -133,16 +137,19 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
     let n = store::mags(db, &e.id)?.len();
     let how = if cold { "cold: a pull request for the Zmag manager first" } else { "its copy is queued" };
-    Ok((format!("{} added to {} ({n} mag(s)); {how}", m.folder, e.name), e.project_id))
+    let added = if again { "added again to" } else { "added to" };
+    Ok((format!("{} {added} {} ({n} mag(s)); {how}", m.folder, e.name), e.project_id))
 }
 
-/// Rewrite the export's card from the database.
+/// Rewrite the export's card from the database, in the export's folder as it is now (hidden
+/// or shown).
 ///
 /// # Errors
 /// The old card is there but cannot be read: refused, never rewritten without its `notes`
 /// line.
-fn write_card(cfg: &Config, db: &Db, e: &Export) -> Result<()> {
-    let dir = folder(cfg, e);
+pub(super) fn write_card(cfg: &Config, db: &Db, e: &Export) -> Result<()> {
+    let _held = export::held(cfg);
+    let dir = export::home(cfg, &e.name);
     let old = ExportCard::load(&dir)
         .map_err(|err| {
             crate::error::Error::with(
@@ -217,7 +224,7 @@ mod tests {
     }
 
     fn card(s: &Server) -> ExportCard {
-        ExportCard::read(&s.cfg.paths.bins.join("Bamba-Cutaways")).unwrap()
+        ExportCard::read(&export::home(&s.cfg, "Bamba-Cutaways")).unwrap()
     }
 
     #[test]
@@ -246,7 +253,7 @@ mod tests {
         want.sort();
         assert_eq!(got, want);
         let backup =
-            std::fs::read_to_string(s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::BACKUP_NAME));
+            std::fs::read_to_string(export::hidden(&s.cfg, "Bamba-Cutaways").join(super::super::card::BACKUP_NAME));
         assert_eq!(ExportCard::parse(&backup.unwrap()).unwrap().mags.len(), 1, "the card before");
         let started = s.db.query("SELECT seq FROM event_outbox WHERE event = 'export-started'", &[]).unwrap();
         assert_eq!(started.len(), 2, "one per mag added");
@@ -273,13 +280,13 @@ mod tests {
             crate::bail!("database is locked")
         });
         assert!(failed.is_err());
-        assert!(!s.cfg.paths.bins.join("Bamba-Cutaways").exists(), "no folder without the row");
+        assert!(!export::hidden(&s.cfg, "Bamba-Cutaways").exists(), "no folder without the row");
         apply_for_test(&s.cfg, &s.db, &r, "odofad", "t").unwrap();
         assert!(card(&s).mags.is_empty(), "sent again: created, with its card");
         // When the files cannot be written after the commit, serve says so in its answer.
         let log = crate::log::Log::new(&s.cfg.paths.logs);
         let add = Request::export_add(X, WARM).unwrap();
-        let card_file = s.cfg.paths.bins.join("Bamba-Cutaways").join(super::super::card::FILE_NAME);
+        let card_file = export::hidden(&s.cfg, "Bamba-Cutaways").join(super::super::card::FILE_NAME);
         std::fs::remove_file(&card_file).unwrap();
         std::fs::create_dir(&card_file).unwrap();
         let (msg, _) = crate::projects::apply(&s.cfg, &s.db, &log, &add, "odofad").unwrap();

@@ -118,6 +118,7 @@ mod tests {
         for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, M).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
+        crate::library::export::show_for_test(&s.cfg, "Cuts").unwrap();
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();
         let list = bins::scan(&s.cfg, &s.db).unwrap();
         let l = list_lines(&list);

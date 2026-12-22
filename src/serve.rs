@@ -227,6 +227,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let worker = if once { None } else { Some(start_encoder(cfg, &log)?) };
     // The zmag worker (pools, auto-backup, whole-mag copies); not for `--once`.
     let zmags = (!once).then(|| crate::zmag::copy::start(cfg));
+    // The export worker (whole mags into the bins); `--once` copies the queue after its pass.
+    let exports = (!once).then(|| crate::library::export::start(cfg));
     let mut rates = BTreeMap::new();
     let mut said_lists: Option<String> = None;
     if !once {
@@ -279,7 +281,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     if let Some(w) = zmags {
         w.stop();
     }
-    if !once {
+    drop(exports);
+    if once {
+        crate::library::export::drain(cfg, &db, &log);
+    } else {
         log.info("system", "serve stopped");
     }
     Ok(())

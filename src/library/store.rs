@@ -185,6 +185,59 @@ pub fn set_state(db: &Db, export: &str, mag: &str, state: ExportState, error: Op
     touch(db, export, now)
 }
 
+/// A mag waiting on an export (queued or pulling), with its state on the server: what the
+/// export worker looks at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub export_id: String,
+    pub mag_id: String,
+    pub folder: String,
+    pub mag_status: MagStatus,
+    pub state: ExportState,
+}
+
+impl FromRow for Waiting {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Waiting {
+            export_id: r.text("export_id")?,
+            mag_id: r.text("mag_id")?,
+            folder: r.text("folder")?,
+            mag_status: r.parse("status")?,
+            state: r.parse("state")?,
+        })
+    }
+}
+
+/// Every mag still to copy into an export (queued or pulling), oldest first.
+///
+/// # Errors
+/// A database error.
+pub fn waiting(db: &Db) -> Result<Vec<Waiting>> {
+    db.query_as(
+        "SELECT e.export_id, e.mag_id, m.folder, m.status, e.state
+           FROM export_mags e JOIN mags m ON m.id = e.mag_id
+          WHERE e.state IN (?1, ?2)
+          ORDER BY e.added_at, e.export_id, m.folder",
+        &[ExportState::Queued.as_str().into(), ExportState::Pulling.as_str().into()],
+    )
+}
+
+/// Copies that were running when serve stopped go back to the queue (the ones moved).
+///
+/// # Errors
+/// A database error.
+pub fn requeue_copying(db: &Db, now: &str) -> Result<Vec<Waiting>> {
+    let rows: Vec<Waiting> = db.query_as(
+        "SELECT e.export_id, e.mag_id, m.folder, m.status, e.state
+           FROM export_mags e JOIN mags m ON m.id = e.mag_id WHERE e.state = ?1",
+        &[ExportState::Copying.as_str().into()],
+    )?;
+    for r in &rows {
+        set_state(db, &r.export_id, &r.mag_id, ExportState::Queued, None, now)?;
+    }
+    Ok(rows)
+}
+
 /// A cold-pull request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ColdPull {

@@ -324,6 +324,7 @@ mod tests {
         for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, mag).unwrap()] {
             crate::library::apply::apply_for_test(&s.cfg, &s.db, &r, "op", "2026-11-22T14:30:00Z").unwrap();
         }
+        crate::library::export::show_for_test(&s.cfg, "Cuts").unwrap();
         let mut a = app();
         press(&mut a, &[ch('e')]);
         load(&s.cfg, &mut a.bins);

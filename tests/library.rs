@@ -1,6 +1,6 @@
 //! The Library through serve's spool (PLAN.md "Library module", "exportcard.txt", D35): an
 //! export created and whole mags added (the card follows, with its backup); a cold mag asks
-//! the Zmag manager to pull it. A client key browses read-only through the gate; its export
+//! the Zmag manager to pull it; the export worker copies the warm one in. A client key browses read-only through the gate; its export
 //! requests are refused.
 
 #![allow(clippy::unwrap_used)]
@@ -8,6 +8,7 @@
 mod common;
 use common::*;
 use magvault::library::card::ExportCard;
+use magvault::library::export;
 use magvault::library::store::{self as exports, PullStatus};
 use magvault::projects::Kind;
 use magvault::projects::{self, RequestAction as A};
@@ -39,7 +40,8 @@ fn whole_mags_added_through_the_spool_write_the_card_and_ask_for_the_cold_mag() 
         let o = projects::result(&s.cfg, &r.id).unwrap();
         assert!(o.ok(), "{:?}: {}", r.action, o.message);
     }
-    let dir = s.cfg.paths.bins.join("Bamba-Cutaways");
+    // Hidden until every mag on it is copied and checked (D35, D38).
+    let dir = export::hidden(&s.cfg, "Bamba-Cutaways");
     let card = ExportCard::read(&dir).unwrap();
     let name = |p: &std::path::Path| p.file_name().unwrap().to_string_lossy().into_owned();
     let got: Vec<(String, String)> = card.mags.iter().map(|m| (m.folder.clone(), m.state.clone())).collect();
@@ -50,6 +52,14 @@ fn whole_mags_added_through_the_spool_write_the_card_and_ask_for_the_cold_mag() 
     let pulls = exports::pulls_of(&s.db, &export).unwrap();
     assert_eq!((pulls.len(), pulls[0].mag_id.clone(), pulls[0].status), (1, uuid(21), PullStatus::Pending));
     assert!(log_lines(&s, "INFO", "library").iter().any(|l| l.contains("export-add by ")));
+    // serve's export worker copies the warm mag in and checks it; the export is shown once
+    // the cold one is in too.
+    export::drain(&s.cfg, &s.db, &s.log);
+    assert!(!export::shown(&s.cfg, "Bamba-Cutaways").exists());
+    assert_eq!(std::fs::read(dir.join(name(&warm)).join("A/C2.MP4")).unwrap(), b"two");
+    let states: Vec<String> = ExportCard::read(&dir).unwrap().mags.into_iter().map(|m| m.state).collect();
+    assert!(states.contains(&"done".to_string()) && states.contains(&"pulling".to_string()), "{states:?}");
+    assert!(log_lines(&s, "INFO", "export").iter().any(|l| l.contains("copied and checked (2 file(s), 6 bytes)")));
 }
 
 /// The gate as a client key runs it (`magvault --config <server> gate …`), with

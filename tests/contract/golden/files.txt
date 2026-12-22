@@ -1056,6 +1056,108 @@ encoders: encoders
 # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.
 events: <W>/srv/events
 
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
+card info
+
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/MISC/ note with spaces .txt  (1 file(s))
+spaces in name
+
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/PRIVATE/M4ROOT/CLIP/C0001M01.XML  (1 file(s))
+<xml>sidecar</xml>
+
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/0001_20250520_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate><TIME></creationdate>
+    <hostname><HOST></hostname>
+    <tool version="0.1.0">magvault</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>in-place</process>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+      <pattern>magcard.txt</pattern>
+      <pattern>.magvault</pattern>
+      <pattern>.magvault/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="30000" lastmodificationdate="<TIME>">DCIM/100MSDCF/DSC00001.JPG</path>
+      <c4 action="original" hashdate="<TIME>">c42HnqyfFATNkCU7xuxwrt1EqZ7kwPADMuPPw63TSpTJmWYiJGN6ve13aMHe1K5Rg7wMgykFj2zJ4wQs6ZkSYcqp1G</c4>
+    </hash>
+    <hash>
+      <path size="10" lastmodificationdate="<TIME>">INFO.TXT</path>
+      <c4 action="original" hashdate="<TIME>">c45kM7WqGy1pERGiDWQbPEwy5GjzyVK7jkPA8KfWL6LNiADrnosaJudsNX9CDE7Wa2C9xj9ZxkAbMutNNoVsVxCJt9</c4>
+    </hash>
+    <hash>
+      <path size="15" lastmodificationdate="<TIME>">MISC/ note with spaces .txt</path>
+      <c4 action="original" hashdate="<TIME>">c44NnkomAKQQLKmE8tRTTS73mpRwDufbhWeicsBY4FzaqrdncpqWLPz2u9DwCwB1LjARQnYjHsg3rPoGRZtDKszdYf</c4>
+    </hash>
+    <hash>
+      <path size="200000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c45Q5gQ13YnS3iaaTf4Z6Q9zG68AL9YPegFXXTaudmoyu2KXoMJ75QecbQ4QucsAFFjWrm6BB7Yoqi3pMctq2UM4sb</c4>
+    </hash>
+    <hash>
+      <path size="19" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0001M01.XML</path>
+      <c4 action="original" hashdate="<TIME>">c42bReSRL4X1UmK2rBfdcrJZDUhqokruTUbzMBzB4n7bGvADzniHEpLWwgUdk71EJEzxq371JhZE7a7fKmrxgKVDZG</c4>
+    </hash>
+    <hash>
+      <path size="150000" lastmodificationdate="<TIME>">PRIVATE/M4ROOT/CLIP/C0002.MP4</path>
+      <c4 action="original" hashdate="<TIME>">c43MxrtRQJjrjhy4eyxmmBE9WN8kmUuRbwJda5ctgABXUPRboaq422R2SbRrFxNM5b11xcieMmv4MGkYgsNnUtvAwn</c4>
+    </hash>
+  </hashes>
+</hashlist>
+
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/ascmhl/ascmhl_chain.xml  (1 file(s))
+<?xml version="1.0" encoding="UTF-8"?>
+<ascmhldirectory xmlns="urn:ASC:MHL:DIRECTORY:v2.0">
+  <hashlist sequencenr="1">
+    <path>0001_20250520_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl</path>
+    <c4><MANIFEST-HASH></c4>
+  </hashlist>
+</ascmhldirectory>
+
+=== <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
+format: magvault-magcard/2
+mag_uuid: <UUID>
+mag_folder: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+shoot_date: 2025-05-20
+camera_profile_id: sony-a7siii
+camera_model: Sony A7S III
+file_format: ProRes RAW
+gamma: S-Log3
+gamut: S-Gamut3.Cine
+location: E2E-Field
+kind: mixed
+camera_operator: 
+primary_project: <UUID>
+source_label: A7SIII_128
+ingested_by: <USER>@<HOST>
+ingested_at: <TIME>
+updated_at: <TIME>
+notes: Stage left
+requirements_warning: resolution 4K  mixed (project requires HD)
+
+# projects
+# project_uuid | project_name | mag_number | display_name
+<UUID> | Field | 1 | 2025_05_20_Field_A7SIII_Mag01
+
+# manifest
+# relative_path | size | sha256 | mtime
+DCIM/100MSDCF/DSC00001.JPG | 30000 | 50c7141c225505ed070b3318d4d6d095d20dd9f3b6f0725ca6051559bfa78a9f | <TIME>
+INFO.TXT | 10 | 95100246e89f7e3a5d4e3da4539d3ac71279ab562a6758c7f47556b7902bdab4 | <TIME>
+MISC/ note with spaces .txt | 15 | 39e27603b753246edba0f3bfc3b3fcb514da3d01ecb8edd2dad4bd73c3106ed6 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | 200000 | d0d7355ceeeb14c09dba1e4db1e03a0fde68af9708c83e4bfdf7fe1498334a97 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e75946557ce88c2263ea3c8e8930 | <TIME>
+PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
+
+# logging
+# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+
 === <W>/srv/bins/Cuts/exportcard.txt  (1 file(s))
 format: magvault-exportcard/2
 name: Cuts
@@ -1068,7 +1170,7 @@ notes:
 
 # mags
 # mag_folder | state
-20250520_E2E-Field_A7SIII_mixed_<UUID> | queued
+20250520_E2E-Field_A7SIII_mixed_<UUID> | done
 
 === <W>/srv/bins/Cuts/exportcard.txt.backup  (1 file(s))
 format: magvault-exportcard/2
@@ -1082,6 +1184,9 @@ notes:
 
 # mags
 # mag_folder | state
+20250520_E2E-Field_A7SIII_mixed_<UUID> | copying
+
+=== <W>/srv/db/exports.lock  (1 file(s))
 
 === <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
 format: magvault-event/1
@@ -1173,6 +1278,16 @@ mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 clips: 2
 cold_pulls: 0
 by: root
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000007-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 7
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 1
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1

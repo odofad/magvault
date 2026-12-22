@@ -292,6 +292,7 @@ mod tests {
         };
         apply(Request::export_create(X, P, "Cuts").unwrap());
         apply(Request::export_add(X, WARM).unwrap());
+        crate::library::export::show_for_test(&s.cfg, "Cuts").unwrap();
         // A folder without a card, a hidden one, and a file are not exports (the first is
         // listed with its problem).
         std::fs::create_dir_all(s.cfg.paths.bins.join("Loose")).unwrap();
