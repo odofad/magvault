@@ -43,7 +43,10 @@ srv: INFO   events    event 4 mag-committed written: <TODAYC>T<HHMMSS>Z-00000004
 srv: INFO   events    event 5 mag-committed written: <TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt
 srv: INFO   events    event 6 export-started written: <TODAYC>T<HHMMSS>Z-00000006-export-started.txt
 srv: INFO   events    event 7 export-done written: <TODAYC>T<HHMMSS>Z-00000007-export-done.txt
+srv: INFO   events    event 8 export-started written: <TODAYC>T<HHMMSS>Z-00000008-export-started.txt
+srv: INFO   events    event 9 export-done written: <TODAYC>T<HHMMSS>Z-00000009-export-done.txt
 srv: INFO   events    event files for outside scripts are written to <W>/srv/events
+srv: INFO   export    20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: already there and checked (6 file(s), 380044 bytes)
 srv: INFO   export    20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
 srv: INFO   export    Cuts is complete: 1 mag(s), every file checked
 srv: INFO   export    copying 20250520_E2E-Field_A7SIII_mixed_<UUID> into Cuts
@@ -53,8 +56,8 @@ srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from 
 srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
+srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
-srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
 srv: INFO   library   export-create by <USER>: export Cuts created for Field
 srv: INFO   library   mag-copy by <USER>: 2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
 srv: INFO   library   mag-remove by <USER>: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))

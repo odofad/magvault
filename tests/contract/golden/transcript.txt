@@ -2315,10 +2315,10 @@ $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 
-### exports add: the same mag again
+### exports add: the same mag again (checked again)
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
+20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2335,7 +2335,7 @@ $ ms exports show Cuts
 export   Cuts
 
 mags (1: copy, on the server, folder)
-  queued   warm     20250520_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 

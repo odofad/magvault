@@ -1289,6 +1289,29 @@ export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 1
 
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000008-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 8
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000009-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 9
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 1
+
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
 34
@@ -1361,12 +1384,12 @@ message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok

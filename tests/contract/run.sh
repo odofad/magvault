@@ -290,7 +290,12 @@ run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field
 run "exports new: the same name" ms exports new Cuts --project Field
 run "exports add (a whole mag)" ms exports add Cuts "$LM"
-run "exports add: the same mag again" ms exports add Cuts "$LM"
+# serve's export worker polls every 5 s: each copy is waited for, so the record never
+# depends on how fast the commands ran.
+copied() { wait_for 30 grep -q '| done' "$SRV/bins/Cuts/exportcard.txt" 2>/dev/null || die "the export was not copied"; }
+copied
+run "exports add: the same mag again (checked again)" ms exports add Cuts "$LM"
+copied
 run "exports add --all: nothing left" ms exports add Cuts --all
 run "exports show" ms exports show Cuts
 run "exports start: gone (D35)" ms exports start Cuts
@@ -304,9 +309,6 @@ run "profiles copy" ms profiles copy default-320p review-540 height=540
 run "profiles new: a camera without its lists" ms profiles new test-cam --type camera
 run "profiles delete --yes" ms profiles delete review-540 --yes
 run "client profiles refused" mc profiles
-# serve's export worker polls every 5 s: the copy is waited for, so the record never
-# depends on how fast the commands above ran.
-wait_for 30 grep -q '| done' "$SRV/bins/Cuts/exportcard.txt" 2>/dev/null || die "the export was not copied"
 # Last: the bins root moves (no data is moved), so later reads would not find the cards.
 run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 
