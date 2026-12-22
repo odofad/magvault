@@ -56,6 +56,27 @@ pub struct Search {
     pub sel: usize,
 }
 
+/// `m` or `c`: what the project popup does with the mag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sort {
+    Move,
+    Copy,
+}
+
+/// `m` / `c`: the project popup (PLAN.md D7): open real projects and Unassigned, with a
+/// filter box.
+#[derive(Debug, Clone)]
+pub struct Picker {
+    pub sort: Sort,
+    pub mag: String,
+    /// The mag's name, for the question.
+    pub name: String,
+    /// The project it is browsed in (a move takes it out of this one).
+    pub from: String,
+    pub filter: TextInput,
+    pub sel: usize,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     pub projects: Vec<LibProject>,
@@ -77,6 +98,7 @@ pub struct Library {
     pub exports: Vec<crate::library::ExportName>,
     pub naming: Option<Naming>,
     pub search: Option<Search>,
+    pub picker: Option<Picker>,
     /// Why the name was not taken, or a key's refusal.
     pub note: Option<String>,
     pub error: Option<String>,
@@ -206,6 +228,86 @@ impl Library {
         self.naming = None;
         self.note = None;
         Some(reqs)
+    }
+
+    /// `m` / `c`: the project popup for the selected mag.
+    pub fn pick(&mut self, sort: Sort) {
+        let (Some(p), Some(m)) = (self.project(), self.mag()) else {
+            self.note = Some("no mag to sort".into());
+            return;
+        };
+        let (mag, name, from) = (m.id.clone(), self.name_of(m).to_string(), p.id.clone());
+        self.picker = Some(Picker { sort, mag, name, from, filter: TextInput::new("", 40), sel: 0 });
+        self.note = None;
+    }
+
+    /// The projects the popup offers: open, real or Unassigned, not the one browsed, whose
+    /// name holds the filter (any case).
+    pub fn targets(&self) -> Vec<&LibProject> {
+        let Some(p) = &self.picker else { return Vec::new() };
+        let f = p.filter.text().trim().to_lowercase();
+        self.projects
+            .iter()
+            .filter(|t| t.status == crate::projects::store::ProjectStatus::Open)
+            .filter(|t| t.kind != crate::projects::Kind::Temp && t.id != p.from)
+            .filter(|t| t.name.to_lowercase().contains(&f))
+            .collect()
+    }
+
+    /// A key in the project popup: typing filters, ↑↓ pick, Esc closes. Enter gives the
+    /// question and its request (the popup closes).
+    pub fn picker_key(&mut self, k: KeyEvent) -> Option<(Vec<String>, Vec<Request>)> {
+        let n = self.targets().len();
+        let p = self.picker.as_mut()?;
+        match k.code {
+            KeyCode::Esc => self.picker = None,
+            KeyCode::Up => p.sel = p.sel.saturating_sub(1),
+            KeyCode::Down => p.sel = (p.sel + 1).min(n.saturating_sub(1)),
+            KeyCode::Enter => {
+                let p = p.clone();
+                let to = self.targets().get(p.sel).map(|t| (t.id.clone(), t.label()))?;
+                let from = self.projects.iter().find(|x| x.id == p.from).map(|x| x.label()).unwrap_or_default();
+                self.picker = None;
+                return Some(match p.sort {
+                    Sort::Move => (
+                        vec![format!("Move {} from {from} to {}?", p.name, to.1)],
+                        vec![Request::mag_move(&p.mag, &p.from, &to.0).ok()?],
+                    ),
+                    Sort::Copy => (
+                        vec![
+                            format!("Copy {} to {}?", p.name, to.1),
+                            format!("It stays in {from} and also joins {}.", to.1),
+                        ],
+                        vec![Request::mag_copy(&p.mag, &to.0).ok()?],
+                    ),
+                });
+            }
+            _ => {
+                p.filter.key(&k);
+                p.sel = 0;
+            }
+        }
+        None
+    }
+
+    /// `u`: the question to remove the selected mag from the project browsed, and its request.
+    pub fn remove_ask(&mut self) -> Option<(Vec<String>, Vec<Request>)> {
+        let (Some(p), Some(m)) = (self.project(), self.mag()) else {
+            self.note = Some("no mag to remove".into());
+            return None;
+        };
+        let theirs: Vec<&str> = self.project_exports();
+        let on = self
+            .detail
+            .as_ref()
+            .filter(|d| d.mag.id == m.id)
+            .map_or(0, |d| d.exports.iter().filter(|(name, _)| theirs.contains(&name.as_str())).count());
+        let text = vec![
+            format!("Remove {} from {}?", self.name_of(m), p.label()),
+            format!("It is on {on} of this project's exports (their copies stay)."),
+            "A mag whose last project goes returns to Unassigned.".into(),
+        ];
+        Some((text, vec![Request::mag_remove(&m.id, &p.id).ok()?]))
     }
 
     /// `/`: type the search's words (the last ones kept).
@@ -474,6 +576,59 @@ mod tests {
         assert_eq!(l.search.as_ref().unwrap().input.text(), "");
         assert_eq!(l.search_key(k(KeyCode::Esc)), None);
         assert!(l.search.is_none() && l.load_ask().search.is_none());
+    }
+
+    #[test]
+    fn m_and_c_offer_open_projects_filtered_and_ask_with_their_request() {
+        use ratatui::crossterm::event::KeyModifiers;
+        let k = |c: KeyCode| KeyEvent::new(c, KeyModifiers::NONE);
+        let mut l = library();
+        let more = |id: &str, name: &str, kind, status| LibProject { id: id.into(), name: name.into(), kind, status };
+        use crate::projects::store::{Kind, ProjectStatus};
+        l.projects.insert(
+            0,
+            more(crate::projects::store::UNASSIGNED_ID, "Unassigned", Kind::Unassigned, ProjectStatus::Open),
+        );
+        l.projects.push(more("lions", "Lions_At_Home", Kind::Real, ProjectStatus::Open));
+        l.projects.push(more("night", "Night", Kind::Temp, ProjectStatus::Open));
+        l.psel = 1;
+        l.names.insert(WARM.into(), "2025_05_17_Bamba_Cutaways_FX6_Mag01".into());
+        l.pick(Sort::Move);
+        let names: Vec<String> = l.targets().iter().map(|t| t.name.clone()).collect();
+        assert_eq!(names, ["Unassigned", "Lions_At_Home"], "open, not temp, not closed, not this one");
+        for c in "LION".chars() {
+            assert_eq!(l.picker_key(k(KeyCode::Char(c))), None);
+        }
+        assert_eq!(l.targets().len(), 1, "filtered, any case");
+        let (text, reqs) = l.picker_key(k(KeyCode::Enter)).unwrap();
+        assert_eq!(text, ["Move 2025_05_17_Bamba_Cutaways_FX6_Mag01 from Bamba_Cutaways to Lions_At_Home?"]);
+        let b = reqs[0].library().unwrap();
+        assert_eq!(
+            (reqs[0].action, b.mag.as_str(), b.project.as_str(), b.target.as_str()),
+            (RequestAction::MagMove, WARM, P, "lions")
+        );
+        assert!(l.picker.is_none());
+        l.pick(Sort::Copy);
+        let (text, reqs) = l.picker_key(k(KeyCode::Enter)).unwrap();
+        assert!(
+            text[0].starts_with("Copy ") && text[0].ends_with(" to Unassigned?") && text[1].contains("stays in Bamba")
+        );
+        assert_eq!(reqs[0].action, RequestAction::MagCopy);
+        l.pick(Sort::Copy);
+        assert_eq!(l.picker_key(k(KeyCode::Esc)), None);
+        assert!(l.picker.is_none());
+    }
+
+    #[test]
+    fn u_asks_with_the_projects_exports_the_mag_is_on() {
+        let mut l = library();
+        let (text, reqs) = l.remove_ask().unwrap();
+        assert_eq!(text[0], "Remove 20250517_0cd8e1 from Bamba_Cutaways?");
+        assert!(text[1].contains("on 0 of this project's exports") && text[2].contains("Unassigned"));
+        let b = reqs[0].library().unwrap();
+        assert_eq!((reqs[0].action, b.mag.as_str(), b.project.as_str()), (RequestAction::MagRemove, WARM, P));
+        l.mags.clear();
+        assert!(l.remove_ask().is_none() && l.note.is_some());
     }
 
     #[test]

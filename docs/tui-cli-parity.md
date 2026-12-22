@@ -132,7 +132,7 @@ in Phase 5 (G7); Phase 8 extends it with the screen (D9 fields, `logging picks|s
 
 The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags` and
 `magvault exports` were added in Phase 5 (G8); Phase 8 extends them with the screen (D7:
-`mags move|copy|remove|push`; the search is `magvault mags search`).
+`mags move|copy|remove`, `mags search`; `z` is `magvault zmags project`).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
@@ -140,6 +140,10 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | — | the selected mag's details: camera, shoot day, location, kind, frame rates, clips, size, the exports it is on, its folder | `magvault mags show <mag>` (its exports: `magvault exports show <export>`) | done |
 | `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
 | `/` | the basic search (D35): words ANDed over the logging and the mags' names, folder, camera, location and projects; the mags found with their project and count of matching clips; Enter opens one | `magvault mags search <word>…` (server) | done |
+| `m` | move the selected mag to another project (a popup of open real projects and Unassigned, filtered as typed; asks first): `mag-move` | `magvault mags move <mag> --project <from> --into <project>` | done |
+| `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag> --into <project>` | done |
+| `u` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag> --project <project>` | done |
+| `z` | send the project to a zmag (the Project manager's popup, D6) | `magvault zmags project <project> <zmag>` | done |
 | `E` | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
 | — | an export: its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 

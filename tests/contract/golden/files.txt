@@ -1291,13 +1291,13 @@ mags: 1
 
 === <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
 format: magvault-seq/1
-31
+34
 
 === <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
 format: magvault-seq/1
 1
 
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (31 file(s))
+=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (34 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1367,6 +1367,16 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: 2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1447,6 +1457,11 @@ format: magvault-outcome/1
 status: refused
 project: 
 message: priority 12 must be between -9 and 9 (0 is normal)
+--- next copy
+format: magvault-outcome/1
+status: refused
+project: <UUID>
+message: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unassigned instead (u)
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1544,6 +1559,7 @@ requirements_warning: resolution 4K  mixed (project requires HD)
 # projects
 # project_uuid | project_name | mag_number | display_name
 <UUID> | Field | 1 | 2025_05_20_Field_A7SIII_Mag01
+<UUID> | Unassigned | 1 | 2025_05_20_Unassigned_A7SIII_Mag01
 
 # manifest
 # relative_path | size | sha256 | mtime
@@ -1556,7 +1572,6 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
-PRIVATE/M4ROOT/CLIP/C0001.MP4 | 4 | 1 |  | crowd; dusk |  |  |  | 
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 

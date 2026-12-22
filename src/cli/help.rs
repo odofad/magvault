@@ -610,17 +610,17 @@ EXAMPLE
 pub(super) const MAGS: &str = "\
 magvault mags — the Library's mags (server or client)
 
-The Library's Projects, Mags and Clips panes, read-only. A client asks the server through
-the gate. A mag is named by its display name, folder or UUID. Phase 8a adds
-`mags move|copy|remove|push` (D10a).
+The Library's mags; a client reads them through the gate. Mags and projects are named by
+name or UUID. move, copy and remove are the server admin's (D7); a mag whose last project
+goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
   magvault mags show <mag>                its frame rates, its clips and their 320p
-  magvault mags search <word>...          the basic search (server): words ANDed, matched
-                                          against the logging and the mags' names, camera,
-                                          location and projects; each mag found with how
-                                          many of its clips matched
+  magvault mags search <word>...          words ANDed over logging, names, camera, location
+  magvault mags move <mag> --project <from> --into <project>
+  magvault mags copy <mag> --into <project>  it stays in its projects and joins this one
+  magvault mags remove <mag> --project <project>
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04

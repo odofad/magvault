@@ -636,17 +636,17 @@ $ magvault help mags
 --- stdout
 magvault mags — the Library's mags (server or client)
 
-The Library's Projects, Mags and Clips panes, read-only. A client asks the server through
-the gate. A mag is named by its display name, folder or UUID. Phase 8a adds
-`mags move|copy|remove|push` (D10a).
+The Library's mags; a client reads them through the gate. Mags and projects are named by
+name or UUID. move, copy and remove are the server admin's (D7); a mag whose last project
+goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
   magvault mags show <mag>                its frame rates, its clips and their 320p
-  magvault mags search <word>...          the basic search (server): words ANDed, matched
-                                          against the logging and the mags' names, camera,
-                                          location and projects; each mag found with how
-                                          many of its clips matched
+  magvault mags search <word>...          words ANDed over logging, names, camera, location
+  magvault mags move <mag> --project <from> --into <project>
+  magvault mags copy <mag> --into <project>  it stays in its projects and joins this one
+  magvault mags remove <mag> --project <project>
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
@@ -2242,6 +2242,41 @@ $ mc mags search dusk
 --- stdout
 --- stderr
 error: the search runs on the server: run `magvault mags search` there
+--- exit 1
+
+### mags copy (to Unassigned)
+$ ms mags copy 20250520_E2E-Field_A7SIII_mixed_<UUID> --into Unassigned
+--- stdout
+2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
+--- stderr
+--- exit 0
+
+### mags move: into a project it is in
+$ ms mags move 20250520_E2E-Field_A7SIII_mixed_<UUID> --project Unassigned --into Field
+--- stdout
+--- stderr
+error: refused by serve: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unassigned instead (u)
+--- exit 1
+
+### mags remove (from Unassigned)
+$ ms mags remove 20250520_E2E-Field_A7SIII_mixed_<UUID> --project Unassigned
+--- stdout
+2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
+--- stderr
+--- exit 0
+
+### mags move: needs --into
+$ ms mags move 20250520_E2E-Field_A7SIII_mixed_<UUID> --project Field
+--- stdout
+--- stderr
+error: mags move needs --into <project>
+--- exit 1
+
+### client mags remove: the server admin's
+$ mc mags remove 20250520_E2E-Field_A7SIII_mixed_<UUID> --project Field
+--- stdout
+--- stderr
+error: mag-remove: exports and sorting are the server admin's (PLAN.md D35, D7); nothing was sent
 --- exit 1
 
 ### mags pull: gone with the client Library (D35)

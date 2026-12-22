@@ -32,6 +32,9 @@ crate::text_enum! {
         LogRevert = "log-revert",
         ExportCreate = "export-create",
         ExportAdd = "export-add",
+        MagMove = "mag-move",
+        MagCopy = "mag-copy",
+        MagRemove = "mag-remove",
         SettingsSave = "settings-save",
         KeyAdd = "key-add",
         KeyRevoke = "key-revoke",
@@ -62,7 +65,8 @@ pub enum Group {
     Encoder,
     /// Logging (PLAN.md "Logging module"): any account that may send requests.
     Logging,
-    /// The Library (PLAN.md "Library module"): an export and its card.
+    /// The Library (PLAN.md "Library module", D7, D35): an export and its card, and a mag
+    /// moved, copied or removed between projects.
     Library,
     /// Settings (admin only): new `path.conf` roots.
     Settings,
@@ -126,6 +130,9 @@ impl RequestAction {
             LogCard | LogComplete | LogReopen | LogRevert => &[K::Mag],
             ExportCreate => &[K::Export, K::Project, K::Name],
             ExportAdd => &[K::Export, K::Mag],
+            MagMove => &[K::Mag, K::Project, K::Target],
+            MagCopy => &[K::Mag, K::Target],
+            MagRemove => &[K::Mag, K::Project],
             SettingsSave => &[K::Setting],
             KeyAdd => &[K::Name, K::PublicKey],
             KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
@@ -147,7 +154,7 @@ impl RequestAction {
                 Group::Encoder
             }
             LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
-            ExportCreate | ExportAdd => Group::Library,
+            ExportCreate | ExportAdd | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
@@ -260,7 +267,7 @@ mod tests {
             [
                 ("encoder", true, 8),
                 ("keys", true, 2),
-                ("library", true, 2),
+                ("library", true, 5),
                 ("lists", false, 4),
                 ("logging", false, 5),
                 ("profiles", true, 2),

@@ -45,6 +45,35 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     if let Some(n) = &l.naming {
         naming(f, area, l, &n.what, &n.input.with_cursor(44));
     }
+    if let Some(p) = &l.picker {
+        picker(f, area, l, p);
+    }
+}
+
+/// `m` / `c`: the projects the mag may go to, filtered as typed.
+fn picker(f: &mut Frame, area: Rect, l: &Library, p: &super::Picker) {
+    let verb = match p.sort {
+        super::Sort::Move => "Move",
+        super::Sort::Copy => "Copy",
+    };
+    let mut lines = vec![Line::raw(""), Line::raw(format!("  {verb} {} to:", cut(&p.name, 46)))];
+    lines.extend(text_box(&p.filter.with_cursor(40), "filter", 50, Focus::On).map(|line| {
+        let mut spans = vec![Span::raw("  ")];
+        spans.extend(line.spans);
+        Line::from(spans).style(line.style)
+    }));
+    let targets = l.targets();
+    for i in window(targets.len(), p.sel, 10) {
+        lines.push(Line::raw(format!("  {}{}", sel(i == p.sel), cut(&targets[i].label(), 50))));
+    }
+    if targets.is_empty() {
+        lines.push(Line::styled("  no open project matches", dim()));
+    }
+    lines.push(Line::raw(""));
+    lines.push(Line::styled("  open real projects and Unassigned; temps are approved", dim()));
+    lines.push(Line::styled("  or merged in the Project manager", dim()));
+    lines.push(Line::styled("  type to filter · ↑↓ pick · Enter ask · Esc cancel", dim()));
+    popup_frame(f, area, "Project", lines, 60);
 }
 
 /// A mag's word on this screen: `hot & cold` for a cold mag still on the server.

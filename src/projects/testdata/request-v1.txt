@@ -150,6 +150,28 @@ mag: cce28b9f-0000-4000-8000-0000000000a1
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-move
+project: cce28b9f-0000-4000-8000-0000000000a1
+target: cce28b9f-0000-4000-8000-0000000000a2
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-copy
+target: cce28b9f-0000-4000-8000-0000000000a2
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-remove
+project: cce28b9f-0000-4000-8000-0000000000a1
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: settings-save
 setting: bins /srv/bins
 ---

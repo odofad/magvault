@@ -62,7 +62,10 @@ impl App {
                 let l = &self.log;
                 !l.ask_discard && l.chooser.is_none() && l.edit.is_none() && !l.leaving
             }
-            Screen::Library => self.lib.naming.is_none() && !self.lib.search.as_ref().is_some_and(|s| s.typing),
+            Screen::Library => {
+                let l = &self.lib;
+                l.naming.is_none() && l.picker.is_none() && !l.search.as_ref().is_some_and(|s| s.typing)
+            }
             Screen::Settings => self.settings.editing.is_none() && self.settings.asking.is_none(),
             Screen::Keys => matches!(self.clientkeys.flow, super::clientkeys::Flow::List),
             Screen::Zmag => {

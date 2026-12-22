@@ -23,7 +23,10 @@ pub const NOT_ADMIN: &str =
 /// What makes serve refuse it (a name taken, a mag not in the export's project or already on
 /// it), or a file or database error.
 pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
-    apply(cx.cfg, cx.db, r, cx.by, cx.now).map(|(message, project)| Applied::about(message, project))
+    match r.action {
+        RequestAction::MagMove | RequestAction::MagCopy | RequestAction::MagRemove => super::sort::apply_tx(cx, r),
+        _ => apply(cx.cfg, cx.db, r, cx.by, cx.now).map(|(message, project)| Applied::about(message, project)),
+    }
 }
 
 fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
@@ -84,7 +87,11 @@ pub fn apply_for_test(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -
 /// # Errors
 /// The folder or card cannot be written: serve logs it and says so in its answer.
 pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
-    files(cx.cfg, cx.db, r)
+    match r.action {
+        RequestAction::ExportCreate | RequestAction::ExportAdd => files(cx.cfg, cx.db, r),
+        // A mag's card is rewritten by `projects::apply` (`Applied::cards`).
+        _ => Ok(()),
+    }
 }
 
 fn files(cfg: &Config, db: &Db, r: &Request) -> Result<()> {

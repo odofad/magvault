@@ -326,6 +326,24 @@ pub fn move_project(db: &Db, from: &str, to: &str, now: &str, by: &str) -> Resul
     Ok(())
 }
 
+/// One mag moves from one project to another (the Library's `m`, PLAN.md D7): linked to `to`
+/// (its old number back if it was there before), unlinked from `from`; shot for `from`, it
+/// counts as shot for `to` (D39, as a merge does).
+///
+/// # Errors
+/// A database error.
+pub fn move_mag(db: &Db, mag: &str, from: &str, to: &str, now: &str, by: &str) -> Result<i64> {
+    let n = link_mag(db, mag, to, now, by)?;
+    unlink_mag(db, mag, from, now, by)?;
+    db.execute(
+        "UPDATE mags SET updated_at = ?2,
+                primary_project_id = CASE WHEN primary_project_id = ?3 THEN ?4 ELSE primary_project_id END
+          WHERE id = ?1",
+        &[mag.into(), now.into(), from.into(), to.into()],
+    )?;
+    Ok(n)
+}
+
 /// A mag to insert (ingest's commit); it is online at once.
 pub struct NewMag<'a> {
     pub id: &'a str,

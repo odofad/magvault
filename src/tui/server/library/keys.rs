@@ -1,22 +1,15 @@
 //! Keys of the Library screen: the four panes, `e` export the selected mag and `E` every mag
 //! of the project (with the name prompt; serve queues the copies), `Esc` dashboard.
 
-use crate::tui::library::Waiting;
+use crate::tui::library::{Sort, Waiting};
 use crate::tui::server::{Action, App, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl App {
-    /// A key on the Library screen (no popup open).
+    /// A key on the Library screen (no popup of the App open).
     pub fn library_key(&mut self, k: KeyEvent) -> Option<Action> {
-        if self.lib.naming.is_some() {
-            let waiting = if self.requests.waiting() { Waiting::Yes } else { Waiting::No };
-            return self.lib.name_key(k, waiting).map(Action::Submit);
-        }
-        if self.lib.search.is_some() {
-            return match self.lib.search_key(k) {
-                Some(false) => None,
-                Some(true) | None => Some(Action::LibLoad),
-            };
+        if let Some(taken) = self.library_popup_key(k) {
+            return taken;
         }
         match k.code {
             KeyCode::Esc => {
@@ -39,12 +32,27 @@ impl App {
                 self.lib.search_open();
                 None
             }
-            KeyCode::Char('e' | 'E') if self.producer => {
-                self.lib.note = Some("exports are the admin's (magvault): this account browses".into());
+            KeyCode::Char('e' | 'E' | 'm' | 'c' | 'u' | 'z') if self.producer => {
+                self.lib.note = Some("exports and sorting are the admin's (magvault): this account browses".into());
                 None
             }
             // A request: one at a time.
-            KeyCode::Char('e' | 'E') if self.busy() => None,
+            KeyCode::Char('e' | 'E' | 'm' | 'c' | 'u' | 'z') if self.busy() => None,
+            KeyCode::Char('m') => {
+                self.lib.pick(Sort::Move);
+                None
+            }
+            KeyCode::Char('c') => {
+                self.lib.pick(Sort::Copy);
+                None
+            }
+            KeyCode::Char('u') => {
+                let (text, reqs) = self.lib.remove_ask()?;
+                self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
+                None
+            }
+            // The whole project, through the Project manager's popup (D6).
+            KeyCode::Char('z') => Some(Action::PmZmags(self.lib.project()?.id.clone())),
             KeyCode::Char('e') => {
                 self.lib.export_mag();
                 None
@@ -55,6 +63,26 @@ impl App {
             }
             _ => None,
         }
+    }
+
+    /// A key for the Library's own popups (the export's name, the project popup, the
+    /// search); `None` when none is open.
+    fn library_popup_key(&mut self, k: KeyEvent) -> Option<Option<Action>> {
+        if self.lib.naming.is_some() {
+            let waiting = if self.requests.waiting() { Waiting::Yes } else { Waiting::No };
+            return Some(self.lib.name_key(k, waiting).map(Action::Submit));
+        }
+        if self.lib.picker.is_some() {
+            if let Some((text, reqs)) = self.lib.picker_key(k) {
+                self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
+            }
+            return Some(None);
+        }
+        self.lib.search.as_ref()?;
+        Some(match self.lib.search_key(k) {
+            Some(false) => None,
+            Some(true) | None => Some(Action::LibLoad),
+        })
     }
 }
 
@@ -117,8 +145,35 @@ mod tests {
         let mut a = app();
         press(&mut a, &[ch('l')]);
         crate::tui::library::fixtures::fill(&mut a.lib);
-        press(&mut a, &[ch('e'), ch('E')]);
-        assert!(a.lib.naming.is_none() && a.lib.note.as_deref().unwrap().contains("the admin's"));
+        for c in ['e', 'E', 'm', 'c', 'u', 'z'] {
+            a.lib.note = None;
+            assert!(press(&mut a, &[ch(c)]).is_empty(), "{c}");
+            assert!(a.lib.naming.is_none() && a.lib.picker.is_none() && a.popup.is_none(), "{c}");
+            assert!(a.lib.note.as_deref().unwrap().contains("the admin's"), "{c}");
+        }
+    }
+
+    #[test]
+    fn m_picks_a_project_then_asks_u_asks_and_z_sends_the_project_to_a_zmag() {
+        use crate::tui::server::Popup;
+        let mut a = library();
+        assert!(press(&mut a, &[ch('m')]).is_empty());
+        assert!(a.lib.picker.is_some());
+        press(&mut a, &[ch('d')]);
+        assert!(!a.show_tech, "d is typed into the filter");
+        press(&mut a, &[key(KeyCode::Backspace)]);
+        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "Karoo is closed: no target");
+        assert!(a.popup.is_none() && a.lib.picker.is_some(), "kept: the filter may change");
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert!(a.lib.picker.is_none());
+        let (text, _) = a.lib.remove_ask().unwrap();
+        press(&mut a, &[ch('u')]);
+        assert!(
+            matches!(&a.popup, Some(Popup::Confirm { text: t, reqs }) if *t == text && reqs[0].action == RequestAction::MagRemove)
+        );
+        let acts = press(&mut a, &[ch('y')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagRemove));
+        assert_eq!(press(&mut a, &[ch('z')]), [Action::PmZmags(crate::tui::library::fixtures::P.into())]);
     }
 
     #[test]

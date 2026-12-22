@@ -15,7 +15,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     app.draw_library(f, body);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · e export the mag · E export the project · / search · d details · r refresh · F1 · Esc dashboard",
+            " Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc",
             dim(),
         )),
         keys,
@@ -29,7 +29,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  Browse every project (Unassigned, open, closed), its mags and their",
         "  clips (read-only), and export whole mags, as ingested, into a folder",
         "  in the bins. Every change is a request to serve; exports are the",
-        "  admin's.",
+        "  admin's, as are m, c, u and z.",
         "",
         "  Tab / ← →  pane · ↑↓ project, mag or clip · Enter next pane",
         "  e   export the selected mag: a name prompt offers its name",
@@ -44,6 +44,13 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      and the mags' names, folder, camera, location and projects.",
         "      Enter runs it; the mags found list with how many clips matched;",
         "      Enter opens one in its project, Esc closes",
+        "  m   move the selected mag to another project (a popup of open real",
+        "      projects and Unassigned, filtered as you type), asking first",
+        "  c   copy it to another project: it stays here too",
+        "  u   remove it from this project, asking first; its last project",
+        "      gone, it returns to Unassigned. Closed projects keep their mags",
+        "      and take none (D3). The mag card follows every change",
+        "  z   send the project to a zmag (the Project manager's popup)",
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",
         "",

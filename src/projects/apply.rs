@@ -168,7 +168,7 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
 
 /// Re-check moved mags against the target's requirements (frame rate and resolution from
 /// the stored clips; GOP is not stored). Mismatches go to the target's project log.
-fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now: &str) -> Result<usize> {
+pub fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now: &str) -> Result<usize> {
     if target.requirements.is_empty() {
         return Ok(0);
     }

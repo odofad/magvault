@@ -125,6 +125,24 @@ impl Request {
         with(RequestAction::ExportAdd, Body::Library(b))
     }
 
+    /// `mag-move`: a mag out of `from` into `to` (the Library's `m`, PLAN.md D7).
+    pub fn mag_move(mag: &str, from: &str, to: &str) -> Result<Request> {
+        let b = LibraryBody { mag: mag.into(), project: from.into(), target: to.into(), ..LibraryBody::default() };
+        with(RequestAction::MagMove, Body::Library(b))
+    }
+
+    /// `mag-copy`: a mag into `to` as well (`c`).
+    pub fn mag_copy(mag: &str, to: &str) -> Result<Request> {
+        let b = LibraryBody { mag: mag.into(), target: to.into(), ..LibraryBody::default() };
+        with(RequestAction::MagCopy, Body::Library(b))
+    }
+
+    /// `mag-remove`: a mag out of `project`; its last project gone, it is in Unassigned (`u`).
+    pub fn mag_remove(mag: &str, project: &str) -> Result<Request> {
+        let b = LibraryBody { mag: mag.into(), project: project.into(), ..LibraryBody::default() };
+        with(RequestAction::MagRemove, Body::Library(b))
+    }
+
     // ---- Settings, keys, zmags ---------------------------------------------------------
 
     /// `settings-save`: the changed `path.conf` roots, (key, value).

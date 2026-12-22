@@ -56,6 +56,8 @@ srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> is on Cuts already (1 mag(s)); its copy is queued
 srv: INFO   library   export-create by <USER>: export Cuts created for Field
+srv: INFO   library   mag-copy by <USER>: 2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
+srv: INFO   library   mag-remove by <USER>: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
 srv: INFO   logging   log-card by <USER>: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 srv: INFO   logging   log-revert by <USER>: logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
 srv: INFO   profiles  encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
@@ -84,6 +86,7 @@ srv: WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is
 srv: WARN   encoder   job-new by <USER> refused: no valid encoder profile "ghost"
 srv: WARN   encoder   job-new by <USER> refused: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 srv: WARN   encoder   job-priority by <USER> refused: priority 12 must be between -9 and 9 (0 is normal)
+srv: WARN   library   mag-move by <USER> refused: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unassigned instead (u)
 srv: WARN   project   approve by <USER> refused: Field is already a real project
 srv: WARN   project   create by <USER> refused: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
 srv: WARN   project   create by <USER> refused: an open real project is already named "Field" (<UUID>); pick another name, or merge into it

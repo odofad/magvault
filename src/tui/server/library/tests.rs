@@ -74,6 +74,28 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
 }
 
 #[test]
+fn the_project_popup_lists_the_targets_and_its_filter() {
+    let mut a = library();
+    a.lib.projects.push(crate::library::gate::LibProject {
+        id: "lions".into(),
+        name: "Lions_At_Home".into(),
+        kind: crate::projects::Kind::Real,
+        status: crate::projects::store::ProjectStatus::Open,
+    });
+    press(&mut a, &[ch('c')]);
+    for (w, h) in [(120, 36), (150, 42)] {
+        let s = screen(&a, w, h);
+        for want in ["Copy 20250517_0cd8e1 to:", "▶ Lions_At_Home", "open real projects and Unassigned", "Enter ask"]
+        {
+            assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+        }
+        assert!(!s.contains("▶ Karoo"), "closed: not offered");
+    }
+    press(&mut a, &[ch('z'), ch('z')]);
+    assert!(screen(&a, 120, 36).contains("no open project matches"));
+}
+
+#[test]
 fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     let s = crate::testkit::server("lib-tui-details");
     crate::testkit::project(&s.db, fixtures::P, "Bamba", crate::projects::Kind::Real, Some(25));

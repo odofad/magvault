@@ -145,7 +145,10 @@ refuses the new actions as unknown.
 **Library requests** (admin only, PLAN.md D35). `export-create` carries `export:` (the new
 export's UUID), `name:` (its folder in the bins) and `project:`; `export-add` carries
 `export:` and `mag:` (a whole mag; serve queues its copy, a cold mag's pull first).
-`export-start` and `export-add`'s `clip:` went with the clip lists (schema 11).
+`export-start` and `export-add`'s `clip:` went with the clip lists (schema 11). The
+Library's sorting (admin only, D7): `mag-move` carries `mag:`, `project:` (the project it
+leaves) and `target:` (the one it joins); `mag-copy` `mag:` and `target:`; `mag-remove`
+`mag:` and `project:`. serve rewrites the mag card's `# projects` after each.
 
 **Key requests.** `key-add` and `key-revoke` (admin only, from the Key module) carry the
 client label in `name:`; `key-add` also carries `public_key: <type> <base64> [comment]`,

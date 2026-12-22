@@ -18,9 +18,30 @@ pub(super) fn check_keys(r: &Request) -> Result<()> {
 }
 
 /// A Library request names its export; `export-create` its project and a name the bins can
-/// take, `export-add` its mag.
+/// take, `export-add` its mag. `mag-move`, `mag-copy` and `mag-remove` name their mag and the
+/// projects it leaves and joins.
 pub(super) fn check_library(r: &Request) -> Result<()> {
     let b = r.library()?;
+    let id = |v: &str, what: &str| {
+        if crate::util::uuid_ok(v) {
+            Ok(())
+        } else {
+            Err(Error::new(format!("{what} is not a {what} UUID")))
+        }
+    };
+    match r.action {
+        RequestAction::MagMove | RequestAction::MagCopy | RequestAction::MagRemove => {
+            id(&b.mag, "mag")?;
+            if r.action != RequestAction::MagCopy {
+                id(&b.project, "project")?;
+            }
+            if r.action != RequestAction::MagRemove && !crate::util::uuid_ok(&b.target) {
+                crate::bail!("target is not a project UUID");
+            }
+            return Ok(());
+        }
+        _ => {}
+    }
     if !crate::util::uuid_ok(&b.export) {
         crate::bail!("export is not an export UUID");
     }

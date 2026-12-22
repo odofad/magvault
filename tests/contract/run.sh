@@ -280,6 +280,11 @@ run "mags show" ms mags show "$LM"
 run "mags search (the location and the camera)" ms mags search e2e-field a7siii
 run "mags search: nothing matches" ms mags search zebra
 run "client mags search: the server's" mc mags search dusk
+run "mags copy (to Unassigned)" ms mags copy "$LM" --into Unassigned
+run "mags move: into a project it is in" ms mags move "$LM" --project Unassigned --into Field
+run "mags remove (from Unassigned)" ms mags remove "$LM" --project Unassigned
+run "mags move: needs --into" ms mags move "$LM" --project Field
+run "client mags remove: the server admin's" mc mags remove "$LM" --project Field
 run "mags pull: gone with the client Library (D35)" ms mags pull "$LM"
 run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field
@@ -299,6 +304,9 @@ run "profiles copy" ms profiles copy default-320p review-540 height=540
 run "profiles new: a camera without its lists" ms profiles new test-cam --type camera
 run "profiles delete --yes" ms profiles delete review-540 --yes
 run "client profiles refused" mc profiles
+# serve's export worker polls every 5 s: the copy is waited for, so the record never
+# depends on how fast the commands above ran.
+wait_for 30 grep -q '| done' "$SRV/bins/Cuts/exportcard.txt" 2>/dev/null || die "the export was not copied"
 # Last: the bins root moves (no data is moved), so later reads would not find the cards.
 run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 

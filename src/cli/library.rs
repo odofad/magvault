@@ -54,7 +54,7 @@ impl Lib for Client {
         &self.t
     }
     fn send(&self, r: &Request) -> Result<String> {
-        bail!("{}: exports are the server admin's (PLAN.md D35); nothing was sent", r.action)
+        bail!("{}: exports and sorting are the server admin's (PLAN.md D35, D7); nothing was sent", r.action)
     }
     fn search(&self, _: &str) -> Result<Vec<crate::library::search::Hit>> {
         bail!("the search runs on the server: run `magvault mags search` there")
@@ -80,6 +80,7 @@ pub(super) fn client(cmd: &str, cc: &config::ClientConfig, cli: &mut Cli) -> Res
 
 fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
     let project = cli.take("--project");
+    let to = cli.take("--into");
     let all = cli.flag(&["--all"]);
     cli.reject_unknown(&[])?;
     let pos = cli.positional.clone();
@@ -89,17 +90,30 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         ("mags", "list", []) => mag_list(lib, project.as_deref())?,
         ("mags", "show", [m]) => mag_show(lib, m)?,
         ("mags", "search", words) if !words.is_empty() => mag_search(lib, &words.join(" "))?,
+        ("mags", "move", [m]) => {
+            let (from, to) =
+                (need(project, "mags move", "--project <from>")?, need(to, "mags move", "--into <project>")?);
+            vec![mag_sort(lib, m, Some(&from), Some(&to))?]
+        }
+        ("mags", "copy", [m]) if project.is_none() => {
+            vec![mag_sort(lib, m, None, Some(&need(to, "mags copy", "--into <project>")?))?]
+        }
+        ("mags", "remove", [m]) if to.is_none() => {
+            vec![mag_sort(lib, m, Some(&need(project, "mags remove", "--project <project>")?), None)?]
+        }
+        _ if to.is_some() => bail!("--into is for `mags move` and `mags copy`"),
         ("exports", "new", [name]) => {
             let p = project.ok_or_else(|| Error::new("exports new needs --project <project>".into()))?;
             vec![export_new(lib, name, &p)?]
         }
-        _ if project.is_some() => bail!("--project is for `mags list` and `exports new`"),
+        _ if project.is_some() => bail!("--project is for `mags list`, `mags move`, `mags remove` and `exports new`"),
         ("exports", "add", [e]) if all => export_add_all(lib, e)?,
         _ if all => bail!("--all is for `exports add <export> --all`"),
         ("exports", "list", []) => export_list(lib)?,
         ("exports", "show", [e]) => export_show(lib, &find_export(lib, e)?)?,
         ("exports", "add", [e, mags @ ..]) if !mags.is_empty() => export_add(lib, e, mags)?,
-        ("mags", "list" | "show" | "search", _) | ("exports", "list" | "show" | "new" | "add", _) => {
+        ("mags", "list" | "show" | "search" | "move" | "copy" | "remove", _)
+        | ("exports", "list" | "show" | "new" | "add", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
         }
         (_, other, _) => bail!("unknown {cmd} action {other:?} (see `magvault {cmd} --help`)"),
@@ -108,6 +122,27 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         println!("{}", util::esc(&l));
     }
     Ok(())
+}
+
+/// An option a command needs.
+fn need(v: Option<String>, what: &str, opt: &str) -> Result<String> {
+    v.ok_or_else(|| Error::new(format!("{what} needs {opt}")))
+}
+
+/// `mags move <mag> --project <from> --into <p>`, `mags copy <mag> --into <p>`, `mags remove <mag>
+/// --project <p>`: the Library's `m`, `c` and `u` (PLAN.md D7), one request each.
+fn mag_sort(lib: &dyn Lib, key: &str, from: Option<&str>, to: Option<&str>) -> Result<String> {
+    let (_, m) = find_mag(lib, key)?;
+    let all = lib.read().projects()?;
+    let from = from.map(|k| project(&all, k)).transpose()?;
+    let to = to.map(|k| project(&all, k)).transpose()?;
+    let r = match (from, to) {
+        (Some(f), Some(t)) => Request::mag_move(&m.mag.id, &f.id, &t.id)?,
+        (None, Some(t)) => Request::mag_copy(&m.mag.id, &t.id)?,
+        (Some(f), None) => Request::mag_remove(&m.mag.id, &f.id)?,
+        (None, None) => bail!("a project to leave or to join is needed"),
+    };
+    lib.send(&r)
 }
 
 /// A project by its name or UUID.
@@ -439,5 +474,30 @@ mod tests {
         );
         let all: Vec<&str> = sent[2..].iter().map(|r| r.library().unwrap().mag.as_str()).collect();
         assert_eq!(all.len(), 2, "{all:?}");
+    }
+
+    #[test]
+    fn a_mag_is_moved_copied_and_removed_by_its_name_and_the_projects() {
+        let f = fake();
+        mag_sort(&f, "2026_12_01_Bamba_FX6_Mag01", Some("Bamba"), Some(P)).unwrap();
+        mag_sort(&f, "20261201_a", None, Some("bamba")).unwrap();
+        mag_sort(&f, M, Some("Bamba"), None).unwrap();
+        assert!(mag_sort(&f, M, Some("Nope"), None).is_err(), "no such project: nothing sent");
+        let sent = f.sent.borrow();
+        let got: Vec<(RequestAction, &str, &str, &str)> = sent
+            .iter()
+            .map(|r| {
+                let b = r.library().unwrap();
+                (r.action, b.mag.as_str(), b.project.as_str(), b.target.as_str())
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (RequestAction::MagMove, M, P, P),
+                (RequestAction::MagCopy, M, "", P),
+                (RequestAction::MagRemove, M, P, "")
+            ]
+        );
     }
 }
