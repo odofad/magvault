@@ -143,14 +143,15 @@ pub(in crate::tui::server) fn dashboard_lines(v: &View, now: i64) -> Vec<Line<'s
     if v.kept.is_empty() {
         return Vec::new();
     }
-    let [space, nights] = v.summary(now);
-    let mut l = vec![Line::raw(format!("  Snapshots    {space}")), Line::raw(format!("               {nights}"))];
+    // What is wrong comes first: read last, it was missed (serval).
     let wrong = v.problems(now);
-    l.extend(wrong.iter().map(|p| Line::styled(format!("               {p}"), warn())));
-    if !wrong.is_empty() {
-        l.push(Line::styled("               f opens the snapshots", warn()));
+    let mut rows: Vec<(String, Style)> = wrong.into_iter().map(|p| (p, warn())).collect();
+    if !rows.is_empty() {
+        rows.push(("f opens the snapshots".into(), warn()));
     }
-    l
+    rows.extend(v.summary(now).map(|t| (t, Style::default())));
+    let label = |i: usize| if i == 0 { "Snapshots" } else { "" };
+    rows.into_iter().enumerate().map(|(i, (t, s))| Line::styled(format!("  {:<13}{t}", label(i)), s)).collect()
 }
 
 /// The popup's width.

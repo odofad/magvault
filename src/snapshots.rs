@@ -181,7 +181,7 @@ impl View {
         let counts: Vec<String> = self.kept.iter().map(|k| format!("{} of {}", k.daily.len(), k.root)).collect();
         let newest = match self.newest() {
             Some(t) => format!(" · newest {}", ago(now - t)),
-            None if self.not_set_up.is_none() => " · the next one tonight".into(),
+            None if self.not_set_up.is_none() && !self.failed => " · the next one tonight".into(),
             None => String::new(),
         };
         let space = format!("{} held · about {} can be freed", human(self.held()), human(self.can_go()));
@@ -305,6 +305,7 @@ mod tests {
         assert!(v.problems(now).is_empty() && v.summary(now)[1].ends_with("0 of proxies · the next one tonight"));
         v.failed = true;
         assert!(v.problems(now)[0].starts_with("the last nightly run failed"));
+        assert!(!v.summary(now)[1].contains("tonight"), "not said as if all were well");
         (v.failed, v.last_run) = (false, None);
         assert!(v.problems(now)[0].contains("run was never"));
         v.not_set_up = why_not("dataset: x/y\n", &v.kept);

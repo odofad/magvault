@@ -101,7 +101,9 @@ fn lines(v: &View, now: i64) -> Vec<String> {
     if let Some(why) = &v.none {
         return vec![why.clone()];
     }
-    let mut out = v.summary(now).to_vec();
+    // First: at the end of a long list it is missed.
+    let mut out: Vec<String> = v.problems(now).into_iter().map(|p| format!("WARNING: {p}")).collect();
+    out.extend(v.summary(now));
     for k in &v.kept {
         out.push(format!("{} ({}): {}", k.root, k.dataset, k.says()));
         for s in &k.daily {
@@ -111,7 +113,6 @@ fn lines(v: &View, now: i64) -> Vec<String> {
     }
     out.push("clear would free:".into());
     out.extend(DAYS.map(|d| v.choice(d, now)).iter().map(|c| format!("  {:<20}{}", c.what, c.says())));
-    out.extend(v.problems(now).into_iter().map(|p| format!("WARNING: {p}")));
     out
 }
 
@@ -123,10 +124,10 @@ mod tests {
     fn the_list_shows_each_dataset_and_a_choice_has_to_be_made() {
         let now = 1_798_000_000;
         let t = lines(&snapshots::samples::view(now, 72), now);
-        assert!(t[0].starts_with("410.0 GB held"));
-        assert_eq!(t[2], "mags (tank/mags): 400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others");
-        assert!(t[3].starts_with("  magvault-auto-20261223-024000") && t[9].ends_with("held"), "{t:?}");
-        assert!(t.last().unwrap().starts_with("WARNING: the last nightly run was 3 days ago"));
+        assert!(t[0].starts_with("WARNING: the last nightly run was 3 days ago"));
+        assert!(t[1].starts_with("410.0 GB held"));
+        assert_eq!(t[3], "mags (tank/mags): 400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others");
+        assert!(t[4].starts_with("  magvault-auto-20261223-024000") && t[10].ends_with("held"), "{t:?}");
         let off = View { none: Some("not ZFS".into()), ..View::default() };
         assert_eq!(lines(&off, now), ["not ZFS"]);
         assert_eq!(older_than("3").unwrap(), 3);
