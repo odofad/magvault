@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (PLAN.md D36, `docs/app-access.md`).
 
-Status: 23 December 2026. Not run on hardware yet.
+Status: 23 December 2026. Tested on serval (2be32cc).
 
 ## Before the first one
 
@@ -17,7 +17,7 @@ Status: 23 December 2026. Not run on hardware yet.
 2. Say whether it may read the names of people. Say no unless the program needs them (the Library does).
 3. Type the sudo password. The first time takes longest: every file of the archive gets its entry.
 4. Restart the program. It sees the change at its next start.
-5. The program finds everything through `<event_folder>/readers/share.txt` (with the names: `library/share.txt`).
+5. The program finds everything through `<event_folder>/readers/share.txt` (with the names: `library/share.txt`). The popup names the file of the selected program.
 
 On the command line: `magvault readers add speciesnet`, with `--people` for the names.
 

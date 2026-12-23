@@ -8,8 +8,8 @@ use super::zmag::Pw;
 use super::*;
 use crate::config::Config;
 use crate::readers::Access;
-use crate::tui::widgets::Note;
-use crate::zmag::helper::Op;
+use crate::tui::widgets::{good, wrap_line, Note};
+use crate::zmag::helper::{Give, Op};
 use ratatui::crossterm::event::KeyModifiers;
 
 /// What the popup is doing.
@@ -32,12 +32,16 @@ pub struct Readers {
     pub sel: usize,
     pub step: Step,
     pub error: Option<String>,
+    /// What the last action did, in the helper's words.
+    pub done: Option<String>,
 }
 
 /// The loop's work for the popup.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReadAct {
     Load,
+    /// Would the helper refuse it? Asked before the password.
+    Check(Op),
     Helper(Op, Option<Pw>),
 }
 
@@ -49,7 +53,7 @@ impl App {
     }
 
     pub(in crate::tui::server) fn readers_key(&mut self, mut r: Readers, k: KeyEvent) -> Option<Action> {
-        r.error = None;
+        (r.error, r.done) = (None, None);
         let act = match std::mem::take(&mut r.step) {
             Step::Rest => match k.code {
                 KeyCode::Esc => return None,
@@ -57,7 +61,7 @@ impl App {
             },
             Step::Account(text) => account_key(&mut r, text, k),
             Step::People(account) => people_key(&mut r, account, k),
-            Step::Remove(account) if k.code == KeyCode::Char('y') => sudo(&mut r, Op::ReadersRemove(account)),
+            Step::Remove(account) if k.code == KeyCode::Char('y') => check(Op::ReadersRemove(account)),
             Step::Remove(account) => {
                 r.error = Some(format!("{account} keeps its access; nothing was run"));
                 None
@@ -100,12 +104,10 @@ fn rest_key(r: &mut Readers, k: KeyEvent) -> Option<Action> {
         KeyCode::Char('x') => r.step = at.map_or(Step::Rest, |x| Step::Remove(x.account)),
         KeyCode::Char('p') => {
             let x = at?;
-            let folders = r.access.folders.clone();
-            return sudo(r, Op::ReadersAdd { account: x.account, people: !x.people, folders });
+            return check(r.access.give(x.account, if x.people { Give::General } else { Give::WithPeople }));
         }
         KeyCode::Char('s') => {
-            let folders = r.access.folders.clone();
-            return sudo(r, Op::ReadersSetup(folders));
+            return check(Op::ReadersSetup(r.access.folders.clone()));
         }
         _ => {}
     }
@@ -134,36 +136,56 @@ fn account_key(r: &mut Readers, mut text: String, k: KeyEvent) -> Option<Action>
 }
 
 fn people_key(r: &mut Readers, account: String, k: KeyEvent) -> Option<Action> {
-    let people = match k.code {
-        KeyCode::Char('y') => true,
-        KeyCode::Char('n') => false,
+    let give = match k.code {
+        KeyCode::Char('y') => Give::WithPeople,
+        KeyCode::Char('n') => Give::General,
         KeyCode::Esc => return None,
         _ => {
             r.step = Step::People(account);
             return None;
         }
     };
-    let folders = r.access.folders.clone();
-    sudo(r, Op::ReadersAdd { account, people, folders })
+    check(r.access.give(account, give))
 }
 
-/// The password first, unless Magvault runs as root.
-fn sudo(r: &mut Readers, op: Op) -> Option<Action> {
-    if crate::fieldset::is_root() {
-        return Some(Action::Readers(ReadAct::Helper(op, None)));
+fn check(op: Op) -> Option<Action> {
+    Some(Action::Readers(ReadAct::Check(op)))
+}
+
+/// Read who has access again, while the popup is open and nothing is being typed or asked:
+/// another screen, or the command line, may have changed it.
+pub fn follow(cfg: &Config, app: &mut App) {
+    if matches!(&app.popup, Some(Popup::Readers(r)) if r.step == Step::Rest) {
+        perform(cfg, app, ReadAct::Load);
     }
-    r.step = Step::Password(op, Pw(String::new()));
-    None
 }
 
-/// The loop's side: read who has access, or run the helper and then read.
+/// The loop's side: read who has access; look whether an action would be refused, then ask
+/// the password (unless Magvault runs as root); or run the helper and then read.
 pub fn perform(cfg: &Config, app: &mut App, act: ReadAct) {
-    let sel = if let Some(Popup::Readers(r)) = &app.popup { r.sel } else { 0 };
+    let mut r = if let Some(Popup::Readers(r)) = &app.popup { r.clone() } else { Readers::default() };
+    let act = match act {
+        ReadAct::Check(op) => match crate::readers::refused(&op) {
+            Some(why) => {
+                r.error = Some(format!("{why}; nothing was run"));
+                app.popup = Some(Popup::Readers(r));
+                return;
+            }
+            None if crate::fieldset::is_root() => ReadAct::Helper(op, None),
+            None => {
+                r.step = Step::Password(op, Pw(String::new()));
+                app.popup = Some(Popup::Readers(r));
+                return;
+            }
+        },
+        other => other,
+    };
     if let ReadAct::Helper(op, pw) = act {
         let pw = pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0)));
         match crate::zmag::helper::run_logged(cfg, &op, &app.user, pw) {
             Ok(ran) => {
-                app.status = Some(Note::good(ran.said));
+                app.status = Some(Note::good(format!("{}: done", op.what())));
+                r.done = Some(ran.said);
             }
             Err(f) => {
                 app.status =
@@ -173,10 +195,22 @@ pub fn perform(cfg: &Config, app: &mut App, act: ReadAct) {
             }
         }
     }
-    let access = crate::readers::access(cfg);
-    let sel = sel.min(access.readers.len().saturating_sub(1));
-    app.popup = Some(Popup::Readers(Readers { access, sel, ..Readers::default() }));
+    r.take(crate::readers::access(cfg));
+    app.popup = Some(Popup::Readers(r));
 }
+
+impl Readers {
+    /// The list as read now; the selection stays on its account.
+    fn take(&mut self, access: Access) {
+        let at = self.access.readers.get(self.sel).map(|x| x.account.clone());
+        let same = access.readers.iter().position(|x| Some(&x.account) == at.as_ref());
+        self.sel = same.unwrap_or(self.sel).min(access.readers.len().saturating_sub(1));
+        self.access = access;
+    }
+}
+
+/// The popup's width.
+const WIDTH: u16 = 90;
 
 /// The popup's lines.
 pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
@@ -195,22 +229,34 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     }
     l.push(Line::raw(""));
     l.extend(crate::readers::problems(&r.access).into_iter().map(|p| Line::styled(format!("  {p}"), warn())));
-    if let Some(s) = &r.access.share {
-        l.push(Line::styled(format!("  Give the program this file: {}", s.display()), dim()));
+    let file = match r.access.readers.get(r.sel) {
+        Some(x) => r.access.share_of(x).map(|s| (format!("Give {} this file", x.account), s)),
+        None => r.access.share.as_ref().map(|s| ("Give the program this file".to_string(), s)),
+    };
+    if let Some((what, s)) = file {
+        l.push(Line::styled(format!("  {what}: {}", s.display()), dim()));
     }
     l.push(Line::raw(""));
-    l.extend(step_lines(&r.step));
-    if let Some(e) = &r.error {
-        l.push(Line::styled(format!("  {e}"), warn()));
+    // The helper's sentences, one a row; a long one goes on in the next, clear of the border.
+    let said = r.done.iter().flat_map(|d| d.split("; ")).map(|d| (d, good()));
+    for (text, style) in said.chain(r.error.iter().map(|e| (e.as_str(), warn()))) {
+        l.extend(wrap_line(&Line::styled(format!("  {text}"), style), WIDTH as usize - 4));
     }
-    ("Apps with read access".into(), l, 90)
+    if r.done.is_some() || r.error.is_some() {
+        l.push(Line::raw(""));
+    }
+    l.extend(step_lines(&r.step));
+    ("Apps with read access".into(), l, WIDTH)
 }
 
 fn step_lines(step: &Step) -> Vec<Line<'static>> {
     let keys = |t: &'static str| Line::styled(t, dim());
     match step {
         Step::Rest => {
-            vec![keys("  ↑↓ · a add · p names of people yes/no · x remove (asks) · s set the access again · Esc")]
+            vec![
+                keys("  a add a program · x remove it (asks) · p names of people yes / no"),
+                keys("  s set the access again · ↑↓ select · Esc close"),
+            ]
         }
         Step::Account(text) => vec![
             Line::raw(format!("  The program's account on this server: {text}▏")),
@@ -254,10 +300,10 @@ mod tests {
         &r.step
     }
 
-    /// The helper action a key led to: run at once as root, else waiting for the password.
-    fn op(a: &App, acts: &[Action]) -> Op {
-        match (acts, step(a)) {
-            ([Action::Readers(ReadAct::Helper(op, None))], _) | ([], Step::Password(op, _)) => op.clone(),
+    /// The helper action a key led to; it is looked at before the password is asked.
+    fn op(acts: &[Action]) -> Op {
+        match acts {
+            [Action::Readers(ReadAct::Check(op))] => op.clone(),
             other => panic!("{other:?}"),
         }
     }
@@ -271,7 +317,8 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("May x1 also read the names of people?"));
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "Enter answers neither way");
         let acts = press(&mut a, &[ch('n')]);
-        assert_eq!(op(&a, &acts), Op::ReadersAdd { account: "x1".into(), people: false, folders: vec!["/m".into()] });
+        let want = Op::ReadersAdd { account: "x1".into(), give: Give::General, folders: vec!["/m".into()] };
+        assert_eq!(op(&acts), want);
     }
 
     #[test]
@@ -280,14 +327,16 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(s.contains("▶ mvlibrary") && s.contains("speciesnet") && s.contains("s set the access again"), "{s}");
         let acts = press(&mut a, &[ch('p')]);
-        assert!(matches!(op(&a, &acts), Op::ReadersAdd { people: false, .. }), "it had them");
+        assert_eq!(op(&acts).what(), "Take the names of people from mvlibrary", "it had them");
+        let acts = press(&mut a, &[key(KeyCode::Down), ch('p')]);
+        assert_eq!(op(&acts).what(), "Let speciesnet read the names of people");
         let mut a = open();
         press(&mut a, &[key(KeyCode::Down), ch('x')]);
         assert!(screen(&a, 120, 36).contains("Take read access from speciesnet?"));
         assert!(press(&mut a, &[ch('n')]).is_empty());
         assert!(screen(&a, 120, 36).contains("speciesnet keeps its access; nothing was run"));
         let acts = press(&mut a, &[ch('x'), ch('y')]);
-        assert_eq!(op(&a, &acts), Op::ReadersRemove("speciesnet".into()));
+        assert_eq!(op(&acts), Op::ReadersRemove("speciesnet".into()));
     }
 
     #[test]
@@ -305,5 +354,38 @@ mod tests {
         assert!(screen(&b, 120, 36).contains("cancelled; nothing was run"));
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         assert_eq!(acts, [Action::Readers(ReadAct::Helper(Op::ReadersSetup(Vec::new()), Some(Pw("pw".into()))))]);
+    }
+
+    #[test]
+    fn a_refusal_comes_before_the_password_and_the_result_is_whole() {
+        let srv = crate::testkit::server("tui-readers");
+        let mut a = open();
+        let root = Op::ReadersAdd { account: "root".into(), give: Give::General, folders: Vec::new() };
+        perform(&srv.cfg, &mut a, ReadAct::Check(root));
+        assert_eq!(step(&a), &Step::Rest);
+        assert!(screen(&a, 120, 36).contains("root can write everything of Magvault's"));
+        let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        let end = "speciesnet may read the mags, the proxies, the exports and the catalogue, from its next start";
+        r.done = Some(format!("1019 folder(s) and file(s) of the archive looked at, 1489 ACL entry(ies) set; {end}"));
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("1489 ACL entry(ies) set") && s.contains("  next start "), "{s}");
+    }
+
+    #[test]
+    fn the_list_follows_and_each_program_has_its_own_file() {
+        let mut a = open();
+        let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        r.access.share = Some("/ef/readers/share.txt".into());
+        r.access.share_people = Some("/ef/library/share.txt".into());
+        assert!(screen(&a, 120, 36).contains("Give mvlibrary this file: /ef/library/share.txt"));
+        press(&mut a, &[key(KeyCode::Down)]);
+        assert!(screen(&a, 120, 36).contains("Give speciesnet this file: /ef/readers/share.txt"));
+        let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        let mut now = r.access.clone();
+        now.readers.insert(0, Reader { account: "another".into(), people: false });
+        r.take(now);
+        assert_eq!(r.sel, 2, "still speciesnet");
+        r.take(Access::default());
+        assert_eq!(r.sel, 0);
     }
 }

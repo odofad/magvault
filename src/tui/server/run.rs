@@ -23,6 +23,7 @@ pub fn run(cfg: &Config) -> Result<()> {
     app.set_data(gather(cfg));
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
+    let mut last_readers = Instant::now();
     let res = (|| -> Result<()> {
         loop {
             take_answers(cfg, &mut app);
@@ -44,6 +45,10 @@ pub fn run(cfg: &Config) -> Result<()> {
                 if app.screen == Screen::Library && app.lib.rereads() {
                     library::load(cfg, &mut app.lib);
                 }
+            }
+            if last_readers.elapsed() > Duration::from_secs(5) {
+                super::readers::follow(cfg, &mut app);
+                last_readers = Instant::now();
             }
             terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
             if !event::poll(Duration::from_millis(250))

@@ -6,7 +6,7 @@ use super::args::{confirmed, Cli};
 use super::zmags_root::password;
 use crate::error::{Error, Result};
 use crate::readers::{self, Access};
-use crate::zmag::helper::Op;
+use crate::zmag::helper::{Give, Op};
 use crate::{config, util};
 
 /// `magvault readers --help`.
@@ -55,20 +55,33 @@ pub(super) fn server_readers(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             }
             return Ok(());
         }
-        ["add", account] => Op::ReadersAdd { account: name(account)?, people, folders: readers::folders(cfg) },
+        ["add", account] => {
+            readers::access(cfg).give(name(account)?, if people { Give::WithPeople } else { Give::General })
+        }
         ["remove", account] => {
+            let op = Op::ReadersRemove(name(account)?);
+            refuse(&op)?;
             confirmed(yes, &format!("{account} loses its read access"))?;
-            Op::ReadersRemove(name(account)?)
+            op
         }
         ["setup"] => Op::ReadersSetup(readers::folders(cfg)),
         _ => bail!("readers: wrong arguments (see `magvault readers --help`)"),
     };
+    refuse(&op)?;
     let ran = crate::zmag::helper::run_logged(cfg, &op, &by, password(&op)?).map_err(|f| Error::new(f.msg))?;
     println!("{}", util::esc(&ran.said));
     if let Some(why) = ran.unlogged {
         eprintln!("WARNING: not logged: {}", util::esc(&why));
     }
     Ok(())
+}
+
+/// Before the password is asked: nothing the helper would refuse anyway.
+fn refuse(op: &Op) -> Result<()> {
+    match readers::refused(op) {
+        Some(why) => bail!("{}; nothing was run", util::esc(&why)),
+        None => Ok(()),
+    }
 }
 
 fn name(account: &str) -> Result<String> {
@@ -93,6 +106,9 @@ fn lines(a: &Access) -> Vec<String> {
         Some(s) => out.push(format!("where everything is, for a reader: {}", s.display())),
         None => out.push("no catalogue: path.conf has no event_folder".into()),
     }
+    if let (Some(s), true) = (&a.share_people, a.readers.iter().any(|r| r.people)) {
+        out.push(format!("the same, with the names of people: {}", s.display()));
+    }
     out
 }
 
@@ -109,6 +125,7 @@ mod tests {
             missing: vec!["proxies"],
             open: vec!["db"],
             share: Some("/ef/readers/share.txt".into()),
+            share_people: Some("/ef/library/share.txt".into()),
             ..Access::default()
         };
         let t = lines(&a);
@@ -116,7 +133,9 @@ mod tests {
         assert_eq!(t[1], "speciesnet              archive and catalogue");
         assert_eq!(t[2], "WARNING: readers cannot read all of proxies; `magvault readers setup` mends it");
         assert_eq!(t[3], "WARNING: readers may still enter db; `magvault readers setup` mends it");
-        assert!(t[4].ends_with("/ef/readers/share.txt"));
+        assert!(t[4].ends_with("/ef/readers/share.txt") && t[5].ends_with("people: /ef/library/share.txt"));
+        let general = Access { readers: vec![r("speciesnet", false)], ..a };
+        assert!(lines(&general).iter().all(|l| !l.contains("/ef/library/")), "nobody reads the names");
         assert!(lines(&Access::default())[0].starts_with("no program has read access"));
         assert!(name("a;b").is_err());
     }

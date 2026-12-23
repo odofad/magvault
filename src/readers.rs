@@ -8,9 +8,10 @@ use crate::cmd::Cmd;
 use crate::config::Config;
 use crate::log::Log;
 use crate::shared::acl::{group_gives, Which};
-use crate::shared::reader_access::Walk;
+use crate::shared::reader_access::{refusal, Walk};
 pub use crate::shared::reader_access::{valid_account, LIBRARY_GROUP, READERS_GROUP};
-use std::path::Path;
+use crate::zmag::helper::{Give, Op};
+use std::path::{Path, PathBuf};
 
 /// One account that reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,9 +31,52 @@ pub struct Access {
     /// Folders readers must not enter and still could (`db`, `logs`, `config`).
     pub open: Vec<&'static str>,
     /// The file that tells a reader where everything is; none without an event folder.
-    pub share: Option<std::path::PathBuf>,
+    pub share: Option<PathBuf>,
+    /// The same for a reader with the names of people.
+    pub share_people: Option<PathBuf>,
     /// The archive's folders, as the helper takes them ([`folders`]).
     pub folders: Vec<String>,
+}
+
+impl Access {
+    /// The share file for `r`.
+    pub fn share_of(&self, r: &Reader) -> Option<&PathBuf> {
+        let file = if r.people { &self.share_people } else { &self.share };
+        file.as_ref()
+    }
+
+    /// The action that gives `account` what was `asked` (general, or with the names of
+    /// people): for one that reads already, only the names change.
+    pub fn give(&self, account: String, asked: Give) -> Op {
+        let has = self.readers.iter().find(|r| r.account == account).map(|r| r.people);
+        let give = match (has, asked) {
+            (Some(false), Give::WithPeople) => Give::PeopleToo,
+            (Some(true), Give::General) => Give::PeopleNoMore,
+            _ => asked,
+        };
+        Op::ReadersAdd { account, give, folders: self.folders.clone() }
+    }
+}
+
+/// Why the helper would refuse `op`, asked before the password: the same rules, looked up by
+/// this account. The helper looks again; what cannot be looked up here is left to it.
+pub fn refused(op: &Op) -> Option<String> {
+    let ask = |name: &str, args: &[&str]| Cmd::new(name).args(args).c_locale().timeout(crate::cmd::QUICK).run().ok();
+    match op {
+        Op::ReadersAdd { account, .. } => {
+            let Some(line) = ask("getent", &["passwd", account]) else {
+                return Some(format!("there is no account {account} on this machine"));
+            };
+            let uid = line.split(':').nth(2)?.parse().ok()?;
+            let groups = ask("id", &["-nG", account])?;
+            refusal(account, uid, &groups.split_whitespace().collect::<Vec<_>>(), crate::sys::own_ids().0)
+        }
+        Op::ReadersRemove(account) => {
+            let reads = |g| group(g).is_some_and(|(_, m)| m.contains(account));
+            (!reads(READERS_GROUP) && !reads(LIBRARY_GROUP)).then(|| format!("{account} has no read access"))
+        }
+        _ => None,
+    }
 }
 
 /// What a reader has, in the CLI's list and in Settings.
@@ -66,10 +110,10 @@ fn parse_group(line: &str) -> Option<(u32, Vec<String>)> {
 
 /// Who reads now.
 pub fn access(cfg: &Config) -> Access {
-    let share = cfg.paths.event_folder.as_ref();
-    let share = share.map(|r| r.join(crate::layout::READERS).join(crate::catalogue::share::FILE));
-    let folders = folders(cfg);
-    let Some((gid, members)) = group(READERS_GROUP) else { return Access { share, folders, ..Access::default() } };
+    let file = |dir: &str| Some(cfg.paths.event_folder.as_ref()?.join(dir).join(crate::catalogue::share::FILE));
+    let (share, share_people) = (file(crate::layout::READERS), file(crate::layout::LIBRARY));
+    let nobody = Access { share, share_people, folders: folders(cfg), ..Access::default() };
+    let Some((gid, members)) = group(READERS_GROUP) else { return nobody };
     let library = group(LIBRARY_GROUP).map(|(_, m)| m).unwrap_or_default();
     let readers = members.into_iter().map(|account| Reader { people: library.contains(&account), account }).collect();
     let p = &cfg.paths;
@@ -77,7 +121,7 @@ pub fn access(cfg: &Config) -> Access {
     let missing = missing.into_iter().filter(|(_, dir)| !lets_in(dir, gid)).map(|(name, _)| name).collect();
     let open = [("db", &p.db_dir), ("logs", &p.logs), ("config", &cfg.dir)];
     let open = open.into_iter().filter(|(_, dir)| !keeps_out(dir, gid)).map(|(name, _)| name).collect();
-    Access { readers, missing, open, share, folders }
+    Access { readers, missing, open, ..nobody }
 }
 
 /// Does `dir` let the group read, and pass that on to what is made in it?

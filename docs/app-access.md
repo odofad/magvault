@@ -50,7 +50,7 @@ Readers cannot see:
 
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
-- each client's upload folder has the default entry too, so an upload is readable when it is committed;
+- `mags/.incoming`, its `.clients` and each client's upload folder there have the default entry too (`getfacl` shows it). It is what makes a new mag readable the moment it is committed. It opens no upload: `mags/.incoming` itself is shut to readers, so nothing below it can be reached;
 - `mags/.incoming`, `db/`, the logs, the config folder and each mag's `.magvault/` carry an entry that gives the group **nothing**. It keeps readers out even where the folder's mode lets everyone in;
 - `event_folder/readers/` is owned by serve's account with group `magvault-readers`, and `event_folder/library/` with group `magvault-library`: folders 2750, files 0640.
 

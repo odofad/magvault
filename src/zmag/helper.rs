@@ -36,15 +36,25 @@ pub enum Op {
     Hold(String),
     Release(String),
     Destroy(String),
-    /// Let an account read the archive (D36), with the names of people or without.
+    /// Let an account read the archive (D36).
     ReadersAdd {
         account: String,
-        people: bool,
+        give: Give,
         /// The archive's folders, as the helper takes them ([`crate::readers::folders`]).
         folders: Vec<String>,
     },
     ReadersRemove(String),
     ReadersSetup(Vec<String>),
+}
+
+/// What `readers-add` gives. The helper knows two: with the names of people or without. The
+/// other two are the same for an account that reads already, said as what changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Give {
+    General,
+    WithPeople,
+    PeopleToo,
+    PeopleNoMore,
 }
 
 impl Op {
@@ -68,8 +78,11 @@ impl Op {
             Op::Hold(s) => one("zmag-hold", s),
             Op::Release(s) => one("zmag-release", s),
             Op::Destroy(s) => one("zmag-destroy", s),
-            Op::ReadersAdd { account, people, folders } => {
-                let what = if *people { "people" } else { "general" };
+            Op::ReadersAdd { account, give, folders } => {
+                let what = match give {
+                    Give::WithPeople | Give::PeopleToo => "people",
+                    Give::General | Give::PeopleNoMore => "general",
+                };
                 let mut a = vec!["readers-add".to_string(), account.clone(), what.to_string()];
                 a.extend(folders.iter().cloned());
                 a
@@ -107,8 +120,12 @@ impl Op {
             Op::Hold(s) => format!("Hold {s}"),
             Op::Release(s) => format!("Release {s}"),
             Op::Destroy(s) => format!("Destroy {s}"),
-            Op::ReadersAdd { account, people: false, .. } => format!("Give {account} read access"),
-            Op::ReadersAdd { account, .. } => format!("Give {account} read access, with the names of people"),
+            Op::ReadersAdd { account, give, .. } => match give {
+                Give::General => format!("Give {account} read access"),
+                Give::WithPeople => format!("Give {account} read access, with the names of people"),
+                Give::PeopleToo => format!("Let {account} read the names of people"),
+                Give::PeopleNoMore => format!("Take the names of people from {account}"),
+            },
             Op::ReadersRemove(account) => format!("Take read access from {account}"),
             Op::ReadersSetup(_) => "Set the readers' access on the archive".into(),
         }
@@ -341,13 +358,19 @@ mod tests {
     #[test]
     fn a_readers_action_is_logged_as_the_readers_and_says_itself() {
         let folders: Vec<String> = ["/m", "/m/.incoming", "/p", "/b", "-"].map(String::from).into();
-        let add = |people| Op::ReadersAdd { account: "speciesnet".into(), people, folders: folders.clone() };
-        assert_eq!(add(false).args().join(" "), "readers-add speciesnet general /m /m/.incoming /p /b -");
-        assert_eq!(add(true).args()[2], "people");
-        assert_eq!(add(true).what(), "Give speciesnet read access, with the names of people");
+        let add = |give| Op::ReadersAdd { account: "speciesnet".into(), give, folders: folders.clone() };
+        assert_eq!(add(Give::General).args().join(" "), "readers-add speciesnet general /m /m/.incoming /p /b -");
+        assert_eq!(
+            (add(Give::WithPeople).args(), add(Give::General).args()),
+            (add(Give::PeopleToo).args(), add(Give::PeopleNoMore).args())
+        );
+        assert_eq!(add(Give::WithPeople).args()[2], "people");
+        assert_eq!(add(Give::WithPeople).what(), "Give speciesnet read access, with the names of people");
+        assert_eq!(add(Give::PeopleToo).what(), "Let speciesnet read the names of people");
+        assert_eq!(add(Give::PeopleNoMore).what(), "Take the names of people from speciesnet");
         assert_eq!(Op::ReadersSetup(folders.clone()).args()[0], "readers-setup");
         assert_eq!(Op::ReadersRemove("x".into()).args(), ["readers-remove", "x"]);
-        assert!(add(false).module() == "readers" && add(false).says_itself());
+        assert!(add(Give::General).module() == "readers" && add(Give::General).says_itself());
         assert_eq!(Op::Import.module(), "zmag");
         let helper = include_str!("../bin/magvault-helper/readers.rs");
         for v in ["readers-add", "readers-remove", "readers-setup"] {
