@@ -193,8 +193,7 @@ pub fn selected(reads: &Reads, w: usize) -> Vec<Line<'static>> {
     let limit = reads.kbps.map_or_else(|| "no speed limit".to_string(), |n| format!("at most {n} KiB/s"));
     l.push(Line::raw(format!("   {limit}, one copy at a time")));
     l.push(Line::raw(""));
-    let first = reads.parts.first().map_or("mags", |p| p.as_str());
-    let how = format!(" rsync {}@<server>:{first}/…", keys::reader::READER_USER);
+    let how = format!(" rsync {}@<server>:<folder>/…", keys::reader::READER_USER);
     l.push(Line::styled(cut(&how, w), dim()));
     l
 }
@@ -265,10 +264,11 @@ mod tests {
             for want in [
                 "programs on other machines",
                 "▶ cuda",
-                "reads catalogue, mags, at most 5000 KiB/s",
+                "catalogue, mags ≤5000 KiB/s",
                 "at most 5000 KiB/s, one copy at a time",
                 "label (program)  cuda",
-                "rsync magvaultreader@<server>:catalogue/…",
+                "rsync magvaultreader@<server>:<folder>/…",
+                "m program · e change · x revoke",
                 "reader keys cannot log in",
                 "e  Change what it may read",
                 "1 key in client-keys.txt, 1 in reader-keys.txt",
@@ -300,6 +300,13 @@ mod tests {
         let reqs = perform(&s.cfg, &mut a, act.clone()).unwrap();
         assert_eq!(reqs[0].action, RequestAction::ReaderKeyAdd);
         assert_eq!(a.clientkeys.hand.as_ref().unwrap().label, "cuda");
+        for size in [(120, 36), (150, 42)] {
+            let t = screen(&a, size.0, size.1);
+            assert!(t.contains("label (program)  cuda") && t.contains("Hand it to the program's machine"), "{t}");
+        }
+        press(&mut a, &[ch('w')]);
+        assert!(screen(&a, 120, 36).contains("/cuda.key▏"));
+        press(&mut a, &[key(KeyCode::Esc)]);
         let acts = press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!(sent(&acts).action, RequestAction::KeyRevoke, "not written out: nobody holds it");
         let _ = std::fs::remove_dir_all(&s.root);

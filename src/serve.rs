@@ -237,6 +237,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         drain_client_logs("client", &spool, &log, &mut rates);
         if let Some(mailbox) = crate::layout::reader_mailbox(cfg) {
             drain_client_logs("reader", &mailbox, &log, &mut reader_rates);
+            crate::keys::reader::tidy_mailbox(&cfg.dir, &mailbox);
         }
         crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {

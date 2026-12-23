@@ -121,7 +121,7 @@ fn reads(folders: Option<String>, kbps: Option<String>) -> Result<Option<Reads>>
 /// `set`: a reader key's folders or its limit; the one not given stays.
 fn set_request(list: &[keys::Key], label: &str, folders: Option<String>, kbps: Option<String>) -> Result<Request> {
     let Some(now) = list.iter().find(|k| k.label == label).and_then(|k| k.reads.as_ref()) else {
-        bail!("there is no reader key labelled {:?} (see `magvault keys`)", util::esc(label));
+        return Err(keys::reader::not_a_reader(list, label));
     };
     if folders.is_none() && kbps.is_none() {
         bail!("say what changes: --folders, --kbps or both");
@@ -191,6 +191,7 @@ fn generate(cfg: &config::Config, label: &str, reads: Option<Reads>, out: Option
         check_out(p)?;
     }
     let g = handover::generate(label).map_err(|e| Error::new(format!("no key generated: {}", e.msg())))?;
+    let whose = keys::Whose::of(reads.as_ref());
     let r = Request::new_key(label, &g.public, reads)?;
     // serve did not add it: the private key is no use to anyone and is dropped (wiped).
     // Its answer goes to stderr: stdout carries the private key alone when it is printed
@@ -199,7 +200,7 @@ fn generate(cfg: &config::Config, label: &str, reads: Option<Reads>, out: Option
     eprintln!("{}", util::esc(&o.message));
     let handed = match out {
         Some(p) => write(cfg, label, &g.private, p),
-        None => print_once(&g.private),
+        None => print_once(&g.private, whose),
     };
     if let Err(e) = handed {
         eprintln!("{}", handover::discarded_note(label));
@@ -233,7 +234,7 @@ fn hand_over(out: &mut impl std::io::Write, key: &handover::PrivateKey) -> Resul
 
 /// Print the private key once on stdout. On a terminal the admin says it is saved; a no
 /// (or no answer) discards it. Piped (a script keeps it), it is handed over as printed.
-fn print_once(key: &handover::PrivateKey) -> Result<()> {
+fn print_once(key: &handover::PrivateKey, whose: keys::Whose) -> Result<()> {
     use std::io::IsTerminal;
     // Written as bytes (no copy left in memory), and a failed write (a pipe whose reader
     // went away: `| ssh client …` that could not connect) is an error, which discards the
@@ -248,8 +249,9 @@ fn print_once(key: &handover::PrivateKey) -> Result<()> {
     if !std::io::stdout().is_terminal() || !std::io::stdin().is_terminal() {
         return Ok(());
     }
-    eprintln!("The private key above is shown once and not kept on the server. Copy it to the client now.");
-    if !out::confirm("Is it saved on the client?")? {
+    let to = whose.machine();
+    eprintln!("The private key above is shown once and not kept on the server. Copy it to {to} now.");
+    if !out::confirm(&format!("Is it saved on {to}?"))? {
         bail!("not saved");
     }
     Ok(())
@@ -287,7 +289,7 @@ mod tests {
         let r = set("cuda", None, Some("900")).unwrap();
         assert_eq!(r.keys().unwrap().reads.as_ref().unwrap().to_string(), "mags, at most 900 KiB/s", "folders stay");
         assert!(set("cuda", None, None).unwrap_err().msg().contains("say what changes"));
-        assert!(set("dit-cart-a", Some("mags"), None).unwrap_err().msg().contains("no reader key labelled"));
+        assert!(set("dit-cart-a", Some("mags"), None).unwrap_err().msg().contains("is a client key"));
         assert!(reads(None, Some("9".into())).unwrap_err().msg().contains("goes with --folders"));
         let r = revoke_request("dit-cart-a").unwrap();
         assert_eq!((r.action, r.keys().unwrap().label.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));

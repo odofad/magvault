@@ -15,7 +15,7 @@
 
 use super::{Action, App, Request, Screen};
 use crate::config::Config;
-use crate::keys::handover::{self, Drive, PrivateKey, KEY_FILE};
+use crate::keys::handover::{self, Drive, PrivateKey};
 use crate::keys::{self, Key};
 use crate::tui::input::TextInput;
 use crate::tui::widgets::Note;
@@ -80,9 +80,10 @@ pub fn written_note(label: &str, path: &std::path::Path, mode: u32) -> (Privacy,
     (if kept { Privacy::Kept } else { Privacy::Open }, line)
 }
 
-/// A generated key on its way to its client.
+/// A generated key on its way to its machine.
 #[derive(Debug)]
 pub struct Hand {
+    pub whose: keys::Whose,
     pub label: String,
     pub fingerprint: String,
     pub private: PrivateKey,
@@ -116,6 +117,11 @@ pub struct KeyScreen {
 impl KeyScreen {
     pub fn selected(&self) -> Option<&Key> {
         self.list.get(self.sel)
+    }
+
+    /// The name offered for the private key's file.
+    fn key_file(&self) -> String {
+        self.hand.as_ref().map(|h| h.whose.key_file(&h.label)).unwrap_or_default()
     }
 
     /// The label is a client label no key has yet.
@@ -167,9 +173,10 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
         KeyAct::Load => load(cfg, k),
         KeyAct::Generate(label, reads) => match handover::generate(&label) {
             Ok(g) => {
+                let whose = keys::Whose::of(reads.as_ref());
                 let r = Request::new_key(&label, &g.public, reads).ok()?;
                 let fingerprint = keys::parse_public(&g.public).map(|(_, b)| keys::fingerprint(&b)).unwrap_or_default();
-                k.hand = Some(Hand { label, fingerprint, private: g.private });
+                k.hand = Some(Hand { whose, label, fingerprint, private: g.private });
                 k.flow = Flow::Shown;
                 return Some(vec![r]);
             }
@@ -177,7 +184,8 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
         },
         KeyAct::Drives => {
             let drives = handover::mounted_drives();
-            k.flow = Flow::ToUsb { drives, sel: 0, name: TextInput::new(KEY_FILE, TEXT_MAX), field: Field::First };
+            let name = TextInput::new(&k.key_file(), TEXT_MAX);
+            k.flow = Flow::ToUsb { drives, sel: 0, name, field: Field::First };
         }
         KeyAct::Write(path) => write(cfg, k, &path),
     }
@@ -377,7 +385,7 @@ impl App {
         let s = &mut self.clientkeys;
         match k.code {
             KeyCode::Char('w') => {
-                let path = s.home.join(KEY_FILE).display().to_string();
+                let path = s.home.join(s.key_file()).display().to_string();
                 s.note = None;
                 s.flow = Flow::ToFile(TextInput::new(&path, TEXT_MAX));
                 None
@@ -579,7 +587,7 @@ mod tests {
         let (privacy, line) = written_note("dit-cart-a", p, 0o755);
         assert_eq!(privacy, Privacy::Open);
         assert!(line.ends_with(
-            "not kept on the server; this drive cannot keep the key private (FAT): move it to the client and delete it from the stick"
+            "not kept on the server; this drive cannot keep the key private (FAT): move it to its machine and delete it from the stick"
         ));
     }
 

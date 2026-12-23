@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (PLAN.md D36, `docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
 
-Status: 23 December 2026. Not tested on serval yet. **The sshd part (step 2) is done only when the owner says so.**
+Status: 24 December 2026. Tested on serval on 23 December with an sshd of its own (`docs/tests/`, the report of `2638d60`). **The sshd part (step 2) is done only when the owner says so,** and was not tested there.
 
 A reader key copies with rsync over SSH, from the folders you tick. It can do nothing else. It is for the local network or a VPN, never for the open internet.
 
@@ -23,6 +23,8 @@ A reader key copies with rsync over SSH, from the folders you tick. It can do no
    ```sh
    sudo sshd -T -C user=magvaultreader,host=localhost,addr=127.0.0.1 | grep -i '^authorizedkeys'
    ```
+
+   With `UsePAM yes` (Ubuntu's default) each login also starts a session for the account, as for any other: `loginctl` shows it, and `/run/user/<uid>` is there for that long. It gives the key nothing. sshd has no switch for it per account.
 
    If sshd has an `AllowUsers` or `AllowGroups` line, `magvaultreader` must be on it.
 3. rsync with `rrsync` must be at `/usr/bin/rrsync`. The client uploads use it already.
@@ -51,13 +53,15 @@ On the command line: `magvault keys add cuda "ssh-ed25519 AAAA…" --folders cat
 ```sh
 ssh magvaultreader@server folders
 rsync -a magvaultreader@server:catalogue/ ./catalogue/
-rsync -a magvaultreader@server:mags/<folder>/ ./<folder>/
+rsync -a --exclude=.magvault magvaultreader@server:mags/<folder>/ ./<folder>/
 ```
 
 - Every path starts with the folder's word. Paths from `share.txt` or the catalogue are the server's own: `<mags>/<folder>` is `mags/<folder>` here.
 - **One copy at a time for each key.** A second one is refused with `one transfer at a time`; try again later.
-- Copy mag by mag, not all of `mags/`: parts of that folder are closed, and rsync would end with an error.
+- **`--exclude=.magvault` belongs in every copy of a mag.** A mag whose card was changed keeps the old card in `.magvault/`, which is closed to other programs. Without the option every file arrives, but rsync ends with status 23.
+- Copy mag by mag. For all of `mags/` at once, add `--exclude='/.*'`: uploads and other folders of Magvault's own are closed too.
 - Check every copy against `files.sha256` in the catalogue.
+- A copy that was broken off frees the key within a few seconds. rsync keeps no half file: that file starts over. With `--partial` it goes on where it was.
 - A copy that gets no byte through for 30 minutes is ended.
 
 ## Change or take away
@@ -69,8 +73,10 @@ rsync -a magvaultreader@server:mags/<folder>/ ./<folder>/
 ## When something is wrong
 
 - `reader keys cannot log in: magvaultreader has no read access`: step 1 above.
-- `Permission denied (publickey)` on the program's machine: sshd does not ask Magvault for this account (step 2), or the key was revoked.
+- `Permission denied (publickey)` on the program's machine: sshd does not ask Magvault for this account (step 2), the key was revoked, or the account was shut (`readers remove`): `magvault keys` says which.
+- `magvaultreader may not read the names of people yet`: the key has `catalogue-people`, the account has no yes for it. Settings, `a`, then `p` on it. Until then `folders` lists it as `closed:`.
+- `… is not on the server`, `… is closed to other programs`: the path is wrong, or it is one of Magvault's own folders.
+- rsync ends with status 23: some files could not be read. Is `--exclude=.magvault` there?
 - `command refused by the Magvault gate`: the answer says what the key may read. The server log has the command, under `reader`.
-- `This account is currently not available`: the account was shut (`readers remove`). Set it up again.
 - `the server is not set up for reader keys`: the mailbox is missing. `magvault readers add magvaultreader` makes it.
-- `rrsync error: …`: rsync asked for an option or a path that is not allowed. `--remove-source-files` is one.
+- `rrsync error: …`: rsync asked for an option or a path that is not allowed. `--remove-source-files` is one. The log line ends with the whole command.

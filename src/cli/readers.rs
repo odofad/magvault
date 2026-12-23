@@ -64,7 +64,7 @@ pub(super) fn server_readers(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         ["remove", account] => {
             let op = Op::ReadersRemove(name(account)?);
             refuse(&op)?;
-            let keys = if *account == READER_USER { "; no reader key can log in" } else { "" };
+            let keys = readers::also_ends(&readers::access(cfg), account).map(|t| format!("; {t}")).unwrap_or_default();
             confirmed(yes, &format!("{account} loses its read access{keys}"))?;
             op
         }

@@ -38,6 +38,11 @@ pub(super) fn authorized_keys(cfg: &config::Config, cli: &mut Cli) -> Result<Exi
     cli.reject_unknown(&[])?;
     let [user] = cli.positional.as_slice() else { bail!("authorized-keys needs the user name (sshd: %u)") };
     let exe = std::env::current_exe().map_err(|e| Error::new(format!("cannot find the magvault binary: {e}")))?;
+    if user == keys::reader::READER_USER && !crate::readers::reader_keys_let_in() {
+        // Its access was taken away: sshd gets no key at all, not one that ends at the shell.
+        eprintln!("{user} has no read access; no reader key is given");
+        return Ok(ExitCode::SUCCESS);
+    }
     print!("{}", keys::authorized_lines(cfg, &exe, user)?);
     Ok(ExitCode::SUCCESS)
 }
@@ -164,7 +169,13 @@ fn reader_gate(cli: &mut Cli, label: String) -> Result<ExitCode> {
     cli.reject_unknown(&[])?;
     let read = keys::reader_gate::parse_read(&read)?;
     let g = keys::reader_gate::ReaderGate { label, mailbox: mailbox.into(), read, kbps, rrsync };
-    keys::reader_gate::run(&g).or_else(gate_error)
+    match keys::reader_gate::run(&g) {
+        Ok(end) => {
+            end.hint.iter().for_each(|h| eprintln!("{h}"));
+            Ok(ExitCode::from(end.code))
+        }
+        Err(e) => gate_error(e),
+    }
 }
 
 #[cfg(test)]

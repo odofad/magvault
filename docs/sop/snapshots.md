@@ -56,6 +56,8 @@ The snapshots are under the folder itself, read-only. Work as `magvault` (`sudo 
    magvault reconcile <mag folder> --verify-hashes
    ```
 
+   The file belongs to `magvault` now, and its neighbours to the upload account. That is fine too.
+
 4. **A proxy** needs no snapshot: `magvault reconcile <mag folder>` finds that it is gone, and the encoder makes it again.
 
 5. `--verify-hashes` with nothing wrong also clears the mag's problem in the health file, within two minutes. serve needs no restart.

@@ -173,7 +173,8 @@ a build does not know gives nothing. No label and no key is in both keys files.
 `magvault authorized-keys magvaultreader` prints
 `restrict,command="… gate --reader <label> --mailbox <dir> --read <folder>=<path>,… [--kbps <n>]" <type> <base64> magvault:<label>`
 per key. Through that line a program may run `rsync` from `<folder>/…`, and `folders`, which
-answers `format: magvault-reader-folders/1`, a `folder: <word>` line for each, and `kbps: <n>`
+answers `format: magvault-reader-folders/1`, a `folder: <word>` line for each (`closed: <word>` for one
+the account cannot enter yet), and `kbps: <n>`
 when there is a limit. Exit status: rsync's own; 1 failed or busy; 3 refused.
 
 **Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in

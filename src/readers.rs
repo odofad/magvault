@@ -39,6 +39,8 @@ pub struct Access {
     pub folders: Vec<String>,
     /// The reader keys (programs on other machines) that cannot read what they may.
     pub keys: KeysState,
+    /// Their labels.
+    pub key_labels: Vec<String>,
 }
 
 /// Is [`READER_USER`] ready for the reader keys there are?
@@ -64,6 +66,19 @@ impl KeysState {
             Some(_) => KeysState::Fine,
         }
     }
+}
+
+/// Has the reader keys' account read access? Without it no reader key logs in.
+pub fn reader_keys_let_in() -> bool {
+    group(READERS_GROUP).is_some_and(|(_, members)| members.iter().any(|m| m == READER_USER))
+}
+
+/// What else ends when this account's access is taken away, for the question before it.
+pub fn also_ends(a: &Access, account: &str) -> Option<String> {
+    (account == READER_USER).then(|| match a.key_labels.as_slice() {
+        [] => "no reader key can log in after that".into(),
+        l => format!("these reader keys cannot log in after that: {}", l.join(", ")),
+    })
 }
 
 /// What to do about the reader keys' account; `None` when it is ready.
@@ -166,8 +181,14 @@ pub fn access(cfg: &Config) -> Access {
     let (share, share_people) = (file(crate::layout::READERS), file(crate::layout::LIBRARY));
     // A keys file that cannot be read is said by the Key module; here it counts as none.
     let keys = crate::keys::reader::read(&cfg.dir).unwrap_or_default();
-    let nobody =
-        Access { share, share_people, folders: folders(cfg), keys: KeysState::of(&keys, &[]), ..Access::default() };
+    let nobody = Access {
+        share,
+        share_people,
+        folders: folders(cfg),
+        keys: KeysState::of(&keys, &[]),
+        key_labels: keys.iter().map(|k| k.label.clone()).collect(),
+        ..Access::default()
+    };
     let Some((gid, members)) = group(READERS_GROUP) else { return nobody };
     let library = group(LIBRARY_GROUP).map(|(_, m)| m).unwrap_or_default();
     let readers: Vec<Reader> =

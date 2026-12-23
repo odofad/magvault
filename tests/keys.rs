@@ -52,6 +52,12 @@ fn a_key_added_through_serve_is_what_sshd_gets_until_it_is_revoked() {
     assert_eq!(log_lines(&s, "WARN", "keys").len(), 1, "the refused add");
 }
 
+/// What sshd gets for the reader keys once their account has read access: whether this
+/// machine has the account is not the test's to say.
+fn reader_lines(s: &Server) -> String {
+    magvault::keys::authorized_lines(&s.cfg, std::path::Path::new("/usr/local/bin/magvault"), "magvaultreader").unwrap()
+}
+
 #[test]
 fn a_reader_key_has_its_folders_on_its_line_and_never_the_clients_account() {
     let s = server("keys-reader-spool");
@@ -66,7 +72,7 @@ fn a_reader_key_has_its_folders_on_its_line_and_never_the_clients_account() {
     let fp = "SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A";
     assert_eq!(o.message, format!("reader key cuda added ({fp}); it may read mags, proxies, at most 5000 KiB/s"));
     assert_eq!(authorized(&s, "magvaultclient"), "", "no upload with a reader key");
-    let line = authorized(&s, "magvaultreader");
+    let line = reader_lines(&s);
     let mags = s.cfg.paths.mags.display();
     assert!(line.starts_with("restrict,command=\"") && line.contains(" gate --reader cuda --mailbox "), "{line}");
     assert!(line.contains(&format!(" --read mags={mags},proxies=")) && line.contains(" --kbps 5000\" ssh-"), "{line}");
@@ -77,10 +83,10 @@ fn a_reader_key_has_its_folders_on_its_line_and_never_the_clients_account() {
         }),
     );
     assert_eq!(o.message, "reader key cuda may read exports");
-    let line = authorized(&s, "magvaultreader");
+    let line = reader_lines(&s);
     assert!(line.contains(" --read exports=") && !line.contains("--kbps") && !line.contains("mags="), "{line}");
     let o = apply(&s, &request(A::KeyRevoke, |r| r.keys_mut().label = "cuda".into()));
     assert_eq!(o.message, format!("reader key cuda revoked ({fp}); it can no longer log in"));
-    assert_eq!(authorized(&s, "magvaultreader"), "");
+    assert_eq!(reader_lines(&s), "");
     assert_eq!(log_lines(&s, "INFO", "keys").len(), 3);
 }

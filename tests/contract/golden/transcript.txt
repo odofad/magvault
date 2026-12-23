@@ -2228,13 +2228,6 @@ reader key cuda may read mags, exports, at most 5000 KiB/s
 --- stderr
 --- exit 0
 
-### authorized-keys: the reader keys
-$ ms authorized-keys magvaultreader
---- stdout
-restrict,command="/home/claude/magvault/target/release/magvault gate --reader cuda --mailbox <W>/srv/event_folder/inbox/.reader-keys --read mags=<W>/srv/mags,exports=<W>/srv/bins --kbps 5000" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn magvault:cuda
---- stderr
---- exit 0
-
 ### keys revoke: a reader key
 $ ms keys revoke cuda --yes
 --- stdout

@@ -210,10 +210,12 @@ The owner's decisions on 18 December 2026. **The archive is never shared over Sa
 - `ssh magvaultreader@<server> folders` lists what the key may read.
 - **The gate** finds the folder, takes its word off, adds the limit and a timeout of 30 minutes without a byte, and hands the rest to `rrsync -ro <folder>`. rrsync checks every option and path again. The environment is empty.
 - **All that a key may do is on its own line for sshd,** as the account cannot enter the config folder. So a change holds from the next login.
-- **The account** `magvaultreader` is made by the root helper the first time (`magvault readers add magvaultreader`; Settings → `a` → `m`). It has no password and no home. Its shell is `/bin/sh`, which SSH needs to run a forced command; `readers remove` makes it `nologin`, and then no reader key can log in.
+- **The account** `magvaultreader` is made by the root helper the first time (`magvault readers add magvaultreader`; Settings → `a` → `m`). It has no password and no home. Its shell is `/bin/sh`, which SSH needs to run a forced command. `readers remove` makes it `nologin`, and from then on `authorized-keys` gives sshd no reader key.
 - **The names of people need two yeses:** the account's and the key's.
 - **Events:** the account has a read entry on `events/` through its own group. It does not join the events' group, whose members may write imports (D31).
 - **The one place it writes** is its mailbox, `event_folder/inbox/.reader-keys/<label>/`: its lines for the server log (module `reader`) and the lock for one copy at a time. serve reads the lines as text and limits them per minute.
+- The gate looks first whether what was asked for is there and open, and says so in its own words. Every refusal is in the log with its reason and the command.
+- serve removes a revoked key's mailbox folder when its last copy has ended.
 - A copy that already runs goes on to its end after the key is revoked. `sudo pkill -u magvaultreader` stops it.
 - Rights to write (imports, pull requests) come with D31 and §10b.
 

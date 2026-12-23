@@ -353,7 +353,8 @@ fn remove(args: &[String]) {
     if account == READER_USER {
         // Every reader key's forced command runs through the account's shell.
         change("usermod", &["--shell", SHUT, account]);
-        println!("{STEP}no reader key can log in any more");
+        println!("no reader key can log in any more; a copy that runs goes on to its end");
+        return;
     }
     println!("{account} has no read access any more, from its next start; stop it if it runs now");
 }

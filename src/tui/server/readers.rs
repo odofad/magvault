@@ -234,6 +234,10 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     l.push(Line::raw(""));
     l.extend(crate::readers::problems(&r.access).into_iter().map(|p| Line::styled(format!("  {p}"), warn())));
     let file = match r.access.readers.get(r.sel) {
+        Some(x) if x.account == crate::readers::READER_USER => {
+            l.push(Line::styled("  Its programs copy catalogue/share.txt with their reader keys (Key module)", dim()));
+            None
+        }
         Some(x) => r.access.share_of(x).map(|s| (format!("Give {} this file", x.account), s)),
         None => r.access.share.as_ref().map(|s| ("Give the program this file".to_string(), s)),
     };
@@ -249,22 +253,13 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     if r.done.is_some() || r.error.is_some() {
         l.push(Line::raw(""));
     }
-    l.extend(step_lines(&r.step));
+    l.extend(step_lines(r));
     ("Apps with read access".into(), l, WIDTH)
 }
 
-/// What goes with the reader keys' account.
-fn all_keys(account: &str) -> &'static str {
-    if account == crate::readers::READER_USER {
-        " No reader key can log in after that."
-    } else {
-        ""
-    }
-}
-
-fn step_lines(step: &Step) -> Vec<Line<'static>> {
+fn step_lines(r: &Readers) -> Vec<Line<'static>> {
     let keys = |t: &'static str| Line::styled(t, dim());
-    match step {
+    match &r.step {
         Step::Rest => {
             vec![
                 keys("  a add a program · x remove it (asks) · p names of people yes / no"),
@@ -277,7 +272,11 @@ fn step_lines(step: &Step) -> Vec<Line<'static>> {
             keys("  Enter next · Esc cancel"),
         ],
         Step::People(account) if account == crate::readers::READER_USER => vec![
-            Line::raw(format!("  All reader keys log in as {account}. May they be given the names of people?")),
+            Line::raw(match r.access.readers.iter().any(|x| x.account == *account) {
+                true => format!("  {account} is set up already; an answer here sets it up again."),
+                false => format!("  All reader keys log in as {account}, which is made now."),
+            }),
+            Line::raw("  May reader keys be given the names of people?"),
             Line::raw("  Each key still needs its own yes: catalogue-people, in the Key module."),
             keys("  y they may · n they may not · Esc cancel"),
         ],
@@ -286,7 +285,8 @@ fn step_lines(step: &Step) -> Vec<Line<'static>> {
             keys("  y with the names · n without them · Esc cancel"),
         ],
         Step::Remove(account) => vec![
-            Line::styled(format!("  Take read access from {account}?{}", all_keys(account)), warn()),
+            Line::styled(format!("  Take read access from {account}?"), warn()),
+            Line::styled(format!("  {}", crate::readers::also_ends(&r.access, account).unwrap_or_default()), warn()),
             keys("  y take it · n / Esc keep it"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),
@@ -367,8 +367,9 @@ mod tests {
         let acts = press(&mut a, &[ch('n')]);
         assert_eq!(op(&acts).what(), "Give magvaultreader read access");
         let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        r.access.key_labels = vec!["cuda".into(), "lib".into()];
         r.step = Step::Remove("magvaultreader".into());
-        assert!(screen(&a, 120, 36).contains("No reader key can log in after that."));
+        assert!(screen(&a, 120, 36).contains("cannot log in after that: cuda, lib"));
     }
 
     #[test]

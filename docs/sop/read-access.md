@@ -29,6 +29,10 @@ sudo -u speciesnet cat /srv/magvault/event_folder/readers/share.txt
 
 A program on **another machine** gets a reader key instead: `docs/sop/reader-keys.md`.
 
+## A mag may have a closed folder
+
+A mag whose card was changed keeps the old card in `.magvault/`, which is closed to other programs. A program that copies whole mag folders leaves it out (rsync: `--exclude=.magvault`), or passes over the error.
+
 ## Take it away
 
 Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs.

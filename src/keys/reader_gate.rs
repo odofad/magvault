@@ -18,14 +18,18 @@ use crate::error::{Context, Error, ErrorKind, Result};
 use crate::gate::{queue_lines, reply, REFUSED};
 use crate::log::Level;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 use std::time::Instant;
 
-/// The answer to `folders`: `folder: <word>` lines and `kbps: <n>` when there is a limit.
+/// The answer to `folders`: `folder: <word>` lines, `closed: <word>` for a folder the key names
+/// and the account cannot enter, and `kbps: <n>` when there is a limit.
 pub const FOLDERS_FORMAT: &str = "magvault-reader-folders/1";
 /// Seconds without a byte before rsync gives up: a program that went away must not keep its
 /// key's one transfer. A shorter `--timeout` of the program's own stays.
 const TIMEOUT: u32 = 1800;
+/// rsync's status when some of the files could not be read.
+const PARTIAL: u8 = 23;
+const OWN_PARTS: &str = "Magvault: a mag's .magvault/ and the folders in mags/ that start with a dot are closed; \
+                         leave them out with --exclude=.magvault --exclude='/.*'";
 /// What rrsync takes: a sender, said exactly like this.
 const SENDER: &str = "rsync --server --sender ";
 
@@ -65,6 +69,8 @@ struct Transfer {
     command: String,
     /// The paths as the program asked for them.
     asked: String,
+    /// Each path below the root, as rrsync gets it.
+    inside: Vec<String>,
 }
 
 /// The words of an rsync command as rrsync splits them: at white space, a backslash keeping
@@ -85,6 +91,41 @@ fn words(text: &str) -> Vec<String> {
     }
     out.retain(|w| !w.is_empty());
     out
+}
+
+/// `path` without the backslashes that keep a character; `None` when it has a pattern
+/// (`*`, `{a,b}`), which only rrsync resolves.
+fn plain(path: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut chars = path.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => out.extend(chars.next()),
+            c if "*?[]{}".contains(c) => return None,
+            c => out.push(c),
+        }
+    }
+    Some(out)
+}
+
+/// Can this account read the folder or the file?
+fn open(path: &Path) -> std::io::Result<()> {
+    if std::fs::metadata(path)?.is_dir() {
+        std::fs::read_dir(path).map(drop)
+    } else {
+        std::fs::File::open(path).map(drop)
+    }
+}
+
+/// Why the account cannot enter the folder of `part`, with what the admin does about it.
+fn closed(part: Part) -> String {
+    let who = crate::keys::reader::READER_USER;
+    match part {
+        Part::CataloguePeople => {
+            format!("{who} may not read the names of people yet; the admin allows it in Settings → a → p")
+        }
+        _ => format!("{who} cannot read {part}/ on the server; the admin sets the access again: Settings → a → s"),
+    }
 }
 
 impl ReaderGate {
@@ -132,7 +173,27 @@ impl ReaderGate {
         };
         self.add_limits(&mut options);
         let command = format!("{SENDER}{} . {}", options.join(" "), inside.join(" "));
-        Ok(Transfer { part: *part, root: root.clone(), command, asked: paths.join(" ") })
+        Ok(Transfer { part: *part, root: root.clone(), command, asked: paths.join(" "), inside })
+    }
+
+    /// Is what was asked for there, and open to this account? rrsync says the same in words
+    /// that sound like a fault of the server (serval, finding 10).
+    fn look(t: &Transfer) -> Result<()> {
+        if open(&t.root).is_err() {
+            crate::bail!("{}", closed(t.part));
+        }
+        for path in t.inside.iter().filter_map(|p| plain(p)) {
+            let shown = format!("{}/{path}", t.part);
+            if path.split('/').any(|w| w == "..") {
+                return Err(Error::with(ErrorKind::Refused, format!("{REFUSED}: {shown}: no .. in a path")));
+            }
+            match open(&t.root.join(&path)) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => crate::bail!("{shown} is not on the server"),
+                Err(_) => crate::bail!("{shown} is closed to other programs"),
+            }
+        }
+        Ok(())
     }
 
     /// The key's speed limit, unless the program asked for a lower one, and the timeout.
@@ -153,8 +214,9 @@ impl ReaderGate {
     /// `folders`.
     fn folders(&self) -> String {
         let mut out = crate::textfile::version_line(FOLDERS_FORMAT);
-        for (part, _) in &self.read {
-            out.push_str(&format!("folder: {part}\n"));
+        for (part, root) in &self.read {
+            let word = if open(root).is_ok() { "folder" } else { "closed" };
+            out.push_str(&format!("{word}: {part}\n"));
         }
         if let Some(n) = self.kbps {
             out.push_str(&format!("kbps: {n}\n"));
@@ -172,7 +234,7 @@ impl ReaderGate {
     }
 
     /// Run the transfer to its end, with the key's lock held.
-    fn copy(&self, mine: &Path, t: &Transfer) -> Result<ExitCode> {
+    fn copy(&self, mine: &Path, t: &Transfer) -> Result<Ended> {
         let path = mine.join(crate::layout::READER_LOCK);
         let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path);
         let lock = lock.ctx("cannot open this key's lock")?;
@@ -200,36 +262,59 @@ impl ReaderGate {
             let often = matches!(t.part, Part::Catalogue | Part::CataloguePeople | Part::Events);
             let level = if often { Level::Debug } else { Level::Info };
             queue_lines(mine, &[(level, format!("read {what} ({secs} s)"))]);
-            return Ok(ExitCode::SUCCESS);
+            return Ok(Ended::default());
         }
         let code = status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1);
-        queue_lines(mine, &[(Level::Warn, format!("reading {what} ended with status {code} after {secs} s"))]);
-        Ok(ExitCode::from(code))
+        let mut line = format!("reading {what} ended with status {code} after {secs} s");
+        if code == 1 {
+            // rrsync's own refusal of an option: the program saw which, the log has them all.
+            line.push_str(&format!(" (command: {})", t.command));
+        }
+        queue_lines(mine, &[(Level::Warn, line)]);
+        let hint = (code == PARTIAL && t.part == Part::Mags).then_some(OWN_PARTS);
+        Ok(Ended { code, hint })
     }
 }
 
-/// The forced command. The exit status is rsync's own for a transfer.
+/// How the forced command ended.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Ended {
+    /// rsync's own exit status for a transfer.
+    pub code: u8,
+    /// What the program is told on stderr besides.
+    pub hint: Option<&'static str>,
+}
+
+/// The forced command.
 ///
 /// # Errors
 /// A refusal ([`ErrorKind::Refused`]), a transfer that runs already, or a server that is not
 /// set up for reader keys.
-pub fn run(g: &ReaderGate) -> Result<ExitCode> {
+pub fn run(g: &ReaderGate) -> Result<Ended> {
     if !crate::gate::client_label(&g.label) {
         crate::bail!("invalid key label");
     }
-    let command =
-        std::env::var("SSH_ORIGINAL_COMMAND").map_err(|_| Error::new("this key only runs the Magvault gate".into()))?;
     // What it leaves in the mailbox is serve's group's too.
     crate::sys::set_umask(0o007);
     let mine = g.own_folder()?;
+    let command = std::env::var("SSH_ORIGINAL_COMMAND").unwrap_or_default();
+    answer(g, &mine, &command).inspect_err(|e| {
+        let asked = if command.is_empty() { "none".to_string() } else { command.clone() };
+        queue_lines(&mine, &[(Level::Warn, format!("{} (command: {asked})", e.msg()))]);
+    })
+}
+
+fn answer(g: &ReaderGate, mine: &Path, command: &str) -> Result<Ended> {
+    if command.trim().is_empty() {
+        crate::bail!("this key only runs the Magvault gate");
+    }
     if command.trim() == "folders" {
         reply(&g.folders())?;
-        return Ok(ExitCode::SUCCESS);
+        return Ok(Ended::default());
     }
-    let t = g.transfer(&command).inspect_err(|e| {
-        queue_lines(&mine, &[(Level::Warn, format!("{} (command: {command})", e.msg()))]);
-    })?;
-    g.copy(&mine, &t)
+    let t = g.transfer(command)?;
+    ReaderGate::look(&t)?;
+    g.copy(mine, &t)
 }
 
 #[cfg(test)]
@@ -302,7 +387,30 @@ mod tests {
 
     #[test]
     fn the_program_can_ask_what_it_may_read() {
-        let want = "format: magvault-reader-folders/1\nfolder: mags\nfolder: catalogue\nkbps: 7\n";
-        assert_eq!(gate(Some(7)).folders(), want);
+        let root = crate::testkit::scratch("reader-gate-folders");
+        std::fs::create_dir_all(root.join("mags")).unwrap();
+        let read = parse_read(&format!("mags={0}/mags,catalogue-people={0}/no", root.display())).unwrap();
+        let want = "format: magvault-reader-folders/1\nfolder: mags\nclosed: catalogue-people\nkbps: 7\n";
+        assert_eq!(ReaderGate { read, ..gate(Some(7)) }.folders(), want);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_path_that_is_not_there_or_goes_up_is_said_so() {
+        let root = crate::testkit::scratch("reader-gate-look");
+        std::fs::create_dir_all(root.join("mags/Mag 18")).unwrap();
+        let read = parse_read(&format!("mags={0}/mags,catalogue-people={0}/no", root.display())).unwrap();
+        let g = ReaderGate { read, ..gate(None) };
+        let look = |path: &str| {
+            ReaderGate::look(&g.transfer(&format!("rsync --server --sender -te.L . {path}")).unwrap())
+                .map_err(|e| e.into_msg())
+        };
+        for ok in [r"mags/Mag\ 18/", "mags/", "mags/{x,y}", "mags/*"] {
+            assert_eq!(look(ok), Ok(()), "{ok}");
+        }
+        assert_eq!(look("mags/Mag19").unwrap_err(), "mags/Mag19 is not on the server");
+        assert!(look("mags/../db").unwrap_err().ends_with("mags/../db: no .. in a path"));
+        assert!(look("catalogue-people/").unwrap_err().contains("may not read the names of people yet"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

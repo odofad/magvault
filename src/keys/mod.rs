@@ -91,6 +91,48 @@ pub fn fingerprint(b64: &str) -> String {
     format!("SHA256:{}", b64_encode(&h.finalize()).trim_end_matches('='))
 }
 
+/// Whose key it is: the words for it, and the name its private key gets in a file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Whose {
+    #[default]
+    Client,
+    /// A program on another machine (a reader key).
+    Program,
+}
+
+impl Whose {
+    pub fn of(reads: Option<&reader::Reads>) -> Whose {
+        if reads.is_some() {
+            Whose::Program
+        } else {
+            Whose::Client
+        }
+    }
+
+    /// `label (client)`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Whose::Client => "client",
+            Whose::Program => "program",
+        }
+    }
+
+    /// Where the private key goes.
+    pub fn machine(self) -> &'static str {
+        match self {
+            Whose::Client => "the client",
+            Whose::Program => "the program's machine",
+        }
+    }
+
+    pub fn key_file(self, label: &str) -> String {
+        match self {
+            Whose::Client => handover::KEY_FILE.into(),
+            Whose::Program => format!("{label}.key"),
+        }
+    }
+}
+
 /// A keys file's text; `None` when it does not exist yet.
 fn text_of(p: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(p) {

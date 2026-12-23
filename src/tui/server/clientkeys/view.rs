@@ -3,6 +3,7 @@
 
 use super::program::{self, Row};
 use super::{AddMode, Field, Flow, KeyScreen};
+use crate::keys::Whose;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::server::view::{footer, header};
 use crate::tui::server::App;
@@ -32,6 +33,9 @@ pub fn draw(f: &mut Frame, area: Rect, k: &KeyScreen) {
 /// The keys line under the screen, for where it is.
 pub fn keys_line(k: &KeyScreen) -> &'static str {
     match &k.flow {
+        Flow::List if k.selected().is_some_and(|x| x.reads.is_some()) => {
+            " Tab pane · ↑↓ move · n new key · g generate · p paste · m program · e change · x revoke (asks) · Esc dashboard"
+        }
         Flow::List => {
             " Tab pane · ↑↓ move · n new key · g generate · p paste public key · m program · x revoke (asks) · Esc dashboard"
         }
@@ -56,16 +60,17 @@ pub fn keys_line(k: &KeyScreen) -> &'static str {
 pub fn help() -> (String, Vec<Line<'static>>, u16) {
     let lines = [
         "",
-        "  The client keys, by label (the client's name) and fingerprint. Admin only:",
+        "  The keys of the clients, which upload mags, and of programs on other machines,",
+        "  which only copy (reader keys), each by its label. Admin only:",
         "  nobody else can grant access, and there is no self-service enrollment.",
         "",
         "  g  generate a key pair here: the public key goes to serve, the private key is",
         "     shown once (to check; hand it over with w or u, not by copying the screen);",
         "     w writes it to a new file, u to a mounted USB drive",
-        "     (magvault-client.key). Esc on the shown key (leaving without writing)",
+        "     (magvault-client.key, or <label>.key). Esc on the shown key (leaving without writing)",
         "     discards it and revokes its public key at once: a key nobody holds grants",
         "     nothing. A private key is never kept on the server.",
-        "     A FAT stick cannot keep it private: move it to the client, delete it from the stick.",
+        "     A FAT stick cannot keep it private: move it to its machine, delete it from the stick.",
         "  p  paste a client's own public key (ssh-ed25519 …) with its label",
         "  m  a reader key: a program on another machine copies the folders you tick with",
         "     rsync, read-only, one copy at a time · e  change them on the selected key",
@@ -88,10 +93,10 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     for (i, key) in k.list.iter().enumerate() {
         if i == clients {
             lines.push(Line::raw(""));
-            let head = if strip { "   programs" } else { "   programs on other machines" };
+            let head = if strip { "   programs" } else { "   programs on other machines, and what they read" };
             lines.push(Line::styled(head, dim()));
         }
-        let what = key.reads.as_ref().map_or_else(|| key.fingerprint(), |r| format!("reads {r}"));
+        let what = key.reads.as_ref().map_or_else(|| key.fingerprint(), |r| r.short());
         let row = if strip {
             format!(" {}{}", sel(i == k.sel), key.label)
         } else {
@@ -137,19 +142,24 @@ fn strip_count(n: usize) -> String {
     format!(" {n} key{}", if n == 1 { "" } else { "s" })
 }
 
-/// The label and fingerprint lines of the key at hand (`width` for a long fingerprint).
-fn who(lines: &mut Vec<Line<'static>>, label: &str, fp: &str, width: usize) {
-    lines.push(Line::raw(format!(" label (client)  {label}")));
-    print_of(lines, fp, width);
+/// Whose key is at hand, for the lines that say so.
+#[derive(Default)]
+struct Whom {
+    whose: Whose,
+    label: String,
+    fingerprint: String,
 }
 
-/// The same for a key in the list: a client's or a program's.
-fn whose(lines: &mut Vec<Line<'static>>, key: &crate::keys::Key, width: usize) {
-    if key.reads.is_none() {
-        return who(lines, &key.label, &key.fingerprint(), width);
+impl Whom {
+    fn of(key: &crate::keys::Key) -> Whom {
+        Whom { whose: Whose::of(key.reads.as_ref()), label: key.label.clone(), fingerprint: key.fingerprint() }
     }
-    lines.push(Line::raw(format!(" label (program)  {}", key.label)));
-    print_of(lines, &key.fingerprint(), width);
+}
+
+/// The label and fingerprint lines of the key at hand (`width` for a long fingerprint).
+fn who(lines: &mut Vec<Line<'static>>, key: &Whom, width: usize) {
+    lines.push(Line::raw(format!(" label ({})  {}", key.whose.word(), key.label)));
+    print_of(lines, &key.fingerprint, width);
 }
 
 fn print_of(lines: &mut Vec<Line<'static>>, fp: &str, width: usize) {
@@ -177,7 +187,8 @@ const CHOICES: [&str; 11] = [
 
 fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
     let mut l = vec![Line::raw("")];
-    let hand = k.hand.as_ref().map(|h| (h.label.clone(), h.fingerprint.clone())).unwrap_or_default();
+    let whom = |h: &super::Hand| Whom { whose: h.whose, label: h.label.clone(), fingerprint: h.fingerprint.clone() };
+    let hand = k.hand.as_ref().map(whom).unwrap_or_default();
     let title = match &k.flow {
         Flow::List => {
             selected(&mut l, k, w);
@@ -226,17 +237,20 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
 
 fn revoke(l: &mut Vec<Line<'static>>, k: &KeyScreen, w: usize) {
     if let Some(key) = k.selected() {
-        whose(l, key, w);
+        who(l, &Whom::of(key), w);
     }
     l.push(Line::raw(""));
     l.push(Line::styled(" Revoke this key?", warn()));
     l.push(Line::raw(" It cannot log in again."));
+    if k.selected().is_some_and(|x| x.reads.is_some()) {
+        l.push(Line::raw(" A copy that runs now goes on to its end."));
+    }
     l.push(Line::styled("  Enter  Revoke    Esc  Cancel", dim()));
 }
 
-fn to_file(l: &mut Vec<Line<'static>>, hand: &(String, String), path: &crate::tui::input::TextInput, w: usize) {
+fn to_file(l: &mut Vec<Line<'static>>, hand: &Whom, path: &crate::tui::input::TextInput, w: usize) {
     l.push(Line::raw(" Write the private key to a file"));
-    who(l, &hand.0, &hand.1, w);
+    who(l, hand, w);
     l.push(Line::raw(""));
     l.extend(text_box(&path.with_cursor(w.saturating_sub(6)), "a full path", w, Focus::On));
     l.push(Line::styled("  Enter  Write    Esc  Back", dim()));
@@ -247,14 +261,14 @@ fn to_file(l: &mut Vec<Line<'static>>, hand: &(String, String), path: &crate::tu
 /// `(drives, the selected one)`.
 fn to_usb(
     l: &mut Vec<Line<'static>>,
-    hand: &(String, String),
+    hand: &Whom,
     (drives, at): (&[crate::keys::handover::Drive], usize),
     name: &crate::tui::input::TextInput,
     field: Field,
     w: usize,
 ) {
     l.push(Line::raw(" Write the private key to a USB drive"));
-    who(l, &hand.0, &hand.1, w);
+    who(l, hand, w);
     l.push(Line::raw(""));
     for (i, d) in drives.iter().enumerate() {
         let line = format!(" {}{:<14}{}  {}", sel(i == at), cut(&d.label, 13), d.device, d.mount.display());
@@ -267,14 +281,14 @@ fn to_usb(
     l.push(Line::raw(" file name"));
     let focus = if field == Field::Second { Focus::On } else { Focus::Off };
     let text = if field == Field::Second { name.with_cursor(w.saturating_sub(6)) } else { name.text().to_string() };
-    l.extend(text_box(&text, "magvault-client.key", w, focus));
+    l.extend(text_box(&text, &hand.whose.key_file(&hand.label), w, focus));
     l.push(Line::styled("  Enter  Write    Esc  Back", dim()));
 }
 
 fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::Privacy, w: usize) {
     l.push(Line::styled(" Private key written", good()));
     if let Some(key) = k.selected() {
-        who(l, &key.label, &key.fingerprint(), w);
+        who(l, &Whom::of(key), w);
     }
     l.push(Line::raw(""));
     l.extend(wrap(path, w.saturating_sub(3)).into_iter().map(|t| Line::raw(format!("   {t}"))));
@@ -292,7 +306,7 @@ fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::P
 fn selected(l: &mut Vec<Line<'static>>, k: &KeyScreen, w: usize) {
     match k.selected() {
         Some(key) => {
-            whose(l, key, w);
+            who(l, &Whom::of(key), w);
             l.push(Line::raw(""));
             if let Some(r) = &key.reads {
                 l.extend(program::selected(r, w));
@@ -355,11 +369,11 @@ fn add(
     }
 }
 
-fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: usize) {
+fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &Whom, w: usize) {
     l.push(Line::raw(" Step 2 of 2  ·  write the private key out now"));
-    who(l, &hand.0, &hand.1, w);
+    who(l, hand, w);
     l.push(Line::raw(""));
-    if let Some(added) = k.list.iter().find(|x| x.label == hand.0) {
+    if let Some(added) = k.list.iter().find(|x| x.label == hand.label) {
         l.push(Line::styled(format!(" ✓ public key added to {}", KeyScreen::file_of(added)), good()));
     } else {
         l.push(Line::styled(" public key sent to serve …", dim()));
@@ -373,8 +387,9 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: 
         }
     }
     l.push(Line::raw(""));
-    let how = "Hand it to the client with w or u: a key copied off the screen can lose or break characters. It is not stored after that.";
-    l.extend(wrap(how, w.saturating_sub(2)).into_iter().map(|t| Line::raw(format!(" {t}"))));
+    let to = hand.whose.machine();
+    let how = format!("Hand it to {to} with w or u: a key copied off the screen can lose or break characters. It is not stored after that.");
+    l.extend(wrap(&how, w.saturating_sub(2)).into_iter().map(|t| Line::raw(format!(" {t}"))));
     let esc = "Esc instead: the private key is discarded and its public key revoked: nobody holds it.";
     l.extend(wrap(esc, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
     l.push(Line::raw(""));
@@ -520,6 +535,7 @@ mod tests {
     fn a_shown_private_key_has_its_lines_whole_at_both_sizes() {
         let (s, mut a) = screen_on("tui-keys-view-wide");
         a.clientkeys.hand = Some(super::super::Hand {
+            whose: crate::keys::Whose::Client,
             label: "dit-cart-a".into(),
             fingerprint: crate::keys::fixtures::ED_A_FP.into(),
             private: crate::keys::handover::PrivateKey::for_tests(&real_looking_key()),

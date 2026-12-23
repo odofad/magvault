@@ -141,7 +141,7 @@ pub fn kept_private(mode: u32) -> bool {
 
 /// Said after the key is written where it cannot be kept private.
 pub const NOT_PRIVATE: &str =
-    "this drive cannot keep the key private (FAT): move it to the client and delete it from the stick";
+    "this drive cannot keep the key private (FAT): move it to its machine and delete it from the stick";
 
 /// What is said and logged once the key is written, and whether the file is readable by
 /// its owner only (a FAT stick does not keep 0600: then the note says so).

@@ -166,7 +166,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
         "  magvault.conf has no settings yet.",
         "  Ctrl+L the locations and people lists ingest picks from (also l in the",
-        "  Project manager) · a the programs that may read the archive.",
+        "  Project manager) · a the programs that may read the archive,",
+        "  here and (m) on other machines with a reader key.",
         "",
     ];
     ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)

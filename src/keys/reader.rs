@@ -99,6 +99,12 @@ impl Reads {
         Ok(Reads { parts, kbps })
     }
 
+    /// `mags, proxies ≤5000 KiB/s`: for a row of a list.
+    pub fn short(&self) -> String {
+        let limit = self.kbps.map(|n| format!(" ≤{n} KiB/s")).unwrap_or_default();
+        format!("{}{limit}", self.folders().replace(',', ", "))
+    }
+
     /// `mags,proxies`: as the file, the request and the CLI have it.
     pub fn folders(&self) -> String {
         self.parts.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(",")
@@ -119,6 +125,15 @@ impl std::fmt::Display for Reads {
             None => Ok(()),
         }
     }
+}
+
+/// Why `label` is no reader key: it is a client's, or nobody's.
+pub fn not_a_reader(keys: &[Key], label: &str) -> Error {
+    let label = crate::util::esc(label);
+    if keys.iter().any(|k| k.label == label && k.reads.is_none()) {
+        return Error::new(format!("{label} is a client key; only a reader key has folders and a limit"));
+    }
+    Error::new(format!("there is no reader key labelled {label} (see `magvault keys`)"))
 }
 
 /// The managed file in the server's config folder.
@@ -187,6 +202,34 @@ pub fn add(config: &Path, label: &str, public: &str, reads: &Reads) -> Result<St
     Ok(fp)
 }
 
+/// serve: remove what a revoked key left in the mailbox, once its last lines are in the log.
+/// A copy that still runs holds the key's lock: its folder stays until it ends.
+pub fn tidy_mailbox(config: &Path, mailbox: &Path) {
+    use crate::layout::{CLIENT_LOG, READER_LOCK};
+    let Ok(dirs) = std::fs::read_dir(mailbox) else { return };
+    let dirs: Vec<PathBuf> = dirs.flatten().map(|e| e.path()).collect();
+    if dirs.is_empty() {
+        return;
+    }
+    // A keys file that cannot be read says nothing about which keys are gone.
+    let Ok(keys) = read(config) else { return };
+    for dir in dirs {
+        let known = |k: &Key| dir.file_name().is_some_and(|n| n == k.label.as_str());
+        if keys.iter().any(known) || dir.join(CLIENT_LOG).exists() {
+            continue;
+        }
+        let lock = std::fs::OpenOptions::new().write(true).open(dir.join(READER_LOCK));
+        if lock.is_ok_and(|l| l.try_lock().is_err()) {
+            continue;
+        }
+        // Only what the gate makes is removed; a folder with anything else in it stays.
+        if std::fs::remove_file(dir.join(READER_LOCK)).is_ok() {
+            // Not empty: it stays, as said above.
+            let _ = std::fs::remove_dir(&dir);
+        }
+    }
+}
+
 /// serve: change what the reader key `label` may read.
 ///
 /// # Errors
@@ -194,7 +237,7 @@ pub fn add(config: &Path, label: &str, public: &str, reads: &Reads) -> Result<St
 pub fn set(config: &Path, label: &str, reads: &Reads) -> Result<()> {
     let mut keys = read(config)?;
     let Some(k) = keys.iter_mut().find(|k| k.label == label) else {
-        crate::bail!("there is no reader key labelled {label:?}");
+        return Err(not_a_reader(&super::read(config)?, label));
     };
     k.reads = Some(reads.clone());
     write(config, &keys)
@@ -272,12 +315,37 @@ mod tests {
         assert_eq!(text, format!("format: magvault-reader-keys/1\ncuda {ED_B} folders=mags\n"));
         let more = Reads::parse("mags,catalogue", "900").unwrap();
         set(c, "cuda", &more).unwrap();
-        assert!(set(c, "dit-cart-a", &more).unwrap_err().msg().contains("no reader key labelled"));
+        assert!(set(c, "dit-cart-a", &more).unwrap_err().msg().contains("dit-cart-a is a client key"));
+        assert!(set(c, "nobody", &more).unwrap_err().msg().contains("no reader key labelled nobody"));
         assert_eq!(read(c).unwrap()[0].reads, Some(more));
         let all: Vec<String> = super::super::all(c).unwrap().into_iter().map(|k| k.label).collect();
         assert_eq!(all, ["dit-cart-a", "cuda"]);
         assert_eq!(super::super::revoke(c, "cuda").unwrap(), ED_B_FP);
         assert!(read(c).unwrap().is_empty() && super::super::read(c).unwrap().len() == 1);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_revoked_keys_folder_goes_when_its_last_copy_has_ended() {
+        let s = crate::testkit::server("keys-reader-mailbox");
+        let (c, mailbox) = (&s.cfg.dir, s.root.join("mailbox"));
+        add(c, "cuda", ED_B, &Reads::parse("mags", "").unwrap()).unwrap();
+        for label in ["cuda", "gone", "copying", "told"] {
+            std::fs::create_dir_all(mailbox.join(label)).unwrap();
+            std::fs::write(mailbox.join(label).join(crate::layout::READER_LOCK), "").unwrap();
+        }
+        std::fs::write(mailbox.join("told").join(crate::layout::CLIENT_LOG), "1 INFO x\n").unwrap();
+        let held = std::fs::File::open(mailbox.join("copying").join(crate::layout::READER_LOCK)).unwrap();
+        held.lock().unwrap();
+        let left = || {
+            tidy_mailbox(c, &mailbox);
+            let mut l: Vec<_> = std::fs::read_dir(&mailbox).unwrap().map(|e| e.unwrap().file_name()).collect();
+            l.sort();
+            l
+        };
+        assert_eq!(left(), ["copying", "cuda", "told"], "a line not read yet stays too");
+        drop(held);
+        assert_eq!(left(), ["cuda", "told"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
