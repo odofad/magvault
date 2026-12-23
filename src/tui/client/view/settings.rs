@@ -79,12 +79,12 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
     let w = area.width.saturating_sub(2) as usize;
     let mut l = vec![Line::raw("")];
     if let Some(r) = s.row() {
-        let field = |k: &str, v: &str| Line::raw(cut(&format!(" {k:<10}{v}"), w));
-        l.push(field("file", "client path.conf"));
-        l.push(field("key", label(&r.key)));
-        l.push(field("value", &r.disk));
+        let mut field = |k: &str, v: &str| l.extend(crate::tui::settings::field(k, v, w));
+        field("file", "client path.conf");
+        field("key", label(&r.key));
+        field("value", &r.disk);
         if r.changed() {
-            l.push(field("edited", &r.value));
+            field("edited", &r.value);
         }
         l.push(Line::raw(""));
         l.push(Line::raw(" Validation"));
@@ -165,6 +165,13 @@ mod tests {
         a.settings.rows[0].value = "elsewhere".into();
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(screen(&a, 120, 36, "client-settings-discard").contains("Discard changes and leave Settings?"));
+        let long =
+            settings(vec![("proxy_cache", "/home/ubuntu/mvclient-serval/client-proxies/of-this-client", Edit::Free)]);
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&long, w, h, "client-settings-long");
+            let pane: String = s.lines().filter_map(|l| l.rsplit('│').nth(1)).map(str::trim).collect();
+            assert!(pane.contains("/home/ubuntu/mvclient-serval/client-proxies/of-this-client"), "{w}x{h}: {s}");
+        }
         let a = settings(vec![("proxy_cache", "client-proxies", Edit::Free)]);
         let s = screen(&a, 120, 36, "client-settings-local");
         assert!(s.contains("the local test transport (not over SSH)"), "{s}");

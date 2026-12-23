@@ -7,8 +7,9 @@
 
 use crate::config::roots::{self, RootCheck};
 use crate::tui::input::TextInput;
-use crate::tui::widgets::Note;
+use crate::tui::widgets::{wrap_line, Note};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::text::Line;
 use std::path::PathBuf;
 
 /// The longest value, in characters.
@@ -52,6 +53,14 @@ pub enum Discard {
 /// Esc mean something else than at rest.
 pub const TYPING_KEYS: &str = " type the value · Enter keep it (Ctrl+S then saves) · Esc put the old one back";
 pub const TYPING_PANE: &str = " Enter keep · Esc put back";
+
+/// `name  value` of the selected setting, `width` cells wide. A long path goes on in the next
+/// row: its end says which folder it is.
+pub fn field(name: &str, value: &str, width: usize) -> Vec<Line<'static>> {
+    let rows = wrap_line(&Line::raw(value.to_string()), width.saturating_sub(11));
+    let named = |(i, row)| Line::raw(format!(" {:<10}{row}", if i == 0 { name } else { "" }));
+    rows.iter().enumerate().map(named).collect()
+}
 
 /// What `Unchanged` says.
 pub const UNCHANGED: &str = "nothing to save: the file is as shown";

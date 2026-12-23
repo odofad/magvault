@@ -92,13 +92,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     let w = area.width.saturating_sub(2) as usize;
     let mut lines = vec![Line::raw("")];
     if let Some(r) = s.row() {
-        // A long path goes on in the next row: its end says which folder it is.
-        let mut field = |k: &str, v: &str| {
-            let rows = crate::tui::widgets::wrap_line(&Line::raw(v.to_string()), w.saturating_sub(11));
-            for (i, row) in rows.iter().enumerate() {
-                lines.push(Line::raw(format!(" {:<10}{row}", if i == 0 { k } else { "" })));
-            }
-        };
+        let mut field = |k: &str, v: &str| lines.extend(crate::tui::settings::field(k, v, w));
         field("file", "path.conf");
         field("key", &r.key);
         field("on disk", &r.disk);
