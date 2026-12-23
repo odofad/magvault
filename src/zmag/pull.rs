@@ -148,7 +148,10 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
         complete_all(db, &m.id, &now())
     });
     match ended {
-        Ok(()) => log.info("zmag", &format!("{} pulled back from {} and verified; online", m.folder, pool.name)),
+        Ok(()) => {
+            crate::readers::let_in(cfg, log, &m.folder);
+            log.info("zmag", &format!("{} pulled back from {} and verified; online", m.folder, pool.name));
+        }
         Err(e) => {
             // The partial copy is not a mag; it is removed and the mag stays cold.
             let _ = std::fs::remove_dir_all(&staging);

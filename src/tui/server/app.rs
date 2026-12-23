@@ -174,6 +174,8 @@ pub enum Popup {
     ToZmag(super::project_manager::tozmag::ToZmag),
     /// The locations and people lists (`l` in the Project manager, Ctrl+L in Settings).
     Lists(super::lists::Lists),
+    /// Settings `a`: the programs with read access (PLAN.md D36).
+    Readers(super::readers::Readers),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -213,6 +215,8 @@ pub enum Action {
     Keys(super::clientkeys::KeyAct),
     /// The Zmag manager's work (read the pools and the database, run the root helper).
     Zmag(super::zmag::ZAct),
+    /// Apps with read access: read who has it, run the root helper.
+    Readers(super::readers::ReadAct),
     /// The Profile Editor's work (read, create, save, delete).
     Profiles(super::profiles::ProfAct),
     /// Logging: read the mag list (and the selected mag's clips).

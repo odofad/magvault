@@ -253,6 +253,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::Form(fm) => super::project_manager::view::form_panel(fm),
         Popup::ToZmag(t) => super::project_manager::tozmag::panel(t),
         Popup::Lists(l) => super::lists::panel(l, &app.data),
+        Popup::Readers(r) => super::readers::panel(r),
         Popup::Discard(fm) => super::project_manager::view::discard_panel(fm),
     };
     popup_frame(f, area, &title, lines, w);

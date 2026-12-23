@@ -188,7 +188,7 @@ fn create_op(d: &ZData, role: Option<&str>, layout: Option<&str>, disks: &[Strin
 
 /// The sudo password, asked on the terminal without echo (or one line on stdin, for a
 /// script); none when already root. Never kept: it goes to `sudo -S` for this one call.
-fn password(op: &Op) -> Result<Option<Secret>> {
+pub(super) fn password(op: &Op) -> Result<Option<Secret>> {
     use std::io::{BufRead, IsTerminal, Write};
     if crate::fieldset::is_root() {
         return Ok(None);

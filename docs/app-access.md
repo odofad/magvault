@@ -1,6 +1,6 @@
 # Read access for other apps
 
-Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5), sealing (§10). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
+Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5), sealing (§10), readers on this machine (§2, §3; how to: `docs/sop/read-access.md`). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
 
 How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
 
@@ -13,13 +13,13 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 
 ## 2. Who may read
 
-- An app reads under **its own system account**, for example `mvlibrary` or `speciesnet`. The account is in the group **`magvault-readers`**, and that group gives read access to the whole archive.
-- **The admin grants access**: Settings → **Apps with read access**. `a` asks for the account name and the sudo password, and `x` removes an account after asking. The CLI is `magvault readers list`, `magvault readers add <account>` and `magvault readers remove <account>`. Each change is logged at INFO (`readers`). The root helper makes the group change, with new verbs `readers-add` and `readers-remove`, so every change needs the sudo password, as with all root work.
+- An app reads under **its own system account**, for example `mvlibrary` or `speciesnet`. The account is in the group **`magvault-readers`**, and that group gives read access to the mags, the proxies, the exports and the general catalogue. A program that needs the catalogue with the names of people (the Library) is also in **`magvault-library`**: a yes of its own for each program (owner, 23 December 2026).
+- **The admin grants access**: Settings → `a`, **Apps with read access**. `a` asks for the account name, whether it may read the names of people, and the sudo password. `p` gives or takes the names later, `x` removes an account after asking, `s` sets the access again. The CLI is `magvault readers`, `magvault readers add <account> [--people]`, `magvault readers remove <account>` and `magvault readers setup`. Each change is logged at INFO (`readers`). The root helper makes the groups and the changes (`readers-add`, `readers-remove`, `readers-setup`), so every change needs the sudo password, as with all root work.
 - **The helper refuses** these accounts:
   - root;
   - the account serve runs as;
   - Magvault's client accounts (`magvaultclient`, and the `mg_*` accounts from Phase 10);
-  - any member of `magvault-spool`, `magvault-admins` or `magvault-producers`.
+  - any member of `magvault-spool`, `magvault-producer`, `magvault-producers`, `magvault-admins` or `magvault-bins` (that one deletes exports).
   
   A reader account can read and nothing else. It should have no login shell.
 - A change of group membership takes effect when the app's process next starts. Restart its service.
@@ -39,18 +39,24 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 
 Readers cannot see:
 - the database (`db/`);
-- the config dataset, including keys, client files and `users.txt`;
+- the config folder, including keys, client files and `users.txt`;
+- the catalogue with the names of people, unless the account is in `magvault-library`;
 - requests and their answers (`event_folder/inbox/`, `event_folder/answers/`) and uploads in progress (`mags/.incoming/`);
 - the logs;
 - `.magvault/` inside a mag (card backups, internal);
-- folders being cleared (`mags/.clearing-*`).
+- folders being cleared or sealed (`mags/.clearing-*`, `mags/.sealing-*`).
+
+**Names in the mag card.** A mag's `magcard.txt` is part of the mag, so every reader can read it. It names who ingested the mag, and the people logged in its clips. Only the catalogue keeps names apart.
 
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
-- `.incoming/.clients` has the default entry too, so an upload arrives readable when it is committed. `.incoming` itself has no reader entry, so uploads in progress cannot be reached;
+- each client's upload folder has the default entry too, so an upload is readable when it is committed;
+- `mags/.incoming`, `db/`, the logs, the config folder and each mag's `.magvault/` carry an entry that gives the group **nothing**. It keeps readers out even where the folder's mode lets everyone in;
 - `event_folder/readers/` is owned by serve's account with group `magvault-readers`, and `event_folder/library/` with group `magvault-library`: folders 2750, files 0640.
 
-ZFS has to support ACLs for this. The install sets `acltype=posixacl` and `xattr=sa` on these datasets. A new helper verb, `readers-setup`, applies the entries to existing folders once and repairs drift. serve checks the entry on each mag it commits, and a missing entry is a WARN.
+The helper sets the entries itself: no `setfacl` is needed. It opens each folder below the one before and never follows a link, so nothing planted in an upload can lead it elsewhere. The folders must be the ones of the account that runs Magvault, given by their full path. The `readers` group's entry never widens what another group holds.
+
+ZFS has to support ACLs for this: `acltype=posixacl` (and `xattr=sa`, for speed) on these datasets. Without it the helper stops and says so. `magvault readers setup` sets the entries on existing folders again. serve sets the entry on each mag it commits or pulls back, and a mag it cannot do that for is a WARN. `magvault readers` and the popup name a folder that readers cannot read, or could still enter.
 
 ## 4. Finding things: `share.txt`
 
@@ -176,7 +182,7 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
     - Works the same for D32's `mg_*` accounts.
 
   **Decided (owner, 22 December 2026): (c). Built 23 December 2026.** serve moves the upload into `mags/.sealing-<folder>` (0700, its own) first and checks it there, so nothing can change between the check and the commit. The folder becomes 0750 as it is renamed into place. A move cut off half way goes on when the request is handled again. serve's start seals the mags from before; a mag pulled back from a zmag is sealed as it comes back. **Snapshots taken before the upgrade** still hold the open folders: under `mags/.zfs/snapshot/` the upload account can read the mags in them (never change them). An admin who minds removes those snapshots; new ones hold sealed folders.
-- **Names of people** (who ingested or logged a clip): left out of the general catalogue. Proposed: a fuller copy for the Library in its own folder and group (MagStudio `docs/event-folder.md`), when the Library is planned.
+- **Names of people** (who ingested or logged a clip): left out of the general catalogue; the fuller copy has them, in its own folder and group (MagStudio `docs/event-folder.md`). Built.
 
 ## 10a. Apps on another machine (decided 18 December 2026)
 
@@ -210,8 +216,7 @@ The owner's decision on 18 December 2026: an app may ask for a cold mag to be pu
 - Reader keys, the `magvaultreader` account and the gate's reader mode (§10a); pull requests and their queue (§10b); the event `mag-pulled`.
 
 - **Built:** `share.txt` and its copy in `/run/magvault`; the catalogue builder in serve (schema `/1`) and the `catalogue not updating` health problem.
-- The group `magvault-readers` (made by the package); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ZFS `acltype=posixacl` and `xattr=sa` on the datasets; ACL entries and default entries; serve's check at commit.
-- Settings → Apps with read access, and `magvault readers`.
+- **Built:** the groups `magvault-readers` and `magvault-library` (made with the first reader); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ACL entries and default entries; serve's check at commit; Settings → Apps with read access, and `magvault readers`.
 - The snapshot timer for `mags` and `proxies`, the snapshot space on the dashboard, and Free snapshot space (helper verb `snapshots-clear`, `magvault snapshots clear`).
 - Tests:
   - a reader account can read and copy a mag and its proxies;

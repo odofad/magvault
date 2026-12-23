@@ -89,6 +89,14 @@ pub fn run(cfg: &Config) -> Result<()> {
                     }
                     zmag::perform(cfg, &mut app, z);
                 }
+                Action::Readers(r) => {
+                    if matches!(r, super::readers::ReadAct::Helper(..)) {
+                        terminal
+                            .draw(|f| draw(f, &app))
+                            .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+                    }
+                    super::readers::perform(cfg, &mut app, r);
+                }
                 Action::Keys(k) => {
                     if let Some(reqs) = clientkeys::perform(cfg, &mut app, k) {
                         submit(cfg, &mut app, &reqs);

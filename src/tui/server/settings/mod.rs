@@ -42,6 +42,11 @@ impl App {
         if k.code == KeyCode::Char('l') && k.modifiers.contains(KeyModifiers::CONTROL) {
             return self.open_lists();
         }
+        // `a`: the programs with read access (D36), not while a value is typed.
+        let at_rest = self.settings.editing.is_none() && self.settings.asking.is_none();
+        if k.code == KeyCode::Char('a') && k.modifiers.is_empty() && at_rest {
+            return self.open_readers();
+        }
         match self.settings.key(k) {
             Step::Stay => None,
             Step::Save(changes) => Some(Action::Submit(vec![Request::settings_save(changes).ok()?])),

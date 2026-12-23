@@ -436,6 +436,7 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     answer(format!("{}\n", crate::gate::CommitAnswer::Verifying));
     match commit_upload(cfg, db, log, &dir, folder) {
         Ok(msg) => {
+            crate::readers::let_in(cfg, log, folder);
             // The mapping and the lists first: a client reads them right after "committed"
             // (pull-back of a mag that named a merged temp; sync refreshes its projects
             // cache, which must list a temp this commit made). A list not published here is

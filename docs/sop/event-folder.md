@@ -36,9 +36,9 @@ EF=/srv/magvault/event_folder
 sudo chgrp magvault-spool "$EF/answers"
 sudo chgrp magvault-producer "$EF/inbox/producer" "$EF/answers/producer"
 sudo chgrp magvault-scripts "$EF/events"        # when outside scripts use them
-sudo chgrp -R magvault-readers "$EF/readers"    # when other programs read the catalogue
-sudo chgrp -R magvault-library "$EF/library"    # when a program may read people's names
 ```
+
+`readers/` and `library/` get their groups when the first program gets read access (`docs/sop/read-access.md`).
 
 ## An older server
 

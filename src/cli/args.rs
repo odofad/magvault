@@ -17,6 +17,7 @@ pub(super) struct Cli {
 /// Options without a value. Every flag a command reads (`cli.flag(&[…])`) must be listed
 /// here (a unit test checks it), so `--follow=x` is refused, not taken as an unknown option.
 pub(super) const FLAGS: &[&str] = &[
+    "--people",
     "--yes",
     "-y",
     "--all",

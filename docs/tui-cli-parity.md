@@ -229,6 +229,11 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 |---|---|---|---|
 | — | each root with its check (exists, will be created, what is wrong) | `magvault settings` | done |
 | Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | `magvault settings set <key> <value>…` (the same request) | done |
+| `a` | Apps with read access (D36): the programs, and a folder whose access is not as it should be | `magvault readers` | same |
+| `a`, `a` | give an account read access (its name, the names of people yes / no, the sudo password) | `magvault readers add <account> [--people]` | same |
+| `a`, `p` | give or take the names of people | `magvault readers add <account>` with or without `--people` | same |
+| `a`, `x` | take the read access away (asks) | `magvault readers remove <account> [--yes]` | same |
+| `a`, `s` | set the access on the folders again | `magvault readers setup` | same |
 | `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
 
 ### Encoder screen (admin)

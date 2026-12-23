@@ -115,7 +115,7 @@ From Phase 8a, the one folder for every message to and from Magvault: `events/`,
 A copy of the database Magvault publishes for other programs and its own clients, rebuilt within seconds of a change and replaced whole; readers open it read-only and never touch the live database (PLAN.md D36, D42).
 
 **Reader / reader key**  
-A program that may read the archive: a local account in `magvault-readers` (a read-only ACL), or a remote program with a reader key that may only rsync the folders it is allowed (PLAN.md D36).
+A program that may read the archive: a local account in `magvault-readers` (a read-only ACL; `magvault readers`, Settings → Apps with read access) and, for the names of people, in `magvault-library`; or, from D36's step 5, a remote program with a reader key that may only rsync the folders it is allowed (PLAN.md D36).
 
 ## Access and security
 

@@ -149,7 +149,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let line = if app.settings.editing.is_some() {
         crate::tui::settings::TYPING_KEYS
     } else {
-        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard"
+        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard"
     };
     f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     footer(f, foot, app, "");
@@ -172,7 +172,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
         "  magvault.conf has no settings yet.",
         "  Ctrl+L the locations and people lists ingest picks from (also l in the",
-        "  Project manager).",
+        "  Project manager) · a the programs that may read the archive.",
         "",
     ];
     ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
@@ -212,7 +212,7 @@ mod tests {
                 "Save is blocked while any root",
                 "8 ✓ exist or can be created",
                 "magvault.conf (nothing yet)",
-                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard",
+                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }

@@ -19,6 +19,10 @@
 //!       Create, scrub, replace, SMART and snapshot verbs for zmags (pools with
 //!       magvault:type=zmag) only, for the `magvault` user on the server.
 //!
+//!   readers-… (see readers.rs beside this file)
+//!       Which accounts read the archive as other programs do, and the ACL entries that let
+//!       them (PLAN.md D36), for the `magvault` user on the server.
+//!
 //! Every argument is validated here; the caller is not trusted. Loop devices are accepted
 //! only when /etc/magvault/allow-loop-devices exists (test machines).
 
@@ -29,19 +33,26 @@ mod rules;
 // The way Magvault runs a tool (no shell, a clean environment here), its errors and its
 // libc wrappers: the same files as the main program, compiled in (the helper links nothing
 // of Magvault).
+#[path = "../../shared/acl.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every function is used here")]
+mod acl;
 #[path = "../../cmd.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every way to run a tool is used here")]
 mod cmd;
 #[path = "../../error.rs"]
 #[allow(dead_code, unused_macros, reason = "shared with the main program; used by cmd.rs")]
 mod error;
+#[path = "../../shared/reader_access.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod reader_access;
 #[path = "../../sys.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every wrapper is used here")]
 mod sys;
 #[path = "../../shared/zmag_rules.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod zmag_rules;
-// The zmag verbs (Phase 4), beside this file.
+// The zmag verbs (Phase 4) and the readers' (D36), beside this file.
+mod readers;
 mod zmag;
 
 use cmd::Cmd;
@@ -111,14 +122,6 @@ fn mounts() -> Vec<(String, String)> {
 
 fn under_mount_parents(mp: &str) -> bool {
     MOUNT_PARENTS.iter().any(|p| mp.starts_with(p))
-}
-
-fn valid_user(u: &str) -> bool {
-    let b = u.as_bytes();
-    !b.is_empty()
-        && b.len() <= 32
-        && (b[0].is_ascii_lowercase() || b[0] == b'_')
-        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
 }
 
 struct Backup {
@@ -270,7 +273,8 @@ fn usb_format(args: &[String]) {
     }
     let uid: u32 = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let user = std::env::var("SUDO_USER").ok().filter(|u| valid_user(u)).unwrap_or_else(|| "root".into());
+    let user =
+        std::env::var("SUDO_USER").ok().filter(|u| reader_access::valid_account(u)).unwrap_or_else(|| "root".into());
     let devs = dev.to_string_lossy().into_owned();
     run("wipefs", &["-a", "-q", &devs]);
     run(
@@ -368,10 +372,11 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
-        Some(verb) if zmag::dispatch(verb, &args[1..]) => {}
+        Some(verb) if zmag::dispatch(verb, &args[1..]) || readers::dispatch(verb, &args[1..]) => {}
         _ => die(
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
-             | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy …",
+             | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
+             | readers-add|readers-remove|readers-setup …",
         ),
     }
 }

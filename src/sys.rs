@@ -26,6 +26,8 @@ extern "C" {
     fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
     fn tzset();
     fn access(path: *const c_char, mode: c_int) -> c_int;
+    fn fgetxattr(fd: c_int, name: *const c_char, value: *mut u8, size: usize) -> isize;
+    fn fsetxattr(fd: c_int, name: *const c_char, value: *const u8, size: usize, flags: c_int) -> c_int;
 }
 
 /// `W_OK` for `access`.
@@ -55,6 +57,77 @@ pub fn own_ids() -> (u32, u32) {
 pub fn set_umask(mask: u32) -> u32 {
     // SAFETY: umask only changes this process's mask and cannot fail.
     unsafe { umask(mask) }
+}
+
+/// `ENODATA`: the attribute is not set. `ENOTSUP`: the file system has no such attributes.
+const ENODATA: i32 = 61;
+const ENOTSUP: i32 = 95;
+/// `ELOOP`: a link where none may be followed.
+const ELOOP: i32 = 40;
+/// `O_NOFOLLOW` differs between machines; `O_NONBLOCK` so a FIFO is opened without waiting.
+#[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+const O_NOFOLLOW: c_int = 0o100_000;
+#[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+const O_NOFOLLOW: c_int = 0o400_000;
+const O_NONBLOCK: c_int = 0o4000;
+
+/// An extended attribute of an open file; `None` when it is not set, or the file system
+/// has none of its kind.
+///
+/// # Errors
+/// It cannot be read.
+pub fn get_attribute(f: &std::fs::File, name: &std::ffi::CStr) -> std::io::Result<Option<Vec<u8>>> {
+    use std::os::fd::AsRawFd;
+    // An ACL of 500 entries; a longer one is an error (ERANGE).
+    let mut buf = vec![0u8; 4096];
+    // SAFETY: f is open and name a C string for the whole call; at most buf.len() bytes are
+    // written into buf.
+    let n = unsafe { fgetxattr(f.as_raw_fd(), name.as_ptr(), buf.as_mut_ptr(), buf.len()) };
+    match usize::try_from(n) {
+        Ok(n) => {
+            buf.truncate(n);
+            Ok(Some(buf))
+        }
+        Err(_) => match std::io::Error::last_os_error() {
+            e if matches!(e.raw_os_error(), Some(ENODATA | ENOTSUP)) => Ok(None),
+            e => Err(e),
+        },
+    }
+}
+
+/// Set an extended attribute of an open file.
+///
+/// # Errors
+/// The file system refuses it, or this account may not.
+pub fn set_attribute(f: &std::fs::File, name: &std::ffi::CStr, value: &[u8]) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: f is open, name a C string and value readable for its length, for the whole call.
+    let rc = unsafe { fsetxattr(f.as_raw_fd(), name.as_ptr(), value.as_ptr(), value.len(), 0) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// The path of an open folder that stays its own, wherever its name goes meanwhile.
+pub fn path_of(f: &std::fs::File) -> std::path::PathBuf {
+    use std::os::fd::AsRawFd;
+    std::path::PathBuf::from(format!("/proc/self/fd/{}", f.as_raw_fd()))
+}
+
+/// Open `path` for reading, but not when its last part is a link ([`is_link_error`]).
+///
+/// # Errors
+/// As opening a file.
+pub fn open_no_link(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).custom_flags(O_NOFOLLOW | O_NONBLOCK).open(path)
+}
+
+/// Did [`open_no_link`] refuse a link?
+pub fn is_link_error(e: &std::io::Error) -> bool {
+    e.raw_os_error() == Some(ELOOP)
 }
 
 /// Send `sig` to one process. Returns false if it could not be sent (e.g. it is gone).

@@ -1,5 +1,5 @@
-//! What the Zmag manager asks of the root helper (`magvault-helper zmag-…`, see
-//! src/bin/magvault-helper/zmag.rs): through `sudo -k` with the password the screen asked for, every
+//! What Magvault asks of the root helper on the server (`magvault-helper zmag-…` for the Zmag
+//! manager, `readers-…` for read access; src/bin/magvault-helper/): through `sudo -k` with the password the screen asked for, every
 //! time (PLAN.md "Sudo (no root)"). The helper checks every argument again as root.
 
 use crate::error::Result;
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// Where the helper is installed (as on the client).
 pub const HELPER: &str = crate::config::DEFAULT_HELPER;
 
-/// One privileged zmag action.
+/// One privileged action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
     Create {
@@ -36,6 +36,15 @@ pub enum Op {
     Hold(String),
     Release(String),
     Destroy(String),
+    /// Let an account read the archive (D36), with the names of people or without.
+    ReadersAdd {
+        account: String,
+        people: bool,
+        /// The archive's folders, as the helper takes them ([`crate::readers::folders`]).
+        folders: Vec<String>,
+    },
+    ReadersRemove(String),
+    ReadersSetup(Vec<String>),
 }
 
 impl Op {
@@ -59,6 +68,26 @@ impl Op {
             Op::Hold(s) => one("zmag-hold", s),
             Op::Release(s) => one("zmag-release", s),
             Op::Destroy(s) => one("zmag-destroy", s),
+            Op::ReadersAdd { account, people, folders } => {
+                let what = if *people { "people" } else { "general" };
+                let mut a = vec!["readers-add".to_string(), account.clone(), what.to_string()];
+                a.extend(folders.iter().cloned());
+                a
+            }
+            Op::ReadersRemove(account) => one("readers-remove", account),
+            Op::ReadersSetup(folders) => {
+                let mut a = vec!["readers-setup".to_string()];
+                a.extend(folders.iter().cloned());
+                a
+            }
+        }
+    }
+
+    /// The log's module.
+    fn module(&self) -> &'static str {
+        match self {
+            Op::ReadersAdd { .. } | Op::ReadersRemove(_) | Op::ReadersSetup(_) => "readers",
+            _ => "zmag",
         }
     }
 
@@ -78,6 +107,10 @@ impl Op {
             Op::Hold(s) => format!("Hold {s}"),
             Op::Release(s) => format!("Release {s}"),
             Op::Destroy(s) => format!("Destroy {s}"),
+            Op::ReadersAdd { account, people: false, .. } => format!("Give {account} read access"),
+            Op::ReadersAdd { account, .. } => format!("Give {account} read access, with the names of people"),
+            Op::ReadersRemove(account) => format!("Take read access from {account}"),
+            Op::ReadersSetup(_) => "Set the readers' access on the archive".into(),
         }
     }
 
@@ -95,7 +128,7 @@ impl Op {
     /// The helper's own output says what happened, per pool or per mag (import: imported or
     /// why not; clear: each mag deleted), so that is shown instead of [`Op::done`].
     pub fn says_itself(&self) -> bool {
-        matches!(self, Op::Import | Op::Clear(_))
+        matches!(self, Op::Import | Op::Clear(_)) || self.module() == "readers"
     }
 
     /// What the screen and the log say when it worked.
@@ -114,6 +147,9 @@ impl Op {
             Op::Hold(s) => format!("{s} held"),
             Op::Release(s) => format!("{s} released"),
             Op::Destroy(s) => format!("{s} destroyed"),
+            Op::ReadersAdd { account, .. } => format!("{account} may read the archive"),
+            Op::ReadersRemove(account) => format!("{account} has no read access any more"),
+            Op::ReadersSetup(_) => "the readers' access is set".into(),
         }
     }
 }
@@ -159,7 +195,7 @@ pub struct Failed {
     pub lines: Vec<String>,
 }
 
-/// Run `op` and log it under `zmag`, as the Zmag manager and `magvault zmags` both do: the
+/// Run `op` and log it under its module, as the Zmag manager and `magvault zmags` both do: the
 /// steps the helper marks (one INFO line each), then `<what> by <by>: <answer>` (INFO), or
 /// `<what> by <by> failed: <why>` (WARN). A drive the helper refused as failing is sent to
 /// serve to remember (no wait for the answer).
@@ -176,18 +212,23 @@ pub fn run_logged(
             let (steps, said) = split_steps(&out);
             for step in steps {
                 // ignore: as below, a log the account cannot write is said by the answer
-                let _ = log.try_write(crate::log::Level::Info, "zmag", &format!("{}: {step}", op.what()), &[]);
+                let _ = log.try_write(crate::log::Level::Info, op.module(), &format!("{}: {step}", op.what()), &[]);
             }
             let said = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
-            let logged = log.try_write(crate::log::Level::Info, "zmag", &format!("{} by {by}: {said}", op.what()), &[]);
+            let logged =
+                log.try_write(crate::log::Level::Info, op.module(), &format!("{} by {by}: {said}", op.what()), &[]);
             Ok(Ran { unlogged: logged.err().map(|e| e.to_string()), said, out })
         }
         Err(e) => {
             let msg = e.into_msg();
             remember_failing(cfg, &log, op, &msg);
             // ignore: the caller shows the reason whether or not the log line was written
-            let _ =
-                log.try_write(crate::log::Level::Warn, "zmag", &format!("{} by {by} failed: {msg}", op.what()), &[]);
+            let _ = log.try_write(
+                crate::log::Level::Warn,
+                op.module(),
+                &format!("{} by {by} failed: {msg}", op.what()),
+                &[],
+            );
             Err(Failed { msg, lines })
         }
     }
@@ -215,7 +256,7 @@ fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op,
 
 /// The helper speaks as `magvault-helper: …`; the tools it runs speak as themselves.
 const HELPER_SAYS: &str = "magvault-helper: ";
-const TOOLS: [&str; 3] = ["zpool", "zfs", "smartctl"];
+const TOOLS: [&str; 6] = ["zpool", "zfs", "smartctl", "groupadd", "usermod", "gpasswd"];
 
 /// Why an action that sudo let run did not happen: the tool's own last line (`zpool
 /// refused: raidz contains devices of different sizes`), else the helper's refusal. `None`
@@ -293,6 +334,23 @@ mod tests {
         // The helper knows each of these verbs.
         let helper = include_str!("../bin/magvault-helper/zmag.rs");
         for v in verbs.iter().chain(["zmag-create".to_string(), "zmag-replace".to_string()].iter()) {
+            assert!(helper.contains(&format!("\"{v}\"")), "{v}");
+        }
+    }
+
+    #[test]
+    fn a_readers_action_is_logged_as_the_readers_and_says_itself() {
+        let folders: Vec<String> = ["/m", "/m/.incoming", "/p", "/b", "-"].map(String::from).into();
+        let add = |people| Op::ReadersAdd { account: "speciesnet".into(), people, folders: folders.clone() };
+        assert_eq!(add(false).args().join(" "), "readers-add speciesnet general /m /m/.incoming /p /b -");
+        assert_eq!(add(true).args()[2], "people");
+        assert_eq!(add(true).what(), "Give speciesnet read access, with the names of people");
+        assert_eq!(Op::ReadersSetup(folders.clone()).args()[0], "readers-setup");
+        assert_eq!(Op::ReadersRemove("x".into()).args(), ["readers-remove", "x"]);
+        assert!(add(false).module() == "readers" && add(false).says_itself());
+        assert_eq!(Op::Import.module(), "zmag");
+        let helper = include_str!("../bin/magvault-helper/readers.rs");
+        for v in ["readers-add", "readers-remove", "readers-setup"] {
             assert!(helper.contains(&format!("\"{v}\"")), "{v}");
         }
     }

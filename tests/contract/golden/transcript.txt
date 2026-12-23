@@ -21,6 +21,7 @@ SERVER COMMANDS (config without `mode: client`)
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
+  readers     programs on this server that may read the archive: list, add, remove (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ingest      card to local staging, field set or server; sent to the server
@@ -753,6 +754,36 @@ EXAMPLE
 --- stderr
 --- exit 0
 
+### help readers
+$ magvault help readers
+--- stdout
+magvault readers — programs on this server that may read the archive (admin)
+
+A reader is an account of its own, for a program such as SpeciesNet or the Library. It may
+read and copy the mags, the proxies, the exports and the catalogue (a copy of what the
+database holds). It can change nothing, and never sees the database, the uploads, the logs
+or the config. event_folder/readers/share.txt tells it where everything is.
+
+USAGE
+  magvault readers [list]
+  magvault readers add <account> [--people]
+  magvault readers remove <account> [--yes]
+  magvault readers setup
+
+  --people   also the catalogue with the names of people (event_folder/library/). add
+             without it takes that away again
+
+add makes the groups magvault-readers and magvault-library the first time, and lets them
+read what is there: this can take a while on a large archive. setup does that part alone,
+to mend it. The account must exist; one that writes anything of Magvault's is refused. Each
+action asks the sudo password and is logged. A program sees the change at its next start.
+
+EXAMPLE
+  magvault readers add speciesnet
+  magvault readers
+--- stderr
+--- exit 0
+
 ### help reconcile
 $ magvault help reconcile
 --- stdout
@@ -994,8 +1025,7 @@ USAGE
                                       auto-backup, copies under way, open pulls, the bin
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
-  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here (rsync, then the
-                                      SHA-256 check)
+  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
   magvault zmags project <project> [<zmag>]
                                       a project on each zmag mounted here (how many of its
                                       mags are there); with a zmag, copy the missing ones

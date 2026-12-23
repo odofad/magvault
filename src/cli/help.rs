@@ -23,6 +23,7 @@ SERVER COMMANDS (config without `mode: client`)
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
+  readers     programs on this server that may read the archive: list, add, remove (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ingest      card to local staging, field set or server; sent to the server
@@ -517,8 +518,7 @@ USAGE
                                       auto-backup, copies under way, open pulls, the bin
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
-  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here (rsync, then the
-                                      SHA-256 check)
+  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
   magvault zmags project <project> [<zmag>]
                                       a project on each zmag mounted here (how many of its
                                       mags are there); with a zmag, copy the missing ones

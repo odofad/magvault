@@ -13,9 +13,9 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 - `compliance-rework-plan.md` — plan to bring the existing codebase in line with the rulebook
 - `formats.md` — every file format Magvault writes (owner, version line, round-trip test)
 - `tui-cli-parity.md` — every TUI action and its CLI command
-- `app-access.md` — read access for other programs: the catalogue, archives and proxies, read-only (D36, Phase 8a; parts decided)
+- `app-access.md` — read access for other programs: the catalogue, archives and proxies, read-only (D36, Phase 8a; partly built)
 - `magplay-answers.md` — Magvault's answers to MagPlay's questions (18 December 2026)
-- `sop/` — standard operating procedures that ship with the program (`field-shoot.md`: before, during and after a field shoot; `samba-exports.md`: the export drop folder on Samba, for the server admin; `event-folder.md`: the event folder, for a new server and for moving an older one; `client-gate.md`: what the client gate's account reads, and sshd's keys from the Key module only)
+- `sop/` — standard operating procedures that ship with the program (`field-shoot.md`: before, during and after a field shoot; `samba-exports.md`: the export drop folder on Samba, for the server admin; `event-folder.md`: the event folder, for a new server and for moving an older one; `read-access.md`: read access for another program on the server; `client-gate.md`: what the client gate's account reads, and sshd's keys from the Key module only)
 - `test-checklist.md` — hardware and test checklist
 - `screen-tour.md` — the screens and states a hardware test captures at a phase gate
 - `phase0.md`, `phase1.md`, `phase2.md` — phase implementation notes

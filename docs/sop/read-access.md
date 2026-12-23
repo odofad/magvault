@@ -1,0 +1,40 @@
+# SOP: read access for another program on the server (server admin)
+
+**Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (PLAN.md D36, `docs/app-access.md`).
+
+Status: 23 December 2026. Not run on hardware yet.
+
+## Before the first one
+
+- The program needs **an account of its own**, without a login shell. Magvault does not make it: `sudo useradd --system --shell /usr/sbin/nologin speciesnet`.
+- The account must not be in a group that writes anything of Magvault's. Such an account is refused, with the group's name.
+- On ZFS the datasets of `mags`, `proxies` and `bins`, and of the database, the logs and the config, need `acltype=posixacl`: `zfs get acltype`. Datasets made for Magvault have it.
+- Every folder above them must let the account pass (`x`). The program's own output names one that does not.
+
+## Give a program access
+
+1. In the TUI: Settings, `a`, then `a` again. Type the account's name.
+2. Say whether it may read the names of people. Say no unless the program needs them (the Library does).
+3. Type the sudo password. The first time takes longest: every file of the archive gets its entry.
+4. Restart the program. It sees the change at its next start.
+5. The program finds everything through `<event_folder>/readers/share.txt` (with the names: `library/share.txt`).
+
+On the command line: `magvault readers add speciesnet`, with `--people` for the names.
+
+Check it as the program sees it:
+
+```sh
+sudo -u speciesnet cat /srv/magvault/event_folder/readers/share.txt
+```
+
+## Take it away
+
+Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs.
+
+## When something is amber
+
+- `readers cannot read all of …`: a folder lost its entry, or a root was changed in Settings. Press `s` in the popup (`magvault readers setup`).
+- `readers may still enter …`: the database, the logs or the config folder has no entry that keeps readers out. `s` sets it.
+- A WARN `readers cannot read …` in the log names one mag. `s` mends that too.
+
+What a reader can never do: change, rename or delete anything; read the database, the uploads, the requests, the logs or the config. It can read each mag's `magcard.txt`, which names who ingested the mag and the people logged in it.

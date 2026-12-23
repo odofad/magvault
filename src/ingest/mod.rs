@@ -247,6 +247,9 @@ pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     if let Some(st) = staged {
         st.finish(result.is_ok());
     }
+    if let Ok((folder, _)) = &result {
+        crate::readers::let_in(cfg, &log, folder);
+    }
     finish(cfg, &db, &log, &plan, result, ui)
 }
 

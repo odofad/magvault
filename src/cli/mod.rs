@@ -21,6 +21,7 @@ mod logging;
 mod logs;
 mod profiles;
 mod projects;
+mod readers;
 mod server;
 mod settings;
 mod staging;

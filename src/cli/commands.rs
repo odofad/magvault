@@ -112,6 +112,7 @@ pub(super) const COMMANDS: &[Command] = &[
     server("profiles", help::PROFILES, |c, cli| done(super::profiles::server_profiles(c, cli))),
     server("keys", help::KEYS, |c, cli| done(super::keys::server_keys(c, cli))),
     server("zmags", help::ZMAGS, |c, cli| done(super::zmags::server_zmags(c, cli))),
+    server("readers", super::readers::HELP, |c, cli| done(super::readers::server_readers(c, cli))),
     client("sync", help::SYNC, super::client::sync),
     client("usb", help::USB, |cc, cli| done(super::usb::command(cc, cli))),
     client("staging", help::STAGING, |cc, cli| done(super::staging::command(cc, cli))),

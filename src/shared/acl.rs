@@ -1,0 +1,200 @@
+//! POSIX ACLs on a folder or a file, set through its open handle (PLAN.md D36): one named
+//! group's entry, put in or changed, everything else kept. The kernel's own form of an ACL
+//! (the extended attributes `system.posix_acl_access` and `system.posix_acl_default`) is
+//! read and written, so no `setfacl` is needed, and never a path that someone could swap for
+//! a link between a look and a change.
+//!
+//! The root helper compiles this file too.
+
+use crate::sys;
+use std::fs::File;
+use std::io::{Error, ErrorKind, Result};
+use std::os::unix::fs::MetadataExt;
+
+/// Which of a folder's two ACLs. A file has only the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    /// Who may do what with it.
+    Access,
+    /// What is made in it later starts with.
+    Default,
+}
+
+impl Which {
+    fn attribute(self) -> &'static std::ffi::CStr {
+        match self {
+            Which::Access => c"system.posix_acl_access",
+            Which::Default => c"system.posix_acl_default",
+        }
+    }
+}
+
+const VERSION: u32 = 2;
+const NO_ID: u32 = u32::MAX;
+// The tags, in the order the kernel wants the entries (0x02 is a named user's).
+const USER_OBJ: u16 = 0x01;
+const GROUP_OBJ: u16 = 0x04;
+const GROUP: u16 = 0x08;
+const MASK: u16 = 0x10;
+const OTHER: u16 = 0x20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Entry {
+    tag: u16,
+    id: u32,
+    perm: u16,
+}
+
+/// An ACL as the kernel keeps it: its entries, sorted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Acl(Vec<Entry>);
+
+impl Acl {
+    /// The three entries a plain mode stands for.
+    fn of_mode(mode: u32) -> Acl {
+        let e = |tag, shift: u32| Entry { tag, id: NO_ID, perm: (mode >> shift & 7) as u16 };
+        Acl(vec![e(USER_OBJ, 6), e(GROUP_OBJ, 3), e(OTHER, 0)])
+    }
+
+    fn parse(raw: &[u8]) -> Option<Acl> {
+        let (head, rest) = raw.split_at_checked(4)?;
+        if u32::from_le_bytes(head.try_into().ok()?) != VERSION || rest.len() % 8 != 0 {
+            return None;
+        }
+        let entry = |b: &[u8]| {
+            Some(Entry {
+                tag: u16::from_le_bytes(b.get(..2)?.try_into().ok()?),
+                perm: u16::from_le_bytes(b.get(2..4)?.try_into().ok()?),
+                id: u32::from_le_bytes(b.get(4..)?.try_into().ok()?),
+            })
+        };
+        rest.chunks_exact(8).map(entry).collect::<Option<Vec<_>>>().map(Acl)
+    }
+
+    fn render(&self) -> Vec<u8> {
+        let mut out = VERSION.to_le_bytes().to_vec();
+        for e in &self.0 {
+            out.extend(e.tag.to_le_bytes());
+            out.extend(e.perm.to_le_bytes());
+            out.extend(e.id.to_le_bytes());
+        }
+        out
+    }
+
+    fn perm(&self, tag: u16, id: u32) -> Option<u16> {
+        self.0.iter().find(|e| (e.tag, e.id) == (tag, id)).map(|e| e.perm)
+    }
+
+    /// What `gid`'s entry gives: its own bits, held back by the mask. `None`: no entry.
+    fn gives(&self, gid: u32) -> Option<u16> {
+        self.perm(GROUP, gid).map(|p| p & self.perm(MASK, NO_ID).unwrap_or(7))
+    }
+
+    /// `gid`'s entry is `perm`. The mask grows only by what that needs, so an entry it holds
+    /// back (another group's, inherited too wide) is still held back.
+    fn set_group(&mut self, gid: u32, perm: u16) {
+        let mask = self.perm(MASK, NO_ID).or(self.perm(GROUP_OBJ, NO_ID)).unwrap_or(0) | perm;
+        self.0.retain(|e| (e.tag, e.id) != (GROUP, gid) && e.tag != MASK);
+        self.0.push(Entry { tag: GROUP, id: gid, perm });
+        self.0.push(Entry { tag: MASK, id: NO_ID, perm: mask });
+        self.0.sort();
+    }
+}
+
+fn read(f: &File, which: Which) -> Result<Option<Acl>> {
+    let Some(raw) = sys::get_attribute(f, which.attribute())? else { return Ok(None) };
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    Acl::parse(&raw).map(Some).ok_or_else(|| Error::new(ErrorKind::InvalidData, "an ACL this Magvault cannot read"))
+}
+
+/// What the entry of group `gid` gives on `f` (read 4, write 2, enter 1), the mask counted
+/// in; `None` without an entry.
+///
+/// # Errors
+/// The ACL cannot be read. A file system without ACLs has none: `None`.
+pub fn group_gives(f: &File, which: Which, gid: u32) -> Result<Option<u16>> {
+    Ok(read(f, which)?.and_then(|a| a.gives(gid)))
+}
+
+/// Give group `gid` exactly `perm` on `f`; false when it has that already.
+///
+/// # Errors
+/// The file system has no ACLs, or this account may not change `f`.
+pub fn set_group(f: &File, which: Which, gid: u32, perm: u16) -> Result<bool> {
+    let now = read(f, which)?;
+    if now.as_ref().is_some_and(|a| a.perm(GROUP, gid) == Some(perm) && a.gives(gid) == Some(perm)) {
+        return Ok(false);
+    }
+    // A default ACL starts as the folder's own access has it, as `setfacl` does.
+    let base = match (now, which) {
+        (Some(a), _) => Some(a),
+        (None, Which::Default) => read(f, Which::Access)?
+            .map(|a| Acl(a.0.into_iter().filter(|e| matches!(e.tag, USER_OBJ | GROUP_OBJ | OTHER)).collect())),
+        (None, Which::Access) => None,
+    };
+    let mut acl = match base {
+        Some(a) => a,
+        None => Acl::of_mode(f.metadata()?.mode()),
+    };
+    acl.set_group(gid, perm);
+    sys::set_attribute(f, which.attribute(), &acl.render())?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn e(tag: u16, id: u32, perm: u16) -> Entry {
+        Entry { tag, id, perm }
+    }
+
+    #[test]
+    fn an_entry_is_put_in_and_what_the_mask_holds_back_stays_held_back() {
+        let mut a = Acl::of_mode(0o640);
+        a.set_group(42, 4);
+        assert_eq!(
+            a.0,
+            [e(USER_OBJ, NO_ID, 6), e(GROUP_OBJ, NO_ID, 4), e(GROUP, 42, 4), e(MASK, NO_ID, 4), e(OTHER, NO_ID, 0)]
+        );
+        // Another group's rwx, held to read by the mask: still read after this.
+        let mut b = Acl(vec![
+            e(USER_OBJ, NO_ID, 6),
+            e(GROUP_OBJ, NO_ID, 4),
+            e(GROUP, 7, 7),
+            e(MASK, NO_ID, 4),
+            e(OTHER, NO_ID, 0),
+        ]);
+        b.set_group(42, 4);
+        assert_eq!((b.gives(7), b.gives(42), b.gives(99)), (Some(4), Some(4), None));
+        b.set_group(42, 0);
+        assert_eq!(b.gives(42), Some(0), "an entry that gives nothing: the group is kept out");
+        assert_eq!(Acl::parse(&b.render()), Some(b.clone()));
+        assert!(b.0.is_sorted());
+        for bad in [&b""[..], b"\x01\0\0\0", b"\x02\0\0\0\x01"] {
+            assert_eq!(Acl::parse(bad), None);
+        }
+    }
+
+    #[test]
+    fn the_kernel_takes_it_and_new_files_start_with_the_default() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/tmp/acl-kernel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let d = File::open(&dir).unwrap();
+        match set_group(&d, Which::Access, 4242, 5) {
+            Err(e) if e.kind() == ErrorKind::Unsupported => return, // no ACLs on this file system
+            r => assert!(r.unwrap()),
+        }
+        assert!(set_group(&d, Which::Default, 4242, 5).unwrap());
+        assert!(!set_group(&d, Which::Default, 4242, 5).unwrap(), "already so");
+        assert_eq!(group_gives(&d, Which::Access, 4242).unwrap(), Some(5));
+        std::fs::write(dir.join("f"), b"x").unwrap();
+        let f = File::open(dir.join("f")).unwrap();
+        assert_eq!(group_gives(&f, Which::Access, 4242).unwrap(), Some(4), "never x on a plain file");
+        assert_eq!(group_gives(&f, Which::Access, 4243).unwrap(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

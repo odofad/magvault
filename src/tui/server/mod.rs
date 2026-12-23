@@ -54,6 +54,7 @@ pub mod logging;
 pub mod logs;
 pub mod profiles;
 mod project_manager;
+pub mod readers;
 pub(super) mod requests;
 mod run;
 pub mod settings;
