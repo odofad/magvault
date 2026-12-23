@@ -88,7 +88,7 @@ expect_fail "a temp with a mag is locked (delete)" "locked: 1 mag(s) assigned he
 mc sync > "$W/t3.out" 2>&1 || { cat "$W/t3.out"; fail "sync Dusk"; }
 [ "$(sql "select id, kind, requirements, notes from projects where name='Dusk'")" = "$DUSK|temp|fps=25|Night unit" ] || fail "server temp Dusk from the magcard"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF'")" = 1 ] || fail "temp mag without its 320p job (D5)"
-wait_for 10 grep -q "$DUSK" "$SRV/mags/.incoming/.results/projects.txt" || true
+wait_for 10 grep -q "$DUSK" "$SRV/event_folder/answers/projects.txt" || true
 expect_fail "after sync the temp is server-owned" "on the server: the producer renames or merges it in the Project manager" mc projects edit Dusk --require-fps 50
 grep -q "$DUSK" "$CCFG/temp-projects.txt" && fail "local entry kept after the server listed the temp"
 pass "client temps: new (name + FPS, notes), name in use refused, edit and delete (asks) while free, locked by a mag, created on the server from the magcard, then server-owned"

@@ -272,7 +272,7 @@ pub(super) fn render_outcome(o: &Outcome) -> String {
 pub const OUTCOME_FORMAT: &str = "magvault-outcome/1";
 
 /// serve's answer; one in another format version is a refusal that says so.
-pub(super) fn parse_outcome(text: &str) -> Outcome {
+pub fn parse_outcome(text: &str) -> Outcome {
     let text = match crate::textfile::versioned(text, OUTCOME_FORMAT) {
         Ok(t) => t,
         Err(e) => return Outcome::refused(e, String::new()),
@@ -359,7 +359,7 @@ pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
 
 /// The result of a request, if serve has written it.
 pub fn result(cfg: &Config, id: &str) -> Option<Outcome> {
-    std::fs::read_to_string(PRODUCER_ANSWERS.at(cfg).join(format!("{id}.result"))).ok().map(|t| parse_outcome(&t))
+    std::fs::read_to_string(super::my_answers(cfg).join(format!("{id}.result"))).ok().map(|t| parse_outcome(&t))
 }
 
 /// Wait for serve's answer.

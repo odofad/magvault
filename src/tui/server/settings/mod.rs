@@ -1,5 +1,5 @@
 //! The server's Settings screen (PLAN.md "Settings module"; docs/mockups/settings.md):
-//! the admin edits the eight `path.conf` roots (the shared rows and keys, `tui::settings`).
+//! the admin edits the nine `path.conf` roots (the shared rows and keys, `tui::settings`).
 //! Ctrl+S sends the changes to serve as one `settings-save` request, refused here while any
 //! root has an error; serve checks again, writes `path.conf` and creates what is missing.
 //! Admin only.
@@ -67,7 +67,7 @@ impl App {
 
 #[cfg(test)]
 pub(super) mod fixtures {
-    //! The screen on the mockup's sample: eight roots, `custom_encode` to be created.
+    //! The screen on the mockup's sample: nine roots, `custom_encode` to be created.
     use super::*;
     use crate::config::roots::RootCheck;
 

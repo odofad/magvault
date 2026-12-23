@@ -1,7 +1,7 @@
 //! The Settings screen's rows, as both TUIs edit them (PLAN.md "Settings module"): each
 //! setting on disk and as edited, checked as it is typed; Enter edits, Ctrl+S saves (not
 //! while a row has an error), `r` reads again and Esc leaves, both asking "Discard
-//! changes?" when something is not saved. The server edits the eight `path.conf` roots
+//! changes?" when something is not saved. The server edits the nine `path.conf` roots
 //! (`tui::server::settings`); the client its proxy cache and how it reaches the server
 //! (`tui::client::settings`).
 

@@ -7,7 +7,7 @@ echo "== serve --once commits an upload queued while serve is down"
 kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
 out=$(mc ingest "$CARD" "${ING[@]}" --force --no-sync 2>&1) || { echo "$out"; fail "--once: staged ingest"; }
 FO=$(awk '/^ingested /{print $2}' <<<"$out"); [ -n "$FO" ] && [ -d "$CLI/staging/$FO" ] || { echo "$out"; fail "--once: mag not staged"; }
-SPOOL="$SRV/mags/.incoming/.clients"; RES="$SRV/mags/.incoming/.results"
+SPOOL="$SRV/mags/.incoming/.clients"; RES="$SRV/event_folder/answers"
 mkdir -p "$SPOOL/dit-a/$FO" && cp -a "$CLI/staging/$FO/." "$SPOOL/dit-a/$FO/"
 [ "$(gate "commit $FO")" = queued ] || fail "--once: gate did not queue the commit"
 [ "$(gate "status $FO" | head -1)" = queued ] || fail "--once: not queued before the pass"

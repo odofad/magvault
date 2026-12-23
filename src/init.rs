@@ -92,8 +92,9 @@ fn path_conf(root: &Path) -> String {
          logs: {}\n\
          cameras: cameras\n\
          encoders: encoders\n\
-         # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.\n\
-         events: {}\n",
+         # The one folder for messages to and from Magvault (PLAN.md D42): events for outside\n\
+         # scripts, requests (inbox) and their answers.\n\
+         event_folder: {}\n",
         r("mags"),
         r("mags/.incoming"),
         r("proxies"),
@@ -101,7 +102,7 @@ fn path_conf(root: &Path) -> String {
         r("bins"),
         r("db"),
         r("logs"),
-        r("events"),
+        r("event_folder"),
     )
 }
 

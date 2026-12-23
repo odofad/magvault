@@ -10,12 +10,17 @@ use std::path::{Path, PathBuf};
 
 pub const REQUIRED_ROOTS: &[&str] = &["mags", "proxies", "bins", "db", "logs", "cameras", "encoders", "custom_encode"];
 
+/// The event folder's key: a root that may be missing (an install from before it).
+pub const EVENT_FOLDER: &str = "event_folder";
+
 /// Every key the server's `path.conf` may hold (E3: any other key is reported).
 pub const SERVER_PATH_KEYS: &[&str] = &[
     "format",
     "mode",
     "mags",
     "incoming",
+    "event_folder",
+    // Before `event_folder:` (PLAN D42): where the event files go without one.
     "events",
     "proxies",
     "bins",
@@ -44,8 +49,15 @@ pub struct Paths {
     pub cameras: PathBuf,
     pub encoders: PathBuf,
     pub custom_encode: PathBuf,
-    /// Event files for outside scripts (PLAN.md D29). `None` (no `events:` key): no events.
+    /// The one folder for messages to and from Magvault (PLAN.md D42, MagStudio's
+    /// layout). `None` (no `event_folder:` key): requests and answers stay in the hidden
+    /// folders under `incoming`.
+    pub event_folder: Option<PathBuf>,
+    /// Event files for outside scripts (PLAN.md D29): `<event_folder>/events`, else the
+    /// `events:` key. `None` (neither): no events.
     pub events: Option<PathBuf>,
+    /// The `events:` key where the event folder has taken its place, to say so once.
+    pub events_before: Option<PathBuf>,
 }
 
 impl Paths {
@@ -88,6 +100,10 @@ pub fn load(dir: &Path) -> Result<Config> {
         Some(v) => resolve(&dir, v),
         None => mags.join(".incoming"),
     };
+    let optional = |k: &str| kv.get(k).filter(|v| !v.is_empty()).map(|v| resolve(&dir, v));
+    let event_folder = optional(EVENT_FOLDER);
+    let events_key = optional("events");
+    let events = event_folder.as_ref().map(|r| r.join("events")).or_else(|| events_key.clone());
     let paths = Paths {
         mags,
         incoming,
@@ -98,7 +114,9 @@ pub fn load(dir: &Path) -> Result<Config> {
         cameras: get("cameras"),
         encoders: get("encoders"),
         custom_encode: get("custom_encode"),
-        events: kv.get("events").filter(|v| !v.is_empty()).map(|v| resolve(&dir, v)),
+        events_before: events_key.filter(|k| Some(k) != events.as_ref()),
+        event_folder,
+        events,
     };
 
     let mut settings = Settings::default();
@@ -183,6 +201,14 @@ mod tests {
             &format!("{SERVER_PATHS}telemetry_live: /dev/shm/t.json\ntelemetry_disk: data/t.json\n"),
         );
         assert!(load(&dir).unwrap().unknown_keys.is_empty(), "the old telemetry lines are ignored quietly");
+        // The event folder holds the events; without one they are where `events:` says.
+        write(&dir, "path.conf", &format!("{SERVER_PATHS}events: data/events\n"));
+        let old = load(&dir).unwrap().paths;
+        assert_eq!((old.event_folder, old.events), (None, Some(dir.join("data/events"))));
+        write(&dir, "path.conf", &format!("{SERVER_PATHS}events: data/events\nevent_folder: data/ef\n"));
+        let new = load(&dir).unwrap().paths;
+        assert_eq!(new.events, Some(dir.join("data/ef/events")));
+        assert_eq!(new.events_before, Some(dir.join("data/events")), "named, so serve can say so");
         write(&dir, "path.conf", &format!("{SERVER_PATHS}incoming: /srv/magvault/mags/.incoming\n"));
         assert_eq!(load(&dir).unwrap().paths.incoming, PathBuf::from("/srv/magvault/mags/.incoming"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -250,7 +276,9 @@ mod tests {
             cameras: dir.join("c"),
             encoders: dir.join("e"),
             custom_encode: dir.join("ce"),
+            event_folder: None,
             events: None,
+            events_before: None,
         };
         ensure_roots(&p).unwrap();
         for d in [&p.mags, &p.incoming, &p.proxies.join("db"), &p.proxies.join("hq"), &p.custom_encode] {

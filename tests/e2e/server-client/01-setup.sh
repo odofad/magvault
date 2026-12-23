@@ -18,7 +18,7 @@ cat >> "$CCFG/path.conf" <<EOF
 # test only: run the gate locally instead of over SSH
 server_transport: local
 local_spool: $SRV/mags/.incoming/.clients
-local_results: $SRV/mags/.incoming/.results
+local_results: $SRV/event_folder/answers
 local_label: dit-a
 usb_helper: $HELPER
 EOF
@@ -32,12 +32,12 @@ card_puuid() { card_project "$1" | awk -F' [|] ' '{print $1}'; }
 card_pname() { card_project "$1" | awk -F' [|] ' '{print $2}'; }
 server_log_has() { grep -q "$1" "$SRV"/logs/*.log; }
 client_lists() { mc projects | grep -q "$1"; }
-# serve writes its heartbeat into two folders: the clients' (.results, read by the gate) and
-# the producer's (.producer-results, read by the Project manager). Wait for both: a
+# serve writes its heartbeat into two folders: the clients' (answers/, read by the gate) and
+# the producer's (answers/producer/, read by the Project manager). Wait for both: a
 # `projects create` right after the first one raced the second (hardware test 2026-12-02).
 wait_serve() {
   local f
-  for f in "$SRV/mags/.incoming/.results/serve.alive" "$SRV/mags/.incoming/.producer-results/serve.alive"; do
+  for f in "$SRV/event_folder/answers/serve.alive" "$SRV/event_folder/answers/producer/serve.alive"; do
     for _ in $(seq 100); do grep -q "^alive" "$f" 2>/dev/null && break; sleep 0.1; done
     grep -q "^alive" "$f" 2>/dev/null || fail "serve heartbeat missing in $f"
   done

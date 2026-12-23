@@ -19,49 +19,24 @@ use crate::catalog;
 use crate::config::{self, Config};
 use crate::db::{self, Db};
 use crate::error::{Context, Error, Result};
+use crate::event_folder::mkdir_mode;
 use crate::ingest::{self, expected_of, is_mag_folder, FileEntry, ProjectChoice};
 use crate::interrupt;
-use crate::layout::List;
+use crate::layout::{ClientRequests, List};
 use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::probe;
 use crate::profiles;
-use crate::projects::spool::{apply_clients, apply_local, Held, Queue};
+use crate::projects::spool::{apply_clients, apply_local, Held};
 use crate::published;
 use crate::textfile::{atomic_write, version_line};
 use crate::time;
 use crate::util::{esc, human};
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
-    if !p.exists() {
-        std::fs::create_dir_all(p).ctx(format!("cannot create {}", p.display()))?;
-        // The setgid default of the parent applies when this fails; serve keeps working.
-        let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
-    }
-    Ok(())
-}
-
-/// The Project manager's spools: the producer spool (3770: sticky, so no account renames or
-/// removes another's request), its results, and the admin's own spool (0700; security
-/// review 2026-12-12, S2). The modes are set on existing folders too.
-fn request_spools(cfg: &Config, log: &Log) -> Result<()> {
-    use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
-    mkdir_mode(&PRODUCER_ANSWERS.at(cfg), PRODUCER_ANSWERS.mode)?;
-    for (dir, mode) in [(ADMIN_SPOOL.at(cfg), ADMIN_SPOOL.mode), (PRODUCER_SPOOL.at(cfg), PRODUCER_SPOOL.mode)] {
-        mkdir_mode(&dir, mode)?;
-        // A folder serve does not own keeps its mode; serve still works, and says so.
-        if let Err(e) = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)) {
-            log.warn("system", &format!("cannot set the mode of {}: {e}", dir.display()));
-        }
-    }
-    Ok(())
-}
 
 /// Heartbeat for clients (`gate::serve_state`): written every 2 s by a thread while serve
 /// runs, with what it is doing; `stopped` when it ends.
@@ -143,7 +118,7 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
     let now = time::now_secs();
     for c in clients.flatten() {
         let client = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::valid_client(&client) {
+        if !crate::gate::client_label(&client) {
             continue;
         }
         let rate = rates.entry(client.clone()).or_default();
@@ -207,14 +182,9 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     tidy_config(cfg, &log);
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     let results = crate::layout::CLIENT_ANSWERS.at(cfg);
-    mkdir_mode(&spool, crate::layout::CLIENT_SPOOL.mode)?;
-    mkdir_mode(&results, crate::layout::CLIENT_ANSWERS.mode)?;
-    // Producer spool (Project manager requests) and its results (docs/phase2.md).
-    request_spools(cfg, &log)?;
-    // Event files for outside scripts (PLAN.md D29): 2750, the admin gives it a group.
-    if let Some(dir) = &cfg.paths.events {
-        mkdir_mode(dir, crate::layout::EVENTS_MODE)?;
-    }
+    // Every folder for requests, answers and events; the old ones move in (PLAN.md D42).
+    crate::event_folder::prepare(cfg, &db, &log)?;
+    let requests = ClientRequests::of(cfg);
     let mut events = crate::events::Publisher::default();
     // The health file for outside monitors (PLAN.md D34); not for `--once`.
     let mut health = crate::health::Writer::default();
@@ -248,13 +218,14 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
             retained = std::time::Instant::now();
         }
         // The one spool pass; a request the database is busy for waits in `held`.
-        let answered = apply_local(cfg, &db, &log, &mut held)
-            + apply_clients(cfg, &db, &log, (&spool, &results), Queue::JobCard, &mut held);
+        let answered =
+            apply_local(cfg, &db, &log, &mut held) + apply_clients(cfg, &db, &log, (&requests, &results), &mut held);
         if answered > 0 {
             beat.set("idle");
         }
         say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
         drain_client_logs(&spool, &log, &mut rates);
+        crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {
             beat.set(&format!("committing {folder}"));
             log.debug("serve", &format!("accepted commit request {folder} from client {client}"));
@@ -391,7 +362,7 @@ fn wait_for_work(cfg: &Config, spool: &Path) {
 /// Every request file and commit marker waiting for serve: the admin's and the producers'
 /// requests, each client key's Job card requests and its `.ready` markers.
 fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
-    use crate::layout::{ADMIN_SPOOL, JOBCARD, PRODUCER_SPOOL};
+    use crate::layout::{ADMIN_SPOOL, PRODUCER_SPOOL};
     let requests = |dir: &Path| -> Vec<PathBuf> {
         let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
         rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "req")).collect()
@@ -401,9 +372,11 @@ fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
     for (client, folder) in ready_requests(spool) {
         out.insert(spool.join(&client).join(format!(".{folder}.ready")));
     }
-    let Ok(clients) = std::fs::read_dir(spool) else { return out };
-    for c in clients.flatten().filter(|c| crate::gate::valid_client(&c.file_name().to_string_lossy())) {
-        out.extend(requests(&c.path().join(JOBCARD)));
+    let theirs = ClientRequests::of(cfg);
+    let Ok(clients) = std::fs::read_dir(theirs.root()) else { return out };
+    let labels = clients.flatten().map(|c| c.file_name().to_string_lossy().into_owned());
+    for label in labels.filter(|l| crate::gate::client_label(l)) {
+        out.extend(requests(&theirs.folder(&label)));
     }
     out
 }
@@ -415,7 +388,7 @@ fn ready_requests(spool: &Path) -> Vec<(String, String)> {
     };
     for c in clients.flatten() {
         let client = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::valid_client(&client) {
+        if !crate::gate::client_label(&client) {
             continue;
         }
         let Ok(entries) = std::fs::read_dir(c.path()) else {

@@ -1,6 +1,6 @@
-//! Job cards from client keys as serve applies them: `<spool>/<label>/jobcard/<id>.req`
-//! written by the gate, answered in `<results>/<label>/jobcard-<id>.result` (PLAN.md
-//! "Producer key"; rulebook §7, Wave 4).
+//! Job cards from client keys as serve applies them: `inbox/<label>/<id>.req` written by
+//! the gate, answered in `answers/<label>/<id>.result` (PLAN.md "Producer key", D42). One
+//! test covers the folders of an install without an event folder.
 
 // Setup helpers stop the test where a step fails (clippy.toml allows unwrap in #[test] fns).
 #![allow(clippy::unwrap_used)]
@@ -8,16 +8,15 @@
 mod common;
 
 use common::*;
+use magvault::layout::ClientRequests;
 use magvault::projects::Kind;
 use magvault::projects::{self, store, Outcome, Request, RequestAction as A};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The gate's spool and results folders for client keys (a test layout; serve passes its own).
-fn gate_dirs(s: &Server) -> (PathBuf, PathBuf) {
-    let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
-    std::fs::create_dir_all(&results).unwrap();
-    (spool, results)
+/// The inbox and the answers folder, as serve has them.
+fn gate_dirs(s: &Server) -> (ClientRequests, PathBuf) {
+    (ClientRequests::of(&s.cfg), magvault::layout::CLIENT_ANSWERS.at(&s.cfg))
 }
 
 fn producer_keys(s: &Server, labels: &str) {
@@ -27,14 +26,14 @@ fn producer_keys(s: &Server, labels: &str) {
 }
 
 /// A Job card request from client key `label`, as the gate writes it.
-fn job_card(spool: &Path, label: &str, r: &Request) {
-    let dir = spool.join(label).join(magvault::layout::JOBCARD);
+fn job_card(requests: &ClientRequests, label: &str, r: &Request) {
+    let dir = requests.folder(label);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{}.req", r.id)), r.render()).unwrap();
 }
 
 fn answer(results: &Path, label: &str, r: &Request) -> Outcome {
-    let text = std::fs::read_to_string(results.join(label).join(format!("jobcard-{}.result", r.id))).unwrap();
+    let text = std::fs::read_to_string(results.join(label).join(format!("{}.result", r.id))).unwrap();
     Outcome {
         status: text.lines().find_map(|l| l.strip_prefix("status: ")).unwrap_or_default().parse().unwrap(),
         message: text.lines().find_map(|l| l.strip_prefix("message: ")).unwrap_or_default().into(),
@@ -67,7 +66,7 @@ fn a_producer_keys_job_card_changes_an_open_projects_requirements_and_names_the_
         "the project log names the key"
     );
     assert_eq!(log_lines(&s, "INFO", "project").len(), 1);
-    assert!(!spool.join("dit-a/jobcard").join(format!("{}.req", r.id)).exists(), "the request is removed");
+    assert!(!spool.folder("dit-a").join(format!("{}.req", r.id)).exists(), "the request is removed");
 }
 
 #[test]
@@ -116,11 +115,11 @@ fn the_gate_numbers_a_keys_job_cards_and_serve_applies_them_in_that_order() {
     project(&s, &p, "Night", Kind::Real, Some(25));
     producer_keys(&s, "dit-a");
     // No serve: the gate gives up waiting, and its requests stay queued, numbered.
-    let mine = spool.join("dit-a");
+    std::fs::create_dir_all(spool.folder("dit-a")).unwrap();
     for f in [30, 50] {
-        assert!(projects::gate_jobcard(&mine, &results, "dit-a", &p, fps(f), Duration::ZERO).is_err());
+        assert!(projects::gate_jobcard(&spool, &results, "dit-a", &p, fps(f), Duration::ZERO).is_err());
     }
-    let dir = mine.join(magvault::layout::JOBCARD);
+    let dir = spool.folder("dit-a");
     let mut seqs: Vec<(u64, Option<u32>)> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -169,11 +168,14 @@ fn the_gate_waits_for_serves_answer_to_its_job_card() {
     let p = uuid(1);
     project(&s, &p, "Night", Kind::Real, Some(25));
     producer_keys(&s, "dit-a");
-    let (mine, res, pid) = (spool.join("dit-a"), results.clone(), p.clone());
+    let (mine, res, pid) = (spool.clone(), results.clone(), p.clone());
     let gate = std::thread::spawn(move || {
         projects::gate_jobcard(&mine, &res, "dit-a", &pid, fps(30), Duration::from_secs(20))
     });
     // serve's loop, polling until the gate's request has arrived.
+    // The key's inbox is made by serve; until then the gate waits for it.
+    std::thread::sleep(Duration::from_millis(100));
+    std::fs::create_dir_all(spool.folder("dit-a")).unwrap();
     let end = std::time::Instant::now() + Duration::from_secs(20);
     while projects::apply_jobcards(&s.cfg, &s.db, &s.log, &spool, &results) == 0 {
         assert!(std::time::Instant::now() < end, "the gate's request never arrived");
@@ -182,6 +184,30 @@ fn the_gate_waits_for_serves_answer_to_its_job_card() {
     let o = gate.join().unwrap().unwrap();
     assert!(o.ok(), "{o:?}");
     assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(30));
+}
+
+#[test]
+fn the_gate_sends_nothing_without_an_inbox_and_uses_the_old_folders_without_an_event_folder() {
+    let s = server("jc-places");
+    let (inbox, results) = gate_dirs(&s);
+    let p = uuid(1);
+    project(&s, &p, "Night", Kind::Real, Some(25));
+    producer_keys(&s, "dit-a");
+    let gate = |r: &ClientRequests, results: &Path, f| {
+        projects::gate_jobcard(r, results, "dit-a", &p, fps(f), Duration::ZERO).unwrap_err().into_msg()
+    };
+    assert_eq!(gate(&inbox, &results, 30), "the server has no inbox for the key dit-a yet; nothing was sent");
+    // As the gate finds them from a key line's two folders.
+    let spool = s.cfg.paths.incoming.join(".clients");
+    assert_eq!(ClientRequests::beside(&spool, &results).unwrap(), inbox);
+    let old_results = s.cfg.paths.incoming.join(".results");
+    std::fs::create_dir_all(&old_results).unwrap();
+    let old = ClientRequests::beside(&spool, &old_results).unwrap();
+    assert!(gate(&old, &old_results, 50).contains("stays queued"));
+    assert_eq!(projects::apply_jobcards(&s.cfg, &s.db, &s.log, &old, &old_results), 1);
+    assert_eq!(store::get(&s.db, &p).unwrap().requirements, fps(50));
+    let answers = std::fs::read_dir(old_results.join("dit-a")).unwrap().flatten();
+    assert!(answers.map(|e| e.file_name().into_string().unwrap()).all(|n| n.starts_with("jobcard-")));
 }
 
 #[test]

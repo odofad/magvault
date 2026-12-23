@@ -106,9 +106,9 @@ pass "sync: verified, committed, staging kept (server is one backup)"
 
 echo "== committer down: gate up, serve down → 'server up, committer down', bounded waits, client issues on the server log"
 kill "$SERVE_PID"; wait "$SERVE_PID" 2>/dev/null || true
-grep -q "^stopped " "$SRV/mags/.incoming/.results/serve.alive" || fail "serve did not record its stop in the heartbeat"
+grep -q "^stopped " "$SRV/event_folder/answers/serve.alive" || fail "serve did not record its stop in the heartbeat"
 sed -i 's/^committer_wait:.*/committer_wait: 3/' "$CCFG/magvault.conf"
-grep -qx "serve down: stopped at .*" <<<"$(SSH_ORIGINAL_COMMAND=ping "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/mags/.incoming/.results" --client dit-a | sed -n 2p)" || fail "gate ping does not report the committer"
+grep -qx "serve down: stopped at .*" <<<"$(SSH_ORIGINAL_COMMAND=ping "$MV" gate --spool "$SRV/mags/.incoming/.clients" --results "$SRV/event_folder/answers" --client dit-a | sed -n 2p)" || fail "gate ping does not report the committer"
 out=$(mc ingest "$CARD" "${ING[@]}" 2>&1) || { echo "$out"; fail "ingest with the committer down"; }
 grep -q "WARNING: server up, committer down (stopped at" <<<"$out" || { echo "$out"; fail "no committer-down warning"; }
 grep -q "server up, committer down for 3 s" <<<"$out" || { echo "$out"; fail "no timeout message"; }

@@ -643,7 +643,7 @@ usb_helper: /usr/lib/magvault/magvault-helper
 # test only: run the gate locally instead of over SSH
 server_transport: local
 local_spool: <W>/srv/mags/.incoming/.clients
-local_results: <W>/srv/mags/.incoming/.results
+local_results: <W>/srv/event_folder/answers
 local_label: dit-a
 local_config: <W>/server
 
@@ -1053,8 +1053,9 @@ db: <W>/srv/db
 logs: <W>/srv/logs
 cameras: cameras
 encoders: encoders
-# Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.
-events: <W>/srv/events
+# The one folder for messages to and from Magvault (PLAN.md D42): events for outside
+# scripts, requests (inbox) and their answers.
+event_folder: <W>/srv/event_folder
 
 === <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -1188,116 +1189,7 @@ notes:
 
 === <W>/srv/db/exports.lock  (1 file(s))
 
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
-format: magvault-event/1
-seq: 1
-event: mag-committed
-at: <TIME>
-mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-mag_id: <UUID>
-mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
-project: Field
-project_id: <UUID>
-project_kind: real
-camera: sony-a7siii
-clips: 2
-files: 6
-bytes: 380044
-by: <USER>@<HOST>
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000002-problem.txt  (1 file(s))
-format: magvault-event/1
-seq: 2
-event: problem
-at: <TIME>
-kind: integrity
-what: integrity problem in mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: size differs from manifest: INFO.TXT (8 vs 10 bytes)
-mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt  (1 file(s))
-format: magvault-event/1
-seq: 3
-event: mag-committed
-at: <TIME>
-mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
-mag_id: <UUID>
-mag_path: <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>
-project: Field
-project_id: <UUID>
-project_kind: real
-camera: sony-a7siii
-clips: 2
-files: 6
-bytes: 380044
-by: <USER>@<HOST>
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt  (1 file(s))
-format: magvault-event/1
-seq: 4
-event: mag-committed
-at: <TIME>
-mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
-mag_id: <UUID>
-mag_path: <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>
-project: Dusk
-project_id: <UUID>
-project_kind: temp
-camera: sony-a7siii
-clips: 2
-files: 6
-bytes: 380044
-by: <USER>@<HOST>
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt  (1 file(s))
-format: magvault-event/1
-seq: 5
-event: mag-committed
-at: <TIME>
-mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
-mag_id: <UUID>
-mag_path: <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>
-project: Field
-project_id: <UUID>
-project_kind: real
-camera: sony-a7siii
-clips: 2
-files: 6
-bytes: 380044
-by: <USER>@<HOST>
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000006-export-started.txt  (1 file(s))
-format: magvault-event/1
-seq: 6
-event: export-started
-at: <TIME>
-export: Cuts
-export_id: <UUID>
-export_path: <W>/srv/bins/Cuts
-mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
-cold_pulls: 0
-by: root
-
-=== <W>/srv/events/<TODAYC>T<HHMMSS>Z-00000007-export-done.txt  (1 file(s))
-format: magvault-event/1
-seq: 7
-event: export-done
-at: <TIME>
-export: Cuts
-export_id: <UUID>
-export_path: <W>/srv/bins/Cuts
-mags: 1
-
-=== <W>/srv/mags/.incoming/.admin/seq  (1 file(s))
-format: magvault-seq/1
-34
-
-=== <W>/srv/mags/.incoming/.clients/dit-a/jobcard/seq  (1 file(s))
-format: magvault-seq/1
-1
-
-=== <W>/srv/mags/.incoming/.producer-results/<UUID>.result  (34 file(s))
+=== <W>/srv/event_folder/answers/admin/<UUID>.result  (34 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1468,17 +1360,14 @@ status: refused
 project: <UUID>
 message: Field is already a real project
 
-=== <W>/srv/mags/.incoming/.producer-results/serve.alive  (1 file(s))
-stopped <EPOCH>
-
-=== <W>/srv/mags/.incoming/.results/assignments.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/assignments.txt  (1 file(s))
 format: magvault-assignments/2
 <UUID> | <UUID> | 1 | Field | real
 <UUID> | <UUID> | 2 | Field | real
 <UUID> | <UUID> | 3 | Field | real
 <UUID> | <UUID> | 4 | Field | real
 
-=== <W>/srv/mags/.incoming/.results/cameras.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/cameras.txt  (1 file(s))
 format: magvault-cameras/2
 generic-avchd | AVCHD | Rec.709 | Rec.709 | AVCHD
 panasonic-ag-cx350 | P2, MOV, AVCHD | Rec.709 | Rec.709 | CX350
@@ -1491,49 +1380,161 @@ sony-pxw-fs5 | XAVC QFHD, XAVC HD, AVCHD | Rec.709, S-Log2 | Rec.709, S-Gamut | 
 sony-pxw-fs7 | XAVC | Rec.709, S-Log3 | Rec.709, S-Gamut3.Cine | FS7
 sony-vg20 | AVCHD, MPEG-2 PS | Rec.709, CinemaTone | Rec.709 | VG20
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250521_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
+=== <W>/srv/event_folder/answers/dit-a/20250521_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250522_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
+=== <W>/srv/event_folder/answers/dit-a/20250522_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
-=== <W>/srv/mags/.incoming/.results/dit-a/20250523_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
+=== <W>/srv/event_folder/answers/dit-a/20250523_E2E-Field_A7SIII_mixed_<UUID>.result  (1 file(s))
 format: magvault-commit-result/1
 committed
 
-=== <W>/srv/mags/.incoming/.results/dit-a/jobcard-<UUID>.result  (1 file(s))
+=== <W>/srv/event_folder/answers/dit-a/<UUID>.result  (1 file(s))
 format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: Field now requires 25 fps · HD · long-GOP
 
-=== <W>/srv/mags/.incoming/.results/locations.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/locations.txt  (1 file(s))
 format: magvault-locations/1
 # name | state | added_at | added_by
 E2E-Field | in use | <TIME> | e2e
 
-=== <W>/srv/mags/.incoming/.results/people.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/people.txt  (1 file(s))
 format: magvault-people/1
 # id | name | added_at | added_by
 
-=== <W>/srv/mags/.incoming/.results/producers.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/producer/serve.alive  (1 file(s))
+stopped <EPOCH>
+
+=== <W>/srv/event_folder/answers/producers.txt  (1 file(s))
 format: magvault-producers/1
 dit-a
 
-=== <W>/srv/mags/.incoming/.results/projects.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/projects.txt  (1 file(s))
 format: magvault-projects/1
 <UUID> | Field | real
 <UUID> | Spare2 | real
 
-=== <W>/srv/mags/.incoming/.results/requirements.txt  (1 file(s))
+=== <W>/srv/event_folder/answers/requirements.txt  (1 file(s))
 format: magvault-requirements/1
 <UUID> | fps=25 res=HD gop=long-GOP
 <UUID> | fps=30 gop=long-GOP
 
-=== <W>/srv/mags/.incoming/.results/serve.alive  (1 file(s))
+=== <W>/srv/event_folder/answers/serve.alive  (1 file(s))
 stopped <EPOCH>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 1
+event: mag-committed
+at: <TIME>
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000002-problem.txt  (1 file(s))
+format: magvault-event/1
+seq: 2
+event: problem
+at: <TIME>
+kind: integrity
+what: integrity problem in mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: size differs from manifest: INFO.TXT (8 vs 10 bytes)
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+mag_path: <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 3
+event: mag-committed
+at: <TIME>
+mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 4
+event: mag-committed
+at: <TIME>
+mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>
+project: Dusk
+project_id: <UUID>
+project_kind: temp
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt  (1 file(s))
+format: magvault-event/1
+seq: 5
+event: mag-committed
+at: <TIME>
+mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
+mag_id: <UUID>
+mag_path: <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>
+project: Field
+project_id: <UUID>
+project_kind: real
+camera: sony-a7siii
+clips: 2
+files: 6
+bytes: 380044
+by: <USER>@<HOST>
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000006-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 6
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000007-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 7
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 1
+
+=== <W>/srv/event_folder/inbox/admin/seq  (1 file(s))
+format: magvault-seq/1
+34
+
+=== <W>/srv/event_folder/inbox/dit-a/seq  (1 file(s))
+format: magvault-seq/1
+1
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2

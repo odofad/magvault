@@ -6,8 +6,8 @@
 //! transaction, logs it with the Unix account that owns the request file, and writes a
 //! result file. Nothing else changes projects.
 //!
-//! Spool `<incoming>/.producer/<id>.req` (written as `.tmp`, then renamed), results
-//! `<incoming>/.producer-results/<id>.result`. Who may write the spool is decided by its
+//! Requests `inbox/<sender>/<id>.req` in the event folder (written as `.tmp`, then renamed),
+//! answers `answers/<sender>/<id>.result` (`layout`). Who may write the spool is decided by its
 //! permissions (group `magvault-producer`, mode 3770: sticky, so no account renames another's
 //! request; docs/phase2.md "Server setup"); the admin has a spool of its own (0700).
 //! [`apply`] dispatches every request action, the other modules' included (Encoder,
@@ -57,9 +57,10 @@ pub use apply::{Applied, ApplyCtx};
 pub use body::{
     Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,
 };
-pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, gate_request, producer_keys};
+pub use jobcard::{apply_jobcards, export_producers, gate_jobcard, producer_keys};
 pub use request::{
-    next_request_seq, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE, SEQ_FORMAT,
+    next_request_seq, parse_outcome, result, run, serve_alive, submit, wait, Outcome, Request, Status, SEQ_FILE,
+    SEQ_FORMAT,
 };
 /// A project's kind: real or temp.
 pub use store::Kind;
@@ -100,6 +101,14 @@ pub fn my_spool(cfg: &Config) -> PathBuf {
     match own_uid() {
         Some(uid) if is_admin(uid, serve_uid(cfg)) => crate::layout::ADMIN_SPOOL.at(cfg),
         _ => crate::layout::PRODUCER_SPOOL.at(cfg),
+    }
+}
+
+/// Where the answers to this account's requests are.
+pub fn my_answers(cfg: &Config) -> PathBuf {
+    match own_uid() {
+        Some(uid) if is_admin(uid, serve_uid(cfg)) => crate::layout::ADMIN_ANSWERS.at(cfg),
+        _ => crate::layout::PRODUCER_ANSWERS.at(cfg),
     }
 }
 

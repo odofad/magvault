@@ -1,4 +1,4 @@
-//! `magvault settings …` (PLAN.md "Settings module"; parity gap G10). On the server: the eight
+//! `magvault settings …` (PLAN.md "Settings module"; parity gap G10). On the server: the nine
 //! `path.conf` roots, each checked, and `set`, which sends one `settings-save` request to
 //! serve as Ctrl+S on the Settings screen does (admin only; serve checks again, writes
 //! `path.conf` and creates what is missing). On a client: its proxy cache and server host and
@@ -15,6 +15,7 @@ fn row(key: &str, value: &str, check: &RootCheck) -> String {
     let said = match check {
         RootCheck::Exists => "ok".to_string(),
         RootCheck::WillCreate => "created by the save".to_string(),
+        RootCheck::NotSet => "not set: requests and answers stay under incoming".to_string(),
         RootCheck::Error(e) => format!("PROBLEM: {e}"),
     };
     let value = if value.is_empty() { "(not set)".to_string() } else { util::esc(value) };

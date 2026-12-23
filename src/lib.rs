@@ -17,6 +17,7 @@ pub mod error;
 pub mod about;
 pub mod cli;
 pub mod encoder;
+pub mod event_folder;
 pub mod events;
 pub mod gate;
 pub mod hash;

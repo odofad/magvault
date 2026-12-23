@@ -77,8 +77,8 @@ IP="$SRV/proxies/db/$IF/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4"
 case "$(fp "$IP" v:0 stream=field_order)" in tt|bb|tb|bt) fail "proxy still interlaced";; esac
 pass "interlaced source: stored 25/1i, proxy deinterlaced at 25 fps with every frame"
 # Event files for outside scripts (PLAN.md D29): the ingest and the finished job, as files
-# serve writes within 2 s; init's path.conf names <root>/events.
-EV="$SRV/events"; pd=""
+# serve writes within 2 s; init's path.conf names <root>/event_folder.
+EV="$SRV/event_folder/events"; pd=""
 for _ in $(seq 50); do pd=$(grep -lx "mag: $EF" "$EV"/*-proxies-done.txt 2>/dev/null | head -1); [ -n "$pd" ] && break; sleep 0.1; done
 [ -n "$pd" ] || { ls -la "$EV"; fail "proxies-done event of $EF"; }
 mc=$(grep -lx "mag: $EF" "$EV"/*-mag-committed.txt | head -1); [ -n "$mc" ] || fail "mag-committed event of $EF"
@@ -156,9 +156,9 @@ printf 'format: magvault-request/1\nrequest_id: %s\naction: encoder-open\n' "$PO
 if [ "$(id -u)" = 0 ]; then
   NOBODY=$(id -un 65534)
   for q in "$PRQ" "$POQ"; do
-    chown 65534 "$W/$q.req"; mv "$W/$q.req" "$SRV/mags/.incoming/.producer/"   # owned by another account before serve sees it
-    for _ in $(seq 50); do [ -e "$SRV/mags/.incoming/.producer-results/$q.result" ] && break; sleep 0.1; done
-    grep -q "Encoder actions are for the admin" "$SRV/mags/.incoming/.producer-results/$q.result" || { cat "$SRV/mags/.incoming/.producer-results/$q.result"; fail "producer encoder request not refused"; }
+    chown 65534 "$W/$q.req"; mv "$W/$q.req" "$SRV/event_folder/inbox/producer/"   # owned by another account before serve sees it
+    for _ in $(seq 50); do [ -e "$SRV/event_folder/answers/producer/$q.result" ] && break; sleep 0.1; done
+    grep -q "Encoder actions are for the admin" "$SRV/event_folder/answers/producer/$q.result" || { cat "$SRV/event_folder/answers/producer/$q.result"; fail "producer encoder request not refused"; }
   done
   for a in encoder-pause encoder-open; do
     grep -q "WARN   encoder   $a by $NOBODY refused: Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only$" "$SRV"/logs/*.log || fail "$a refusal not logged with its whole reason"

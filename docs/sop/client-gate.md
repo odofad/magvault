@@ -6,7 +6,7 @@ Status: 19 December 2026, from the Phase 5 hardware test on serval (`docs/tests/
 
 ## What the gate reads
 
-The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`) and reads its answers from `.results`. Phase 1's setup covers those.
+The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`) and the keys' inboxes (`event_folder/inbox/<label>/`, which serve makes with the same group), and reads its answers from `event_folder/answers/`. `docs/sop/event-folder.md` covers those. A key line from before the event folder names `.incoming/.results`; that is a link to the answers since the move, and works.
 
 The Library verbs (`magvault mags` and `mags show` on a client) need more. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
 

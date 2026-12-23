@@ -5,7 +5,7 @@
 //! server config is added with `--config`):
 //!
 //!   restrict,command="/usr/local/bin/magvault gate --spool /magvault/mags/.incoming/.clients \
-//!     --results /magvault/mags/.incoming/.results --client dit-a" ssh-ed25519 AAAA… dit-a
+//!     --results /magvault/event_folder/answers --client dit-a" ssh-ed25519 AAAA… dit-a
 //!
 //! Allowed commands (`SSH_ORIGINAL_COMMAND`), nothing else:
 //!   rsync --server …   an upload, into this client's spool (exec `rrsync -wo <spool>/<client>`)
@@ -214,10 +214,16 @@ pub fn valid_client(l: &str) -> bool {
         && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
+/// A label the gate and serve take as a client's: valid, and not a role's name (its folder
+/// in the inbox and the answers is another sender's, PLAN.md D42).
+pub fn client_label(l: &str) -> bool {
+    valid_client(l) && !crate::layout::ROLES.contains(&l)
+}
+
 /// `config`: the server's config folder (`--config`), for the Library verbs and the proxy
 /// download; `None` refuses them.
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Option<&str>) -> Result<()> {
-    if !valid_client(client) {
+    if !client_label(client) {
         crate::bail!("invalid client label");
     }
     let cmd =
@@ -277,7 +283,7 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             reply_line(if is_producer(results, client)? { "producer" } else { "operator" })?;
             Ok(())
         }
-        ["jobcard", project, req @ ..] => jobcard(results, &mine, client, project, req),
+        ["jobcard", project, req @ ..] => jobcard((spool, results), &mine, client, project, req),
         ["assignments"] => reply(&published(results, List::Assignments.file_name())?),
         // PLAN.md D34: the health file, or why it cannot be trusted (read-only). Always the
         // fixed path: the gate never takes a path from its environment, which an SSH client
@@ -351,7 +357,7 @@ fn log_lines(mine: &Path) -> Result<()> {
 
 /// `jobcard <project> fps=… …`: a producer key's Job card change, queued for serve, whose
 /// answer is the reply. A refusal never reaches serve and is queued for the server log.
-fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str]) -> Result<()> {
+fn jobcard((spool, results): (&Path, &Path), mine: &Path, client: &str, project: &str, req: &[&str]) -> Result<()> {
     // A refusal here (normal key, no frame rate, serve down) never reaches serve:
     // queue it for the server log with the key label, as serve logs its own
     // refusals.
@@ -378,8 +384,9 @@ fn jobcard(results: &Path, mine: &Path, client: &str, project: &str, req: &[&str
     if let Err(st) = serve_state(results).alive() {
         return refuse(format!("{st}; nothing was sent"));
     }
-    let o = crate::projects::gate_jobcard(mine, results, client, project, req, std::time::Duration::from_secs(30))?
-        .into_result()?;
+    let requests = crate::layout::ClientRequests::beside(spool, results)?;
+    let wait = std::time::Duration::from_secs(30);
+    let o = crate::projects::gate_jobcard(&requests, results, client, project, req, wait)?.into_result()?;
     reply_line(&format!("ok {}", o.message))?;
     Ok(())
 }

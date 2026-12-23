@@ -151,10 +151,10 @@ pub(super) const SERVE: &str = "\
 magvault serve — commit mags uploaded by clients
 
 Watches the client spool (mags/.incoming/.clients), verifies each upload against the
-SHA-256 in its magcard, then commits it like a server ingest. Publishes the open-project
-list for clients. Applies Project manager and Encoder requests. Runs the encoder queue in
-its own thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when
-the VAAPI device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
+SHA-256 in its magcard, then commits it like a server ingest. Publishes the lists for
+clients. Applies Project manager and Encoder requests. Runs the encoder queue in its own
+thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when the VAAPI
+device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
 custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
 
 Every 60 s it also rewrites the health file for monitors, /run/magvault/health (app-health/1;
@@ -192,12 +192,12 @@ EXIT STATUS
 
 FLAGS
   --spool <dir>      the server's client spool (mags/.incoming/.clients)
-  --results <dir>    the server's results folder (mags/.incoming/.results)
+  --results <dir>    the server's answers for clients (event_folder/answers)
   --client <label>   this client's name (letters, digits, '-')
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
 
 EXAMPLE
-  restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client dit-a\" ssh-ed25519 AAAA… dit-a
+  restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a\" ssh-ed25519 AAAA… dit-a
 ";
 
 pub(super) const ABOUT: &str = "\
@@ -744,9 +744,9 @@ EXAMPLE
 pub(super) const SETTINGS: &str = "\
 magvault settings — path.conf as the Settings screen edits it
 
-Server (admin): the eight roots, each checked (ok, created by the save, or the problem). `set`
+Server (admin): the nine roots, each checked (ok, created by the save, or the problem). `set`
 sends one request to serve, which checks again, writes path.conf, creates a missing root and
-logs it. A save moves no data; restart serve to use the new roots.
+logs it. A save moves no data; restart serve to use the new roots. It then fills event_folder.
 Client: its proxy cache, and the server host and user (a name only). `set` writes the
 client's own path.conf and logs it; nothing goes to the server.
 

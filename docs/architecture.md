@@ -33,7 +33,8 @@ flowchart LR
   subgraph Server
     GATE["gate (forced command)"]
     SPOOL[("incoming spool<br/>.clients/label/…")]
-    RES[(".results/…")]
+    RES[("event_folder/answers/")]
+    INBOX[("event_folder/inbox/sender/")]
     SERVE["serve"]
     DB[("SQLite database")]
     MAGS[("mags/ (magcard, ASC MHL)")]
@@ -45,7 +46,7 @@ flowchart LR
     ZM[("zmags (ZFS, 2–12 drives, parity)")]
     STUI["server TUI / CLI"]
     HELP["magvault-helper (root, sudo)"]
-    EVF[("events/ (D29)")]
+    EVF[("event_folder/events/ (D29)")]
   end
 
   EXT["outside scripts<br/>(group magvault-scripts)"]
@@ -55,7 +56,8 @@ flowchart LR
   GATE -- "answers, results" --> CUI
   GATE -. "proxies (rrsync -ro)" .-> PROX
   SPOOL --> SERVE
-  STUI -- "request files (.producer/)" --> SERVE
+  STUI -- "request files" --> INBOX --> SERVE
+  GATE -- "Job card requests" --> INBOX
   SERVE --> RES --> GATE
   SERVE --> DB
   SERVE --> MAGS
@@ -95,7 +97,8 @@ flowchart LR
 | `error.rs`, `out.rs`, `ui.rs` | One error type; operator output (`say!`) that the TUI can capture; the `Ui` trait pipelines talk through (CLI and TUI implement it). |
 | `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
 | `health.rs` | The health file for outside monitors (PLAN.md D34): serve judges what is wrong now and writes `app-health/1`; readers (`status --check`, the gate's `health`, the dashboard) read it with the 5-minute rule. Also checks that no archive dataset is shared (D38). |
-| `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into the `events:` folder. |
+| `event_folder.rs` | serve's folders for messages (PLAN.md D42): made with their modes and groups at every start, and moved once out of the incoming root when path.conf names an event folder. |
+| `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into `event_folder/events/`. |
 | `textfile.rs`, `time.rs`, `util.rs`, `hash.rs` (and `hash_consts.rs`), `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4 (with their constant tables); ASC MHL. |
 | `interrupt.rs` | Ctrl+C and SIGTERM: a flag that long loops (ingest, serve) check, so they stop cleanly and clean up. |
 
@@ -123,7 +126,7 @@ flowchart LR
 |---|---|
 | `published.rs` | The lists serve publishes for clients, one owner per format: a typed row, `render`, `parse` (projects, requirements, cameras, assignments, producers). serve writes them, the gate reads one, the client caches the same text. |
 | `lists.rs`, `lists/` | The lists admins and producers keep on the server for pickers: the shoot locations (`locations.txt`, D37), added and retired, and the people (`lists/people.rs`, `people.txt`, D39), added and renamed, each through serve and published to clients. |
-| `layout.rs` | Every folder and published file under the incoming root, with its mode: the spools, the answer folders, the lists for clients, the heartbeat (`FOLDERS`, `List`). |
+| `layout.rs` | Every folder and file Magvault exchanges with its senders, with its mode: the inboxes, the answer folders, the client spool, the lists for clients, the heartbeat (`FOLDERS`, `ClientRequests`, `List`), in the event folder or, without one, under the incoming root. |
 | `gate.rs` | Forced command of every client SSH key: upload spool (`rrsync -wo`), proxy download (`rrsync -ro`), results, and the small verbs (projects, job card, library). Never writes the database. |
 | `serve.rs` | The server daemon: commits uploaded mags, applies every request spool in sequence, publishes results, writes the event files, runs log retention, hosts the encoder, zmag and export workers. |
 | `projects/` | Projects and their log (`store`), the request / outcome files and their checks, one pass over every request queue (`spool`, `Sender`), applying requests (admin-only actions refused for other accounts), producer job cards, client assignment pull-back. |
@@ -139,14 +142,16 @@ flowchart LR
   the details, rsync copies it into the client's staging (or onto a field set) with hashes
   checked, then rsync uploads it through the gate into `<incoming>/.clients/<label>/<folder>/`
   with a `.ready` marker. `serve` verifies it, commits it in one transaction (rename into
-  `mags/`, rows in the database, a 320p encoder job) and writes `.results/<label>/<folder>.result`,
+  `mags/`, rows in the database, a 320p encoder job) and writes `answers/<label>/<folder>.result`,
   which the client reads back through the gate and marks the mag synced.
 - **Every server-side change is a request.** The server TUIs open the database read-only. An
-  action becomes a request file (`format: magvault-request/1`, numbered with `seq:`) in a spool:
-  `.admin/` for the admin (the account serve runs as; 0700, the only source of admin-only actions), `.producer/` for other local accounts (3770: sticky, so no account moves another's file), `.clients/<label>/jobcard|library/` for client keys (written
+  action becomes a request file (`format: magvault-request/1`, numbered with `seq:`) in its
+  sender's inbox in the event folder (D42): `inbox/admin/` for the admin (the account serve runs
+  as; 0700, the only source of admin-only actions), `inbox/producer/` for other local accounts
+  (3770: sticky, so no account moves another's file), `inbox/<label>/` for client keys (written
   by the gate). `serve` applies each in order inside a transaction and answers
-  `magvault-outcome/1`. Admin-only actions (encoder, settings, keys, zmags) are taken only from
-  `.admin/`; a request that is a link or has more than one link is refused, in every spool
+  `magvault-outcome/1` in `answers/<sender>/`. Admin-only actions (encoder, settings, keys,
+  zmags) are taken only from `inbox/admin/`; a request that is a link or has more than one link is refused, in every spool
   (one pass, `projects/spool.rs`). A request the database is too busy for waits in its spool,
   with the ones after it, and is tried again on the next pass (one WARN); after 10 minutes it is
   answered `failed`. An answer is `ok`, `refused` (a rule) or `failed` (not the sender's fault;
@@ -163,7 +168,7 @@ flowchart LR
 - **Events (D29).** A step records its event in `event_outbox`, inside its own transaction where
   it has one (a commit, a Logging sign-off, an export start, a drive-failing request) and just
   after it otherwise (a finished encode or zmag copy, a reconcile finding, a lost path). Every
-  2 s serve writes the pending ones as `magvault-event/1` files into the `events:` folder (0640
+  2 s serve writes the pending ones as `magvault-event/1` files into `event_folder/events/` (0640
   in a 2750 folder) and deletes the rows; files go after 30 days. Nothing reads the folder back.
 - **Exports and cold pulls.** The server's Library writes export requests (D35: the admin's
   only); serve keeps the export in the database and rewrites its `exportcard.txt`. The export
@@ -199,9 +204,9 @@ flowchart LR
 | Kind | Where |
 |---|---|
 | Which config | `--config <dir>`, else `MAGVAULT_CONFIG`, else `~/.config/magvault/config-dir`, else `/etc/magvault/config-dir`. |
-| Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …) and the optional `events:` folder (D29; `imports:` comes with D31); on a client also staging, the proxy cache and the server host / user. |
+| Paths | `<config>/path.conf`: the data roots (mags, db, proxies, bins, logs, incoming, profiles, …) and `event_folder` (D42; missing on an older install, which may have `events:`); on a client also staging, the proxy cache and the server host / user. |
 | Settings | `<config>/magvault.conf` (debug, encoder, log retention, producer keys, zmag auto-backup, …); camera and encoder profiles in `<config>/cameras/`, `<config>/encoders/`. |
-| State (server) | The SQLite database in the db root (schema 12; written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the spools and results under `incoming/`, `logs/`, `events/`; zmags under `/mnt/zmags/<name>/`. |
+| State (server) | The SQLite database in the db root (schema 12; written by serve, server ingest, reconcile and init only); `mags/`, `proxies/`, `bins/`, the uploads under `incoming/`, `event_folder/` (inboxes, answers, events), `logs/`; zmags under `/mnt/zmags/<name>/`. |
 | Accounts and groups (server) | `magvault` (the admin; serve; group `render` for VAAPI), `magvault-producer` (Project manager, reads the database), `magvaultclient` (every client key, through the gate), the spool group `magvault-spool` (may write mag files), and `magvault-scripts` for outside scripts (reads `events/`, never in `magvault-spool`), and `magvault-bins` for the people who take exports over Samba (an ACL on `bins`, `magvault bins grant`, D38). From Phase 10 (PLAN.md D32): one system user per key (`mg_<label>`) instead of `magvaultclient` and `magvault-producer`, with the groups `magvault-producers` (projects) and `magvault-admins` (system, zmags and destructive work) as independent flags. |
 | State (client) | Staging, the caches of server data (`*.cache`), the proxy cache, `issues.pending`, field sets on their drives. |
 | Secrets | A client's SSH private key lives only on that client; the server keeps public keys only (`<config>/client-keys.txt`). A key generated on the server is shown once and written to a file or USB drive, never stored. sudo passwords are typed each time and never stored or logged. There are no other secrets. |
@@ -241,7 +246,8 @@ compliance baseline name the same measures.
 | A mag's display name (D1, D2: `YYYY_MM_DD_Project_Camera_MagNN`) | `mag::names` (`display_name`, `word`, `camera_part`; `Names::load` for a screen) | Them; never a name joined by hand, never stored | test `a_name_joins_the_day_the_project_the_camera_and_the_number`, test `a_mag_is_named_in_the_project_in_context_else_its_first` |
 | Whether two project names are the same (D49: letter case does not count) | `projects::same_name` | It, wherever a project is found by name or a name is checked as free; never `==` or a hand-made lowercase compare on project names | test `project_names_are_the_same_in_any_letter_case`; review only for a compare that goes around it |
 | The files a client keeps between runs (its state, its caches, `synced` on a staging disk) | `client/state.rs` (`TEMPS`, `DUMPS`, `ISSUES`, the `*_CACHE` files, `synced()`, the shared SSH socket `ssh_control()`) | `state::X.at(cc)`; never a client file name written out | test `the_client_files_keep_the_names_existing_clients_already_have`; review only for a literal |
-| Where requests arrive and answers go; the files clients read; their modes | `layout.rs` (`ADMIN_SPOOL`, `PRODUCER_SPOOL`, `PRODUCER_ANSWERS`, `CLIENT_SPOOL`, `CLIENT_ANSWERS`, `List`, the file modes) | `layout::X.at(cfg)`, `List::X.file_name()`, `layout::SHARED_FILE`; never a folder name or mode written out | test `the_folders_and_files_keep_the_names_clients_and_the_gate_already_use`; review only for a literal |
+| Where requests arrive and answers go; the files clients read; their modes | `layout.rs` (`ADMIN_SPOOL`, `PRODUCER_SPOOL`, `PRODUCER_ANSWERS`, `ADMIN_ANSWERS`, `CLIENT_SPOOL`, `CLIENT_ANSWERS`, `ClientRequests`, `List`, the file modes) | `layout::X.at(cfg)`, `ClientRequests::of(cfg)`, `projects::my_spool` / `my_answers`, `List::X.file_name()`, `layout::SHARED_FILE`; never a folder name or mode written out | test `the_folders_and_files_keep_the_names_clients_and_the_gate_already_use`; review only for a literal |
+| Making those folders; the move into the event folder | `event_folder.rs` | `event_folder::prepare` (serve), `event_folder::mkdir_mode` | test `the_first_start_with_an_event_folder_applies_moves_and_leaves_links` |
 | `magvault.conf`: its name, its checks, and a setting read fresh (producer keys, zmag auto-backup) | `config::CONF_FILE`, `config::read_conf` (no file: empty; a file that cannot be read: an error, never "unset"); `config::Settings` / `ClientSettings` check every line at load (D50), `config::read_settings` the same for a fresh read | `config::load` / `load_client`; `projects::producer_keys`, `zmag::auto_backup` through `read_settings`; `zmag::set_auto_backup` | test `a_bad_server_value_names_the_file_line_and_key`, test `producer_keys_are_the_labels_of_every_producer_keys_line_read_fresh_and_checked`, test `a_job_card_is_answered_failed_while_the_producer_keys_cannot_be_read` |
 | A text file rewritten in place (cards, lists, counters) | `textfile::rewrite` (lock, version line, newer-version refusal) | `textfile::rewrite` | test `rewrite_gives_the_text_and_refuses_an_unreadable_or_newer_file`; review only for a rewrite that skips it |
 | The mag card's format | `magcard.rs` | Its parse and write functions | review only |

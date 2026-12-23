@@ -1,5 +1,5 @@
 //! The Project manager as serve applies it: one request in the producer spool, one answer in
-//! `.producer-results`, the database, the project logs, the daily log and the mag cards
+//! the answers folders, the database, the project logs, the daily log and the mag cards
 //! (PLAN.md "Project manager"; rulebook §7, Wave 4).
 
 // Setup helpers stop the test where a step fails (clippy.toml allows unwrap in #[test] fns).
@@ -211,6 +211,12 @@ fn a_merged_temp_is_not_reopened_nor_a_real_project_whose_name_is_taken_again() 
     assert!(!apply(&s, &request(A::Reopen, on(&old))).ok(), "an open real project has its name now");
 }
 
+/// The answer in the producers' folder (this test's own account is the admin).
+fn producers_answer(s: &Server, id: &str) -> projects::Outcome {
+    let answers = magvault::layout::PRODUCER_ANSWERS.at(&s.cfg);
+    projects::parse_outcome(&std::fs::read_to_string(answers.join(format!("{id}.result"))).unwrap())
+}
+
 #[test]
 fn every_request_is_answered_and_removed_even_a_malformed_one() {
     let s = server("pm-malformed");
@@ -221,8 +227,8 @@ fn every_request_is_answered_and_removed_even_a_malformed_one() {
     std::fs::write(spool.join(format!("{}.req", uuid(8))), r.render()).unwrap();
     std::fs::write(spool.join("not-a-uuid.req"), r.render()).unwrap();
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 3);
-    assert!(!projects::result(&s.cfg, &garbage).unwrap().ok(), "a malformed file");
-    assert!(!projects::result(&s.cfg, &uuid(8)).unwrap().ok(), "a request under another request's name");
+    assert!(!producers_answer(&s, &garbage).ok(), "a malformed file");
+    assert!(!producers_answer(&s, &uuid(8)).ok(), "a request under another request's name");
     assert_eq!(std::fs::read_dir(&spool).unwrap().count(), 0, "every file is removed");
     assert_eq!(projects_made(&s), 0, "nothing applied");
 }
@@ -316,7 +322,7 @@ fn admin_only_requests_come_only_from_the_admins_spool_and_only_as_plain_files()
     let r = forget(1);
     std::fs::write(producer.join(format!("{}.req", r.id)), r.render()).unwrap();
     assert_eq!(projects::apply_spool(&s.cfg, &s.db, &s.log), 1);
-    let o = projects::result(&s.cfg, &r.id).unwrap();
+    let o = producers_answer(&s, &r.id);
     assert!(!o.ok() && o.message.contains("admin"), "{}", o.message);
     // In the admin's spool: a symlink or a second hard link to an admin file is refused.
     let admin = magvault::layout::ADMIN_SPOOL.at(&s.cfg);

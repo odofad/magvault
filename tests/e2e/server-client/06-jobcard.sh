@@ -11,21 +11,24 @@ out=$(mc jobcard Field --require-fps 50 2>&1) && fail "normal key accepted"
 grep -q "WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it" "$CLI"/logs/*.log || fail "refusal not in the client log"
 wait_for 10 server_log_has "WARN   client    dit-a  Job card by client key dit-a refused" || true
 grep -q "WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)" "$SRV"/logs/*.log || fail "normal-key refusal not in the server log"
-[ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a/jobcard" 2>/dev/null)" ] || fail "a refused key left a request"
+[ -z "$(find "$SRV/event_folder/inbox/dit-a" -name '*.req')" ] || fail "a refused key left a request"
 [ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "Field changed by a normal key"
-# A request forged into the spool (rsync can write there) is still refused by serve.
-mkdir -p "$SRV/mags/.incoming/.clients/dit-a/jobcard"
+# A request forged into the key's inbox is still refused by serve; one uploaded into the
+# client spool (rsync can write there) is never read.
 FID=$(python3 -I -c "import uuid; print(uuid.uuid4())")
-printf 'format: magvault-request/1\nrequest_id: %s\naction: requirements\nproject: %s\nrequirements: fps=60\n' "$FID" "$(sql "select id from projects where name='Field'")" > "$SRV/mags/.incoming/.clients/dit-a/jobcard/$FID.req"
-for _ in $(seq 50); do [ -e "$SRV/mags/.incoming/.results/dit-a/jobcard-$FID.result" ] && break; sleep 0.1; done
-grep -q "^status: refused$" "$SRV/mags/.incoming/.results/dit-a/jobcard-$FID.result" || fail "forged Job card request not refused"
+UP="$SRV/mags/.incoming/.clients/dit-a/jobcard"; mkdir -p "$UP"
+printf 'format: magvault-request/1\nrequest_id: %s\naction: requirements\nproject: %s\nrequirements: fps=60\n' "$FID" "$(sql "select id from projects where name='Field'")" > "$UP/$FID.req"
+cp "$UP/$FID.req" "$SRV/event_folder/inbox/dit-a/$FID.tmp"; mv "$SRV/event_folder/inbox/dit-a/$FID.tmp" "$SRV/event_folder/inbox/dit-a/$FID.req"
+for _ in $(seq 50); do [ -e "$SRV/event_folder/answers/dit-a/$FID.result" ] && break; sleep 0.1; done
+grep -q "^status: refused$" "$SRV/event_folder/answers/dit-a/$FID.result" || fail "forged Job card request not refused"
 [ "$(sql "select requirements from projects where name='Field'")" = "fps=25" ] || fail "forged request applied"
+[ -e "$UP/$FID.req" ] || fail "an uploaded request file was read"; rm -r "$UP"
 grep -q "WARN   project   Job card by client key dit-a refused: not a producer key" "$SRV"/logs/*.log || fail "refused Job card not logged"
 pass "Job card list and card; a normal key is refused by the gate and, for a forged request, by serve"
 
 # Mark dit-a as a producer key (server setting; serve reads it without a restart).
 echo "producer_keys: dit-a" >> "$SCFG/magvault.conf"
-for _ in $(seq 50); do grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" 2>/dev/null && break; sleep 0.1; done
+for _ in $(seq 50); do grep -qx dit-a "$SRV/event_folder/answers/producers.txt" 2>/dev/null && break; sleep 0.1; done
 grep -q "^this key: producer" <<<"$(mc jobcard)" || { mc jobcard; fail "role producer"; }
 out=$(mc jobcard Field --require-resolution HD) || fail "producer Job card change"
 grep -q "^Field now requires 25 fps · HD$" <<<"$out" || { echo "$out"; fail "Job card message"; }
@@ -80,7 +83,7 @@ expect_fail "a retired name is not taken again" "was retired; a retired name is 
 sl=$(ms locations)
 grep -q "^Mara  *retired " <<<"$sl" && [ "$(tail -1 <<<"$sl")" = "2 in use, 1 retired" ] || { echo "$sl"; fail "server locations list"; }
 grep -q "INFO   lists     location-add by [a-z_][a-z0-9_-]*: location Ngorongoro-Crater added$" "$SRV"/logs/*.log || fail "location add not in the server log"
-wait_for 10 grep -q "Ngorongoro-Crater | in use" "$SRV/mags/.incoming/.results/locations.txt" || true
+wait_for 10 grep -q "Ngorongoro-Crater | in use" "$SRV/event_folder/answers/locations.txt" || true
 cl=$(mc locations) || fail "client locations"
 grep -qx "Ngorongoro-Crater" <<<"$cl" && ! grep -qx "Mara" <<<"$cl" && grep -q "^2 location(s), synced [0-3][0-9]/[01][0-9]/20[0-9][0-9] " <<<"$cl" || { echo "$cl"; fail "client locations list"; }
 expect_fail "a client does not change the list" "added and retired on the server" mc locations add Serengeti
@@ -95,7 +98,7 @@ ID=$(ms people | awk '/^John Smith /{print $NF}')
 [ "$(ms people | awk '/^John Smyth /{print $NF}')" = "$ID" ] || { ms people; fail "a correction keeps the id"; }
 expect_fail "correct names someone on the list" "is not on the people list" ms people correct "Nobody Here" X
 grep -q "INFO   lists     person-rename by [a-z_][a-z0-9_-]*: person John Smith is now John Smyth$" "$SRV"/logs/*.log || fail "rename not in the server log"
-wait_for 10 grep -q "| John Smyth |" "$SRV/mags/.incoming/.results/people.txt" || true
+wait_for 10 grep -q "| John Smyth |" "$SRV/event_folder/answers/people.txt" || true
 cp=$(mc people) || fail "client people"
 [ "$(head -1 <<<"$cp")" = "John Smyth" ] && grep -q "^1 people, synced [0-3][0-9]/[01][0-9]/20[0-9][0-9] " <<<"$cp" || { echo "$cp"; fail "client people list"; }
 expect_fail "a client does not change the people list" "people are added and corrected on the server" mc people add Ann

@@ -7,6 +7,7 @@ use crate::cardinfo::Requirements;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
+use crate::layout::ClientRequests;
 use crate::log::Log;
 use std::path::Path;
 use std::time::Duration;
@@ -40,48 +41,59 @@ pub fn export_producers(cfg: &Config, results: &Path) -> Result<()> {
 /// serve: the Job card requests clients sent through the gate (PLAN.md "Producer key",
 /// "Job card"), each client key's in order (the one spool pass, `spool.rs`). Only
 /// `requirements`, only from a producer key; logged with the key's label. The answer goes
-/// to `<results>/<label>/jobcard-<id>.result`, where the gate waits for it.
-pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path) -> usize {
-    use super::spool::{apply_clients, Held, Queue};
-    apply_clients(cfg, db, log, (spool, results), Queue::JobCard, &mut Held::default())
+/// to the key's folder in `results`, where the gate waits for it.
+pub fn apply_jobcards(cfg: &Config, db: &Db, log: &Log, requests: &ClientRequests, results: &Path) -> usize {
+    use super::spool::{apply_clients, Held};
+    apply_clients(cfg, db, log, (requests, results), &mut Held::default())
 }
 
 /// Gate side: queue a Job card request for this client and wait for serve's answer.
 pub fn gate_jobcard(
-    spool_mine: &Path,
+    requests: &ClientRequests,
     results: &Path,
     client: &str,
     project: &str,
     req: Requirements,
     timeout: Duration,
 ) -> Result<Outcome> {
-    let r = Request::requirements(project, req)?;
-    gate_request(spool_mine, results, client, r, crate::layout::JOBCARD, timeout)
+    gate_request(requests, results, client, Request::requirements(project, req)?, timeout)
 }
 
-/// Gate side: queue a client's request in its folder `sub` (`jobcard`, `library`), with the
-/// folder's next sequence number (D2), and wait for serve's answer
-/// (`<results>/<client>/<sub>-<id>.result`).
+/// Gate side: queue a client's request in its own folder, with the folder's next sequence
+/// number (D2), and wait for serve's answer.
 ///
 /// # Errors
 /// The request cannot be written, or serve does not answer in time (it stays queued).
-pub fn gate_request(
-    spool_mine: &Path,
+fn gate_request(
+    requests: &ClientRequests,
     results: &Path,
     client: &str,
     mut r: Request,
-    sub: &str,
     timeout: Duration,
 ) -> Result<Outcome> {
-    let dir = spool_mine.join(sub);
-    std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?;
+    let end = std::time::Instant::now() + timeout;
+    let dir = requests.folder(client);
+    match requests {
+        // Only serve may make it (`inbox/` is closed to the gate): within a pass of the
+        // key's first connection.
+        ClientRequests::Inbox(_) => {
+            while !dir.is_dir() {
+                if std::time::Instant::now() > end {
+                    crate::bail!("the server has no inbox for the key {client} yet; nothing was sent");
+                }
+                std::thread::sleep(POLL);
+            }
+        }
+        ClientRequests::Spool(_) => {
+            std::fs::create_dir_all(&dir).map_err(|e| Error::new(format!("cannot create {}: {e}", dir.display())))?
+        }
+    }
     r.seq = Some(super::request::next_request_seq(&dir)?);
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
         .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
-    let out = results.join(client).join(format!("{sub}-{}.result", r.id));
-    let end = std::time::Instant::now() + timeout;
+    let out = results.join(client).join(requests.answer_name(&r.id));
     loop {
         if let Ok(t) = std::fs::read_to_string(&out) {
             return Ok(parse_outcome(&t));
@@ -89,9 +101,12 @@ pub fn gate_request(
         if std::time::Instant::now() > end {
             crate::bail!("no answer from serve within {} s; the request stays queued", timeout.as_secs());
         }
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(POLL);
     }
 }
+
+/// How often the gate looks for serve's answer.
+const POLL: Duration = Duration::from_millis(200);
 
 #[cfg(test)]
 mod tests {

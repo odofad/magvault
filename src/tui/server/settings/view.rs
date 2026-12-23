@@ -39,6 +39,7 @@ pub fn check_text(c: &RootCheck) -> (String, Style) {
     match c {
         RootCheck::Exists => ("✓ exists".into(), good()),
         RootCheck::WillCreate => ("+ will be created".into(), Style::default()),
+        RootCheck::NotSet => ("· not set".into(), dim()),
         RootCheck::Error(e) => (format!("✖ {e}"), warn()),
     }
 }
@@ -114,7 +115,8 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     let others: Vec<&Row> = s.rows.iter().enumerate().filter(|(i, _)| *i != s.sel).map(|(_, r)| r).collect();
     let bad = others.iter().filter(|r| !r.check.ok()).count();
     lines.push(Line::raw(" Other roots"));
-    lines.push(Line::raw(format!("   {} ✓ exist or can be created", others.len() - bad)));
+    let unset = others.iter().filter(|r| r.check == RootCheck::NotSet).count();
+    lines.push(Line::raw(format!("   {} ✓ exist or can be created", others.len() - bad - unset)));
     if bad > 0 {
         lines.push(Line::styled(format!("   {bad} ✖ with an error"), warn()));
     }
@@ -150,12 +152,14 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
-        "  The eight path.conf roots: where Magvault keeps mags, proxies, bins, the",
-        "  database, logs, profiles and custom encodes. Admin only.",
+        "  The nine path.conf roots: where Magvault keeps mags, proxies, bins, the",
+        "  database, logs, profiles, custom encodes, and its event folder (events,",
+        "  requests and answers). Admin only.",
         "",
         "  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)",
         "  Each value is checked as it is typed: ✓ exists (and is writable),",
-        "  + will be created by the save, ✖ what is wrong.",
+        "  + will be created by the save, ✖ what is wrong. event_folder not set: an",
+        "  older install, with its requests and answers under mags/.incoming.",
         "  Ctrl+S sends the changed roots to serve, which checks them again, writes",
         "  path.conf and creates what is missing. Save is blocked while any root has",
         "  an error. A save moves no data: restart serve to use the new roots.",
@@ -200,7 +204,7 @@ mod tests {
                 "on disk   /srv/magvault/logs",
                 "edited    /var/log/magvault",
                 "Save is blocked while any root",
-                "7 ✓ exist or can be created",
+                "8 ✓ exist or can be created",
                 "magvault.conf (nothing yet)",
                 "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard",
             ] {

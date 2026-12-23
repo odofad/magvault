@@ -20,7 +20,7 @@ pub use client::{
     check_host, check_not_tmp, check_user, editable, load_client, save_settings, ClientConfig, ServerLink,
     CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST, SERVER_USER,
 };
-pub use server::{check_incoming, ensure_roots, load, Config, Paths, REQUIRED_ROOTS, SERVER_PATH_KEYS};
+pub use server::{check_incoming, ensure_roots, load, Config, Paths, EVENT_FOLDER, REQUIRED_ROOTS, SERVER_PATH_KEYS};
 pub use settings::{
     read_settings, unknown_keys, ClientSettings, Encoder, Settings, CLIENT_SETTINGS_KEYS, DEFAULT_COMMITTER_WAIT,
     SERVER_SETTINGS_KEYS,

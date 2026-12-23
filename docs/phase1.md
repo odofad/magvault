@@ -469,15 +469,14 @@ magvault --config /srv/mvtest/config init --root /srv/mvtest
 sudo groupadd -f magvault-spool
 id magvaultclient >/dev/null 2>&1 || sudo useradd -m -s /bin/sh magvaultclient
 sudo usermod -aG magvault-spool magvaultclient && sudo usermod -aG magvault-spool "$USER"
-magvault --config /srv/mvtest/config serve --once          # creates mags/.incoming/.clients and .results
-sudo chgrp magvault-spool /srv/mvtest/mags/.incoming/.clients /srv/mvtest/mags/.incoming/.results
-chmod 2770 /srv/mvtest/mags/.incoming/.clients && chmod 2750 /srv/mvtest/mags/.incoming/.results
+magvault --config /srv/mvtest/config serve --once          # creates mags/.incoming/.clients and event_folder/
+sudo chgrp magvault-spool /srv/mvtest/mags/.incoming/.clients /srv/mvtest/event_folder/answers
 sg magvault-spool -c "magvault --config /srv/mvtest/config serve"   # leave running in its own terminal
 
 # client key, locked to the gate
 ssh-keygen -t ed25519 -f ~/.ssh/magvault_dit-a -N ''
 sudo install -d -o magvaultclient -g magvaultclient -m 0700 ~magvaultclient/.ssh
-echo "restrict,command=\"/usr/local/bin/magvault gate --spool /srv/mvtest/mags/.incoming/.clients --results /srv/mvtest/mags/.incoming/.results --client dit-a\" $(cat ~/.ssh/magvault_dit-a.pub)" \
+echo "restrict,command=\"/usr/local/bin/magvault gate --spool /srv/mvtest/mags/.incoming/.clients --results /srv/mvtest/event_folder/answers --client dit-a\" $(cat ~/.ssh/magvault_dit-a.pub)" \
   | sudo tee ~magvaultclient/.ssh/authorized_keys >/dev/null
 sudo chown magvaultclient: ~magvaultclient/.ssh/authorized_keys && sudo chmod 0600 ~magvaultclient/.ssh/authorized_keys
 ssh-keyscan -H localhost >> ~/.ssh/known_hosts      # the client uses StrictHostKeyChecking=yes

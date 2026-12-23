@@ -53,10 +53,8 @@ pub fn server(name: &str) -> Server {
     let cfg = crate::config::load(&root.join("config")).unwrap();
     let db = Db::open(&cfg.paths.db_file()).unwrap();
     crate::db::ensure_schema(&db).unwrap();
-    for f in [crate::layout::PRODUCER_SPOOL, crate::layout::ADMIN_SPOOL, crate::layout::PRODUCER_ANSWERS] {
-        std::fs::create_dir_all(f.at(&cfg)).unwrap();
-    }
     let log = Log::new(&cfg.paths.logs);
+    crate::event_folder::make_folders(&cfg, &log).unwrap();
     Server { root, cfg, db, log }
 }
 

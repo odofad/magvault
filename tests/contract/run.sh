@@ -68,8 +68,8 @@ tick() { sleep 1.1; }
 SCFG="$W/server"; SRV="$W/srv"; CCFG="$W/client"; CLI="$W/cli"
 ms() { "$MV" --config "$SCFG" "$@"; }
 mc() { "$MV" --config "$CCFG" "$@"; }
-alive() { grep -q '^alive' "$SRV/mags/.incoming/.results/serve.alive" 2>/dev/null \
-  && grep -q '^alive' "$SRV/mags/.incoming/.producer-results/serve.alive" 2>/dev/null; }
+alive() { grep -q '^alive' "$SRV/event_folder/answers/serve.alive" 2>/dev/null \
+  && grep -q '^alive' "$SRV/event_folder/answers/producer/serve.alive" 2>/dev/null; }
 no_client_lines() { [ -z "$(find "$SRV/mags/.incoming/.clients" -name '.client-log*' 2>/dev/null)" ]; }
 
 # Fixed bytes (not random): the same hashes on every run and machine.
@@ -101,7 +101,7 @@ cat >> "$CCFG/path.conf" <<EOF
 # test only: run the gate locally instead of over SSH
 server_transport: local
 local_spool: $SRV/mags/.incoming/.clients
-local_results: $SRV/mags/.incoming/.results
+local_results: $SRV/event_folder/answers
 local_label: dit-a
 local_config: $SCFG
 EOF
@@ -204,7 +204,7 @@ run "usb status (synced)" mc usb status --scan-root "$USB"
 run "jobcard list" mc jobcard
 run "jobcard: normal key refused" mc jobcard Field --require-fps 50
 printf 'producer_keys: dit-a\n' >> "$SCFG/magvault.conf"
-wait_for 10 grep -qx dit-a "$SRV/mags/.incoming/.results/producers.txt" || die "producer key not published"
+wait_for 10 grep -qx dit-a "$SRV/event_folder/answers/producers.txt" || die "producer key not published"
 run "jobcard: producer key" mc jobcard Field --require-gop long-GOP
 run "gate ping" gate "ping" dit-a
 # The gate reads only /run/magvault/health (never MAGVAULT_HEALTH_FILE): none here.

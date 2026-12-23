@@ -40,7 +40,7 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 Readers cannot see:
 - the database (`db/`);
 - the config dataset, including keys, client files and `users.txt`;
-- the request spools and uploads in progress (`mags/.incoming/`);
+- requests and their answers (`event_folder/inbox/`, `event_folder/answers/`) and uploads in progress (`mags/.incoming/`);
 - the logs;
 - `.magvault/` inside a mag (card backups, internal);
 - folders being cleared (`mags/.clearing-*`).
@@ -62,7 +62,7 @@ catalogue: /tank/magvault/share/catalogue-1.sqlite
 mags: /tank/magvault/mags
 proxies: /tank/magvault/proxies
 bins: /tank/magvault/bins
-events: /tank/magvault/events
+events: /tank/magvault/event_folder/events
 health: /run/magvault/health
 ```
 

@@ -172,6 +172,7 @@ SHA-256 is computed at ingest, while the card is first read.
 - Magvault refuses to start an ingest if `incoming` is on a different filesystem from `mags/`.
 - The mags root may contain the hidden `.incoming` directory. It is not a mag and is ignored by mag listing.
 - A separate staging dataset is not used for ingest. It would require a second full copy.
+- It holds card uploads only (D42): requests and answers are in the event folder. An install without `event_folder:` keeps them here, in hidden folders, as before.
 
 ### Copy method
 
@@ -505,7 +506,7 @@ All privileged operations go through one small root-owned helper.
 Admin-only on the server. Client shows only client-relevant settings.
 
 **Server (admin only, running as `magvault`)**
-- Edit the eight `path.conf` roots (mags, proxies, bins, db, logs, cameras, encoders, custom_encode). The optional `events:` root (D29) is set in the file for now; Settings does not show it yet.
+- Edit the nine `path.conf` roots (mags, proxies, bins, db, logs, cameras, encoders, custom_encode, event_folder). `event_folder` is not set on an install from before D42; once set it stays set.
 - Future non-path settings live in `magvault.conf` and appear here when they exist.
 - Save writes the files.
 - Validate that paths exist or can be created.
@@ -548,7 +549,7 @@ Magvault has no internal user database. Access is the system user plus SSH keys.
 **Producer key** (optional) — Phase 2.
 - Most clients use a normal key. They cannot create projects.
 - A key is a producer key when its label is listed in `producer_keys:` in magvault.conf (the Key module has no toggle for it; from Phase 10 it is the `magvault-producers` group, set in the Key module, D32). That flag only affects the client Job card.
-- Server Project manager access is a separate login: user `magvault-producer`. The database is group-readable for it, not writable. The database stays in rollback-journal mode; `magvault-producer` opens it read-only. Every producer write goes through a producer spool that `serve` checks and applies: create, merge, rename, approve, edit requirements, close and reopen. Admin writes go through `serve` too, so there is one write path. The admin's requests go to their own spool (`.incoming/.admin`, 0700); admin-only actions are taken from there only, never from the shared producer spool, whoever owns a file in it, and a request that is not a plain file with one link is refused (security review 2026-12-12, S2). `magvault ui` as that account shows only the Project manager and a read-only dashboard. It is not the admin `magvault` user and not a gate key.
+- Server Project manager access is a separate login: user `magvault-producer`. The database is group-readable for it, not writable. The database stays in rollback-journal mode; `magvault-producer` opens it read-only. Every producer write goes through a producer spool that `serve` checks and applies: create, merge, rename, approve, edit requirements, close and reopen. Admin writes go through `serve` too, so there is one write path. The admin's requests go to their own spool (`inbox/admin/` in the event folder, 0700; D42); admin-only actions are taken from there only, never from the shared producer spool, whoever owns a file in it, and a request that is not a plain file with one link is refused (security review 2026-12-12, S2). `magvault ui` as that account shows only the Project manager and a read-only dashboard. It is not the admin `magvault` user and not a gate key.
 - This is not sudo. It does not grant ZFS, Prepare, or any root helper rights.
 - On the client it only edits the Job card on an open project. It cannot create a real project. Real project work is done by SSH to the server, not through the gate.
 - The Job card stays read-only for normal keys.
@@ -1255,7 +1256,7 @@ Magvault handles original camera media and production metadata. The main risks a
 | Log injection or secret leakage | Structured log lines. No keys, passwords, or full paths that leave the system in logs. |
 | Denial of service via large ingest | Free-space checks before copy. Incoming cleaned on failure. |
 | A docked zmag is hostile (zmags travel: offsite, other stations; security review 2026-12-12, S1, S3, S4, S8) | Imported without mounting and off the boot list, its type and every mount point checked, mounted with setuid, devices and exec off. serve never follows a link on a zmag (temp files, `mags/`, mag folders), and a pull refuses more than 256 MiB beside the hashed media. Media is always checked against the stored hashes. |
-| A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own spool (`.incoming/.admin`, 0700). The producer spool is sticky (3770). A request that is a link is refused. |
+| A local account sends admin-only requests (security review 2026-12-12, S2) | Admin-only actions (encoder, settings, keys, zmag) come only from the admin's own inbox (`event_folder/inbox/admin/`, 0700). Only serve can change `inbox/` itself, so nobody can put another folder in its place. The producers' inbox is sticky (3770). A request that is a link is refused. A file a client uploads is never read as a request (D42). |
 | An outside script is broken or hostile (D29, D31) | It never runs inside Magvault and never writes the database or mags. It reads event files (0640 in a 2750 folder) and writes only the imports folder (sticky 3770). Magvault never reads the events folder back. An import file is strict (one error refuses it all), size-capped, read like a request (plain file, one link), checked by serve on arrival and again when applied, carries only fields the database has (animals from `species.txt` only), and is applied by a person, adding values and never replacing them. Read access to mags for scripts is open (D29). |
 | Another app on the server reads the archive (D36, proposed) | Read-only by ACL (`magvault-readers`: `r-x`, never an owner, never in a writing group; the helper refuses such accounts). It reads a published catalogue, never the live database, so it cannot block serve. Writes come back only as imports (D31). See `docs/app-access.md`. |
 | Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
@@ -1460,7 +1461,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 | Export bins browser (read-only, shortcut to Library) | Built |
 | Key module (admin, generate or accept, USB export, discard on leave) | Built. USB export is removed in Phase 10 (D27). |
 | Logs viewer (file-based, 30-day default) | Built |
-| Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). The optional `events:` root is not shown yet. |
+| Settings (admin on server, client-relevant on client) | Built (the server's `path.conf` roots; the client's settings). `event_folder` among them (D42). |
 | Sudo helper (single root-owned binary, password every time) | Built |
 | Event files for outside scripts (D29) | Built 13 December 2026 (`482fd4c`) |
 | Profile Editor (admin) | Built 16 December 2026: the screen (dashboard `p`, the Encoder's `e`) and `magvault profiles` |
@@ -1893,7 +1894,7 @@ Settled on 12 December after the first lock: Install is a TUI screen with a CLI 
 
 At key points in its pipelines Magvault writes a small **event file**. Scripts of other parties (SpeciesNet on the CUDA machine, a message when a drive fails) watch the folder and run on their own. Magvault never runs a script, never waits for one, and never reads anything back from the events folder: the core stays within its own job (`docs/design-philosophy.md` §6), and a powerful outside script never touches Magvault.
 
-- **Where:** the `events:` root in `path.conf` (optional; `magvault init` writes `<root>/events`). No `events:` key: no events. serve creates it 2750; the admin gives it the group `magvault-scripts` and puts a script's account in that group (the same group writes the imports folder, D31).
+- **Where:** `event_folder/events/` (D42), or on an install without an event folder the `events:` root in `path.conf`. Neither: no events. serve creates it 2750; the admin gives it the group `magvault-scripts` and puts a script's account in that group (the same group writes the imports folder, D31).
 - **How:** the step records its event in the database **in the same transaction** where it can (table `event_outbox`, schema 5), so an event exists only for a step that is fully done. serve writes the pending events as files every 2 s and removes the rows. Recorded in the step's transaction, an event commits or fails with its step; recorded after a step (an encode or copy that has ended), a failure to record is a WARN and the step stands.
 - **File:** `<UTC time>-<seq>-<event>.txt`, one per event, written atomically, mode 0640, format `magvault-event/1` (`docs/formats.md`). `seq` only grows. Files older than 30 days are deleted by serve.
 - **Events now:** `mag-committed` (ingest or client upload in `mags/` and the database), `proxies-done` (an encode job done), `mag-logged` (a mag signed off Complete), `zmag-copy-done` (copied and verified), `export-started` (an export started, its cold pulls queued), `problem` (`kind:` `encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`).
@@ -2360,6 +2361,18 @@ event_folder/
 - **Two copies.** The general copy (`readers/`) leaves out the names of people. The fuller copy (`library/`) has them. Clients get the fuller one, because they need the people list to log.
 
 **Locked text to change when built (D27):** "Incoming staging", the security review's spool rows, `docs/formats.md` (requests, outcomes, the spools), `src/gate.rs`'s command list, `docs/app-access.md`.
+
+**Build steps** (23 December 2026, from the code as it is):
+1. **The event folder: inboxes, answers, events.** *Built 23 December 2026.*
+   - A new root `event_folder:` in `path.conf`. `magvault init` writes it. An install without it works as before, so an upgrade changes nothing until the admin sets it (Settings, then restart serve). How: `docs/sop/event-folder.md`.
+   - At its first start with the root set, serve applies what still waits, moves the answers and event files, and copies each old folder's group. A link stays at `.results`, for client key lines written before, and at the old `events:` folder, for scripts.
+   - `answers/admin/` is the admin's own; the two roles shared one folder before.
+   - Only serve writes in `inbox/`. The gate finds the inbox beside the answers folder its key line names, so key lines need no new option.
+   - No client key may be labelled `admin` or `producer`.
+   - A client's upload is never a request any more: `.clients/<label>/jobcard/` is not read.
+2. **`magvault-request/2`** waits for Phase 8: it needs D39's logging fields and D41's claims, and neither is built.
+3. **The lists for clients in their catalogue copy** wait for D36's catalogue. Until then clients get them as the text files in `answers/`.
+4. `imports/`, `claims/`, `readers/` and `library/` are made with the features that use them (D31, D41, D36).
 
 ### D43. Test stages (decided 2026-12-18)
 

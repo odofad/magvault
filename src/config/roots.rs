@@ -1,4 +1,4 @@
-//! The Settings module's server side (PLAN.md "Settings module"): the eight `path.conf`
+//! The Settings module's server side (PLAN.md "Settings module"): the nine `path.conf`
 //! roots, each checked (it exists and this account may write it, it can be created, or what
 //! is wrong), and the save that rewrites `path.conf` with new values (serve applies it, as
 //! every change: a `settings-save` request from the admin).
@@ -7,13 +7,24 @@
 //! created by the save. Every running Magvault process keeps the roots it started with, so
 //! serve is restarted to use the new ones.
 
-use super::server::REQUIRED_ROOTS;
+use super::server::{EVENT_FOLDER, REQUIRED_ROOTS};
 use crate::error::Result;
 use crate::textfile::atomic_write;
 use std::path::{Path, PathBuf};
 
-/// The roots the Settings screen edits, in its order (PLAN.md lists them).
-pub const ROOTS: &[&str] = REQUIRED_ROOTS;
+/// The roots the Settings screen edits, in its order (PLAN.md lists them): the required
+/// ones, then the event folder, which an install from before it does not have yet (D42).
+pub const ROOTS: &[&str] = &[
+    REQUIRED_ROOTS[0],
+    REQUIRED_ROOTS[1],
+    REQUIRED_ROOTS[2],
+    REQUIRED_ROOTS[3],
+    REQUIRED_ROOTS[4],
+    REQUIRED_ROOTS[5],
+    REQUIRED_ROOTS[6],
+    REQUIRED_ROOTS[7],
+    EVENT_FOLDER,
+];
 
 /// A root's check.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +33,8 @@ pub enum RootCheck {
     Exists,
     /// It does not exist; the save creates it.
     WillCreate,
+    /// An optional root with no value: what holds until it has one.
+    NotSet,
     /// What is wrong (the save is refused).
     Error(String),
 }
@@ -40,6 +53,9 @@ pub fn resolved(config: &Path, value: &str) -> PathBuf {
 /// Check `value` for root `key` (relative to the config folder `config`).
 pub fn check(config: &Path, key: &str, value: &str) -> RootCheck {
     let value = value.trim();
+    if value.is_empty() && key == EVENT_FOLDER {
+        return RootCheck::NotSet;
+    }
     if value.is_empty() {
         return RootCheck::Error("a path is required".into());
     }
@@ -103,8 +119,11 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
         if !ROOTS.contains(&k.as_str()) {
             crate::bail!("{k:?} is not a path.conf root");
         }
-        if let RootCheck::Error(e) = check(config, k, v) {
-            crate::bail!("{k}: {e}; nothing was saved");
+        match check(config, k, v) {
+            RootCheck::Error(e) => crate::bail!("{k}: {e}; nothing was saved"),
+            // Requests and answers have moved there: nothing moves them back.
+            RootCheck::NotSet => crate::bail!("{k}: a path is required; nothing was saved"),
+            RootCheck::Exists | RootCheck::WillCreate => {}
         }
         let old = now.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str()).unwrap_or("");
         said.push(format!("{k}: {old} → {}", v.trim()));
@@ -165,6 +184,8 @@ mod tests {
             "a shell's empty string is not a path"
         );
         assert!(matches!(check(c, "bins", &format!("'{root}/data'")), RootCheck::Error(_)));
+        assert_eq!(check(c, "event_folder", ""), RootCheck::NotSet, "an install from before it");
+        assert!(save(c, &[("event_folder".into(), " ".into())]).is_err(), "set, it stays set");
         // Relative values are under the config folder.
         assert_eq!(resolved(c, "cams"), c.join("cams"));
         let _ = std::fs::remove_dir_all(&s.root);

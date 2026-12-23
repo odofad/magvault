@@ -1,5 +1,5 @@
 //! One spool pass for every queue serve reads: the admin's, the producers', and each client
-//! key's Job card and Library folders.
+//! key's.
 //!
 //! Each request file is read safely (a plain file with one link: [`read_request`]), ordered
 //! by its `seq:` (D2), checked against what its queue lets its sender ask ([`allowed`]),
@@ -14,6 +14,9 @@ use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::ErrorKind;
+use crate::layout::{
+    ClientRequests, Folder, ADMIN_ANSWERS, ADMIN_SPOOL, CLIENT_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL,
+};
 use crate::log::Log;
 use crate::textfile::atomic_write_mode;
 use std::cell::{Cell, RefCell};
@@ -29,7 +32,7 @@ pub enum Sender {
     Admin { uid: u32, name: String },
     /// Any other local account (or the admin's, from the producers' spool).
     Producer { uid: u32, name: String },
-    /// A client key, from its folder in the client spool.
+    /// A client key, from its folder.
     Client { label: String },
 }
 
@@ -57,7 +60,7 @@ impl std::fmt::Display for Sender {
 
 /// A queue serve reads, which decides what its sender may ask and where the answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Queue {
+enum Queue {
     Admin,
     Producer,
     /// A client key's Job card requests: `requirements`, from a producer key. A client key
@@ -105,10 +108,10 @@ fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> 
 }
 
 /// Where a queue's answers go: `<answers>/<id>.result` for the admin and the producers,
-/// `<answers>/<label>/<sub>-<id>.result` for a client key, where the gate waits.
+/// the key's folder in `<answers>` for a client key, where the gate waits.
 enum Answers<'a> {
     Local(&'a Path),
-    Client { results: &'a Path, label: &'a str, sub: &'static str },
+    Client { requests: &'a ClientRequests, results: &'a Path, label: &'a str },
 }
 
 impl Answers<'_> {
@@ -118,13 +121,13 @@ impl Answers<'_> {
         }
         let path = match self {
             Answers::Local(dir) => dir.join(format!("{stem}.result")),
-            Answers::Client { results, label, sub } => {
+            Answers::Client { requests, results, label } => {
                 let dir = results.join(label);
-                if let Err(e) = std::fs::create_dir_all(&dir) {
-                    log.error("project", &format!("cannot make {} for the answer to {stem}: {e}", dir.display()), &[]);
+                if let Err(e) = crate::event_folder::mkdir_mode(&dir, crate::layout::CLIENT_ANSWERS_MODE) {
+                    log.error("project", &format!("no answer to {stem}: {}", e.msg()), &[]);
                     return;
                 }
-                dir.join(format!("{sub}-{stem}.result"))
+                dir.join(requests.answer_name(stem))
             }
         };
         if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE) {
@@ -380,45 +383,68 @@ impl Pass<'_> {
     }
 }
 
+/// The local queues, in the order they are applied, with where each is answered.
+const LOCAL: [(Folder, Queue, Folder); 2] =
+    [(ADMIN_SPOOL, Queue::Admin, ADMIN_ANSWERS), (PRODUCER_SPOOL, Queue::Producer, PRODUCER_ANSWERS)];
+
 /// `serve`: the admin's spool, then the producers', each in order. Returns how many were
 /// handled.
 pub fn apply_local(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
-    use crate::layout::{ADMIN_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL};
     let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
-    let answers = PRODUCER_ANSWERS.at(cfg);
-    let answers = Answers::Local(&answers);
-    pass.run(&ADMIN_SPOOL.at(cfg), Queue::Admin, None, &answers)
-        + pass.run(&PRODUCER_SPOOL.at(cfg), Queue::Producer, None, &answers)
+    let run =
+        |(from, queue, to): (Folder, Queue, Folder)| pass.run(&from.at(cfg), queue, None, &Answers::Local(&to.at(cfg)));
+    LOCAL.into_iter().map(run).sum()
 }
 
-/// `serve`: every client key's queue of this kind (`Queue::JobCard`) in the client spool
-/// `spool`, answered in `results`.
+/// `serve`: every client key's requests, each key's in order, answered in `results`.
 pub fn apply_clients(
     cfg: &Config,
     db: &Db,
     log: &Log,
-    (spool, results): (&Path, &Path),
-    queue: Queue,
+    (requests, results): (&ClientRequests, &Path),
     held: &mut Held,
 ) -> usize {
-    let sub = match queue {
-        Queue::JobCard => crate::layout::JOBCARD,
-        Queue::Admin | Queue::Producer => return 0,
-    };
-    let Ok(clients) = std::fs::read_dir(spool) else { return 0 };
-    let producers = if queue == Queue::JobCard { super::producer_keys(cfg) } else { Ok(Vec::new()) };
-    let pass = Pass::new(cfg, db, log, producers, held);
+    let Ok(clients) = std::fs::read_dir(requests.root()) else { return 0 };
+    let pass = Pass::new(cfg, db, log, super::producer_keys(cfg), held);
     let mut n = 0;
     for c in clients.flatten() {
         let label = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::valid_client(&label) {
+        if !crate::gate::client_label(&label) {
             continue;
         }
-        let answers = Answers::Client { results, label: &label, sub };
-        n += pass.run(&c.path().join(sub), queue, Some(&label), &answers);
+        let answers = Answers::Client { requests, results, label: &label };
+        n += pass.run(&requests.folder(&label), Queue::JobCard, Some(&label), &answers);
         if pass.busy.get() {
             break;
         }
+    }
+    n
+}
+
+/// `serve`, once, as the event folder takes over (PLAN D42): what still waits in the old
+/// folders, answered in the new ones. The clients' old request folders go with it: a client
+/// can upload files there, and from now on an upload is never a request.
+pub fn apply_left_behind(cfg: &Config, db: &Db, log: &Log) -> usize {
+    let mut held = Held::default();
+    let mut n = 0;
+    {
+        let pass = Pass::new(cfg, db, log, Ok(Vec::new()), &mut held);
+        for (from, queue, to) in LOCAL {
+            if let Some(old) = from.before(cfg) {
+                n += pass.run(&old, queue, None, &Answers::Local(&to.at(cfg)));
+            }
+        }
+    }
+    let old = ClientRequests::Spool(CLIENT_SPOOL.at(cfg));
+    let results = crate::layout::CLIENT_ANSWERS.at(cfg);
+    n += apply_clients(cfg, db, log, (&old, &results), &mut held);
+    let Ok(clients) = std::fs::read_dir(old.root()) else { return n };
+    for c in clients.flatten() {
+        let dir = old.folder(&c.file_name().to_string_lossy());
+        // Never read again: what cannot be removed here does nothing there.
+        let _ = std::fs::remove_file(dir.join(super::SEQ_FILE));
+        // Most clients have no such folder; one with something in it stays, unread.
+        let _ = std::fs::remove_dir(&dir);
     }
     n
 }
@@ -471,7 +497,10 @@ mod tests {
         let r = Request::export_create("cce28b9f-0000-4000-8000-0000000000f3", p, "Stolen").unwrap();
         std::fs::write(lib.join(format!("{}.req", r.id)), r.render()).unwrap();
         let log = Log::new(&s.root.join("logs"));
-        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::JobCard, &mut Held::default()), 0);
+        assert_eq!(
+            apply_clients(&s.cfg, &s.db, &log, (&ClientRequests::Spool(spool), &results), &mut Held::default()),
+            0
+        );
         assert!(crate::library::store::names(&s.db).unwrap().is_empty(), "no export made");
         assert!(lib.join(format!("{}.req", r.id)).exists(), "left alone, unread");
         let _ = std::fs::remove_dir_all(&s.root);
@@ -490,7 +519,10 @@ mod tests {
         std::fs::create_dir(lib.join(format!("{b}.req"))).unwrap();
         let logs = s.root.join("logs");
         let log = Log::new(&logs);
-        assert_eq!(apply_clients(&s.cfg, &s.db, &log, (&spool, &results), Queue::JobCard, &mut Held::default()), 2);
+        assert_eq!(
+            apply_clients(&s.cfg, &s.db, &log, (&ClientRequests::Spool(spool), &results), &mut Held::default()),
+            2
+        );
         for id in [a, b] {
             let answer = std::fs::read_to_string(results.join("dit-a").join(format!("jobcard-{id}.result"))).unwrap();
             assert!(answer.contains("status: refused") && answer.contains("not a plain request file"), "{answer}");
@@ -553,7 +585,7 @@ mod tests {
         std::fs::remove_file(&conf).unwrap();
         std::fs::create_dir(&conf).unwrap();
         let mut held = Held::default();
-        assert_eq!(apply_clients(&s.cfg, &s.db, &s.log, (&spool, &results), Queue::JobCard, &mut held), 1);
+        assert_eq!(apply_clients(&s.cfg, &s.db, &s.log, (&ClientRequests::Spool(spool), &results), &mut held), 1);
         let answer = std::fs::read_to_string(results.join("dit-a").join(format!("jobcard-{}.result", r.id))).unwrap();
         assert!(answer.contains("status: failed") && answer.contains("the producer keys cannot be read"), "{answer}");
         assert!(crate::testkit::log_text(&s.cfg.paths.logs)
@@ -579,7 +611,7 @@ mod tests {
         other.exec("BEGIN IMMEDIATE;").unwrap();
         let mut held = Held::default();
         assert_eq!(apply_local(&s.cfg, &s.db, &log, &mut held), 0, "nothing answered");
-        let answers = crate::layout::PRODUCER_ANSWERS.at(&s.cfg);
+        let answers = ADMIN_ANSWERS.at(&s.cfg);
         std::fs::create_dir_all(&answers).unwrap();
         for id in ids {
             assert!(spool.join(format!("{id}.req")).is_file(), "{id} still queued");

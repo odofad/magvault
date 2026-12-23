@@ -40,5 +40,5 @@ not() { ! "$@"; }
 # gate <words> [<client key>]: the client gate as SSH runs it for the key (default dit-a).
 gate() {
   SSH_ORIGINAL_COMMAND="$1" "$MV" gate --spool "$SRV/mags/.incoming/.clients" \
-    --results "$SRV/mags/.incoming/.results" --client "${2:-dit-a}"
+    --results "$SRV/event_folder/answers" --client "${2:-dit-a}"
 }

@@ -130,6 +130,9 @@ pub fn check_new_label(keys: &[ClientKey], label: &str) -> Result<()> {
     if !crate::gate::valid_client(label) {
         crate::bail!("a label is lower-case letters, digits and -, at most 32");
     }
+    if crate::layout::ROLES.contains(&label) {
+        crate::bail!("{label} is a role on the server, not a client; pick another label");
+    }
     if keys.iter().any(|k| k.label == label) {
         crate::bail!("there is a key labelled {label} already");
     }
@@ -147,9 +150,7 @@ pub fn add(config: &Path, label: &str, public: &str) -> Result<String> {
     }
     let (kind, blob) = parse_public(public)?;
     let mut keys = read(config)?;
-    if keys.iter().any(|k| k.label == label) {
-        crate::bail!("there is a key labelled {label} already");
-    }
+    check_new_label(&keys, label)?;
     if let Some(k) = keys.iter().find(|k| k.blob == blob) {
         crate::bail!("this key is {}'s already", k.label);
     }
@@ -308,6 +309,9 @@ mod tests {
         assert_eq!(add(c, "edit-suite-02", ED_B).unwrap(), ED_B_FP);
         assert!(add(c, "dit-cart-a", ED_B).unwrap_err().msg().contains("labelled dit-cart-a already"));
         assert!(add(c, "other", ED_A).unwrap_err().msg().contains("dit-cart-a's already"));
+        for role in ["admin", "producer"] {
+            assert!(add(c, role, ED_B).unwrap_err().msg().contains("is a role on the server"), "{role}");
+        }
         assert!(add(c, "Bad Label", ED_A).unwrap_err().msg().contains("not a client label"));
         let text = std::fs::read_to_string(path(c)).unwrap();
         assert!(text.starts_with("format: magvault-client-keys/1\ndit-cart-a ssh-ed25519 AAAAC3"), "{text}");

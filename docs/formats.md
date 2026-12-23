@@ -9,6 +9,10 @@ marked **recorded**, so any change to them shows up as a difference.
 
 ## Inventory
 
+`inbox/`, `answers/` and `events/` are in the event folder (`event_folder:` in path.conf, PLAN.md
+D42). An install without one has them under the incoming root as `.producer/`, `.admin/`,
+`.clients/<label>/jobcard/` (answered `jobcard-<id>.result`), `.producer-results/` and `.results/`.
+
 **Columns:**
 - **Crosses machines:** written on one machine and read on another (server ↔ client, or
   a field drive moved between machines). These need the two-step rollout.
@@ -35,24 +39,23 @@ marked **recorded**, so any change to them shows up as a difference.
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
 | `<db>/exports.lock` | `serve` (the export worker, Library requests) | `serve` | no | exempt (empty lock file, held while an export card is written or an export folder renamed) | — | no |
-| `.results/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | `format: magvault-projects/1` | `serve::exports_read_back_…` | yes |
-| `.results/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
-| `.results/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/2` | `serve::exports_read_back_…` | yes |
-| `.results/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/2` | `serve::exports_read_back_…` | yes |
+| `answers/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | `format: magvault-projects/1` | `serve::exports_read_back_…` | yes |
+| `answers/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
+| `answers/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/2` | `serve::exports_read_back_…` | yes |
+| `answers/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/2` | `serve::exports_read_back_…` | yes |
 | `<config>/locations.txt` | `serve` (`location-add`, `location-retire` from admins and producers) | `lists`, `magvault locations` | no | `format: magvault-locations/1` | `lists::the_list_is_added_to_retired_from_and_published` | no |
-| `.results/locations.txt` | `serve` | gate → client (`locations.cache`) | **yes** | `format: magvault-locations/1` | `lists::the_list_is_added_to_retired_from_and_published` | no |
+| `answers/locations.txt` | `serve` | gate → client (`locations.cache`) | **yes** | `format: magvault-locations/1` | `lists::the_list_is_added_to_retired_from_and_published` | no |
 | `<config>/people.txt` | `serve` (`person-add`, `person-rename` from admins and producers) | `lists::people`, `magvault people` | no | `format: magvault-people/1` | `people::people_are_added_once_renamed_by_id_and_published` | no |
-| `.results/people.txt` | `serve` | gate → client (`people.cache`) | **yes** | `format: magvault-people/1` | `people::people_are_added_once_renamed_by_id_and_published` | no |
-| `.results/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…`, `published::every_list_reads_back_what_it_wrote` | yes |
-| `.results/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
-| `.results/<label>/jobcard-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
-| `.results/<label>/library-<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | no |
-| `.results/serve.alive`, `.producer-results/serve.alive` | `serve` (every 2 s) | gate, `projects` | via the gate | exempt (ephemeral heartbeat) | `gate::serve_state_from_heartbeat` (reader) | yes |
-| `.producer/<id>.req` | `projects` CLI / server TUI (any account but serve's) | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
-| `.producer-results/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
-| `.clients/<label>/jobcard/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `.producer/seq`, `.admin/seq`, `.clients/<label>/jobcard/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
+| `answers/people.txt` | `serve` | gate → client (`people.cache`) | **yes** | `format: magvault-people/1` | `people::people_are_added_once_renamed_by_id_and_published` | no |
+| `answers/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…`, `published::every_list_reads_back_what_it_wrote` | yes |
+| `answers/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
+| `answers/<label>/<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
+| `answers/serve.alive`, `answers/producer/serve.alive` | `serve` (every 2 s) | gate, `projects` | via the gate | exempt (ephemeral heartbeat) | `gate::serve_state_from_heartbeat` (reader) | yes |
+| `inbox/producer/<id>.req` | `projects` CLI / server TUI (any account but serve's) | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `inbox/admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
+| `answers/producer/<id>.result`, `answers/admin/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
+| `inbox/<label>/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `inbox/<sender>/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
 | `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
@@ -111,15 +114,15 @@ reader's own "unreadable" case, given per row).
 
 | File | Version line | Reader | Another version | Round-trip test |
 |---|---|---|---|---|
-| `.results/projects.txt`, `projects.cache` | `magvault-projects/1` | `published::parse_projects` (client, and the gate's Job card name lookup) | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
-| `.results/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `published::parse_requirements` | empty list | same two |
-| `.results/cameras.txt`, `cameras.cache` | `magvault-cameras/2`: `id \| formats \| gammas \| gamuts \| short_name` (the profile's `short_name:`, or its id when it has none; a client names mags with it, PLAN.md D2); `/1` (no short name) and a list with no version line are read as `/1`, the id standing in | `published::parse_cameras` | empty list | same two |
-| `.results/assignments.txt`, `assignments.cache` | `magvault-assignments/2`: `mag_uuid \| project_uuid \| mag_number \| project_name \| kind`, a line for each project of each mag, in the order it joined them (PLAN.md D3); `/1` (one line a mag, no number: `mag_uuid \| project_uuid \| project_name \| kind`) and a list with no version line are read as `/1` | `published::parse_assignments` | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
-| `<config>/locations.txt`, `.results/locations.txt`, `locations.cache` | `magvault-locations/1`: `name \| state \| added_at \| added_by`, state `in use` or `retired`; the name in folder form (letters, digits, `-`; at most 24; PLAN.md D37) | `lists::parse_locations` | refused: the line or format is named, never an empty list (a client would offer no location) | `lists::the_list_is_added_to_retired_from_and_published`, `lists::a_bad_list_is_said_not_skipped` |
-| `<config>/people.txt`, `.results/people.txt`, `people.cache` | `magvault-people/1`: `id \| name \| added_at \| added_by`; the id a UUID, fixed for good (a camera operator and a clip's people point to it); the name one spelling (letters, digits, spaces and `-` `'` `.`; at most 48; PLAN.md D39) | `people::parse_people` | refused: the line or format is named, never an empty list | `people::people_are_added_once_renamed_by_id_and_published`, `people::a_bad_people_list_is_said_not_skipped` |
-| `.results/producers.txt` | `magvault-producers/1` | `published::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
-| `.results/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
-| `<id>.result`, `jobcard-<id>.result` | `magvault-outcome/1` (`status: ok`, `refused` or `failed`, PLAN D45; any other word is not done) | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip`, `request::a_failure_is_its_own_status_and_an_unknown_word_is_not_done` |
+| `answers/projects.txt`, `projects.cache` | `magvault-projects/1` | `published::parse_projects` (client, and the gate's Job card name lookup) | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
+| `answers/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `published::parse_requirements` | empty list | same two |
+| `answers/cameras.txt`, `cameras.cache` | `magvault-cameras/2`: `id \| formats \| gammas \| gamuts \| short_name` (the profile's `short_name:`, or its id when it has none; a client names mags with it, PLAN.md D2); `/1` (no short name) and a list with no version line are read as `/1`, the id standing in | `published::parse_cameras` | empty list | same two |
+| `answers/assignments.txt`, `assignments.cache` | `magvault-assignments/2`: `mag_uuid \| project_uuid \| mag_number \| project_name \| kind`, a line for each project of each mag, in the order it joined them (PLAN.md D3); `/1` (one line a mag, no number: `mag_uuid \| project_uuid \| project_name \| kind`) and a list with no version line are read as `/1` | `published::parse_assignments` | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
+| `<config>/locations.txt`, `answers/locations.txt`, `locations.cache` | `magvault-locations/1`: `name \| state \| added_at \| added_by`, state `in use` or `retired`; the name in folder form (letters, digits, `-`; at most 24; PLAN.md D37) | `lists::parse_locations` | refused: the line or format is named, never an empty list (a client would offer no location) | `lists::the_list_is_added_to_retired_from_and_published`, `lists::a_bad_list_is_said_not_skipped` |
+| `<config>/people.txt`, `answers/people.txt`, `people.cache` | `magvault-people/1`: `id \| name \| added_at \| added_by`; the id a UUID, fixed for good (a camera operator and a clip's people point to it); the name one spelling (letters, digits, spaces and `-` `'` `.`; at most 48; PLAN.md D39) | `people::parse_people` | refused: the line or format is named, never an empty list | `people::people_are_added_once_renamed_by_id_and_published`, `people::a_bad_people_list_is_said_not_skipped` |
+| `answers/producers.txt` | `magvault-producers/1` | `published::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
+| `answers/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
+| `<id>.result` | `magvault-outcome/1` (`status: ok`, `refused` or `failed`, PLAN D45; any other word is not done) | `request::parse_outcome` | a refusal naming the format | `request::outcome_roundtrip`, `request::a_failure_is_its_own_status_and_an_unknown_word_is_not_done` |
 | `role.cache` | `magvault-role/1` | `caches::parse_role` | role unknown | `caches::client_caches_roundtrip_…` |
 | `*.cam` | `magvault-camera/1` | `profiles::parse_camera` | invalid profile | `profiles::shipped_profiles_read_…` |
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
@@ -247,8 +250,8 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 
 **Request order (D2).** Every request writer takes the next number of its spool
 (`projects::next_request_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and
-writes it as `seq:`. The spools are the Project manager's (`.producer/`, one counter for
-every producer account) and each client key's Job card folder (a client's `library/` folder went with D35 and is never read). serve applies a spool's
+writes it as `seq:`. The spools are the Project manager's (`inbox/producer/`, one counter for
+every producer account; `inbox/admin/`) and each client key's `inbox/<label>/`. serve applies a spool's
 requests by `seq:`, lowest first; requests without one (written before D2, or unreadable)
 come after, in the spool's old order: oldest first for the Project manager, by file name
 for Job cards. The old order also breaks ties.

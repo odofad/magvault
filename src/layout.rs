@@ -1,21 +1,27 @@
-//! Every folder and published file Magvault keeps under the incoming root, with its mode:
-//! the spools requests arrive in, the folders serve answers in, and the files clients read.
+//! Every folder and published file Magvault exchanges with its senders, with its mode: the
+//! folders requests arrive in, the folders serve answers in, and the files clients read.
 //! serve makes the folders ([`FOLDERS`]); serve, the gate, the CLI and the TUIs find them
 //! here.
 //!
-//! PLAN D42 moves the spools and answers into `event_folder/inbox|answers` with MagStudio's
-//! layout; that is a change here. Phase 9's install checks read [`FOLDERS`].
+//! With an `event_folder:` in path.conf (PLAN D42, MagStudio's layout) requests are in
+//! `inbox/<sender>/` and answers in `answers/<sender>/`. An install without that line keeps
+//! them in the hidden folders under the incoming root. Card uploads stay under the incoming
+//! root either way: they must be on the mags dataset. Phase 9's install checks read
+//! [`FOLDERS`].
 //!
 //! Owners and groups are in `docs/sop/` (the admin account, `magvault-producer`,
 //! `magvault-spool`).
 
 use crate::config::Config;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// A folder serve makes under the incoming root, with its mode.
+/// A folder serve makes, with its mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Folder {
+    /// Its name under the incoming root, where there is no event folder.
     pub name: &'static str,
+    /// Its place in the event folder; `None` stays under the incoming root.
+    pub event: Option<&'static str>,
     pub mode: u32,
     /// What it holds, for install checks and the docs.
     pub what: &'static str,
@@ -23,39 +29,136 @@ pub struct Folder {
 
 impl Folder {
     pub fn at(&self, cfg: &Config) -> PathBuf {
-        cfg.paths.incoming.join(self.name)
+        match (&cfg.paths.event_folder, self.event) {
+            (Some(root), Some(place)) => root.join(place),
+            _ => cfg.paths.incoming.join(self.name),
+        }
+    }
+
+    /// Where it was before the event folder; `None` when it did not move.
+    pub fn before(&self, cfg: &Config) -> Option<PathBuf> {
+        let moved = cfg.paths.event_folder.is_some() && self.event.is_some();
+        moved.then(|| cfg.paths.incoming.join(self.name))
     }
 }
 
 /// The admin's requests: serve's account only (security review 2026-12-12, S2). Admin-only
 /// requests are taken from here and nowhere else.
-pub const ADMIN_SPOOL: Folder = Folder { name: ".admin", mode: 0o700, what: "the admin's requests" };
+pub const ADMIN_SPOOL: Folder =
+    Folder { name: ".admin", event: Some("inbox/admin"), mode: 0o700, what: "the admin's requests" };
 
 /// The producers' requests: sticky, so no account renames or removes another's request.
-pub const PRODUCER_SPOOL: Folder = Folder { name: ".producer", mode: 0o3770, what: "the producers' requests" };
+pub const PRODUCER_SPOOL: Folder =
+    Folder { name: ".producer", event: Some("inbox/producer"), mode: 0o3770, what: "the producers' requests" };
 
-/// serve's answers to the admin's and the producers' requests, and their heartbeat.
-pub const PRODUCER_ANSWERS: Folder =
-    Folder { name: ".producer-results", mode: 0o2750, what: "serve's answers to the admin and the producers" };
+/// serve's answers to the producers' requests, and the local accounts' heartbeat.
+pub const PRODUCER_ANSWERS: Folder = Folder {
+    name: ".producer-results",
+    event: Some("answers/producer"),
+    mode: 0o2750,
+    what: "serve's answers to the producers",
+};
 
-/// One folder per client key ([`CLIENT_FOLDER_MODE`]): its uploads, its Job card requests,
-/// its log lines.
+/// serve's answers to the admin's requests (without an event folder, the producers' folder).
+pub const ADMIN_ANSWERS: Folder = Folder {
+    name: ".producer-results",
+    event: Some("answers/admin"),
+    mode: 0o2750,
+    what: "serve's answers to the admin",
+};
+
+/// One folder per client key ([`CLIENT_FOLDER_MODE`]): its uploads and its log lines (and
+/// its Job card requests, without an event folder).
 pub const CLIENT_SPOOL: Folder =
-    Folder { name: ".clients", mode: 0o2770, what: "each client key's uploads and requests" };
+    Folder { name: ".clients", event: None, mode: 0o2770, what: "each client key's uploads" };
 
 /// What clients read: the lists ([`List`]), the heartbeat, and one folder of answers per key.
-pub const CLIENT_ANSWERS: Folder =
-    Folder { name: ".results", mode: 0o2750, what: "the lists for clients, the heartbeat, answers per key" };
+/// Any account may pass through it to its own answers; listing it takes its group.
+pub const CLIENT_ANSWERS: Folder = Folder {
+    name: ".results",
+    event: Some("answers"),
+    mode: 0o2751,
+    what: "the lists for clients, the heartbeat, answers per key",
+};
 
 /// Every folder serve makes, in the order it makes them.
-pub const FOLDERS: [Folder; 5] = [CLIENT_SPOOL, CLIENT_ANSWERS, PRODUCER_ANSWERS, ADMIN_SPOOL, PRODUCER_SPOOL];
+pub const FOLDERS: [Folder; 6] =
+    [CLIENT_SPOOL, CLIENT_ANSWERS, PRODUCER_ANSWERS, ADMIN_ANSWERS, ADMIN_SPOOL, PRODUCER_SPOOL];
 
-/// A client key's own folder in [`CLIENT_SPOOL`] (the gate makes it) and in
+/// The event folder itself: any account may pass through to the parts it may read.
+pub const EVENT_FOLDER_MODE: u32 = 0o755;
+/// `inbox/`: only serve makes, renames or removes a sender's folder in it, so no account can
+/// put a folder of its own where the admin's is (S2). Any account passes through to its own.
+pub const INBOX: &str = "inbox";
+pub const INBOX_MODE: u32 = 0o751;
+/// The senders that are roles, not client keys: no client key takes these names.
+pub const ROLES: [&str; 2] = ["admin", "producer"];
+
+/// Where client keys' requests are and how each is answered: serve reads them, the gate
+/// writes them. One rule for both.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClientRequests {
+    /// `inbox/<label>/<id>.req`, answered `answers/<label>/<id>.result`.
+    Inbox(PathBuf),
+    /// Without an event folder: `.clients/<label>/jobcard/<id>.req`, answered
+    /// `.results/<label>/jobcard-<id>.result`.
+    Spool(PathBuf),
+}
+
+impl ClientRequests {
+    /// As serve has them.
+    pub fn of(cfg: &Config) -> ClientRequests {
+        match &cfg.paths.event_folder {
+            Some(root) => ClientRequests::Inbox(root.join(INBOX)),
+            None => ClientRequests::Spool(CLIENT_SPOOL.at(cfg)),
+        }
+    }
+
+    /// As the gate finds them from the two folders its key line names (it may run without a
+    /// config).
+    ///
+    /// # Errors
+    /// The answers folder cannot be reached: which of the two holds cannot be told.
+    pub fn beside(spool: &Path, answers: &Path) -> crate::error::Result<ClientRequests> {
+        use crate::error::Context;
+        // Through the link the move leaves at `.results`.
+        let real = std::fs::canonicalize(answers).ctx(format!("cannot reach {}", answers.display()))?;
+        let named = real.file_name().and_then(|n| n.to_str()) == CLIENT_ANSWERS.event;
+        let inbox = real.parent().filter(|_| named).map(|p| p.join(INBOX)).filter(|p| p.is_dir());
+        Ok(inbox.map_or_else(|| ClientRequests::Spool(spool.to_path_buf()), ClientRequests::Inbox))
+    }
+
+    /// The folder with one folder per client key.
+    pub fn root(&self) -> &Path {
+        match self {
+            ClientRequests::Inbox(p) | ClientRequests::Spool(p) => p,
+        }
+    }
+
+    /// The folder of key `label`'s requests.
+    pub fn folder(&self, label: &str) -> PathBuf {
+        match self {
+            ClientRequests::Inbox(p) => p.join(label),
+            ClientRequests::Spool(p) => p.join(label).join(JOBCARD),
+        }
+    }
+
+    /// The answer to request `id`, in the key's folder of answers.
+    pub fn answer_name(&self, id: &str) -> String {
+        match self {
+            ClientRequests::Inbox(_) => format!("{id}.result"),
+            ClientRequests::Spool(_) => format!("{JOBCARD}-{id}.result"),
+        }
+    }
+}
+
+/// A client key's own folder in [`CLIENT_SPOOL`] (the gate makes it), in the inbox and in
 /// [`CLIENT_ANSWERS`] (serve makes it): setgid, the group's.
 pub const CLIENT_FOLDER_MODE: u32 = 0o2770;
 pub const CLIENT_ANSWERS_MODE: u32 = 0o2750;
 
-/// A client's Job card requests, in its spool folder; their answers are `jobcard-<id>.result`.
+/// A client's Job card requests in its spool folder, without an event folder; their answers
+/// are `jobcard-<id>.result`. (With one they are in `inbox/<label>/`, answered `<id>.result`.)
 /// (A client's Library requests went with D35: serve reads no `library/` folder.)
 pub const JOBCARD: &str = "jobcard";
 
@@ -72,8 +175,8 @@ pub const SHARED_FILE: u32 = 0o640;
 pub const REQUEST_FILE: u32 = 0o660;
 /// The health file: anyone may read it (outside monitors).
 pub const HEALTH_FILE: u32 = 0o644;
-/// The event folder for outside scripts (PLAN D29; `events:` in path.conf, not under the
-/// incoming root): setgid, the admin gives it a group.
+/// The event files for outside scripts (PLAN D29; `<event folder>/events`, or `events:` in
+/// path.conf without one): setgid, the admin gives it a group.
 pub const EVENTS_MODE: u32 = 0o2750;
 
 /// A list serve publishes for clients in [`CLIENT_ANSWERS`] (the gate reads it out).
@@ -120,9 +223,13 @@ mod tests {
     fn the_folders_and_files_keep_the_names_clients_and_the_gate_already_use() {
         // Wire and disk names (rulebook §8): the gate's key lines and clients name them.
         let names: Vec<&str> = FOLDERS.iter().map(|f| f.name).collect();
-        assert_eq!(names, [".clients", ".results", ".producer-results", ".admin", ".producer"]);
+        assert_eq!(names, [".clients", ".results", ".producer-results", ".producer-results", ".admin", ".producer"]);
+        let places: Vec<Option<&str>> = FOLDERS.iter().map(|f| f.event).collect();
+        let want = ["answers", "answers/producer", "answers/admin", "inbox/admin", "inbox/producer"];
+        assert_eq!(places[0], None, "uploads stay on the mags dataset");
+        assert_eq!(places[1..], want.map(Some));
         let modes: Vec<u32> = FOLDERS.iter().map(|f| f.mode).collect();
-        assert_eq!(modes, [0o2770, 0o2750, 0o2750, 0o700, 0o3770]);
+        assert_eq!(modes, [0o2770, 0o2751, 0o2750, 0o2750, 0o700, 0o3770]);
         let lists: Vec<&str> = List::ALL.iter().map(|l| l.file_name()).collect();
         assert_eq!(
             lists,
@@ -137,5 +244,32 @@ mod tests {
             ]
         );
         assert_eq!((JOBCARD, ALIVE_FILE, CLIENT_LOG), ("jobcard", "serve.alive", ".client-log"));
+    }
+    #[test]
+    fn the_folders_are_in_the_event_folder_only_when_path_conf_names_one() {
+        let s = crate::testkit::server("layout-places");
+        let root = s.cfg.paths.event_folder.clone().unwrap();
+        assert_eq!(ADMIN_SPOOL.at(&s.cfg), root.join("inbox/admin"));
+        assert_eq!(ADMIN_SPOOL.before(&s.cfg), Some(s.cfg.paths.incoming.join(".admin")));
+        assert_eq!(CLIENT_SPOOL.at(&s.cfg), s.cfg.paths.incoming.join(".clients"));
+        assert_eq!(CLIENT_SPOOL.before(&s.cfg), None);
+        let mut old = s.cfg.clone();
+        old.paths.event_folder = None;
+        assert_eq!(ADMIN_SPOOL.at(&old), old.paths.incoming.join(".admin"));
+        assert_eq!(ADMIN_ANSWERS.at(&old), PRODUCER_ANSWERS.at(&old), "one folder, as before");
+        assert_eq!(ADMIN_SPOOL.before(&old), None);
+        // The gate finds the inbox from the answers folder its key line names, or the link.
+        let answers = CLIENT_ANSWERS.at(&s.cfg);
+        std::fs::create_dir_all(&answers).unwrap();
+        std::fs::create_dir_all(root.join(INBOX)).unwrap();
+        let link = old.paths.incoming.join(".results");
+        std::os::unix::fs::symlink(&answers, &link).unwrap();
+        let inbox = std::fs::canonicalize(root.join(INBOX)).unwrap();
+        let beside = |a: &Path| ClientRequests::beside(&CLIENT_SPOOL.at(&s.cfg), a).unwrap();
+        assert_eq!(beside(&answers), ClientRequests::Inbox(inbox.clone()));
+        assert_eq!(beside(&link), ClientRequests::Inbox(inbox));
+        std::fs::remove_file(&link).unwrap();
+        std::fs::create_dir(&link).unwrap();
+        assert_eq!(beside(&link), ClientRequests::Spool(CLIENT_SPOOL.at(&s.cfg)), "an install without an event folder");
     }
 }

@@ -483,7 +483,7 @@ Fill in your own paths:
 | `<config>` | the config directory (the one `/etc/magvault/config-dir` points to) | `/home/magvault/config` |
 | `<home>` | the folder above it, if it is closed to others | `/home/magvault` (mode 0750) |
 | `<db>` | the `db` root from `path.conf` | `/srv/magvault/db` |
-| `<mags>` | the `mags` root | `/srv/magvault/mags` |
+| `<event_folder>` | the `event_folder` root | `/srv/magvault/event_folder` |
 
 ```
 # 1. Account and group; magvault joins the group (serve must read the producer's requests)
@@ -508,10 +508,9 @@ sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
 #    sudo setfacl -m u:<observer>:rx <db> && sudo setfacl -m u:<observer>:r <db>/magvault.sqlite
 
 # 4. Producer spool and results (serve creates them on its first start)
-sudo chgrp magvault-producer <mags>/.incoming/.producer <mags>/.incoming/.producer-results
-sudo chmod 3770 <mags>/.incoming/.producer && sudo chmod 2750 <mags>/.incoming/.producer-results
-# serve sets 3770 itself at start, and makes the admin's own spool .incoming/.admin (0700).
-#    <mags> and <mags>/.incoming must let the group pass through (x); 0755 already does
+sudo chgrp magvault-producer <event_folder>/inbox/producer <event_folder>/answers/producer
+# serve sets the modes itself at start (docs/sop/event-folder.md).
+#    every folder above <event_folder> must let the group pass through (x); 0755 already does
 
 # 5. Restart serve: it only gets the new group membership when it starts again
 sudo systemctl restart magvault-serve     # or stop and start `magvault serve` however it runs

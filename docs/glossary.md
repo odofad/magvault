@@ -94,7 +94,10 @@ Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow
 ## Outside tools
 
 **Event file**  
-A small `magvault-event/1` file serve writes into the `events:` folder when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back (PLAN.md D29).
+A small `magvault-event/1` file serve writes into `event_folder/events/` when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back (PLAN.md D29).
+
+**Event folder**  
+The one folder for messages to and from Magvault (`event_folder:` in path.conf, PLAN.md D42): `events/`, an `inbox/<sender>/` for each sender's requests, `answers/<sender>/` for serve's answers.
 
 **Import file**  
 A strict `magvault-import/1` file an outside tool writes into the `imports:` folder to offer values for a mag's Logging (animals, from D39). A person applies it; it is then deleted. Decided, comes with Phase 8 (PLAN.md D31).
@@ -131,10 +134,10 @@ The single root-owned binary that performs privileged operations (USB format/cle
 The server daemon (`magvault serve`, run as `magvault`). The only writer of the database: it commits uploaded mags, applies every request in order, and runs the encoder and zmag workers.
 
 **Request / outcome**  
-How every change on the server is asked for: a request file (`magvault-request/1`, numbered with `seq:`) in a spool, answered by serve with an outcome file (`magvault-outcome/1`). The server TUIs and the CLI only read the database and write requests.
+How every change on the server is asked for: a request file (`magvault-request/1`, numbered with `seq:`) in its sender's inbox, answered by serve with an outcome file (`magvault-outcome/1`). The server TUIs and the CLI only read the database and write requests.
 
 **Spool**  
-A folder of requests or uploads waiting for serve: `.producer/` for local accounts, `.clients/<label>/` for each client key (uploads, Job card and Library requests).
+A folder of card uploads waiting for serve: `mags/.incoming/.clients/<label>/` for each client key. Requests wait in an inbox (on an install without an event folder, in hidden folders beside the spool).
 
 **Temp project**  
 A project a client creates offline (or ingest creates for an unknown name) until it is assigned to a real project. Its mags get their 320p proxies when serve commits them, like every mag (PLAN.md D5).
