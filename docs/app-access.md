@@ -175,7 +175,7 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
     - **Mags already uploaded** get the same move once, by serve.
     - Works the same for D32's `mg_*` accounts.
 
-  **Decided (owner, 22 December 2026): (c). Built 23 December 2026.** serve moves the upload into `mags/.sealing-<folder>` (0700, its own) first and checks it there, so nothing can change between the check and the commit. The folder becomes 0750 as it is renamed into place. A move cut off half way goes on when the request is handled again. serve's start seals the mags from before; a mag pulled back from a zmag is sealed as it comes back.
+  **Decided (owner, 22 December 2026): (c). Built 23 December 2026.** serve moves the upload into `mags/.sealing-<folder>` (0700, its own) first and checks it there, so nothing can change between the check and the commit. The folder becomes 0750 as it is renamed into place. A move cut off half way goes on when the request is handled again. serve's start seals the mags from before; a mag pulled back from a zmag is sealed as it comes back. **Snapshots taken before the upgrade** still hold the open folders: under `mags/.zfs/snapshot/` the upload account can read the mags in them (never change them). An admin who minds removes those snapshots; new ones hold sealed folders.
 - **Names of people** (who ingested or logged a clip): left out of the general catalogue. Proposed: a fuller copy for the Library in its own folder and group (MagStudio `docs/event-folder.md`), when the Library is planned.
 
 ## 10a. Apps on another machine (decided 18 December 2026)

@@ -33,11 +33,20 @@ pub fn place(mags: &Path, folder: &str) -> PathBuf {
 /// again.
 ///
 /// # Errors
-/// A file of `from` that has a second name (someone could reach it by that one), before
-/// anything is moved; or an entry that cannot be moved.
+/// Before anything is moved: a file of `from` that has a second name (someone could reach it
+/// by that one), or a folder serve may not write. Or an entry that cannot be moved.
+/// Nothing is left in the sealing place: the client still has the mag and sends it again.
 pub fn take_in(from: &Path, mags: &Path, folder: &str) -> Result<PathBuf> {
-    one_name_each(from)?;
-    move_contents(from, mags, folder)
+    let moved = look(from, &crate::sys::writable).and_then(|found| {
+        found.movable()?;
+        found.one_name_each()?;
+        move_contents(from, mags, folder)
+    });
+    let half = place(mags, folder);
+    if moved.is_err() && half.exists() {
+        std::fs::remove_dir_all(&half).ctx(format!("cannot remove {}", half.display()))?;
+    }
+    moved
 }
 
 fn move_contents(from: &Path, mags: &Path, folder: &str) -> Result<PathBuf> {
@@ -77,18 +86,54 @@ fn own(dir: &Path, mode: u32) -> Result<()> {
         .ctx(format!("cannot close {}", dir.display()))
 }
 
-/// No file below `dir` has a second name (a hard link) by which it could be changed later.
-fn one_name_each(dir: &Path) -> Result<()> {
-    for e in std::fs::read_dir(dir).ctx(format!("cannot read {}", dir.display()))? {
-        let path = e.ctx(format!("cannot read {}", dir.display()))?.path();
-        let m = std::fs::symlink_metadata(&path).ctx(format!("cannot read {}", path.display()))?;
-        if m.is_dir() {
-            one_name_each(&path)?;
-        } else if m.nlink() > 1 {
-            crate::bail!("{} has a second name (a hard link)", path.display());
+/// What stands in the way of sealing a folder, by its path in it.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Found {
+    /// A file with a second name (a hard link), by which it could be changed later.
+    second_name: Option<String>,
+    /// A folder serve may not write: moving a folder writes in it, so the move would stop there.
+    shut: Option<String>,
+}
+
+impl Found {
+    fn one_name_each(&self) -> Result<()> {
+        match &self.second_name {
+            Some(f) => crate::bail!("{f} has a second name (a hard link)"),
+            None => Ok(()),
         }
     }
-    Ok(())
+
+    fn movable(&self) -> Result<()> {
+        match &self.shut {
+            Some(d) => crate::bail!("the folder {d} is not writable by the server's group; send folders as 2770"),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Look through everything below `top` before a move. `can_write` is the system's answer.
+fn look(top: &Path, can_write: &dyn Fn(&Path) -> bool) -> Result<Found> {
+    let mut found = Found::default();
+    let mut dirs = vec![top.to_path_buf()];
+    let named = |p: &Path| match p.strip_prefix(top) {
+        Ok(rel) if !rel.as_os_str().is_empty() => rel.display().to_string(),
+        _ => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+    };
+    while let Some(dir) = dirs.pop() {
+        if !can_write(&dir) {
+            found.shut.get_or_insert_with(|| named(&dir));
+        }
+        for e in std::fs::read_dir(&dir).ctx(format!("cannot read {}", named(&dir)))? {
+            let path = e.ctx(format!("cannot read {}", named(&dir)))?.path();
+            let m = std::fs::symlink_metadata(&path).ctx(format!("cannot read {}", named(&path)))?;
+            if m.is_dir() {
+                dirs.push(path);
+            } else if m.nlink() > 1 {
+                found.second_name.get_or_insert_with(|| named(&path));
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Can an account other than serve's change what is in this folder?
@@ -104,44 +149,90 @@ pub fn seal_committed(cfg: &Config, db: &Db, log: &Log) {
         Ok(m) => m,
         Err(e) => return log.warn("system", &format!("the mags were not looked at for sealing: {}", e.msg())),
     };
-    let mut sealed = 0;
-    for m in known {
+    let (mut moved, mut closed) = (0, 0);
+    for m in &known {
         match seal_one(&cfg.paths.mags, &m.folder, log) {
-            Ok(true) => sealed += 1,
-            Ok(false) => {}
+            Ok(Did::Moved) => moved += 1,
+            Ok(Did::Closed) => closed += 1,
+            Ok(Did::Nothing) => {}
             Err(e) => log
                 .warn("system", &format!("mag {} is not sealed: {}; tried again at the next start", m.folder, e.msg())),
         }
     }
-    if sealed > 0 {
-        log.info("system", &format!("{sealed} mag folder(s) sealed: the upload account cannot reach them any more"));
+    if moved + closed > 0 {
+        let n = moved + closed;
+        log.info(
+            "system",
+            &format!(
+                "{n} mag folder(s) sealed ({moved} from the upload account, {closed} of serve's own that others could enter)"
+            ),
+        );
+    }
+    let known: std::collections::BTreeSet<&str> = known.iter().map(|m| m.folder.as_str()).collect();
+    for folder in left_over(cfg, &known) {
+        log.warn(
+            "system",
+            &format!(
+                "{SEALING}{folder} in mags/ holds files of an upload that was never committed; it is left as it is"
+            ),
+        );
     }
 }
 
-/// Seal one committed mag; false when it is sealed, or not on the server.
-fn seal_one(mags: &Path, folder: &str, log: &Log) -> Result<bool> {
+/// Sealing places that no mag and no upload waiting for its commit accounts for: serve was
+/// stopped in the middle of a commit and the request went. Said at every start, never removed.
+fn left_over(cfg: &Config, known: &std::collections::BTreeSet<&str>) -> Vec<String> {
+    // A spool that cannot be read: nothing can be said of what waits in it.
+    let Ok(spool) = std::fs::read_dir(crate::layout::CLIENT_SPOOL.at(cfg)) else { return Vec::new() };
+    let clients: Vec<PathBuf> = spool.flatten().map(|e| e.path()).collect();
+    let waits = |folder: &str| clients.iter().any(|c| c.join(format!(".{folder}.ready")).exists());
+    let Ok(rd) = std::fs::read_dir(&cfg.paths.mags) else { return Vec::new() };
+    let mut out: Vec<String> = rd
+        .flatten()
+        .filter_map(|e| e.file_name().to_string_lossy().strip_prefix(SEALING).map(str::to_string))
+        .filter(|f| !known.contains(f.as_str()) && !waits(f))
+        .collect();
+    out.sort();
+    out
+}
+
+/// What [`seal_one`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Did {
+    /// The mag is sealed already, or not on the server.
+    Nothing,
+    /// The contents moved out of the upload account's folder.
+    Moved,
+    /// serve's own folder, closed where it is.
+    Closed,
+}
+
+/// Seal one committed mag. A mag that cannot be moved whole is not touched.
+fn seal_one(mags: &Path, folder: &str, log: &Log) -> Result<Did> {
     let (dir, half) = (mags.join(folder), place(mags, folder));
     let cut_off = half.is_dir();
     match std::fs::symlink_metadata(&dir) {
         Ok(m) if m.is_dir() && (cut_off || is_open(&m)) => {
             if m.uid() == crate::sys::own_ids().0 && !cut_off {
                 // serve's own (pulled back from a zmag): only its group and mode are open.
-                return close(&dir).map(|()| true);
+                return close(&dir).map(|()| Did::Closed);
             }
+            let found = look(&dir, &crate::sys::writable)?;
+            found.movable()?;
             // It is committed: a second name is said, and does not keep it open.
-            if let Err(e) = one_name_each(&dir) {
+            if let Err(e) = found.one_name_each() {
                 log.warn("system", &format!("mag {folder}: {}", e.msg()));
             }
             move_contents(&dir, mags, folder)?;
         }
-        Ok(_) => return Ok(false),
+        Ok(_) => return Ok(Did::Nothing),
         Err(_) if cut_off => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Did::Nothing),
         Err(e) => crate::bail!("cannot look at {}: {e}", dir.display()),
     }
     close(&half)?;
     std::fs::rename(&half, &dir).ctx(format!("cannot move {} into place", half.display()))?;
-    Ok(true)
+    Ok(Did::Moved)
 }
 
 #[cfg(test)]
@@ -194,6 +285,41 @@ mod tests {
         let e = take_in(&from, &s.cfg.paths.mags, &testkit::folder(M)).unwrap_err().to_string();
         assert!(e.contains("C1.MP4 has a second name"), "{e}");
         assert!(from.join("magcard.txt").is_file() && !place(&s.cfg.paths.mags, &testkit::folder(M)).exists());
+    }
+
+    #[test]
+    fn a_folder_serve_may_not_write_is_named_before_anything_moves() {
+        // Root may write anywhere, so the system's answer is given here.
+        let s = testkit::server("seal-shut");
+        let from = upload(&s);
+        let found = look(&from, &|p| !p.ends_with("A")).unwrap();
+        assert_eq!(found, Found { second_name: None, shut: Some("A".into()) });
+        let e = found.movable().unwrap_err().to_string();
+        assert_eq!(e, "the folder A is not writable by the server's group; send folders as 2770");
+        assert_eq!(look(&from, &|_| true).unwrap(), Found::default());
+    }
+
+    #[test]
+    fn a_refused_upload_leaves_no_sealing_place_and_one_nobody_claims_is_said() {
+        let s = testkit::server("seal-left");
+        let (mags, folder) = (&s.cfg.paths.mags, testkit::folder(M));
+        let from = upload(&s);
+        // Files an earlier, cut-off move brought there: refused with the upload.
+        std::fs::create_dir(place(mags, &folder)).unwrap();
+        std::fs::write(place(mags, &folder).join("half"), b"x").unwrap();
+        // While its request waits it is not left over; without one it is.
+        let ready = from.parent().unwrap().join(format!(".{folder}.ready"));
+        std::fs::write(&ready, b"").unwrap();
+        seal_committed(&s.cfg, &s.db, &s.log);
+        assert_eq!(testkit::log_text(&s.cfg.paths.logs), "");
+        std::fs::remove_file(&ready).unwrap();
+        seal_committed(&s.cfg, &s.db, &s.log);
+        let text = testkit::log_text(&s.cfg.paths.logs);
+        assert!(text.contains(&format!(".sealing-{folder} in mags/ holds files of an upload that was never committed")));
+        assert!(place(mags, &folder).join("half").is_file(), "never removed");
+        std::fs::hard_link(from.join("A/C1.MP4"), from.join("two")).unwrap();
+        assert!(take_in(&from, mags, &folder).is_err());
+        assert!(!place(mags, &folder).exists());
     }
 
     #[test]

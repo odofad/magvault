@@ -93,6 +93,14 @@ pub fn make_folders(cfg: &Config, log: &Log) -> Result<()> {
         let like = f.before(cfg).filter(|_| *f != layout::ADMIN_ANSWERS);
         make_like(&f.at(cfg), f.mode, like.as_deref(), log)?;
     }
+    // The group of the admin's answers gives nothing (0700); serve's own says so. The old
+    // folder's group came along on a server that moved early.
+    if cfg.paths.event_folder.is_some() {
+        let dir = layout::ADMIN_ANSWERS.at(cfg);
+        if let Err(e) = std::os::unix::fs::chown(&dir, None, Some(crate::sys::own_ids().1)) {
+            log.warn("system", &format!("cannot set the group of {}: {e}", dir.display()));
+        }
+    }
     // One serve does not own keeps its mode; serve still works, and says so.
     for (dir, mode) in strict {
         if let Err(e) = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)) {

@@ -2091,7 +2091,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 **Build steps** (23 December 2026, from the code as it is):
 1. **The catalogue and `share.txt`.** *Built 23 December 2026.* In `event_folder/readers/` (general) and `event_folder/library/` (fuller): D42 and MagStudio's event folder came after this section and replace its `share:` root. A server without an event folder publishes none. It holds what the database holds now; D39's logging fields, the species tables, claims and photos are added within `/1` with the features that fill them.
 2. **Sealing at commit** (option c), and once for the mags already uploaded. *Built 23 December 2026.* serve seals an upload before it checks it, so what is checked is what is committed. A mag pulled back from a zmag is sealed too: it got the upload group before.
-   - Hardware test of steps 1 and 2 on serval: `docs/tests/plans/phase8a-readaccess1-serval-20261224.md`.
+   - Hardware test of steps 1 and 2 on serval, 23 December 2026: passed, no step failed, 8 findings (`docs/tests/phase8a-readaccess1-serval-a8159dc-20261223.md` on its branch). Fixed the same day; the readers' groups (finding 4) come with step 3. One mag to a zmag from the Library waits for D7's marks; `magvault zmags copy` does it.
 3. **Readers on this machine:** the group's ACL on mags, proxies and exports, `magvault readers`, Settings → Apps with read access, the helper's verbs.
 4. **Snapshots** of mags and proxies, and Free snapshot space.
 5. **Reader keys** for apps on another machine. The sshd block only on the owner's go.
