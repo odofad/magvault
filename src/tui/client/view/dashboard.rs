@@ -153,7 +153,7 @@ fn local_pane(f: &mut Frame, local: Rect, app: &App) {
     let staged = match (n, k) {
         (0, 0) => " Local staging   empty".to_string(),
         (n, 0) => format!(" Local staging   {n} mag(s) waiting for the server"),
-        (0, k) => format!(" Local staging   {k} mag(s) on the server, kept (one backup)"),
+        (0, k) => format!(" Local staging   {k} on the server, kept"),
         (n, k) => format!(" Local staging   {n} waiting for the server · {k} on the server, kept"),
     };
     let (used, free) = app.snap.staging_usage;
@@ -179,6 +179,8 @@ fn local_pane(f: &mut Frame, local: Rect, app: &App) {
     if app.snap.sets.is_empty() && app.snap.drives.is_empty() {
         l.push(Line::styled(" No field drive connected.", dim()));
     }
+    let width = usize::from(local.width.saturating_sub(2));
+    let l: Vec<Line> = l.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
     f.render_widget(Paragraph::new(l).block(pane("3 Local media", false)), local);
 }
 
@@ -212,5 +214,18 @@ mod tests {
         assert!(!i.contains("reachable"), "{i}");
         press(&mut app, &[ch('d')]);
         assert!(screen(&app, 150, 42, "ingest-committer-down-details").contains("(magvaultclient@courage)"));
+    }
+    #[test]
+    fn local_media_is_whole_at_both_sizes() {
+        let mut s = snapshot();
+        s.staging_pending = Vec::new();
+        s.staging_synced = (0..19).map(|i| format!("mag-{i}")).collect();
+        s.staging_usage = (3_100_000_000, 10_700_000_000);
+        let app = App::new(s, Vec::new());
+        for (w, h) in [(120, 36), (150, 42)] {
+            let d = screen(&app, w, h, "dashboard-local-media");
+            assert!(d.contains("19 on the server, kept"), "{d}");
+            assert!(d.contains("3.1 GB") && d.contains("10.7 GB") && d.contains("free "), "{d}");
+        }
     }
 }

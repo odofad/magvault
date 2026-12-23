@@ -130,7 +130,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     while lines.len() + 1 < room {
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(cut(" Enter edit · Esc dashboard (asks if unsaved)", w), dim()));
+    lines.push(Line::styled(cut(" Enter edit · Esc dashboard", w), dim()));
     f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
 }
 

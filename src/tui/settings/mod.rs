@@ -165,23 +165,34 @@ impl Settings {
         }
     }
 
-    /// Typing a value: Enter keeps it (checked at once), Esc puts the old one back.
+    /// Typing a value: checked at every key; Enter keeps it, Esc puts the old one back.
     fn edit_key(&mut self, k: KeyEvent) {
         match k.code {
             KeyCode::Enter => {
                 let text = self.editing.take().map(|t| t.text().trim().to_string()).unwrap_or_default();
-                let config = self.config.clone();
+                self.check_row(&text);
                 if let Some(r) = self.rows.get_mut(self.sel) {
-                    r.check = check(&config, &r.key, &text);
                     r.value = text;
                 }
             }
-            KeyCode::Esc => self.editing = None,
-            _ => {
-                if let Some(t) = self.editing.as_mut() {
-                    t.key(&k);
-                }
+            KeyCode::Esc => {
+                self.editing = None;
+                let kept = self.row().map(|r| r.value.clone()).unwrap_or_default();
+                self.check_row(&kept);
             }
+            _ => {
+                let Some(t) = self.editing.as_mut() else { return };
+                t.key(&k);
+                let text = t.text().to_string();
+                self.check_row(&text);
+            }
+        }
+    }
+
+    /// The selected row's check, for `text` as its value.
+    fn check_row(&mut self, text: &str) {
+        if let Some(r) = self.rows.get_mut(self.sel) {
+            r.check = check(&self.config, &r.key, text.trim());
         }
     }
 
@@ -264,9 +275,16 @@ mod tests {
         assert_eq!(s.key(key(KeyCode::Char('y'))), Step::Leave);
         // Esc while typing puts the value back.
         s.key(key(KeyCode::Enter));
-        s.key(key(KeyCode::Char('x')));
+        s.editing.as_mut().unwrap().set("relative");
+        let before = s.rows[0].check.clone();
+        s.key(key(KeyCode::Char('/')));
+        s.editing.as_mut().unwrap().set("");
+        s.key(key(KeyCode::Char(' ')));
+        assert_eq!(s.rows[0].check, RootCheck::Error("a path is required".into()), "checked as it is typed");
+        assert_ne!(s.rows[0].check, before);
         s.key(key(KeyCode::Esc));
         assert_eq!(s.rows[0].value, "/elsewhere");
+        assert!(!matches!(&s.rows[0].check, RootCheck::Error(e) if e == "a path is required"), "the old value's check");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

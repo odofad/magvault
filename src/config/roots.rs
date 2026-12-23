@@ -126,6 +126,7 @@ pub fn save(config: &Path, changes: &[(String, String)]) -> Result<Vec<String>> 
             RootCheck::Exists | RootCheck::WillCreate => {}
         }
         let old = now.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str()).unwrap_or("");
+        let old = if old.is_empty() { "(not set)" } else { old };
         said.push(format!("{k}: {old} → {}", v.trim()));
     }
     for ((_, v), line) in changes.iter().zip(said.iter_mut()) {

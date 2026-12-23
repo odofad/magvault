@@ -57,10 +57,29 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     if app.jc_sending {
         d.push(Line::styled("  Sending the change to the server …", warn()));
     }
-    f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Job card", false)), right);
-    f.render_widget(
-        Paragraph::new(" ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help")
-            .style(dim()),
-        foot,
-    );
+    let width = usize::from(right.width.saturating_sub(2));
+    let d: Vec<Line> = d.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
+    f.render_widget(Paragraph::new(d).block(pane("Job card", false)), right);
+    // The key of a producer key only; `e` with another key says why it does nothing.
+    let change = if app.snap.producer == Some(true) { "e change · " } else { "" };
+    let keys = format!(" ↑↓ project · {change}r refresh · d details · Esc dashboard · F1 help");
+    f.render_widget(Paragraph::new(keys).style(dim()), foot);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tui::client::tests::*;
+
+    #[test]
+    fn the_change_key_is_shown_to_a_producer_key_only_and_wrapped_lines_keep_their_indent() {
+        let mut app = App::new(snapshot(), Vec::new());
+        app.screen = Screen::JobCard;
+        app.snap.producer = Some(false);
+        let d = screen(&app, 120, 36, "jobcard-operator");
+        assert!(!d.contains("e change"), "{d}");
+        assert!(d.contains("│  the project."), "the wrapped line keeps its indent\n{d}");
+        app.snap.producer = Some(true);
+        assert!(screen(&app, 120, 36, "jobcard-producer").contains("· e change ·"));
+    }
 }
