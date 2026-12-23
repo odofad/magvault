@@ -110,7 +110,7 @@ pub(super) const COMMANDS: &[Command] = &[
     server("bins", help::BINS, |c, cli| done(super::bins::server_bins(c, cli))),
     server("logging", help::LOGGING, |c, cli| done(super::logging::server_logging(c, cli))),
     server("profiles", help::PROFILES, |c, cli| done(super::profiles::server_profiles(c, cli))),
-    server("keys", help::KEYS, |c, cli| done(super::keys::server_keys(c, cli))),
+    server("keys", super::keys::HELP, |c, cli| done(super::keys::server_keys(c, cli))),
     server("zmags", super::zmags::HELP, |c, cli| done(super::zmags::server_zmags(c, cli))),
     server("readers", super::readers::HELP, |c, cli| done(super::readers::server_readers(c, cli))),
     server("snapshots", super::snapshots::HELP, |c, cli| done(super::snapshots::server_snapshots(c, cli))),

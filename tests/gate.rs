@@ -216,3 +216,65 @@ fn a_command_that_fails_is_not_a_refusal() {
     assert!(String::from_utf8(out.stderr).unwrap().contains("has not been uploaded"));
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// `gate --reader cuda …`: its status, and what it said on stdout and stderr.
+fn reader_gate(root: &std::path::Path, command: &str) -> (Option<i32>, String, String) {
+    let run = || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_magvault"))
+            .args(["gate", "--reader", "cuda", "--kbps", "500", "--mailbox"])
+            .arg(root.join("mailbox"))
+            .arg("--read")
+            .arg(format!("mags={0}/mags,catalogue={0}/readers", root.display()))
+            .arg("--rrsync")
+            .arg(root.join("rrsync"))
+            .env("SSH_ORIGINAL_COMMAND", command)
+            .env("PLANTED", "by the client")
+            .output()
+            .unwrap()
+    };
+    let mut out = run();
+    for _ in 0..5 {
+        if !String::from_utf8_lossy(&out.stderr).contains("Text file busy") {
+            break;
+        }
+        out = run();
+    }
+    let text = |b: Vec<u8>| String::from_utf8(b).unwrap();
+    (out.status.code(), text(out.stdout), text(out.stderr))
+}
+
+#[test]
+fn a_reader_key_copies_its_folders_only_one_at_a_time_and_leaves_its_lines() {
+    let (root, ..) = gate_dirs("gate-reader");
+    std::fs::create_dir_all(root.join("mailbox")).unwrap();
+    // A stand-in rrsync: says what it was given; a path `slow` takes a while, `broken` fails.
+    let script = "#!/bin/sh\necho \"$* | $SSH_ORIGINAL_COMMAND | $PLANTED\"\n\
+                  case \"$SSH_ORIGINAL_COMMAND\" in *slow*) sleep 2;; *broken*) exit 23;; esac\n";
+    std::fs::write(root.join("rrsync"), script).unwrap();
+    std::fs::set_permissions(root.join("rrsync"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let asked = |path: &str| reader_gate(&root, &format!("rsync --server --sender -te.L . {path}"));
+    let (code, out, err) = asked("mags/Mag18/");
+    let mags = root.join("mags");
+    let want =
+        format!("-ro {} | rsync --server --sender -te.L --bwlimit=500 --timeout=1800 . Mag18/ | \n", mags.display());
+    assert_eq!((code, out.as_str(), err.as_str()), (Some(0), want.as_str(), ""), "nothing of the client's environment");
+    assert_eq!(asked("mags/broken").0, Some(23), "rsync's own status");
+    let (code, out, err) = asked("proxies/db/");
+    assert_eq!((code, out.as_str()), (Some(i32::from(magvault::gate::REFUSED_EXIT)), ""));
+    assert!(err.contains(magvault::gate::REFUSED) && err.contains("(mags/, catalogue/)"), "{err}");
+    std::thread::scope(|s| {
+        let slow = s.spawn(|| asked("mags/slow"));
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        let (code, _, err) = asked("mags/Mag19");
+        assert!(code == Some(1) && err.contains("one transfer at a time"), "{code:?} {err}");
+        assert_eq!(reader_gate(&root, "folders").0, Some(0), "asking is no transfer");
+        assert_eq!(slow.join().unwrap().0, Some(0));
+    });
+    let lines = std::fs::read_to_string(root.join("mailbox/cuda").join(magvault::layout::CLIENT_LOG)).unwrap();
+    for want in
+        ["INFO read mags/Mag18/ (0 s)", "WARN reading mags/broken ended with status 23", "WARN command refused by"]
+    {
+        assert!(lines.contains(want), "{want}\n{lines}");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}

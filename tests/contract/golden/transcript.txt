@@ -14,12 +14,12 @@ SERVER COMMANDS (config without `mode: client`)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
-  authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
+  authorized-keys  the keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
   logging     log clips: a mag's clips and their fields, set, complete, revert
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
-  keys        client keys: list, add a public key, generate a pair, revoke (admin)
+  keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
   snapshots   the daily snapshots of mags and proxies, and freeing their space (admin)
@@ -280,12 +280,13 @@ EXAMPLE
 ### help authorized-keys
 $ magvault help authorized-keys
 --- stdout
-magvault authorized-keys — client keys for sshd (server)
+magvault authorized-keys — the keys for sshd (server)
 
 Prints the client keys the Key module manages (<config>/client-keys.txt), one
 authorized_keys line each: `restrict` and the gate as the forced command, for the client
-user magvaultclient. Any other user gets nothing. sshd runs it; it is not run by hand.
-Nothing edits authorized_keys.
+user magvaultclient. For magvaultreader: the reader keys (reader-keys.txt), for programs on
+other machines (docs/sop/reader-keys.md). Any other user gets nothing. sshd runs it; it is
+not run by hand. Nothing edits authorized_keys.
 
 USAGE
   magvault --config <server config> authorized-keys <user>
@@ -419,6 +420,9 @@ FLAGS
   --results <dir>    the server's answers for clients (event_folder/answers)
   --client <label>   this client's name (letters, digits, '-')
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
+  --reader <label>   a reader key instead (a program on another machine): only rsync from
+                     the folders in --read <folder>=<path>,…, and `folders`, which lists
+                     them; --mailbox <dir> its log lines, --kbps <n> its limit
 
 EXAMPLE
   restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a" ssh-ed25519 AAAA… dit-a
@@ -532,15 +536,17 @@ EXAMPLE
 ### help keys
 $ magvault help keys
 --- stdout
-magvault keys — the client keys (server, admin)
+magvault keys — the client keys and the reader keys (server, admin)
 
 The keys sshd serves through `magvault authorized-keys`. Each change is a request that serve
 applies and logs; nothing edits authorized_keys. A label is lower-case letters, digits and
--, at most 32.
+-, at most 32. With --folders the key is a reader key: a program on another machine copies
+those folders with rsync over SSH, and can do nothing else (docs/sop/reader-keys.md).
 
 USAGE
-  magvault keys [list]                    label, type and fingerprint of each key
-  magvault keys add <label> <public key>  a key the client made (the whole .pub line, or -
+  magvault keys [list]                    label, type and fingerprint of each key, and what
+                                          a reader key may read
+  magvault keys add <label> <public key>  a key made elsewhere (the whole .pub line, or -
                                           to read it from stdin)
   magvault keys generate <label> [--out <file>]
                                           a new pair; the private key is printed once (on a
@@ -548,11 +554,18 @@ USAGE
                                           file only its owner can read. Never kept on the
                                           server: not handed over, it is discarded and its
                                           public key revoked
-  magvault keys revoke <label> [--yes]    that client can no longer log in (asks first)
+  magvault keys set <label> [--folders <a,b>] [--kbps <n>]
+                                          change what a reader key may read, or its limit
+  magvault keys revoke <label> [--yes]    that key can no longer log in (asks first)
+  --folders <a,b>       (add, generate) makes it a reader key for these: catalogue,
+                        catalogue-people (with the names of people), mags, proxies,
+                        exports, events
+  --kbps <n>            at most n KiB per second for a reader key (0: no limit)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
   magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
+  magvault keys add cuda "ssh-ed25519 AAAA…" --folders catalogue,mags,proxies --kbps 50000
 --- stderr
 --- exit 0
 
@@ -770,6 +783,8 @@ USAGE
   magvault readers add <account> [--people]
   magvault readers remove <account> [--yes]
   magvault readers setup
+  magvault readers add magvaultreader [--people]
+                              for programs on other machines: `magvault keys --help`
 
   --people   also the catalogue with the names of people (event_folder/library/). add
              without it takes that away again
@@ -777,7 +792,8 @@ USAGE
 add makes the groups magvault-readers and magvault-library the first time, and lets them
 read what is there: this can take a while on a large archive. setup does that part alone,
 to mend it. The account must exist; one that writes anything of Magvault's is refused. Each
-action asks the sudo password and is logged. A program sees the change at its next start.
+action asks the sudo password and is logged. magvaultreader is the account all reader keys
+log in as; add makes it when it is not there. A program sees the change at its next start.
 
 EXAMPLE
   magvault readers add speciesnet
@@ -2142,7 +2158,7 @@ error: --role and --layout are for `zmags new`
 $ ms keys
 --- stdout
 label                             type                  fingerprint
-no client keys yet (`magvault keys add` or `keys generate`)
+no keys yet (`magvault keys add` or `keys generate`)
 --- stderr
 --- exit 0
 
@@ -2187,6 +2203,42 @@ error: there is no key labelled "nope" (see `magvault keys`)
 $ ms keys revoke cart-a --yes
 --- stdout
 client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
+--- stderr
+--- exit 0
+
+### keys add: a reader key
+$ ms keys add cuda ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn --folders mags,catalogue --kbps 5000
+--- stdout
+reader key cuda added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it may read catalogue, mags, at most 5000 KiB/s
+--- stderr
+adding cuda (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
+--- exit 0
+
+### keys add: a reader key for no folder there is
+$ ms keys add cudb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn --folders db
+--- stdout
+--- stderr
+error: "db" is not one of: catalogue, catalogue-people, mags, proxies, exports, events
+--- exit 1
+
+### keys set
+$ ms keys set cuda --folders exports,mags
+--- stdout
+reader key cuda may read mags, exports, at most 5000 KiB/s
+--- stderr
+--- exit 0
+
+### authorized-keys: the reader keys
+$ ms authorized-keys magvaultreader
+--- stdout
+restrict,command="/home/claude/magvault/target/release/magvault gate --reader cuda --mailbox <W>/srv/event_folder/inbox/.reader-keys --read mags=<W>/srv/mags,exports=<W>/srv/bins --kbps 5000" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn magvault:cuda
+--- stderr
+--- exit 0
+
+### keys revoke: a reader key
+$ ms keys revoke cuda --yes
+--- stdout
+reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 --- stderr
 --- exit 0
 

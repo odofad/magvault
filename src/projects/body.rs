@@ -73,8 +73,19 @@ pub struct SettingsBody {
 pub struct KeyBody {
     /// The client's label (file: `name:`).
     pub label: String,
-    /// `key-add`: the public key line, `<type> <base64>`. Never a private key.
+    /// `key-add`, `reader-key-add`: the public key line, `<type> <base64>`. Never a private
+    /// key.
     pub public_key: String,
+    /// `reader-key-add`, `reader-key-set`: what the key may read (file: `folders:`, `kbps:`).
+    pub reads: Option<crate::keys::reader::Reads>,
+}
+
+impl KeyBody {
+    /// Its lines in the file; an empty one is left out.
+    fn fields(&self) -> [(&'static str, String); 4] {
+        let (folders, kbps) = self.reads.as_ref().map(|r| (r.folders(), r.limit())).unwrap_or_default();
+        [("name", self.label.clone()), ("public_key", self.public_key.clone()), ("folders", folders), ("kbps", kbps)]
+    }
 }
 
 /// The Zmag manager (admin only).
@@ -211,10 +222,7 @@ impl Body {
                     s.push_str(&format!("setting: {k} {v}\n"));
                 }
             }
-            Body::Keys(b) => {
-                line("name", &b.label);
-                line("public_key", &b.public_key);
-            }
+            Body::Keys(b) => b.fields().iter().for_each(|(k, v)| line(k, v)),
             Body::Zmag(b) => {
                 line("name", b.name(action));
                 line("notes", &b.said);
@@ -246,7 +254,12 @@ impl Body {
             }
             Group::Settings => Body::Settings(SettingsBody { roots: parse_settings(kv) }),
             Group::Keys => {
-                let b = KeyBody { label: get("name"), public_key: get("public_key") };
+                let reads = if action.keys().contains(&super::Slot::Folders) {
+                    Some(crate::keys::reader::Reads::parse(&get("folders"), &get("kbps"))?)
+                } else {
+                    None
+                };
+                let b = KeyBody { label: get("name"), public_key: get("public_key"), reads };
                 check_card_field("project name", &b.label)?;
                 Body::Keys(b)
             }

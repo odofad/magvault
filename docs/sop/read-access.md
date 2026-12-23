@@ -27,6 +27,8 @@ Check it as the program sees it:
 sudo -u speciesnet cat /srv/magvault/event_folder/readers/share.txt
 ```
 
+A program on **another machine** gets a reader key instead: `docs/sop/reader-keys.md`.
+
 ## Take it away
 
 Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs.

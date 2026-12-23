@@ -9,7 +9,7 @@ use crate::config::Config;
 use crate::log::Log;
 use crate::shared::acl::{group_gives, Which};
 use crate::shared::reader_access::{refusal, Walk};
-pub use crate::shared::reader_access::{valid_account, LIBRARY_GROUP, READERS_GROUP};
+pub use crate::shared::reader_access::{valid_account, LIBRARY_GROUP, READERS_GROUP, READER_USER};
 use crate::util::full_path;
 use crate::zmag::helper::{Give, Op};
 use std::path::{Path, PathBuf};
@@ -37,6 +37,46 @@ pub struct Access {
     pub share_people: Option<PathBuf>,
     /// The archive's folders, as the helper takes them ([`folders`]).
     pub folders: Vec<String>,
+    /// The reader keys (programs on other machines) that cannot read what they may.
+    pub keys: KeysState,
+}
+
+/// Is [`READER_USER`] ready for the reader keys there are?
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum KeysState {
+    /// Ready, or no reader keys.
+    #[default]
+    Fine,
+    /// The account has no read access: no reader key works.
+    NoAccount,
+    /// A key may read the names of people, and the account may not.
+    NoPeople,
+}
+
+impl KeysState {
+    fn of(keys: &[crate::keys::Key], readers: &[Reader]) -> KeysState {
+        use crate::keys::reader::Part;
+        let people = keys.iter().filter_map(|k| k.reads.as_ref()).any(|r| r.parts.contains(&Part::CataloguePeople));
+        match readers.iter().find(|r| r.account == READER_USER) {
+            _ if keys.is_empty() => KeysState::Fine,
+            None => KeysState::NoAccount,
+            Some(r) if people && !r.people => KeysState::NoPeople,
+            Some(_) => KeysState::Fine,
+        }
+    }
+}
+
+/// What to do about the reader keys' account; `None` when it is ready.
+pub fn keys_problem(a: &Access) -> Option<String> {
+    match a.keys {
+        KeysState::Fine => None,
+        KeysState::NoAccount => Some(format!(
+            "reader keys cannot log in: {READER_USER} has no read access; Settings → a → m, or `magvault readers add {READER_USER}`"
+        )),
+        KeysState::NoPeople => Some(format!(
+            "a reader key may read the names of people and {READER_USER} may not; Settings → a → p on it, or `magvault readers add {READER_USER} --people`"
+        )),
+    }
 }
 
 impl Access {
@@ -64,6 +104,11 @@ impl Access {
 pub fn refused(op: &Op) -> Option<String> {
     let ask = |name: &str, args: &[&str]| Cmd::new(name).args(args).c_locale().timeout(crate::cmd::QUICK).run().ok();
     match op {
+        // The helper makes this one; it needs only the event folder.
+        Op::ReadersAdd { account, folders, .. } if account == READER_USER => {
+            let none = folders.last().is_some_and(|f| f == "-");
+            none.then(|| "reader keys need an event folder: set event_folder in Settings first".into())
+        }
         Op::ReadersAdd { account, .. } => {
             let Some(line) = ask("getent", &["passwd", account]) else {
                 return Some(format!("there is no account {account} on this machine"));
@@ -99,6 +144,7 @@ pub fn problems(a: &Access) -> Vec<String> {
     if !a.open.is_empty() {
         out.push(format!("readers may still enter {}; {mend}", a.open.join(", ")));
     }
+    out.extend(keys_problem(a));
     out
 }
 
@@ -118,16 +164,20 @@ fn parse_group(line: &str) -> Option<(u32, Vec<String>)> {
 pub fn access(cfg: &Config) -> Access {
     let file = |dir: &str| Some(cfg.paths.event_folder.as_ref()?.join(dir).join(crate::catalogue::share::FILE));
     let (share, share_people) = (file(crate::layout::READERS), file(crate::layout::LIBRARY));
-    let nobody = Access { share, share_people, folders: folders(cfg), ..Access::default() };
+    // A keys file that cannot be read is said by the Key module; here it counts as none.
+    let keys = crate::keys::reader::read(&cfg.dir).unwrap_or_default();
+    let nobody =
+        Access { share, share_people, folders: folders(cfg), keys: KeysState::of(&keys, &[]), ..Access::default() };
     let Some((gid, members)) = group(READERS_GROUP) else { return nobody };
     let library = group(LIBRARY_GROUP).map(|(_, m)| m).unwrap_or_default();
-    let readers = members.into_iter().map(|account| Reader { people: library.contains(&account), account }).collect();
+    let readers: Vec<Reader> =
+        members.into_iter().map(|account| Reader { people: library.contains(&account), account }).collect();
     let p = &cfg.paths;
     let missing = [("mags", &p.mags), ("proxies", &p.proxies), ("bins", &p.bins)];
     let missing = missing.into_iter().filter(|(_, dir)| !lets_in(dir, gid)).map(|(name, _)| name).collect();
     let open = [("db", &p.db_dir), ("logs", &p.logs), ("config", &cfg.dir)];
     let open = open.into_iter().filter(|(_, dir)| !keeps_out(dir, gid)).map(|(name, _)| name).collect();
-    Access { readers, missing, open, ..nobody }
+    Access { keys: KeysState::of(&keys, &readers), readers, missing, open, ..nobody }
 }
 
 /// Does `dir` let the group read, and pass that on to what is made in it?
@@ -182,6 +232,31 @@ mod tests {
         assert_eq!(parse_group("magvault-readers:x:990:a,b\n"), Some((990, vec!["a".into(), "b".into()])));
         assert_eq!(parse_group("magvault-readers:x:990:"), Some((990, vec![])));
         assert_eq!(parse_group("nonsense"), None);
+    }
+
+    #[test]
+    fn reader_keys_need_their_account_and_its_yes_for_the_names() {
+        use crate::keys::reader::Reads;
+        let key = |folders: &str| crate::keys::Key {
+            label: "cuda".into(),
+            kind: String::new(),
+            blob: String::new(),
+            reads: Reads::parse(folders, "").ok(),
+        };
+        let account = |people| [Reader { account: READER_USER.into(), people }];
+        let of = KeysState::of;
+        assert_eq!(of(&[], &[]), KeysState::Fine, "no reader keys");
+        assert_eq!(of(&[key("mags")], &[]), KeysState::NoAccount);
+        assert_eq!(of(&[key("mags")], &account(false)), KeysState::Fine);
+        assert_eq!(of(&[key("mags"), key("catalogue-people")], &account(false)), KeysState::NoPeople);
+        assert_eq!(of(&[key("catalogue-people")], &account(true)), KeysState::Fine);
+        let op = |last: &str| Op::ReadersAdd {
+            account: READER_USER.into(),
+            give: Give::General,
+            folders: vec!["/m".into(), last.into()],
+        };
+        assert!(refused(&op("-")).is_some_and(|w| w.contains("event folder")));
+        assert_eq!(refused(&op("/ef")), None, "the helper makes the account");
     }
 
     #[test]

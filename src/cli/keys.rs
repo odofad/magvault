@@ -1,6 +1,7 @@
 //! `magvault keys …` on the server (PLAN.md "Key module"; parity gap G12), admin only: the
-//! client keys by label and fingerprint; a key generated here or a public key pasted, sent
-//! to serve as `key-add`; a key revoked (`key-revoke`). The checks, the answers and the log
+//! keys by label and fingerprint; a key generated here or a public key pasted, sent to serve
+//! as `key-add`; a key revoked (`key-revoke`). With `--folders` the key is a reader key, for
+//! a program on another machine (D36): `reader-key-add`, `reader-key-set`. The checks, the answers and the log
 //! lines are the Key module's.
 //!
 //! A generated private key is printed once, or written with `--out` to a new file only its
@@ -13,72 +14,144 @@
 
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
+use crate::keys::reader::Reads;
 use crate::keys::{self, handover};
 use crate::projects::Request;
 use crate::{config, log, out, projects, util};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// `magvault keys --help`.
+pub(super) const HELP: &str = "\
+magvault keys — the client keys and the reader keys (server, admin)
+
+The keys sshd serves through `magvault authorized-keys`. Each change is a request that serve
+applies and logs; nothing edits authorized_keys. A label is lower-case letters, digits and
+-, at most 32. With --folders the key is a reader key: a program on another machine copies
+those folders with rsync over SSH, and can do nothing else (docs/sop/reader-keys.md).
+
+USAGE
+  magvault keys [list]                    label, type and fingerprint of each key, and what
+                                          a reader key may read
+  magvault keys add <label> <public key>  a key made elsewhere (the whole .pub line, or -
+                                          to read it from stdin)
+  magvault keys generate <label> [--out <file>]
+                                          a new pair; the private key is printed once (on a
+                                          terminal you say it is saved) or written to a new
+                                          file only its owner can read. Never kept on the
+                                          server: not handed over, it is discarded and its
+                                          public key revoked
+  magvault keys set <label> [--folders <a,b>] [--kbps <n>]
+                                          change what a reader key may read, or its limit
+  magvault keys revoke <label> [--yes]    that key can no longer log in (asks first)
+  --folders <a,b>       (add, generate) makes it a reader key for these: catalogue,
+                        catalogue-people (with the names of people), mags, proxies,
+                        exports, events
+  --kbps <n>            at most n KiB per second for a reader key (0: no limit)
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
+  magvault keys add cuda \"ssh-ed25519 AAAA…\" --folders catalogue,mags,proxies --kbps 50000
+";
+
 /// Server `magvault keys …`.
 pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let wait = cli.wait()?;
     let out = cli.take("--out").map(PathBuf::from);
+    let (folders, kbps) = (cli.take("--folders"), cli.take("--kbps"));
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
     super::common::require_admin(cfg, projects::NOT_ADMIN_KEYS)?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
     let args = &pos[pos.len().min(1)..];
-    if out.is_some() && sub != "generate" {
-        bail!("--out is for `keys generate`");
+    for (given, fits, says) in [
+        (out.is_some(), &["generate"][..], "--out is for `keys generate`"),
+        (folders.is_some() || kbps.is_some(), &["add", "generate", "set"], "--folders and --kbps: not here"),
+    ] {
+        if given && !fits.contains(&sub) {
+            bail!("{says} (see `magvault keys --help`)");
+        }
     }
-    let list = keys::read(&cfg.dir)?;
+    let list = keys::all(&cfg.dir)?;
     match (sub, args) {
         ("list", []) => {
             for l in list_lines(&list) {
                 println!("{l}");
             }
+            if let Some(p) = crate::readers::keys_problem(&crate::readers::access(cfg)) {
+                println!("WARNING: {p}");
+            }
             Ok(())
         }
         ("add", [label, rest @ ..]) if !rest.is_empty() => {
             let public = if rest == ["-"] { stdin_line()? } else { rest.join(" ") };
-            let r = add_request(&list, label, &public)?;
+            let r = add_request(&list, label, &public, reads(folders, kbps)?)?;
             send(cfg, &r, wait)
         }
-        ("generate", [label]) => generate(cfg, &list, label, out.as_deref(), wait),
+        ("generate", [label]) => {
+            keys::check_new_label(&list, label)?;
+            generate(cfg, label, reads(folders, kbps)?, out.as_deref(), wait)
+        }
+        ("set", [label]) => send(cfg, &set_request(&list, label, folders, kbps)?, wait),
         ("revoke", [label]) => {
             if !list.iter().any(|k| k.label == *label) {
                 bail!("there is no key labelled {:?} (see `magvault keys`)", util::esc(label));
             }
-            confirmed(yes, &format!("revoke {label}: that client can no longer log in"))?;
+            confirmed(yes, &format!("revoke {label}: it can no longer log in"))?;
             send(cfg, &revoke_request(label)?, wait)
         }
-        ("list" | "add" | "generate" | "revoke", _) => {
+        ("list" | "add" | "generate" | "set" | "revoke", _) => {
             bail!("keys {sub}: wrong arguments (see `magvault keys --help`)")
         }
-        (other, _) => bail!("unknown keys action {other:?} (list, add, generate, revoke)"),
+        (other, _) => bail!("unknown keys action {other:?} (list, add, generate, set, revoke)"),
     }
 }
 
-/// One line per key: label, type, fingerprint.
-fn list_lines(list: &[keys::ClientKey]) -> Vec<String> {
+/// What a reader key may read; `None` without `--folders`: the key is a client's.
+fn reads(folders: Option<String>, kbps: Option<String>) -> Result<Option<Reads>> {
+    match (folders, kbps) {
+        (Some(f), k) => Reads::parse(&f, &k.unwrap_or_default()).map(Some),
+        (None, Some(_)) => bail!("--kbps goes with --folders: only a reader key has a limit"),
+        (None, None) => Ok(None),
+    }
+}
+
+/// `set`: a reader key's folders or its limit; the one not given stays.
+fn set_request(list: &[keys::Key], label: &str, folders: Option<String>, kbps: Option<String>) -> Result<Request> {
+    let Some(now) = list.iter().find(|k| k.label == label).and_then(|k| k.reads.as_ref()) else {
+        bail!("there is no reader key labelled {:?} (see `magvault keys`)", util::esc(label));
+    };
+    if folders.is_none() && kbps.is_none() {
+        bail!("say what changes: --folders, --kbps or both");
+    }
+    let r = Reads::parse(&folders.unwrap_or_else(|| now.folders()), &kbps.unwrap_or_else(|| now.limit()))?;
+    Request::reader_key_set(label, r)
+}
+
+/// One line per key: label, type, fingerprint; under a reader key what it may read.
+fn list_lines(list: &[keys::Key]) -> Vec<String> {
     let mut out = vec![format!("{:<34}{:<22}fingerprint", "label", "type")];
-    out.extend(list.iter().map(|k| format!("{:<34}{:<22}{}", k.label, k.kind, k.fingerprint())));
+    for k in list {
+        out.push(format!("{:<34}{:<22}{}", k.label, k.kind, k.fingerprint()));
+        out.extend(k.reads.as_ref().map(|r| format!("  a program's key, reads: {r}")));
+    }
     if list.is_empty() {
-        out.push("no client keys yet (`magvault keys add` or `keys generate`)".into());
+        out.push("no keys yet (`magvault keys add` or `keys generate`)".into());
     }
     out
 }
 
 /// `add`: a new label and a public key Magvault accepts; the fingerprint is said first.
-fn add_request(list: &[keys::ClientKey], label: &str, public: &str) -> Result<Request> {
+fn add_request(list: &[keys::Key], label: &str, public: &str, reads: Option<Reads>) -> Result<Request> {
     keys::check_new_label(list, label)?;
     let (_, blob) = keys::parse_public(public)?;
     if let Some(k) = list.iter().find(|k| k.blob == blob) {
         bail!("this key is {}'s already", k.label);
     }
     eprintln!("adding {label} ({})", keys::fingerprint(&blob));
-    Request::key_add(label, public.trim())
+    Request::new_key(label, public.trim(), reads)
 }
 
 /// `add <label> -`: the public key line on stdin (`< client.pub`).
@@ -113,19 +186,12 @@ fn check_out(path: &Path) -> Result<()> {
 
 /// `generate`: make the pair, have serve add the public key, then hand the private key over
 /// (written to `--out`, or printed once). Not handed over: discarded and revoked.
-fn generate(
-    cfg: &config::Config,
-    list: &[keys::ClientKey],
-    label: &str,
-    out: Option<&Path>,
-    wait: Duration,
-) -> Result<()> {
-    keys::check_new_label(list, label)?;
+fn generate(cfg: &config::Config, label: &str, reads: Option<Reads>, out: Option<&Path>, wait: Duration) -> Result<()> {
     if let Some(p) = out {
         check_out(p)?;
     }
     let g = handover::generate(label).map_err(|e| Error::new(format!("no key generated: {}", e.msg())))?;
-    let r = Request::key_add(label, &g.public)?;
+    let r = Request::new_key(label, &g.public, reads)?;
     // serve did not add it: the private key is no use to anyone and is dropped (wiped).
     // Its answer goes to stderr: stdout carries the private key alone when it is printed
     // (`keys generate x | ssh client 'cat > key'`).
@@ -196,18 +262,33 @@ mod tests {
 
     #[test]
     fn a_key_is_checked_before_anything_is_sent() {
-        let k = keys::ClientKey {
+        let k = keys::Key {
             label: "dit-cart-a".into(),
             kind: "ssh-ed25519".into(),
             blob: keys::parse_public(keys::fixtures::ED_A).unwrap().1,
+            reads: None,
         };
-        let list = vec![k];
+        let list = vec![k.clone()];
         assert!(list_lines(&list)[1].starts_with("dit-cart-a") && list_lines(&list)[1].contains("SHA256:"));
-        assert!(list_lines(&[])[1].starts_with("no client keys yet"));
-        assert!(add_request(&list, "dit-cart-a", keys::fixtures::ED_A).unwrap_err().msg().contains("already"));
-        assert!(add_request(&list, "Cart B", keys::fixtures::ED_A).unwrap_err().msg().contains("lower-case"));
-        assert!(add_request(&list, "cart-b", keys::fixtures::ED_A).unwrap_err().msg().contains("dit-cart-a's already"));
-        assert!(add_request(&list, "cart-b", "not a key").is_err());
+        assert!(list_lines(&[])[1].starts_with("no keys yet"));
+        assert!(add_request(&list, "dit-cart-a", keys::fixtures::ED_A, None).unwrap_err().msg().contains("already"));
+        assert!(add_request(&list, "Cart B", keys::fixtures::ED_A, None).unwrap_err().msg().contains("lower-case"));
+        assert!(add_request(&list, "cart-b", keys::fixtures::ED_A, None)
+            .unwrap_err()
+            .msg()
+            .contains("dit-cart-a's already"));
+        assert!(add_request(&list, "cart-b", "not a key", None).is_err());
+        let mags = reads(Some("mags".into()), None).unwrap();
+        let list = [k.clone(), keys::Key { label: "cuda".into(), reads: mags, ..k }];
+        assert_eq!(list_lines(&list)[3], "  a program's key, reads: mags");
+        let set = |label: &str, f: Option<&str>, k: Option<&str>| {
+            set_request(&list, label, f.map(String::from), k.map(String::from))
+        };
+        let r = set("cuda", None, Some("900")).unwrap();
+        assert_eq!(r.keys().unwrap().reads.as_ref().unwrap().to_string(), "mags, at most 900 KiB/s", "folders stay");
+        assert!(set("cuda", None, None).unwrap_err().msg().contains("say what changes"));
+        assert!(set("dit-cart-a", Some("mags"), None).unwrap_err().msg().contains("no reader key labelled"));
+        assert!(reads(None, Some("9".into())).unwrap_err().msg().contains("goes with --folders"));
         let r = revoke_request("dit-cart-a").unwrap();
         assert_eq!((r.action, r.keys().unwrap().label.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
     }

@@ -16,12 +16,12 @@ SERVER COMMANDS (config without `mode: client`)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
-  authorized-keys  the client keys for sshd's AuthorizedKeysCommand (not run by hand)
+  authorized-keys  the keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
   logging     log clips: a mag's clips and their fields, set, complete, revert
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
-  keys        client keys: list, add a public key, generate a pair, revoke (admin)
+  keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
   snapshots   the daily snapshots of mags and proxies, and freeing their space (admin)
@@ -199,6 +199,9 @@ FLAGS
   --results <dir>    the server's answers for clients (event_folder/answers)
   --client <label>   this client's name (letters, digits, '-')
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
+  --reader <label>   a reader key instead (a program on another machine): only rsync from
+                     the folders in --read <folder>=<path>,…, and `folders`, which lists
+                     them; --mailbox <dir> its log lines, --kbps <n> its limit
 
 EXAMPLE
   restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a\" ssh-ed25519 AAAA… dit-a
@@ -387,12 +390,13 @@ EXAMPLE
 ";
 
 pub(super) const AUTHORIZED_KEYS: &str = "\
-magvault authorized-keys — client keys for sshd (server)
+magvault authorized-keys — the keys for sshd (server)
 
 Prints the client keys the Key module manages (<config>/client-keys.txt), one
 authorized_keys line each: `restrict` and the gate as the forced command, for the client
-user magvaultclient. Any other user gets nothing. sshd runs it; it is not run by hand.
-Nothing edits authorized_keys.
+user magvaultclient. For magvaultreader: the reader keys (reader-keys.txt), for programs on
+other machines (docs/sop/reader-keys.md). Any other user gets nothing. sshd runs it; it is
+not run by hand. Nothing edits authorized_keys.
 
 USAGE
   magvault --config <server config> authorized-keys <user>
@@ -507,30 +511,6 @@ USAGE
 
 EXAMPLE
   magvault bins show Bamba-cuts
-";
-
-pub(super) const KEYS: &str = "\
-magvault keys — the client keys (server, admin)
-
-The keys sshd serves through `magvault authorized-keys`. Each change is a request that serve
-applies and logs; nothing edits authorized_keys. A label is lower-case letters, digits and
--, at most 32.
-
-USAGE
-  magvault keys [list]                    label, type and fingerprint of each key
-  magvault keys add <label> <public key>  a key the client made (the whole .pub line, or -
-                                          to read it from stdin)
-  magvault keys generate <label> [--out <file>]
-                                          a new pair; the private key is printed once (on a
-                                          terminal you say it is saved) or written to a new
-                                          file only its owner can read. Never kept on the
-                                          server: not handed over, it is discarded and its
-                                          public key revoked
-  magvault keys revoke <label> [--yes]    that client can no longer log in (asks first)
-  --wait <seconds>      how long to wait for serve's answer (default 30)
-
-EXAMPLE
-  magvault keys generate dit-cart-b --out /media/magvault/KEYSTICK/magvault-client.key
 ";
 
 pub(super) const LOGGING: &str = "\

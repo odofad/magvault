@@ -48,6 +48,8 @@
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
 //!
+//! A key of a program on another machine runs `gate --reader …` instead: `keys::reader_gate`.
+//!
 //! Every answer goes to stdout through `reply` (the protocol). Exit status: 0 answered,
 //! 1 failed (`error: …` on stderr), 3 refused ([`REFUSED_EXIT`], with [`REFUSED`] on stderr).
 
@@ -185,7 +187,7 @@ pub fn clean_line(s: &str) -> String {
 }
 
 /// Append lines to the client's queue for the server log (bounded; drops when full).
-fn queue_lines(mine: &Path, lines: &[(Level, String)]) -> usize {
+pub(crate) fn queue_lines(mine: &Path, lines: &[(Level, String)]) -> usize {
     let path = mine.join(CLIENT_LOG);
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     if size >= CLIENT_LOG_MAX || lines.is_empty() {
@@ -436,7 +438,7 @@ fn encoder_refused(results: &Path, mine: &Path, client: &str, words: &[&str]) ->
 
 /// What the gate answers on stdout: its protocol to the client (decision Q5: the gate is
 /// a CLI surface, and every answer goes through here). A client that hung up is an error.
-fn reply(text: &str) -> Result<()> {
+pub(crate) fn reply(text: &str) -> Result<()> {
     let mut out = std::io::stdout().lock();
     out.write_all(text.as_bytes()).and_then(|()| out.flush()).ctx("cannot answer the client")
 }

@@ -1,5 +1,6 @@
-//! Client keys (PLAN.md "Key module", "Security"): the public key and label of every
-//! client, in a Magvault-managed file that sshd reads through `AuthorizedKeysCommand`
+//! The SSH keys Magvault manages (PLAN.md "Key module", "Security"): the client keys, here,
+//! and the reader keys of programs on other machines ([`reader`]). A label or a key is in one
+//! of the two files only. The client keys: the public key and label of every client, in a Magvault-managed file that sshd reads through `AuthorizedKeysCommand`
 //! (`magvault authorized-keys`). Nothing here edits `authorized_keys`. Only public keys and
 //! labels are kept; a key the server generates is handed over (`handover`) and never stored.
 //!
@@ -11,6 +12,8 @@ use crate::textfile::{atomic_write_mode, version_line, versioned};
 use std::path::{Path, PathBuf};
 
 pub mod handover;
+pub mod reader;
+pub mod reader_gate;
 
 pub const FILE: &str = "client-keys.txt";
 pub const FORMAT: &str = "magvault-client-keys/1";
@@ -28,16 +31,18 @@ const TYPES: &[&str] = &[
     "ssh-rsa",
 ];
 
-/// A client's key: its label (the gate's `--client`) and public key.
+/// A key: its label (the gate's `--client` or `--reader`) and public key.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ClientKey {
+pub struct Key {
     pub label: String,
     pub kind: String,
     /// The key blob, base64 as in an OpenSSH public key line.
     pub blob: String,
+    /// What a reader key may read; `None` for a client key.
+    pub reads: Option<reader::Reads>,
 }
 
-impl ClientKey {
+impl Key {
     /// `SHA256:…`, as `ssh-keygen -l` shows it.
     pub fn fingerprint(&self) -> String {
         fingerprint(&self.blob)
@@ -86,33 +91,49 @@ pub fn fingerprint(b64: &str) -> String {
     format!("SHA256:{}", b64_encode(&h.finalize()).trim_end_matches('='))
 }
 
-/// The keys in the managed file (none when it does not exist yet).
+/// A keys file's text; `None` when it does not exist yet.
+fn text_of(p: &Path) -> Result<Option<String>> {
+    match std::fs::read_to_string(p) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => crate::bail!("cannot read {}: {e}", p.display()),
+    }
+}
+
+/// Every key: the client keys, then the reader keys.
+///
+/// # Errors
+/// As [`read`].
+pub fn all(config: &Path) -> Result<Vec<Key>> {
+    let mut keys = read(config)?;
+    keys.extend(reader::read(config)?);
+    Ok(keys)
+}
+
+/// The client keys in the managed file (none when it does not exist yet).
 ///
 /// # Errors
 /// The file cannot be read, or has another version.
-pub fn read(config: &Path) -> Result<Vec<ClientKey>> {
+pub fn read(config: &Path) -> Result<Vec<Key>> {
     let p = path(config);
-    let text = match std::fs::read_to_string(&p) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => crate::bail!("cannot read {}: {e}", p.display()),
-    };
+    let Some(text) = text_of(&p)? else { return Ok(Vec::new()) };
     let body = versioned(&text, FORMAT).map_err(|e| Error::new(format!("{}: {e}", p.display())))?;
     Ok(body
         .lines()
         .filter_map(|l| {
             let mut f = l.split_whitespace();
             let (label, kind, blob) = (f.next()?, f.next()?, f.next()?);
-            crate::gate::valid_client(label).then(|| ClientKey {
+            crate::gate::valid_client(label).then(|| Key {
                 label: label.into(),
                 kind: kind.into(),
                 blob: blob.into(),
+                reads: None,
             })
         })
         .collect())
 }
 
-fn write(config: &Path, keys: &[ClientKey]) -> Result<()> {
+fn write(config: &Path, keys: &[Key]) -> Result<()> {
     let text: String = std::iter::once(version_line(FORMAT))
         .chain(keys.iter().map(|k| format!("{} {} {}\n", k.label, k.kind, k.blob)))
         .collect();
@@ -126,7 +147,7 @@ fn write(config: &Path, keys: &[ClientKey]) -> Result<()> {
 ///
 /// # Errors
 /// Not a client label, or taken.
-pub fn check_new_label(keys: &[ClientKey], label: &str) -> Result<()> {
+pub fn check_new_label(keys: &[Key], label: &str) -> Result<()> {
     if !crate::gate::valid_client(label) {
         crate::bail!("a label is lower-case letters, digits and -, at most 32");
     }
@@ -139,65 +160,79 @@ pub fn check_new_label(keys: &[ClientKey], label: &str) -> Result<()> {
     Ok(())
 }
 
-/// serve: add a client key. The label is a gate label, new, and the key is not already
-/// another client's. Returns the fingerprint.
-///
-/// # Errors
-/// A bad or taken label, a bad key, a key already in use, or the file cannot be written.
-pub fn add(config: &Path, label: &str, public: &str) -> Result<String> {
+/// A key that can be added: the label is a gate label, and neither it nor the key is another
+/// key's, client or reader.
+fn new_key(config: &Path, label: &str, public: &str) -> Result<Key> {
     if !crate::gate::valid_client(label) {
         crate::bail!("{label:?} is not a client label (lower-case letters, digits and -, at most 32)");
     }
     let (kind, blob) = parse_public(public)?;
-    let mut keys = read(config)?;
+    let keys = all(config)?;
     check_new_label(&keys, label)?;
     if let Some(k) = keys.iter().find(|k| k.blob == blob) {
         crate::bail!("this key is {}'s already", k.label);
     }
-    let k = ClientKey { label: label.into(), kind, blob };
+    Ok(Key { label: label.into(), kind, blob, reads: None })
+}
+
+/// serve: add a client key ([`new_key`]'s rules). Returns the fingerprint.
+///
+/// # Errors
+/// A bad or taken label, a bad key, a key already in use, or the file cannot be written.
+pub fn add(config: &Path, label: &str, public: &str) -> Result<String> {
+    let k = new_key(config, label, public)?;
     let fp = k.fingerprint();
+    let mut keys = read(config)?;
     keys.push(k);
     write(config, &keys)?;
     Ok(fp)
 }
 
-/// serve: revoke (remove) a client's key. Returns its fingerprint.
+/// serve: revoke (remove) a key, a client's or a reader's. Returns its fingerprint.
 ///
 /// # Errors
 /// No key with that label, or the file cannot be written.
 pub fn revoke(config: &Path, label: &str) -> Result<String> {
-    let mut keys = read(config)?;
-    let Some(at) = keys.iter().position(|k| k.label == label) else {
+    let take = |keys: &mut Vec<Key>| keys.iter().position(|k| k.label == label).map(|at| keys.remove(at));
+    let mut clients = read(config)?;
+    if let Some(k) = take(&mut clients) {
+        write(config, &clients)?;
+        return Ok(k.fingerprint());
+    }
+    let mut readers = reader::read(config)?;
+    let Some(k) = take(&mut readers) else {
         crate::bail!("there is no key labelled {label:?}");
     };
-    let k = keys.remove(at);
-    write(config, &keys)?;
+    reader::write(config, &readers)?;
     Ok(k.fingerprint())
+}
+
+/// A path as it goes inside a forced command.
+fn in_command(p: &Path) -> Result<String> {
+    let s = p.display().to_string();
+    if s.chars().any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '\\')) {
+        crate::bail!("{s:?} cannot go in a forced command (whitespace or quotes)");
+    }
+    Ok(s)
 }
 
 /// What `magvault authorized-keys <user>` prints for sshd: for [`CLIENT_USER`], one line
 /// per key, `restrict` and the gate as its forced command (with this server's config,
-/// spool and results); for any other user, nothing.
+/// spool and results); for [`reader::READER_USER`] the reader keys' lines; for any other
+/// user, nothing.
 ///
 /// # Errors
 /// A path that cannot go inside the forced command (whitespace, quotes, backslashes).
 pub fn authorized_lines(cfg: &crate::config::Config, exe: &Path, user: &str) -> Result<String> {
+    if user == reader::READER_USER {
+        return reader::authorized_lines(cfg, exe);
+    }
     if user != CLIENT_USER {
         return Ok(String::new());
     }
-    let paths = [
-        exe.to_path_buf(),
-        cfg.dir.clone(),
-        crate::layout::CLIENT_SPOOL.at(cfg),
-        crate::layout::client_answers_now(cfg),
-    ];
-    for p in &paths {
-        let s = p.display().to_string();
-        if s.chars().any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '\\')) {
-            crate::bail!("{s:?} cannot go in a forced command (whitespace or quotes)");
-        }
-    }
-    let [exe, config, spool, results] = paths.map(|p| p.display().to_string());
+    let (exe, config) = (in_command(exe)?, in_command(&cfg.dir)?);
+    let spool = in_command(&crate::layout::CLIENT_SPOOL.at(cfg))?;
+    let results = in_command(&crate::layout::client_answers_now(cfg))?;
     // Only lines that are public keys Magvault accepts go to sshd: a hand-edited file cannot
     // put anything else into a key line.
     Ok(read(&cfg.dir)?

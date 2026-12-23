@@ -56,6 +56,9 @@ srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from 
 srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
+srv: INFO   keys      key-revoke by <USER>: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
+srv: INFO   keys      reader-key-add by <USER>: reader key cuda added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it may read catalogue, mags, at most 5000 KiB/s
+srv: INFO   keys      reader-key-set by <USER>: reader key cuda may read mags, exports, at most 5000 KiB/s
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 srv: INFO   library   export-create by <USER>: export Cuts created for Field

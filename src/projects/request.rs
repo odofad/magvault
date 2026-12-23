@@ -519,6 +519,8 @@ mod tests {
                 "settings-save",
                 "key-add",
                 "key-revoke",
+                "reader-key-add",
+                "reader-key-set",
                 "zmag-copy",
                 "zmag-auto",
                 "mag-evict",
@@ -646,6 +648,7 @@ mod tests {
         const U: &str = "cce28b9f-0000-4000-8000-0000000000a1";
         let name = match action {
             RequestAction::KeyAdd | RequestAction::KeyRevoke => "cart-p",
+            RequestAction::ReaderKeyAdd | RequestAction::ReaderKeySet => "cuda",
             RequestAction::ZmagCopy | RequestAction::ZmagForget => "zmag-01",
             RequestAction::ZmagAuto => "on",
             RequestAction::DriveFailing => "Z1Z91EMK",
@@ -669,6 +672,8 @@ mod tests {
                 Slot::Export => format!("export: {U}"),
                 Slot::Setting => "setting: bins /srv/bins".into(),
                 Slot::PublicKey => format!("public_key: {}", crate::keys::fixtures::ED_B),
+                Slot::Folders => "folders: mags,proxies".into(),
+                Slot::Limit => "kbps: 5000".into(),
                 Slot::Clip => format!("clip: {U}"),
                 Slot::Log => "rating: 3\ntag: Lion".into(),
                 Slot::Kind => "kind: encoder".into(),

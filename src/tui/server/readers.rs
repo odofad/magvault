@@ -1,6 +1,7 @@
 //! Settings → Apps with read access (PLAN.md D36): the accounts of other programs that may
 //! read the archive. A popup over Settings, opened with `a`: `a` adds an account and asks
-//! whether it may see the names of people, `p` changes that, `x` takes the access away (asks),
+//! whether it may see the names of people, `m` sets up the account of the reader keys
+//! (programs on other machines), `p` changes the names, `x` takes the access away (asks),
 //! `s` sets the access on the archive again. Each is a root helper action with the sudo
 //! password, as `magvault readers`.
 
@@ -92,6 +93,8 @@ fn rest_key(r: &mut Readers, k: KeyEvent) -> Option<Action> {
         KeyCode::Up => r.sel = r.sel.saturating_sub(1),
         KeyCode::Down => r.sel = (r.sel + 1).min(r.access.readers.len().saturating_sub(1)),
         KeyCode::Char('a') => r.step = Step::Account(String::new()),
+        // The helper makes this one: nothing to look up first.
+        KeyCode::Char('m') => r.step = Step::People(crate::readers::READER_USER.into()),
         KeyCode::Char('x') => r.step = at.map_or(Step::Rest, |x| Step::Remove(x.account)),
         KeyCode::Char('p') => {
             let x = at?;
@@ -250,25 +253,40 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     ("Apps with read access".into(), l, WIDTH)
 }
 
+/// What goes with the reader keys' account.
+fn all_keys(account: &str) -> &'static str {
+    if account == crate::readers::READER_USER {
+        " No reader key can log in after that."
+    } else {
+        ""
+    }
+}
+
 fn step_lines(step: &Step) -> Vec<Line<'static>> {
     let keys = |t: &'static str| Line::styled(t, dim());
     match step {
         Step::Rest => {
             vec![
                 keys("  a add a program · x remove it (asks) · p names of people yes / no"),
-                keys("  s set the access again · ↑↓ select · Esc close"),
+                keys("  m let reader keys in (programs on other machines) · s set the access again"),
+                keys("  ↑↓ select · Esc close"),
             ]
         }
         Step::Account(text) => vec![
             Line::raw(format!("  The program's account on this server: {text}▏")),
             keys("  Enter next · Esc cancel"),
         ],
+        Step::People(account) if account == crate::readers::READER_USER => vec![
+            Line::raw(format!("  All reader keys log in as {account}. May they be given the names of people?")),
+            Line::raw("  Each key still needs its own yes: catalogue-people, in the Key module."),
+            keys("  y they may · n they may not · Esc cancel"),
+        ],
         Step::People(account) => vec![
             Line::raw(format!("  May {account} also read the names of people?")),
             keys("  y with the names · n without them · Esc cancel"),
         ],
         Step::Remove(account) => vec![
-            Line::styled(format!("  Take read access from {account}?"), warn()),
+            Line::styled(format!("  Take read access from {account}?{}", all_keys(account)), warn()),
             keys("  y take it · n / Esc keep it"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),
@@ -338,6 +356,19 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("speciesnet keeps its access; nothing was run"));
         let acts = press(&mut a, &[ch('x'), ch('y')]);
         assert_eq!(op(&acts), Op::ReadersRemove("speciesnet".into()));
+    }
+
+    #[test]
+    fn the_reader_keys_account_is_set_up_with_m() {
+        let mut a = open();
+        press(&mut a, &[ch('m')]);
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("All reader keys log in as magvaultreader") && s.contains("catalogue-people"), "{s}");
+        let acts = press(&mut a, &[ch('n')]);
+        assert_eq!(op(&acts).what(), "Give magvaultreader read access");
+        let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        r.step = Step::Remove("magvaultreader".into());
+        assert!(screen(&a, 120, 36).contains("No reader key can log in after that."));
     }
 
     #[test]

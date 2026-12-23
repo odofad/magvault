@@ -112,8 +112,9 @@ struct ClientRate {
 /// Move queued client lines (gate `log` verb and gate verbs) into the server log:
 /// `WARN  client  rafiki  server committer down; ingest waiting`. DEBUG lines only when
 /// debug is on. At most CLIENT_LINES_PER_MINUTE (CLIENT_DEBUG_PER_MINUTE for DEBUG) per
-/// client; the rest is counted and reported.
-fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, ClientRate>) {
+/// client; the rest is counted and reported. `module`: `client`, or `reader` for the reader
+/// keys' mailbox (D36).
+fn drain_client_logs(module: &str, spool: &Path, log: &Log, rates: &mut BTreeMap<String, ClientRate>) {
     let Ok(clients) = std::fs::read_dir(spool) else { return };
     let now = time::now_secs();
     for c in clients.flatten() {
@@ -124,10 +125,7 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
         let rate = rates.entry(client.clone()).or_default();
         if now / 60 != rate.window {
             if rate.dropped > 0 {
-                log.warn(
-                    "client",
-                    &format!("{client}  {} line(s) from this client dropped (rate limit)", rate.dropped),
-                );
+                log.warn(module, &format!("{client}  {} line(s) from this key dropped (rate limit)", rate.dropped));
             }
             *rate = ClientRate { window: now / 60, ..Default::default() };
         }
@@ -136,7 +134,9 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
         if std::fs::rename(&path, &reading).is_err() {
             continue;
         }
-        let text = std::fs::read_to_string(&reading).unwrap_or_default();
+        // Another account's folder: only a file is read, never a link or a pipe put there.
+        let file = std::fs::symlink_metadata(&reading).is_ok_and(|m| m.is_file());
+        let text = if file { std::fs::read_to_string(&reading).unwrap_or_default() } else { String::new() };
         // The lines were read; a leftover file would be read again and logged twice.
         let _ = std::fs::remove_file(&reading);
         for line in text.lines() {
@@ -156,7 +156,7 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
                 continue;
             }
             *used += 1;
-            log.write(level, "client", &format!("{client}  {}", crate::gate::clean_line(msg)), &[]);
+            log.write(level, module, &format!("{client}  {}", crate::gate::clean_line(msg)), &[]);
         }
     }
 }
@@ -209,7 +209,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let exports = (!once).then(|| crate::library::export::start(cfg));
     // The catalogue for other programs (PLAN.md D36); `--once` builds it after its pass.
     let catalogue = if once { None } else { crate::catalogue::start(cfg, &health.catalogue) };
-    let mut rates = BTreeMap::new();
+    let (mut rates, mut reader_rates) = (BTreeMap::new(), BTreeMap::new());
     let mut said_lists: Option<String> = None;
     if !once {
         eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
@@ -234,7 +234,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
             beat.set("idle");
         }
         say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
-        drain_client_logs(&spool, &log, &mut rates);
+        drain_client_logs("client", &spool, &log, &mut rates);
+        if let Some(mailbox) = crate::layout::reader_mailbox(cfg) {
+            drain_client_logs("reader", &mailbox, &log, &mut reader_rates);
+        }
         crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {
             beat.set(&format!("committing {folder}"));
@@ -728,7 +731,7 @@ mod tests {
         std::fs::write(spool.join("rafiki").join(crate::layout::CLIENT_LOG), text).unwrap();
         let log = Log::new(&logs);
         let mut rates = BTreeMap::new();
-        drain_client_logs(&spool, &log, &mut rates);
+        drain_client_logs("client", &spool, &log, &mut rates);
         let all: String =
             std::fs::read_dir(&logs).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
         let lines: Vec<&str> = all.lines().collect();

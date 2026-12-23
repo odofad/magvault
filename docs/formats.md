@@ -163,6 +163,19 @@ kept), mode 0640. sshd reads it through `magvault authorized-keys <user>`, which
 for `magvaultclient` and nothing for any other user. A private key the Key module generates
 is written only where the admin chooses (`magvault-client.key` by default, a new file, 0600).
 
+**Reader keys** (PLAN.md D36; `docs/sop/reader-keys.md`). `reader-key-add` carries `name:`,
+`public_key:`, `folders:` (words with commas: `catalogue`, `catalogue-people`, `mags`,
+`proxies`, `exports`, `events`) and, for a limit, `kbps:` (KiB per second);
+`reader-key-set` the same without the key; `key-revoke` takes a reader key too. Admin only.
+serve writes `<config>/reader-keys.txt`: `format: magvault-reader-keys/1`, then
+`<label> <type> <base64> folders=<a>,<b> [kbps=<n>]` per key, mode 0640. A word or an option
+a build does not know gives nothing. No label and no key is in both keys files.
+`magvault authorized-keys magvaultreader` prints
+`restrict,command="… gate --reader <label> --mailbox <dir> --read <folder>=<path>,… [--kbps <n>]" <type> <base64> magvault:<label>`
+per key. Through that line a program may run `rsync` from `<folder>/…`, and `folders`, which
+answers `format: magvault-reader-folders/1`, a `folder: <word>` line for each, and `kbps: <n>`
+when there is a limit. Exit status: rsync's own; 1 failed or busy; 3 refused.
+
 **Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in
 `mag:` and the zmag in `name:` (`zmag-NN`); `zmag-auto` carries `on` or `off` in `name:`
 and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued (the copy

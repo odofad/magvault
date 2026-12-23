@@ -172,7 +172,30 @@ impl Request {
 
     /// `key-add`: client `label` with its public key line.
     pub fn key_add(label: &str, public_key: &str) -> Result<Request> {
-        with(RequestAction::KeyAdd, Body::Keys(KeyBody { label: label.into(), public_key: public_key.into() }))
+        with(
+            RequestAction::KeyAdd,
+            Body::Keys(KeyBody { label: label.into(), public_key: public_key.into(), reads: None }),
+        )
+    }
+
+    /// `reader-key-add`: a key for a program on another machine, and what it may read.
+    pub fn reader_key_add(label: &str, public_key: &str, reads: crate::keys::reader::Reads) -> Result<Request> {
+        let b = KeyBody { label: label.into(), public_key: public_key.into(), reads: Some(reads) };
+        with(RequestAction::ReaderKeyAdd, Body::Keys(b))
+    }
+
+    /// The request that adds a key: a client's, or a reader's with what it may read.
+    pub fn new_key(label: &str, public_key: &str, reads: Option<crate::keys::reader::Reads>) -> Result<Request> {
+        match reads {
+            Some(r) => Request::reader_key_add(label, public_key, r),
+            None => Request::key_add(label, public_key),
+        }
+    }
+
+    /// `reader-key-set`: what the reader key `label` may read from now on.
+    pub fn reader_key_set(label: &str, reads: crate::keys::reader::Reads) -> Result<Request> {
+        let b = KeyBody { label: label.into(), reads: Some(reads), ..KeyBody::default() };
+        with(RequestAction::ReaderKeySet, Body::Keys(b))
     }
 
     /// `key-revoke`.
@@ -233,6 +256,7 @@ mod tests {
     fn each_constructor_fills_only_its_actions_fields() {
         const U: &str = "cce28b9f-0000-4000-8000-0000000000a1";
         let fps = || Requirements::parse("fps=25");
+        let reads = || crate::keys::reader::Reads::parse("mags,proxies", "").unwrap();
         let made = [
             Request::create("Night", Some(fps()), "").unwrap(),
             Request::merge(U, U).unwrap(),
@@ -250,6 +274,8 @@ mod tests {
             Request::settings_save(vec![("bins".into(), "/srv/bins".into())]).unwrap(),
             Request::key_add("cart-p", crate::keys::fixtures::ED_B).unwrap(),
             Request::key_revoke("cart-p").unwrap(),
+            Request::reader_key_add("cuda", crate::keys::fixtures::ED_B, reads()).unwrap(),
+            Request::reader_key_set("cuda", reads()).unwrap(),
             Request::zmag_copy(U, "zmag-01").unwrap(),
             Request::zmag_auto(crate::zmag::Auto::On).unwrap(),
             Request::zmag_forget("zmag-01").unwrap(),

@@ -1,7 +1,8 @@
 //! The server's Key module (PLAN.md "Key module"; docs/mockups/key-module.md), admin only:
-//! the client keys by label and fingerprint; a new key generated on the server or pasted;
-//! a key revoked. Every change is a request to serve (`key-add`, `key-revoke`), which
-//! writes the managed keys file sshd reads (`magvault authorized-keys`); nothing edits
+//! the client keys and the reader keys by label and fingerprint; a new key generated on the
+//! server or pasted; a key revoked; what a reader key may read (`program`). Every change is a
+//! request to serve (`key-add`, `key-revoke`, `reader-key-…`), which writes the managed keys
+//! files sshd reads (`magvault authorized-keys`); nothing edits
 //! authorized_keys.
 //!
 //! A generated private key lives in this screen only (`Hand`), shown once, until `w`
@@ -9,17 +10,19 @@
 //! without writing discards it, and its public key is revoked: a key nobody holds grants
 //! nothing. It is never written anywhere else.
 //!
-//! Files: this one (the state, its keys and the work the loop does for it), `view`.
+//! Files: this one (the state, its keys and the work the loop does for it), `program` (the
+//! form for a reader key), `view`.
 
 use super::{Action, App, Request, Screen};
 use crate::config::Config;
 use crate::keys::handover::{self, Drive, PrivateKey, KEY_FILE};
-use crate::keys::{self, ClientKey};
+use crate::keys::{self, Key};
 use crate::tui::input::TextInput;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
+pub mod program;
 pub mod view;
 
 /// The longest path or pasted key typed here.
@@ -45,10 +48,12 @@ pub enum Field {
 pub enum Flow {
     #[default]
     List,
-    /// `n`: generate or paste?
+    /// `n`: a client's key (generate or paste), or a program's?
     Choose,
     /// The label (and, pasting, the public key).
     Add { mode: AddMode, label: TextInput, key: TextInput, field: Field },
+    /// `m`, `e`: a reader key and what it may read.
+    Program(program::Program),
     /// The generated private key, shown once.
     Shown,
     /// `w`: the file to write it to.
@@ -87,26 +92,29 @@ pub struct Hand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyAct {
     Load,
-    Generate(String),
+    /// The label, and what a reader key may read (`None`: a client's key).
+    Generate(String, Option<keys::reader::Reads>),
     Drives,
     Write(PathBuf),
 }
 
 #[derive(Debug, Default)]
 pub struct KeyScreen {
-    pub list: Vec<ClientKey>,
+    pub list: Vec<Key>,
     pub sel: usize,
     pub flow: Flow,
     pub hand: Option<Hand>,
     /// The last thing that happened here: (fine, text).
     pub note: Option<Note>,
     pub error: Option<String>,
+    /// What keeps the reader keys from working ([`crate::readers::keys_problem`]).
+    pub problem: Option<String>,
     /// The admin's home (the chosen file's default folder).
     pub home: PathBuf,
 }
 
 impl KeyScreen {
-    pub fn selected(&self) -> Option<&ClientKey> {
+    pub fn selected(&self) -> Option<&Key> {
         self.list.get(self.sel)
     }
 
@@ -127,7 +135,8 @@ impl KeyScreen {
 /// Read the managed keys file again, keeping the selection.
 pub fn load(cfg: &Config, k: &mut KeyScreen) {
     let keep = k.selected().map(|x| x.label.clone());
-    match keys::read(&cfg.dir) {
+    k.problem = crate::readers::keys_problem(&crate::readers::access(cfg));
+    match keys::all(&cfg.dir) {
         Ok(list) => {
             k.error = None;
             k.list = list;
@@ -156,9 +165,9 @@ pub fn perform(cfg: &Config, app: &mut App, act: KeyAct) -> Option<Vec<Request>>
     let k = &mut app.clientkeys;
     match act {
         KeyAct::Load => load(cfg, k),
-        KeyAct::Generate(label) => match handover::generate(&label) {
+        KeyAct::Generate(label, reads) => match handover::generate(&label) {
             Ok(g) => {
-                let r = Request::key_add(&label, &g.public).ok()?;
+                let r = Request::new_key(&label, &g.public, reads).ok()?;
                 let fingerprint = keys::parse_public(&g.public).map(|(_, b)| keys::fingerprint(&b)).unwrap_or_default();
                 k.hand = Some(Hand { label, fingerprint, private: g.private });
                 k.flow = Flow::Shown;
@@ -213,9 +222,11 @@ impl App {
                 match k.code {
                     KeyCode::Char('g') => self.start_add(AddMode::Generate),
                     KeyCode::Char('p') => self.start_add(AddMode::Paste),
+                    KeyCode::Char('m') => self.start_program(Some(program::Program::blank())),
                     _ => None,
                 }
             }
+            Flow::Program(_) => self.program_key(k),
             Flow::Add { .. } => self.add_key(k),
             Flow::Shown => self.shown_key(k),
             Flow::ToFile(_) | Flow::ToUsb { .. } => self.write_key(k),
@@ -247,6 +258,11 @@ impl App {
             }
             KeyCode::Char('g') => return self.start_add(AddMode::Generate),
             KeyCode::Char('p') => return self.start_add(AddMode::Paste),
+            KeyCode::Char('m') => return self.start_program(Some(program::Program::blank())),
+            KeyCode::Char('e') => {
+                let form = s.selected().and_then(program::Program::change);
+                return self.start_program(form);
+            }
             KeyCode::Char('x') if s.selected().is_some() => {
                 if self.busy() {
                     return None;
@@ -272,6 +288,44 @@ impl App {
         None
     }
 
+    /// The reader key form; `None`: the selected key is no reader key.
+    fn start_program(&mut self, form: Option<program::Program>) -> Option<Action> {
+        let form = form?;
+        if self.busy() {
+            return None;
+        }
+        self.clientkeys.note = None;
+        self.clientkeys.flow = Flow::Program(form);
+        None
+    }
+
+    fn program_key(&mut self, k: KeyEvent) -> Option<Action> {
+        let s = &mut self.clientkeys;
+        let Flow::Program(form) = &mut s.flow else { return None };
+        s.note = None;
+        match form.key(k, &s.list) {
+            program::Next::Stay => None,
+            program::Next::Close => {
+                s.flow = Flow::List;
+                None
+            }
+            program::Next::Say(why) => {
+                s.note = Some(Note::warn(why));
+                None
+            }
+            program::Next::Act(act) => Some(Action::Keys(act)),
+            program::Next::Send(..) if self.requests.waiting() => {
+                self.status = Some(Note::warn(super::WAITING.into()));
+                None
+            }
+            program::Next::Send(r, said) => {
+                s.note = Some(Note::good(said));
+                s.flow = Flow::List;
+                Some(Action::Submit(vec![r]))
+            }
+        }
+    }
+
     /// The label (and pasted key): Tab moves between them, Enter adds, Esc cancels.
     fn add_key(&mut self, k: KeyEvent) -> Option<Action> {
         let s = &mut self.clientkeys;
@@ -292,7 +346,7 @@ impl App {
                 }
                 if mode == AddMode::Generate {
                     s.note = None;
-                    return Some(Action::Keys(KeyAct::Generate(l)));
+                    return Some(Action::Keys(KeyAct::Generate(l, None)));
                 }
                 if self.requests.waiting() {
                     self.status = Some(Note::warn(super::WAITING.into()));
@@ -448,7 +502,7 @@ mod tests {
         typed(a, label);
         let acts = press(a, &[key(KeyCode::Enter)]);
         let [Action::Keys(act)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!(*act, KeyAct::Generate(label.into()));
+        assert_eq!(*act, KeyAct::Generate(label.into(), None));
         let reqs = perform(&s.cfg, a, act.clone()).unwrap();
         assert_eq!((reqs[0].action, reqs[0].keys().unwrap().label.as_str()), (RequestAction::KeyAdd, label));
         assert!(

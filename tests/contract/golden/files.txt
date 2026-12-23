@@ -1057,6 +1057,9 @@ encoders: encoders
 # scripts, requests (inbox) and their answers.
 event_folder: <W>/srv/event_folder
 
+=== <W>/server/reader-keys.txt  (1 file(s))
+format: magvault-reader-keys/1
+
 === <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
@@ -1189,7 +1192,7 @@ notes:
 
 === <W>/srv/db/exports.lock  (1 file(s))
 
-=== <W>/srv/event_folder/answers/admin/<UUID>.result  (34 file(s))
+=== <W>/srv/event_folder/answers/admin/<UUID>.result  (37 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1249,6 +1252,21 @@ format: magvault-outcome/1
 status: ok
 project: 
 message: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: reader key cuda added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it may read catalogue, mags, at most 5000 KiB/s
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: reader key cuda may read mags, exports, at most 5000 KiB/s
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: 
+message: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1530,7 +1548,7 @@ mags: 1
 
 === <W>/srv/event_folder/inbox/admin/seq  (1 file(s))
 format: magvault-seq/1
-34
+37
 
 === <W>/srv/event_folder/inbox/dit-a/seq  (1 file(s))
 format: magvault-seq/1

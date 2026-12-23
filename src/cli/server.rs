@@ -127,6 +127,9 @@ pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
 /// `magvault gate`: the forced command of a client's SSH key (PLAN.md "Gate"). A refused
 /// command is said as any error, with the exit status `gate::REFUSED_EXIT`.
 pub(super) fn gate(cli: &mut Cli) -> Result<ExitCode> {
+    if let Some(label) = cli.take("--reader") {
+        return reader_gate(cli, label);
+    }
     let spool = cli.take("--spool").ok_or_else(|| Error::new("gate needs --spool".into()))?;
     let results = cli.take("--results").ok_or_else(|| Error::new("gate needs --results".into()))?;
     let client = cli.take("--client").ok_or_else(|| Error::new("gate needs --client".into()))?;
@@ -136,12 +139,32 @@ pub(super) fn gate(cli: &mut Cli) -> Result<ExitCode> {
     match gate::run(&PathBuf::from(spool), &PathBuf::from(results), &client, &PathBuf::from(rrsync), config.as_deref())
     {
         Ok(()) => Ok(ExitCode::SUCCESS),
-        Err(e) if e.kind() == ErrorKind::Refused => {
-            super::print_error(&e);
-            Ok(ExitCode::from(gate::REFUSED_EXIT))
-        }
-        Err(e) => Err(e),
+        Err(e) => gate_error(e),
     }
+}
+
+/// A refusal has its own exit status.
+fn gate_error(e: Error) -> Result<ExitCode> {
+    if e.kind() != ErrorKind::Refused {
+        return Err(e);
+    }
+    super::print_error(&e);
+    Ok(ExitCode::from(gate::REFUSED_EXIT))
+}
+
+/// `magvault gate --reader <label> …`: a reader key's forced command (D36).
+fn reader_gate(cli: &mut Cli, label: String) -> Result<ExitCode> {
+    let mailbox = cli.take("--mailbox").ok_or_else(|| Error::new("gate --reader needs --mailbox".into()))?;
+    let read = cli.take("--read").ok_or_else(|| Error::new("gate --reader needs --read".into()))?;
+    let kbps = match cli.take("--kbps") {
+        Some(n) => Some(n.parse().map_err(|_| Error::new(format!("--kbps {n:?} is not a number")))?),
+        None => None,
+    };
+    let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into()).into();
+    cli.reject_unknown(&[])?;
+    let read = keys::reader_gate::parse_read(&read)?;
+    let g = keys::reader_gate::ReaderGate { label, mailbox: mailbox.into(), read, kbps, rrsync };
+    keys::reader_gate::run(&g).or_else(gate_error)
 }
 
 #[cfg(test)]

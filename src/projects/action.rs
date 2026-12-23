@@ -38,6 +38,8 @@ crate::text_enum! {
         SettingsSave = "settings-save",
         KeyAdd = "key-add",
         KeyRevoke = "key-revoke",
+        ReaderKeyAdd = "reader-key-add",
+        ReaderKeySet = "reader-key-set",
         ZmagCopy = "zmag-copy",
         ZmagAuto = "zmag-auto",
         MagEvict = "mag-evict",
@@ -70,7 +72,8 @@ pub enum Group {
     Library,
     /// Settings (admin only): new `path.conf` roots.
     Settings,
-    /// The Key module (admin only): a client key added or revoked.
+    /// The Key module (admin only): a client key or a reader key added or revoked, or what a
+    /// reader key may read changed.
     Keys,
     /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget,
     /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
@@ -135,6 +138,8 @@ impl RequestAction {
             MagRemove => &[K::Mag, K::Project],
             SettingsSave => &[K::Setting],
             KeyAdd => &[K::Name, K::PublicKey],
+            ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit],
+            ReaderKeySet => &[K::Name, K::Folders, K::Limit],
             KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
             ZmagCopy => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
@@ -156,7 +161,7 @@ impl RequestAction {
             LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
             ExportCreate | ExportAdd | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
-            KeyAdd | KeyRevoke => Group::Keys,
+            KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
             ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
@@ -193,6 +198,10 @@ pub enum Slot {
     /// `setting: <key> <value>`, repeatable.
     Setting,
     PublicKey,
+    /// `folders: mags,proxies`: what a reader key may read.
+    Folders,
+    /// `kbps: <n>`: a reader key's speed limit; left out for none.
+    Limit,
     Clip,
     /// A clip's whole logging (`log-clip`): its fields' lines.
     Log,
@@ -226,6 +235,8 @@ impl Slot {
             Slot::Export => &["export"],
             Slot::Setting => &["setting"],
             Slot::PublicKey => &["public_key"],
+            Slot::Folders => &["folders"],
+            Slot::Limit => &["kbps"],
             Slot::Clip => &["clip"],
             Slot::Kind => &["kind"],
             Slot::New => &["new"],
@@ -266,7 +277,7 @@ mod tests {
             by_group,
             [
                 ("encoder", true, 8),
-                ("keys", true, 2),
+                ("keys", true, 4),
                 ("library", true, 5),
                 ("lists", false, 4),
                 ("logging", false, 5),

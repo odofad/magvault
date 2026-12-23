@@ -181,6 +181,17 @@ pub const ALIVE_FILE: &str = "serve.alive";
 /// drains it).
 pub const CLIENT_LOG: &str = ".client-log";
 
+/// Where the gate leaves reader keys' lines for the server log, a folder per key with its
+/// [`CLIENT_LOG`] and its lock (PLAN D36). The root helper makes it, as it is the reader
+/// account's. The dot keeps it apart from a client key's inbox.
+pub const READER_MAILBOX: &str = ".reader-keys";
+pub const READER_LOCK: &str = "lock";
+
+/// [`READER_MAILBOX`] in the inbox; `None` without an event folder.
+pub fn reader_mailbox(cfg: &Config) -> Option<PathBuf> {
+    Some(cfg.paths.event_folder.as_ref()?.join(INBOX).join(READER_MAILBOX))
+}
+
 /// A file serve's group reads: answers, lists, events, the keys file.
 pub const SHARED_FILE: u32 = 0o640;
 /// A request file: every producer account writes the spool.

@@ -5,13 +5,13 @@ use super::{action::RequestAction, request::Request};
 use crate::error::{Error, Result};
 use crate::textfile::check_card_field;
 
-/// A Key request names a client label; `key-add` carries a public key Magvault accepts.
+/// A Key request names a key's label; one that adds a key carries a public key Magvault accepts.
 pub(super) fn check_keys(r: &Request) -> Result<()> {
     let b = r.keys()?;
     if !crate::gate::valid_client(&b.label) {
         crate::bail!("{:?} is not a client label", b.label);
     }
-    if r.action == RequestAction::KeyAdd {
+    if r.action.keys().contains(&super::action::Slot::PublicKey) {
         crate::keys::parse_public(&b.public_key)?;
     }
     Ok(())

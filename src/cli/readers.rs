@@ -5,7 +5,7 @@
 use super::args::{confirmed, Cli};
 use super::zmags_root::password;
 use crate::error::{Error, Result};
-use crate::readers::{self, Access};
+use crate::readers::{self, Access, READER_USER};
 use crate::zmag::helper::{Give, Op};
 use crate::{config, util};
 
@@ -23,6 +23,8 @@ USAGE
   magvault readers add <account> [--people]
   magvault readers remove <account> [--yes]
   magvault readers setup
+  magvault readers add magvaultreader [--people]
+                              for programs on other machines: `magvault keys --help`
 
   --people   also the catalogue with the names of people (event_folder/library/). add
              without it takes that away again
@@ -30,7 +32,8 @@ USAGE
 add makes the groups magvault-readers and magvault-library the first time, and lets them
 read what is there: this can take a while on a large archive. setup does that part alone,
 to mend it. The account must exist; one that writes anything of Magvault's is refused. Each
-action asks the sudo password and is logged. A program sees the change at its next start.
+action asks the sudo password and is logged. magvaultreader is the account all reader keys
+log in as; add makes it when it is not there. A program sees the change at its next start.
 
 EXAMPLE
   magvault readers add speciesnet
@@ -61,7 +64,8 @@ pub(super) fn server_readers(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         ["remove", account] => {
             let op = Op::ReadersRemove(name(account)?);
             refuse(&op)?;
-            confirmed(yes, &format!("{account} loses its read access"))?;
+            let keys = if *account == READER_USER { "; no reader key can log in" } else { "" };
+            confirmed(yes, &format!("{account} loses its read access{keys}"))?;
             op
         }
         ["setup"] => Op::ReadersSetup(readers::folders(cfg)),
@@ -96,7 +100,11 @@ fn lines(a: &Access) -> Vec<String> {
     let mut out: Vec<String> = a
         .readers
         .iter()
-        .map(|r| format!("{:<24}{}", r.account, if r.people { readers::WITH_PEOPLE } else { readers::GENERAL }))
+        .map(|r| {
+            let what = if r.people { readers::WITH_PEOPLE } else { readers::GENERAL };
+            let who = if r.account == READER_USER { " (all reader keys)" } else { "" };
+            format!("{:<24}{what}{who}", r.account)
+        })
         .collect();
     if out.is_empty() {
         out.push("no program has read access (magvault readers add <account>)".into());

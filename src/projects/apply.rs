@@ -52,22 +52,40 @@ fn list_apply(cx: &ApplyCtx, r: &Request) -> Result<String> {
     }
 }
 
-/// A client key added to or revoked from the managed keys file (sshd reads it through
-/// `magvault authorized-keys`; nothing edits authorized_keys).
+/// A key added to or revoked from the managed keys files, or what a reader key may read
+/// changed (sshd reads them through `magvault authorized-keys`; nothing edits
+/// authorized_keys).
 fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
+    use crate::keys::{self, reader};
     let b = r.keys()?;
-    if r.action == RequestAction::KeyAdd {
-        let fp = crate::keys::add(&cfg.dir, &b.label, &b.public_key)?;
-        Ok(format!("client key {} added ({fp})", b.label))
-    } else {
-        let fp = crate::keys::revoke(&cfg.dir, &b.label)?;
-        Ok(format!("client key {} revoked ({fp}); it can no longer log in", b.label))
+    let (dir, label) = (&cfg.dir, &b.label);
+    let reads = || b.reads.as_ref().ok_or_else(|| crate::error::Error::new(format!("{} names no folders", r.action)));
+    match r.action {
+        RequestAction::KeyAdd => {
+            let fp = keys::add(dir, label, &b.public_key)?;
+            Ok(format!("client key {label} added ({fp})"))
+        }
+        RequestAction::ReaderKeyAdd => {
+            let reads = reads()?;
+            let fp = reader::add(dir, label, &b.public_key, reads)?;
+            Ok(format!("reader key {label} added ({fp}); it may read {reads}"))
+        }
+        RequestAction::ReaderKeySet => {
+            let reads = reads()?;
+            reader::set(dir, label, reads)?;
+            Ok(format!("reader key {label} may read {reads}"))
+        }
+        _ => {
+            let kind = if reader::read(dir)?.iter().any(|k| k.label == *label) { "reader" } else { "client" };
+            let fp = keys::revoke(dir, label)?;
+            Ok(format!("{kind} key {label} revoked ({fp}); it can no longer log in"))
+        }
     }
 }
 
 /// Why a Key module change from another account is refused.
 pub const NOT_ADMIN_KEYS: &str =
-    "client keys are the admin's (the account serve runs as); this account cannot grant or revoke access";
+    "the keys are the admin's (the account serve runs as); this account cannot grant or revoke access";
 
 /// An INFO line in a project's log (the Project manager's actions).
 fn info_log(db: &Db, project: &str, msg: &str, now: &str) -> Result<()> {

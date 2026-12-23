@@ -1,6 +1,7 @@
-//! Drawing the Key module (docs/mockups/key-module.md): 1 Client keys on the left; on the
+//! Drawing the Key module (docs/mockups/key-module.md): 1 Keys on the left; on the
 //! right the selected key, or the step of adding one, writing its private key or revoking.
 
+use super::program::{self, Row};
 use super::{AddMode, Field, Flow, KeyScreen};
 use crate::tui::input::{text_box, Focus};
 use crate::tui::server::view::{footer, header};
@@ -32,11 +33,15 @@ pub fn draw(f: &mut Frame, area: Rect, k: &KeyScreen) {
 pub fn keys_line(k: &KeyScreen) -> &'static str {
     match &k.flow {
         Flow::List => {
-            " Tab pane · ↑↓ move · n new key · g generate · p paste public key · x revoke (asks) · Esc dashboard"
+            " Tab pane · ↑↓ move · n new key · g generate · p paste public key · m program · x revoke (asks) · Esc dashboard"
         }
-        Flow::Choose => " g generate on server · p paste a public key · Esc back",
+        Flow::Choose => " g generate on server · p paste a public key · m a program on another machine · Esc back",
         Flow::Add { mode: AddMode::Generate, .. } => " Enter generate · Esc cancel (back to list)",
         Flow::Add { .. } => " Tab field · Enter add key · Esc cancel (back to list)",
+        Flow::Program(p) if p.row == Row::Folders => {
+            " Tab field · ↑↓ folder · Space tick · Enter done · Esc cancel (back to list)"
+        }
+        Flow::Program(_) => " Tab field · Enter done · Esc cancel (back to list)",
         Flow::Shown => {
             " w write to file · u write to USB drive · Esc cancel (private key discarded, public key revoked)"
         }
@@ -62,10 +67,12 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "     nothing. A private key is never kept on the server.",
         "     A FAT stick cannot keep it private: move it to the client, delete it from the stick.",
         "  p  paste a client's own public key (ssh-ed25519 …) with its label",
-        "  x  revoke the selected key (asks first) · n new key (g or p)",
+        "  m  a reader key: a program on another machine copies the folders you tick with",
+        "     rsync, read-only, one copy at a time · e  change them on the selected key",
+        "  x  revoke the selected key (asks first) · n new key (g, p or m)",
         "",
-        "  Keys live in client-keys.txt in the config folder; sshd reads them through",
-        "  `magvault authorized-keys` (see its --help). authorized_keys is not edited.",
+        "  Keys live in client-keys.txt and reader-keys.txt in the config folder; sshd reads",
+        "  them through `magvault authorized-keys`. authorized_keys is not edited.",
         "",
     ];
     ("Help · Key module".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 86)
@@ -77,18 +84,26 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     let strip = w < 40;
     let head = if strip { "   label (client)".to_string() } else { format!("   {:<20}fingerprint", "label (client)") };
     let mut lines = vec![Line::raw(""), Line::styled(head, dim())];
+    let clients = k.list.iter().filter(|key| key.reads.is_none()).count();
     for (i, key) in k.list.iter().enumerate() {
+        if i == clients {
+            lines.push(Line::raw(""));
+            let head = if strip { "   programs" } else { "   programs on other machines" };
+            lines.push(Line::styled(head, dim()));
+        }
+        let what = key.reads.as_ref().map_or_else(|| key.fingerprint(), |r| format!("reads {r}"));
         let row = if strip {
             format!(" {}{}", sel(i == k.sel), key.label)
         } else {
-            format!(" {}{:<20}{}", sel(i == k.sel), key.label, cut(&key.fingerprint(), w.saturating_sub(24)))
+            format!(" {}{:<20}{}", sel(i == k.sel), key.label, cut(&what, w.saturating_sub(24)))
         };
         lines.push(Line::raw(cut(&row, w)));
     }
     lines.push(Line::raw(""));
-    let n = k.list.len();
-    let keys = format!(" {n} key{}", if n == 1 { "" } else { "s" });
-    lines.push(Line::raw(if strip { keys } else { format!("{keys} in {}", crate::keys::FILE) }));
+    lines.push(Line::raw(if strip { strip_count(k.list.len()) } else { count(k.list.len() - clients, clients) }));
+    if let (Some(p), false) = (&k.problem, strip) {
+        lines.extend(wrap(p, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+    }
     if let Some(e) = &k.error {
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
@@ -109,18 +124,56 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
         lines.push(Line::raw(""));
     }
     lines.extend(foot);
-    f.render_widget(Paragraph::new(lines).block(pane("1 Client keys", focus == Focus::On)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("1 Keys", focus == Focus::On)), area);
+}
+
+/// ` 2 keys in client-keys.txt, 1 in reader-keys.txt`.
+fn count(readers: usize, clients: usize) -> String {
+    let more = if readers > 0 { format!(", {readers} in {}", crate::keys::reader::FILE) } else { String::new() };
+    format!("{} in {}{more}", strip_count(clients), crate::keys::FILE)
+}
+
+fn strip_count(n: usize) -> String {
+    format!(" {n} key{}", if n == 1 { "" } else { "s" })
 }
 
 /// The label and fingerprint lines of the key at hand (`width` for a long fingerprint).
 fn who(lines: &mut Vec<Line<'static>>, label: &str, fp: &str, width: usize) {
     lines.push(Line::raw(format!(" label (client)  {label}")));
+    print_of(lines, fp, width);
+}
+
+/// The same for a key in the list: a client's or a program's.
+fn whose(lines: &mut Vec<Line<'static>>, key: &crate::keys::Key, width: usize) {
+    if key.reads.is_none() {
+        return who(lines, &key.label, &key.fingerprint(), width);
+    }
+    lines.push(Line::raw(format!(" label (program)  {}", key.label)));
+    print_of(lines, &key.fingerprint(), width);
+}
+
+fn print_of(lines: &mut Vec<Line<'static>>, fp: &str, width: usize) {
     lines.push(Line::raw(" fingerprint"));
     let fp: Vec<char> = fp.chars().collect();
     for chunk in fp.chunks(width.saturating_sub(3).max(10)) {
         lines.push(Line::raw(format!("   {}", chunk.iter().collect::<String>())));
     }
 }
+
+/// `n`: whose key, and where it is made.
+const CHOICES: [&str; 11] = [
+    "Add a client key",
+    "",
+    "  g  Generate on the server",
+    "     (the private key is shown once)",
+    "",
+    "  p  Paste the client's public key",
+    "",
+    "Add a key for a program on another machine",
+    "",
+    "  m  A reader key: it copies what you tick,",
+    "     and changes nothing",
+];
 
 fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
     let mut l = vec![Line::raw("")];
@@ -131,17 +184,7 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
             "2 Selected key"
         }
         Flow::Choose => {
-            l.extend(
-                [
-                    "Add a client key",
-                    "",
-                    "  g  Generate on the server",
-                    "     (the private key is shown once)",
-                    "",
-                    "  p  Paste the client's public key",
-                ]
-                .map(|t| Line::raw(format!(" {t}"))),
-            );
+            l.extend(CHOICES.map(|t| Line::raw(format!(" {t}"))));
             "2 New key"
         }
         Flow::Add { mode, label, key, field } => {
@@ -151,6 +194,11 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
             } else {
                 "2 New key · paste public key"
             }
+        }
+        Flow::Program(p) => {
+            // No blank line first: the form is as tall as the pane at 120×36.
+            l = p.lines(w);
+            p.title()
         }
         Flow::Shown => {
             shown(&mut l, k, &hand, w);
@@ -169,17 +217,21 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
             "2 New key · done"
         }
         Flow::Revoke => {
-            if let Some(key) = k.selected() {
-                who(&mut l, &key.label, &key.fingerprint(), w);
-            }
-            l.push(Line::raw(""));
-            l.push(Line::styled(" Revoke this key?", warn()));
-            l.push(Line::raw(" The client cannot log in with it again."));
-            l.push(Line::styled("  Enter  Revoke    Esc  Cancel", dim()));
+            revoke(&mut l, k, w);
             "2 Revoke key"
         }
     };
     (title.to_string(), l)
+}
+
+fn revoke(l: &mut Vec<Line<'static>>, k: &KeyScreen, w: usize) {
+    if let Some(key) = k.selected() {
+        whose(l, key, w);
+    }
+    l.push(Line::raw(""));
+    l.push(Line::styled(" Revoke this key?", warn()));
+    l.push(Line::raw(" It cannot log in again."));
+    l.push(Line::styled("  Enter  Revoke    Esc  Cancel", dim()));
 }
 
 fn to_file(l: &mut Vec<Line<'static>>, hand: &(String, String), path: &crate::tui::input::TextInput, w: usize) {
@@ -240,17 +292,25 @@ fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::P
 fn selected(l: &mut Vec<Line<'static>>, k: &KeyScreen, w: usize) {
     match k.selected() {
         Some(key) => {
-            who(l, &key.label, &key.fingerprint(), w);
+            whose(l, key, w);
             l.push(Line::raw(""));
+            if let Some(r) = &key.reads {
+                l.extend(program::selected(r, w));
+                l.push(Line::raw(""));
+            }
             l.push(Line::raw(" Actions"));
+            if key.reads.is_some() {
+                l.push(Line::raw("   e  Change what it may read"));
+            }
             l.push(Line::raw("   x  Revoke this key (asks first)"));
-            l.push(Line::styled(format!("      removes it from {}", crate::keys::FILE), dim()));
+            l.push(Line::styled(format!("      removes it from {}", KeyScreen::file_of(key)), dim()));
         }
-        None => l.push(Line::styled(" no client keys yet", dim())),
+        None => l.push(Line::styled(" no keys yet", dim())),
     }
     l.push(Line::raw(""));
-    l.push(Line::raw(" Add a client key"));
+    l.push(Line::raw(" Add a key"));
     l.push(Line::raw("   n  New key   g  Generate   p  Paste"));
+    l.push(Line::raw("   m  For a program on another machine"));
     l.push(Line::raw(""));
     l.push(Line::styled(" Only an admin (magvault) can grant access.", dim()));
     l.push(Line::styled(" No self-service enrollment.", dim()));
@@ -299,8 +359,8 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &(String, String), w: 
     l.push(Line::raw(" Step 2 of 2  ·  write the private key out now"));
     who(l, &hand.0, &hand.1, w);
     l.push(Line::raw(""));
-    if k.list.iter().any(|x| x.label == hand.0) {
-        l.push(Line::styled(format!(" ✓ public key added to {}", crate::keys::FILE), good()));
+    if let Some(added) = k.list.iter().find(|x| x.label == hand.0) {
+        l.push(Line::styled(format!(" ✓ public key added to {}", KeyScreen::file_of(added)), good()));
     } else {
         l.push(Line::styled(" public key sent to serve …", dim()));
     }
@@ -354,7 +414,7 @@ mod tests {
             let t = screen(&a, size.0, size.1);
             has(&t, &[
                 "Key module  ·  server (admin)",
-                "1 Client keys",
+                "1 Keys",
                 "label (client)      fingerprint",
                 "▶ dit-cart-a          SHA256:Vq/4Hc7",
                 "  edit-suite-02       SHA256:a6x2kub",
@@ -364,7 +424,7 @@ mod tests {
                 "x  Revoke this key (asks first)",
                 "n  New key   g  Generate   p  Paste",
                 "Public keys and labels only. Server-generated private",
-                "Tab pane · ↑↓ move · n new key · g generate · p paste public key · x revoke (asks) · Esc dashboard",
+                "Tab pane · ↑↓ move · n new key · g generate · p paste public key · m program · x revoke (asks) · Esc dashboard",
             ], size);
         }
         press(&mut a, &[ch('g')]);

@@ -186,6 +186,8 @@ equivalent; it prints the keys as sshd needs them.
 | — | the client keys by label and fingerprint | `magvault keys` | done |
 | `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `magvault keys generate <label> [--out <file>]`: printed once or written to a new file; no USB option (the screen's `u` goes in Phase 10, D27) | done |
 | `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | `magvault keys add <label> <public key>` | done |
+| `m` (`n` then `m`) | a reader key for a program on another machine (D36): label, the folders it may read, a speed limit; a pasted public key, or a pair made here (`reader-key-add`) | `magvault keys add\|generate <label> … --folders <a,b> [--kbps <n>]` | same |
+| `e` | change what the selected reader key may read, or its limit (`reader-key-set`) | `magvault keys set <label> [--folders <a,b>] [--kbps <n>]` | same |
 | `x` | revoke the selected key, after a confirm (`key-revoke`) | `magvault keys revoke <label> [--yes]` | done |
 | `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
 
@@ -235,6 +237,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | `magvault settings set <key> <value>…` (the same request) | done |
 | `a` | Apps with read access (D36): the programs, and a folder whose access is not as it should be | `magvault readers` | same |
 | `a`, `a` | give an account read access (its name, the names of people yes / no, the sudo password) | `magvault readers add <account> [--people]` | same |
+| `a`, `m` | set up the account of the reader keys (`magvaultreader`; the names of people yes / no, the sudo password) | `magvault readers add magvaultreader [--people]` | same |
 | `a`, `p` | give or take the names of people | `magvault readers add <account>` with or without `--people` | same |
 | `a`, `x` | take the read access away (asks) | `magvault readers remove <account> [--yes]` | same |
 | `a`, `s` | set the access on the folders again | `magvault readers setup` | same |

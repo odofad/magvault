@@ -25,6 +25,8 @@ const WRITING: [&str; 5] =
 /// The account all client keys come in as, and the start of the accounts of single keys.
 const CLIENT_USER: &str = "magvaultclient";
 const KEY_USERS: &str = "mg_";
+/// The account all reader keys come in as (programs on other machines). The helper makes it.
+pub const READER_USER: &str = "magvaultreader";
 
 /// Magvault's own folder in a mag (card backups).
 const INTERNAL: &str = ".magvault";

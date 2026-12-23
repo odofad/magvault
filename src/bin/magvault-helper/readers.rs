@@ -20,6 +20,7 @@
 
 use super::reader_access::{
     is_client_account, names, open_below, refusal, valid_account, Walk, Walked, LIBRARY_GROUP, READERS_GROUP,
+    READER_USER,
 };
 use super::zmag_rules::{valid_mag_folder, STEP};
 use super::{cmd, die, sys, tool, Cmd, TOOL_PATH};
@@ -70,6 +71,10 @@ fn group(name: &str) -> u32 {
 /// serve's account: the one that called sudo.
 fn caller() -> u32 {
     std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+fn caller_group() -> u32 {
+    std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
 /// The folders of the archive, each open.
@@ -246,12 +251,20 @@ fn add(args: &[String]) {
     if !valid_account(account) {
         die(&format!("{account:?} is not an account name"));
     }
+    let roots = roots(folders);
+    let remote = account == READER_USER;
+    if remote {
+        remote_account(&roots);
+    }
     let Some(uid) = uid_of(account) else { die(&format!("there is no account {account} on this machine")) };
     let groups = ask("id", &["-nG", account]).unwrap_or_else(|| die(&format!("cannot read the groups of {account}")));
     if let Some(why) = refusal(account, uid, &groups.split_whitespace().collect::<Vec<_>>(), caller()) {
         die(&why);
     }
-    setup(&roots(folders));
+    setup(&roots);
+    if remote {
+        remote_folders(&roots, uid);
+    }
     change("usermod", &["-a", "-G", READERS_GROUP, account]);
     if people {
         change("usermod", &["-a", "-G", LIBRARY_GROUP, account]);
@@ -260,6 +273,71 @@ fn add(args: &[String]) {
     }
     let catalogue = if people { "the catalogue with the names of people" } else { "the catalogue" };
     println!("{account} may read the mags, the proxies, the exports and {catalogue}, from its next start");
+}
+
+/// The shell of a shut account, and the one an SSH forced command needs.
+const SHUT: &str = "/usr/sbin/nologin";
+const OPEN: &str = "/bin/sh";
+/// The reader keys' lines for the server log, in the event folder's inbox
+/// (`layout::READER_MAILBOX`).
+const MAILBOX: &str = ".reader-keys";
+
+/// The one account all reader keys come in as (programs on other machines, D36): made when it
+/// is not there. No password, and nothing of its own but the mailbox.
+fn remote_account(r: &Roots) {
+    if r.event_folder.is_none() {
+        die("reader keys need an event folder; set event_folder: in Settings first");
+    }
+    if uid_of(READER_USER).is_some() {
+        change("usermod", &["--shell", OPEN, READER_USER]);
+        return;
+    }
+    let what = ["--system", "--user-group", "--no-create-home", "--home-dir", "/", "--shell", OPEN];
+    // `*`: no password fits, and sshd does not call the account locked.
+    change("useradd", &[&what[..], &["--password", "*", "--comment", "Magvault reader keys", READER_USER]].concat());
+    println!("{STEP}the account {READER_USER} made");
+}
+
+/// What only that account gets: its mailbox, and the event files to read.
+fn remote_folders(r: &Roots, uid: u32) {
+    let Some((dir, shown)) = &r.event_folder else { return };
+    let Some(own) = ask("id", &["-g", READER_USER]).and_then(|g| g.parse().ok()) else {
+        die(&format!("cannot read the group of {READER_USER}"))
+    };
+    if let Err(e) = mailbox(dir, uid) {
+        die(&format!("{}/inbox/{MAILBOX} was not made: {e}", shown.display()));
+    }
+    let serve = caller();
+    let ours = |u: u32| u == serve;
+    // Its own group, so no other account comes in with it, and not the events' group, whose
+    // members may write.
+    let mut walk = Walk::new(own, &ours);
+    let events = open_below(dir, "events").and_then(|e| match e {
+        Some(e) => walk.tree(&e, &shown.join("events")),
+        None => Err(std::io::ErrorKind::NotFound.into()),
+    });
+    if let Err(e) = events {
+        die(&format!("{}/events cannot be read by {READER_USER}: {e}; start `magvault serve` once", shown.display()));
+    }
+}
+
+/// The mailbox: the reader account writes it, serve's group reads it and takes things out.
+fn mailbox(event_folder: &File, uid: u32) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let inbox = open_below(event_folder, "inbox")?.ok_or(ErrorKind::NotFound)?;
+    if let Err(e) = std::fs::create_dir(sys::path_of(&inbox).join(MAILBOX)) {
+        if e.kind() != ErrorKind::AlreadyExists {
+            return Err(e);
+        }
+    }
+    let f = open_below(&inbox, MAILBOX)?.ok_or(ErrorKind::NotFound)?;
+    let m = f.metadata()?;
+    // One that is not the account's yet is taken only empty: nothing else is handed over.
+    if !m.is_dir() || (m.uid() != uid && !names(&f)?.is_empty()) {
+        return Err(Error::other("something else is there"));
+    }
+    std::os::unix::fs::fchown(&f, Some(uid), Some(caller_group()))?;
+    f.set_permissions(std::fs::Permissions::from_mode(0o2770))
 }
 
 fn remove(args: &[String]) {
@@ -272,6 +350,11 @@ fn remove(args: &[String]) {
     }
     leave(account, LIBRARY_GROUP);
     leave(account, READERS_GROUP);
+    if account == READER_USER {
+        // Every reader key's forced command runs through the account's shell.
+        change("usermod", &["--shell", SHUT, account]);
+        println!("{STEP}no reader key can log in any more");
+    }
     println!("{account} has no read access any more, from its next start; stop it if it runs now");
 }
 

@@ -66,6 +66,8 @@ From Phase 8 the gate answers from the published catalogue copy (D41), as reader
 
 ## sshd: the Key module is the only source of client keys
 
+(Programs on other machines have their own account and block: `docs/sop/reader-keys.md`.)
+
 sshd asks `magvault authorized-keys` for `magvaultclient`'s keys (the Key module, `<config>/client-keys.txt`). It must not read `~magvaultclient/.ssh/authorized_keys` as well:
 - A key that is only in that file logs in without the Key module knowing it, and **revoking it in the Key module does not stop it**.
 - A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so the Library verbs answer `this needs the server config`.

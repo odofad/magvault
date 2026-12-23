@@ -1,6 +1,6 @@
 # Read access for other apps
 
-Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5), sealing (§10), readers on this machine (§2, §3; how to: `docs/sop/read-access.md`), the daily snapshots and Free snapshot space (§9). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
+Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5), sealing (§10), readers on this machine (§2, §3; how to: `docs/sop/read-access.md`), the daily snapshots and Free snapshot space (§9), reader keys for apps on another machine (§10a; how to: `docs/sop/reader-keys.md`; the sshd block waits for the owner's go). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: pull requests (§10b). The rest is proposed.
 
 How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
 
@@ -204,6 +204,19 @@ The owner's decisions on 18 December 2026. **The archive is never shared over Sa
 - **The one sshd change:** a `Match User magvaultreader` block, as for `magvaultclient`. It is made only on the owner's go.
 - **When:** Phase 8, with the rest of read access.
 
+**Built 23 December 2026** (`keys/reader.rs`, `keys/reader_gate.rs`):
+
+- **The path starts with the folder's word:** `rsync magvaultreader@<server>:mags/<folder>/`. The words are `catalogue` (with `share.txt`), `catalogue-people` (the same with the names of people), `mags`, `proxies`, `exports` and `events`. `share.txt` names the server's own paths; a remote program uses the words instead.
+- `ssh magvaultreader@<server> folders` lists what the key may read.
+- **The gate** finds the folder, takes its word off, adds the limit and a timeout of 30 minutes without a byte, and hands the rest to `rrsync -ro <folder>`. rrsync checks every option and path again. The environment is empty.
+- **All that a key may do is on its own line for sshd,** as the account cannot enter the config folder. So a change holds from the next login.
+- **The account** `magvaultreader` is made by the root helper the first time (`magvault readers add magvaultreader`; Settings → `a` → `m`). It has no password and no home. Its shell is `/bin/sh`, which SSH needs to run a forced command; `readers remove` makes it `nologin`, and then no reader key can log in.
+- **The names of people need two yeses:** the account's and the key's.
+- **Events:** the account has a read entry on `events/` through its own group. It does not join the events' group, whose members may write imports (D31).
+- **The one place it writes** is its mailbox, `event_folder/inbox/.reader-keys/<label>/`: its lines for the server log (module `reader`) and the lock for one copy at a time. serve reads the lines as text and limits them per minute.
+- A copy that already runs goes on to its end after the key is revoked. `sudo pkill -u magvaultreader` stops it.
+- Rights to write (imports, pull requests) come with D31 and §10b.
+
 ## 10b. Pull requests for cold mags (decided 18 December 2026)
 
 The owner's decision on 18 December 2026: an app may ask for a cold mag to be pulled back itself.
@@ -217,10 +230,11 @@ The owner's decision on 18 December 2026: an app may ask for a cold mag to be pu
 
 ## 11. What Magvault builds
 
-- Reader keys, the `magvaultreader` account and the gate's reader mode (§10a); pull requests and their queue (§10b); the event `mag-pulled`.
+- Pull requests and their queue (§10b); the event `mag-pulled`.
 
 - **Built:** `share.txt` and its copy in `/run/magvault`; the catalogue builder in serve (schema `/1`) and the `catalogue not updating` health problem.
 - **Built:** the groups `magvault-readers` and `magvault-library` (made with the first reader); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ACL entries and default entries; serve's check at commit; Settings → Apps with read access, and `magvault readers`.
+- **Built:** reader keys, the `magvaultreader` account and the gate's reader mode (§10a).
 - **Built:** the snapshot timer for `mags` and `proxies`, the snapshot space on the Dashboard, and Free snapshot space (helper verbs `snapshots-setup`, `snapshots-take` for the timer, and `snapshots-clear`; `magvault snapshots`).
 - Tests:
   - a reader account can read and copy a mag and its proxies;

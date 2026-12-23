@@ -191,6 +191,23 @@ name: cart-p
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: reader-key-add
+name: cuda
+public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWl4vXVRGxLhPaCj0nJgjQIwdHYWJ9oFsOXpc7KjLMm
+folders: mags,proxies
+kbps: 5000
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: reader-key-set
+name: cuda
+folders: mags,proxies
+kbps: 5000
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: zmag-copy
 name: zmag-01
 mag: cce28b9f-0000-4000-8000-0000000000a1

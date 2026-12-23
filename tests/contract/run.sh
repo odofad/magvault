@@ -265,6 +265,11 @@ run "keys add: not a label" ms keys add "Cart B" "ssh-ed25519 AAAAC3NzaC1lZDI1NT
 run "keys (one)" ms keys list
 run "keys revoke: unknown" ms keys revoke nope --yes
 run "keys revoke" ms keys revoke cart-a --yes
+run "keys add: a reader key" ms keys add cuda "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn" --folders mags,catalogue --kbps 5000
+run "keys add: a reader key for no folder there is" ms keys add cudb "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn" --folders db
+run "keys set" ms keys set cuda --folders exports,mags
+run "authorized-keys: the reader keys" ms authorized-keys magvaultreader
+run "keys revoke: a reader key" ms keys revoke cuda --yes
 run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
 LM=$(ms logging show "$(ms logging | awk 'NR==2 {print $1}')" | sed -n 's/^folder   //p')   # the list names it (D2)
 LC=$(ms logging show "$LM" | awk 'NR>4 && /^[^ ]/ && /  \(/ {print $1; exit}')
