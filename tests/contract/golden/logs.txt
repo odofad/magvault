@@ -77,6 +77,7 @@ srv: INFO   project   reopen by <USER>: Spare2 reopened
 srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long-GOP
 srv: INFO   readers   the catalogue for other programs is in <W>/srv/event_folder/readers
 srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
+srv: INFO   system    <W>/srv/logs closed to other accounts; its group reads it
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
 srv: INFO   zmag      zmag-auto by <USER>: auto-backup off: copies only when asked (c)

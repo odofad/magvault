@@ -166,6 +166,7 @@ const RETENTION_EVERY: Duration = Duration::from_secs(24 * 3600);
 
 /// What an older Magvault left as it did it, once, before anything reads it.
 fn bring_up_to_date(cfg: &Config, db: &Db, log: &Log) {
+    crate::log::close_folder(&cfg.paths.logs, &cfg.paths.db_dir, log);
     // Mags committed before sealing (D36), before anything reads them.
     ingest::seal::seal_committed(cfg, db, log);
     // Clips stored with a half interlaced rate are probed again (D57).

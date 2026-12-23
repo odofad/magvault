@@ -95,7 +95,7 @@ flowchart LR
 | `cmd.rs` | The one way to run an external tool: no shell, argument lists, C locale, timeouts. |
 | `sys.rs` | The one place for libc calls. |
 | `error.rs`, `out.rs`, `ui.rs` | One error type; operator output (`say!`) that the TUI can capture; the `Ui` trait pipelines talk through (CLI and TUI implement it). |
-| `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
+| `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`, in a folder serve closes to accounts outside its group (`log::close_folder`); their retention; reading them for the Logs viewer. |
 | `health.rs` | The health file for outside monitors (PLAN.md D34): serve judges what is wrong now and writes `app-health/1`; readers (`status --check`, the gate's `health`, the dashboard) read it with the 5-minute rule. Also checks that no archive dataset is shared (D38). |
 | `event_folder.rs` | serve's folders for messages (PLAN.md D42): made with their modes and groups at every start, and moved once out of the incoming root when path.conf names an event folder. |
 | `catalogue/` | The published catalogue for other programs (PLAN.md D36): serve's thread that builds it when something changed (`build.rs`, `tables.sql`, `fill.sql`), and `share.txt` (`share.rs`). |

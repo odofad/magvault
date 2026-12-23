@@ -136,6 +136,35 @@ impl Log {
     }
 }
 
+/// serve, at its start: the log folder closed to accounts outside its group. The group
+/// becomes the database folder's, which already names who may read what Magvault knows (the
+/// producers, docs/phase2.md). A folder that is closed already stays as the admin set it.
+pub fn close_folder(dir: &Path, db_dir: &Path, log: &Log) {
+    match try_close(dir, db_dir) {
+        Ok(false) => {}
+        Ok(true) => log.info("system", &format!("{} closed to other accounts; its group reads it", dir.display())),
+        Err(e) => log.warn("system", &format!("any account can read {}: it cannot be closed: {e}", dir.display())),
+    }
+}
+
+/// Did it have to be closed?
+fn try_close(dir: &Path, db_dir: &Path) -> std::io::Result<bool> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let (now, db) = (std::fs::metadata(dir)?, std::fs::metadata(db_dir)?);
+    if now.mode() & 0o007 == 0 {
+        return Ok(false);
+    }
+    // The group first: a producer who reads the log now must not lose it in between.
+    if now.gid() != db.gid() {
+        std::os::unix::fs::chown(dir, None, Some(db.gid()))?;
+    }
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(FOLDER_MODE))?;
+    Ok(true)
+}
+
+/// serve writes, the group reads, and new files take the folder's group.
+const FOLDER_MODE: u32 = 0o2750;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,5 +210,28 @@ mod tests {
         Log::new(&dir).debug("hash", "start");
         assert_eq!(testkit::log_text(&dir), "");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_folder_is_closed_once_and_an_admins_own_choice_stays() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let root = crate::testkit::scratch("log-close");
+        let (logs, db) = (root.join("logs"), root.join("db"));
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::create_dir_all(&db).unwrap();
+        let set = |mode| std::fs::set_permissions(&logs, std::fs::Permissions::from_mode(mode)).unwrap();
+        let mode = || std::fs::metadata(&logs).unwrap().mode() & 0o7777;
+        set(0o755);
+        assert!(try_close(&logs, &db).unwrap());
+        assert_eq!(mode(), 0o2750);
+        assert_eq!(std::fs::metadata(&logs).unwrap().gid(), std::fs::metadata(&db).unwrap().gid());
+        assert!(!try_close(&logs, &db).unwrap(), "once");
+        set(0o700);
+        assert!(!try_close(&logs, &db).unwrap());
+        assert_eq!(mode(), 0o700);
+        close_folder(&root.join("gone"), &db, &Log::new(&logs));
+        assert!(std::fs::read_dir(&logs)
+            .unwrap()
+            .any(|f| { std::fs::read_to_string(f.unwrap().path()).unwrap().contains("it cannot be closed") }));
     }
 }

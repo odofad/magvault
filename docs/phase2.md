@@ -507,6 +507,10 @@ sudo chmod 2750 <db> && sudo chmod 0640 <db>/magvault.sqlite
 #    runner, a monitoring account) needs its own read-only ACL, never the producer group:
 #    sudo setfacl -m u:<observer>:rx <db> && sudo setfacl -m u:<observer>:r <db>/magvault.sqlite
 
+#    serve closes the log folder to other accounts at its start and gives it the database
+#    folder's group, so do this step before serve starts again. An observer of the logs needs
+#    an ACL of its own too: sudo setfacl -m u:<observer>:rx <logs>
+
 # 4. Producer spool and results (serve creates them on its first start)
 sudo chgrp magvault-producer <event_folder>/inbox/producer <event_folder>/answers/producer
 # serve sets the modes itself at start (docs/sop/event-folder.md).
