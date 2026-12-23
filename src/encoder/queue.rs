@@ -588,6 +588,35 @@ pub fn requeue(db: &Db, job: &str, kind: JobType, now: &str) -> Result<()> {
     .map(drop)
 }
 
+/// These clips of a mag have no proxy file any more: its finished 320p job makes them again.
+/// `false` when it has none (one that waits, runs or failed is not touched).
+///
+/// # Errors
+/// A database error.
+pub fn proxies_again(db: &Db, mag: &str, clips: &[String], now: &str) -> Result<bool> {
+    struct Id(String);
+    impl FromRow for Id {
+        fn from_row(r: &NamedRow) -> Result<Self> {
+            Ok(Id(r.text("id")?))
+        }
+    }
+    db.transaction(|db| {
+        let sql = "SELECT id FROM encoder_jobs j WHERE mag_id = ?1 AND type = ?2 AND status = ?3
+                   AND created_at = (SELECT MAX(created_at) FROM encoder_jobs WHERE mag_id = ?1 AND type = ?2)";
+        let p = [mag.into(), s(JobType::P320), s(JobStatus::Done)];
+        let Some(Id(job)) = db.query_one_as::<Id>(sql, &p)? else { return Ok(false) };
+        for c in clips {
+            set_clip(db, &job, c, JobClipStatus::Queued, None)?;
+        }
+        crate::mag::store::set_proxy_statuses(db, clips, crate::mag::store::ProxyStatus::Pending, now)?;
+        db.execute(
+            "UPDATE encoder_jobs SET status = ?2, error = NULL, cancel_requested = 0, finished_at = NULL WHERE id = ?1",
+            &[job.into(), s(JobStatus::Queued)],
+        )?;
+        Ok(true)
+    })
+}
+
 /// Ask the worker to stop the running job (its running clip stops).
 ///
 /// # Errors

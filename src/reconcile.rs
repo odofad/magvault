@@ -54,7 +54,14 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
     let mut reports = Vec::new();
     for id in ids {
         let rec = catalog::load_record(&db, &id)?.expect("id came from the database");
-        let rep = check_one(cfg, &rec, camera_of(&rec, &cams), verify_hashes)?;
+        let mut rep = check_one(cfg, &rec, camera_of(&rec, &cams), verify_hashes)?;
+        let whole = rep.integrity.is_empty() && cfg.paths.mags.join(&rep.folder).is_dir();
+        if whole {
+            rep.notes.extend(missing_proxies(cfg, &db, &id, &rep.folder)?);
+        }
+        if whole && verify_hashes {
+            db.record_verified(&rep.folder, &time::iso_utc(time::now_secs()))?;
+        }
         if !rep.integrity.is_empty() {
             log.error("system", &format!("Integrity problem in mag {}", rep.folder), &rep.integrity);
             integrity_event(&db, &log, cfg, &rep, &format!("integrity problem in mag {}", rep.folder));
@@ -78,6 +85,29 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
         }
     }
     Ok(reports)
+}
+
+/// Clips whose proxy is done and whose file is gone: said, and made again. A proxies folder
+/// that is not there at all is another matter (an unmounted dataset): nothing is queued.
+fn missing_proxies(cfg: &Config, db: &Db, mag: &str, folder: &str) -> Result<Option<String>> {
+    use crate::mag::store::ProxyStatus;
+    let root = cfg.paths.proxies.join("db");
+    if !root.is_dir() {
+        return Ok(Some(format!("{} is missing: its proxies were not looked at", root.display())));
+    }
+    let mut gone = Vec::new();
+    for c in crate::mag::store::clips_of(db, mag)?.into_iter().filter(|c| c.proxy_status == ProxyStatus::Ready) {
+        let there = crate::library::gate::proxy_ext(&root.join(folder), &c.relative_path);
+        if there.ctx(format!("cannot read the proxies of {folder}"))?.is_none() {
+            gone.push(c);
+        }
+    }
+    let Some(first) = gone.first().map(|c| c.relative_path.clone()) else { return Ok(None) };
+    let ids: Vec<String> = gone.into_iter().map(|c| c.id).collect();
+    let queued = crate::encoder::queue::proxies_again(db, mag, &ids, &time::iso_utc(time::now_secs()))?;
+    let then =
+        if queued { "the encoder makes them again" } else { "no finished encoder job is there to make them again" };
+    Ok(Some(format!("{} proxy file(s) missing ({first}): {then}", ids.len())))
 }
 
 /// A `problem` event for outside scripts (PLAN.md D29): what, and the first finding.
@@ -408,6 +438,40 @@ mod tests {
         assert!(rep.rewritten.is_empty(), "the card waits until the files are resolved");
         assert_eq!(rep.notes.len(), 1, "the metadata difference is noted");
         assert_eq!(card_of(&dir).get("notes"), Some("edited on the card"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_proxy_file_that_is_gone_is_made_again_and_a_whole_check_is_recorded() {
+        use crate::encoder::queue;
+        use crate::mag::store::ProxyStatus;
+        let (s, _, rec) = install("rec-proxies");
+        let all = |hashes| run(&s.cfg, &[], true, hashes).unwrap();
+        let clip = crate::mag::store::clips_of(&s.db, M).unwrap()[0].clone();
+        let state = || crate::mag::store::clips_of(&s.db, M).unwrap()[0].proxy_status;
+        crate::mag::store::set_proxy_status(&s.db, &clip.id, ProxyStatus::Ready, "t").unwrap();
+        let ids = [clip.id.clone()];
+        assert!(all(false)[0].notes[0].contains("no finished encoder job is there"));
+        assert_eq!(state(), ProxyStatus::Ready);
+        let job = queue::create_proxy_job(&s.db, M, &rec.folder, "default-320p", "op", "t", &ids).unwrap();
+        queue::set_clip(&s.db, &job, &clip.id, queue::JobClipStatus::Done, None).unwrap();
+        queue::mark_done(&s.db, &job, 1, "t").unwrap();
+        let proxy = s.cfg.paths.proxies.join("db").join(&rec.folder).join("A/C1.MP4.mp4");
+        std::fs::create_dir_all(proxy.parent().unwrap()).unwrap();
+        std::fs::write(&proxy, b"proxy").unwrap();
+        assert!(all(false)[0].notes.is_empty());
+        assert!(s.db.take_verified().unwrap().is_empty(), "sizes only: not recorded");
+        assert!(all(true)[0].integrity.is_empty());
+        assert_eq!(s.db.take_verified().unwrap()[0].0, rec.folder);
+        std::fs::remove_file(&proxy).unwrap();
+        let note = &all(false)[0].notes[0];
+        assert!(note.contains("1 proxy file(s) missing (A/C1.MP4): the encoder makes them again"), "{note}");
+        assert_eq!(state(), ProxyStatus::Pending);
+        assert_eq!(queue::next_queued(&s.db).unwrap(), Some(job.clone()));
+        assert_eq!(queue::clips_to_do(&s.db, &job).unwrap().len(), 1);
+        assert!(all(false)[0].notes.is_empty(), "said once: it waits now");
+        std::fs::remove_dir_all(s.cfg.paths.proxies.join("db")).unwrap();
+        assert!(all(false)[0].notes[0].contains("its proxies were not looked at"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

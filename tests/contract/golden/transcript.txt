@@ -643,7 +643,7 @@ name or UUID. move, copy and remove are the server admin's (D7); a mag whose las
 goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
-  magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling)
+  magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling, missing)
   magvault mags show <mag>                its frame rates, its clips and their 320p
   magvault mags search <word>...          words ANDed over logging, names, camera, location
   magvault mags move <mag> --project <from> --into <project>
@@ -791,7 +791,9 @@ $ magvault help reconcile
 magvault reconcile — compare magcards with the database
 
 The database wins for metadata: a differing magcard is backed up and rewritten. Manifest,
-file and orphan-folder differences are reported (exit code 1), never repaired.
+file and orphan-folder differences are reported (exit code 1), never repaired. A finished
+proxy whose file is gone is made again by the encoder. A mag that --verify-hashes finds
+right loses its integrity problem in the health file.
 
 USAGE
   magvault reconcile <mag>... | --all [--verify-hashes]

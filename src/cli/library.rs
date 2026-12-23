@@ -168,10 +168,12 @@ fn find_mag(lib: &dyn Lib, key: &str) -> Result<(LibProject, LibMag)> {
     bail!("no mag {key:?} in any project")
 }
 
-/// The word for a mag's state: warm (online), cold, hot & cold, pulling.
+/// The word for a mag's state: warm (online), missing (online, its folder gone), cold,
+/// hot & cold, pulling.
 fn state(m: &LibMag) -> String {
     use crate::mag::store::MagStatus;
     match m.mag.status {
+        MagStatus::Online if !m.on_server => "missing".into(),
         MagStatus::Online => "warm".into(),
         MagStatus::Cold if m.on_server => "hot & cold".into(),
         s => s.to_string(),

@@ -357,15 +357,17 @@ impl FromRow for MagOn {
     }
 }
 
-/// Copies marked suspect (they no longer count), by mag folder.
+/// Copies marked suspect (they no longer count), by mag folder: not those on a zmag that
+/// was forgotten, which are gone because someone said so.
 ///
 /// # Errors
 /// A database error.
 pub fn suspect_copies(db: &Db) -> Result<Vec<MagOn>> {
     db.query_as(
         "SELECT m.folder AS folder, p.zmag_id AS zmag FROM placements p JOIN mags m ON m.id = p.mag_id
-         WHERE p.status = ?1 ORDER BY m.folder, p.zmag_id",
-        &[PlacementStatus::Suspect.as_str().into()],
+         LEFT JOIN zmags z ON z.id = p.zmag_id
+         WHERE p.status = ?1 AND COALESCE(z.station, '') <> ?2 ORDER BY m.folder, p.zmag_id",
+        &[PlacementStatus::Suspect.as_str().into(), FORGOTTEN.into()],
     )
 }
 

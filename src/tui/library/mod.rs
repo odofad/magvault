@@ -84,6 +84,8 @@ pub struct Library {
     pub mags: Vec<MagState>,
     /// Cold mags whose folder is still on the server ("hot & cold"), by id.
     pub hot: BTreeSet<String>,
+    /// Online mags whose folder is not on the server, by id.
+    pub missing: BTreeSet<String>,
     /// Each mag's display name in the project (PLAN.md D1, D2), by id; the folder without one.
     pub names: BTreeMap<String, String>,
     /// Each mag's number, day, camera, frame rates and logged count in the project, by id.

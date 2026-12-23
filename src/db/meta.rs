@@ -15,6 +15,9 @@ mod key {
     pub const ENCODER_FFMPEG: &str = "encoder_ffmpeg";
     /// The encoder settings the running serve read from magvault.conf at start.
     pub const ENCODER_SETTINGS: &str = "encoder_settings";
+    /// Mags whose every hash a reconcile read and found right, one `<ISO time> <folder>` a
+    /// line, until serve has taken note of them.
+    pub const VERIFIED: &str = "verified";
 }
 
 /// One `meta` value.
@@ -84,6 +87,30 @@ impl Db {
     /// A database error.
     pub(super) fn set_schema_version(&self, v: i64) -> Result<()> {
         self.set_meta(key::SCHEMA_VERSION, &v.to_string())
+    }
+
+    /// A mag checked out whole at `at` (ISO time), for serve to take note of.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn record_verified(&self, folder: &str, at: &str) -> Result<()> {
+        self.execute(
+            "INSERT INTO meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = value || excluded.value",
+            &[key::VERIFIED.into(), format!("{at} {folder}\n").into()],
+        )
+        .map(drop)
+    }
+
+    /// The mags that checked out since the last call: folder and when, oldest first.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn take_verified(&self) -> Result<Vec<(String, String)>> {
+        let Some(text) = self.meta(key::VERIFIED)? else { return Ok(Vec::new()) };
+        // Only what was read: a mag recorded in between stays for the next call.
+        self.execute("DELETE FROM meta WHERE key = ?1 AND value = ?2", &[key::VERIFIED.into(), text.as_str().into()])?;
+        let one = |l: &str| l.split_once(' ').map(|(at, folder)| (folder.to_string(), at.to_string()));
+        Ok(text.lines().filter_map(one).collect())
     }
 
     /// The encoder queue is paused.
@@ -182,6 +209,12 @@ mod tests {
         db.record_encoder_ffmpeg(Some(std::path::Path::new("/usr/bin/ffmpeg"))).unwrap();
         assert_eq!(db.meta("encoder_paused").unwrap().as_deref(), Some("no"));
         assert_eq!(db.meta("encoder_ffmpeg").unwrap().as_deref(), Some("ok"));
+        db.record_verified("20261201_a", "t1").unwrap();
+        db.record_verified("20261201_a", "t2").unwrap();
+        let both = ["t1", "t2"].map(|t| ("20261201_a".to_string(), t.to_string()));
+        assert_eq!(db.take_verified().unwrap(), both);
+        assert!(db.take_verified().unwrap().is_empty(), "once");
+        assert_eq!(db.schema_version().unwrap(), crate::db::SCHEMA_VERSION);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

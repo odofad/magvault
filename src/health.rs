@@ -123,14 +123,27 @@ impl Writer {
                 continue;
             }
             let mag = get("mag");
-            let line = if mag.is_empty() {
-                "integrity problem".to_string()
-            } else {
-                format!("integrity problem in mag {mag}")
-            };
+            let line = if mag.is_empty() { "integrity problem".to_string() } else { in_mag(&mag) };
             let when = time::parse_iso(&at).unwrap_or_else(time::now_secs);
             self.integrity.retain(|(_, l)| *l != line);
             self.integrity.push((when, line));
+        }
+    }
+
+    /// A mag whose every hash a later reconcile found right has no integrity problem any more.
+    fn forgive(&mut self, db: &Db, log: &Log) {
+        let verified = match db.take_verified() {
+            Ok(v) => v,
+            Err(e) => return log.warn("health", &format!("cannot read which mags check out again: {}", e.msg())),
+        };
+        for (folder, at) in verified {
+            let at = time::parse_iso(&at).unwrap_or(0);
+            let line = in_mag(&folder);
+            let before = self.integrity.len();
+            self.integrity.retain(|(when, l)| *l != line || *when > at);
+            if self.integrity.len() < before {
+                log.info("health", &format!("{folder} checks out again: every hash is right"));
+            }
         }
     }
 
@@ -142,6 +155,7 @@ impl Writer {
         }
         self.next = now + EVERY_SECS;
         self.integrity.retain(|(t, _)| now - t < FAILED_DAYS * 86_400);
+        self.forgive(db, log);
         let mut problems = judge(cfg, db, now);
         problems.extend(self.integrity.iter().map(|(_, l)| Problem::new(Rank::Integrity, l)));
         if self.catalogue.is_problem(now) {
@@ -163,6 +177,11 @@ impl Writer {
             }
         }
     }
+}
+
+/// The line for a mag with an integrity problem.
+fn in_mag(folder: &str) -> String {
+    format!("integrity problem in mag {folder}")
 }
 
 /// Everything serve judges at this moment (the integrity problems it remembers aside).
@@ -390,6 +409,23 @@ mod tests {
     }
 
     #[test]
+    fn a_mag_that_checks_out_again_is_no_problem_any_more() {
+        let s = crate::testkit::server("health_verified");
+        let log = Log::new(&s.cfg.paths.logs);
+        let mut w = Writer::default();
+        let event = |mag: &str, at: &str| (at.to_string(), format!("kind: integrity\nmag: {mag}\n"));
+        w.notice(vec![event("A", "2026-12-23T10:00:00Z"), event("B", "2026-12-23T12:00:00Z")]);
+        // B went wrong again after it was checked; C never had a problem.
+        for m in ["A", "B", "C"] {
+            s.db.record_verified(m, "2026-12-23T11:00:00Z").unwrap();
+        }
+        w.forgive(&s.db, &log);
+        let left: Vec<&str> = w.integrity.iter().map(|(_, l)| l.as_str()).collect();
+        assert_eq!(left, ["integrity problem in mag B"]);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn a_shared_dataset_is_a_problem_and_off_is_not() {
         assert!(shares("mags", "sharesmb\toff\nsharenfs\toff\n").is_empty());
         let p = shares("proxies", "sharesmb\ton\nsharenfs\trw=@192.168.1.0/24\n");
@@ -424,6 +460,10 @@ mod tests {
                 "encode of 20261201_aaaa failed",
             ]
         );
+        // A zmag forgotten on purpose is no problem.
+        db.exec("UPDATE zmags SET station = 'forgotten'").unwrap();
+        assert!(lines("2026-12-11T00:00:00Z").iter().all(|l| !l.ends_with("suspect")));
+        db.exec("UPDATE zmags SET station = 'local'").unwrap();
         // Older than seven days: no longer counted.
         assert_eq!(lines("2026-12-19T00:00:00Z").len(), 2);
         // Tried again: the failure no longer counts.

@@ -43,7 +43,7 @@ mod tests {
         assert_eq!((f.number, f.clips, f.fps.as_slice()), (1, 2, ["25".to_string()].as_slice()));
         let d = lib.detail.as_ref().unwrap();
         assert_eq!((d.files, d.bytes, d.exports.len()), (2, 6, 0));
-        assert!(lib.hot.is_empty());
+        assert!(lib.hot.is_empty() && lib.missing.contains(M), "online, and no folder");
         // Cold with its folder still on the server: hot & cold.
         s.db.execute("UPDATE mags SET status = 'cold' WHERE id = ?1", &[M.into()]).unwrap();
         std::fs::create_dir_all(s.cfg.paths.mags.join(&lib.mags[0].folder)).unwrap();

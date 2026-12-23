@@ -27,6 +27,8 @@ pub struct Loaded {
     pub mags: Vec<MagState>,
     /// Cold mags still on the server ("hot & cold"), by id.
     pub hot: BTreeSet<String>,
+    /// Online mags whose folder is not on the server, by id.
+    pub missing: BTreeSet<String>,
     /// Each mag's display name in the project (PLAN.md D1, D2), by id.
     pub names: BTreeMap<String, String>,
     pub facts: BTreeMap<String, ProjectMag>,
@@ -49,8 +51,12 @@ pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
         // By display name, as `magvault mags` lists them: day, then camera and number.
         let mut mags = src.mags(&p.id)?;
         mags.sort_by(|a, b| a.name.cmp(&b.name));
-        let hot = mags.iter().filter(|m| m.on_server && m.mag.status == MagStatus::Cold);
-        l.hot = hot.map(|m| m.mag.id.clone()).collect();
+        let ids = |status, here| {
+            let those = mags.iter().filter(move |m| m.on_server == here && m.mag.status == status);
+            those.map(|m| m.mag.id.clone()).collect()
+        };
+        l.hot = ids(MagStatus::Cold, true);
+        l.missing = ids(MagStatus::Online, false);
         l.names = mags.iter().map(|m| (m.mag.id.clone(), m.name.clone())).collect();
         l.mags = mags.into_iter().map(|m| m.mag).collect();
         l.facts = src.facts(&p.id)?.into_iter().map(|f| (f.id.clone(), f)).collect();
@@ -88,11 +94,28 @@ impl Library {
     pub fn take(&mut self, l: Loaded) -> Vec<LibClip> {
         self.error = None;
         (self.projects, self.psel, self.mags, self.msel, self.csel) = (l.projects, l.psel, l.mags, l.msel, l.csel);
+        self.missing = l.missing;
         (self.exports, self.hot, self.names, self.facts, self.detail) = (l.exports, l.hot, l.names, l.facts, l.detail);
         if let (Some(s), Some(hits)) = (self.search.as_mut(), l.hits) {
             s.sel = s.sel.min(hits.len().saturating_sub(1));
             s.hits = hits;
         }
         l.clips
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_read_replaces_the_lists_and_hands_back_the_clips() {
+        let mut lib = Library { error: Some("no answer".into()), ..Library::default() };
+        lib.missing.insert("old".into());
+        let l =
+            Loaded { hot: ["a".to_string()].into(), missing: ["b".to_string()].into(), msel: 3, ..Loaded::default() };
+        assert!(lib.take(l).is_empty());
+        assert!(lib.error.is_none() && lib.hot.contains("a") && lib.msel == 3);
+        assert_eq!(lib.missing.into_iter().collect::<Vec<_>>(), ["b"]);
     }
 }

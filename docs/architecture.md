@@ -114,7 +114,7 @@ flowchart LR
 | `ingest/` | The pipeline stages: check → copy (rsync) → hash / verify → cards (magcard, MHL) → commit (one transaction, staging folder renamed into `mags/`). `seal.rs` closes a mag folder to the upload account (D36). Server-side manual ingest lives here too. |
 | `mag/store` | Owns `mags`, `clips`, `files` and clip tags / people. |
 | `mag/names.rs`, `mag/rerate.rs` | A mag's display name (D2); serve's one-time re-read of clips stored with a half interlaced frame rate (D57, through `mag/store/rates.rs`). |
-| `magcard.rs`, `catalog.rs`, `reconcile.rs` | The `magcard.txt` format; the magcard as the database renders it; reconcile (the database wins for metadata). |
+| `magcard.rs`, `catalog.rs`, `reconcile.rs` | The `magcard.txt` format; the magcard as the database renders it; reconcile (the database wins for metadata; a finished proxy whose file is gone is queued again; a mag whose every hash is right is recorded for the health file). |
 | `cliplog/` | Clip logging fields, serve's side of Logging requests (database first, then the magcard's `# logging` section), and `view`: what the Logging screen and `magvault logging` read. |
 
 **Client side**

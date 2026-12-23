@@ -206,7 +206,7 @@ pub fn clips_text(db: &Db, proxies: &Path, mag: &str) -> Result<String> {
 
 /// The extension of `<dir>/<rel>.<ext>`, a file. `None` when there is none, or no folder
 /// for it yet; an error when the folder is there but cannot be read.
-fn proxy_ext(dir: &Path, rel: &str) -> std::io::Result<Option<String>> {
+pub(crate) fn proxy_ext(dir: &Path, rel: &str) -> std::io::Result<Option<String>> {
     let path = dir.join(rel);
     let (Some(name), Some(parent)) = (path.file_name().and_then(|n| n.to_str()), path.parent()) else {
         return Ok(None);

@@ -246,6 +246,7 @@ encoder_ffmpeg
 encoder_paused
 encoder_settings
 schema_version
+verified
 
 -- schema_version
 12

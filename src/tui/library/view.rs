@@ -83,10 +83,14 @@ fn picker(f: &mut Frame, area: Rect, l: &Library, p: &super::Picker) {
     popup_frame(f, area, "Project", lines, 60);
 }
 
-/// A mag's word on this screen: `hot & cold` for a cold mag still on the server.
+/// A mag's word on this screen: `hot & cold` for a cold mag still on the server, `missing`
+/// for one that should be there and is not (`magvault reconcile` says more).
 fn mag_word(l: &Library, id: &str, s: MagStatus) -> (&'static str, Style) {
     if s == MagStatus::Cold && l.hot.contains(id) {
         return ("hot & cold", warn());
+    }
+    if s == MagStatus::Online && l.missing.contains(id) {
+        return ("missing", warn());
     }
     state_word(s)
 }
@@ -467,5 +471,9 @@ mod tests {
         l.hot.insert(COLD.into());
         let s = screen(&l, 150, 42);
         assert_eq!(s.matches("hot & cold").count(), 2, "the mag and the legend\n{s}");
+        assert!(!s.contains("missing"));
+        let warm = l.mags.iter().find(|m| m.status == MagStatus::Online).unwrap().id.clone();
+        l.missing.insert(warm);
+        assert_eq!(screen(&l, 150, 42).matches("missing").count(), 2, "the list and the details");
     }
 }
