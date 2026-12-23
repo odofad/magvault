@@ -95,6 +95,12 @@ fn the_project_popup_lists_the_targets_and_its_filter() {
     assert!(screen(&a, 120, 36).contains("no open project matches"));
 }
 
+fn on_export(name: &str, error: &str) -> crate::library::store::OnExport {
+    use crate::library::store::{ExportState, OnExport};
+    let state = if error.is_empty() { ExportState::Done } else { ExportState::Failed };
+    OnExport { name: name.into(), state, error: error.into() }
+}
+
 #[test]
 fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     let s = crate::testkit::server("lib-tui-details");
@@ -102,9 +108,19 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     crate::testkit::mag(&s.db, fixtures::WARM, fixtures::P, &[("A/C1.MP4", b"one")]);
     let mut a = library();
     a.lib.detail = crate::library::source::Database::open(&s.cfg).unwrap().detail(fixtures::WARM).unwrap();
-    a.lib.detail.as_mut().unwrap().exports = vec![("Bamba-Sel".into(), crate::library::store::ExportState::Done)];
+    a.lib.detail.as_mut().unwrap().exports = vec![on_export("Bamba-Sel", "")];
     let sc = screen(&a, 120, 36);
     assert!(sc.contains("project   Bamba (Mag01)"), "{sc}");
+    let mut b = library();
+    b.lib.detail = a.lib.detail.clone();
+    b.lib.detail.as_mut().unwrap().exports = vec![on_export("Full", "the bins are full: add it again to finish it")];
+    b.lib.missing.insert(fixtures::WARM.into());
+    for (w, h) in [(120, 36), (150, 42)] {
+        let sc = screen(&b, w, h);
+        for want in ["failed", "the bins are full:", "warm 0   cold 1   pulling 0   missing 1"] {
+            assert!(sc.contains(want), "{w}x{h} {want}\n{sc}");
+        }
+    }
     // The screen reads again by itself, unless a popup of it is open.
     assert!(a.lib.rereads());
     a.lib.search_open();

@@ -38,6 +38,8 @@ pub struct BinMag {
     /// the database does not know.
     pub name: String,
     pub status: BinStatus,
+    /// Why its copy failed (empty otherwise).
+    pub error: String,
 }
 
 /// An export folder under `bins/`.
@@ -61,6 +63,24 @@ impl Bin {
     /// The export's status; `None` without a card.
     pub fn status(&self) -> Option<BinStatus> {
         self.card.as_ref().map(|_| export_status(&self.mags))
+    }
+
+    /// Why the export failed: the first failed mag's reason, with what to do.
+    pub fn why_failed(&self) -> Option<String> {
+        let m = self.mags.iter().find(|m| m.status == BinStatus::Failed)?;
+        // The reason of an export that cannot be shown says it itself.
+        let next = if m.error.contains("add it again") { "" } else { "; add the mag again to retry" };
+        let why = if m.error.is_empty() { "the log has the reason" } else { &m.error };
+        Some(format!("{why}{next}"))
+    }
+
+    /// Why a hidden export is hidden: it failed, or it is still being built.
+    pub fn hidden(&self) -> &'static str {
+        if self.status() == Some(BinStatus::Failed) {
+            "failed: hidden until it is whole"
+        } else {
+            "hidden until every mag is in"
+        }
     }
 
     /// The card's `created` date (`2026-11-22`).
@@ -183,19 +203,21 @@ fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: Strin
         return Ok(b);
     };
     // Each mag's copy state from the database; for a folder it does not know, the card's.
-    let copies: BTreeMap<String, ExportState> = match &export {
-        Some(e) => exports::mags(db, &e.id)?.into_iter().map(|x| (x.folder, x.state)).collect(),
+    let copies: BTreeMap<String, (ExportState, String)> = match &export {
+        Some(e) => exports::mags(db, &e.id)?.into_iter().map(|x| (x.folder, (x.state, x.error))).collect(),
         None => BTreeMap::new(),
     };
     b.mags = c
         .mags
         .iter()
         .map(|k| {
-            let copy = copies.get(&k.folder).copied().or_else(|| k.state.parse().ok()).unwrap_or(ExportState::Queued);
+            let on_card = || (k.state.parse().unwrap_or(ExportState::Queued), String::new());
+            let (copy, error) = copies.get(&k.folder).cloned().unwrap_or_else(on_card);
             BinMag {
                 folder: k.folder.clone(),
                 name: named.name(&k.folder, &c.project_uuid),
                 status: mag_status(copy, states.get(&k.folder).copied()),
+                error,
             }
         })
         .collect();
@@ -218,7 +240,7 @@ pub struct DiskLine {
 pub fn on_disk(b: &Bin) -> Vec<DiskLine> {
     let line = |depth, name: String, note: &str| DiskLine { depth, name, note: note.into() };
     let shown = b.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| b.name.clone());
-    let hidden = if b.building { "hidden until every mag is in" } else { "" };
+    let hidden = if b.building { b.hidden() } else { "" };
     let mut out = vec![line(0, format!("bins/{shown}/"), hidden)];
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     // A folder that is there but cannot be read says so: never an empty export folder.
@@ -278,7 +300,7 @@ mod tests {
     use crate::testkit;
 
     fn mag(status: BinStatus) -> BinMag {
-        BinMag { folder: "m".into(), name: "m".into(), status }
+        BinMag { folder: "m".into(), name: "m".into(), status, error: String::new() }
     }
 
     #[test]

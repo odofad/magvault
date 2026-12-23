@@ -297,7 +297,12 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
         String::new(),
         format!("mags ({}: copy, on the server, folder)", v.mags.len()),
     ];
-    out.extend(v.mags.iter().map(|m| format!("  {:<9}{:<9}{}", m.state, state_word(m.mag_status), m.folder)));
+    for m in &v.mags {
+        out.push(format!("  {:<9}{:<9}{}", m.state, state_word(m.mag_status), m.folder));
+        if !m.error.is_empty() {
+            out.push(format!("           {}", crate::util::esc(&m.error)));
+        }
+    }
     if v.mags.is_empty() {
         out.push("  none yet (`exports add`)".into());
     }

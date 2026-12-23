@@ -46,7 +46,7 @@ pub struct MagDetail {
     pub mag: crate::mag::store::Mag,
     pub files: usize,
     pub bytes: u64,
-    pub exports: Vec<(String, super::store::ExportState)>,
+    pub exports: Vec<super::store::OnExport>,
     /// Every project it is in, with its number there (a mag copied with `c` is in several).
     pub projects: Vec<(String, i64)>,
 }

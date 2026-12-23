@@ -254,7 +254,8 @@ pub fn parse_clips(text: &str) -> Vec<LibClip> {
 }
 
 /// `id:`, `name:`, `project:`, then `mag: uuid | mag state | copy state | folder` (the folder
-/// last) and `pull: mag uuid | state` lines.
+/// last), `why: mag uuid | reason` after a mag whose copy failed, and `pull: mag uuid | state`
+/// lines.
 pub fn export_text(db: &Db, export: &str) -> Result<String> {
     let mut out = version_line(EXPORT_FORMAT);
     let Some(e) = exports::get(db, export)? else { return Ok(out) };
@@ -262,6 +263,9 @@ pub fn export_text(db: &Db, export: &str) -> Result<String> {
     for m in exports::mags(db, export)? {
         let f = [m.mag_id.as_str(), m.mag_status.as_str(), m.state.as_str(), &m.folder];
         out.push_str(&format!("mag: {}\n", f.join(SEP)));
+        if !m.error.is_empty() {
+            out.push_str(&format!("why: {}{SEP}{}\n", m.mag_id, crate::util::esc(&m.error)));
+        }
     }
     for p in exports::pulls_of(db, export)? {
         out.push_str(&format!("pull: {}{SEP}{}\n", p.mag_id, p.status));
@@ -302,6 +306,12 @@ pub fn parse_export(text: &str) -> Option<ExportView> {
             "name" => e.name = v.into(),
             "project" => e.project_id = v.into(),
             "mag" => e.mags.extend(export_mag(v)),
+            "why" => {
+                let (mag, why) = v.split_once(SEP).unwrap_or((v, ""));
+                if let Some(m) = e.mags.iter_mut().find(|m| m.mag_id == mag) {
+                    m.error = why.into();
+                }
+            }
             "pull" => e.pulls.extend(pull(v, &e.id)),
             _ => {}
         }

@@ -45,10 +45,14 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, (detail, viewer): (Detail, V
     }
     clips_pane(f, clips, l);
     details_pane(f, right, l, detail, viewer);
-    let (warm, cold, pulling) = l.strip();
+    let [warm, cold, pulling, missing] = l.strip();
     let project = l.project().map(|p| p.label()).unwrap_or_default();
     let text = format!(" {project}: {} mag(s)   warm {warm}   cold {cold}   pulling {pulling}", l.mags.len());
-    f.render_widget(Paragraph::new(Line::raw(text)), strip);
+    let mut spans = vec![Span::raw(text)];
+    if missing > 0 {
+        spans.push(Span::styled(format!("   missing {missing}"), warn()));
+    }
+    f.render_widget(Paragraph::new(Line::from(spans)), strip);
     if let Some(n) = &l.naming {
         naming(f, area, l, &n.what, &n.input.with_cursor(44));
     }
@@ -187,6 +191,8 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
+        // A longer word goes up to the border, so that the name keeps its camera.
+        let w = if word.len() > "warm".len() { w + 2 } else { w };
         // d: the folder name, fixed for good, without its UUID and cut at its end (the
         // Details pane shows it whole); else the display name without the project, cut in its
         // middle, keeping the mag number.
@@ -346,7 +352,8 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
     if d.exports.is_empty() {
         lines.push(field("exports", "none", w));
     }
-    for (i, (name, state)) in d.exports.iter().enumerate() {
+    for (i, x) in d.exports.iter().enumerate() {
+        let (name, state) = (&x.name, x.state);
         let style = match state {
             ExportState::Done => good(),
             ExportState::Failed | ExportState::Pulling => warn(),
@@ -359,6 +366,10 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
             Span::raw(format!("{} ", cut(name, pad))),
             Span::styled(state.as_str(), style),
         ]));
+        if !x.error.is_empty() {
+            let why = Line::styled(format!("            {}", x.error), warn());
+            lines.extend(crate::tui::widgets::wrap_line(&why, w));
+        }
     }
 }
 
@@ -474,6 +485,6 @@ mod tests {
         assert!(!s.contains("missing"));
         let warm = l.mags.iter().find(|m| m.status == MagStatus::Online).unwrap().id.clone();
         l.missing.insert(warm);
-        assert_eq!(screen(&l, 150, 42).matches("missing").count(), 2, "the list and the details");
+        assert_eq!(screen(&l, 150, 42).matches("missing").count(), 3, "the list, the details and the count");
     }
 }

@@ -45,7 +45,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
     for b in list {
         let project = b.card.as_ref().map(|c| c.project_name.as_str()).unwrap_or("—");
         let (status, counts) = match b.status() {
-            Some(s) if b.building => (s.as_str().to_string(), format!("{} · hidden until every mag is in", counts(b))),
+            Some(s) if b.building => (s.as_str().to_string(), format!("{} · {}", counts(b), b.hidden())),
             Some(s) => (s.as_str().to_string(), counts(b)),
             None => ("no card".into(), b.problem.clone().unwrap_or_default()),
         };
@@ -84,6 +84,9 @@ fn show_lines(b: &Bin) -> Vec<String> {
         out.push(format!("notes    {}", util::esc(&c.notes)));
     }
     out.push(format!("status   {}  ({})", b.status().map(|s| s.as_str()).unwrap_or(""), counts(b)));
+    if let Some(why) = b.why_failed() {
+        out.push(format!("why      {}", util::esc(&why)));
+    }
     out.push(String::new());
     out.push(format!("mags ({}: name, status, folder)", b.mags.len()));
     for m in &b.mags {

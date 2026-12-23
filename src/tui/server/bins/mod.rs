@@ -155,7 +155,7 @@ pub(super) mod fixtures {
     pub const X: &str = "cce28b9f-0000-4000-8000-0000000000c1";
 
     fn mag(folder: &str, name: &str, status: BinStatus) -> BinMag {
-        BinMag { folder: folder.into(), name: name.into(), status }
+        BinMag { folder: folder.into(), name: name.into(), status, error: String::new() }
     }
 
     fn bin(name: &str, project: &str, created: &str, mags: Vec<BinMag>) -> Bin {

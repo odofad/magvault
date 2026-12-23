@@ -178,9 +178,12 @@ impl Library {
     }
 
     /// The project's mags by their state on the server: (warm, cold, pulling).
-    pub fn strip(&self) -> (usize, usize, usize) {
+    /// A mag whose folder is gone is not warm: the last number.
+    pub fn strip(&self) -> [usize; 4] {
         let n = |s: MagStatus| self.mags.iter().filter(|m| m.status == s).count();
-        (n(MagStatus::Online), n(MagStatus::Cold), n(MagStatus::Pulling))
+        let online = self.mags.iter().filter(|m| m.status == MagStatus::Online);
+        let missing = online.filter(|m| self.missing.contains(&m.id)).count();
+        [n(MagStatus::Online) - missing, n(MagStatus::Cold), n(MagStatus::Pulling), missing]
     }
 
     /// `e`: export the selected mag; the prompt offers its name.
@@ -322,7 +325,7 @@ impl Library {
             .detail
             .as_ref()
             .filter(|d| d.mag.id == m.id)
-            .map_or(0, |d| d.exports.iter().filter(|(name, _)| theirs.contains(&name.as_str())).count());
+            .map_or(0, |d| d.exports.iter().filter(|x| theirs.contains(&x.name.as_str())).count());
         let text = vec![
             format!("Remove {} from {}?", self.name_of(m), p.label()),
             format!("It is on {on} of this project's exports (their copies stay)."),
@@ -668,9 +671,11 @@ mod tests {
     #[test]
     fn the_strip_counts_the_projects_mags_by_their_state() {
         let mut l = library();
-        assert_eq!(l.strip(), (1, 1, 0));
+        assert_eq!(l.strip(), [1, 1, 0, 0]);
+        l.missing = l.mags.iter().map(|m| m.id.clone()).collect();
+        assert_eq!(l.strip(), [0, 1, 0, 1], "a folder that is gone is not warm");
         l.mags.clear();
-        assert_eq!(l.strip(), (0, 0, 0));
+        assert_eq!(l.strip(), [0; 4]);
     }
 
     #[test]

@@ -69,7 +69,7 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(" status: warm · cold · copying · done · failed", dim()));
-    lines.push(Line::styled(" dim: being built, hidden from the share", dim()));
+    lines.push(Line::styled(" dim: not whole yet, hidden from the share", dim()));
     if let Some(e) = &b.error {
         lines.push(Line::styled(format!(" {e}"), warn()));
     }
@@ -87,6 +87,9 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
 fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
     let w = area.width.saturating_sub(2) as usize;
     let title = match b.selected() {
+        Some(x) if x.building && x.status() == Some(BinStatus::Failed) => {
+            format!("2 Export card · {} (failed, hidden)", x.name)
+        }
         Some(x) if x.building => format!("2 Export card · {} (hidden: being built)", x.name),
         Some(x) => format!("2 Export card · {}", x.name),
         None => "2 Export card".to_string(),
@@ -133,6 +136,9 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
     }
     if let Some(s) = x.status() {
         lines.push(Line::from(vec![Span::raw(" Export status: "), Span::styled(s.as_str(), status_style(s))]));
+    }
+    if let Some(why) = x.why_failed() {
+        lines.extend(crate::tui::widgets::wrap_line(&Line::styled(format!("   {why}"), warn()), w));
     }
     let counts: Vec<String> = x.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
     let counts = if counts.is_empty() { "no mags on the card yet".to_string() } else { counts.join(" · ") };
@@ -198,6 +204,7 @@ pub(in crate::tui::server) fn help() -> Panel {
 #[cfg(test)]
 mod tests {
     use super::super::fixtures::browser;
+    use crate::library::bins::BinStatus;
     use crate::tui::server::tests::screen;
     use crate::tui::widgets::Note;
 
@@ -241,7 +248,16 @@ mod tests {
         a.bins.list[0].building = true;
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("(hidden: being built)") && s.contains("dim: being built, hidden"), "{w}x{h}\n{s}");
+            assert!(s.contains("(hidden: being built)") && s.contains("dim: not whole yet, hidden"), "{w}x{h}\n{s}");
+        }
+        // One that failed is not being built: the card says why, and what to do.
+        a.bins.list[0].mags[0].status = BinStatus::Failed;
+        a.bins.list[0].mags[0].error = "the bins are full: every file is copied".into();
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            for want in ["(failed, hidden)", "the bins are full: every file is", "add the mag again"] {
+                assert!(s.contains(want), "{w}x{h} {want}\n{s}");
+            }
         }
     }
 

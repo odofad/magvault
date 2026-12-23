@@ -56,7 +56,8 @@ mod tests {
         lib.csel = 1;
         load(&s.cfg, &mut lib);
         let d = lib.detail.as_ref().unwrap();
-        assert_eq!(d.exports, [("Cuts".to_string(), crate::library::store::ExportState::Pulling)]);
+        assert_eq!((d.exports.len(), d.exports[0].name.as_str()), (1, "Cuts"));
+        assert_eq!(d.exports[0].state, crate::library::store::ExportState::Pulling);
         assert_eq!(lib.exports.len(), 1);
         assert!(lib.csel == 1, "the selection is kept");
         // The search runs with the read once its words are typed.
