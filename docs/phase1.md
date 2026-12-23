@@ -438,9 +438,9 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
   overwrites a local file (a different one is reported). Before copying, the client
   checks its choice against the server's published list; the server checks every upload
   against its own profile.
-- **Ownership after commit.** Uploaded files keep the `magvaultclient` owner and the
-  `magvault-spool` group (0660/2770) after they move into `mags/`; the server reads and
-  manages them through the group.
+- **Ownership after commit.** The mag folder is serve's own (0750). The files in it keep the
+  `magvaultclient` owner and the `magvault-spool` group (0660/2770); the server manages them
+  through the group, and no path leads the upload account to them (sealing, PLAN.md D36).
 - **`server_transport: local`** in a client `path.conf` runs the gate as a local process;
   it exists for `tests/e2e-server-client.sh` and is not for production. Its keys:
   `local_spool`, `local_results`, `local_label`, and (Phase 3 Library) `local_config`, the

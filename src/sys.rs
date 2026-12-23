@@ -19,6 +19,7 @@ const SIG_DFL: usize = 0;
 
 extern "C" {
     fn geteuid() -> u32;
+    fn getegid() -> u32;
     fn umask(mask: u32) -> u32;
     fn kill(pid: c_int, sig: c_int) -> c_int;
     fn signal(signum: c_int, handler: usize) -> usize;
@@ -42,6 +43,12 @@ pub fn writable(path: &std::path::Path) -> bool {
 pub fn is_root() -> bool {
     // SAFETY: geteuid takes no arguments and cannot fail.
     unsafe { geteuid() == 0 }
+}
+
+/// This process's user and group (the effective ones).
+pub fn own_ids() -> (u32, u32) {
+    // SAFETY: neither takes an argument or can fail.
+    unsafe { (geteuid(), getegid()) }
 }
 
 /// Set the file-creation mask; returns the previous one.

@@ -11,8 +11,8 @@
 //! The copy: a free-space check, rsync of the zmag's whole mag folder into
 //! `<incoming>/.pull-<folder>/`, every file checked against the SHA-256 stored at ingest,
 //! then a rename into `mags/` and the magcard rewritten from the database with a backup
-//! (PLAN.md "Conflict handling": a cold mag reappears). Last, the mag gets the mags folder's
-//! group and group-writable modes, so the spool and producer groups reach it as before.
+//! (PLAN.md "Conflict handling": a cold mag reappears). The mag folder
+//! is closed to every account but serve's first, as at a commit (`ingest::seal`).
 //! A failed check leaves the mag cold.
 
 use super::store::{self, PlacementStatus};
@@ -211,54 +211,10 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     copied?;
     let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
     crate::ingest::verify_tree(staging, &expected, "verifying", &ui)?;
+    crate::ingest::seal::close(staging)?;
     std::fs::rename(staging, &dest)?;
     if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
         crate::reconcile::rewrite_from_db(cfg, &dest, &rec)?;
-    }
-    share_with_group(&dest, &group_source(cfg))
-}
-
-/// The folder whose group a pulled-back mag gets: the client spool (`.incoming/.clients`,
-/// group `magvault-spool`), where committed mags come from, so a pulled mag is reached as a
-/// committed one is. The mags folder itself is the server user's (`magvault:magvault` on
-/// elever); it is used only where there is no client spool.
-fn group_source(cfg: &Config) -> std::path::PathBuf {
-    let spool = crate::layout::CLIENT_SPOOL.at(cfg);
-    if spool.is_dir() {
-        spool
-    } else {
-        cfg.paths.mags.clone()
-    }
-}
-
-/// Give a pulled-back mag the access a committed one has: `from`'s group, setgid
-/// group-writable folders, group-writable files, nothing for others. rsync wrote it as
-/// serve's user, with the zmag copy's modes.
-fn share_with_group(dir: &std::path::Path, from: &std::path::Path) -> Result<()> {
-    use crate::error::Context;
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    let gid = std::fs::metadata(from).ctx(format!("cannot read {}", from.display()))?.gid();
-    let mut todo = vec![dir.to_path_buf()];
-    while let Some(path) = todo.pop() {
-        let meta = std::fs::symlink_metadata(&path)?;
-        if !meta.is_dir() && !meta.is_file() {
-            continue;
-        }
-        // Through the open file, which is checked to be the one just looked at: a link put
-        // in its place in between is never followed (security review 2026-12-12, S10).
-        let f = std::fs::File::open(&path)?;
-        let open = f.metadata()?;
-        if (open.dev(), open.ino()) != (meta.dev(), meta.ino()) {
-            crate::bail!("{} changed while its group was being set", path.display());
-        }
-        let mode = if meta.is_dir() { DIR_MODE } else { FILE_MODE };
-        std::os::unix::fs::fchown(&f, None, Some(gid)).ctx(format!("cannot set the group of {}", path.display()))?;
-        f.set_permissions(std::fs::Permissions::from_mode(mode))?;
-        if meta.is_dir() {
-            for entry in std::fs::read_dir(&path)? {
-                todo.push(entry?.path());
-            }
-        }
     }
     Ok(())
 }
@@ -266,11 +222,6 @@ fn share_with_group(dir: &std::path::Path, from: &std::path::Path) -> Result<()>
 /// The most a pulled mag may bring beside its hashed media: its magcard, ASC MHL history
 /// and `.magvault` backups are a few megabytes even for a large mag.
 const SIDE_FILES_MAX: u64 = 256 * 1024 * 1024;
-
-/// A pulled-back mag's folders: setgid, the group may write, others nothing.
-const DIR_MODE: u32 = 0o2770;
-/// A pulled-back mag's files: the group may write, others nothing.
-const FILE_MODE: u32 = 0o660;
 
 /// The space left on the file system holding `path` (`df`), when it can be read.
 fn free_bytes(path: &std::path::Path) -> Option<u64> {
@@ -334,19 +285,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pulled_mag_takes_the_client_spools_group() {
-        let s = testkit::server("zmag-pull-group");
-        let spool = crate::layout::CLIENT_SPOOL.at(&s.cfg);
-        // No client spool: the mags folder's group.
-        if spool.is_dir() {
-            std::fs::remove_dir_all(&spool).unwrap();
-        }
-        assert_eq!(group_source(&s.cfg), s.cfg.paths.mags);
-        std::fs::create_dir_all(&spool).unwrap();
-        assert_eq!(group_source(&s.cfg), spool);
-    }
-
-    #[test]
     fn a_cleared_mag_is_pulled_back_when_its_zmag_is_docked() {
         let s = testkit::server("zmag-pull");
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
@@ -384,16 +322,11 @@ mod tests {
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
         assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
         assert!(dir.join(crate::magcard::FILE_NAME).is_file());
-        // The group may read and write it again, like a committed mag: the spool's group.
+        // Sealed like a committed mag: serve's own, closed to the upload account.
         {
-            use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            let gid = std::fs::metadata(group_source(&s.cfg)).unwrap().gid();
-            for (p, mode) in [(dir.clone(), DIR_MODE), (dir.join("A/C1.MP4"), FILE_MODE)] {
-                let meta = std::fs::metadata(&p).unwrap();
-                assert_eq!((meta.permissions().mode() & 0o7777, meta.gid()), (mode, gid), "{}", p.display());
-            }
-            let card = std::fs::metadata(dir.join(crate::magcard::FILE_NAME)).unwrap();
-            assert_eq!(card.permissions().mode() & 0o777, FILE_MODE);
+            use std::os::unix::fs::MetadataExt;
+            let meta = std::fs::metadata(&dir).unwrap();
+            assert_eq!((meta.mode() & 0o7777, meta.gid()), (0o750, crate::sys::own_ids().1));
         }
         assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Online);
         assert!(crate::library::store::open_pulls(&s.db).unwrap().is_empty());

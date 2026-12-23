@@ -164,6 +164,17 @@ fn drain_client_logs(spool: &Path, log: &Log, rates: &mut BTreeMap<String, Clien
 /// How often a running serve removes old day logs (and once when it starts).
 const RETENTION_EVERY: Duration = Duration::from_secs(24 * 3600);
 
+/// What an older Magvault left as it did it, once, before anything reads it.
+fn bring_up_to_date(cfg: &Config, db: &Db, log: &Log) {
+    // Mags committed before sealing (D36), before anything reads them.
+    ingest::seal::seal_committed(cfg, db, log);
+    // Clips stored with a half interlaced rate are probed again (D57).
+    crate::mag::rerate::at_start(db, &cfg.paths.mags, log);
+    // Installed profiles from before short names get the shipped ones (each save is logged).
+    crate::profile_edit::add_shipped_short_names(cfg);
+    tidy_config(cfg, log);
+}
+
 pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let log = Log::new(&cfg.paths.logs);
     config::ensure_roots(&cfg.paths)?;
@@ -175,11 +186,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut held = Held::default();
     let db = Db::open_existing(&cfg.paths.db_file()).inspect_err(|e| log.error("system", e.msg(), &[]))?;
     db::ensure_schema_logged(&db, &log)?;
-    // Clips stored with a half interlaced rate are probed again (D57).
-    crate::mag::rerate::at_start(&db, &cfg.paths.mags, &log);
-    // Installed profiles from before short names get the shipped ones (each save is logged).
-    crate::profile_edit::add_shipped_short_names(cfg);
-    tidy_config(cfg, &log);
+    bring_up_to_date(cfg, &db, &log);
     let spool = crate::layout::CLIENT_SPOOL.at(cfg);
     let results = crate::layout::CLIENT_ANSWERS.at(cfg);
     // Every folder for requests, answers and events; the old ones move in (PLAN.md D42).
@@ -492,9 +499,28 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     if final_dir.exists() {
         crate::bail!("mags/{folder} exists but is not in the database");
     }
-    if !std::fs::symlink_metadata(dir).map(|m| m.is_dir()).unwrap_or(false) {
+    // Out of the upload account's reach before it is checked (D36): what is checked is what
+    // is committed. A move an earlier serve did not finish goes on.
+    let mags = &cfg.paths.mags;
+    let sealed = if std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+        ingest::seal::take_in(dir, mags, folder)?
+    } else {
+        ingest::seal::place(mags, folder)
+    };
+    if !sealed.is_dir() {
         crate::bail!("upload {folder} is missing");
     }
+    let done = check_and_commit(cfg, db, log, &sealed, folder);
+    if done.is_err() && !interrupt::requested() {
+        // A refused upload is dropped, as its folder in the spool is; the client sends it again.
+        let _ = std::fs::remove_dir_all(&sealed);
+    }
+    done
+}
+
+/// Check the sealed upload in `dir` and commit it.
+fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
+    let final_dir = cfg.paths.mags.join(folder);
     let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;

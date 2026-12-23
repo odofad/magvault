@@ -1,6 +1,6 @@
 # Read access for other apps
 
-Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
+Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5), sealing (§10). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
 
 How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
 
@@ -175,7 +175,7 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
     - **Mags already uploaded** get the same move once, by serve.
     - Works the same for D32's `mg_*` accounts.
 
-  **Decided (owner, 22 December 2026): (c).** Built with Phase 8a's read access (D36).
+  **Decided (owner, 22 December 2026): (c). Built 23 December 2026.** serve moves the upload into `mags/.sealing-<folder>` (0700, its own) first and checks it there, so nothing can change between the check and the commit. The folder becomes 0750 as it is renamed into place. A move cut off half way goes on when the request is handled again. serve's start seals the mags from before; a mag pulled back from a zmag is sealed as it comes back.
 - **Names of people** (who ingested or logged a clip): left out of the general catalogue. Proposed: a fuller copy for the Library in its own folder and group (MagStudio `docs/event-folder.md`), when the Library is planned.
 
 ## 10a. Apps on another machine (decided 18 December 2026)

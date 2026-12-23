@@ -125,7 +125,7 @@ loop devices with `/etc/magvault/allow-loop-devices`; everything on them is eras
       was there show one copy fewer, and `e` refuses them
 - [ ] an export in the Library that includes that cleared mag: the request shows `dock_needed` naming a zmag;
       import that zmag: the mag is copied back, checked, online; the request complete; its magcard rewritten;
-      its folders are `2770` and files `0660`, group as the client spool's (`magvault-spool`), so `magvaultclient` can read them
+      its folder is `0750` and serve's own, so `magvaultclient` cannot enter it (D36)
 - [ ] Library: leave it with an export open, come back, `a`: the name popup lists the project's exports;
       typing one's name adds the clip to it (one request, no refusal); another project's export name is
       refused in the popup; a hot & cold mag shows `hot & cold`

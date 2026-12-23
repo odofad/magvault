@@ -108,7 +108,7 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `discover.rs`, `probe.rs`, `camera_meta.rs`, `cardinfo.rs`, `profiles.rs` | Find camera cards, walk and ffprobe them, guess the camera and shoot day, summarise against project requirements; camera / encoder profiles (files, no table). |
-| `ingest/` | The pipeline stages: check → copy (rsync) → hash / verify → cards (magcard, MHL) → commit (one transaction, staging folder renamed into `mags/`). Server-side manual ingest lives here too. |
+| `ingest/` | The pipeline stages: check → copy (rsync) → hash / verify → cards (magcard, MHL) → commit (one transaction, staging folder renamed into `mags/`). `seal.rs` closes a mag folder to the upload account (D36). Server-side manual ingest lives here too. |
 | `mag/store` | Owns `mags`, `clips`, `files` and clip tags / people. |
 | `mag/names.rs`, `mag/rerate.rs` | A mag's display name (D2); serve's one-time re-read of clips stored with a half interlaced frame rate (D57, through `mag/store/rates.rs`). |
 | `magcard.rs`, `catalog.rs`, `reconcile.rs` | The `magcard.txt` format; the magcard as the database renders it; reconcile (the database wins for metadata). |
@@ -274,6 +274,7 @@ compliance baseline name the same measures.
 | Global state | The documented statics (output sink, log, tool paths, signal flag) | Them | measure `global_statics` |
 | The health file | `health.rs` (serve writes it) | `health::read` | review only |
 | What other programs read of the database | `catalogue/` (`tables.sql`: `magvault-catalogue/1`) | Nothing in Magvault; other programs read the published file, never the live database | test `version_1_keeps_every_table_and_column_it_was_published_with`, test `the_catalogue_holds_what_the_server_holds_and_people_only_in_the_fuller_one` |
+| Who may enter a mag folder in `mags/` (sealing, D36) | `ingest/seal.rs` | `seal::take_in` (an upload), `seal::close` (every commit and pull-back), `seal::seal_committed` (serve's start) | test `an_upload_is_moved_into_a_folder_of_serves_own_and_a_cut_off_move_goes_on`, test `mags_from_before_are_sealed_once_at_the_start_and_unknown_folders_are_left` |
 | Events for outside scripts | `events.rs` | `events::record`, `events::problem` | test `an_event_file_reads_back_with_its_fields_on_one_line_each` |
 | Configuration and paths | `config/` | `cfg.paths`, `cfg.settings` | review only |
 | What the TUI does that the CLI does not | `docs/tui-cli-parity.md` | A CLI path, or a recorded gap there | review only |

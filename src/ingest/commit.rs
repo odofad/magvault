@@ -48,7 +48,9 @@ pub fn commit_db(
             crate::events::Event::MagCommitted,
             &committed_fields(rec, entries, clips, final_dir),
         )?;
-        // Publish the folder, then commit. If the commit fails, take the folder back out.
+        // Close the folder to every account but serve's (D36), publish it, then commit. If the
+        // commit fails, take the folder back out.
+        super::seal::close(staging)?;
         crate::log::dbg(
             "ingest",
             &format!("rename {} → {}", esc(&staging.display().to_string()), esc(&final_dir.display().to_string())),

@@ -27,7 +27,7 @@
 //! `verify` (hashing, and the copy checked against it), `copy` (rsync), `cards` (the record,
 //! `magcard.txt`, the ASC MHL), `commit` (the transaction and the 320p profile); and
 //! `project` (the project an ingest goes to), `naming` (mag folder names), `guard` (the
-//! locked staging folder). The shared types and the server ingest ([`run`]) are here.
+//! locked staging folder), `seal` (a mag folder closed to the upload account). The shared types and the server ingest ([`run`]) are here.
 
 mod cards;
 mod check;
@@ -37,6 +37,7 @@ mod facts;
 mod guard;
 mod naming;
 mod project;
+pub mod seal;
 mod verify;
 pub use cards::{build_record, write_cards, CardExtras};
 pub use check::{
