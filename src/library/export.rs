@@ -127,6 +127,9 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         ),
         Err(e) => log.error("export", &format!("cannot queue the interrupted export copies again: {}", e.msg()), &[]),
     }
+    if let Err(e) = show_finished(cfg, &db, &log) {
+        log.error("export", &format!("cannot look for finished exports still hidden: {}", e.msg()), &[]);
+    }
     match store::waiting(&db) {
         Ok(w) => log.info("export", &format!("export worker started: {} mag(s) waiting", w.len())),
         Err(e) => log.warn("export", &format!("export worker started; its queue cannot be read: {}", e.msg())),
@@ -236,7 +239,7 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
             let how = if c.skipped { "already there and checked" } else { "copied and checked" };
             log.info("export", &format!("{} in {}: {how} ({} file(s), {} bytes)", w.folder, e.name, c.files, c.bytes));
             if let Err(err) = complete(cfg, db, log, e, &c) {
-                log.error("export", &format!("{} is copied but not shown: {}", e.name, err.msg()), &[]);
+                not_shown(db, log, e, (&w.mag_id, &w.folder), &err);
             }
         }
         Err(err) => {
@@ -250,6 +253,37 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
         }
     }
     card(cfg, db, log, &e.id);
+}
+
+/// Every mag is copied, but the export cannot be shown (a full disk): the last mag counts as
+/// failed with the reason, so nobody is told that an export is there which they cannot see.
+/// Added again, it is only checked, and the export is shown.
+fn not_shown(db: &Db, log: &Log, e: &Export, (mag, folder): (&str, &str), err: &Error) {
+    let full = if crate::util::says_full(err.msg()) { "the bins are full: " } else { "" };
+    let why = format!("{full}every file is copied, but the export cannot be shown; add it again to finish it");
+    if let Err(e2) = store::set_state(db, &e.id, mag, ExportState::Failed, Some(&why), &now()) {
+        log.error("export", &format!("cannot record that {} is not shown: {}", e.name, e2.msg()), &[]);
+    }
+    let what = format!("{} is copied but not shown: {}", e.name, err.msg());
+    log.error("export", &what, &[]);
+    events::problem(db, log, events::Problem::CopyFailed, &what, &[("mag", folder.to_string())]);
+}
+
+/// At the worker's start: an export whose mags are all copied and that is still hidden
+/// (serve stopped between the two) is shown.
+fn show_finished(cfg: &Config, db: &Db, log: &Log) -> Result<()> {
+    for x in store::names(db)? {
+        if !hidden(cfg, &x.name).is_dir() || shown(cfg, &x.name).is_dir() {
+            continue;
+        }
+        let (Some(e), mags) = (store::get(db, &x.id)?, store::mags(db, &x.id)?) else { continue };
+        let Some(last) = mags.last() else { continue };
+        if let Err(err) = complete(cfg, db, log, &e, &Copied { files: 0, bytes: 0, skipped: true }) {
+            not_shown(db, log, &e, (&last.mag_id, &last.folder), &err);
+            card(cfg, db, log, &e.id);
+        }
+    }
+    Ok(())
 }
 
 /// The mag's state is `checking` or `copying`, said in the log and on the card; `false` when
@@ -546,6 +580,29 @@ mod tests {
             "{}",
             done[0]
         );
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn an_export_that_cannot_be_shown_is_not_done_and_a_later_start_shows_a_finished_one() {
+        let s = install("export-not-shown");
+        add(&s, WARM);
+        // A file in the way stands in for a full disk: the rename fails.
+        std::fs::write(shown(&s.cfg, NAME), b"in the way").unwrap();
+        pass(&s);
+        assert_eq!(state(&s, WARM), ExportState::Failed);
+        let why = store::mags(&s.db, X).unwrap()[0].error.clone();
+        assert!(why.contains("the export cannot be shown; add it again to finish it"), "{why}");
+        assert!(events(&s, "export-done").is_empty() && events(&s, "problem").len() == 1);
+        std::fs::remove_file(shown(&s.cfg, NAME)).unwrap();
+        add(&s, WARM);
+        pass(&s);
+        assert_eq!(state(&s, WARM), ExportState::Done);
+        assert!(shown(&s.cfg, NAME).is_dir());
+        // serve stopped after the last copy, before the rename.
+        std::fs::rename(shown(&s.cfg, NAME), hidden(&s.cfg, NAME)).unwrap();
+        show_finished(&s.cfg, &s.db, &Log::new(&s.cfg.paths.logs)).unwrap();
+        assert!(shown(&s.cfg, NAME).is_dir() && !hidden(&s.cfg, NAME).exists());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

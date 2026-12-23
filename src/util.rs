@@ -89,6 +89,12 @@ pub fn full_path(dir: &Path) -> String {
     }
 }
 
+/// Do these words of the system (or of a tool) say that a disk or a quota is full? By the
+/// words, as rsync passes on what the other machine said.
+pub fn says_full(text: &str) -> bool {
+    ["No space left on device", "Disk quota exceeded"].iter().any(|w| text.contains(w))
+}
+
 pub fn human(bytes: u64) -> String {
     const U: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
     let mut v = bytes as f64;
