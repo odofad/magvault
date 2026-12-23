@@ -57,7 +57,11 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     l.extend([Line::styled(" Ctrl+S saves · r reload from disk", dim()), Line::raw(""), Line::raw(""), Line::raw("")]);
     f.render_widget(Paragraph::new(l).block(pane("1 Client settings", true)), left);
     selected(f, right, s);
-    let text = " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard";
+    let text = if s.editing.is_some() {
+        crate::tui::settings::TYPING_KEYS
+    } else {
+        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard"
+    };
     f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
     if let Some(d) = s.asking {
         let what = if d == Discard::Leave { "leave Settings" } else { "read path.conf again" };
@@ -116,7 +120,8 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
     while l.len() + 1 < room {
         l.push(Line::raw(""));
     }
-    l.push(Line::styled(" Enter edit · Esc dashboard", dim()));
+    let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
+    l.push(Line::styled(keys, dim()));
     f.render_widget(Paragraph::new(l).block(pane("2 Selected setting", false)), area);
 }
 

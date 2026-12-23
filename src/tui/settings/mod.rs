@@ -48,6 +48,11 @@ pub enum Discard {
     Reload,
 }
 
+/// The keys line while a value is typed, and the selected pane's last line then: Enter and
+/// Esc mean something else than at rest.
+pub const TYPING_KEYS: &str = " type the value · Enter keep it (Ctrl+S then saves) · Esc put the old one back";
+pub const TYPING_PANE: &str = " Enter keep · Esc put back";
+
 /// What `Unchanged` says.
 pub const UNCHANGED: &str = "nothing to save: the file is as shown";
 

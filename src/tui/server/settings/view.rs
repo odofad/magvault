@@ -92,12 +92,18 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     let w = area.width.saturating_sub(2) as usize;
     let mut lines = vec![Line::raw("")];
     if let Some(r) = s.row() {
-        let field = |k: &str, v: &str| Line::raw(cut(&format!(" {k:<10}{v}"), w));
-        lines.push(field("file", "path.conf"));
-        lines.push(field("key", &r.key));
-        lines.push(field("on disk", &r.disk));
+        // A long path goes on in the next row: its end says which folder it is.
+        let mut field = |k: &str, v: &str| {
+            let rows = crate::tui::widgets::wrap_line(&Line::raw(v.to_string()), w.saturating_sub(11));
+            for (i, row) in rows.iter().enumerate() {
+                lines.push(Line::raw(format!(" {:<10}{row}", if i == 0 { k } else { "" })));
+            }
+        };
+        field("file", "path.conf");
+        field("key", &r.key);
+        field("on disk", &r.disk);
         if r.changed() {
-            lines.push(field("edited", &r.value));
+            field("edited", &r.value);
         }
         lines.push(Line::raw(""));
         lines.push(Line::raw(" Validation"));
@@ -130,7 +136,8 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     while lines.len() + 1 < room {
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(cut(" Enter edit · Esc dashboard", w), dim()));
+    let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
+    lines.push(Line::styled(keys, dim()));
     f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
 }
 
@@ -139,13 +146,12 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let title = if app.settings.dirty() { "Settings (admin)  ·  unsaved changes" } else { "Settings (admin)" };
     header(f, head, title, app);
     draw(f, body, &app.settings);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard",
-            dim(),
-        )),
-        keys,
-    );
+    let line = if app.settings.editing.is_some() {
+        crate::tui::settings::TYPING_KEYS
+    } else {
+        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · F1 · Esc dashboard"
+    };
+    f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     footer(f, foot, app, "");
 }
 
@@ -222,6 +228,13 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(!s.contains("unsaved changes") && !s.contains("Save is blocked"), "{s}");
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(screen(&a, 120, 36).contains("/srv/magvault/mags▏"));
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("/srv/magvault/mags▏"));
+        assert!(s.contains("Enter keep · Esc put back") && !s.contains("Esc dashboard"), "{s}");
+        // A path wider than the pane is whole, on two rows.
+        press(&mut a, &[key(KeyCode::Esc)]);
+        a.settings.rows[0].disk = "/srv/magvault/a-long-name/custom_encode_folder".into();
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("on disk   /srv/magvault/a-long-") && s.contains("name/custom_encode_"), "{s}");
     }
 }

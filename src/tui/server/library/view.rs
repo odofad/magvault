@@ -17,7 +17,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let line = if app.producer {
         " Tab pane · ↑↓ move · / search · d details · r refresh · F1 · Esc dashboard"
     } else {
-        " Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc"
+        " Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z project to zmag · d · r · F1 · Esc"
     };
     f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     footer(f, foot, app, "");
