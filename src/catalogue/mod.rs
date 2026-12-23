@@ -88,9 +88,16 @@ impl<'a> Builder<'a> {
 /// One build, at once (`serve --once`).
 pub fn once(cfg: &Config, log: &Log) {
     let Some(to) = places(cfg) else { return };
-    let made = share::write(cfg, &to.readers, &to.library).and_then(|()| Builder::new(cfg, to)?.look(&now()));
-    if let Err(e) = made {
+    say_where(cfg, &to, log);
+    if let Err(e) = Builder::new(cfg, to).and_then(|mut b| b.look(&now())) {
         log.warn("readers", &format!("the catalogue for other programs was not built: {}", e.msg()));
+    }
+}
+
+/// Write `share.txt`; the catalogue is built whether that works or not.
+fn say_where(cfg: &Config, to: &Places, log: &Log) {
+    if let Err(e) = share::write(cfg, &to.readers, &to.library) {
+        log.warn("readers", &format!("share.txt was not written: {}", e.msg()));
     }
 }
 
@@ -122,9 +129,7 @@ fn worker(cfg: &Config, stop: &AtomicBool, failing: &Failing) {
     let log = Log::new(&cfg.paths.logs);
     let Some(to) = places(cfg) else { return };
     log.info("readers", &format!("the catalogue for other programs is in {}", to.readers.display()));
-    if let Err(e) = share::write(cfg, &to.readers, &to.library) {
-        log.warn("readers", &format!("share.txt was not written: {}", e.msg()));
-    }
+    say_where(cfg, &to, &log);
     let mut builder = None;
     let mut said: Option<String> = None;
     let mut next = Instant::now();
@@ -190,6 +195,17 @@ mod tests {
         let mut none = s.cfg.clone();
         none.paths.event_folder = None;
         assert!(places(&none).is_none() && start(&none, &Failing::default()).is_none());
+    }
+
+    #[test]
+    fn a_share_txt_that_cannot_be_written_does_not_stop_the_catalogue() {
+        let s = crate::testkit::server("cat-once");
+        let to = places(&s.cfg).unwrap();
+        // A folder in the file's place.
+        std::fs::create_dir(to.readers.join(share::FILE)).unwrap();
+        once(&s.cfg, &s.log);
+        assert!(to.readers.join(build::FILE).is_file());
+        assert!(crate::testkit::log_text(&s.cfg.paths.logs).contains("share.txt was not written"));
     }
 
     #[test]
