@@ -213,6 +213,7 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     let letters: std::collections::BTreeSet<char> = MODULES.iter().map(|m| m.key).collect();
     assert_eq!(letters.len(), MODULES.len(), "one letter per module");
     assert!(!letters.contains(&'r') && !letters.contains(&'d') && !letters.contains(&'q'), "not a shared key");
+    assert!(!letters.contains(&'f'), "the snapshots");
     let mut p = app();
     assert_eq!(p.menu().len(), 5, "the producer's own five");
     // The keys lines, word for word as they were when written by hand.
@@ -224,9 +225,12 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     let mut a = admin();
     // The admin's ten modules do not fit at 150: the shared keys only, F1 and q kept.
     let k = dashboard_keys(&a, 150);
-    assert_eq!(k, " ↑↓ Enter open · a module's letter opens it · r refresh · d details · F1 help · q quit");
-    assert_eq!(dashboard_keys(&a, 200).matches(" · ").count(), 13, "all of it where it fits");
-    assert_eq!(dashboard_keys(&p, 100), k, "the producer's too, below 107");
+    assert_eq!(
+        k,
+        " ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit"
+    );
+    assert_eq!(dashboard_keys(&a, 200).matches(" · ").count(), 14, "all of it where it fits");
+    assert_eq!(dashboard_keys(&p, 100), k.replace("f snapshots · ", ""), "the producer's too, below 107");
     for m in MODULES.iter() {
         // Every admin module is refused to the producer with the table's words.
         if !m.admin_only.is_empty() {

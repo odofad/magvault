@@ -235,7 +235,7 @@ fn shared_datasets(cfg: &Config) -> Vec<Problem> {
         [("mags", &cfg.paths.mags), ("proxies", &cfg.paths.proxies), ("db", &cfg.paths.db_dir), ("config", &cfg.dir)];
     let mut p = Vec::new();
     for (key, path) in roots {
-        let Some(dataset) = zfs_dataset(path) else { continue };
+        let Some((dataset, _)) = crate::zmag::zfs::dataset_of(path) else { continue };
         let Ok(out) = crate::cmd::Cmd::new("zfs")
             .args(["get", "-H", "-o", "property,value", "sharesmb,sharenfs", dataset.as_str()])
             .c_locale()
@@ -247,20 +247,6 @@ fn shared_datasets(cfg: &Config) -> Vec<Problem> {
         p.extend(shares(key, &out));
     }
     p
-}
-
-/// The ZFS dataset holding `path`, from `findmnt`; `None` when it is not on ZFS.
-fn zfs_dataset(path: &Path) -> Option<String> {
-    let out = crate::cmd::Cmd::new("findmnt")
-        .args(["-n", "-o", "SOURCE,FSTYPE", "-T"])
-        .arg(path)
-        .c_locale()
-        .timeout(crate::cmd::QUICK)
-        .run()
-        .ok()?;
-    let mut w = out.split_whitespace();
-    let (source, fstype) = (w.next()?, w.next()?);
-    (fstype == "zfs").then(|| source.to_string())
 }
 
 /// The problems in `zfs get -H -o property,value sharesmb,sharenfs` output.

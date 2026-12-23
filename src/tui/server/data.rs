@@ -39,6 +39,7 @@ pub fn gather(cfg: &Config) -> Data {
     let mut d = Data {
         serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
         health: Some(crate::health::read(&crate::health::path(), crate::time::now_secs())),
+        snapshots: crate::snapshots::read(cfg),
         ..Default::default()
     };
     let r = (|| -> Result<()> {

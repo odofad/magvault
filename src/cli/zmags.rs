@@ -13,6 +13,58 @@ use crate::zmag::store::{CopyJobStatus, PlacementStatus};
 use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::{config, util};
 
+/// `magvault zmags --help`.
+pub(super) const HELP: &str = "\
+magvault zmags — the Zmag manager (server, admin)
+
+Each change is a request that serve checks again, applies and logs; it is for the admin
+(the account serve runs as). A mag is named by its display name, folder or UUID, a zmag
+by its name.
+
+USAGE
+  magvault zmags [list]               each zmag: role, where, health, used / size, copies;
+                                      auto-backup, copies under way, open pulls, the bin
+  magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
+  magvault zmags show <zmag>          the mags on a zmag, each copy's state
+  magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
+  magvault zmags project <project> [<zmag>]
+                                      a project on each zmag mounted here (how many of its
+                                      mags are there); with a zmag, copy the missing ones
+                                      there once the whole set fits (cold mags skipped)
+  magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
+                                      stays (hot & cold) in the recycle bin until cleared
+  magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
+  magvault zmags unevict <mag>...     back online from the recycle bin
+  magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
+  magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
+  magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
+terminal, or read as one line on stdin; logged under zmag)
+  magvault zmags import               import the zmags on the attached drives
+  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
+  magvault zmags clear                delete the cleared mags' files waiting in mags/
+  magvault zmags drives               raw, unused drives (no root), and those left out
+  magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
+                                      a new zmag-NN of 2 to 12 drives, erasing them; the
+                                      layout must fit the count (default first): 2 mirror;
+                                      3 raidz1|mirror; 4-6 raidz2|raidz1; 7-12 raidz2|raidz3
+  magvault zmags status <zmag>        pool state, layout, errors, scan, drives (no root)
+  magvault zmags scrub <zmag>         start a scrub
+  magvault zmags replace <zmag> <old disk> <new disk> [--yes]
+                                      resilver onto a raw drive, erasing it
+  magvault zmags smart <disk>         read SMART
+  magvault zmags selftest <disk>      start a short SMART self-test
+  magvault zmags snapshots <zmag>     its snapshots (no root; made outside Magvault)
+  magvault zmags hold|release <snapshot>
+  magvault zmags destroy <snapshot> [--yes]
+Without --yes, purge, forget, new, replace and destroy ask on the terminal.
+
+EXAMPLE
+  magvault zmags copy 2026_12_03_Bamba_FX6_Mag04 zmag-02
+";
+
 /// Server `magvault zmags …`.
 pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let pos = cli.positional.clone();

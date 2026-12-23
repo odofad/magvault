@@ -54,7 +54,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     super::super::view::footer(f, foot, app, "");
     if let Some(a) = &z.ask {
-        ask(f, body, a, &z.data.names);
+        ask(f, body, a, &z.data.names, app.data.snapshots.on_clear());
     }
 }
 
@@ -370,8 +370,42 @@ fn pulls_line(z: &Zmags, w: usize) -> Line<'static> {
     Line::styled(cut(&text, w), warn())
 }
 
+/// The question before mags are cleared from the server.
+fn clear_lines(
+    mags: &[(String, String, u64)],
+    text: &crate::tui::input::TextInput,
+    names: &std::collections::BTreeMap<String, String>,
+    on_clear: Option<String>,
+) -> Vec<Line<'static>> {
+    let total: u64 = mags.iter().map(|(_, _, size)| size).sum();
+    let mut l = vec![
+        Line::raw(""),
+        Line::raw(format!("  Clear {} mag(s) from the server, {} in all:", mags.len(), human(total))),
+    ];
+    l.extend(mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short(names, f), human(*size)))));
+    if mags.len() > 6 {
+        l.push(Line::raw(format!("    and {} more", mags.len() - 6)));
+    }
+    l.extend([Line::raw(""), Line::raw("  Their working copies are deleted; the zmag copies stay.")]);
+    l.extend(
+        on_clear.iter().flat_map(|t| crate::tui::widgets::wrap(t, 70)).map(|t| Line::styled(format!("  {t}"), dim())),
+    );
+    l.extend([
+        Line::raw(format!("  Type yes to clear:  {}", text.with_cursor(30))),
+        Line::raw(""),
+        Line::styled("  Enter clear · Esc cancel", dim()),
+    ]);
+    l
+}
+
 /// The confirmation or the sudo password, over the screen.
-fn ask(f: &mut Frame, area: Rect, a: &Ask, names: &std::collections::BTreeMap<String, String>) {
+fn ask(
+    f: &mut Frame,
+    area: Rect,
+    a: &Ask,
+    names: &std::collections::BTreeMap<String, String>,
+    on_clear: Option<String>,
+) {
     match a {
         Ask::Confirm { lines, .. } => {
             let mut l: Vec<Line> = vec![Line::raw("")];
@@ -393,25 +427,7 @@ fn ask(f: &mut Frame, area: Rect, a: &Ask, names: &std::collections::BTreeMap<St
             popup_frame(f, area, "Forget a zmag", l, 76);
         }
         Ask::Clear { mags, text } => {
-            let total: u64 = mags.iter().map(|(_, _, size)| size).sum();
-            let mut l = vec![
-                Line::raw(""),
-                Line::raw(format!("  Clear {} mag(s) from the server, {} in all:", mags.len(), human(total))),
-            ];
-            l.extend(
-                mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short(names, f), human(*size)))),
-            );
-            if mags.len() > 6 {
-                l.push(Line::raw(format!("    and {} more", mags.len() - 6)));
-            }
-            l.extend([
-                Line::raw(""),
-                Line::raw("  Their working copies are deleted; the zmag copies stay."),
-                Line::raw(format!("  Type yes to clear:  {}", text.with_cursor(30))),
-                Line::raw(""),
-                Line::styled("  Enter clear · Esc cancel", dim()),
-            ]);
-            popup_frame(f, area, "Clear from the recycle bin", l, 76);
+            popup_frame(f, area, "Clear from the recycle bin", clear_lines(mags, text, names, on_clear), 76);
         }
         Ask::Password { op, text } => {
             // The action can be long (a create names up to twelve drives): wrapped inside the

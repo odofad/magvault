@@ -4,9 +4,9 @@
 
 use super::{tool, Role, ROLE_PROP, TYPE_PROP, TYPE_VALUE};
 use crate::cmd::{self, Cmd};
-use crate::error::Result;
+use crate::error::{Context, Result};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A zmag pool imported on this server.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -236,6 +236,94 @@ pub fn snapshots(pool: &str) -> Result<Vec<Snapshot>> {
     Ok(parse_snapshots(&text))
 }
 
+/// The snapshots of one dataset itself, newest first.
+///
+/// # Errors
+/// `zfs` missing or failing.
+pub fn own_snapshots(dataset: &str) -> Result<Vec<Snapshot>> {
+    let cols = "name,creation,used,userrefs";
+    Ok(parse_snapshots(&run("zfs", &["list", "-H", "-p", "-t", "snapshot", "-o", cols, "-d", "1", dataset])?))
+}
+
+/// A dataset's space, in bytes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Space {
+    pub used: u64,
+    pub available: u64,
+    /// What its snapshots hold together.
+    pub snapshots: u64,
+}
+
+impl Space {
+    /// Of what it could hold; of a pool's top dataset, of the pool.
+    pub fn percent_left(&self) -> u64 {
+        let all = u128::from(self.used) + u128::from(self.available);
+        if all == 0 {
+            return 0;
+        }
+        (u128::from(self.available) * 100 / all) as u64
+    }
+}
+
+/// # Errors
+/// `zfs` missing or failing, or an answer that is not three numbers.
+pub fn space(dataset: &str) -> Result<Space> {
+    let out = run("zfs", &["list", "-H", "-p", "-o", "used,available,usedbysnapshots", dataset])?;
+    parse_space(&out)
+        .ok_or_else(|| crate::error::Error::new(format!("zfs list of {dataset} answered {:?}", out.trim())))
+}
+
+fn parse_space(out: &str) -> Option<Space> {
+    let n: Vec<u64> = out.trim().split('\t').map(|v| v.parse().ok()).collect::<Option<_>>()?;
+    let [used, available, snapshots] = n[..] else { return None };
+    Some(Space { used, available, snapshots })
+}
+
+/// What destroying these snapshots (`dataset@a,b,c`) would free, in bytes: a dry run (`-n`),
+/// which changes nothing and runs without root, so it could not either.
+///
+/// # Errors
+/// `zfs` missing or failing, or an answer without the number.
+pub fn would_free(list: &str) -> Result<u64> {
+    let out = run("zfs", &["destroy", "-n", "-v", "-p", list])?;
+    parse_reclaim(&out).ok_or_else(|| crate::error::Error::new("zfs did not say how much".to_string()))
+}
+
+/// `zfs destroy -nvp`: a `destroy` line per snapshot, then `reclaim<tab><bytes>`.
+fn parse_reclaim(out: &str) -> Option<u64> {
+    out.lines().find_map(|l| l.strip_prefix("reclaim\t"))?.trim().parse().ok()
+}
+
+/// The ZFS dataset holding `path`, and where it is mounted; `None` when it is not on ZFS.
+pub fn dataset_of(path: &Path) -> Option<(String, PathBuf)> {
+    let out = Cmd::new("findmnt")
+        .args(["-n", "-o", "SOURCE,FSTYPE,TARGET", "-T"])
+        .arg(path)
+        .c_locale()
+        .timeout(cmd::QUICK)
+        .run()
+        .ok()?;
+    parse_findmnt(&out)
+}
+
+fn parse_findmnt(out: &str) -> Option<(String, PathBuf)> {
+    let (source, rest) = out.trim().split_once(char::is_whitespace)?;
+    let (fstype, target) = rest.trim_start().split_once(char::is_whitespace)?;
+    (fstype == "zfs").then(|| (source.to_string(), PathBuf::from(target.trim())))
+}
+
+/// The dataset mounted at `path` itself: its snapshots hold that folder and nothing else.
+///
+/// # Errors
+/// `path` is missing, not on ZFS, or a folder in a larger dataset.
+pub fn dataset_at(path: &Path) -> Result<String> {
+    let real = std::fs::canonicalize(path).ctx(format!("cannot open {}", path.display()))?;
+    match dataset_of(&real) {
+        Some((ds, target)) if target == real => Ok(ds),
+        _ => crate::bail!("{} is not a ZFS dataset of its own: no snapshots", path.display()),
+    }
+}
+
 /// `zfs list -H -p -t snapshot -o name,creation,used,userrefs`, newest first.
 pub fn parse_snapshots(text: &str) -> Vec<Snapshot> {
     let mut v: Vec<Snapshot> = text
@@ -328,6 +416,21 @@ config:\n\n\tNAME  STATE READ WRITE CKSUM\n\tzmag-01 ONLINE 0 0 0\n\t  raidz1-0 
         let s = parse_status(running);
         assert!(s.scan.ends_with("· 0B repaired, 31.25% done, 01:45:00 to go"), "{}", s.scan);
         assert_eq!(s.drives.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["sdi", "sdj", "sdm"]);
+    }
+
+    #[test]
+    fn space_a_dry_run_and_a_mount_are_read_whole_or_not_at_all() {
+        let s = parse_space("900\t100\t30\n").unwrap();
+        assert_eq!((s, s.percent_left()), (Space { used: 900, available: 100, snapshots: 30 }, 10));
+        assert_eq!(
+            (parse_space("900\t-\t30"), parse_space("900\t100"), Space::default().percent_left()),
+            (None, None, 0)
+        );
+        assert_eq!(parse_reclaim("destroy\ttank/m@a\ndestroy\ttank/m@b\nreclaim\t4096\n"), Some(4096));
+        assert_eq!(parse_reclaim("destroy\ttank/m@a\n"), None);
+        let zfs = parse_findmnt("tank/m   zfs    /srv/the mags\n").unwrap();
+        assert_eq!(zfs, ("tank/m".to_string(), PathBuf::from("/srv/the mags")));
+        assert_eq!(parse_findmnt("/dev/sda1 ext4 /\n"), None);
     }
 
     #[test]

@@ -36,7 +36,7 @@ use super::{cmd, die, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
 use std::path::{Path, PathBuf};
 
 /// A tool's exit code and stdout (stderr goes to the helper's own).
-fn capture(name: &str, args: &[&str]) -> (Option<i32>, String) {
+pub(super) fn capture(name: &str, args: &[&str]) -> (Option<i32>, String) {
     match Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).c_locale().timeout(cmd::QUICK).output() {
         Ok(o) => (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned()),
         Err(e) => die(&format!("cannot run {name}: {}", e.msg())),
@@ -45,7 +45,7 @@ fn capture(name: &str, args: &[&str]) -> (Option<i32>, String) {
 
 /// A tool's exit code, with no time limit (an import of a large or slow pool must not be
 /// killed half way: security review 2026-12-12, S6).
-fn status_untimed(name: &str, args: &[&str]) -> Option<i32> {
+pub(super) fn status_untimed(name: &str, args: &[&str]) -> Option<i32> {
     match Cmd::new(tool(name)).args(args).clear_env().env("PATH", TOOL_PATH).c_locale().same_group().status() {
         Ok(s) => s.code(),
         Err(e) => die(&format!("cannot run {name}: {e}")),

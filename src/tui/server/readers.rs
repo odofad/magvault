@@ -4,13 +4,12 @@
 //! `s` sets the access on the archive again. Each is a root helper action with the sudo
 //! password, as `magvault readers`.
 
-use super::zmag::Pw;
+use super::zmag::{Pw, PwKey};
 use super::*;
 use crate::config::Config;
 use crate::readers::Access;
 use crate::tui::widgets::{good, wrap_line, Note};
 use crate::zmag::helper::{Give, Op};
-use ratatui::crossterm::event::KeyModifiers;
 
 /// What the popup is doing.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -73,23 +72,13 @@ impl App {
     }
 
     fn readers_password(&mut self, r: &mut Readers, op: Op, mut text: Pw, k: KeyEvent) -> Option<Action> {
-        let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
-        match k.code {
-            _ if ctrl_c => r.error = Some("cancelled; nothing was run".into()),
-            KeyCode::Esc => r.error = Some("cancelled; nothing was run".into()),
-            KeyCode::Enter => {
+        match text.key(k) {
+            PwKey::Cancel => r.error = Some("cancelled; nothing was run".into()),
+            PwKey::Run => {
                 self.status = Some(Note::good(format!("{}: running …", op.what())));
                 return Some(Action::Readers(ReadAct::Helper(op, Some(text))));
             }
-            KeyCode::Backspace => {
-                text.0.pop();
-                r.step = Step::Password(op, text);
-            }
-            KeyCode::Char(c) if !c.is_control() => {
-                text.0.push(c);
-                r.step = Step::Password(op, text);
-            }
-            _ => r.step = Step::Password(op, text),
+            PwKey::On => r.step = Step::Password(op, text),
         }
         None
     }
@@ -270,11 +259,7 @@ fn step_lines(step: &Step) -> Vec<Line<'static>> {
             Line::styled(format!("  Take read access from {account}?"), warn()),
             keys("  y take it · n / Esc keep it"),
         ],
-        Step::Password(op, text) => vec![
-            Line::raw(format!("  {} needs your sudo password.", op.what())),
-            Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
-            keys("  Enter run · Esc cancel (nothing is run) · the password goes to sudo only"),
-        ],
+        Step::Password(op, text) => super::zmag::password_lines(op, text),
     }
 }
 

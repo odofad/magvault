@@ -94,6 +94,8 @@ pub struct Data {
     pub serve: Option<crate::gate::ServeState>,
     /// The health file (PLAN.md D34) as a reader sees it; `None` before the first read.
     pub health: Option<crate::health::Check>,
+    /// The daily snapshots of mags and proxies (PLAN.md D36).
+    pub snapshots: crate::snapshots::View,
     pub error: Option<String>,
     /// The lists pickers offer (D37, D39), as serve last wrote them.
     pub locations: Vec<crate::lists::Location>,
@@ -176,6 +178,8 @@ pub enum Popup {
     Lists(super::lists::Lists),
     /// Settings `a`: the programs with read access (PLAN.md D36).
     Readers(super::readers::Readers),
+    /// Dashboard `f`: the daily snapshots and freeing their space (PLAN.md D36).
+    Snapshots(super::snapshots::Snapshots),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -217,6 +221,8 @@ pub enum Action {
     Zmag(super::zmag::ZAct),
     /// Apps with read access: read who has it, run the root helper.
     Readers(super::readers::ReadAct),
+    /// Snapshots: read them, run the root helper.
+    Snapshots(super::snapshots::SnapAct),
     /// The Profile Editor's work (read, create, save, delete).
     Profiles(super::profiles::ProfAct),
     /// Logging: read the mag list (and the selected mag's clips).

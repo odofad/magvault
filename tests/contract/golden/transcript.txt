@@ -22,6 +22,7 @@ SERVER COMMANDS (config without `mode: client`)
   keys        client keys: list, add a public key, generate a pair, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
+  snapshots   the daily snapshots of mags and proxies, and freeing their space (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
   ingest      card to local staging, field set or server; sent to the server
@@ -860,6 +861,33 @@ USAGE
 
 EXAMPLE
   magvault settings set bins /srv/magvault/bins
+--- stderr
+--- exit 0
+
+### help snapshots
+$ magvault help snapshots
+--- stdout
+magvault snapshots — the daily snapshots of mags and proxies, and their space (admin)
+
+A ZFS snapshot of each is taken every night by a systemd timer, and the 7 newest are kept,
+so a mistake by anyone can be undone. Mags do not change, so the snapshots hold little; but
+the space of a mag cleared from the server comes back only when the last snapshot that has
+it goes. clear gives it back sooner. Magvault never does that by itself.
+
+USAGE
+  magvault snapshots [list]
+  magvault snapshots setup
+  magvault snapshots clear --older-than <days> | --all [--yes]
+
+list shows what they hold and what each choice would free (a dry run). setup writes
+/etc/magvault/snapshots.conf, takes the first snapshots and starts the timer; run again, it
+puts all that right (and takes one only when last night's is missing). clear destroys only
+the timer's own snapshots (magvault-auto-…) of those two datasets: never the database's,
+never one made by hand, never a held one. Both ask the sudo password and are logged.
+
+EXAMPLE
+  magvault snapshots
+  magvault snapshots clear --older-than 3
 --- stderr
 --- exit 0
 

@@ -150,6 +150,9 @@ A project's requirements as a client sees them; a producer key may change them.
 
 ## Other terms
 
+**Daily snapshots**  
+ZFS snapshots of `mags` and `proxies`, taken every night by a systemd timer, the 7 newest kept (`magvault-auto-…`). They let a mistake be undone, and hold the space of a cleared mag until the last one with it goes. **Free snapshot space** (Dashboard, `f`; `magvault snapshots clear`) gives it back sooner.
+
 **Reconcile**  
 Command that compares a magcard with the database. Database wins for metadata (old card is backed up). Integrity errors (file/manifest mismatch) are reported and never rewritten.
 

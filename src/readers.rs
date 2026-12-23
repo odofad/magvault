@@ -10,6 +10,7 @@ use crate::log::Log;
 use crate::shared::acl::{group_gives, Which};
 use crate::shared::reader_access::{refusal, Walk};
 pub use crate::shared::reader_access::{valid_account, LIBRARY_GROUP, READERS_GROUP};
+use crate::util::full_path;
 use crate::zmag::helper::{Give, Op};
 use std::path::{Path, PathBuf};
 
@@ -138,14 +139,9 @@ fn keeps_out(dir: &Path, gid: u32) -> bool {
 /// The archive's folders in the order the helper takes them.
 pub fn folders(cfg: &Config) -> Vec<String> {
     let p = &cfg.paths;
-    // A folder that cannot be followed goes as written: the helper refuses it, naming it.
-    let full = |d: &Path| match std::fs::canonicalize(d) {
-        Ok(real) => real.display().to_string(),
-        Err(_) => d.display().to_string(),
-    };
-    let event_folder = p.event_folder.as_ref().map_or_else(|| "-".to_string(), |d| full(d));
+    let event_folder = p.event_folder.as_ref().map_or_else(|| "-".to_string(), |d| full_path(d));
     let dirs = [&p.mags, &p.incoming, &p.proxies, &p.bins, &p.db_dir, &p.logs, &cfg.dir];
-    dirs.into_iter().map(|d| full(d)).chain([event_folder]).collect()
+    dirs.into_iter().map(|d| full_path(d)).chain([event_folder]).collect()
 }
 
 /// serve, once a mag is in place: the readers can read it, where they read the mags at all.

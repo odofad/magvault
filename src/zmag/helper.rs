@@ -45,6 +45,17 @@ pub enum Op {
     },
     ReadersRemove(String),
     ReadersSetup(Vec<String>),
+    /// Take a snapshot of these folders every night (D36).
+    SnapshotsSetup {
+        mags: String,
+        proxies: String,
+    },
+    /// Destroy these daily snapshots, to free their space.
+    SnapshotsClear {
+        names: Vec<String>,
+        /// Which they are, as chosen: `older than 3 days`.
+        what: String,
+    },
 }
 
 /// What `readers-add` gives. The helper knows two: with the names of people or without. The
@@ -93,6 +104,14 @@ impl Op {
                 a.extend(folders.iter().cloned());
                 a
             }
+            Op::SnapshotsSetup { mags, proxies } => {
+                vec!["snapshots-setup".to_string(), mags.clone(), proxies.clone()]
+            }
+            Op::SnapshotsClear { names, .. } => {
+                let mut a = vec!["snapshots-clear".to_string()];
+                a.extend(names.iter().cloned());
+                a
+            }
         }
     }
 
@@ -100,6 +119,7 @@ impl Op {
     fn module(&self) -> &'static str {
         match self {
             Op::ReadersAdd { .. } | Op::ReadersRemove(_) | Op::ReadersSetup(_) => "readers",
+            Op::SnapshotsSetup { .. } | Op::SnapshotsClear { .. } => "snapshots",
             _ => "zmag",
         }
     }
@@ -128,6 +148,8 @@ impl Op {
             },
             Op::ReadersRemove(account) => format!("Take read access from {account}"),
             Op::ReadersSetup(_) => "Set the readers' access on the archive".into(),
+            Op::SnapshotsSetup { .. } => "Set up the daily snapshots".into(),
+            Op::SnapshotsClear { what, .. } => format!("Free snapshot space ({what})"),
         }
     }
 
@@ -145,7 +167,7 @@ impl Op {
     /// The helper's own output says what happened, per pool or per mag (import: imported or
     /// why not; clear: each mag deleted), so that is shown instead of [`Op::done`].
     pub fn says_itself(&self) -> bool {
-        matches!(self, Op::Import | Op::Clear(_)) || self.module() == "readers"
+        matches!(self, Op::Import | Op::Clear(_)) || self.module() != "zmag"
     }
 
     /// What the screen and the log say when it worked.
@@ -167,6 +189,8 @@ impl Op {
             Op::ReadersAdd { account, .. } => format!("{account} may read the archive"),
             Op::ReadersRemove(account) => format!("{account} has no read access any more"),
             Op::ReadersSetup(_) => "the readers' access is set".into(),
+            Op::SnapshotsSetup { .. } => "the daily snapshots are set up".into(),
+            Op::SnapshotsClear { names, .. } => format!("{} daily snapshot(s) destroyed", names.len()),
         }
     }
 }
@@ -273,7 +297,7 @@ fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op,
 
 /// The helper speaks as `magvault-helper: …`; the tools it runs speak as themselves.
 const HELPER_SAYS: &str = "magvault-helper: ";
-const TOOLS: [&str; 6] = ["zpool", "zfs", "smartctl", "groupadd", "usermod", "gpasswd"];
+const TOOLS: [&str; 7] = ["zpool", "zfs", "smartctl", "groupadd", "usermod", "gpasswd", "systemctl"];
 
 /// Why an action that sudo let run did not happen: the tool's own last line (`zpool
 /// refused: raidz contains devices of different sizes`), else the helper's refusal. `None`
@@ -372,6 +396,13 @@ mod tests {
         assert_eq!(Op::ReadersRemove("x".into()).args(), ["readers-remove", "x"]);
         assert!(add(Give::General).module() == "readers" && add(Give::General).says_itself());
         assert_eq!(Op::Import.module(), "zmag");
+        let clear = Op::SnapshotsClear { names: vec!["t/m@a".into(), "t/p@a".into()], what: "all".into() };
+        assert_eq!(clear.args(), ["snapshots-clear", "t/m@a", "t/p@a"]);
+        assert!(clear.module() == "snapshots" && clear.says_itself());
+        let setup = Op::SnapshotsSetup { mags: "/m".into(), proxies: "/p".into() };
+        assert_eq!(setup.args(), ["snapshots-setup", "/m", "/p"]);
+        let snaps = include_str!("../bin/magvault-helper/snapshots.rs");
+        assert!(snaps.contains("\"snapshots-setup\"") && snaps.contains("\"snapshots-clear\""));
         let helper = include_str!("../bin/magvault-helper/readers.rs");
         for v in ["readers-add", "readers-remove", "readers-setup"] {
             assert!(helper.contains(&format!("\"{v}\"")), "{v}");

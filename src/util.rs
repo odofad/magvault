@@ -80,6 +80,15 @@ pub fn remove_if_empty(dir: &Path) {
     let _ = std::fs::remove_dir(dir);
 }
 
+/// `dir` as the root helper takes a folder: its full path without links. One that cannot be
+/// followed goes as written, and the helper refuses it by name.
+pub fn full_path(dir: &Path) -> String {
+    match std::fs::canonicalize(dir) {
+        Ok(real) => real.display().to_string(),
+        Err(_) => dir.display().to_string(),
+    }
+}
+
 pub fn human(bytes: u64) -> String {
     const U: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
     let mut v = bytes as f64;

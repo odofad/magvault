@@ -98,6 +98,10 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 | `p` | open the Profile Editor (admin; another account is told it is the admin's) | — | see Profile Editor screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
+| — | the Snapshots row (admin, on ZFS): what the daily snapshots hold, the newest's age, amber with what is wrong (D36) | `magvault snapshots` | same |
+| `f` | Snapshots of mags and proxies (admin): each, and what each choice would free | `magvault snapshots` | same |
+| `f`, Enter | free the selected choice's space (asks, sudo password) | `magvault snapshots clear --older-than <days>` or `--all` `[--yes]` | the CLI takes any number of days |
+| `f`, `s` | set up the nightly timer (sudo password) | `magvault snapshots setup` | same |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
 | F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
 

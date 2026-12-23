@@ -76,7 +76,7 @@ flowchart LR
 | Path | What lives there |
 |---|---|
 | `src/main.rs`, `src/lib.rs` | The binary is a thin entry into `cli::run`; everything else is the library (`testkit.rs` holds the test fixtures, for unit and integration tests alike, behind the `testkit` feature). |
-| `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots). Checks every argument itself. |
+| `src/bin/magvault-helper/` | The root helper: the only code that runs as root (USB format / clean, zmag create, scrub, replace, SMART, snapshots; the readers' access; the daily snapshots of mags and proxies). Checks every argument itself. |
 | `src/shared/` | Rules compiled into both binaries (`rules.rs` for USB, `zmag_rules.rs` for zmags), so the helper never refuses what the program offers. |
 | `src/cli/` | Argument parsing, help text, one file per command group. |
 | `src/tui/` | ratatui front ends: `client/`, `server/` (one folder per screen: `project_manager`, `encoder`, `logging`, `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`; the module table `MODULES` in `app.rs`), shared `widgets`, `input`, `library`, `settings`. |
@@ -100,7 +100,8 @@ flowchart LR
 | `event_folder.rs` | serve's folders for messages (PLAN.md D42): made with their modes and groups at every start, and moved once out of the incoming root when path.conf names an event folder. |
 | `catalogue/` | The published catalogue for other programs (PLAN.md D36): serve's thread that builds it when something changed (`build.rs`, `tables.sql`, `fill.sql`), and `share.txt` (`share.rs`). |
 | `readers.rs` | Read access for other programs on this server (PLAN.md D36): who has it, whether each folder lets them in or keeps them out, and serve's check of each new mag. The root helper changes it. |
-| `shared/` | What the root helper compiles too: names and rules (`rules.rs`), zmag rules (`zmag_rules.rs`), a group's ACL entry (`acl.rs`), and who may be a reader and the walk that lets them in (`reader_access.rs`). |
+| `snapshots.rs` | The daily snapshots of mags and proxies (PLAN.md D36): what they hold, what is wrong with them, and what each choice of Free snapshot space would free. The root helper takes and destroys them. |
+| `shared/` | What the root helper compiles too: names and rules (`rules.rs`), zmag rules (`zmag_rules.rs`), the daily snapshots' names, list and count (`snapshot_rules.rs`), a group's ACL entry (`acl.rs`), and who may be a reader and the walk that lets them in (`reader_access.rs`). |
 | `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into `event_folder/events/`. |
 | `textfile.rs`, `time.rs`, `util.rs`, `hash.rs` (and `hash_consts.rs`), `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4 (with their constant tables); ASC MHL. |
 | `interrupt.rs` | Ctrl+C and SIGTERM: a flag that long loops (ingest, serve) check, so they stop cleanly and clean up. |
@@ -278,6 +279,7 @@ compliance baseline name the same measures.
 | What other programs read of the database | `catalogue/` (`tables.sql`: `magvault-catalogue/1`) | Nothing in Magvault; other programs read the published file, never the live database | test `version_1_keeps_every_table_and_column_it_was_published_with`, test `the_catalogue_holds_what_the_server_holds_and_people_only_in_the_fuller_one` |
 | Who may enter a mag folder in `mags/` (sealing, D36) | `ingest/seal.rs` | `seal::take_in` (an upload), `seal::close` (every commit and pull-back), `seal::seal_committed` (serve's start) | test `an_upload_is_moved_into_a_folder_of_serves_own_and_a_cut_off_move_goes_on`, test `mags_from_before_are_sealed_once_at_the_start_and_unknown_folders_are_left` |
 | Which programs may read the archive, and where (D36: the groups, the refused accounts, the entries) | `shared/reader_access.rs`, `readers.rs` | `readers::access`, `readers::let_in` (serve, each new mag); changes only through the root helper's `readers-…` verbs | test `an_account_that_writes_or_uploads_is_never_a_reader`, test `a_walk_lets_the_group_in_but_not_through_links_or_into_the_internal_folder` |
+| The daily snapshots (D36: their names, how many stay, which datasets) | `shared/snapshot_rules.rs`, `src/bin/magvault-helper/snapshots.rs` | `snapshots::read`, `View::choice`; taken and destroyed only by the helper's `snapshots-…` verbs, for the datasets in `/etc/magvault/snapshots.conf` | test `only_the_timers_own_names_are_daily_snapshots`, test `the_seven_newest_stay_and_so_do_held_ones_and_other_peoples` |
 | A POSIX ACL entry | `shared/acl.rs` | `acl::group_gives`, `acl::set_group`, on an open file, never a path (the `bins grant` command still runs `setfacl`) | test `an_entry_is_put_in_and_what_the_mask_holds_back_stays_held_back` |
 | Events for outside scripts | `events.rs` | `events::record`, `events::problem` | test `an_event_file_reads_back_with_its_fields_on_one_line_each` |
 | Configuration and paths | `config/` | `cfg.paths`, `cfg.settings` | review only |

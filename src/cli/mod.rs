@@ -24,6 +24,7 @@ mod projects;
 mod readers;
 mod server;
 mod settings;
+mod snapshots;
 mod staging;
 mod status;
 mod ui;

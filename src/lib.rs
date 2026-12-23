@@ -47,6 +47,7 @@ pub mod readers;
 pub mod reconcile;
 pub mod serve;
 pub mod shared;
+pub mod snapshots;
 pub mod sys;
 pub mod textfile;
 pub mod time;

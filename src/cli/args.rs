@@ -62,6 +62,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
     "--name",
     "--notes",
     "--operator",
+    "--older-than",
     "--out",
     "--profile",
     "--file",

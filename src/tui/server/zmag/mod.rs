@@ -20,6 +20,7 @@ use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
 use crate::zmag::Auto;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::text::Line;
 
 pub mod bin;
 pub mod create;
@@ -56,6 +57,45 @@ impl std::fmt::Debug for Pw {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Pw(***)")
     }
+}
+
+/// What a key did to the password being typed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::tui::server) enum PwKey {
+    /// Typing goes on.
+    On,
+    Cancel,
+    Run,
+}
+
+impl Pw {
+    /// A key in a password step: Enter runs, Esc and Ctrl+C cancel.
+    pub(in crate::tui::server) fn key(&mut self, k: KeyEvent) -> PwKey {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        match k.code {
+            KeyCode::Esc => return PwKey::Cancel,
+            KeyCode::Char('c') if ctrl => return PwKey::Cancel,
+            KeyCode::Enter => return PwKey::Run,
+            KeyCode::Backspace => {
+                self.0.pop();
+            }
+            KeyCode::Char(c) if !c.is_control() => self.0.push(c),
+            _ => {}
+        }
+        PwKey::On
+    }
+}
+
+/// The password step of a popup (Settings' Apps with read access, the Dashboard's Snapshots).
+pub(in crate::tui::server) fn password_lines(op: &Op, text: &Pw) -> Vec<Line<'static>> {
+    vec![
+        Line::raw(format!("  {} needs your sudo password.", op.what())),
+        Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
+        Line::styled(
+            "  Enter run · Esc cancel (nothing is run) · the password goes to sudo only",
+            crate::tui::widgets::dim(),
+        ),
+    ]
 }
 
 /// The typed password is wiped when it is dropped, so it does not linger in memory
@@ -216,7 +256,6 @@ impl App {
     }
 
     fn ask_key(&mut self, ask: Ask, k: KeyEvent) -> Option<Action> {
-        let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
         if let Ask::Clear { mags, text } = ask {
             return self.clear_key(mags, text, k);
         }
@@ -233,26 +272,21 @@ impl App {
                 self.status = Some(Note::warn(format!("{}: cancelled", op.what())));
                 None
             }
-            Ask::Password { op, .. } if ctrl_c || k.code == KeyCode::Esc => {
-                self.status = Some(Note::warn(format!("{}: cancelled; nothing was run", op.what())));
-                None
-            }
-            Ask::Password { op, text } if k.code == KeyCode::Enter => {
-                self.status = Some(Note::good(format!("{}: running …", op.what())));
-                Some(Action::Zmag(ZAct::Helper(op, Some(text))))
-            }
             Ask::Clear { .. } | Ask::Forget { .. } => None,
-            Ask::Password { op, mut text } => {
-                match k.code {
-                    KeyCode::Backspace => {
-                        text.0.pop();
-                    }
-                    KeyCode::Char(c) if !c.is_control() => text.0.push(c),
-                    _ => {}
+            Ask::Password { op, mut text } => match text.key(k) {
+                PwKey::Cancel => {
+                    self.status = Some(Note::warn(format!("{}: cancelled; nothing was run", op.what())));
+                    None
                 }
-                self.zmag.ask = Some(Ask::Password { op, text });
-                None
-            }
+                PwKey::Run => {
+                    self.status = Some(Note::good(format!("{}: running …", op.what())));
+                    Some(Action::Zmag(ZAct::Helper(op, Some(text))))
+                }
+                PwKey::On => {
+                    self.zmag.ask = Some(Ask::Password { op, text });
+                    None
+                }
+            },
         }
     }
 

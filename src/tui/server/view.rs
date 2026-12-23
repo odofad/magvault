@@ -111,12 +111,12 @@ pub fn draw(f: &mut Frame, app: &App) {
 /// else the shared keys only, since the Modules pane lists every module with its letter.
 pub(super) fn dashboard_keys(app: &App, width: u16) -> String {
     let modules: Vec<String> = app.menu().iter().map(|m| format!("{} {}", m.key, m.short)).collect();
-    let help = if app.producer { "F1 help" } else { "F1" };
-    let full = format!(" {} · r refresh · d details · {help} · q quit", modules.join(" · "));
+    let (help, snaps) = if app.producer { ("F1 help", "") } else { ("F1", "f snapshots · ") };
+    let full = format!(" {} · {snaps}r refresh · d details · {help} · q quit", modules.join(" · "));
     if full.chars().count() <= width as usize {
         full
     } else {
-        " ↑↓ Enter open · a module's letter opens it · r refresh · d details · F1 help · q quit".into()
+        format!(" ↑↓ Enter open · a module's letter opens it · {snaps}r refresh · d details · F1 help · q quit")
     }
 }
 
@@ -131,9 +131,13 @@ fn dashboard_help(app: &App) -> Panel {
     for m in app.menu() {
         l.push(Line::raw(format!("  {}   {}", m.key, m.name)));
     }
-    for line in
-        ["", "  ↑↓ and Enter open the selected module, as its letter does.", "  r refresh · d details · q quit", ""]
-    {
+    for line in [
+        "",
+        "  ↑↓ and Enter open the selected module, as its letter does.",
+        "  f the nightly snapshots of mags and proxies, and freeing their space (admin)",
+        "  r refresh · d details · q quit",
+        "",
+    ] {
         l.push(Line::raw(line));
     }
     ("Help · Dashboard".into(), l, 80)
@@ -182,6 +186,9 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
     )));
     l.extend(health_lines(app.data.health.as_ref()));
+    if !app.producer {
+        l.extend(super::snapshots::dashboard_lines(&app.data.snapshots, crate::time::now_secs()));
+    }
     if let Some(e) = &app.data.error {
         l.push(Line::raw(""));
         l.push(Line::styled(format!("  Database: {e}"), warn()));
@@ -254,6 +261,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         Popup::ToZmag(t) => super::project_manager::tozmag::panel(t),
         Popup::Lists(l) => super::lists::panel(l, &app.data),
         Popup::Readers(r) => super::readers::panel(r),
+        Popup::Snapshots(s) => super::snapshots::panel(s, crate::time::now_secs()),
         Popup::Discard(fm) => super::project_manager::view::discard_panel(fm),
     };
     popup_frame(f, area, &title, lines, w);

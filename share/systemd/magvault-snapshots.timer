@@ -1,0 +1,10 @@
+# Written by Magvault (Dashboard, f, or `magvault snapshots setup`).
+[Unit]
+Description=Magvault: daily snapshot of the mags and proxies
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

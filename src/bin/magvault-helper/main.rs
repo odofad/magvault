@@ -23,6 +23,10 @@
 //!       Which accounts read the archive as other programs do, and the ACL entries that let
 //!       them (PLAN.md D36), for the `magvault` user on the server.
 //!
+//!   snapshots-… (see snapshots.rs beside this file)
+//!       The daily snapshots of mags and proxies: set up, taken by a systemd timer, and
+//!       destroyed to free their space.
+//!
 //! Every argument is validated here; the caller is not trusted. Loop devices are accepted
 //! only when /etc/magvault/allow-loop-devices exists (test machines).
 
@@ -45,14 +49,21 @@ mod error;
 #[path = "../../shared/reader_access.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod reader_access;
+#[path = "../../shared/snapshot_rules.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod snapshot_rules;
 #[path = "../../sys.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every wrapper is used here")]
 mod sys;
+#[path = "../../time.rs"]
+#[allow(dead_code, reason = "shared with the main program; only a snapshot's name is made here")]
+mod time;
 #[path = "../../shared/zmag_rules.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod zmag_rules;
-// The zmag verbs (Phase 4) and the readers' (D36), beside this file.
+// The zmag verbs (Phase 4), the readers' and the snapshots' (D36), beside this file.
 mod readers;
+mod snapshots;
 mod zmag;
 
 use cmd::Cmd;
@@ -95,12 +106,16 @@ fn run(name: &str, args: &[&str]) {
     }
 }
 
-/// The loop-device test switch is on: `/etc/magvault/allow-loop-devices` is a plain file
-/// owned by root that no group or other account may write (security review 2026-12-12,
-/// S13). A switch anyone else could make or edit counts as off.
+/// The loop-device test switch is on (security review 2026-12-12, S13). A switch anyone else
+/// could make or edit counts as off.
 fn loop_allowed() -> bool {
+    only_roots(ALLOW_LOOP)
+}
+
+/// `path` is a plain file owned by root that no group or other account may write.
+fn only_roots(path: &str) -> bool {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    std::fs::symlink_metadata(ALLOW_LOOP)
+    std::fs::symlink_metadata(path)
         .is_ok_and(|m| m.file_type().is_file() && m.uid() == 0 && m.permissions().mode() & 0o022 == 0)
 }
 
@@ -372,11 +387,14 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
-        Some(verb) if zmag::dispatch(verb, &args[1..]) || readers::dispatch(verb, &args[1..]) => {}
+        Some(verb)
+            if zmag::dispatch(verb, &args[1..])
+                || readers::dispatch(verb, &args[1..])
+                || snapshots::dispatch(verb, &args[1..]) => {}
         _ => die(
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
-             | readers-add|readers-remove|readers-setup …",
+             | readers-add|readers-remove|readers-setup … | snapshots-setup|snapshots-take|snapshots-clear …",
         ),
     }
 }

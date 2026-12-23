@@ -84,7 +84,7 @@ struct Roots {
 }
 
 /// One of the caller's own folders, named without a link anywhere in its path.
-fn root(arg: &str) -> (File, PathBuf) {
+pub(super) fn own_folder(arg: &str) -> (File, PathBuf) {
     let path = PathBuf::from(arg);
     let real = std::fs::canonicalize(&path);
     match real {
@@ -103,7 +103,7 @@ fn roots(args: &[String]) -> Roots {
     let [mags, incoming, proxies, bins, db, logs, config, event_folder] = args else {
         die("usage: … <mags> <incoming> <proxies> <bins> <db> <logs> <config> <event folder>|-")
     };
-    let private = [root(db), root(logs), root(config)];
+    let private = [own_folder(db), own_folder(logs), own_folder(config)];
     // A private folder around one that is read would shut that too.
     for read in [mags, proxies, bins, event_folder] {
         if let Some((_, p)) = private.iter().find(|(_, p)| Path::new(read).starts_with(p)) {
@@ -112,11 +112,11 @@ fn roots(args: &[String]) -> Roots {
     }
     Roots {
         private,
-        mags: root(mags),
-        incoming: root(incoming),
-        proxies: root(proxies),
-        bins: root(bins),
-        event_folder: (event_folder != "-").then(|| root(event_folder)),
+        mags: own_folder(mags),
+        incoming: own_folder(incoming),
+        proxies: own_folder(proxies),
+        bins: own_folder(bins),
+        event_folder: (event_folder != "-").then(|| own_folder(event_folder)),
     }
 }
 

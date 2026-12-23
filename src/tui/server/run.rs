@@ -50,7 +50,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 super::readers::follow(cfg, &mut app);
                 last_readers = Instant::now();
             }
-            terminal.draw(|f| draw(f, &app)).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+            show(&mut terminal, &app)?;
             if !event::poll(Duration::from_millis(250))
                 .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?
             {
@@ -88,19 +88,20 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::Zmag(z) => {
                     // A root action can take a while (zpool create): "running" shows first.
                     if matches!(z, zmag::ZAct::Helper(..)) {
-                        terminal
-                            .draw(|f| draw(f, &app))
-                            .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+                        show(&mut terminal, &app)?;
                     }
                     zmag::perform(cfg, &mut app, z);
                 }
                 Action::Readers(r) => {
                     if matches!(r, super::readers::ReadAct::Helper(..)) {
-                        terminal
-                            .draw(|f| draw(f, &app))
-                            .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+                        show(&mut terminal, &app)?;
                     }
                     super::readers::perform(cfg, &mut app, r);
+                }
+                Action::Snapshots(s) => {
+                    // The first look, or an action, can take a while: what is on show comes first.
+                    show(&mut terminal, &app)?;
+                    super::snapshots::perform(cfg, &mut app, s);
                 }
                 Action::Keys(k) => {
                     if let Some(reqs) = clientkeys::perform(cfg, &mut app, k) {
@@ -112,6 +113,11 @@ pub fn run(cfg: &Config) -> Result<()> {
     })();
     ratatui::restore();
     res
+}
+
+fn show(terminal: &mut ratatui::DefaultTerminal, app: &App) -> Result<()> {
+    let drawn = terminal.draw(|f| draw(f, app));
+    drawn.map(|_| ()).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))
 }
 
 /// Read the data again, and the open screen's own lists (after serve answered, or `r`).

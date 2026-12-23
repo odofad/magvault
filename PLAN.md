@@ -44,7 +44,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D33 | Zmags of 2–12 drives | built (Phase 4) |
 | D34 | The health file | built 18 December |
 | D35 | The basic Library | Phase 8a |
-| D36 | Read access for other programs | Phase 8a, being built (the catalogue, sealing and local readers are); snapshots, remote reader keys, pull requests and sealing decided, the rest proposed |
+| D36 | Read access for other programs | Phase 8a, being built (the catalogue, sealing, local readers and snapshots are); remote reader keys, pull requests and sealing decided, the rest proposed |
 | D37 | Location, camera (and kind) in the mag folder name | Phase 7, closed 22 December |
 | D38 | Samba: only the export drop folder | Phase 8a; the sharing check built 18 December |
 | D39 | Logging: the absolutes | Phase 8 |
@@ -2093,7 +2093,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 2. **Sealing at commit** (option c), and once for the mags already uploaded. *Built 23 December 2026.* serve seals an upload before it checks it, so what is checked is what is committed. A mag pulled back from a zmag is sealed too: it got the upload group before.
    - Hardware test of steps 1 and 2 on serval, 23 December 2026: passed, no step failed, 8 findings (`docs/tests/phase8a-readaccess1-serval-a8159dc-20261223.md` on its branch). Fixed the same day; the readers' groups (finding 4) come with step 3. One mag to a zmag from the Library waits for D7's marks; `magvault zmags copy` does it.
 3. **Readers on this machine:** the group's ACL on mags, proxies and exports, `magvault readers`, Settings → Apps with read access, the helper's verbs. *Built 23 December 2026.* The helper sets the entries itself (no `setfacl`), below open folders, following no link. What readers must not enter gets an entry that gives nothing, since a folder's mode may let everyone in: a fresh install's `db/` did. `magcard.txt` stays readable with the mag, and it holds names (`docs/app-access.md` §3). A `magvault-readers` account in the system-file copy waits for D18. *Tested on serval 23 December 2026 (2be32cc): access held everywhere; the findings were wording and screens, and `logs/`, which any account could read. serve now closes it at its start (2750, the database folder's group).*
-4. **Snapshots** of mags and proxies, and Free snapshot space.
+4. **Snapshots** of mags and proxies, and Free snapshot space. *Built 23 December 2026.* The install is Phase 9, so the timer is set up from the Dashboard (`f`, then `s`) or with `magvault snapshots setup`; the install will run the same helper verb. The helper writes `/etc/magvault/snapshots.conf` (the datasets, root's alone) and the two systemd units (`share/systemd/`), and takes the first snapshots. The nightly run and the clean-up touch only what that file names. The choices are older than 3 days, older than 1 day, and all; the command takes any number of days. The database's hourly snapshots (D16) stay with the install. Not on real ZFS yet: tested against a stand-in `zfs`.
 5. **Reader keys** for apps on another machine. The sshd block only on the owner's go.
 6. **Pull requests** and the event `mag-pulled`.
 

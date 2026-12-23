@@ -58,6 +58,7 @@ pub mod readers;
 pub(super) mod requests;
 mod run;
 pub mod settings;
+pub mod snapshots;
 mod view;
 pub mod zmag;
 pub use app::{Action, App, Data, Form, FormMode, Module, ModuleRow, NewJob, Popup, Screen, MODULES};

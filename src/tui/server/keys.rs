@@ -98,6 +98,7 @@ impl App {
                 self.open_module(m)
             }
             KeyCode::Char('r') => Some(Action::Refresh),
+            KeyCode::Char('f') => self.open_snapshots(),
             KeyCode::Char(c) => MODULES.iter().find(|m| m.key == c).and_then(|m| self.open_module(m.module)),
             _ => None,
         }
@@ -172,6 +173,7 @@ impl App {
             Popup::ToZmag(t) => self.zmag_popup_key(t, k),
             Popup::Lists(l) => self.lists_key(l, k),
             Popup::Readers(r) => self.readers_key(r, k),
+            Popup::Snapshots(s) => self.snapshots_key(s, k),
             Popup::Discard(f) => {
                 if k.code != KeyCode::Char('y') {
                     self.popup = Some(Popup::Form(f));

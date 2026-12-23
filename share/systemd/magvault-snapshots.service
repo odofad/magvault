@@ -1,0 +1,12 @@
+# Written by Magvault (Dashboard, f, or `magvault snapshots setup`).
+# One snapshot of each dataset named in /etc/magvault/snapshots.conf, the 7 newest kept.
+[Unit]
+Description=Magvault: daily snapshot of the mags and proxies
+After=zfs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/magvault/magvault-helper snapshots-take
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateNetwork=yes
