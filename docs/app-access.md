@@ -46,7 +46,7 @@ Readers cannot see:
 - `.magvault/` inside a mag (card backups, internal);
 - folders being cleared or sealed (`mags/.clearing-*`, `mags/.sealing-*`).
 
-**Names in the mag card.** A mag's `magcard.txt` is part of the mag, so every reader can read it. It names who ingested the mag, and the people logged in its clips. Only the catalogue keeps names apart.
+**Names in the mag card.** A mag's `magcard.txt` is part of the mag, so every reader can read it. It names who ingested the mag, and the people logged in its clips. Only the catalogue keeps names apart. The owner decided on 23 December 2026 that every reader may see them: the card is part of the mag.
 
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
