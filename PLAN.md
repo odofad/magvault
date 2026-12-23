@@ -2370,6 +2370,7 @@ event_folder/
    - Only serve writes in `inbox/`. The gate finds the inbox beside the answers folder its key line names, so key lines need no new option.
    - No client key may be labelled `admin` or `producer`.
    - A client's upload is never a request any more: `.clients/<label>/jobcard/` is not read.
+   - Hardware test on serval: `docs/tests/plans/phase8a-eventfolder-serval-20261224.md`.
 2. **`magvault-request/2`** waits for Phase 8: it needs D39's logging fields and D41's claims, and neither is built.
 3. **The lists for clients in their catalogue copy** wait for D36's catalogue. Until then clients get them as the text files in `answers/`.
 4. `imports/`, `claims/`, `readers/` and `library/` are made with the features that use them (D31, D41, D36).
