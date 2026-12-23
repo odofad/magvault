@@ -202,6 +202,10 @@ fn purge(cfg: &Config, db: &Db, mag: &str) -> Result<String> {
             format!("{} not cleared (nothing deleted): {e}", dir.display()),
         )
     })?;
+    // No reading program needs it any more (D36); the helper deletes it as root.
+    if let Err(e) = std::fs::set_permissions(&waiting, std::os::unix::fs::PermissionsExt::from_mode(0o700)) {
+        crate::log::dbg("zmag", &format!("{} not closed: {e}", waiting.display()));
+    }
     Ok(format!(
         "{} cleared from the server; its {} are deleted next (sudo); its copies stay on {}",
         m.folder,

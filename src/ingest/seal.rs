@@ -58,6 +58,10 @@ fn move_contents(from: &Path, mags: &Path, folder: &str) -> Result<PathBuf> {
     for e in std::fs::read_dir(from).ctx(format!("cannot read {}", from.display()))? {
         let e = e.ctx(format!("cannot read {}", from.display()))?;
         let (old, new) = (e.path(), to.join(e.file_name()));
+        if e.file_name() == crate::reconcile::BACKUP_DIR && old.is_dir() {
+            internal(&old, &new)?;
+            continue;
+        }
         match std::fs::symlink_metadata(&new) {
             Ok(m) if m.is_dir() => std::fs::remove_dir_all(&new).ctx(format!("cannot replace {}", new.display()))?,
             Ok(_) => std::fs::remove_file(&new).ctx(format!("cannot replace {}", new.display()))?,
@@ -67,6 +71,21 @@ fn move_contents(from: &Path, mags: &Path, folder: &str) -> Result<PathBuf> {
     }
     std::fs::remove_dir(from).ctx(format!("cannot remove {}", from.display()))?;
     Ok(to)
+}
+
+/// Magvault's own folder in a mag gets a new folder of serve's own, which no reading program
+/// enters (D36): serve may not close one that belongs to the upload account. What a cut-off
+/// move brought there already stays.
+fn internal(old: &Path, new: &Path) -> Result<()> {
+    if !new.is_dir() {
+        std::fs::create_dir(new).ctx(format!("cannot create {}", new.display()))?;
+    }
+    own(new, CHECKING_MODE)?;
+    for e in std::fs::read_dir(old).ctx(format!("cannot read {}", old.display()))? {
+        let e = e.ctx(format!("cannot read {}", old.display()))?;
+        std::fs::rename(e.path(), new.join(e.file_name())).ctx(format!("cannot move {}", e.path().display()))?;
+    }
+    std::fs::remove_dir(old).ctx(format!("cannot remove {}", old.display()))
 }
 
 /// `dir` closed to every account but serve's and its group: the last step before a mag
@@ -254,6 +273,8 @@ mod tests {
         std::fs::create_dir_all(dir.join("A")).unwrap();
         std::fs::write(dir.join("A/C1.MP4"), b"one").unwrap();
         std::fs::write(dir.join("magcard.txt"), b"card").unwrap();
+        std::fs::create_dir(dir.join(".magvault")).unwrap();
+        std::fs::write(dir.join(".magvault/magcard.old.backup"), b"old").unwrap();
         dir
     }
 
@@ -267,12 +288,16 @@ mod tests {
         std::fs::create_dir(&half).unwrap();
         std::fs::write(half.join("other.txt"), b"moved before").unwrap();
         std::fs::create_dir(half.join("A")).unwrap();
+        std::fs::create_dir(half.join(".magvault")).unwrap();
+        std::fs::write(half.join(".magvault/first.backup"), b"older").unwrap();
         let ino = std::fs::metadata(from.join("A/C1.MP4")).unwrap().ino();
         let to = take_in(&from, mags, &folder).unwrap();
         assert_eq!((to.clone(), mode(&to)), (half, 0o700));
         assert!(!from.exists());
         assert_eq!(std::fs::metadata(to.join("A/C1.MP4")).unwrap().ino(), ino, "moved, not copied");
         assert!(to.join("other.txt").is_file() && to.join("magcard.txt").is_file());
+        assert_eq!(mode(&to.join(".magvault")), 0o700, "no reader sees the old cards");
+        assert!(to.join(".magvault/magcard.old.backup").is_file() && to.join(".magvault/first.backup").is_file());
         close(&to).unwrap();
         assert_eq!(mode(&to), 0o750);
     }

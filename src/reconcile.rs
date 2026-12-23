@@ -300,7 +300,8 @@ fn write_card(
     backup: bool,
 ) -> Result<()> {
     let bdir = dir.join(BACKUP_DIR);
-    std::fs::create_dir_all(&bdir).ctx(format!("cannot create {}", bdir.display()))?;
+    // serve's own: no reading program sees the old cards (D36).
+    crate::event_folder::mkdir_mode(&bdir, 0o700)?;
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
