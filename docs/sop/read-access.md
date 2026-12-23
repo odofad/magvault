@@ -35,6 +35,6 @@ Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A prog
 
 - `readers cannot read all of …`: a folder lost its entry, or a root was changed in Settings. Press `s` in the popup (`magvault readers setup`).
 - `readers may still enter …`: the database, the logs or the config folder has no entry that keeps readers out. `s` sets it.
-- A WARN `readers cannot read …` in the log names one mag. `s` mends that too.
+- A WARN `mag … cannot be read by other programs` in the log names one mag. `s` mends that too.
 
 What a reader can never do: change, rename or delete anything; read the database, the uploads, the requests, the logs or the config. It can read each mag's `magcard.txt`, which names who ingested the mag and the people logged in it.
