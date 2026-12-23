@@ -132,7 +132,7 @@ fn evict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
     let z = two_copies(db, &m)?;
     crate::mag::store::set_status(db, mag, MagStatus::Cold, now)?;
     Ok(format!(
-        "{} is cold (copies on {}); its folder stays on the server until it is cleared from the recycle bin",
+        "{} is hot & cold (copies on {}): its folder stays on the server until it is cleared from the recycle bin",
         m.folder,
         z.join(", ")
     ))
@@ -290,7 +290,7 @@ mod tests {
         store::placement_copying(&s.db, "p2", M, "zmag-02").unwrap();
         store::placement_complete(&s.db, M, "zmag-02", "t0").unwrap();
         let said = ap(RequestAction::MagEvict).unwrap();
-        assert!(said.ends_with("is cold (copies on zmag-01, zmag-02); its folder stays on the server until it is cleared from the recycle bin"), "{said}");
+        assert!(said.ends_with("is hot & cold (copies on zmag-01, zmag-02): its folder stays on the server until it is cleared from the recycle bin"), "{said}");
         assert_eq!(status(), MagStatus::Cold);
         assert!(dir.is_dir(), "hot & cold: still on disk");
         assert!(ap(RequestAction::MagEvict).unwrap_err().contains("is not online"));

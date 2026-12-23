@@ -143,7 +143,8 @@ pub(in crate::tui::server) fn dashboard_lines(v: &View, now: i64) -> Vec<Line<'s
     if v.kept.is_empty() {
         return Vec::new();
     }
-    let mut l = vec![Line::raw(format!("  Snapshots    {}", v.summary(now)))];
+    let [space, nights] = v.summary(now);
+    let mut l = vec![Line::raw(format!("  Snapshots    {space}")), Line::raw(format!("               {nights}"))];
     let wrong = v.problems(now);
     l.extend(wrong.iter().map(|p| Line::styled(format!("               {p}"), warn())));
     if !wrong.is_empty() {
@@ -167,12 +168,8 @@ pub(in crate::tui::server) fn panel(s: &Snapshots, now: i64) -> super::view::Pan
         say(why, warn());
     }
     for k in &s.view.kept {
-        let others = if k.others == 0 { String::new() } else { format!(" · {} of others, not touched", k.others) };
-        let held = crate::util::human(k.held);
-        say(
-            &format!("{:<9}{:<10} held · {} daily{others} · {}", k.root, held, k.daily.len(), k.dataset),
-            Style::default(),
-        );
+        say(&format!("{:<9}{}", k.root, k.dataset), Style::default());
+        say(&format!("{:<9}{}", "", k.says()), Style::default());
     }
     for p in s.view.problems(now) {
         say(&p, warn());
@@ -254,8 +251,9 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
             for want in [
-                "mags     400.0 GB   held · 7 daily · 1 of others, not touched · tank/mags",
-                "▶ older than 3 days   6 snapshot(s) · frees 6.0 GB",
+                "mags     tank/mags  ",
+                "         400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others  ",
+                "▶ older than 3 days   6 snapshot(s) · frees about 6.0 GB",
                 "older than 1 day    none",
                 "Enter free it (asks)",
             ] {
@@ -263,7 +261,7 @@ mod tests {
             }
         }
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(screen(&a, 120, 36).contains("older than 3 days: 6 snapshot(s) · frees 6.0 GB?"));
+        assert!(screen(&a, 120, 36).contains("older than 3 days: 6 snapshot(s) · frees about 6.0 GB?"));
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "Enter is not yes");
         assert!(screen(&a, 120, 36).contains("every snapshot stays; nothing was run"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
@@ -298,7 +296,17 @@ mod tests {
         assert!(!screen(&a, 120, 36).contains("Snapshots  "), "not on ZFS: no row");
         a.data.snapshots = samples::view(crate::time::now_secs(), 5);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Snapshots    410.0 GB held · 7 of mags, 7 of proxies daily · newest 5 hours ago"), "{s}");
+        assert!(s.contains("Snapshots    410.0 GB held · about 369.0 GB can be freed  "), "{s}");
+        assert!(s.contains("               7 of mags, 7 of proxies · newest 5 hours ago"), "{s}");
+        // The longest lines fit the pane at 120.
+        a.data.snapshots.low = vec![("wildraid".into(), 4)];
+        a.data.snapshots.failed = true;
+        let s = screen(&a, 120, 36);
+        for want in
+            ["wildraid has 4% left; freeing these gives back about 369.0 GB", "(its unit: magvault-snapshots.service)"]
+        {
+            assert!(s.contains(want), "{s}");
+        }
         a.data.snapshots.not_set_up = Some("no daily snapshots are taken yet: set them up".into());
         assert!(screen(&a, 120, 36).contains("no daily snapshots are taken yet: set them up"));
         let mut p = app();

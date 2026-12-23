@@ -80,6 +80,11 @@ pub fn refused(op: &Op) -> Option<String> {
     }
 }
 
+/// The same for an account just typed, before anything else is asked of it.
+pub fn account_refused(account: &str) -> Option<String> {
+    refused(&Op::ReadersAdd { account: account.into(), give: Give::General, folders: Vec::new() })
+}
+
 /// What a reader has, in the CLI's list and in Settings.
 pub const GENERAL: &str = "archive and catalogue";
 pub const WITH_PEOPLE: &str = "archive, and the catalogue with the names of people";

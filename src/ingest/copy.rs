@@ -55,12 +55,16 @@ pub fn rsync_to(
         })
     });
     drop(tx);
+    let mut full = false;
     let mut pending = String::new();
     // Ctrl+C reaches rsync directly (same process group). A SIGTERM sent to Magvault
     // alone does not, so rsync is stopped here when a signal has been recorded.
     let status = loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok(piece) => relay(piece, &mut pending, label, ui),
+            Ok(piece) => {
+                full |= piece.says_full();
+                relay(piece, &mut pending, label, ui);
+            }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             // Both pipes closed: rsync is ending.
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(100)),
@@ -79,6 +83,7 @@ pub fn rsync_to(
         let _ = t.join();
     }
     for piece in rx.try_iter() {
+        full |= piece.says_full();
         relay(piece, &mut pending, label, ui);
     }
     crate::log::dbg(
@@ -87,12 +92,20 @@ pub fn rsync_to(
     );
     interrupt::check()?;
     if !status.success() {
-        crate::bail!(
-            "rsync failed ({}); nothing committed",
-            status.code().map_or("killed".into(), |c| format!("exit {c}"))
-        );
+        let how = status.code().map_or("killed".into(), |c| format!("exit {c}"));
+        let why = if full { full_words(extra) } else { "" };
+        crate::bail!("{why}rsync failed ({how}); nothing committed");
     }
     Ok(())
+}
+
+/// A full disk, and whose it is (`extra` names the ssh command of an upload).
+fn full_words(extra: &[String]) -> &'static str {
+    if extra.is_empty() {
+        "the disk copied to is full (or its quota): "
+    } else {
+        "the server is full (its disk or its quota): "
+    }
 }
 
 /// The rsync a copy runs. Unit tests on a machine without rsync use the test double
@@ -140,6 +153,12 @@ enum Piece {
     Progress(Vec<u8>),
     /// A line of its messages (stderr).
     Line(String),
+}
+
+impl Piece {
+    fn says_full(&self) -> bool {
+        matches!(self, Piece::Line(l) if crate::util::says_full(l))
+    }
 }
 
 /// Read rsync's progress output as it comes.
@@ -218,6 +237,14 @@ mod tests {
         fn choose(&self, question: &str, options: &[&str]) -> Result<Option<usize>> {
             self.0.choose(question, options)
         }
+    }
+
+    #[test]
+    fn a_full_disk_is_said_with_whose_it_is() {
+        let line = r#"rsync: [receiver] write failed on "x": Disk quota exceeded (122)"#;
+        assert!(Piece::Line(line.into()).says_full() && !Piece::Line("connection reset".into()).says_full());
+        assert!(full_words(&["-e".to_string()]).starts_with("the server is full"));
+        assert!(full_words(&[]).starts_with("the disk copied to is full"));
     }
 
     #[test]

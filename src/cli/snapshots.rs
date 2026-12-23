@@ -101,10 +101,9 @@ fn lines(v: &View, now: i64) -> Vec<String> {
     if let Some(why) = &v.none {
         return vec![why.clone()];
     }
-    let mut out = vec![v.summary(now)];
+    let mut out = v.summary(now).to_vec();
     for k in &v.kept {
-        let others = if k.others == 0 { String::new() } else { format!(", {} of others", k.others) };
-        out.push(format!("{} ({}): {} held, {} daily{others}", k.root, k.dataset, util::human(k.held), k.daily.len()));
+        out.push(format!("{} ({}): {}", k.root, k.dataset, k.says()));
         for s in &k.daily {
             let name = s.name.split_once('@').map_or(s.name.as_str(), |(_, n)| n);
             out.push(format!("  {name}  {:>9}{}", util::human(s.used), if s.held() { "  held" } else { "" }));
@@ -125,9 +124,9 @@ mod tests {
         let now = 1_798_000_000;
         let t = lines(&snapshots::samples::view(now, 72), now);
         assert!(t[0].starts_with("410.0 GB held"));
-        assert_eq!(t[1], "mags (tank/mags): 400.0 GB held, 7 daily, 1 of others");
-        assert!(t[2].starts_with("  magvault-auto-20261223-024000") && t[8].ends_with("held"), "{t:?}");
-        assert!(t.last().unwrap().starts_with("WARNING: the newest is from 3 days ago"));
+        assert_eq!(t[2], "mags (tank/mags): 400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others");
+        assert!(t[3].starts_with("  magvault-auto-20261223-024000") && t[9].ends_with("held"), "{t:?}");
+        assert!(t.last().unwrap().starts_with("WARNING: the last nightly run was 3 days ago"));
         let off = View { none: Some("not ZFS".into()), ..View::default() };
         assert_eq!(lines(&off, now), ["not ZFS"]);
         assert_eq!(older_than("3").unwrap(), 3);

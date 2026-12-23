@@ -134,7 +134,7 @@ fn dashboard_help(app: &App) -> Panel {
     for line in [
         "",
         "  ↑↓ and Enter open the selected module, as its letter does.",
-        "  f the nightly snapshots of mags and proxies, and freeing their space (admin)",
+        "  f the snapshots of mags and proxies, and their space (admin)",
         "  r refresh · d details · q quit",
         "",
     ] {

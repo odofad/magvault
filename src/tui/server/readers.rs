@@ -39,6 +39,8 @@ pub struct Readers {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReadAct {
     Load,
+    /// May this account be a reader? Asked before the question about names.
+    Account(String),
     /// Would the helper refuse it? Asked before the password.
     Check(Op),
     Helper(Op, Option<Pw>),
@@ -106,7 +108,9 @@ fn rest_key(r: &mut Readers, k: KeyEvent) -> Option<Action> {
 fn account_key(r: &mut Readers, mut text: String, k: KeyEvent) -> Option<Action> {
     match k.code {
         KeyCode::Esc => {}
-        KeyCode::Enter if crate::readers::valid_account(&text) => r.step = Step::People(text),
+        KeyCode::Enter if crate::readers::valid_account(&text) => {
+            return Some(Action::Readers(ReadAct::Account(text)));
+        }
         KeyCode::Enter => {
             r.error = Some("an account's name: small letters, digits, - and _".into());
             r.step = Step::Account(text);
@@ -154,6 +158,14 @@ pub fn follow(cfg: &Config, app: &mut App) {
 pub fn perform(cfg: &Config, app: &mut App, act: ReadAct) {
     let mut r = if let Some(Popup::Readers(r)) = &app.popup { r.clone() } else { Readers::default() };
     let act = match act {
+        ReadAct::Account(account) => {
+            match crate::readers::account_refused(&account) {
+                Some(why) => r.error = Some(format!("{why}; nothing was run")),
+                None => r.step = Step::People(account),
+            }
+            app.popup = Some(Popup::Readers(r));
+            return;
+        }
         ReadAct::Check(op) => match crate::readers::refused(&op) {
             Some(why) => {
                 r.error = Some(format!("{why}; nothing was run"));
@@ -298,7 +310,11 @@ mod tests {
         let mut a = open();
         press(&mut a, &[ch('a'), ch('A'), key(KeyCode::Enter)]);
         assert!(screen(&a, 120, 36).contains("small letters, digits"));
-        press(&mut a, &[key(KeyCode::Backspace), ch('x'), ch('1'), key(KeyCode::Enter)]);
+        press(&mut a, &[key(KeyCode::Backspace), ch('x'), ch('1')]);
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
+        assert_eq!(acts, [Action::Readers(ReadAct::Account("x1".into()))], "looked at before the names question");
+        let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
+        r.step = Step::People("x1".into());
         assert!(screen(&a, 120, 36).contains("May x1 also read the names of people?"));
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "Enter answers neither way");
         let acts = press(&mut a, &[ch('n')]);
@@ -348,6 +364,8 @@ mod tests {
         let root = Op::ReadersAdd { account: "root".into(), give: Give::General, folders: Vec::new() };
         perform(&srv.cfg, &mut a, ReadAct::Check(root));
         assert_eq!(step(&a), &Step::Rest);
+        perform(&srv.cfg, &mut a, ReadAct::Account("root".into()));
+        assert_eq!(step(&a), &Step::Rest, "no question about names");
         assert!(screen(&a, 120, 36).contains("root can write everything of Magvault's"));
         let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
         let end = "speciesnet may read the mags, the proxies, the exports and the catalogue, from its next start";

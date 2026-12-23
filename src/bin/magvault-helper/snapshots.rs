@@ -66,9 +66,12 @@ fn dataset_of(folder: &str) -> String {
         die(&format!("{folder} holds a database; its snapshots are the restore points and not these"));
     }
     let at = |(source, mount): (String, String)| (Path::new(&mount) == path).then_some(source);
-    let Some(ds) = mounts().into_iter().rev().find_map(at).filter(|d| valid_dataset(d)) else {
+    let Some(ds) = mounts().into_iter().rev().find_map(at) else {
         die(&format!("{folder} is not a ZFS dataset of its own; nothing was changed"))
     };
+    if !valid_dataset(&ds) {
+        die(&format!("{ds} on {folder} is no dataset below a pool; nothing was changed"));
+    }
     if capture("zfs", &["list", "-H", "-o", "name", &ds]).0 != Some(0) {
         die(&format!("{folder} is not a ZFS dataset of its own; nothing was changed"));
     }
@@ -85,9 +88,10 @@ fn setup(args: &[String]) {
     println!("{STEP}{CONF} written: {}", datasets.join(", "));
     // Taking one drops the oldest: setting up again and again must not eat the week.
     if datasets.iter().all(|d| fresh(&snapshots(d), time::now_secs())) {
-        println!("{STEP}last night's snapshots are there; none taken now");
+        println!("last night's snapshots are there: none taken now");
     } else {
         take();
+        println!("the first snapshots are taken");
     }
     for (path, text) in UNITS {
         write(path, text);
