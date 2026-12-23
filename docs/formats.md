@@ -9,7 +9,7 @@ marked **recorded**, so any change to them shows up as a difference.
 
 ## Inventory
 
-`inbox/`, `answers/` and `events/` are in the event folder (`event_folder:` in path.conf, PLAN.md
+`inbox/`, `answers/`, `events/`, `readers/` and `library/` are in the event folder (`event_folder:` in path.conf, PLAN.md
 D42). An install without one has them under the incoming root as `.producer/`, `.admin/`,
 `.clients/<label>/jobcard/` (answered `jobcard-<id>.result`), `.producer-results/` and `.results/`.
 
@@ -39,6 +39,8 @@ D42). An install without one has them under the incoming root as `.producer/`, `
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
 | `<db>/exports.lock` | `serve` (the export worker, Library requests) | `serve` | no | exempt (empty lock file, held while an export card is written or an export folder renamed) | — | no |
+| `readers/catalogue-1.sqlite`, `library/catalogue-1.sqlite` | `serve` (its catalogue thread) | programs outside Magvault | **yes** | `meta.format`: `magvault-catalogue/1` | `catalogue::build::version_1_keeps_every_table_and_column_…` | no |
+| `readers/share.txt`, `library/share.txt`, `/run/magvault/share.txt` | `serve`, at start | programs outside Magvault | **yes** | `format: magvault-share/1` | `catalogue::share::share_txt_names_…` | no |
 | `answers/projects.txt` | `serve` | gate → client (`projects.cache`) | **yes** | `format: magvault-projects/1` | `serve::exports_read_back_…` | yes |
 | `answers/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
 | `answers/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/2` | `serve::exports_read_back_…` | yes |
@@ -206,7 +208,8 @@ Problems, most serious first:
 - `<zmag> pool <state>` (a zmag pool not ONLINE);
 - `drive <serial> failing`;
 - `copy of <mag> on <zmag> suspect`;
-- `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again.
+- `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again;
+- `catalogue not updating`: the catalogue for other programs could not be built for 10 minutes (D36).
 
 A reader treats a file missing or older than 5 minutes as `serve not running`. The gate's `health` answers that case in the same format, so a reader on another machine needs one parser. With the unit below, systemd removes `/run/magvault` when serve stops, so the file is gone at once and readers say `serve not running` from the first second; the 5 minutes are for a serve that hangs while its file stays.
 
@@ -230,6 +233,22 @@ Setup on the server, until Phase 9's package ships it:
   health=/run/magvault/health
   max_age_minutes=5
   ```
+
+**The catalogue (`magvault-catalogue/1`, PLAN.md D36).** A SQLite file for programs outside
+Magvault, made by `src/catalogue/` and replaced whole. `docs/app-access.md` §5 says how to open
+and follow it, and what each table holds; `src/catalogue/tables.sql` is the schema.
+
+- `readers/catalogue-1.sqlite` is the general one. `library/catalogue-1.sqlite` also has the table
+  `people` and each mag's `camera_operator` (a person's id; empty in the general one).
+- `meta`: `format`, `generation` (one higher with each file), `built_at`, `magvault_version`, and
+  `content`, the SHA-256 by which serve knows that nothing changed. A reader needs only the first
+  three.
+- A value that is not known is empty text, or NULL for a number.
+- Within `/1` tables, columns, rows of `meta` and words may be added. Nothing is removed or renamed,
+  and nothing changes its meaning.
+
+**`share.txt` (`magvault-share/1`).** `key: value` lines: `catalogue` (the one beside it), `mags`,
+`proxies`, `bins`, `events`, `health`. Absolute paths. A reader ignores keys it does not know.
 
 **Event files (PLAN.md D29).** One file per event, for scripts outside Magvault. The name is
 `<UTC time YYYYMMDDTHHMMSSZ>-<seq, 8 digits>-<event>.txt`, so names sort in order; `seq`

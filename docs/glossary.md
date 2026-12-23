@@ -93,6 +93,9 @@ Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow
 
 ## Outside tools
 
+**Catalogue**  
+The copy of Magvault's database that other programs read (`magvault-catalogue/1`, PLAN.md D36), published by serve in the event folder: the general one in `readers/`, the one with the names of people in `library/`.
+
 **Event file**  
 A small `magvault-event/1` file serve writes into `event_folder/events/` when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back (PLAN.md D29).
 

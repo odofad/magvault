@@ -23,6 +23,7 @@ const SQLITE_DONE: c_int = 101;
 const SQLITE_OPEN_READONLY: c_int = 0x0000_0001;
 const SQLITE_OPEN_READWRITE: c_int = 0x0000_0002;
 const SQLITE_OPEN_CREATE: c_int = 0x0000_0004;
+const SQLITE_OPEN_URI: c_int = 0x0000_0040;
 const SQLITE_INTEGER: c_int = 1;
 const SQLITE_NULL: c_int = 5;
 const SQLITE_TRANSIENT: isize = -1;
@@ -255,6 +256,42 @@ impl Db {
             crate::bail!("database {} does not exist (run `magvault init` and start serve first)", path.display());
         }
         Db::open_flags(path, SQLITE_OPEN_READONLY)
+    }
+
+    /// A new database file to fill from another one ([`Db::attach_readonly`]), with no
+    /// journal and no syncs: the caller syncs the file and renames it into place.
+    ///
+    /// # Errors
+    /// The file cannot be made.
+    pub fn create_unsynced(path: &Path) -> Result<Db> {
+        let db = Db::open_flags(path, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_URI)?;
+        db.exec("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;")?;
+        Ok(db)
+    }
+
+    /// Attach the database at `path` as `name`, read-only.
+    ///
+    /// # Errors
+    /// It cannot be opened.
+    pub fn attach_readonly(&self, path: &Path, name: &str) -> Result<()> {
+        let mut uri = String::from("file:");
+        for b in path.to_string_lossy().bytes() {
+            match b {
+                b'/' | b'.' | b'-' | b'_' | b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => uri.push(char::from(b)),
+                _ => uri.push_str(&format!("%{b:02X}")),
+            }
+        }
+        uri.push_str("?mode=ro");
+        self.execute(&format!("ATTACH DATABASE ?1 AS {name}"), &[uri.into()]).map(|_| ())
+    }
+
+    /// SQLite's `data_version`: another number once another connection has committed.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn data_version(&self) -> Result<i64> {
+        let row = self.query_one("PRAGMA data_version", &[])?;
+        Ok(row.and_then(|r| r.first().and_then(Value::int)).unwrap_or(0))
     }
 
     fn open_flags(path: &Path, flags: c_int) -> Result<Db> {
@@ -537,6 +574,25 @@ mod tests {
         assert_eq!(ids, vec!["kept".to_string()]);
         // The connection is usable again: no transaction was left open.
         db.transaction(|_| ins("again")).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_attached_database_is_read_only_and_a_commit_elsewhere_changes_the_data_version() {
+        let (db, dir) = temp_db("attach");
+        // A path with characters a URI would read as its own.
+        let path = dir.join("odd ?#%.sqlite");
+        let other = Db::open(&path).unwrap();
+        other.exec("CREATE TABLE t(id TEXT);").unwrap();
+        let before = db.data_version().unwrap();
+        let copy = Db::create_unsynced(&dir.join("copy.sqlite")).unwrap();
+        copy.attach_readonly(&path, "live").unwrap();
+        copy.exec("CREATE TABLE c AS SELECT id FROM live.t;").unwrap();
+        assert!(copy.exec("INSERT INTO live.t VALUES ('x');").unwrap_err().msg().contains("readonly"));
+        assert!(copy.attach_readonly(&dir.join("none.sqlite"), "gone").is_err(), "never made");
+        assert_eq!(db.data_version().unwrap(), before, "nothing was committed to it");
+        Db::open(&dir.join("t.sqlite")).unwrap().exec("CREATE TABLE seen(id TEXT);").unwrap();
+        assert_ne!(db.data_version().unwrap(), before);
         let _ = std::fs::remove_dir_all(dir);
     }
 

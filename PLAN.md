@@ -44,7 +44,7 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D33 | Zmags of 2–12 drives | built (Phase 4) |
 | D34 | The health file | built 18 December |
 | D35 | The basic Library | Phase 8a |
-| D36 | Read access for other programs | Phase 8a; snapshots, remote reader keys, pull requests and sealing decided, the rest proposed |
+| D36 | Read access for other programs | Phase 8a, being built (the catalogue is); snapshots, remote reader keys, pull requests and sealing decided, the rest proposed |
 | D37 | Location, camera (and kind) in the mag folder name | Phase 7, closed 22 December |
 | D38 | Samba: only the export drop folder | Phase 8a; the sharing check built 18 December |
 | D39 | Logging: the absolutes | Phase 8 |
@@ -1841,7 +1841,7 @@ If the database were lost tomorrow, nothing that cannot be worked out again may 
 | Job queues (encoder, copies) | database | queued again from what is missing |
 | Who did what | daily log files | the logs are the record |
 | Import files from outside tools (D31) | `imports/` folder, transient: deleted when applied or after 30 days | not affected; what was applied is logging (mag cards) |
-| The catalogue and `share.txt` for other apps (D36) | `share/`, rebuilt by serve | rebuilt from the new database |
+| The catalogue and `share.txt` for other apps (D36) | `event_folder/readers/` and `library/`, rebuilt by serve | rebuilt from the new database |
 | Events for outside scripts (D29) | `events/` files; pending ones in `event_outbox` | the files stay; events not yet written are lost |
 
 ### D24. Hard rules, on purpose
@@ -2077,7 +2077,7 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 
 - **Readers** are apps under their own system account in the group `magvault-readers`, added by the admin (Settings → Apps with read access, `magvault readers`, the helper with the sudo password). The helper refuses root, serve's account, client accounts and any account in a group that writes.
 - **Read-only by the kernel:** a POSIX ACL `group:magvault-readers:r-x` (and a default entry) on `mags/`, `proxies/` and `bins/` (ZFS `acltype=posixacl`). No reader entry on `.incoming`, `db/`, config or logs.
-- **The database is read as a catalogue**, never live: serve publishes `share/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change (SQLite's `data_version` says one happened, D46) and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
+- **The database is read as a catalogue**, never live: serve publishes `event_folder/readers/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change (SQLite's `data_version` says one happened, D46) and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
 - **Copying** a mag is pointing at its folder and copying; verify against the SHA-256; a block clone on the same pool where ZFS allows. Media, sidecars and the MHL never change after commit; `magcard.txt` and proxies are replaced only atomically.
 - Results come back only as imports (D31).
 - **Snapshots** (owner, 18 December 2026): daily snapshots of `mags` and `proxies`, 7 kept, by the install's timer. The dashboard shows the space they hold; **Free snapshot space** (admin, with the sudo password; `magvault snapshots clear`) shows what each choice frees, then destroys only `magvault-auto-…` snapshots of those two datasets, never the database's. Never automatic. Details in `docs/app-access.md` §9.
@@ -2085,7 +2085,15 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 - **Pull requests** (owner, 18 December 2026): an app with the right may ask for a cold mag to be pulled back, with a request file in `event_folder/requests/`, in its own sandbox (`magvault-pull-request/1`). serve checks it (cold mag, the right, at most 20 waiting per asker, room on the pool) and queues it like the admin's cold pulls; the Zmag manager and dashboard say which zmag to dock; the admin can cancel; requests expire after 7 days; the event `mag-pulled` (new, D29) tells the asker. `docs/app-access.md` §10b.
 - **Sealing mags at commit** (owner, 22 December 2026): serve moves each upload into a mag folder it owns (`docs/app-access.md` §10, option c). At commit serve makes `mags/<folder>/` as its own account, moves the uploaded camera folders and files into it with `rename` and removes the empty upload folder; the upload account cannot enter the new folder. No root, no password, no second write. Mags already uploaded get the same move once, by serve. Not the no-password helper verb (a), not a copy (b).
 - **Open, for the owner:** names of people in a fuller catalogue for the Library (proposed with MagStudio's event folder).
-- **When:** Phase 8, with D35. The reader group and ACLs could come earlier for SpeciesNet.
+- **When:** Phase 8a, after D35 and D42.
+
+**Build steps** (23 December 2026, from the code as it is):
+1. **The catalogue and `share.txt`.** *Built 23 December 2026.* In `event_folder/readers/` (general) and `event_folder/library/` (fuller): D42 and MagStudio's event folder came after this section and replace its `share:` root. A server without an event folder publishes none. It holds what the database holds now; D39's logging fields, the species tables, claims and photos are added within `/1` with the features that fill them.
+2. **Sealing at commit** (option c), and once for the mags already uploaded.
+3. **Readers on this machine:** the group's ACL on mags, proxies and exports, `magvault readers`, Settings → Apps with read access, the helper's verbs.
+4. **Snapshots** of mags and proxies, and Free snapshot space.
+5. **Reader keys** for apps on another machine. The sshd block only on the owner's go.
+6. **Pull requests** and the event `mag-pulled`.
 
 ### D37. Location and camera in the mag folder name (decided 2026-12-18)
 

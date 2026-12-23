@@ -1536,6 +1536,24 @@ format: magvault-seq/1
 format: magvault-seq/1
 1
 
+=== <W>/srv/event_folder/library/share.txt  (1 file(s))
+format: magvault-share/1
+catalogue: <W>/srv/event_folder/library/catalogue-1.sqlite
+mags: <W>/srv/mags
+proxies: <W>/srv/proxies
+bins: <W>/srv/bins
+events: <W>/srv/event_folder/events
+health: <W>/run/health
+
+=== <W>/srv/event_folder/readers/share.txt  (1 file(s))
+format: magvault-share/1
+catalogue: <W>/srv/event_folder/readers/catalogue-1.sqlite
+mags: <W>/srv/mags
+proxies: <W>/srv/proxies
+bins: <W>/srv/bins
+events: <W>/srv/event_folder/events
+health: <W>/run/health
+
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
 format: magvault-magcard/2
 mag_uuid: <UUID>

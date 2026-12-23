@@ -20,6 +20,8 @@ Status: 23 December 2026. Run on serval once; its findings are fixed.
 | `answers/admin/` | serve's answers to the admin | 0700 | not used |
 | `answers/producer/` | serve's answers to the producers | 2750 | `magvault-producer` |
 | `answers/<label>/` | serve's answers to one client key | 2750 | as `answers/` |
+| `readers/` | the catalogue for other programs, `share.txt` (D36) | 2750 | `magvault-readers` |
+| `library/` | the catalogue with the names of people, `share.txt` | 2750 | `magvault-library` |
 
 Card uploads stay in `<mags>/.incoming/.clients/<label>/`. They must be on the mags dataset. An uploaded file is never read as a request.
 
@@ -34,6 +36,8 @@ EF=/srv/magvault/event_folder
 sudo chgrp magvault-spool "$EF/answers"
 sudo chgrp magvault-producer "$EF/inbox/producer" "$EF/answers/producer"
 sudo chgrp magvault-scripts "$EF/events"        # when outside scripts use them
+sudo chgrp -R magvault-readers "$EF/readers"    # when other programs read the catalogue
+sudo chgrp -R magvault-library "$EF/library"    # when a program may read people's names
 ```
 
 ## An older server

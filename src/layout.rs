@@ -191,6 +191,12 @@ pub const HEALTH_FILE: u32 = 0o644;
 /// path.conf without one): setgid, the admin gives it a group.
 pub const EVENTS_MODE: u32 = 0o2750;
 
+/// Published data for other programs (PLAN D36), in the event folder: `readers/` for any
+/// reading program, `library/` with the names of people too. The admin gives each its group.
+pub const READERS: &str = "readers";
+pub const LIBRARY: &str = "library";
+pub const PUBLISHED_MODE: u32 = 0o2750;
+
 /// A list serve publishes for clients in [`CLIENT_ANSWERS`] (the gate reads it out).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum List {

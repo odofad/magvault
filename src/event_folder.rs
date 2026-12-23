@@ -83,6 +83,9 @@ pub fn make_folders(cfg: &Config, log: &Log) -> Result<()> {
             mkdir_mode(&dir, mode)?;
             strict.push((dir, mode));
         }
+        for name in [layout::READERS, layout::LIBRARY] {
+            mkdir_mode(&root.join(name), layout::PUBLISHED_MODE)?;
+        }
         strict.push((layout::ADMIN_ANSWERS.at(cfg), layout::ADMIN_ANSWERS.mode));
     }
     for f in &FOLDERS {
@@ -280,6 +283,8 @@ mod tests {
             ("answers/producer", 0o2750),
             ("answers/admin", 0o700),
             ("events", 0o2750),
+            ("readers", 0o2750),
+            ("library", 0o2750),
         ] {
             assert_eq!(mode(&root.join(p)), m, "{p}");
         }

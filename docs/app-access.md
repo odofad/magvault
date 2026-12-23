@@ -1,6 +1,6 @@
 # Read access for other apps
 
-Status: 18 December 2026 (PLAN D36), Phase 8a. Not built. Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
+Status: 23 December 2026 (PLAN D36), Phase 8a. **Built:** the catalogue and `share.txt` (§4, §5). The rest is not built yet; the order is in PLAN D36, "Build steps". Decided by the owner: the snapshots and Free snapshot space (§9), apps on another machine (§10a) and pull requests (§10b). The rest is proposed.
 
 How another program on the server (the Library sister project, SpeciesNet's script, a backup tool, anything) reads Magvault's catalogue, archives and proxies. Access is through files only, read-only, and the system enforces it: only Magvault writes. Another app can read and copy the data. It cannot change, rename, delete or lock anything of Magvault's.
 
@@ -30,8 +30,8 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 
 | Path | What | Reader's rights | Magvault's guarantee |
 |---|---|---|---|
-| `<share>/share.txt`, also copied to `/run/magvault/share.txt` while serve runs | Where everything is (section 4) | read | Replaced atomically |
-| `<share>/catalogue-1.sqlite` | The catalogue (section 5) | read | Replaced atomically, never changed in place |
+| `<event_folder>/readers/share.txt`, also copied to `/run/magvault/share.txt` while serve runs | Where everything is (section 4) | read | Replaced atomically |
+| `<event_folder>/readers/catalogue-1.sqlite` | The catalogue (section 5) | read | Replaced atomically, never changed in place |
 | `<mags>/<folder>/` | Mag folders: the card's files, `magcard.txt`, `ascmhl/` | read, list | Media, sidecars and the ASC MHL never change after commit. `magcard.txt` is replaced atomically |
 | `<proxies>/db/`, `<proxies>/hq/` | 320p and HQ proxies, and photo previews (D30) | read, list | A proxy appears only when it is complete, and a replacement is renamed into place |
 | `<bins>/<folder name>/` | Exports (D35): whole mag folders | read, list | Copies verified against the MHL. `exportcard.txt` is replaced atomically. An export appears only once complete. People on the Samba share may delete exports (D38), so an export can disappear |
@@ -48,7 +48,7 @@ Readers cannot see:
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
 - `.incoming/.clients` has the default entry too, so an upload arrives readable when it is committed. `.incoming` itself has no reader entry, so uploads in progress cannot be reached;
-- `share/` is owned by serve's account with group `magvault-readers`: folder 2750, files 0640.
+- `event_folder/readers/` is owned by serve's account with group `magvault-readers`, and `event_folder/library/` with group `magvault-library`: folders 2750, files 0640.
 
 ZFS has to support ACLs for this. The install sets `acltype=posixacl` and `xattr=sa` on these datasets. A new helper verb, `readers-setup`, applies the entries to existing folders once and repairs drift. serve checks the entry on each mag it commits, and a missing entry is a WARN.
 
@@ -58,7 +58,7 @@ Format `magvault-share/1`. One `key: value` per line, in this order:
 
 ```text
 format: magvault-share/1
-catalogue: /tank/magvault/share/catalogue-1.sqlite
+catalogue: /tank/magvault/event_folder/readers/catalogue-1.sqlite
 mags: /tank/magvault/mags
 proxies: /tank/magvault/proxies
 bins: /tank/magvault/bins
@@ -66,44 +66,51 @@ events: /tank/magvault/event_folder/events
 health: /run/magvault/health
 ```
 
-- `events` appears only when the events root is set. Readers ignore keys they don't know. A key's meaning never changes within `/1`.
-- serve writes the file at start and whenever Settings changes a root. Its home is `<share>/share.txt`, on the new optional root `share:` in `path.conf`, a small dataset of its own. `/run/magvault/share.txt` is a copy at a well-known place, there while serve runs. An app that starts while serve is stopped reads the copy in `<share>`. The admin is given that path when granting access, and Settings shows it.
+- Readers ignore keys they don't know. A key's meaning never changes within `/1`.
+- serve writes the file at start; a root changed in Settings is used from the next start too. `readers/share.txt` names the general catalogue, `library/share.txt` the fuller one. `/run/magvault/share.txt` is a copy of the general one at a well-known place, open to everyone, there while serve runs. An app that starts while serve is stopped reads the one in its folder.
+- A server without an event folder (PLAN D42) publishes nothing.
 
 ## 5. The catalogue
 
 A SQLite file that serve builds from the live database and replaces as a whole. It is the list of what exists. Readers query it as they like.
 
 **How serve publishes it**
-- It builds the catalogue into `<share>/.catalogue-1.sqlite.tmp` from one read transaction of the live database, so the copy is consistent. Then it syncs the file to disk, sets mode 0640 and renames it to `catalogue-1.sqlite`. The file is never changed after the rename.
-- When: at start, and within 10 seconds of any change to the data it holds. Changes within those 10 seconds share one rebuild. Nothing is rebuilt while nothing changes.
-- If a build fails, serve logs a WARN, keeps the old catalogue and tries again at the next change. If builds keep failing for 10 minutes, the health file reports a problem line: `catalogue not updating`.
+- serve looks every 2 seconds whether anything changed: the database, the locations and people lists, the camera profiles, the mag folders present. If so it builds the catalogue in a hidden file from one read transaction of the live database, so the copy is consistent. Then it syncs the file, sets mode 0640 and renames it to `catalogue-1.sqlite`. The file is never changed after the rename.
+- A build that would hold the same as the published file is thrown away, so the file and its `generation` change only when there is something new to read.
+- At least 5 seconds lie between two builds, and five times as long as the build took. 2,000 mags with 600,000 files take about 2 seconds.
+- If a build fails, serve logs a WARN, keeps the old catalogue and tries again. After 10 minutes of failing, the health file has the problem line `catalogue not updating`.
 
 **How a reader opens it**
 - Read-only, with the file marked unchanging: `file:/…/catalogue-1.sqlite?mode=ro&immutable=1` as a SQLite URI. Opened this way SQLite takes no locks and needs no journal or `-shm` file. Since the file is never written after the rename, this is safe.
-- A reader that holds the file open keeps its version until it closes it. To see a newer catalogue it opens the file again: when the file's inode changes, or on an inotify `IN_MOVED_TO` for the name in `<share>`.
-- `meta.generation` grows by one with each build. A reader can store it to know which catalogue its own index came from.
+- A reader that holds the file open keeps its version until it closes it. To see a newer catalogue it opens the file again: when the file's inode changes, or on an inotify `IN_MOVED_TO` for the name in its folder.
+- `meta.generation` grows by one with each new file (it starts at 1 again only if both copies were lost). A reader can store it to know which catalogue its own index came from.
 
 **Schema `magvault-catalogue/1`**
 
-Paths are relative to the root they belong to. UUIDs are the keys and never change. Times are UTC ISO 8601.
+Paths are relative to the root they belong to. UUIDs are the keys and never change. Times are UTC ISO 8601. A value not known is empty text, or NULL for a number.
 
 | Table | Columns |
 |---|---|
-| `meta` | `key`, `value`: `format` (`magvault-catalogue/1`), `generation`, `built_at`, `magvault_version` |
-| `projects` | `uuid`, `name`, `kind` (real / temp), `status` (open / closed), `season`, `created_at` |
-| `mags` | `uuid`, `folder`, `display_name` (empty until Phase 7), `shoot_day`, `camera`, `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `committed_at` |
-| `mag_projects` | `mag_uuid`, `project_uuid` (one row per mag until Phase 7 lets a mag be in several projects) |
+| `meta` | `key`, `value`: `format` (`magvault-catalogue/1`), `generation`, `built_at`, `magvault_version`, `content` (serve's own) |
+| `projects` | `uuid`, `name`, `kind` (real / temp / unassigned), `status` (open / closed), `season`, `created_at`. A temp project merged into another is left out |
+| `mags` | `uuid`, `folder`, `display_name` (in its primary project), `shoot_day`, `location`, `camera` (the profile's id), `kind` (video / photo / mixed), `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `ingested_at`, `primary_project_uuid`, `camera_operator` (a person's id; fuller copy only, empty in the general one). A mag still arriving, or failed, is left out |
+| `mag_projects` | `mag_uuid`, `project_uuid`, `number` (MagNN), `display_name` (the mag's name in that project) |
 | `files` | `mag_uuid`, `path` (relative to the mag folder), `size`, `sha256`, `role` (media / sidecar / other), `clip_uuid` (empty if the file is not a clip) |
-| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video / photo), `duration_ms`, `fps`, `width`, `height`, `audio_channels`, then the logging fields (D39, D40): `type`, `size`, `location_id`, `description`, `rating`, `slow_motion`, `notes`, `name` (the readable name), and for photos `orientation`, `burst` |
-| `clip_movements`, `clip_animals` | `clip_uuid` and the value (a movement; a species id), order kept |
-| `clip_people` (fuller copy only) | `clip_uuid`, `person_id`, order kept |
-| `logging_values` | `field` (type / size / movement), `kind` (video / photo), `value`, `label`, `key`, `order`: the fixed values, published so every reader and client uses the server's own (D42) |
-| `locations`, `species`, `project_species` | the lists (D37, D39): id, names, retired; species also scientific and alternative names and level; each project's short list |
-| `people` (fuller copy only) | id, name, retired |
-| `claims` | `mag_uuid`, `holder`, `since`, `until` (D41) |
-| `proxies` | `clip_uuid`, `kind` (320p / hq / preview), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
+| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video), `duration_ms`, `fps` (a number or a fraction; `i` at the end: interlaced), `width`, `height`, `audio_channels`, `description`, `rating` (1–5), `slow_motion` (0/1) |
+| `proxies` | `clip_uuid`, `kind` (320p), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
 | `copies` | `mag_uuid`, `zmag`, `role` (primary / backup), `status` (complete / suspect / copying / failed), `verified_at` |
-| `exports` (from Phase 8) | `name` (the folder in `bins`), `mag_uuid`, `state` (cold / pulling / copying / done) |
+| `exports` | `name` (the folder in `bins`), `mag_uuid`, `state` (queued / pulling / checking / copying / done / failed) |
+| `locations` | `name`, `retired` (0/1). A location has no id: its name never changes (D37) |
+| `people` (fuller copy only) | `id`, `name` |
+
+**Added within `/1` with the features that fill them:**
+
+| With | What |
+|---|---|
+| Logging (D39) | in `clips`: `type`, `size`, `location`, `notes`, `name` (the readable name); `clip_movements`, `clip_animals`, `clip_people` (fuller only), order kept; `logging_values` (the fixed values, D42); `species`, `project_species`; `retired` in `people` |
+| Photos (D40) | `clips.kind` photo, `orientation`, `burst`; `proxies.kind` preview |
+| Claims (D41) | `claims`: `mag_uuid`, `holder`, `since`, `until` |
+| HQ proxies | `proxies.kind` hq |
 
 **Two copies (D42):** the **general** copy (`event_folder/readers/`, for outside tools such as SpeciesNet) leaves out the names of people: no `people` and no `clip_people`. The **fuller** copy (`event_folder/library/`, for the Library and for clients, which need the people list to log) has them. Both have the same schema otherwise.
 
@@ -202,8 +209,7 @@ The owner's decision on 18 December 2026: an app may ask for a cold mag to be pu
 
 - Reader keys, the `magvaultreader` account and the gate's reader mode (§10a); pull requests and their queue (§10b); the event `mag-pulled`.
 
-- The `share:` root, `share.txt` and its copy in `/run/magvault`.
-- The catalogue builder in serve (schema `/1`, 10-second debounce, atomic replace) and the `catalogue not updating` health problem.
+- **Built:** `share.txt` and its copy in `/run/magvault`; the catalogue builder in serve (schema `/1`) and the `catalogue not updating` health problem.
 - The group `magvault-readers` (made by the package); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ZFS `acltype=posixacl` and `xattr=sa` on the datasets; ACL entries and default entries; serve's check at commit.
 - Settings → Apps with read access, and `magvault readers`.
 - The snapshot timer for `mags` and `proxies`, the snapshot space on the dashboard, and Free snapshot space (helper verb `snapshots-clear`, `magvault snapshots clear`).

@@ -211,7 +211,6 @@ fn proxy_ext(dir: &Path, rel: &str) -> std::io::Result<Option<String>> {
     let (Some(name), Some(parent)) = (path.file_name().and_then(|n| n.to_str()), path.parent()) else {
         return Ok(None);
     };
-    let name = format!("{name}.");
     let entries = match std::fs::read_dir(parent) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -219,9 +218,16 @@ fn proxy_ext(dir: &Path, rel: &str) -> std::io::Result<Option<String>> {
     };
     Ok(entries.flatten().find_map(|e| {
         let n = e.file_name().into_string().ok()?;
-        let ext = n.strip_prefix(&name)?;
-        (!ext.is_empty() && !ext.contains('.') && e.file_type().ok()?.is_file()).then(|| ext.to_string())
+        let ext = proxy_ext_of(&n, name)?;
+        e.file_type().ok()?.is_file().then(|| ext.to_string())
     }))
+}
+
+/// The extension when `entry` is the name of clip file `clip`'s proxy (`C1.MP4.mp4` for
+/// `C1.MP4`: the encoder writes `<clip>.<container>`).
+pub fn proxy_ext_of<'a>(entry: &'a str, clip: &str) -> Option<&'a str> {
+    let ext = entry.strip_prefix(clip)?.strip_prefix('.')?;
+    (!ext.is_empty() && !ext.contains('.')).then_some(ext)
 }
 
 /// A file or folder the reader has no access to: named, with the system's reason.

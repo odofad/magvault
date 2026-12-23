@@ -199,6 +199,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let zmags = (!once).then(|| crate::zmag::copy::start(cfg));
     // The export worker (whole mags into the bins); `--once` copies the queue after its pass.
     let exports = (!once).then(|| crate::library::export::start(cfg));
+    // The catalogue for other programs (PLAN.md D36); `--once` builds it after its pass.
+    let catalogue = if once { None } else { crate::catalogue::start(cfg, &health.catalogue) };
     let mut rates = BTreeMap::new();
     let mut said_lists: Option<String> = None;
     if !once {
@@ -252,8 +254,10 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         w.stop();
     }
     drop(exports);
+    drop(catalogue);
     if once {
         crate::library::export::drain(cfg, &db, &log);
+        crate::catalogue::once(cfg, &log);
     } else {
         log.info("system", "serve stopped");
     }

@@ -49,6 +49,7 @@ pub enum Rank {
     Suspect,
     CopyFailed,
     EncodeFailed,
+    Catalogue,
 }
 
 /// One problem: its rank and its line.
@@ -106,6 +107,8 @@ pub struct Writer {
     /// Integrity problems seen as `problem` events (D29), with when: kept [`FAILED_DAYS`].
     /// Only in memory, so a restart of serve forgets them.
     integrity: Vec<(i64, String)>,
+    /// Since when the catalogue for other programs is not built (PLAN.md D36).
+    pub catalogue: crate::catalogue::Failing,
     /// The last write error, logged once until writing works again.
     failing: Option<String>,
 }
@@ -141,6 +144,9 @@ impl Writer {
         self.integrity.retain(|(t, _)| now - t < FAILED_DAYS * 86_400);
         let mut problems = judge(cfg, db, now);
         problems.extend(self.integrity.iter().map(|(_, l)| Problem::new(Rank::Integrity, l)));
+        if self.catalogue.is_problem(now) {
+            problems.push(Problem::new(Rank::Catalogue, "catalogue not updating"));
+        }
         let file = path();
         match write(&file, &render(&time::iso_utc(now), &problems)) {
             Ok(()) => {

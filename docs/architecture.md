@@ -98,6 +98,7 @@ flowchart LR
 | `log.rs`, `logretention.rs`, `logview.rs` | Daily log files `logs/YYYY-MM-DD.log`; their retention; reading them for the Logs viewer. |
 | `health.rs` | The health file for outside monitors (PLAN.md D34): serve judges what is wrong now and writes `app-health/1`; readers (`status --check`, the gate's `health`, the dashboard) read it with the 5-minute rule. Also checks that no archive dataset is shared (D38). |
 | `event_folder.rs` | serve's folders for messages (PLAN.md D42): made with their modes and groups at every start, and moved once out of the incoming root when path.conf names an event folder. |
+| `catalogue/` | The published catalogue for other programs (PLAN.md D36): serve's thread that builds it when something changed (`build.rs`, `tables.sql`, `fill.sql`), and `share.txt` (`share.rs`). |
 | `events.rs` | Event files for scripts outside Magvault (PLAN.md D29): owns `event_outbox`; steps record their event, serve writes them into `event_folder/events/`. |
 | `textfile.rs`, `time.rs`, `util.rs`, `hash.rs` (and `hash_consts.rs`), `mhl.rs` | `key: value` files and atomic writes; UTC time; small helpers; SHA-256 and C4 (with their constant tables); ASC MHL. |
 | `interrupt.rs` | Ctrl+C and SIGTERM: a flag that long loops (ingest, serve) check, so they stop cleanly and clean up. |
@@ -225,7 +226,7 @@ compliance baseline name the same measures.
 
 | Thing | Owner | Others use | Check |
 |---|---|---|---|
-| A database table | Its store module: `mag/store` (with `mag_projects` in `mag/store/links.rs`: a mag's projects and numbers, `link_mag` / `unlink_mag`; a project's next number through `projects::store::take_mag_number`), `projects/store`, `library/store`, `encoder/queue`, `zmag/store`; `events` for `event_outbox` | The store's functions | measure `sql_in_tui_or_cli`, measure `positional_row_reads`; review only for SQL outside the store |
+| A database table | Its store module: `mag/store` (with `mag_projects` in `mag/store/links.rs`: a mag's projects and numbers, `link_mag` / `unlink_mag`; a project's next number through `projects::store::take_mag_number`), `projects/store`, `library/store`, `encoder/queue`, `zmag/store`; `events` for `event_outbox`. One reader beside them: `catalogue/` reads every table for the published copy, read-only, in `fill.sql` | The store's functions | measure `sql_in_tui_or_cli`, measure `positional_row_reads`; review only for SQL outside the store |
 | Transactions | `db::Db::transaction` | `db.transaction(\|tx\| …)` | measure `hand_written_transactions`, measure `ignored_db_writes`, test `transaction_commits_on_success_and_rolls_back_on_error` |
 | Meta keys and the schema | `db/meta.rs`, `db/schema/` (`tables.rs`: the tables; `mod.rs`: the upgrades) | `Db`'s typed meta functions (`encoder_paused`, `pause_encoder`, …) | measure `meta_key_literals`, test `typed_vocabulary_matches_the_schema_checks` |
 | Stored words: states, kinds, request actions, an answer's status | The `text_enum!` of each (`JobStatus`, `Kind`, `RequestAction`, `Status`, …) | `as_str()` and `parse()` | measure `state_literals`, measure `kind_literals`, measure `action_literals`, test `text_enum_round_trips_and_refuses_unknown_text` |
@@ -272,6 +273,7 @@ compliance baseline name the same measures.
 | Errors and their kinds; which kinds are failures, not refusals | `error.rs` (`Error`, `ErrorKind`, `ErrorKind::is_failure`) | `bail!`, `Error::with`; decide by kind, never by wording | measure `errors_matched_by_text`, measure `text_decisions`, measure `unwrap_calls`, measure `ignored_results`, measure `read_errors_as_defaults` |
 | Global state | The documented statics (output sink, log, tool paths, signal flag) | Them | measure `global_statics` |
 | The health file | `health.rs` (serve writes it) | `health::read` | review only |
+| What other programs read of the database | `catalogue/` (`tables.sql`: `magvault-catalogue/1`) | Nothing in Magvault; other programs read the published file, never the live database | test `version_1_keeps_every_table_and_column_it_was_published_with`, test `the_catalogue_holds_what_the_server_holds_and_people_only_in_the_fuller_one` |
 | Events for outside scripts | `events.rs` | `events::record`, `events::problem` | test `an_event_file_reads_back_with_its_fields_on_one_line_each` |
 | Configuration and paths | `config/` | `cfg.paths`, `cfg.settings` | review only |
 | What the TUI does that the CLI does not | `docs/tui-cli-parity.md` | A CLI path, or a recorded gap there | review only |

@@ -1,0 +1,55 @@
+-- Fills the general catalogue (`main`) from the live database (`live`) and what the files
+-- say (`temp`, see build.rs), in one read transaction. Every insert is in key order, so the
+-- same content gives the same file. A mag still arriving, or one that failed, is left out
+-- with all it has; so is a project merged into another.
+BEGIN;
+INSERT INTO projects
+SELECT id, name, kind, status, COALESCE(season_or_year, ''), created_at
+FROM live.projects WHERE merged_into IS NULL ORDER BY id;
+
+INSERT INTO mags
+SELECT m.id, m.folder, COALESCE(p.name, f.name, ''), m.shoot_date, m.location, COALESCE(m.camera_profile_id, ''),
+       m.kind, m.file_format, m.gamma, m.gamut,
+       CASE WHEN m.status = 'cold' AND h.folder IS NOT NULL THEN 'hot_and_cold' ELSE m.status END,
+       m.size_bytes, m.file_count, m.logging_complete, m.ingested_at, COALESCE(m.primary_project_id, ''), ''
+FROM live.mags m
+LEFT JOIN temp.names p ON p.mag = m.id AND p.project = m.primary_project_id
+LEFT JOIN temp.names f ON f.mag = m.id AND f.first = 1
+LEFT JOIN temp.here h ON h.folder = m.folder
+WHERE m.status IN ('online', 'cold', 'pulling') ORDER BY m.id;
+
+INSERT INTO mag_projects
+SELECT l.mag_id, l.project_id, l.mag_number, COALESCE(n.name, '')
+FROM live.mag_projects l
+JOIN mags m ON m.uuid = l.mag_id
+LEFT JOIN temp.names n ON n.mag = l.mag_id AND n.project = l.project_id
+WHERE l.removed_at IS NULL ORDER BY l.mag_id, l.project_id;
+
+INSERT INTO files
+SELECT f.mag_id, f.relative_path, f.size, f.sha256, f.role, COALESCE(f.clip_id, '')
+FROM live.files f JOIN mags m ON m.uuid = f.mag_id ORDER BY f.mag_id, f.relative_path;
+
+INSERT INTO clips
+SELECT c.id, c.mag_id, c.relative_path, 'video', c.duration_ms, COALESCE(c.fps, ''), c.width, c.height,
+       COALESCE(c.audio_channels, ''), COALESCE(c.description, ''), c.rating, c.slow_motion
+FROM live.clips c JOIN mags m ON m.uuid = c.mag_id ORDER BY c.id;
+
+INSERT INTO proxies
+SELECT c.id, '320p', COALESCE(x.path, ''),
+       CASE c.proxy_status WHEN 'ready' THEN CASE WHEN x.path IS NULL THEN 'missing' ELSE 'done' END
+                           WHEN 'pending' THEN 'queued' WHEN 'failed' THEN 'failed' ELSE 'missing' END
+FROM live.clips c JOIN mags m ON m.uuid = c.mag_id
+LEFT JOIN temp.proxy_files x ON x.clip = c.id ORDER BY c.id;
+
+INSERT INTO copies
+SELECT p.mag_id, p.zmag_id, z.role, p.status, COALESCE(p.verified_at, '')
+FROM live.placements p JOIN live.zmags z ON z.id = p.zmag_id JOIN mags m ON m.uuid = p.mag_id
+ORDER BY p.mag_id, p.zmag_id;
+
+INSERT INTO exports
+SELECT e.name, x.mag_id, x.state
+FROM live.export_mags x JOIN live.exports e ON e.id = x.export_id JOIN mags m ON m.uuid = x.mag_id
+ORDER BY e.name, x.mag_id;
+
+INSERT INTO locations SELECT name, retired FROM temp.places ORDER BY name;
+COMMIT;

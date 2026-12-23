@@ -22,6 +22,21 @@ grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log
 st=$(gate "status $FO")
 [ "$(sed -n 1p <<<"$st")" = committed ] && grep -q "^serve down: stopped at " <<<"$(sed -n 2p <<<"$st")" || { echo "$st"; fail "--once: result, and the heartbeat left as stopped"; }
 pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped); an old day log is removed on startup, today's kept"
+# The catalogue for other programs (PLAN.md D36), read as another program reads it.
+python3 - "$SRV" "$FO" <<'PY' || fail "--once: the catalogue"
+import os, sqlite3, stat, sys
+srv, folder = sys.argv[1:]
+share = dict(l.rstrip("\n").split(": ", 1) for l in open(f"{srv}/event_folder/readers/share.txt"))
+assert share["format"] == "magvault-share/1", share
+c = sqlite3.connect(f"file:{share['catalogue']}?mode=ro&immutable=1", uri=True)
+assert stat.S_IMODE(os.stat(share["catalogue"]).st_mode) == 0o640
+uuid, state, count = c.execute("SELECT uuid, state, file_count FROM mags WHERE folder = ?", (folder,)).fetchone()
+files = c.execute("SELECT path, size FROM files WHERE mag_uuid = ?", (uuid,)).fetchall()
+assert state == "online" and len(files) == count > 0, (state, len(files), count)
+for path, size in files:
+    assert os.path.getsize(f"{share['mags']}/{folder}/{path}") == size, path
+PY
+pass "the catalogue lists the committed mag; every file it names is there with its size"
 "$MV" --config "$SCFG" serve > "$W/serve4.log" 2>&1 &
 SERVE_PID=$!
 wait_serve

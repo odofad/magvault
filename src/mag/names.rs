@@ -90,7 +90,14 @@ impl Names {
     /// # Errors
     /// A database error.
     pub fn load(db: &Db, cams: &[CameraProfile]) -> Result<Names> {
-        let shorts = short_names(cams);
+        Names::with_cameras(db, &short_names(cams))
+    }
+
+    /// [`Names::load`] with the cameras' short names already read ([`short_names`]).
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn with_cameras(db: &Db, shorts: &BTreeMap<String, String>) -> Result<Names> {
         let projects: BTreeMap<String, String> =
             crate::projects::store::list(db)?.into_iter().map(|p| (p.id, p.name)).collect();
         let mut by_mag: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
@@ -100,7 +107,7 @@ impl Names {
                 Some(id) => Camera::Profile(id),
                 None => Camera::Unknown,
             };
-            let camera = camera_part(c, &shorts);
+            let camera = camera_part(c, shorts);
             let project = projects.get(&l.project_id).map_or("", String::as_str);
             let name = display_name(&Parts {
                 shoot_date: &l.shoot_date,
@@ -124,6 +131,13 @@ impl Names {
     /// Every name the mag has, one per project.
     pub fn all(&self, mag: &str) -> impl Iterator<Item = &str> {
         self.by_mag.get(mag).into_iter().flatten().map(|(_, n)| n.as_str())
+    }
+
+    /// Every (mag, project, name), and whether it is the mag's first project.
+    pub fn rows(&self) -> impl Iterator<Item = (&str, &str, &str, bool)> {
+        self.by_mag.iter().flat_map(|(mag, names)| {
+            names.iter().enumerate().map(|(i, (p, n))| (mag.as_str(), p.as_str(), n.as_str(), i == 0))
+        })
     }
 
     /// The mag with this name in any of its projects (PLAN.md D3: a mag is found by any of
