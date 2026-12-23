@@ -4,8 +4,10 @@
 //! The move: the requests still waiting in the old folders are applied and answered, the
 //! answers and event files go to the new folders, and a link stays where clients' key lines
 //! (`.results`) and outside scripts (`events:`) still look. Everything else about the old
-//! folders goes. Each new folder takes the group of the one it replaces. ACLs set by hand
-//! are not copied. A move cut off half way goes on at the next start.
+//! folders goes. The events folder is renamed whole where it can be, as serve need not be in
+//! its group; every other new folder takes the group of the one it replaces, and ACLs set by
+//! hand are not copied. Files keep their times. A move cut off half way goes on at the next
+//! start.
 
 use crate::config::Config;
 use crate::db::Db;
@@ -30,6 +32,7 @@ pub fn mkdir_mode(p: &Path, mode: u32) -> Result<()> {
 /// # Errors
 /// A folder cannot be made: serve could take no request, so it does not start.
 pub fn prepare(cfg: &Config, db: &Db, log: &Log) -> Result<()> {
+    rename_events(cfg, log)?;
     make_folders(cfg, log)?;
     if cfg.paths.event_folder.is_some() {
         move_in(cfg, db, log);
@@ -44,6 +47,23 @@ pub fn prepare(cfg: &Config, db: &Db, log: &Log) -> Result<()> {
                 dir.display()
             ),
         );
+    }
+    Ok(())
+}
+
+/// The old events folder renamed into the event folder: its group, ACL and files stay as they
+/// are. Another file system, or a new folder there already: [`move_in`] moves the files.
+fn rename_events(cfg: &Config, log: &Log) -> Result<()> {
+    let (Some(root), Some(old), Some(new)) = (&cfg.paths.event_folder, &cfg.paths.events_before, &cfg.paths.events)
+    else {
+        return Ok(());
+    };
+    if !is_folder(old) || new.exists() {
+        return Ok(());
+    }
+    mkdir_mode(root, layout::EVENT_FOLDER_MODE)?;
+    if std::fs::rename(old, new).is_ok() {
+        said(old, new, leave_link(old, new), log);
     }
     Ok(())
 }
@@ -63,9 +83,12 @@ pub fn make_folders(cfg: &Config, log: &Log) -> Result<()> {
             mkdir_mode(&dir, mode)?;
             strict.push((dir, mode));
         }
+        strict.push((layout::ADMIN_ANSWERS.at(cfg), layout::ADMIN_ANSWERS.mode));
     }
     for f in &FOLDERS {
-        make_like(&f.at(cfg), f.mode, f.before(cfg).as_deref(), log)?;
+        // The admin's answers take no group: the old folder's was the producers'.
+        let like = f.before(cfg).filter(|_| *f != layout::ADMIN_ANSWERS);
+        make_like(&f.at(cfg), f.mode, like.as_deref(), log)?;
     }
     // One serve does not own keeps its mode; serve still works, and says so.
     for (dir, mode) in strict {
@@ -88,16 +111,16 @@ fn make_like(dir: &Path, mode: u32, like: Option<&Path>, log: &Log) -> Result<()
     mkdir_mode(dir, mode)?;
     let Some(like) = like.filter(|l| l.exists()) else { return Ok(()) };
     // The mode again after the group: a change of group may clear setgid.
-    let set = std::fs::metadata(like)
-        .and_then(|m| std::os::unix::fs::chown(dir, None, Some(m.gid())))
+    let group = std::fs::metadata(like).ctx(format!("cannot read {}", like.display()))?.gid();
+    let set = std::os::unix::fs::chown(dir, None, Some(group))
         .and_then(|()| std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)));
     if let Err(e) = set {
+        let (new, old) = (dir.display(), like.display());
         log.warn(
             "system",
             &format!(
-                "cannot give {} the group of {}: {e}; its accounts cannot use it until it has",
-                dir.display(),
-                like.display()
+                "cannot give {new} the group of {old}: {e}; its accounts cannot use it until root runs: \
+                 chgrp -R {group} {new}"
             ),
         );
     }
@@ -156,10 +179,14 @@ fn is_folder(p: &Path) -> bool {
 /// The old folder is empty: remove it, leave the link, say so. Anything left in it: a WARN.
 fn finish(old: &Path, new: &Path, link: Option<&Path>, moved: Result<()>, log: &Log) {
     let done = moved.and_then(|()| std::fs::remove_dir(old).ctx(format!("cannot remove {}", old.display())));
-    let done = done.and_then(|()| match link {
-        Some(to) => std::os::unix::fs::symlink(to, old).ctx(format!("cannot leave a link at {}", old.display())),
-        None => Ok(()),
-    });
+    said(old, new, done.and_then(|()| link.map_or(Ok(()), |to| leave_link(old, to))), log);
+}
+
+fn leave_link(old: &Path, to: &Path) -> Result<()> {
+    std::os::unix::fs::symlink(to, old).ctx(format!("cannot leave a link at {}", old.display()))
+}
+
+fn said(old: &Path, new: &Path, done: Result<()>, log: &Log) {
     match done {
         Ok(()) => log.info("system", &format!("{} moved to {}", old.display(), new.display())),
         Err(e) => log.warn("system", &format!("{} not moved whole to {}: {}", old.display(), new.display(), e.msg())),
@@ -187,16 +214,31 @@ fn move_files(from: &Path, to: &Path) -> Result<()> {
             move_files(&old, &new)?;
             std::fs::remove_dir(&old).ctx(format!("cannot remove {}", old.display()))?;
         } else if m.is_file() {
-            if !new.exists() {
-                let data = std::fs::read(&old).ctx(format!("cannot read {}", old.display()))?;
-                crate::textfile::atomic_write_mode(&new, &data, m.mode() & 0o7777)?;
+            if new.exists() || std::fs::rename(&old, &new).is_err() {
+                copy_file(&old, &new, &m)?;
+                std::fs::remove_file(&old).ctx(format!("cannot remove {}", old.display()))?;
             }
-            std::fs::remove_file(&old).ctx(format!("cannot remove {}", old.display()))?;
+            // The folder's accounts read it, whatever group the file had before.
+            let group = std::fs::metadata(to).ctx(format!("cannot read {}", to.display()))?.gid();
+            std::os::unix::fs::chown(&new, None, Some(group))
+                .ctx(format!("cannot give {} its folder's group", new.display()))?;
         } else {
             crate::bail!("{} is not a plain file", old.display());
         }
     }
     Ok(())
+}
+
+/// `old` to another file system, with its mode and its time (lists show the newest first).
+fn copy_file(old: &Path, new: &Path, m: &std::fs::Metadata) -> Result<()> {
+    if new.exists() {
+        return Ok(());
+    }
+    let data = std::fs::read(old).ctx(format!("cannot read {}", old.display()))?;
+    crate::textfile::atomic_write_mode(new, &data, m.mode() & 0o7777)?;
+    let time = m.modified().ctx(format!("cannot read the time of {}", old.display()))?;
+    let f = std::fs::File::options().write(true).open(new).ctx(format!("cannot open {}", new.display()))?;
+    f.set_modified(time).ctx(format!("cannot set the time of {}", new.display()))
 }
 
 #[cfg(test)]
@@ -236,7 +278,7 @@ mod tests {
             ("inbox/dit-a", 0o2770),
             ("answers", 0o2751),
             ("answers/producer", 0o2750),
-            ("answers/admin", 0o2750),
+            ("answers/admin", 0o700),
             ("events", 0o2750),
         ] {
             assert_eq!(mode(&root.join(p)), m, "{p}");
@@ -311,12 +353,39 @@ mod tests {
         }
         std::os::unix::fs::chown(&old, None, Some(4242)).unwrap();
         std::os::unix::fs::chown(CLIENT_SPOOL.at(&s.cfg), None, Some(4243)).unwrap();
+        // A list written before the admin gave its folder the clients' group.
+        let results = s.cfg.paths.incoming.join(".results");
+        std::fs::write(results.join("people.txt"), "x\n").unwrap();
+        std::os::unix::fs::chown(&results, None, Some(4243)).unwrap();
         std::fs::create_dir_all(CLIENT_SPOOL.at(&s.cfg).join("dit-a")).unwrap();
         prepare(&s.cfg, &s.db, &s.log).unwrap();
         let new = PRODUCER_SPOOL.at(&s.cfg);
         assert_eq!((std::fs::metadata(&new).unwrap().gid(), mode(&new)), (4242, 0o3770));
         let inbox = s.cfg.paths.event_folder.clone().unwrap().join(INBOX).join("dit-a");
         assert_eq!((std::fs::metadata(&inbox).unwrap().gid(), mode(&inbox)), (4243, 0o2770));
-        assert!(CLIENT_ANSWERS.at(&s.cfg).is_dir());
+        assert_eq!(std::fs::metadata(CLIENT_ANSWERS.at(&s.cfg).join("people.txt")).unwrap().gid(), 4243);
+    }
+
+    #[test]
+    fn the_events_folder_keeps_its_group_and_every_file_its_time() {
+        let (s, old) = before("ef-events");
+        let mut cfg = s.cfg.clone();
+        let dir = old.paths.events.clone().unwrap();
+        cfg.paths.events_before = Some(dir.clone());
+        std::fs::write(dir.join("e1"), "event\n").unwrap();
+        let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        std::fs::File::options().write(true).open(dir.join("e1")).unwrap().set_modified(long_ago).unwrap();
+        // The folder itself moved, not a new one: its group and ACL come along.
+        let ino = std::fs::metadata(&dir).unwrap().ino();
+        prepare(&cfg, &s.db, &s.log).unwrap();
+        let new = cfg.paths.events.clone().unwrap();
+        assert_eq!(std::fs::metadata(&new).unwrap().ino(), ino);
+        assert_eq!(std::fs::read_link(&dir).unwrap(), new);
+        // As between two file systems.
+        let (a, b) = (new.join("e1"), new.join("e1-copy"));
+        copy_file(&a, &b, &std::fs::metadata(&a).unwrap()).unwrap();
+        let m = std::fs::metadata(&b).unwrap();
+        assert_eq!((m.modified().unwrap(), mode(&b)), (long_ago, mode(&a)));
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "event\n");
     }
 }

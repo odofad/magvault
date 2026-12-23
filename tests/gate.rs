@@ -33,6 +33,12 @@ fn gate(spool: &Path, results: &Path, client: &str, command: &str) -> Output {
         .unwrap()
 }
 
+/// serve's heartbeat, fresh: it runs and answers from `results`.
+fn serve_runs(results: &Path) {
+    let beat = format!("alive {} 1 idle\n", magvault::time::now_secs());
+    std::fs::write(results.join(magvault::layout::ALIVE_FILE), beat).unwrap();
+}
+
 /// The WARN lines the gate queued for the server log.
 fn queued_warnings(spool: &Path, client: &str) -> Vec<String> {
     std::fs::read_to_string(spool.join(client).join(magvault::layout::CLIENT_LOG))
@@ -62,6 +68,7 @@ fn an_encoder_command_from_a_client_key_is_refused_and_queued_for_the_server_log
 fn a_normal_keys_job_card_is_refused_at_the_gate_and_queued_with_the_project_name() {
     // Hardware test of c044c85: a normal key's attempt was not logged.
     let (root, spool, results) = gate_dirs("gate-jobcard");
+    serve_runs(&results);
     let out = gate(&spool, &results, "dit-a", &format!("jobcard {PROJECT} fps=50"));
     assert!(!out.status.success());
     let w = queued_warnings(&spool, "dit-a");
@@ -100,6 +107,9 @@ fn ping_answers_with_the_committers_state() {
 #[test]
 fn the_picker_lists_are_served_as_serve_published_them() {
     let (root, spool, results) = gate_dirs("gate-locations");
+    let out = gate(&spool, &results, "dit-a", "locations");
+    assert!(!out.status.success(), "serve is down: an empty list would empty the client's copy");
+    serve_runs(&results);
     let out = gate(&spool, &results, "dit-a", "locations");
     assert!(out.status.success() && out.stdout.is_empty(), "not published yet: nothing, not a refusal");
     let list = "format: magvault-locations/1\nMara | in use | 2026-12-21T09:00:00Z | anna\n";

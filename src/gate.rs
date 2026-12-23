@@ -456,14 +456,18 @@ fn is_producer(results: &Path, client: &str) -> Result<bool> {
     Ok(crate::published::parse_producers(&t).iter().any(|l| l == client))
 }
 
-/// A list serve publishes in the results folder: empty when serve has not written it yet;
-/// a refusal naming the file when it is there but cannot be read. An empty answer would
+/// A list serve publishes in the results folder: empty when a running serve has not written
+/// it yet; a refusal when it is missing and serve is not running (this may not be the folder
+/// serve writes to), or is there but cannot be read. An empty answer would
 /// look like "no projects" to the client, which would then cache it and make a temp
 /// project of a real project's name.
 fn published(results: &Path, name: &str) -> Result<String> {
     match std::fs::read_to_string(results.join(name)) {
         Ok(text) => Ok(text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => match serve_state(results).alive() {
+            Ok(()) => Ok(String::new()),
+            Err(st) => crate::bail!("the server has no {name} to send: {st}"),
+        },
         Err(e) => crate::bail!("cannot read the server's {name}: {e}"),
     }
 }
@@ -482,6 +486,9 @@ mod tests {
     #[test]
     fn a_published_list_that_cannot_be_read_is_refused_not_empty() {
         let d = crate::testkit::scratch("gate-published");
+        let e = published(&d, "projects.txt").unwrap_err().to_string();
+        assert_eq!(e, "the server has no projects.txt to send: serve down: not running", "a client keeps its copy");
+        std::fs::write(d.join(ALIVE_FILE), format!("alive {} 1 idle\n", crate::time::now_secs())).unwrap();
         assert_eq!(published(&d, "projects.txt").unwrap(), "", "not written yet: empty");
         assert!(!is_producer(&d, "dit-a").unwrap(), "no list yet: not a producer");
         std::fs::write(d.join("cameras.txt"), "format: magvault-cameras/1\n").unwrap();

@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, when setting up a server or moving an older one to the event folder (PLAN.md D42, MagStudio's `docs/event-folder.md`).
 
-Status: 23 December 2026. Not yet run on hardware.
+Status: 23 December 2026. Run on serval once; its findings are fixed.
 
 ## What is where
 
@@ -17,7 +17,8 @@ Status: 23 December 2026. Not yet run on hardware.
 | `inbox/producer/` | the producers' requests | 3770 | `magvault-producer` |
 | `inbox/<label>/` | one client key's requests, written by the gate | 2770 | as `.clients` (`magvault-spool`) |
 | `answers/` | the lists for clients, the heartbeat | 2751 | `magvault-spool` |
-| `answers/admin/`, `answers/producer/` | serve's answers | 2750 | `magvault-producer` for the producers' |
+| `answers/admin/` | serve's answers to the admin | 0700 | not used |
+| `answers/producer/` | serve's answers to the producers | 2750 | `magvault-producer` |
 | `answers/<label>/` | serve's answers to one client key | 2750 | as `answers/` |
 
 Card uploads stay in `<mags>/.incoming/.clients/<label>/`. They must be on the mags dataset. An uploaded file is never read as a request.
@@ -41,13 +42,14 @@ An install without the line works as before: requests and answers stay in the hi
 
 1. In the TUI: Settings, `event_folder`, a path such as `/srv/magvault/event_folder`, `Ctrl+S`. (Or `magvault settings set event_folder /srv/magvault/event_folder`.)
 2. Close every open Magvault screen on the server. A screen keeps the folders it started with.
-3. Restart serve. It answers the requests still waiting, moves the answers and event files, gives each new folder the group of the one it replaces, and removes the old ones.
-4. Look in the log: one `… moved to …` line per folder. A WARN `not moved whole` names what is left and why; serve works with the new folders all the same.
+   Clients keep working with the old folders until step 3.
+3. Restart serve. It answers the requests still waiting, moves the answers and event files, gives each new folder the group of the one it replaces, and removes the old ones. Files keep their times.
+4. Look in the log: one `… moved to …` line per folder. A WARN `not moved whole` names what is left and why; serve works with the new folders all the same. A WARN `cannot give … the group` ends with the command for root to run; until then that folder's accounts cannot read it. It comes when the events folder is on another file system and serve's account is not in `magvault-scripts`.
 
 What stays behind:
 - **`mags/.incoming/.results` becomes a link** to `event_folder/answers`, so client key lines from before the move keep working. Leave it until every key line comes from the Key module.
 - **The old `events:` folder becomes a link** to `event_folder/events`, so a script that watches it keeps working. Change the script to the new path, then remove the link and the `events:` line, which is no longer used.
 
-ACLs set by hand on the old folders are not copied. Set them again on the new ones.
+ACLs set by hand on the old request and answer folders are not copied. Set them again on the new ones. The events folder keeps its own when it is on the same file system.
 
 There is no way back in the app: taking the line out makes serve start with empty old folders, and removes nothing.

@@ -189,7 +189,7 @@ pub fn authorized_lines(cfg: &crate::config::Config, exe: &Path, user: &str) -> 
         exe.to_path_buf(),
         cfg.dir.clone(),
         crate::layout::CLIENT_SPOOL.at(cfg),
-        crate::layout::CLIENT_ANSWERS.at(cfg),
+        crate::layout::client_answers_now(cfg),
     ];
     for p in &paths {
         let s = p.display().to_string();
@@ -342,6 +342,15 @@ mod tests {
         assert_eq!(out, want);
         assert_eq!(authorized_lines(&s.cfg, exe, "root").unwrap(), "", "another user: nothing");
         assert!(authorized_lines(&s.cfg, Path::new("/opt/my tools/magvault"), CLIENT_USER).is_err());
+        // An event folder saved but not yet used by serve: clients stay with the old folder.
+        let (old, new) = (s.cfg.paths.incoming.join(".results"), crate::layout::CLIENT_ANSWERS.at(&s.cfg));
+        std::fs::create_dir_all(&old).unwrap();
+        let named = |dir: &Path| {
+            authorized_lines(&s.cfg, exe, CLIENT_USER).unwrap().contains(&format!("--results {} ", dir.display()))
+        };
+        assert!(named(&old));
+        std::fs::write(new.join(crate::layout::ALIVE_FILE), "alive 1 1 idle\n").unwrap();
+        assert!(named(&new), "serve has started with it");
         // A hand-edited line that is not a public key never reaches sshd.
         let p = path(&s.cfg.dir);
         let text = std::fs::read_to_string(&p).unwrap();

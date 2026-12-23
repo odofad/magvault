@@ -42,6 +42,17 @@ impl Folder {
     }
 }
 
+/// The folder clients are answered from **now**. A saved event folder holds only once serve
+/// has started with it (its heartbeat is there); until then a client sent there would find
+/// no server and no lists.
+pub fn client_answers_now(cfg: &Config) -> PathBuf {
+    let new = CLIENT_ANSWERS.at(cfg);
+    match CLIENT_ANSWERS.before(cfg) {
+        Some(old) if old.is_dir() && !new.join(ALIVE_FILE).exists() => old,
+        _ => new,
+    }
+}
+
 /// The admin's requests: serve's account only (security review 2026-12-12, S2). Admin-only
 /// requests are taken from here and nowhere else.
 pub const ADMIN_SPOOL: Folder =
@@ -59,11 +70,12 @@ pub const PRODUCER_ANSWERS: Folder = Folder {
     what: "serve's answers to the producers",
 };
 
-/// serve's answers to the admin's requests (without an event folder, the producers' folder).
+/// serve's answers to the admin's requests: serve's account only, which is the admin's.
+/// (Without an event folder they are in the producers' folder, with its mode.)
 pub const ADMIN_ANSWERS: Folder = Folder {
     name: ".producer-results",
     event: Some("answers/admin"),
-    mode: 0o2750,
+    mode: 0o700,
     what: "serve's answers to the admin",
 };
 
@@ -229,7 +241,7 @@ mod tests {
         assert_eq!(places[0], None, "uploads stay on the mags dataset");
         assert_eq!(places[1..], want.map(Some));
         let modes: Vec<u32> = FOLDERS.iter().map(|f| f.mode).collect();
-        assert_eq!(modes, [0o2770, 0o2751, 0o2750, 0o2750, 0o700, 0o3770]);
+        assert_eq!(modes, [0o2770, 0o2751, 0o2750, 0o700, 0o700, 0o3770]);
         let lists: Vec<&str> = List::ALL.iter().map(|l| l.file_name()).collect();
         assert_eq!(
             lists,
