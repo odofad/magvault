@@ -50,6 +50,7 @@ Readers cannot see:
 
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
+- A mag that was pulled back from a zmag has a `.magvault/` folder: its card was written again, and the old card is kept there, as after any change to a card.
 - `mags/.incoming`, its `.clients` and each client's upload folder there have the default entry too (`getfacl` shows it). It is what makes a new mag readable the moment it is committed. It opens no upload: `mags/.incoming` itself is shut to readers, so nothing below it can be reached;
 - `mags/.incoming`, `db/`, the logs, the config folder and each mag's `.magvault/` carry an entry that gives the group **nothing**. It keeps readers out even where the folder's mode lets everyone in;
 - `event_folder/readers/` is owned by serve's account with group `magvault-readers`, and `event_folder/library/` with group `magvault-library`: folders 2750, files 0640.
@@ -163,10 +164,11 @@ Copying a mag is reading files under `mags/` and copying them, with any read-onl
 2. **The helper's refusals** (section 2) keep an account that can write from being made a reader.
 3. **No shared live state**: readers never open the live database, so a slow, broken or hostile reader cannot block serve or damage its data.
 4. **Snapshots** (decided 18 December 2026, built 23 December 2026; how to: `docs/sop/snapshots.md`): a systemd timer takes a ZFS snapshot of `mags` and `proxies` every night (`magvault-auto-YYYYMMDD-HHMMSS`, UTC), both at one instant when they are on one pool, and keeps the 7 newest. Committed media never change, so a snapshot costs nearly nothing, and a mistake by anyone, root included, can be undone. Space freed by clearing a mag from the recycle bin comes back when the last snapshot holding it goes (up to 7 days), or sooner with **Free snapshot space**:
-   - The Dashboard has a row for the space the snapshots hold (`usedbysnapshots`) and the age of the newest. It is amber when a pool has less than 10% left, when the timer is not set up, and when the newest is older than 2 days.
+   - The Dashboard has a row for the space the snapshots hold (`usedbysnapshots`) and the age of the newest. It is amber when a pool has less than 10% left, when the timer is not set up, when the last nightly run failed, and when it was more than 2 days ago. After an admin freed them all it is not amber.
    - **Free snapshot space** (admin, server): Dashboard, `f`, or `magvault snapshots clear`. It first shows what each choice frees ("older than 3 days: 410 GB", "all: 1.2 TB", from a dry run without root), then destroys what the admin chose, through the helper with the sudo password.
    - It touches only `magvault-auto-…` snapshots of `mags` and `proxies`: never the database's (they are the restore points), never one made by hand, never a held one. The helper does not take the caller's word for the datasets: they are in `/etc/magvault/snapshots.conf`, which only root writes (`snapshots-setup`, with the password). It refuses a folder with a database in it.
    - Never automatic: a person decides. The recycle bin's Clear says how much the snapshots hold and where to free it.
+   - What the pool gets back is about a tenth less than the number shown (serval), so the screens say "about".
    - The database's own hourly snapshots (D16) come with the install (Phase 9).
    - A reader has the same rights in a snapshot as in the archive, so it can read a cleared mag until the last snapshot of it goes.
 5. **Writes back only through imports** (D31): a separate folder and group, with every value checked by serve and applied by a person.

@@ -37,4 +37,6 @@ Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A prog
 - `readers may still enter …`: the database, the logs or the config folder has no entry that keeps readers out. `s` sets it.
 - A WARN `mag … cannot be read by other programs` in the log names one mag. `s` mends that too.
 
+**Names of mags.** Every account on the server can list the names of the mag folders (day, place, camera), here and in the snapshots: `mags/` lets others in so that the upload account reaches `.incoming`. No file in a mag can be read without read access.
+
 What a reader can never do: change, rename or delete anything; read the database, the uploads, the requests, the logs or the config. It can read each mag's `magcard.txt`, which names who ingested the mag and the people logged in it.

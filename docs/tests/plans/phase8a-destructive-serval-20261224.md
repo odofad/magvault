@@ -100,7 +100,7 @@ Ingest one card on claude_vm and sync it (`--force`): call it **N1**. Wait for i
 1. An export of N1 (cold): it is pulled back from a zmag by itself, then exported. The folder is `750`, serve's; `reconcile N1 --verify-hashes` is clean; `mvtestreader` reads it with no step in between; the catalogue says where it is.
 2. Eject zmag-02. An export of N2 pulls it from the other zmag. Import zmag-02 again.
 3. **Replace a drive:** pool health of the loop zmag, replace one loop with the third. It resilvers to ONLINE; a mag on it still verifies.
-4. **A damaged copy:** eject the loop zmag. In one of its loop files overwrite 1 MB in the middle (`dd conv=notrunc`). Import it, scrub it: ZFS repairs it from the mirror, and the pool health says so.
+4. **A damaged copy:** eject the loop zmag. In one of its loop files overwrite 1 MB where it holds data (`filefrag -v` shows the used parts; the middle of a sparse file is empty) (`dd conv=notrunc`). Import it (`magvault zmags import`; allowed for the loop zmag here, whatever the brief says), scrub it: ZFS repairs it from the mirror, and the pool health says so.
 
 ### X07 What must never go
 Run as `serval`: `sudo env SUDO_UID=$(id -u magvault) /usr/lib/magvault/magvault-helper snapshots-clear …`, which skips every check of the app.
