@@ -1,0 +1,37 @@
+2026-12-23T18:06:14Z
+$ magvault ingest <card> --project ServalTest --location Lake-Natron --yes --force
+probing <scratch>/s20/cards/fx6 …
+
+  source      <scratch>/s20/cards/fx6
+  files       12 (2 clips, 2 sidecars, 8 other) · 726.3 MB
+  camera      Sony ILME-FX6 [sony-ilme-fx6]  (guessed)
+  model hint  ILME-FX6V (clip sidecar XML)  — confirm, or pass --model <name>
+  format      XAVC  (guessed)
+  gamma       S-Log3  (guessed)
+  gamut       S-Gamut3.Cine  (guessed)
+  shoot day   2026-11-27  (guessed: earliest file modification time)
+  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
+  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server      magvaultclient@10.66.0.9 (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        50 fps · 4K · intra  mixed
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate 50 fps (project requires 25 fps)). Not a hard stop; logged to the project.
+  location    Lake-Natron
+  operator    not set (say who in Notes; a logger sets it)
+  kind        video
+  folder      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02/  (fixed for good)
+
+WARNING: already dumped: the files on this card match mag 20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5, ingested from another volume (an image or copy of this card).
+copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02/
+              0B   0%       0B/s    0:00:00 (xfr#1, to-chk=18/20)            297B   0%       0B/s    0:00:00              297B   0%       0B/s    0:00:00 (xfr#2, to-chk=15/20)            583B   0%    286KB/s    0:00:00 (xfr#3, to-chk=14/20)          1,881B   0%   1.58MB/s    0:00:00 (xfr#4, to-chk=13/20)    194,283,353B  26%    194MB/s    0:00:02      338,782,601B  46%    199MB/s    0:00:01 (xfr#5, to-chk=11/20)    338,786,094B  46%    199MB/s    0:00:01 (xfr#6, to-chk=10/20)    397,539,118B  54%    199MB/s    0:00:01      456,872,798B  62%    202MB/s    0:00:02 (xfr#7, to-chk=9/20)     456,876,015B  62%    202MB/s    0:00:02 (xfr#8, to-chk=8/20)    457,846,439B  63%    201MB/s    0:00:02 (xfr#9, to-chk=5/20)    617,229,991B  84%    206MB/s    0:00:00      726,281,895B  99%    208MB/s    0:00:03 (xfr#10, to-chk=3/20)    726,299,699B  99%    201MB/s    0:00:03 (xfr#11, to-chk=1/20)    726,317,214B 100%    201MB/s    0:00:03 (xfr#12, to-chk=0/20)    726,317,214B 100%    201MB/s    0:00:03 (xfr#12, to-chk=0/20)    726,317,214B 100%    201MB/s    0:00:03 (xfr#12, to-chk=0/20)    726,317,214B 100%    201MB/s    0:00:03 (xfr#12, to-chk=0/20)
+copying with rsync → magvaultclient@10.66.0.9:20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02/
+          2,595B   0%       0B/s    0:00:00            2,595B   0%       0B/s    0:00:00 (xfr#1, to-chk=23/24)          2,595B   0%       0B/s    0:00:00 (xfr#2, to-chk=21/24)          2,892B   0%    297KB/s    0:00:00 (xfr#3, to-chk=18/24)          3,178B   0%    583KB/s    0:00:00 (xfr#4, to-chk=17/24)          4,476B   0%   1.88MB/s    0:00:00 (xfr#5, to-chk=16/24)     11,702,652B   1%   11.7MB/s    0:01:01       22,974,844B   3%   11.5MB/s    0:01:01       34,247,036B   4%   11.4MB/s    0:01:00       45,519,228B   6%   11.3MB/s    0:01:00       56,824,188B   7%   11.2MB/s    0:00:59       67,441,020B   9%   11.1MB/s    0:00:59       78,713,212B  10%   11.1MB/s    0:00:58       89,985,404B  12%   11.1MB/s    0:00:57      101,257,596B  13%   11.1MB/s    0:00:56      112,529,788B  15%   11.2MB/s    0:00:54      122,622,332B  16%   10.9MB/s    0:00:55      133,108,092B  18%   10.7MB/s    0:00:55      143,954,300B  19%   10.6MB/s    0:00:54      155,095,420B  21%   10.6MB/s    0:00:54      166,531,452B  22%   10.9MB/s    0:00:51      176,361,852B  24%   10.7MB/s    0:00:51      187,109,756B  25%   10.7MB/s    0:00:50      198,381,948B  27%   10.7MB/s    0:00:49      209,752,444B  28%   10.7MB/s    0:00:48      221,057,404B  30%   11.1MB/s    0:00:45      231,444,860B  31%   11.0MB/s    0:00:45      242,061,692B  33%   10.9MB/s    0:00:44      253,202,812B  34%   10.8MB/s    0:00:43      263,885,180B  36%   10.7MB/s    0:00:43      274,862,460B  37%   10.8MB/s    0:00:41      284,856,700B  39%   10.7MB/s    0:00:41      294,818,172B  40%   10.4MB/s    0:00:41      305,860,988B  42%   10.5MB/s    0:00:40      317,100,412B  43%   10.5MB/s    0:00:38      327,946,620B  45%   10.7MB/s    0:00:37      338,563,452B  46%   10.9MB/s    0:00:35      338,785,196B  46%   10.9MB/s    0:00:31 (xfr#6, to-chk=14/24)    338,788,689B  46%   10.9MB/s    0:00:31 (xfr#7, to-chk=13/24)    349,831,505B  48%   10.9MB/s    0:00:34      360,907,089B  49%   10.9MB/s    0:00:33      369,131,857B  50%   10.2MB/s    0:00:35      378,700,113B  52%   9.96MB/s    0:00:34      388,923,729B  53%   9.70MB/s    0:00:34      400,064,849B  55%   9.77MB/s    0:00:33      411,205,969B  56%   10.5MB/s    0:00:29      422,445,393B  58%   10.9MB/s    0:00:27      433,717,585B  59%   11.2MB/s    0:00:26      444,596,561B  61%   11.1MB/s    0:00:25      455,049,553B  62%   10.9MB/s    0:00:24      456,875,393B  62%   10.8MB/s    0:00:42 (xfr#8, to-chk=12/24)    456,878,610B  62%   10.8MB/s    0:00:42 (xfr#9, to-chk=11/24)    457,849,034B  63%   10.8MB/s    0:00:42 (xfr#10, to-chk=8/24)    466,335,946B  64%   10.9MB/s    0:00:23      477,640,906B  65%   10.9MB/s    0:00:22      488,913,098B  67%   11.0MB/s    0:00:21      499,759,306B  68%   11.1MB/s    0:00:20      511,031,498B  70%   11.1MB/s    0:00:19      522,336,458B  71%   11.1MB/s    0:00:18      533,608,650B  73%   11.1MB/s    0:00:17      544,880,842B  75%   11.2MB/s    0:00:16      555,759,818B  76%   11.1MB/s    0:00:15      567,032,010B  78%   11.1MB/s    0:00:14      578,074,826B  79%   11.1MB/s    0:00:13      589,215,946B  81%   11.0MB/s    0:00:12      600,488,138B  82%   11.2MB/s    0:00:11      611,203,274B  84%   11.0MB/s    0:00:10      622,475,466B  85%   11.1MB/s    0:00:09      633,649,354B  87%   11.1MB/s    0:00:08      644,888,778B  88%   11.1MB/s    0:00:07      656,160,970B  90%   11.2MB/s    0:00:06      667,039,946B  91%   11.1MB/s    0:00:05      678,344,906B  93%   11.1MB/s    0:00:04      689,551,562B  94%   11.1MB/s    0:00:03      700,758,218B  96%   11.1MB/s    0:00:02      712,030,410B  98%   11.2MB/s    0:00:01      722,909,386B  99%   11.1MB/s    0:00:00      726,284,490B  99%   10.9MB/s    0:01:06 (xfr#11, to-chk=6/24)    726,302,294B  99%   10.9MB/s    0:01:06 (xfr#12, to-chk=4/24)    726,319,809B  99%   10.9MB/s    0:01:06 (xfr#13, to-chk=3/24)    726,323,815B  99%   10.9MB/s    0:01:06 (xfr#14, to-chk=1/24)    726,324,185B 100%   10.9MB/s    0:01:06 (xfr#15, to-chk=0/24)    726,324,185B 100%   10.9MB/s    0:01:06 (xfr#15, to-chk=0/24)    726,324,185B 100%   10.9MB/s    0:01:06 (xfr#15, to-chk=0/24)    726,324,185B 100%   10.9MB/s    0:01:06 (xfr#15, to-chk=0/24)
+local staging copy kept: on the server; kept in staging until a second backup exists (field set)
+ingested 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server  committed
+  staging kept
+rc=0
+18:08:33

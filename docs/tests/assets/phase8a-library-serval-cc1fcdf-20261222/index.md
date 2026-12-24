@@ -1,0 +1,117 @@
+# Captures and evidence: phase8a-library-serval-cc1fcdf-20261222
+
+Report: [../../phase8a-library-serval-cc1fcdf-20261222.md](../../phase8a-library-serval-cc1fcdf-20261222.md). Screen captures are plain text from tmux (`capture-pane`) at the size in the name.
+
+## Screen captures
+
+- [cap-l02-details-fx6-120x36.txt](cap-l02-details-fx6-120x36.txt) — L02.3 Details of FX6 Mag03 (726.3 MB, 12 files) (120x36)
+- [cap-l02-details-fx6-150x42.txt](cap-l02-details-fx6-150x42.txt) — L02.3 Details of FX6 Mag03 (726.3 MB, 12 files) (150x42)
+- [cap-l02-details-fx6-d-120x36.txt](cap-l02-details-fx6-d-120x36.txt) — L02.3 Details after `d`: the mag id line (cut at 120x36) (120x36)
+- [cap-l02-details-fx6-d-150x42.txt](cap-l02-details-fx6-d-150x42.txt) — L02.3 Details after `d`: the mag id line (cut at 120x36) (150x42)
+- [cap-l02-producer-E-120x36.txt](cap-l02-producer-E-120x36.txt) — L02.5 producer presses `E`: the refusal note (cut) (120x36)
+- [cap-l02-producer-E-150x42.txt](cap-l02-producer-E-150x42.txt) — L02.5 producer presses `E`: the refusal note (cut) (150x42)
+- [cap-l02-producer-browse-120x36.txt](cap-l02-producer-browse-120x36.txt) — L02.4 producer Library: Projects / Mags / Clips / Details, no Player (120x36)
+- [cap-l02-producer-browse-150x42.txt](cap-l02-producer-browse-150x42.txt) — L02.4 producer Library: Projects / Mags / Clips / Details, no Player (150x42)
+- [cap-l02-producer-c-120x36.txt](cap-l02-producer-c-120x36.txt) — L02.5 producer `c`: the refusal note (120x36)
+- [cap-l02-producer-c-150x42.txt](cap-l02-producer-c-150x42.txt) — L02.5 producer `c`: the refusal note (150x42)
+- [cap-l02-producer-e-120x36.txt](cap-l02-producer-e-120x36.txt) — L02.5 producer `e`: the refusal note (120x36)
+- [cap-l02-producer-e-150x42.txt](cap-l02-producer-e-150x42.txt) — L02.5 producer `e`: the refusal note (150x42)
+- [cap-l02-producer-m-120x36.txt](cap-l02-producer-m-120x36.txt) — L02.5 producer `m`: the refusal note (120x36)
+- [cap-l02-producer-m-150x42.txt](cap-l02-producer-m-150x42.txt) — L02.5 producer `m`: the refusal note (150x42)
+- [cap-l02-producer-u-120x36.txt](cap-l02-producer-u-120x36.txt) — L02.5 producer `u`: the refusal note (120x36)
+- [cap-l02-producer-u-150x42.txt](cap-l02-producer-u-150x42.txt) — L02.5 producer `u`: the refusal note (150x42)
+- [cap-l02-producer-z-120x36.txt](cap-l02-producer-z-120x36.txt) — L02.5 producer `z`: the refusal note (120x36)
+- [cap-l02-producer-z-150x42.txt](cap-l02-producer-z-150x42.txt) — L02.5 producer `z`: the refusal note (150x42)
+- [cap-l02-projects-120x36.txt](cap-l02-projects-120x36.txt) — L02.1 Projects pane: Unassigned, then open projects (120x36)
+- [cap-l02-projects-150x42.txt](cap-l02-projects-150x42.txt) — L02.1 Projects pane: Unassigned, then open projects (150x42)
+- [cap-l02-projects-with-closed-120x36.txt](cap-l02-projects-with-closed-120x36.txt) — L02.1 Projects pane with P8a-Closed `closed` last (120x36)
+- [cap-l02-projects-with-closed-150x42.txt](cap-l02-projects-with-closed-150x42.txt) — L02.1 Projects pane with P8a-Closed `closed` last (150x42)
+- [cap-l02-servaltest-120x36.txt](cap-l02-servaltest-120x36.txt) — L02.2 ServalTest mags, two lines each (rate, logged count) (120x36)
+- [cap-l02-servaltest-150x42.txt](cap-l02-servaltest-150x42.txt) — L02.2 ServalTest mags, two lines each (rate, logged count) (150x42)
+- [cap-l03-enter-opens-120x36.txt](cap-l03-enter-opens-120x36.txt) — L03.1 Enter on a result opens A7III Mag13 in ServalTest (120x36)
+- [cap-l03-enter-opens-150x42.txt](cap-l03-enter-opens-150x42.txt) — L03.1 Enter on a result opens A7III Mag13 in ServalTest (150x42)
+- [cap-l03-nothing-120x36.txt](cap-l03-nothing-120x36.txt) — L03.2 `zebra`: "nothing logged matches every word" (cut at 120x36) (120x36)
+- [cap-l03-nothing-150x42.txt](cap-l03-nothing-150x42.txt) — L03.2 `zebra`: "nothing logged matches every word" (cut at 120x36) (150x42)
+- [cap-l03-serengeti-120x36.txt](cap-l03-serengeti-120x36.txt) — L03.1 `serengeti`: 4 mags in `2 Search` (120x36)
+- [cap-l03-serengeti-150x42.txt](cap-l03-serengeti-150x42.txt) — L03.1 `serengeti`: 4 mags in `2 Search` (150x42)
+- [cap-l03-serengeti-down-120x36.txt](cap-l03-serengeti-down-120x36.txt) — L03.1 cursor down in results (Clips/Details do not follow) (120x36)
+- [cap-l03-serengeti-down-150x42.txt](cap-l03-serengeti-down-150x42.txt) — L03.1 cursor down in results (Clips/Details do not follow) (150x42)
+- [cap-l03-serengeti-up-120x36.txt](cap-l03-serengeti-up-120x36.txt) — L03.1 cursor up in results (120x36)
+- [cap-l03-serengeti-up-150x42.txt](cap-l03-serengeti-up-150x42.txt) — L03.1 cursor up in results (150x42)
+- [cap-l03-two-words-120x36.txt](cap-l03-two-words-120x36.txt) — L03.2 `serengeti fx6`: both words must match (120x36)
+- [cap-l03-two-words-150x42.txt](cap-l03-two-words-150x42.txt) — L03.2 `serengeti fx6`: both words must match (150x42)
+- [cap-l03-typing-120x36.txt](cap-l03-typing-120x36.txt) — L03.1 the search line while typing (120x36)
+- [cap-l03-typing-150x42.txt](cap-l03-typing-150x42.txt) — L03.1 the search line while typing (150x42)
+- [cap-l04-done-150x42.txt](cap-l04-done-150x42.txt) — L04 Details after `r`: done (150x42)
+- [cap-l04-done-both-120x36.txt](cap-l04-done-both-120x36.txt) — L04 Library and export state after done (120x36)
+- [cap-l04-done-both-150x42.txt](cap-l04-done-both-150x42.txt) — L04 Library and export state after done (150x42)
+- [cap-l04-later-nokey-150x42.txt](cap-l04-later-nokey-150x42.txt) — L04 Details 45 s after done, no key pressed: still `queued` (150x42)
+- [cap-l04-name-popup-120x36.txt](cap-l04-name-popup-120x36.txt) — L04 `e` name popup with the offered name (120x36)
+- [cap-l04-name-popup-150x42.txt](cap-l04-name-popup-150x42.txt) — L04 `e` name popup with the offered name (150x42)
+- [cap-l04-name-typed-150x42.txt](cap-l04-name-typed-150x42.txt) — L04 name P8a-One typed (150x42)
+- [cap-l04-queued-150x42.txt](cap-l04-queued-150x42.txt) — L04 Details right after Enter: queued (150x42)
+- [cap-l05-after-enter-150x42.txt](cap-l05-after-enter-150x42.txt) — L05 after `E` on P-Close: queued (150x42)
+- [cap-l05-project-popup-120x36.txt](cap-l05-project-popup-120x36.txt) — L05 `E` popup for the project export (120x36)
+- [cap-l05-project-popup-150x42.txt](cap-l05-project-popup-150x42.txt) — L05 `E` popup for the project export (150x42)
+- [cap-l06-after-enter-150x42.txt](cap-l06-after-enter-150x42.txt) — L06 re-export after deleting a file (150x42)
+- [cap-l06-name-150x42.txt](cap-l06-name-150x42.txt) — L06 `e` popup listing this project's exports (P8a-One) (150x42)
+- [cap-l07-copied-150x42.txt](cap-l07-copied-150x42.txt) — L07.1 after `c` y: copied to Unassigned (150x42)
+- [cap-l07-copy-popup-120x36.txt](cap-l07-copy-popup-120x36.txt) — L07.1 `c` popup: only Unassigned offered (120x36)
+- [cap-l07-copy-popup-150x42.txt](cap-l07-copy-popup-150x42.txt) — L07.1 `c` popup: only Unassigned offered (150x42)
+- [cap-l07-copy-question-120x36.txt](cap-l07-copy-question-120x36.txt) — L07.1 `c` question: stays in ServalTest and also joins Unassigned (120x36)
+- [cap-l07-copy-question-150x42.txt](cap-l07-copy-question-150x42.txt) — L07.1 `c` question: stays in ServalTest and also joins Unassigned (150x42)
+- [cap-l07-filter-120x36.txt](cap-l07-filter-120x36.txt) — L07.1 filter `un` finds Unassigned (120x36)
+- [cap-l07-filter-150x42.txt](cap-l07-filter-150x42.txt) — L07.1 filter `un` finds Unassigned (150x42)
+- [cap-l07-filter-nomatch-120x36.txt](cap-l07-filter-nomatch-120x36.txt) — L07.1 filter `z`: no open project matches (120x36)
+- [cap-l07-filter-nomatch-150x42.txt](cap-l07-filter-nomatch-150x42.txt) — L07.1 filter `z`: no open project matches (150x42)
+- [cap-l07-move-back-popup-120x36.txt](cap-l07-move-back-popup-120x36.txt) — L07.3 `m` popup to move back to ServalTest (120x36)
+- [cap-l07-move-back-popup-150x42.txt](cap-l07-move-back-popup-150x42.txt) — L07.3 `m` popup to move back to ServalTest (150x42)
+- [cap-l07-move-back-question-120x36.txt](cap-l07-move-back-question-120x36.txt) — L07.3 `m` back question (120x36)
+- [cap-l07-move-back-question-150x42.txt](cap-l07-move-back-question-150x42.txt) — L07.3 `m` back question (150x42)
+- [cap-l07-move-popup-120x36.txt](cap-l07-move-popup-120x36.txt) — L07.3 `m` popup (120x36)
+- [cap-l07-move-popup-150x42.txt](cap-l07-move-popup-150x42.txt) — L07.3 `m` popup (150x42)
+- [cap-l07-move-question-120x36.txt](cap-l07-move-question-120x36.txt) — L07.3 `m` question (120x36)
+- [cap-l07-move-question-150x42.txt](cap-l07-move-question-150x42.txt) — L07.3 `m` question (150x42)
+- [cap-l07-moved-150x42.txt](cap-l07-moved-150x42.txt) — L07.3 moved back: mag 7 there (150x42)
+- [cap-l07-removed-150x42.txt](cap-l07-removed-150x42.txt) — L07.2 `u` done: removed from Unassigned (150x42)
+- [cap-l07-u-question-120x36.txt](cap-l07-u-question-120x36.txt) — L07.2 `u` question: on 0 of this project's exports (120x36)
+- [cap-l07-u-question-150x42.txt](cap-l07-u-question-150x42.txt) — L07.2 `u` question: on 0 of this project's exports (150x42)
+- [cap-l07-z-popup-120x36.txt](cap-l07-z-popup-120x36.txt) — L07.5 `z` Send to a zmag popup (Esc, nothing copied) (120x36)
+- [cap-l07-z-popup-150x42.txt](cap-l07-z-popup-150x42.txt) — L07.5 `z` Send to a zmag popup (Esc, nothing copied) (150x42)
+- [cap-l09-bins-120x36.txt](cap-l09-bins-120x36.txt) — L09 Export bins screen: P-Close, P8a-One done, P5-close no card (120x36)
+- [cap-l09-bins-150x42.txt](cap-l09-bins-150x42.txt) — L09 Export bins screen: P-Close, P8a-One done, P5-close no card (150x42)
+- [cap-l09-e-library-120x36.txt](cap-l09-e-library-120x36.txt) — L09 `e` on an export opens the Library on ServalTest (120x36)
+- [cap-l09-e-library-150x42.txt](cap-l09-e-library-150x42.txt) — L09 `e` on an export opens the Library on ServalTest (150x42)
+- [cap-l09-old-folder-120x36.txt](cap-l09-old-folder-120x36.txt) — L09 old P5-close folder selected (120x36)
+- [cap-l09-old-folder-150x42.txt](cap-l09-old-folder-150x42.txt) — L09 old P5-close folder selected (150x42)
+- [cap-l09-old-folder-e-150x42.txt](cap-l09-old-folder-e-150x42.txt) — L09 `e` on P5-close: no readable export card (150x42)
+- [cap-l09-p8a-one-120x36.txt](cap-l09-p8a-one-120x36.txt) — L09 Enter on P8a-One: card pane and On disk pane (120x36)
+- [cap-l09-p8a-one-150x42.txt](cap-l09-p8a-one-150x42.txt) — L09 Enter on P8a-One: card pane and On disk pane (150x42)
+- [cap-l10-name-150x42.txt](cap-l10-name-150x42.txt) — L10.4 `e` name popup for P8a-Acl (150x42)
+- [cap-l11-snapshots-150x42.txt](cap-l11-snapshots-150x42.txt) — L11 zmag-02 snapshots view: no snapshots (150x42)
+
+## Evidence and scripts
+
+- [l00.txt](l00.txt) — L00 before state, backup and checks (script [l00.sh.txt](l00.sh.txt))
+- [l01-build.txt](l01-build.txt) — L01 build log on serval
+- [l01.txt](l01.txt) — L01 install, sha256s, versions, schema 10 → 11
+- [l01-2.txt](l01-2.txt) — L01 `exports` and `bins` on the old P5-close folder
+- [l02-manifest.txt](l02-manifest.txt) — L02.3 manifest file counts and bytes
+- [l03.txt](l03.txt) — L03 CLI `mags search` on serval and the client
+- [l04-df-before.txt](l04-df-before.txt) — L04 df before the export
+- [l04-bins-watch.txt](l04-bins-watch.txt) — L04 bins watcher (.exporting-P8a-One)
+- [l04-files.txt](l04-files.txt) — L04 log, events, files, sha256, modes, df after
+- [l05.txt](l05.txt) — L05 project export P-Close
+- [l05-bins-poll.txt](l05-bins-poll.txt) — L05 `magvault bins` while copying
+- [l06.txt](l06.txt) — L06 delete a file, re-export, re-export unchanged
+- [l06-poll.txt](l06-poll.txt) — L06 bins poll during the re-export
+- [l07-before.txt](l07-before.txt) — L07 test mag before
+- [l07-1.txt](l07-1.txt) — L07.1 `c` log, card, `mags show`
+- [l07-2.txt](l07-2.txt) — L07.2 `u`
+- [l07-3.txt](l07-3.txt) — L07.3 `m` and back
+- [l07-4.txt](l07-4.txt) — L07.4 CLI refusals and moves, P8a-Closed
+- [l08.txt](l08.txt) — L08 client refusal and the forged request
+- [l08-forged-b7b71885-62bd-41d0-b1e2-be70004642f7.req.txt](l08-forged-b7b71885-62bd-41d0-b1e2-be70004642f7.req.txt) — L08 the forged export-create request
+- [l09.txt](l09.txt) — L09 `bins`, `bins show`
+- [l10.txt](l10.txt) — L10 `bins grant`, groupadd, ACLs, P8a-Acl
+- [l11.txt](l11.txt) — L11 end state (script [l11.sh.txt](l11.sh.txt))

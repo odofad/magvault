@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                    server running
+┌ 1 Projects ────────┐╔ 2 Search ══════════════════════╗┌ 3 Clips ───────────────┐┌ 4 Details ─────────────────────────┐
+│                    │║                                ║│                        ││                                    │
+│  Unassigned        │║ ┌──────────────────────────┐   ║│  no clips              ││ 2024_07_17_ServalTest_FX6_Mag08    │
+│  open              │║ │ fx6                      │   ║│                        ││                                    │
+│▶ ServalTest        │║ └──────────────────────────┘   ║│                        ││ state     warm                     │
+│  open              │║  2 mag(s) found                ║│                        ││ camera    sony-ilme-fx6            │
+│  P-Close (T)       │║▶ 2024_07_17 FX6 Mag08    warm  ║│                        ││ project   ServalTest (Mag08)       │
+│  open              │║  ServalTest · 0/0 clips        ║│                        ││ shoot day 2024-07-17               │
+│  P-Fix (T)         │║  2026_11_27 FX6 Mag03    warm  ║│                        ││ location  Serengeti                │
+│  open              │║  ServalTest · 2/2 clips        ║│                        ││ kind      video                    │
+│  P-LetGo (T)       │║                                ║│                        ││ fps                                │
+│  open              │║                                ║│                        ││ clips     0 (0 logged)             │
+│  P-Sync (T)        │║                                ║│                        ││ size      755.2 KB in 33 files     │
+│  open              │║                                ║│                        ││ exports   none                     │
+│  P-Sync2 (T)       │║                                ║│                        ││                                    │
+│  open              │║                                ║│                        ││ mag folder                         │
+│  P8a-Closed        │║                                ║│                        ││ 20240717_Serengeti_FX6_video_      │
+│  closed            │║                                ║│                        ││ 0e9c6564-67e6-47a0-b93f-           │
+│                    │║                                ║│                        ││ 8260d3509fa1                       │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║ words ANDed: logging, mag names║│                        ││ e export the mag                   │
+│                    │║ camera, location, project      ║│ read-only: mags are    ││ E export the project               │
+│ open + closed shown│║ Enter open · / words · Esc clos║│ exported whole         ││ / search                           │
+└────────────────────┘╚════════════════════════════════╝└────────────────────────┘└────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

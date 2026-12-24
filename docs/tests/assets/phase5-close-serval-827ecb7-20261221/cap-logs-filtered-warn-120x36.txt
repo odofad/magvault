@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Logs  ·  follow: off  ·  magvault · admin                                       server running
+┌ 1 Filter ────────────────────────────────────────────────────────────────────┐┌ 3 Entry ─────────────────────────────┐
+│ module  all  client  encoder  events  ingest  keys  library  lists  logging  ││                                      │
+│ level   all  DEBUG  INFO  WARN  ERROR                                        ││ time     2026-12-21T21:02:47Z        │
+└──────────────────────────────────────────────────────────────────────────────┘│ level    WARN                        │
+╔ 2 Log (newest first) ════════════════════════════════════════════════════════╗│ module   client                      │
+║ time      level  module    message                                           ║│ file     logs/2026-12-21.log         │
+║ ── logs/2026-12-21.log ───────────────────────────────────────────────────── ║│                                      │
+║ ▶ 21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, co…║│ Message                              │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, co…║│   claude-vm [2026-12-21T20:58:33Z]   │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:55:12Z] cannot reach …║│   server up, committer down (stopped │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, co…║│   at 2026-12-21T20:57:38Z)           │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:55:12Z] cannot reach …║│                                      │
+║   20:53:55  WARN   project   project P-Close: Camera footage does not meet p…║│ Context (lines that follow)          │
+║   20:53:42  WARN   client    claude-vm  [2026-12-21T20:53:41Z] project P-Clo…║│   (none)                             │
+║   20:53:42  WARN   client    claude-vm  [2026-12-21T20:53:37Z] re-ingest of …║│                                      │
+║   19:12:43  WARN   project   project P-LetGo: Camera footage does not meet p…║│                                      │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:17Z] project P-Let…║│                                      │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:12Z] re-ingest of …║│                                      │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:17Z] project P-Let…║│                                      │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:12Z] re-ingest of …║│                                      │
+║   19:05:48  WARN   project   project ServalTest: Camera footage does not mee…║│                                      │
+║   19:05:36  WARN   client    claude-vm  [2026-12-21T19:05:34Z] project Serva…║│                                      │
+║   19:05:36  WARN   client    claude-vm  [2026-12-21T19:05:30Z] re-ingest of …║│                                      │
+║   19:03:58  WARN   client    claude-vm  [2026-12-21T19:03:11Z] cannot reach …║│                                      │
+║   19:02:47  WARN   client    claude-vm  [2026-12-21T19:02:36Z] server up, co…║│                                      │
+║   14:21:54  WARN   project   project ServalTest: Camera footage does not mee…║│                                      │
+║   14:21:34  WARN   client    claude-vm  [2026-12-21T14:21:34Z] project Serva…║│                                      │
+║   14:21:34  WARN   client    claude-vm  [2026-12-21T14:21:30Z] re-ingest of …║│ Reads logs/*.log files only,         │
+║   14:21:27  WARN   project   project ServalTest: Camera footage does not mee…║│ never the database.                  │
+║   14:20:53  WARN   client    claude-vm  [2026-12-21T14:20:52Z] project Serva…║│ Old day files are removed per        │
+║   14:20:53  WARN   client    claude-vm  [2026-12-21T14:20:47Z] re-ingest of …║│ log_retention_days: 30               │
+║   14:19:53  WARN   project   project ServalTest: Camera footage does not mee…║│                                      │
+╚══════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard
+

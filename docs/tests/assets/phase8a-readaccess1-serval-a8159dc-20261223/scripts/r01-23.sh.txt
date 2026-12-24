@@ -1,0 +1,9 @@
+EF=/srv/magvault/event_folder; date -u +%FT%TZ
+echo "== R01.2 screens"; pgrep -af 'magvault ui'; echo "pgrep rc=$?"; sudo -u magvault tmux ls 2>&1; sudo -u magvault-producer tmux ls 2>&1
+L=/srv/magvault/logs/$(date -u +%F).log
+sudo systemctl stop magvault-serve; echo "stop rc=$? $(date -u +%T)"; systemctl is-active magvault-serve; sudo tail -3 $L
+echo "== R01.3 before"; sudo stat -c '%a %U:%G %n' $EF/events; sudo find $EF/events -mindepth 1 -printf '%g\n' | sort | uniq -c
+sudo chgrp -R magvault-scripts $EF/events; echo "chgrp rc=$? $(date -u +%T)"
+echo "== after"; ls -ld $EF/events 2>&1; sudo ls -ld $EF/events; sudo ls -l $EF/events | sed -n '2p;$p'; sudo find $EF/events -mindepth 1 -printf '%g %m\n' | sort | uniq -c
+F=$(sudo ls $EF/events | grep -v '^\.' | sort | tail -1); echo "llmtest reads $F:"; sudo -n -u llmtest cat $EF/events/$F; echo "rc=$?"
+sudo -n -u llmtest ls $EF/events | wc -l

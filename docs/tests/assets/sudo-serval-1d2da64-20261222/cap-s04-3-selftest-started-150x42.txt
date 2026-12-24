@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                             server running
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-02 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║ ▶ zmag-02     ONLINE       ║│ state   ONLINE      mirror · 2 drives · 1.9 TB · 1.6 GB used                                                         │
+║                            ║│ errors  No known data errors                                                                                         │
+║                            ║│ scrub   scrub repaired 0B in 00:00:09 with 0 errors on Tue Dec 22 13:04:25 2026                                      │
+║                            ║│                                                                                                                      │
+║                            ║│ drive       state       read/write/cksum  serial                                                                     │
+║                            ║│   sdb       ONLINE      0 0 0             ZC20L911                                                                   │
+║                            ║│   sdd       ONLINE      0 0 0             314AKTRKFWCC                                                               │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║                            ║┌ 3 SMART · selected drive sdb ────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│ model                 ST2000NM0055-1V4104                                                                            │
+║                            ║│ health                PASSED                                                                                         │
+║                            ║│ temperature           33 C                                                                                           │
+║                            ║│ power-on hours        54960                                                                                          │
+║                            ║│ reallocated sectors   0                                                                                              │
+║                            ║│ pending sectors       0                                                                                              │
+║                            ║│ last self-test        Short offline Completed without error                                                          │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│ zpool actions need the sudo password. Local pools only.                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · F1 · Esc back to zmag manager
+ short self-test started on sdb; m reads the result in a few minutes

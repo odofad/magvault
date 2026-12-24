@@ -1,0 +1,34 @@
+2026-12-23T22:25:41Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: id)
+2026-12-23T22:25:43Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: sh -c id)
+2026-12-23T22:25:43Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: bash -i)
+2026-12-23T22:25:45Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: id)
+2026-12-23T22:25:45Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: magvault keys)
+2026-12-23T22:25:45Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: folders; id)
+2026-12-23T22:25:48Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: folders id)
+2026-12-23T22:25:50Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: scp -f mags/x)
+2026-12-23T22:25:50Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: scp -t mags/up.txt)
+2026-12-23T22:26:11Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu . mags/)
+2026-12-23T22:26:13Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu . mags/20261127_Lake-Natron_A7III_video_c890102f-7167
+2026-12-23T22:26:13Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu . inbox/)
+2026-12-23T22:26:13Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu . event_folder/inbox/)
+2026-12-23T22:26:15Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu --delete . mags/20261127_Lake-Natron_A7III_video_c890
+2026-12-23T22:26:15Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: rsync --server -logDtpre.iLsfxCIvu --delete . inbox/)
+2026-12-23T22:26:15Z  WARN   reader    cuda  reading mags/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/PRIVATE/M4ROOT/MEDIAPRO.XML ended with status 1 after 0 s
+2026-12-23T22:26:17Z  WARN   reader    cuda  reading mags/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/PRIVATE/M4ROOT/MEDIAPRO.XML ended with status 1 after 0 s
+2026-12-23T22:26:17Z  WARN   reader    cuda  reading mags/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/ ended with status 1 after 0 s
+2026-12-23T22:26:19Z  WARN   reader    cuda  command refused by the Magvault gate: this key only copies from the server, with rsync (command: sudo rsync --server --sender -logDtpre.iLsfxCIvu . mags/20261127_Lake-Natron_A7III_video
+2026-12-23T22:26:21Z  INFO   reader    cuda  read mags/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/PRIVATE/M4ROOT/ (2 s)
+2026-12-23T22:26:38Z  WARN   reader    cuda  command refused by the Magvault gate: events/ is not in what this key may read (catalogue/, mags/, proxies/) (command: rsync --server --sender -logDtpre.iLsfxCIvu . events/)
+2026-12-23T22:26:41Z  WARN   reader    cuda  command refused by the Magvault gate: exports/ is not in what this key may read (catalogue/, mags/, proxies/) (command: rsync --server --sender -logDtpre.iLsfxCIvu . exports/)
+2026-12-23T22:26:41Z  WARN   reader    cuda  command refused by the Magvault gate: catalogue-people/ is not in what this key may read (catalogue/, mags/, proxies/) (command: rsync --server --sender -logDtpre.iLsfxCIvu . catalogue-
+2026-12-23T22:26:41Z  WARN   reader    cuda  command refused by the Magvault gate: /etc/passwd is not in what this key may read (catalogue/, mags/, proxies/) (command: rsync --server --sender -logDtpre.iLsfxCIvu . /etc/passwd)
+2026-12-23T22:26:43Z  WARN   reader    cuda  reading mags/../db/ ended with status 1 after 0 s
+2026-12-23T22:26:43Z  WARN   reader    cuda  reading mags/../../config/ ended with status 1 after 0 s
+2026-12-23T22:26:43Z  WARN   reader    cuda  reading proxies/../../db/ ended with status 1 after 0 s
+2026-12-23T22:26:45Z  WARN   reader    cuda  command refused by the Magvault gate: \{mags,/etc\}/ is not in what this key may read (catalogue/, mags/, proxies/) (command: rsync --server --sender -logDtpre.iLsfxCIvu . \{mags,/etc\}
+2026-12-23T22:26:47Z  WARN   reader    cuda  command refused by the Magvault gate: one folder at a time (command: rsync --server --sender -logDtpre.iLsfxCIvu . mags/x/ proxies/y/)
+2026-12-23T22:26:47Z  WARN   reader    cuda  reading mags/\ proxies/ ended with status 1 after 0 s
+2026-12-23T22:26:47Z  WARN   reader    cuda  reading catalogue/../library/ ended with status 1 after 0 s
+2026-12-23T22:27:04Z  WARN   reader    cuda  reading mags/.incoming/ ended with status 1 after 0 s
+2026-12-23T22:27:04Z  WARN   reader    cuda  reading mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c/.magvault/ ended with status 1 after 0 s
+2026-12-23T22:37:03Z  WARN   reader    cuda  reading mags/ ended with status 23 after 589 s

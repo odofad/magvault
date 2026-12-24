@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  pool health  ·  magvault · admin                                                             server running
+╔ 1 Pools ═══════════════════╗┌ 2 zmag-03 status ────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║   zmag-02     ONLINE       ║│ state   ONLINE      mirror · 3 drives · 2.8 GB · 514.0 MB used                                                       │
+║ ▶ zmag-03     ONLINE       ║│ errors  No known data errors                                                                                         │
+║                            ║│ scrub   resilver in progress since Wed Dec 23 18:22:54 2026 · 491M resilvered, 100.00% done, 00:00:00 to go          │
+║                            ║│                                                                                                                      │
+║                            ║│ drive       state       read/write/cksum  serial                                                                     │
+║                            ║│   loop5     ONLINE      0 0 0                                                                                        │
+║                            ║│   loop7     ONLINE      0 0 0                                                                                        │
+║                            ║│   loop6     ONLINE      0 0 0                                                                                        │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║                            ║┌ 3 SMART · selected drive loop5 ──────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║                            ║│ m reads SMART for the selected drive (sudo password).                                                                │
+║                            ║│                                                                                                                      │
+║                            ║│ b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART                                                  │
+║                            ║│ zpool actions need the sudo password. Local pools only.                                                              │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · F1 · Esc back to zmag manager
+ loop5 in zmag-03 is being replaced by loop7; resilver runs by itself

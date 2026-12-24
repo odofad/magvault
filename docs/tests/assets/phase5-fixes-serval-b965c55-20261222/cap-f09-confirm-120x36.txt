@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 0 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Active                                                                     ║│                                        │
+║ ▶ custom ServalTest_A7III_Mag10  default-320p                              ║│  custom job f3b7b808                   │
+║     ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  22%  0/1 clip(s)             ║│  Mag      ServalTest_A7III_Mag10       │
+║                                                                            ║│  Folder   20261127_Olduvai-Gorge_A7III…│
+║ Finished (latest)                                                          ║│  Project  ServalTest                   │
+║   custom ServalTest_A7III_Mag04  default-320p  · done 21/12 21:43          ║│  Profile  default-320p                 │
+║   custom ServalTest_A7III_Mag13  hevc-hq  · done 21/12 21:43               ║│  Clips    0 of 1                       │
+║   320p   P-Close_VG20_Mag01  default-320p-gpu  · done 21/12 20:54          ║│  Status   running                      │
+║   320p   P-LetGo_VG20_Mag01  default-320p-gpu  · done 21/12 19:12          ║│  Priority +0                           │
+║   320p   ServalTest_A7III_Mag13  default-320p-gpu  · done 21/12 19:05      ║│  Output   …4-80f23f86eaa5/default-320p/│
+║   320p  ╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗ged      │
+║   320p  ║                                                                                                  ║         │
+║   320p  ║  New job: 1 clip(s) of 2026_11_27_ServalTest_AX53_Mag02, profile default-320p (libx264 · 320p ·  ║33cffea  │
+║         ║  crf 23 · mp4).                                                                                  ║         │
+║         ║  Destination (fixed):                                                                            ║         │
+║         ║  custom_encode/20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a/default║/dri/ren…│
+║         ║  -320p/                                                                                          ║         │
+║         ║  Pure encoder output: not a proxy, not linked, not logged as an asset.                           ║         │
+║         ║                                                                                                  ║,        │
+║         ║  [ y  Send to serve ]                                                                            ║         │
+║         ║  Esc / n cancels                                                                                 ║         │
+║         ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝         │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+

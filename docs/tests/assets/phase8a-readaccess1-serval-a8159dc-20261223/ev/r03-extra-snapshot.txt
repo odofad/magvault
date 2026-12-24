@@ -1,0 +1,16 @@
+total 70
+drwxr-xr-x 8 magvault       magvault       8 Dec 16 00:14 .
+drwxrwxrwx 3 root           root           2 Dec 17 11:30 ..
+drwxr-xr-x 7 magvault       magvault       7 Dec 16 00:33 .incoming
+drwxrws--- 5 magvaultclient magvault-spool 6 Dec 13 00:59 20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+drwxrws--- 5 magvaultclient magvault-spool 6 Dec 13 16:35 20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+drwxrws--- 5 magvaultclient magvault-spool 6 Dec 16 00:13 20150101_80148198-e85e-4c12-aff6-963fe351f86e
+drwxr-xr-x 6 magvault       magvault       7 Dec 13 00:54 20261127_ace0c607-94df-4398-af41-b57cb3505087
+drwxr-xr-x 5 magvault       magvault       6 Dec 13 00:56 20261127_f695903c-12dc-4b78-bdad-6d8043aa8891
+-- as magvaultclient:
+20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+20150101_80148198-e85e-4c12-aff6-963fe351f86e
+20261127_ace0c607-94df-4398-af41-b57cb3505087
+20261127_f695903c-12dc-4b78-bdad-6d8043aa8891
+rc=0

@@ -1,0 +1,34 @@
+== F05.2 Enter 19:05:29
+19:05:30 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:31 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:32 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:33 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:34 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:35 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:36 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:38 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:39 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:40 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:41 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:42 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:43 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:44 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:45 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:46 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:47 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:48 CB[· 11 on server] CA[· 11 on server] ingesting=1
+19:05:49 CB[· 11 on server] CA[· 11 on server] ingesting=1
+pull panel gone 19:05:51
+19:05:51 CB[· 11 on server] CA[· 11 on server] ingesting=0
+19:05:52 CB[· 12 on server] CA[· 11 on server] ingesting=0
+19:05:53 CB[· 12 on server] CA[· 12 on server] ingesting=0
+2026-12-21T19:05:34Z  INFO   ingest    Mag 20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84 copied to local staging (97.6 MB)
+2026-12-21T19:05:34Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20261127_Serengeti_A7III_video_85b81
+2026-12-21T19:05:50Z  INFO   sync      Mag 20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84 committed on the server (magvaultclient
+2026-12-21T19:05:50Z  INFO   ingest    Mag 20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84 ingested on client (97.6 MB) · 12 files
+/srv/magvault/mags/20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84
+location: Serengeti
+kind: video
+camera_operator: 418b1468-f4e9-4d3e-8dec-5408deb397b2
+primary_project: 7d8c3dda-f79c-4391-b880-6b69ce90444d
+13

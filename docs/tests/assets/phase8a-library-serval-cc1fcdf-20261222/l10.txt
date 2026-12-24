@@ -1,0 +1,142 @@
+== L10.1 18:42:58
+getent rc=2
+drwxr-xr-x+ 5 magvault magvault 5 Dec 22 18:34 /srv/magvault/bins
+# file: /srv/magvault/bins
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+mask::r-x
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:mask::r-x
+default:other::r-x
+
+$ [magvault] magvault bins grant
+the group magvault-bins is not there: `sudo groupadd magvault-bins`, then `magvault bins grant` again (docs/sop/samba-exports.md)
+rc=0
+drwxr-xr-x+ 5 magvault magvault 5 Dec 22 18:34 /srv/magvault/bins
+# file: /srv/magvault/bins
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+mask::r-x
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:mask::r-x
+default:other::r-x
+
+== L10.2 18:43:05
+$ [serval] sudo groupadd magvault-bins
+rc=0
+magvault-bins:x:1005:
+$ [magvault] magvault bins grant
+/srv/magvault/bins: the group magvault-bins may read and delete exports (ACL)
+rc=0
+drwxrwxr-x+ 5 magvault magvault 5 Dec 22 18:34 /srv/magvault/bins
+== L10.3 getfacl
+# file: /srv/magvault/bins
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-One
+# group: magvault
+group::r-x
+default:group::r-x
+# file: /srv/magvault/bins/P-Close
+# group: magvault
+group::r-x
+default:group::r-x
+== log
+== L10.4 18:43:52
+-- /srv/magvault/bins/P8a-Acl
+drwxrwx---+ 3 magvault magvault 5 Dec 22 18:43 /srv/magvault/bins/P8a-Acl
+# file: /srv/magvault/bins/P8a-Acl
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+-- /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+drwxrwx---+ 6 magvault magvault 7 Dec 22 18:43 /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+# file: /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+-- /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+-rw-r-----+ 1 magvault magvault 5505024 May  1  2011 /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+# file: /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+# group: magvault
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:rwx	#effective:r--
+mask::r--
+other::---
+-- /srv/magvault/bins/P8a-Acl/exportcard.txt
+-rw-rw-r--+ 1 magvault magvault 314 Dec 22 18:43 /srv/magvault/bins/P8a-Acl/exportcard.txt
+# file: /srv/magvault/bins/P8a-Acl/exportcard.txt
+# group: magvault
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:rwx	#effective:rw-
+mask::rw-
+other::r--
+== L10.5 grant again
+/srv/magvault/bins: the group magvault-bins may read and delete exports (ACL)
+rc=0
+# file: /srv/magvault/bins
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+drwxrwxr-x+ 6 magvault magvault 6 Dec 22 18:43 /srv/magvault/bins

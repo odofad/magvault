@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+╔ 1 Detected ════════════════════╗┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+║                                ║│                                                              ││ 22/12/2026  13:26:17                             │
+║▶ Sony NEX-VG20          97.6 MB║│ Card         Sony NEX-VG20 · 97.6 MB                         │└──────────────────────────────────────────────────┘
+║  Sony-NEX-VG20 · directory     ║│              Sony-NEX-VG20                                   │┌ 3 Project ───────────────────────────────────────┐
+║  ● files match an ingested mag ║│                                                              ││  Project    (pick one)  ▾                        │
+║                                ║│ Shoot date   01/05/2011  04:48 – 04:48                       ││  Enter pick · n new temp project                 │
+║  type a path…                  ║│ Clips        2                                               ││                                                  │
+║                                ║│ Total size   97.6 MB                                         ││                                                  │
+║                                ║│ Frame rate   25i  mixed                                      ││                                                  │
+║                                ║│ Resolution   HD  mixed                                       │└──────────────────────────────────────────────────┘
+║                                ║│ GOP          long-GOP                                        │┌ 4 Details ───────────────────────────────────────┐
+║                                ║│                                                              ││  Camera     Sony NEX-VG20  ▾                     │
+║                                ║│ Dump status  ● files match an ingested mag                   ││  Format     AVCHD  ▾                             │
+║                                ╔ New temp project ════════════════════════════════════════════════════════════════╗09  ▾                           │
+║                                ║                                                                                  ║09  ▾                           │
+║                                ║  New temp project (T): until a producer merges or approves it                    ║/2011  guessed                  │
+║                                ║                                                                                  ║onal)                           │
+║                                ║    Name        P-Sync2                                                           ║G20E (from card)                │
+║                                ║  ▶ Frame rate  ◀ 25 fps ▶                                                        ║ one)  ▾                        │
+║                                ║    Resolution  ◀ none ▶                                                          ║set)  ▾                         │
+║                                ║    GOP         ◀ none ▶                                                          ║/gamut  ✗ location              │
+║                                ║    Notes                                                                         ║t day  ✓ target                 │
+║                                ║                                                                                  ║                                │
+║ r rescan    ↑↓ item            ║  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP      ║                                │
+╚════════════════════════════════║  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel      ║────────────────────────────────┘
+┌ Ingest ────────────────────────╚══════════════════════════════════════════════════════════════════════════════════╝────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20110501_?_VG20_video_…                                                    │
+│ Next: Pick a project in 3 Project (Enter), or n for a new one.                                                                                     │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.9 GB used / 11.0 GB free  · 17 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ card selected   Sony-NEX-VG20                                                                                                                      │
+│ model hint      NEX-VG20E (MPEG MVI_DATA)                                                                                                          │
+│ guessed         camera sony-vg20                                                                                                                   │
+│ probe done      2 clips · 97.6 MB · 01/05/2011  04:48 – 04:48                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

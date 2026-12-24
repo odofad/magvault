@@ -1,0 +1,69 @@
+$ [magvault-producer] magvault mags
+mag                                           state       project
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+rc=0
+$ [magvault] magvault reconcile --all
+ok        20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c
+ok        20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+ok        20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a
+ok        20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+ok        20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1
+ok        20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+ok        20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+ok        20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a
+ok        20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+ok        20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc
+ok        20261127_Serengeti_FS7_video_31133ffc-0133-4099-ac64-3e4c08bcbb69
+ok        20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+rc=0
+$ [magvault-producer] magvault encoder clips 20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+PRIVATE/M4ROOT/CLIP/C0001.MP4
+rc=0
+$ [magvault-producer] magvault encoder clips 2026_11_27_ServalTest_A7III_Mag10
+PRIVATE/M4ROOT/CLIP/C0001.MP4
+rc=0
+$ [magvault-producer] magvault encoder clips 2026_11_27_ServalTest_FS7_Mag07
+XDROOT/Clip/A019C001_26112750.MXF
+XDROOT/Clip/A019C002_261127P3.MXF
+XDROOT/Clip/A019C003_261127DT.MXF
+rc=0
+$ [magvault-producer] magvault encoder
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+4307103e  320p   2011_05_01_ServalTest_VG20_Mag12  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:22:00Z
+a5a42463  320p   2011_05_01_ServalTest_VG20_Mag11  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:21:32Z
+ea485e09  320p   2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-21T14:19:56Z
+a5060925  320p   2026_11_27_ServalTest_FS7_Mag09  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:11:48Z
+37272dba  320p   2026_11_27_ServalTest_FS7_Mag07  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:07:56Z
+2f6b711c  320p   2015_01_01_ServalTest_FS5_Mag06  ServalTest  default-320p-gpu  done     4/4 clip(s)  2026-12-21T14:06:01Z
+e2f0b45e  320p   2011_05_01_ServalTest_VG20_Mag05  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:04:51Z
+f9fe30a2  320p   2026_11_27_ServalTest_A7III_Mag04  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-21T14:04:45Z
+1083f7bb  320p   2026_11_27_ServalTest_FX6_Mag03  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:04:41Z
+aa1cbd82  320p   2026_11_27_ServalTest_AX53_Mag02  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:01:20Z
+rc=0
+$ [client] magvault mags
+mag                                           state       project
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+rc=0

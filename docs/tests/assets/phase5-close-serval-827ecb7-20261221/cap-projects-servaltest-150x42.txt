@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                                              server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║   Unassigned  · 0 mag(s)  · requires none                        ║│  ServalTest                                                                    │
+║                                                                  ║│  Kind       real · open                                                        │
+║ Open real projects                                               ║│  Requires   25 fps                                                             │
+║ ▶ ServalTest  · 13 mag(s)  · requires 25 fps                     ║│  Mags       13                                                                 │
+║                                                                  ║│  Created    2026-12-21T13:58:56Z                                               │
+║ Temp projects (T): waiting for a producer                        ║│  Approved   2026-12-21T13:58:56Z by magvault                                   │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps                     ║│                                                                                │
+║                                                                  ║│  e edit name / requirements · c close                                          │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Project log (latest first)                                                    │
+║                                                                  ║│  2026-12-21T19:05  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│  20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84: frame    │
+║                                                                  ║│  rate 50 fps (project requires 25 fps)                                         │
+║                                                                  ║│  2026-12-21T14:21  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│  20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c: frame   │
+║                                                                  ║│  rate mixed: 50 fps, 25i (project requires 25 fps)                             │
+║                                                                  ║│  … 11 older line(s): magvault projects show ServalTest --all                   │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Mags (13)                                                                     │
+║                                                                  ║│  ServalTest_CX350_Mag01         CX350     12.5i/25i/… 2026-11-27  0/4          │
+║                                                                  ║│  ServalTest_AX53_Mag02          AX53      25i/25/50 … 2026-11-27  0/3          │
+║                                                                  ║│  ServalTest_FX6_Mag03           FX6       50 fps      2026-11-27  0/2          │
+║                                                                  ║│  ServalTest_A7III_Mag04         A7III     50 fps      2026-11-27  0/1          │
+║                                                                  ║│  ServalTest_VG20_Mag05          VG20      25i/50 fps  2011-05-01  0/2          │
+║                                                                  ║│  ServalTest_FS5_Mag06           FS5       25i/25/50 … 2015-01-01  0/4          │
+║                                                                  ║│  ServalTest_FS7_Mag07           FS7       25i/50 fps  2026-11-27  0/3          │
+║                                                                  ║│  ServalTest_FX6_Mag08           FX6                   2024-07-17  0/0          │
+║                                                                  ║│  ServalTest_FS7_Mag09           FS7       25i/50 fps  2026-11-27  0/3          │
+║                                                                  ║│  ServalTest_A7III_Mag10         A7III     50 fps      2026-11-27  0/1          │
+║                                                                  ║│  ServalTest_VG20_Mag11          VG20      25i/50 fps  2011-05-01  0/2          │
+║                                                                  ║│  ServalTest_VG20_Mag12          VG20      25i/50 fps  2011-05-01  0/2          │
+║                                                                  ║│  ServalTest_A7III_Mag13         A7III     50 fps      2026-11-27  0/1          │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r refresh · Esc · F1
+

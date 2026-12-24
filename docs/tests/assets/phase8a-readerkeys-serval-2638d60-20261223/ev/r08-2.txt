@@ -1,0 +1,36 @@
+### R08.2 after remove 23:05:41
+This account is currently not available.
+lib exit 1
+magvaultreader:x:999:982:Magvault reader keys:/:/usr/sbin/nologin
+uid=999(magvaultreader) gid=982(magvaultreader) groups=982(magvaultreader)
+magvaultreader L 2026-12-23 -1 -1 -1 -1
+magvault:x:1001:
+magvault-spool:x:1002:magvault
+magvault-producer:x:1003:magvault
+magvault-scripts:x:983:llmtest
+magvault-bins:x:1005:
+magvault-readers:x:980:
+magvault-library:x:979:
+magvaultreader:x:982:
+error: cannot read /home/magvault/config/path.conf: Permission denied (os error 13)
+error: cannot read /home/magvault/config/path.conf: Permission denied (os error 13)
+2026-12-23T23:05:27Z  INFO   readers   Take read access from magvaultreader: magvaultreader taken out of the group magvault-library
+2026-12-23T23:05:27Z  INFO   readers   Take read access from magvaultreader: magvaultreader taken out of the group magvault-readers
+2026-12-23T23:05:27Z  INFO   readers   Take read access from magvaultreader: no reader key can log in any more
+2026-12-23T23:05:27Z  INFO   readers   Take read access from magvaultreader by magvault: magvaultreader has no read access any more, from its next start; stop it if it runs now
+1
+no program has read access (magvault readers add <account>)
+WARNING: reader keys cannot log in: magvaultreader has no read access; Settings → a → m, or `magvault readers add magvaultreader`
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+lib                               ssh-ed25519           SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqVbR5ySntsE
+  a program's key, reads: catalogue-people, exports, events, at most 20000 KiB/s
+WARNING: reader keys cannot log in: magvaultreader has no read access; Settings → a → m, or `magvault readers add magvaultreader`
+user::rwx group::r-x group:magvaultreader:r-x mask::r-x other::--- default:user::rwx default:group::r-x default:group:magvaultreader:r-x default:mask::r-x default:other::---  
+2770 magvaultreader:magvault /srv/magvault/event_folder/inbox/.reader-keys
+2026-12-23T23:05:43.314665+00:00 serval sshd-session: pam_unix(sshd:session): session closed for user magvaultreader
+2026-12-23T23:05:44.012707+00:00 serval sudo: serval :  PWD=/home/serval ; USER=root ; COMMAND=/usr/bin/passwd -S magvaultreader
+2026-12-23T23:05:53.921199+00:00 serval sudo: serval :  PWD=/home/serval ; USER=magvault ; COMMAND=/usr/local/bin/magvault --config /home/magvault/config authorized-keys magvaultreader
+2026-12-23T23:05:54.306280+00:00 serval sudo: serval :  PWD=/home/serval ; USER=root ; COMMAND=/usr/bin/grep -E magvaultreader|7022 /var/log/auth.log

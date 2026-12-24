@@ -1,0 +1,5 @@
+name                                              added                 added by          id
+Anna W Kirui                                      2026-12-21T13:54:36Z  magvault-producer 418b1468-f4e9-4d3e-8dec-5408deb397b2
+John Smyth                                        2026-12-21T13:54:37Z  magvault-producer ff0ee722-d487-4bc6-96db-5d8eb6682c2e
+2 people
+2026-12-21T13:56:11Z  INFO   lists     person-rename by magvault-producer: person Anna Kirui is now Anna W Kirui

@@ -1,0 +1,60 @@
+others before: 30 48fbaeb1b1fecca078ba813f4f47555d  -
+run 3 17:53:34 rc=0 mags: 3 auto, newest magvault-auto-20261223-175334, oldest magvault-auto-20261223-175141
+run 3 17:53:34 rc=0 proxies: 3 auto, newest magvault-auto-20261223-175334, oldest magvault-auto-20261223-175141
+   serve active pid 2027087
+run 4 17:53:38 rc=0 mags: 4 auto, newest magvault-auto-20261223-175338, oldest magvault-auto-20261223-175141
+run 4 17:53:38 rc=0 proxies: 4 auto, newest magvault-auto-20261223-175338, oldest magvault-auto-20261223-175141
+   serve active pid 2027087
+run 5 17:53:42 rc=0 mags: 5 auto, newest magvault-auto-20261223-175342, oldest magvault-auto-20261223-175141
+run 5 17:53:42 rc=0 proxies: 5 auto, newest magvault-auto-20261223-175342, oldest magvault-auto-20261223-175141
+   serve active pid 2027087
+run 6 17:53:46 rc=0 mags: 6 auto, newest magvault-auto-20261223-175346, oldest magvault-auto-20261223-175141
+run 6 17:53:46 rc=0 proxies: 6 auto, newest magvault-auto-20261223-175346, oldest magvault-auto-20261223-175141
+   serve active pid 2027087
+run 7 17:53:50 rc=0 mags: 7 auto, newest magvault-auto-20261223-175350, oldest magvault-auto-20261223-175141
+run 7 17:53:50 rc=0 proxies: 7 auto, newest magvault-auto-20261223-175350, oldest magvault-auto-20261223-175141
+   serve active pid 2027087
+run 8 17:53:55 rc=0 mags: 7 auto, newest magvault-auto-20261223-175355, oldest magvault-auto-20261223-175256
+run 8 17:53:55 rc=0 proxies: 7 auto, newest magvault-auto-20261223-175355, oldest magvault-auto-20261223-175256
+   serve active pid 2027087
+run 9 17:53:59 rc=0 mags: 7 auto, newest magvault-auto-20261223-175359, oldest magvault-auto-20261223-175334
+run 9 17:53:59 rc=0 proxies: 7 auto, newest magvault-auto-20261223-175359, oldest magvault-auto-20261223-175334
+   serve active pid 2027087
+run 10 17:54:03 rc=0 mags: 7 auto, newest magvault-auto-20261223-175403, oldest magvault-auto-20261223-175338
+run 10 17:54:03 rc=0 proxies: 7 auto, newest magvault-auto-20261223-175403, oldest magvault-auto-20261223-175338
+   serve active pid 2027087
+== journal
+2026-12-23T17:53:34+00:00 serval magvault-helper[2038259]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175334, wildraid/magvault/proxies@magvault-auto-20261223-175334
+2026-12-23T17:53:38+00:00 serval magvault-helper[2038434]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175338, wildraid/magvault/proxies@magvault-auto-20261223-175338
+2026-12-23T17:53:42+00:00 serval magvault-helper[2038672]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175342, wildraid/magvault/proxies@magvault-auto-20261223-175342
+2026-12-23T17:53:47+00:00 serval magvault-helper[2038910]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175346, wildraid/magvault/proxies@magvault-auto-20261223-175346
+2026-12-23T17:53:51+00:00 serval magvault-helper[2039138]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175350, wildraid/magvault/proxies@magvault-auto-20261223-175350
+2026-12-23T17:53:55+00:00 serval magvault-helper[2039358]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175355, wildraid/magvault/proxies@magvault-auto-20261223-175355
+2026-12-23T17:53:55+00:00 serval magvault-helper[2039358]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175141
+2026-12-23T17:53:56+00:00 serval magvault-helper[2039358]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175141
+2026-12-23T17:53:59+00:00 serval magvault-helper[2039586]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175359, wildraid/magvault/proxies@magvault-auto-20261223-175359
+2026-12-23T17:54:00+00:00 serval magvault-helper[2039586]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175256
+2026-12-23T17:54:00+00:00 serval magvault-helper[2039586]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175256
+2026-12-23T17:54:04+00:00 serval magvault-helper[2039826]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175403, wildraid/magvault/proxies@magvault-auto-20261223-175403
+2026-12-23T17:54:04+00:00 serval magvault-helper[2039826]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175334
+2026-12-23T17:54:05+00:00 serval magvault-helper[2039826]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175334
+== left
+NAME                                                     CREATION                USED
+wildraid/magvault/mags@golden                            Thu Dec 17 11:30 2026   938M
+wildraid/magvault/proxies@golden                         Thu Dec 17 11:30 2026  3.04M
+wildraid/magvault/mags@before-destructive                Wed Dec 23 17:39 2026   144K
+wildraid/magvault/proxies@before-destructive             Wed Dec 23 17:39 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175338     Wed Dec 23 17:53 2026   148K
+wildraid/magvault/proxies@magvault-auto-20261223-175338  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175342     Wed Dec 23 17:53 2026    88K
+wildraid/magvault/proxies@magvault-auto-20261223-175342  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175346     Wed Dec 23 17:53 2026    88K
+wildraid/magvault/proxies@magvault-auto-20261223-175346  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175350     Wed Dec 23 17:53 2026   180K
+wildraid/magvault/proxies@magvault-auto-20261223-175350  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175355     Wed Dec 23 17:53 2026     0B
+wildraid/magvault/proxies@magvault-auto-20261223-175355  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175359     Wed Dec 23 17:53 2026     0B
+wildraid/magvault/proxies@magvault-auto-20261223-175359  Wed Dec 23 17:53 2026     0B
+wildraid/magvault/mags@magvault-auto-20261223-175403     Wed Dec 23 17:54 2026     0B
+wildraid/magvault/proxies@magvault-auto-20261223-175403  Wed Dec 23 17:54 2026     0B

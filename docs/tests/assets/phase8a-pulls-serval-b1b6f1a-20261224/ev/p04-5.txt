@@ -1,0 +1,20 @@
+10:02:06
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is still on the server; it is online again in a moment
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+recycle bin (hot & cold: cold, the folder still on the server)
+  empty
+cleared, waiting to be deleted in /srv/magvault/mags
+  none
+## 20261224T100207Z-00000138-mag-pulled.txt
+format: magvault-event/1
+seq: 138
+event: mag-pulled
+at: 2026-12-24T10:02:07Z
+mag: 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+mag_id: 0db3bbf1-dab1-49dc-8572-1756786be3de
+mag_path: /srv/magvault/mags/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+zmag: 
+asked_by: program mvtestask

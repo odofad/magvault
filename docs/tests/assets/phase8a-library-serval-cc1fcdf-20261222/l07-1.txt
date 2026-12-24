@@ -1,0 +1,29 @@
+2026-12-22T18:38:04Z  INFO   library   mag-copy by magvault: 2026_11_27_ServalTest_FS7_Mag07 copied to Unassigned (mag 1 there)
+mag      2026_11_27_ServalTest_FS7_Mag07
+folder   20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+project  ServalTest
+state    warm
+rate     50/25i fps
+# projects
+# project_uuid | project_name | mag_number | display_name
+7d8c3dda-f79c-4391-b880-6b69ce90444d | ServalTest | 7 | 2026_11_27_ServalTest_FS7_Mag07
+00000000-0000-4000-8000-000000000000 | Unassigned | 1 | 2026_11_27_Unassigned_FS7_Mag01
+
+total 32
+drwxr-sr-x 2 magvault       magvault-spool    4 Dec 22 18:38 .
+drwxrws--- 5 magvaultclient magvault-spool    6 Dec 22 18:38 ..
+-rw-r--r-- 1 magvault       magvault-spool 2593 Dec 22 18:38 magcard.20261222-183804.backup
+-rw-r--r-- 1 magvault       magvault-spool    0 Dec 22 18:38 magcard.lock
+$ mags --project Unassigned
+mag                                           state       project
+2026_11_27_Unassigned_FS7_Mag01               warm        Unassigned
+$ mags show 2026_11_27_Unassigned_FS7_Mag01
+mag      2026_11_27_Unassigned_FS7_Mag01
+folder   20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+project  Unassigned
+state    warm
+rate     50/25i fps
+$ mags | grep FS7_Mag
+2026_11_27_Unassigned_FS7_Mag01               warm        Unassigned
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest

@@ -1,0 +1,24 @@
+### readers add root  (17:47:27)
+error: root can write everything of Magvault's; a reader has its own account; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvault  (17:47:28)
+error: magvault can write everything of Magvault's; a reader has its own account; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvaultclient  (17:47:29)
+error: magvaultclient is the account clients upload with; a reader has its own account; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvault-producer  (17:47:31)
+error: magvault-producer is in the group magvault-producer, which writes; a reader only reads; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add nosuch  (17:47:32)
+error: there is no account nosuch on this machine; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers remove mvtestreader --yes  (17:47:34)
+error: mvtestreader has no read access; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1

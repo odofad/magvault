@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Ingest                                                                                   ○ server offline
+┌ 1 Detected ────────────────┐┌ 2 Card ────────────────────────────────────────┐┌ System time ─────────────────────────┐
+│                            ││                                                ││ 21/12/2026  22:55:50                 │
+│  Panasonic AG-CX350 176.6 M││ Card         Sony A7 III · 97.6 MB             │└──────────────────────────────────────┘
+│  Panasonic-AG-CX350 · direc││              Sony-ILCE-7M3                     │┌ 3 Project ───────────────────────────┐
+│  ● files match an ingested ││                                                ││  Project    ServalTest  ▾            │
+│                            ││ Shoot date   27/11/2026  16:09 – 16:09         ││  Requires   25 fps                   │
+│  Sony FDR-AX53     165.1 MB││ Clips        1                                 ││  Camera footage does not meet project│
+│  Sony-FDR-AX3 · directory  ││ Total size   97.6 MB                           ││  requirements.                       │
+│  ● files match an ingested ││ Frame rate   50 fps  (project requires 25 fps) ││  Not a hard stop. Logged to the      │
+│                            ││ Resolution   HD                                │└──────────────────────────────────────┘
+│  Sony ILME-FX6     726.3 MB││ GOP          long-GOP                          │╔ 4 Details ═══════════════════════════╗
+│  Sony-FX6-ACAE-E116 · d╔ Location ══════════════════════════════════════════════════════════╗ony A7 III  ▾           ║
+│  ● files match an inges║                                                                    ║AVC S HD  ▾             ║
+│                        ║  ▶ Lake-Natron                                                     ║ec.709  ▾               ║
+│  Sony A7 III        97.║    Maasai-Mara                                                     ║ec.709  ▾               ║
+│  Sony-ILCE-7M3 · direct║    Ngorongoro-Crater                                               ║7/11/2026  guessed      ║
+│  ● files match an inges║    Olduvai-Gorge                                                   ║optional)               ║
+│                        ║    Serengeti                                                       ║LCE-7M3 (from card)     ║
+│  Sony NEX-VG20      97.║                                                                    ║pick one)  ▾            ║
+│  Sony-NEX-VG20 · direct║  this client's list, synced 21/12/2026 22:54: connect and sync     ║not set)  ▾             ║
+│  ● 2 copies · on server║  for the server's · Enter pick · Esc cancel                        ║amma/gamut  ✗ location  ║
+│                        ╚════════════════════════════════════════════════════════════════════╝shoot day  ✓ target     ║
+│  Sony PXW-FS5      232.0 MB││                                                │║                                      ║
+│  Sony-PXW-FS5 · directory  ││                                                │║                                      ║
+└────────────────────────────┘└────────────────────────────────────────────────┘╚══════════════════════════════════════╝
+┌ Ingest ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_?_A7III_video_…                     │
+│ Next: Still needed: location.                                                                                        │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.6 GB used / 11.3 GB free  · 14 on server, kept                          │
+│  [x] Server          offline — the mag waits locally                                                                 │
+│[!] No backup and server sync not confirmed: keep the card until `magvault sync` succeeds.                            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

@@ -1,0 +1,13 @@
+# magvault Key module: sshd reads magvaultclient's keys through `magvault authorized-keys` (magvault authorized-keys --help).
+# Added 16 Dec 2026 with Wium's yes (Phase 5 P08/P09). AuthorizedKeysFile is left as it was on purpose: the hand-written
+# ~magvaultclient/.ssh/authorized_keys keeps working as a fallback. Backups: /root/keymodule_backup_20261216/
+# Undo: delete this file, sshd -t, systemctl reload ssh.
+Match User magvaultclient
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand /usr/local/bin/magvault --config /home/magvault/config authorized-keys %u
+    AuthorizedKeysCommandUser magvault
+===
+restrict,command="/usr/local/bin/magvault --config /home/magvault/config gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client serihopper" ssh-ed25519 <key cut> magvault:serihopper
+restrict,command="/usr/local/bin/magvault --config /home/magvault/config gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client magvault-client" ssh-ed25519 <key cut> magvault:magvault-client
+restrict,command="/usr/local/bin/magvault --config /home/magvault/config gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client rafiki" ssh-ed25519 <key cut> magvault:rafiki
+restrict,command="/usr/local/bin/magvault --config /home/magvault/config gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client claude-vm" ssh-ed25519 <key cut> magvault:claude-vm

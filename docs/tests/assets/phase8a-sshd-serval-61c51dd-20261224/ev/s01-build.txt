@@ -1,0 +1,8 @@
+2026-12-24T12:58:50Z
+61c51dd769e5d85c3fec74bb7cdfc0ef14a261d8
+git-rc=0
+61c51dd Reader keys go into serval's own sshd, with the next hardware test
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 6m 39s
+rc=0
+2026-12-24T13:05:32Z

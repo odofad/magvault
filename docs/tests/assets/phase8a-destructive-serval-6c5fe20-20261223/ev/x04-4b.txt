@@ -1,0 +1,15 @@
+db/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4|done
+db/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/MP_ROOT/100PNV01/M2U00001.MPG.mp4|done
+18:03:56
+$ [magvault] cp -p <snapshot>/…/00000.MTS.mp4 <proxies>/…/
+rc=0
+674 173513 2026-12-23 14:47:44.503066661 +0000 magvault:magvault 644 /srv/magvault/proxies/db/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4
+d7b9ced394268541503ef8968a91ffaf8625a8fa6d290c2d8c74149fb90dc1cc  /srv/magvault/proxies/db/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-readers:r-x	#effective:r--
+mask::r--
+other::r--
+
+mvtestreader reads it

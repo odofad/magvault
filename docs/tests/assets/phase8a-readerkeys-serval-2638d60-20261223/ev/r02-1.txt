@@ -1,0 +1,16 @@
+21:54:38
+format: app-health/1
+at: 2026-12-23T21:54:24Z
+state: ok
+  cannot move /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/ascmhl into /srv/magvault/mags/.sealing-20110501_Serengeti_VG20_video_9
+  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+  SHA-256 differs from manifest: PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+2026-12-23T21:53:24Z  WARN   client    claude-vm  [2026-12-23T21:53:19Z] re-ingest of an already dumped card (earlier mag 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de): forced
+2026-12-23T21:53:24Z  WARN   client    claude-vm  [2026-12-23T21:53:23Z] project ServalTest: Camera footage does not meet project requirements. Mag 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-
+2026-12-23T21:53:37Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1: frame rate 50 f
+2026-12-23T21:53:37Z  INFO   ingest    Mag 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 committed from client claude-vm · 97.6 MB · 12 files, 1 clips · project ServalTest
+2026-12-23T21:53:37Z  INFO   events    event 110 mag-committed written: 20261223T215337Z-00000110-mag-committed.txt
+2026-12-23T21:53:38Z  INFO   encoder   320p job ecc0949e for 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 started: 1 clip(s), GPU profile default-320p-gpu
+2026-12-23T21:53:40Z  INFO   encoder   320p job ecc0949e for 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 done: 1 clip(s) on the GPU (default-320p-gpu) in 2 s
+2026-12-23T21:53:41Z  INFO   events    event 111 proxies-done written: 20261223T215340Z-00000111-proxies-done.txt

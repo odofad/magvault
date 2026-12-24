@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                                              server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║ ▶ Unassigned  · 0 mag(s)  · requires none                        ║│  Unassigned                                                                    │
+║                                                                  ║│  Kind       Unassigned · mags not sorted into a project yet                    │
+║ Open real projects                                               ║│  Requires   none                                                               │
+║   ServalTest  · 9 mag(s)  · requires 25 fps                      ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-20T18:44:14Z                                               │
+║ Temp projects (T): waiting for a producer                        ║│                                                                                │
+║   P7-TempS (T)  · 1 mag(s)  · requires 25 fps                    ║│  fixed: never renamed, closed, approved or merged                              │
+║                                                                  ║│                                                                                │
+║ Closed                                                           ║│  Project log (latest first)                                                    │
+║   CliTest_20261220  · 1 mag(s)  · requires 25 fps · HD           ║│  (nothing logged)                                                              │
+║   P7-Temp (T)  · 0 mag(s)  · requires 25 fps                     ║│                                                                                │
+║                                ╔ Locations and people ════════════════════════════════════════════════════════════╗                                │
+║                                ║                                                                                  ║                                │
+║                                ║  [Locations]   People                                                            ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║  ▶ Maasai-Mara               in use   added by magvault-producer                 ║                                │
+║                                ║    Ngorongoro-Crater         in use   added by magvault-producer                 ║                                │
+║                                ║    Olduvai-Gorge             in use   added by magvault-producer                 ║                                │
+║                                ║    Serengeti                 in use   added by magvault-producer                 ║                                │
+║                                ║    Test-Retire               retired  added by magvault-producer                 ║                                │
+║                                ║  4 in use                                                                        ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║  ↑↓ · a add · r retire (asks) · Tab people · Esc close                           ║                                │
+║                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r refresh · Esc · F1
+

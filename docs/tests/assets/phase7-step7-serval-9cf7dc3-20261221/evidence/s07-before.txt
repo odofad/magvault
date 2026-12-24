@@ -1,0 +1,143 @@
+2026-12-21T13:57:39Z
+== /srv/magvault/mags
+total 140
+drwxr-xr-x 14 magvault       magvault       14 Dec 20 22:17 .
+drwxr-xr-x 13 magvault       magvault       13 Dec 13 16:28 ..
+drwxr-xr-x  7 magvault       magvault        7 Dec 20 22:26 .incoming
+drwxrws---  7 magvaultclient magvault-spool  8 Dec 21 12:32 20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+drwxrws---  6 magvaultclient magvault-spool  7 Dec 21 12:32 20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+drwxrws---  6 magvaultclient magvault-spool  7 Dec 21 12:32 20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+drwxrws---  6 magvaultclient magvault-spool  7 Dec 21 12:32 20150101_80148198-e85e-4c12-aff6-963fe351f86e
+drwxrws---  5 magvaultclient magvault-spool  6 Dec 21 12:32 20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d
+drwxr-xr-x  5 magvault       magvault        6 Dec 21 12:32 20261127_18915ef1-63c2-4025-8074-f20dfe8228a4
+drwxr-xr-x  6 magvault       magvault        7 Dec 21 12:32 20261127_ace0c607-94df-4398-af41-b57cb3505087
+drwxr-xr-x  6 magvault       magvault        7 Dec 21 12:32 20261127_f695903c-12dc-4b78-bdad-6d8043aa8891
+drwxrws---  6 magvaultclient magvault-spool  7 Dec 21 12:32 20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+drwxr-xr-x  6 magvault       magvault        7 Dec 21 12:32 20261220_dfb66ee3-8756-4981-9b29-92687be21320
+drwxr-xr-x  6 magvault       magvault        7 Dec 21 12:32 20261220_e7b51eda-d3ad-4f8f-b185-04409240ce22
+entries: 12  files: 370  size: 2155411949
+== /srv/magvault/proxies
+total 18
+drwxr-xr-x   4 magvault magvault  4 Dec 12 23:58 .
+drwxr-xr-x  13 magvault magvault 13 Dec 13 16:28 ..
+drwxr-xr-x+ 12 magvault magvault 12 Dec 20 22:17 db
+drwxr-xr-x   2 magvault magvault  2 Dec 12 23:58 hq
+entries: 2  files: 26  size: 5551845
+== /srv/magvault/bins
+total 19
+drwxr-xr-x+  5 magvault magvault  5 Dec 20 00:10 .
+drwxr-xr-x  13 magvault magvault 13 Dec 13 16:28 ..
+drwxr-xr-x+  2 magvault magvault  4 Dec 20 00:10 CliCuts_20261220
+drwxr-xr-x+  2 magvault magvault  4 Dec 18 23:41 P5-cuts
+drwxr-xr-x+  2 magvault magvault  4 Dec 13 16:41 ServalRetest
+entries: 3  files: 6  size: 3443
+== mags/.incoming
+total 78
+drwxr-xr-x  7 magvault magvault            7 Dec 20 22:26 .
+drwxr-xr-x 14 magvault magvault           14 Dec 20 22:17 ..
+drwx------  2 magvault magvault            3 Dec 21 13:54 .admin
+drwxrws---  8 magvault magvault-spool      8 Dec 20 18:45 .clients
+drwxrws--T  2 magvault magvault-producer   3 Dec 21 13:56 .producer
+drwxr-s---  2 magvault magvault-producer 136 Dec 21 13:57 .producer-results
+drwxr-s---  6 magvault magvault-spool     14 Dec 21 13:57 .results
+find: ‘/srv/magvault/mags/.incoming/*/’: No such file or directory
+/srv/magvault/mags/.incoming/*/ 0 files
+/srv/magvault/mags/.incoming/.admin/ 1 files
+/srv/magvault/mags/.incoming/.clients/ 1 files
+/srv/magvault/mags/.incoming/.producer/ 1 files
+/srv/magvault/mags/.incoming/.producer-results/ 134 files
+/srv/magvault/mags/.incoming/.results/ 15 files
+/srv/magvault/mags/.incoming
+/srv/magvault/mags/.incoming/.results
+/srv/magvault/mags/.incoming/.results/serihopper
+/srv/magvault/mags/.incoming/.results/serihopper/20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a.result
+/srv/magvault/mags/.incoming/.results/serihopper/20150101_80148198-e85e-4c12-aff6-963fe351f86e.result
+/srv/magvault/mags/.incoming/.results/people.txt
+/srv/magvault/mags/.incoming/.results/producers.txt
+/srv/magvault/mags/.incoming/.results/rafiki
+/srv/magvault/mags/.incoming/.results/rafiki/20150101_3687d233-62b8-49d2-8180-e01d11ba6647.result
+/srv/magvault/mags/.incoming/.results/assignments.txt
+/srv/magvault/mags/.incoming/.results/claude-vm
+/srv/magvault/mags/.incoming/.results/claude-vm/20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d.result
+/srv/magvault/mags/.incoming/.results/claude-vm/20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996.result
+/srv/magvault/mags/.incoming/.results/claude-vm/20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd.result
+/srv/magvault/mags/.incoming/.results/cameras.txt
+/srv/magvault/mags/.incoming/.results/magvault-client
+/srv/magvault/mags/.incoming/.results/magvault-client/library-e707e0aa-aec9-4b46-8e5d-88c40c5d3266.result
+/srv/magvault/mags/.incoming/.results/serve.alive
+/srv/magvault/mags/.incoming/.results/locations.txt
+/srv/magvault/mags/.incoming/.results/requirements.txt
+/srv/magvault/mags/.incoming/.results/projects.txt
+/srv/magvault/mags/.incoming/.producer-results
+/srv/magvault/mags/.incoming/.producer-results/9883f468-2444-4cfc-bf19-137a2ade7331.result
+/srv/magvault/mags/.incoming/.producer-results/bc5f893c-85b5-47d9-8a2d-deabd7e7592a.result
+/srv/magvault/mags/.incoming/.producer-results/66c363b7-d4a1-4bb7-a837-74df2f95ead9.result
+/srv/magvault/mags/.incoming/.producer-results/fee8a8af-8557-4952-8c56-6d4e59b20acd.result
+/srv/magvault/mags/.incoming/.producer-results/3dd60ea6-42ed-4498-ae2b-b48cfb49b7bb.result
+/srv/magvault/mags/.incoming/.producer-results/17dbd635-767f-4515-b696-85633ae610e1.result
+/srv/magvault/mags/.incoming/.producer-results/b5f218ae-f0cb-437d-97bc-461f9361517a.result
+/srv/magvault/mags/.incoming/.producer-results/56cb2364-d4e8-4e87-a829-7790b18dbbfe.result
+/srv/magvault/mags/.incoming/.producer-results/68b07e69-1b1b-4762-99b7-cd4a60157981.result
+/srv/magvault/mags/.incoming/.producer-results/126e45d7-2a46-42fa-8a7c-b99d4beab4d6.result
+/srv/magvault/mags/.incoming/.producer-results/2034fc0a-582d-435a-a0e5-afaf0b687aa9.result
+/srv/magvault/mags/.incoming/.producer-results/3ba2d028-ccdc-4ccc-9ff2-60150c9254d8.result
+/srv/magvault/mags/.incoming/.producer-results/0fa9a8b1-024d-4182-ba59-cc2b8bed1adf.result
+/srv/magvault/mags/.incoming/.producer-results/fb003a3a-057c-4404-8f88-45af6145b8bf.result
+/srv/magvault/mags/.incoming/.producer-results/9062be67-807d-4aec-b7be-ceb77c9a93c5.result
+/srv/magvault/mags/.incoming/.producer-results/5efadfd6-50a5-48a0-bb11-e275e7361595.result
+/srv/magvault/mags/.incoming/.producer-results/29b9f897-98ba-4b16-a9be-03d7919e3492.result
+/srv/magvault/mags/.incoming/.producer-results/a84541e6-2fb4-4bf8-a13b-cd6e448509ef.result
+/srv/magvault/mags/.incoming/.producer-results/2d691097-1fb4-45e9-88ab-8b988defb2e2.result
+/srv/magvault/mags/.incoming/.producer-results/f59f7662-e00a-4e79-b8da-484b49debfdf.result
+/srv/magvault/mags/.incoming/.producer-results/30615a75-4762-431e-9000-6fe7798c4021.result
+/srv/magvault/mags/.incoming/.producer-results/f4709078-2c96-47eb-94b4-06bef1cc0c6e.result
+/srv/magvault/mags/.incoming/.producer-results/a097fe60-313c-4aa8-8882-b2413a04ed55.result
+/srv/magvault/mags/.incoming/.producer-results/88a83ed0-9acd-4dcd-b10d-cbca6ba1c9ef.result
+/srv/magvault/mags/.incoming/.producer-results/2485b437-ff15-4238-81ac-1af1dbd009ee.result
+/srv/magvault/mags/.incoming/.producer-results/ba1ef23e-3fde-41cc-8cbc-9293a8d92782.result
+/srv/magvault/mags/.incoming/.producer-results/b453bbcf-486f-47e0-a4e5-f6eaae0d9e25.result
+/srv/magvault/mags/.incoming/.producer-results/e20cfc0b-6cbf-4ca7-9deb-f02669e5f19a.result
+/srv/magvault/mags/.incoming/.producer-results/61913e95-13f8-4cec-b80d-28aa5c95be5c.result
+/srv/magvault/mags/.incoming/.producer-results/f9ebbbb6-c960-40dc-b9e1-f9d7e0c50a8d.result
+/srv/magvault/mags/.incoming/.producer-results/516f321b-c160-45f0-828e-5e3d60f5f2b7.result
+/srv/magvault/mags/.incoming/.producer-results/93307a61-cd73-4cf9-ad6d-326c9ba843f8.result
+/srv/magvault/mags/.incoming/.producer-results/a6643245-7209-4193-bffa-c4da247fbdbf.result
+/srv/magvault/mags/.incoming/.producer-results/e5f969a2-1f50-4c39-9faa-0b886c821b66.result
+/srv/magvault/mags/.incoming/.producer-results/afb64582-7a69-4998-b01b-2e72f8d7b3c8.result
+/srv/magvault/mags/.incoming/.producer-results/52c3774e-dccf-4b05-8e28-070f486b4084.result
+/srv/magvault/mags/.incoming/.producer-results/6fd63969-3859-4e72-a702-fc1b3857f3f4.result
+/srv/magvault/mags/.incoming/.producer-results/3f6c4106-c218-4582-8573-4e3c57a17cd8.result
+== db
+total 121
+drwxr-s---+  2 magvault magvault-producer      3 Dec 21 13:57 .
+drwxr-xr-x  13 magvault magvault              13 Dec 13 16:28 ..
+-rw-r-----+  1 magvault magvault-producer 299008 Dec 21 13:57 magvault.sqlite
+== untouched (for the after check)
+/srv/magvault/custom_encode:
+total 18
+drwxr-xr-x  4 magvault magvault  4 Dec 20 22:23 .
+drwxr-xr-x 13 magvault magvault 13 Dec 13 16:28 ..
+drwxr-xr-x  3 magvault magvault  3 Dec 18 22:20 20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+drwxr-xr-x  3 magvault magvault  3 Dec 20 18:56 20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+
+/srv/magvault/events:
+total 247
+drwxr-s---  2 magvault magvault-scripts  48 Dec 20 22:26 .
+efb54758e16832ef17646ea9476497fffbfaa5d7df86048c6bfd4f9f17607ab0  /home/magvault/config/client-keys.txt
+7b015e7319320e9790ad588608b178e10ae94d920e19437ce7ce6f90d3922a11  /home/magvault/config/locations.txt
+b07998fb1b6d49e77e448342089ffa9ada98172578fbc6e93c512755fcfdb9f2  /home/magvault/config/people.txt
+d8ddc8e466963fbf356c7050b73742cd5e90a19b6a696e3cec1d77c2ca2936dc  /home/magvault/config/magvault.conf
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+31109cd1a5237d89f7d18763fa42578fd11475c5ba3f5bab1a3fd61cf99ebab3  /home/magvault/config/cameras/generic-avchd.cam
+2dde8c5486232de37805da1f64517ea15f326b7f53b92d99eba376c8b3229e1d  /home/magvault/config/cameras/panasonic-ag-cx350.cam
+e0c1a30f8cde4c026e05d1d592e92e5affe856939a91f874b7f04564b5c64a1b  /home/magvault/config/cameras/sony-a7siii.cam
+79c527351c75ffedc2c3920a32b35ecaa9762fce2eaf397328f69b136cd7115b  /home/magvault/config/cameras/sony-fdr-ax33.cam
+2921604f705fcb6b7a07d8769232dac5afff093e798b5a8b955f892609c375be  /home/magvault/config/cameras/sony-fdr-ax53.cam
+35219ffbefde19d48514956cd2902d164fb340ba53f68abd7f5dd5a2b02bf049  /home/magvault/config/cameras/sony-ilce-7m3.cam
+8112edaea6a40f1477082baf290cdff2b09a02f2d2a439e0ee27fe4c53dbc03d  /home/magvault/config/cameras/sony-ilme-fx6.cam
+9312f4749453f9a87015869f28af0fe6872a28d877cd82634093678be45fcb58  /home/magvault/config/cameras/sony-pxw-fs5.cam
+126a588803ccc2144e69cd975baebec47ea9cef1da6b3100d7a0424a88ec4145  /home/magvault/config/cameras/sony-pxw-fs7.cam
+b91aa5dba24b5bb0315208287077110e7729b9c57a2e77751c0d1d3cdfd3c33f  /home/magvault/config/cameras/sony-vg20.cam
+5971f1bbeff31b29f8792da15920934dd92cb9d0f1d7bff164202b2b9b5fa995  /home/magvault/config/encoders/default-320p.enc
+72deb45ebe3eb5d78b73a1af4198ddb94e21b870c0d1fbe7d8540e52116424d5  /home/magvault/config/encoders/default-320p-gpu.enc
+8c5e02e546f068c94ffba2c0a70df0e9e9c7af55765a4c7b618376630eb5073d  /home/magvault/config/encoders/hevc-hq.enc

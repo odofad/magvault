@@ -1,0 +1,4 @@
+Eject zmag-03 needs your sudo password:
+zmag-03 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0

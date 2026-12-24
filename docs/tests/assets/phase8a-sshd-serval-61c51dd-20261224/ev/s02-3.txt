@@ -1,0 +1,18 @@
+== keys add early --folders mags
+adding early (SHA256:23fRwumWOeEUF87ditwNinkWhhis0gC0JT+a1EkK8i8)
+reader key early added (SHA256:23fRwumWOeEUF87ditwNinkWhhis0gC0JT+a1EkK8i8); it may read mags
+Connection to <serval> closed.
+EXIT 0
+== authorized-keys magvaultreader
+magvaultreader has no read access; no reader key is given
+0
+== login as magvaultreader with early on port 22
+magvaultreader@<serval>: Permission denied (publickey,password).
+rc=255
+== revoke
+revoke early: it can no longer log in. Go ahead? [y/N] y
+reader key early revoked (SHA256:23fRwumWOeEUF87ditwNinkWhhis0gC0JT+a1EkK8i8); it can no longer log in
+Connection to <serval> closed.
+EXIT 0
+2026-12-24T13:09:22+00:00 serval sshd-session[2794953]: Connection closed by authenticating user magvaultreader <claude_vm> port 46050 [preauth]
+S02.3 PASS

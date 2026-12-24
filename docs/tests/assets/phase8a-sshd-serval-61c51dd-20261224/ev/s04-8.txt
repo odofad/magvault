@@ -1,0 +1,26 @@
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 is hot & cold (copies on zmag-02, zmag-05): its folder stays on the server until it is cleared from the recycle bin
+purge deletes the mags' folders from the server (their zmag copies stay). Go ahead? [y/N] y
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-02, zmag-05
+The files wait in the mags folder: `magvault zmags clear` deletes them (sudo).
+Delete the cleared mags' files needs your sudo password: 
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 deleted
+Eject zmag-02 needs your sudo password: 
+zmag-02 ejected; its drives can be removed
+Eject zmag-05 needs your sudo password: 
+zmag-05 ejected; its drives can be removed
+export S04-Cxl created for ServalTest
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 added to S04-Cxl (1 mag(s)); cold: a pull request for the Zmag manager first
+2011_05_01_ServalTest_VG20_Mag27  serve looks for its zmag  for the export S04-Cxl  since 2026-12-24
+export   S04-Cxl
+
+mags (1: copy, on the server, folder)
+  failed   cold     20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+           its cold pull was cancelled; add it again to retry
+cold pulls
+  20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0  cancelled
+2026-12-24T14:09:15Z  INFO   library   export-create by magvault: export S04-Cxl created for ServalTest
+2026-12-24T14:09:15Z  WARN   zmag      zmags not read: /usr/sbin/zfs failed (exit 1): cannot open 'zmag-05': dataset does not exist
+2026-12-24T14:09:16Z  INFO   library   export-add by magvault: 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 added to S04-Cxl (1 mag(s)); cold: a pull request for the Zmag manager first
+2026-12-24T14:09:44Z  INFO   zmag      pull-cancel by magvault: the pull of 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 for the export S04-Cxl is cancelled
+2026-12-24T14:09:44Z  WARN   export    20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0: its cold pull was cancelled; add it again to retry
+S04.8 PASS (note: WARN 'zmags not read: zfs failed … cannot open zmag-05' at 14:09:15, just after the eject)

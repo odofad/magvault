@@ -1,0 +1,8 @@
+14:44:19
+error: Give mvtestreader read access needs the sudo password: on the terminal, or one line on stdin; nothing was run
+rc=1
+-- log since
+-- sudo auth failures since 14:44
+0
+mvtestreader            archive and catalogue
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt

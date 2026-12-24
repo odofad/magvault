@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+┌ 1 Projects ────────────┐╔ 2 Mags ══════════════════════════╗┌ 3 Clips ───────────────────────────┐┌ 4 Player and export list ──────────────────────┐
+│                        │║                                  ║│                                    ││                                                │
+│▶ ServalTest            │║  20110501_Maasai-Mara_VG2… warm  ║│▶  …VATE/AVCHD/BDMV/STREAM/00000.MTS││         Playback comes in a later pass         │
+│  open                  │║  20110501_Maasai-Mara_VG2… warm  ║│   PRIVATE/XDROOT/Clip/Clip0001.MXF ││            (mpv on the 320p proxy)             │
+│  P-Close (T)           │║  20110501_Lake-Natron_VG2… warm  ║│   PRIVATE/XDROOT/Clip/Clip0002.MXF ││                                                │
+│  open                  │║▶ 20150101_Ngorongoro-Crat… warm  ║│   PRIVATE/XDROOT/Clip/Clip0003.MXF ││ ▶  PRIVATE/AVCHD/BDMV/STREAM/00000.MTS         │
+│  P-LetGo (T)           │║  20240717_Serengeti_FX6_v… warm  ║│                                    ││ mag folder                                     │
+│  open                  │║  20261127_Olduvai-Gorge_A… warm  ║│                                    ││ 20150101_Ngorongoro-Crater_FS5_video_          │
+│                        │║  20261127_Olduvai-Gorge_A… warm  ║│                                    ││ 1a698ccd-0816-4ac8-8ddd-0543e5f574c1           │
+│                        │║  20261127_Serengeti_A7III… warm  ║│                                    ││                                                │
+│                        │║  20261127_Ngorongoro-Crat… warm  ║│                                    ││ ────────────────────────────────────────────── │
+│                        │║  20261127_Maasai-Mara_CX3… warm  ║│                                    ││ Export list (exportcard.txt)                   │
+│                        │║  20261127_Maasai-Mara_FS7… warm  ║│                                    ││ no export open: a asks for its name            │
+│                        │║  20261127_Serengeti_FS7_v… warm  ║│                                    ││ (1 earlier: its name reopens it)               │
+│                        │║  20261127_Serengeti_FX6_v… warm  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║                                  ║│                                    ││                                                │
+│                        │║ warm = online on server          ║│                                    ││                                                │
+│                        │║ cold = on a zmag only            ║│ + on the export list               ││                                                │
+│ open + closed shown    │║ hot & cold = both                ║│ a add to list                      ││                                                │
+└────────────────────────┘╚══════════════════════════════════╝└────────────────────────────────────┘└────────────────────────────────────────────────┘
+ Export list   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+

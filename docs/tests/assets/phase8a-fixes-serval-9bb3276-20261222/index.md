@@ -1,0 +1,90 @@
+# Captures and evidence: phase8a-fixes-serval-9bb3276-20261222
+
+Report: [../../phase8a-fixes-serval-9bb3276-20261222.md](../../phase8a-fixes-serval-9bb3276-20261222.md). Screen captures are plain text from tmux (`capture-pane -p`) at the size in the name. Where only one size is listed, the other TUI was not in that state (see the report).
+
+## Screen captures
+
+- [cap-f02-copying-150x42.txt](cap-f02-copying-150x42.txt) — F02 Details by itself: P8a-Fix copying (150x42)
+- [cap-f02-done-150x42.txt](cap-f02-done-150x42.txt) — F02 Details by itself: P8a-Fix done, 3 s after the copy ended (150x42)
+- [cap-f02-name-popup-120x36.txt](cap-f02-name-popup-120x36.txt) — F02 `e` on FS5 Mag06: Export name popup (120x36)
+- [cap-f02-name-popup-150x42.txt](cap-f02-name-popup-150x42.txt) — F02 `e` on FS5 Mag06: Export name popup (150x42)
+- [cap-f02-name-typed-120x36.txt](cap-f02-name-typed-120x36.txt) — F02 name P8a-Fix typed (120x36)
+- [cap-f02-name-typed-150x42.txt](cap-f02-name-typed-150x42.txt) — F02 name P8a-Fix typed (150x42)
+- [cap-f02-other-tui-after-r-120x36.txt](cap-f02-other-tui-after-r-120x36.txt) — F02 second admin TUI after `r`: P8a-Fix done (120x36)
+- [cap-f02-other-tui-at-enter-120x36.txt](cap-f02-other-tui-at-enter-120x36.txt) — F02 second admin TUI (popup cancelled), at Enter: exports none (120x36)
+- [cap-f02-other-tui-later-120x36.txt](cap-f02-other-tui-later-120x36.txt) — F02 second admin TUI at 21:28:09 (74 s after done), no key: still none (120x36)
+- [cap-f02-queued-150x42.txt](cap-f02-queued-150x42.txt) — F02 Details right after Enter: P8a-Fix queued (no key since) (150x42)
+- [cap-f02-servaltest-120x36.txt](cap-f02-servaltest-120x36.txt) — F02 Library, ServalTest mags (rates 25i, 50) (120x36)
+- [cap-f02-servaltest-150x42.txt](cap-f02-servaltest-150x42.txt) — F02 Library, ServalTest mags (rates 25i, 50) (150x42)
+- [cap-f03-back-120x36.txt](cap-f03-back-120x36.txt) — F03.2 ServalTest, FS7 Mag07: project ServalTest (Mag07) (120x36)
+- [cap-f03-back-150x42.txt](cap-f03-back-150x42.txt) — F03.2 ServalTest, FS7 Mag07: project ServalTest (Mag07) (150x42)
+- [cap-f03-copied-120x36.txt](cap-f03-copied-120x36.txt) — F03.1 Details: projects ServalTest (Mag07) / Unassigned (Mag01) (120x36)
+- [cap-f03-copied-150x42.txt](cap-f03-copied-150x42.txt) — F03.1 Details: projects ServalTest (Mag07) / Unassigned (Mag01) (150x42)
+- [cap-f03-copy-popup-120x36.txt](cap-f03-copy-popup-120x36.txt) — F03.1 `c` popup on FS7 Mag07 (120x36)
+- [cap-f03-copy-popup-150x42.txt](cap-f03-copy-popup-150x42.txt) — F03.1 `c` popup on FS7 Mag07 (150x42)
+- [cap-f03-copy-question-150x42.txt](cap-f03-copy-question-150x42.txt) — F03.1 question: stays in ServalTest and also joins Unassigned (150x42)
+- [cap-f03-removed-120x36.txt](cap-f03-removed-120x36.txt) — F03.2 removed from Unassigned (120x36)
+- [cap-f03-removed-150x42.txt](cap-f03-removed-150x42.txt) — F03.2 removed from Unassigned (150x42)
+- [cap-f03-u-question-150x42.txt](cap-f03-u-question-150x42.txt) — F03.2 `u` question (150x42)
+- [cap-f03-unassigned-120x36.txt](cap-f03-unassigned-120x36.txt) — F03.2 Unassigned, the mag selected (120x36)
+- [cap-f03-unassigned-150x42.txt](cap-f03-unassigned-150x42.txt) — F03.2 Unassigned, the mag selected (150x42)
+- [cap-f04-down-120x36.txt](cap-f04-down-120x36.txt) — F04 `↓`: Clips/Details on FX6 Mag03 (120x36)
+- [cap-f04-down-150x42.txt](cap-f04-down-150x42.txt) — F04 `↓`: Clips/Details on FX6 Mag03 (150x42)
+- [cap-f04-enter-opens-120x36.txt](cap-f04-enter-opens-120x36.txt) — F04 Enter opens FX6 Mag03 in ServalTest (120x36)
+- [cap-f04-enter-opens-150x42.txt](cap-f04-enter-opens-150x42.txt) — F04 Enter opens FX6 Mag03 in ServalTest (150x42)
+- [cap-f04-results-120x36.txt](cap-f04-results-120x36.txt) — F04 results: Clips/Details on FX6 Mag08 (first) (120x36)
+- [cap-f04-results-150x42.txt](cap-f04-results-150x42.txt) — F04 results: Clips/Details on FX6 Mag08 (first) (150x42)
+- [cap-f04-typing-120x36.txt](cap-f04-typing-120x36.txt) — F04 search line, `fx6` typed (120x36)
+- [cap-f04-typing-150x42.txt](cap-f04-typing-150x42.txt) — F04 search line, `fx6` typed (150x42)
+- [cap-f04-up-120x36.txt](cap-f04-up-120x36.txt) — F04 `↑`: back on FX6 Mag08 (120x36)
+- [cap-f04-up-150x42.txt](cap-f04-up-150x42.txt) — F04 `↑`: back on FX6 Mag08 (150x42)
+- [cap-f05-producer-E-120x36.txt](cap-f05-producer-E-120x36.txt) — F05 producer `E`: the same note (120x36)
+- [cap-f05-producer-E-150x42.txt](cap-f05-producer-E-150x42.txt) — F05 producer `E`: the same note (150x42)
+- [cap-f05-producer-browse-120x36.txt](cap-f05-producer-browse-120x36.txt) — F05 producer Library: key line without e/E m c u z; legend `exports and sorting: admin only` (120x36)
+- [cap-f05-producer-browse-150x42.txt](cap-f05-producer-browse-150x42.txt) — F05 producer Library: key line without e/E m c u z; legend `exports and sorting: admin only` (150x42)
+- [cap-f05-producer-c-120x36.txt](cap-f05-producer-c-120x36.txt) — F05 producer `c`: the same note (120x36)
+- [cap-f05-producer-c-150x42.txt](cap-f05-producer-c-150x42.txt) — F05 producer `c`: the same note (150x42)
+- [cap-f05-producer-e-120x36.txt](cap-f05-producer-e-120x36.txt) — F05 producer `e`: `admin only: you can browse` (120x36)
+- [cap-f05-producer-e-150x42.txt](cap-f05-producer-e-150x42.txt) — F05 producer `e`: `admin only: you can browse` (150x42)
+- [cap-f05-producer-m-120x36.txt](cap-f05-producer-m-120x36.txt) — F05 producer `m`: the same note (120x36)
+- [cap-f05-producer-m-150x42.txt](cap-f05-producer-m-150x42.txt) — F05 producer `m`: the same note (150x42)
+- [cap-f05-producer-u-120x36.txt](cap-f05-producer-u-120x36.txt) — F05 producer `u`: the same note (120x36)
+- [cap-f05-producer-u-150x42.txt](cap-f05-producer-u-150x42.txt) — F05 producer `u`: the same note (150x42)
+- [cap-f05-producer-z-120x36.txt](cap-f05-producer-z-120x36.txt) — F05 producer `z`: the same note (120x36)
+- [cap-f05-producer-z-150x42.txt](cap-f05-producer-z-150x42.txt) — F05 producer `z`: the same note (150x42)
+- [cap-f06-d-120x36.txt](cap-f06-d-120x36.txt) — F06.2 `d`: mag id on its own rows (broken after a `-` at 120x36) (120x36)
+- [cap-f06-d-150x42.txt](cap-f06-d-150x42.txt) — F06.2 `d`: mag id on its own rows (broken after a `-` at 120x36) (150x42)
+- [cap-f06-nomatch-120x36.txt](cap-f06-nomatch-120x36.txt) — F06.1 `zebra`: no match for every word (120x36)
+- [cap-f06-nomatch-150x42.txt](cap-f06-nomatch-150x42.txt) — F06.1 `zebra`: no match for every word (150x42)
+- [cap-f07-fs7-120x36.txt](cap-f07-fs7-120x36.txt) — F07 FS7 Mag07: `25i, 50 fps` in Mags and Details (120x36)
+- [cap-f07-fs7-150x42.txt](cap-f07-fs7-150x42.txt) — F07 FS7 Mag07: `25i, 50 fps` in Mags and Details (150x42)
+- [cap-f08-bins-120x36.txt](cap-f08-bins-120x36.txt) — F08 Export bins list (120x36)
+- [cap-f08-bins-150x42.txt](cap-f08-bins-150x42.txt) — F08 Export bins list (150x42)
+- [cap-f08-p5close-120x36.txt](cap-f08-p5close-120x36.txt) — F08 P5-close: old clip-list card line (cut after "not" at 120x36) (120x36)
+- [cap-f08-p5close-150x42.txt](cap-f08-p5close-150x42.txt) — F08 P5-close: old clip-list card line (cut after "not" at 120x36) (150x42)
+- [cap-f09-reexport-done-150x42.txt](cap-f09-reexport-done-150x42.txt) — F09.2 Details: P8a-Fix done again (150x42)
+- [cap-f09-reexport-name-150x42.txt](cap-f09-reexport-name-150x42.txt) — F09.2 `e` FS5 Mag06 → P8a-Fix after the delete (`d` view on) (150x42)
+- [cap-f10-after-enter-150x42.txt](cap-f10-after-enter-150x42.txt) — F10 Details right after Enter: queued (150x42)
+- [cap-f10-done-150x42.txt](cap-f10-done-150x42.txt) — F10 Details: done (showed `copying` for the 15 s check) (150x42)
+- [cap-f10-final-120x36.txt](cap-f10-final-120x36.txt) — F10 Library after the no-op re-export (120x36)
+- [cap-f10-final-150x42.txt](cap-f10-final-150x42.txt) — F10 Library after the no-op re-export (150x42)
+- [cap-f10-name-150x42.txt](cap-f10-name-150x42.txt) — F10 `e` FX6 Mag03 → P8a-One (150x42)
+- [cap-f11-snapshots-120x36.txt](cap-f11-snapshots-120x36.txt) — F11 Zmag manager snapshots: zmag-02 no snapshots (120x36)
+- [cap-f11-snapshots-150x42.txt](cap-f11-snapshots-150x42.txt) — F11 Zmag manager snapshots: zmag-02 no snapshots (150x42)
+
+## Evidence and scripts
+
+- [f00.txt](f00.txt), [f00-2.txt](f00-2.txt) — F00 backup and start state (script [f00.sh.txt](f00.sh.txt))
+- [f01-build-try1.txt](f01-build-try1.txt) — F01 first build try: `cd` refused, cc1fcdf rebuilt, not installed (slip)
+- [f01-build.txt](f01-build.txt) — F01 build of 9bb3276 (script [build.sh.txt](build.sh.txt))
+- [f01.txt](f01.txt) — F01 install, sha256s, log after restart, client
+- [f02.txt](f02.txt), [f02-times.txt](f02-times.txt), [f02-bins-poll.txt](f02-bins-poll.txt) — F02 log, events, timings, bins poll
+- [f03-1.txt](f03-1.txt), [f03-2.txt](f03-2.txt) — F03 `mags show` and log
+- [f05.txt](f05.txt) — F05 log line count before/after the producer keys
+- [f07.txt](f07.txt) — F07 `mags show` rates
+- [f08.txt](f08.txt) — F08 `magvault bins`
+- [f09-1.txt](f09-1.txt), [f09-1b.txt](f09-1b.txt) — F09.1 `bins grant`, getfacl, card modes (script [f09a.sh.txt](f09a.sh.txt))
+- [f09-2a.txt](f09-2a.txt) — F09.2 the delete as `magvault`
+- [f09-2.txt](f09-2.txt) — F09.2/F09.3 re-export log, events, file ACL, card modes (script [f09b.sh.txt](f09b.sh.txt))
+- [f10.txt](f10.txt) — F10 no-op re-export log and events
+- [f11.txt](f11.txt) — F11 end state (script [f11.sh.txt](f11.sh.txt))

@@ -1,0 +1,33 @@
+18:09:34
+magvault zmags — the Zmag manager (server, admin)
+
+Each change is a request that serve checks again, applies and logs; it is for the admin
+(the account serve runs as). A mag is named by its display name, folder or UUID, a zmag
+by its name.
+$ magvault zmags copy 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c zmag-02
+copy of 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+rc=0
+$ magvault zmags copy 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c zmag-03
+copy of 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c to zmag-03 (backup) queued: rsync of the whole mag, then a hash check
+rc=0
+$ magvault zmags copy 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 zmag-02
+copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+rc=0
+$ magvault zmags copy 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 zmag-03
+copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-03 (backup) queued: rsync of the whole mag, then a hash check
+rc=0
+18:12:06
+2026-12-23T18:10:31Z  INFO   zmag      copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-03 started (rsync, whole mag)
+2026-12-23T18:11:24Z  INFO   zmag      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 copied to zmag-03 and verified (copy 2)
+2026-12-23T18:11:26Z  INFO   events    event 94 zmag-copy-done written: 20261223T181124Z-00000094-zmag-copy-done.txt
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    2.1 GB / 1.9 TB       6
+zmag-03   backup   here, mounted                     ONLINE    513.9 MB / 2.8 GB     2
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_FX6_Mag20 → zmag-03 done
+snap-rc=0
+2026-12-23T18:12:07+00:00 serval magvault-helper[2098268]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-181206, wildraid/magvault/proxies@magvault-auto-20261223-181206
+2026-12-23T18:12:07+00:00 serval magvault-helper[2098268]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175355
+2026-12-23T18:12:07+00:00 serval magvault-helper[2098268]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175355

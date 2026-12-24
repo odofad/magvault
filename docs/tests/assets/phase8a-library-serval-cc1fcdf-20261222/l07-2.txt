@@ -1,0 +1,9 @@
+2026-12-22T18:38:43Z  INFO   library   mag-remove by magvault: 2026_11_27_ServalTest_FS7_Mag07 removed from Unassigned (in 1 other project(s))
+mag                                           state       project
+no mags
+# projects
+# project_uuid | project_name | mag_number | display_name
+7d8c3dda-f79c-4391-b880-6b69ce90444d | ServalTest | 7 | 2026_11_27_ServalTest_FS7_Mag07
+
+magcard.20261222-183843.backup
+magcard.lock

@@ -1,0 +1,4 @@
+2026-12-23T10:52:33Z
+probing <scratch>/s18/cards/pmhome …
+error: camera missing: no camera profile matches this card (no known camera layout); pass --camera <profile id> (available: generic-avchd, panasonic-ag-cx350, sony-a7siii, sony-fdr-ax33, sony-fdr-ax53, sony-ilce-7m3, sony-ilme-fx6, sony-pxw-fs5, sony-pxw-fs7, sony-vg20)
+rc=1

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+┌ 1 Detected ────────────────────┐┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+│                                ││                                                              ││ 21/12/2026  22:54:53                             │
+│  Panasonic AG-CX350    176.6 MB││ Card         Panasonic AG-CX350 · 176.6 MB                   │└──────────────────────────────────────────────────┘
+│  Panasonic-AG-CX350 · directory││              Panasonic-AG-CX350                              │╔ 3 Project ═══════════════════════════════════════╗
+│  ● files match an ingested mag ││                                                              │║▶ Project    ServalTest  ▾                        ║
+│                                ││ Shoot date   27/11/2026  19:07 – 19:09                       │║  Requires   25 fps                               ║
+│  Sony FDR-AX53         165.1 MB││ Clips        4                                               │║  Camera footage does not meet project            ║
+│  Sony-FDR-AX3 · directory      ││ Total size   176.6 MB                                        │║  requirements.                                   ║
+│  ● files match an ingested mag ││ Frame rate   25i  mixed  (project requires 25 fps)           │║  Not a hard stop. Logged to the project.         ║
+│                                ││ Resolution   4K  mixed                                       │╚══════════════════════════════════════════════════╝
+│  Sony ILME-FX6         726.3 MB││ GOP          long-GOP                                        │┌ 4 Details ───────────────────────────────────────┐
+│  Sony-FX6-ACAE-E116 · directory││                                                              ││  Camera     Panasonic AG-CX350  ▾                │
+│  ● files match an ingested mag ││ Dump status  ● files match an ingested mag                   ││  Format     MOV  ▾                               │
+│                                ││              The files match a mag ingested here from another││  Gamma      Rec.709  ▾                           │
+│  Sony A7 III            97.6 MB││              volume (an image or copy of this card). This    ││  Gamut      Rec.709  ▾                           │
+│  Sony-ILCE-7M3 · directory     ││              card itself was not dumped here.                ││  Shoot day  27/11/2026  guessed                  │
+│  ● files match an ingested mag ││                                                              ││  Notes      (optional)                           │
+│                                ││ One frame rate and one resolution for the whole card. Shows  ││  Model      AG-CX350 (from card)                 │
+│  Sony NEX-VG20          97.6 MB││ "mixed" when clips differ. No file list.                     ││  Location   (pick one)  ▾                        │
+│  Sony-NEX-VG20 · directory     ││                                                              ││  Operator   (not set)  ▾                         │
+│  ● 2 copies · on server        ││                                                              ││ ✓ camera  ✓ gamma/gamut  ✗ location              │
+│                                ││                                                              ││ ✓ project  ✓ shoot day  ✓ target                 │
+│  Sony PXW-FS5          232.0 MB││                                                              ││                                                  │
+│  Sony-PXW-FS5 · directory      ││                                                              ││                                                  │
+└────────────────────────────────┘└──────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
+┌ Ingest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_?_CX350_video_…                                                   │
+│ Next: Still needed: location.                                                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.6 GB used / 11.3 GB free  · 14 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ card selected   Panasonic-AG-CX350                                                                                                                 │
+│ model hint      AG-CX350 (XML inside the clip)                                                                                                     │
+│ guessed         camera panasonic-ag-cx350                                                                                                          │
+│ probe done      4 clips · 176.6 MB · 27/11/2026  19:07 – 19:09                                                                                     │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

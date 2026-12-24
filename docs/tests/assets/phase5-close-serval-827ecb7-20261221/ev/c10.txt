@@ -1,0 +1,7 @@
+== C10 2026-12-21T21:15:28Z
+$ magvault zmags new sdzz --role backup </dev/null
+error: sdzz is not a raw, unused drive here (see `magvault zmags drives`)
+rc=1
+$ magvault zmags new sdzz </dev/null
+error: zmags new needs --role primary|backup
+rc=1

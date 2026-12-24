@@ -1,0 +1,6 @@
+cd /; M=/srv/magvault/mags; F=20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71; EF=/srv/magvault/event_folder
+U(){ echo "\$ [$W] $*"; sudo -n -u $W "$@" 2>&1 | head -6; echo "rc=${PIPESTATUS[0]}"; }
+W=mvtestreader; date -u +%T
+U ls $M/$F; U cat $EF/readers/share.txt
+echo "-- database, logs, config"; U ls /srv/magvault/db; U head -c 16 /srv/magvault/db/magvault.sqlite; U ls /srv/magvault/logs; U head -c 60 /srv/magvault/logs/$(date -u +%F).log; U ls /home/magvault/config; U cat /home/magvault/config/path.conf; U ls /home/magvault
+U ls /srv/magvault/proxies; U ls /srv/magvault/bins

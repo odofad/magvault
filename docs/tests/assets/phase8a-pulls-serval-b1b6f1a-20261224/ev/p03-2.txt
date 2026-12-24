@@ -1,0 +1,52 @@
+09:52:14
+error: 2026_11_27_ServalTest_FX6_Mag20 is already on zmag-02
+copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-04 (backup) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-04 (backup) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-04 (backup) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-04 (backup) queued: rsync of the whole mag, then a hash check
+09:54:08
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    2.7 GB / 1.9 TB       10
+zmag-03   backup   forgotten                                   2.8 GB                0
+zmag-04   backup   here, mounted                     ONLINE    561.5 MB / 2.8 GB     4
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_A7III_Mag18 → zmag-04 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+2026_11_27_ServalTest_A7III_Mag18             ServalTest          97.6 MB   zmag-02 zmag-04
+2026_11_27_ServalTest_A7III_Mag23             ServalTest          97.6 MB   zmag-02 zmag-04
+2026_11_27_ServalTest_A7III_Mag25             ServalTest          97.6 MB   zmag-02 zmag-04
+2026_11_27_ServalTest_FX6_Mag20               ServalTest          726.3 MB  zmag-02 zmag-04
+2026-12-24T09:52:14Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-04 (backup) queued: rsync of the whole mag, then a has
+2026-12-24T09:52:15Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-02 (primary) queued: rsync of the whole mag, then a 
+2026-12-24T09:52:15Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-04 (backup) queued: rsync of the whole mag, then a h
+2026-12-24T09:52:15Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-02 (primary) queued: rsync of the whole mag, then a 
+2026-12-24T09:52:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-04 (backup) queued: rsync of the whole mag, then a h
+2026-12-24T09:52:16Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-02 (primary) queued: rsync of the whole mag, then a 
+2026-12-24T09:52:17Z  INFO   zmag      zmag-copy by magvault: copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-04 (backup) queued: rsync of the whole mag, then a h
+2026-12-24T09:52:19Z  INFO   zmag      copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 to zmag-04 started (rsync, whole mag)
+2026-12-24T09:53:09Z  INFO   zmag      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 copied to zmag-04 and verified (copy 2)
+2026-12-24T09:53:10Z  INFO   events    event 131 zmag-copy-done written: 20261224T095309Z-00000131-zmag-copy-done.txt
+2026-12-24T09:53:14Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-02 started (rsync, whole mag)
+2026-12-24T09:53:17Z  INFO   zmag      20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 copied to zmag-02 and verified (copy 1)
+2026-12-24T09:53:19Z  INFO   events    event 132 zmag-copy-done written: 20261224T095317Z-00000132-zmag-copy-done.txt
+2026-12-24T09:53:22Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 to zmag-04 started (rsync, whole mag)
+2026-12-24T09:53:26Z  INFO   zmag      20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 copied to zmag-04 and verified (copy 2)
+2026-12-24T09:53:28Z  INFO   events    event 133 zmag-copy-done written: 20261224T095326Z-00000133-zmag-copy-done.txt
+2026-12-24T09:53:33Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-02 started (rsync, whole mag)
+2026-12-24T09:53:36Z  INFO   zmag      20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a copied to zmag-02 and verified (copy 1)
+2026-12-24T09:53:36Z  INFO   events    event 134 zmag-copy-done written: 20261224T095336Z-00000134-zmag-copy-done.txt
+2026-12-24T09:53:41Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a to zmag-04 started (rsync, whole mag)
+2026-12-24T09:53:44Z  INFO   zmag      20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a copied to zmag-04 and verified (copy 2)
+2026-12-24T09:53:45Z  INFO   events    event 135 zmag-copy-done written: 20261224T095344Z-00000135-zmag-copy-done.txt
+2026-12-24T09:53:51Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-02 started (rsync, whole mag)
+2026-12-24T09:53:55Z  INFO   zmag      20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de copied to zmag-02 and verified (copy 1)
+2026-12-24T09:53:55Z  INFO   events    event 136 zmag-copy-done written: 20261224T095355Z-00000136-zmag-copy-done.txt
+2026-12-24T09:54:00Z  INFO   zmag      copy of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de to zmag-04 started (rsync, whole mag)
+2026-12-24T09:54:03Z  INFO   zmag      20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de copied to zmag-04 and verified (copy 2)
+2026-12-24T09:54:04Z  INFO   events    event 137 zmag-copy-done written: 20261224T095403Z-00000137-zmag-copy-done.txt

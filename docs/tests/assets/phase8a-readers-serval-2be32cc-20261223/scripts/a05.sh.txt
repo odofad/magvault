@@ -1,0 +1,17 @@
+cd /; M=/srv/magvault/mags; EF=/srv/magvault/event_folder; CF=/home/magvault/config
+date -u +%FT%TZ
+sudo -n -u mvtestreader python3 - f8e1d14f 85b81c36 31133ffc < /tmp/a05.py 2>&1
+echo "== cleanup"; ls -l /tmp/mvtest-*; sudo -n -u mvtestreader rm -f /tmp/mvtest-1 /tmp/mvtest-2 /tmp/mvtest-3; ls /tmp/mvtest-* 2>&1
+U(){ echo "\$ [$W] $*"; sudo -n -u $W "$@" 2>&1 | head -3; echo "rc=${PIPESTATUS[0]}"; }
+W=mvtestreader; MG=$M/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71; MF=$MG/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+echo "== A05.3 closed"
+U ls $M/.incoming; U ls $M/.incoming/.clients; U ls $M/.incoming/.clients/claude-vm; U ls $M/.incoming/.clients/claude-vm/library
+U ls /srv/magvault/db; U head -c 1 /srv/magvault/db/magvault.sqlite; U ls /srv/magvault/logs; U head -c 1 /srv/magvault/logs/$(date -u +%F).log
+U ls $CF; U head -c 1 $CF/path.conf
+U ls $EF/inbox/admin; U ls $EF/answers/admin; U ls $EF/inbox/claude-vm; U ls $EF/library; U head -c 1 $EF/library/catalogue-1.sqlite
+MV=$M/20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d/.magvault; sudo ls -la $MV; U ls $MV
+echo "== A05.4 changes (before: $(sudo stat -c '%x|%a|%h' $MF))"
+U touch -c -a $MF; U chmod u+r $MF; U ln $MF /tmp/mvtest-link; U mv $MG $MG-a05; U mkdir $MG/a05; U mkdir /srv/magvault/proxies/a05; U mkdir /srv/magvault/bins/a05
+sudo -n -u mvtestreader test -w $MG && echo "test -w mag folder: writable" || echo "test -w mag folder: not writable"
+echo "after: $(sudo stat -c '%x|%a|%h' $MF)"; ls -d /tmp/mvtest-link $MG-a05 $MG/a05 /srv/magvault/proxies/a05 /srv/magvault/bins/a05 2>&1
+echo "== A05.5"; W=llmtest; U ls $MG; W=magvaultclient; U ls $MG

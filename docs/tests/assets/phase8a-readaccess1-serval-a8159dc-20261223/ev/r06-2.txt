@@ -1,0 +1,26 @@
+10:56:34
+copy of 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+rc=0
+10:56:41
+zmag     zmag-02
+role     primary
+where    here, mounted
+health   ONLINE
+
+mags (4)
+  2011_05_01_P-Close_VG20_Mag01                 97.6 MB   complete  
+  2011_05_01_ServalTest_VG20_Mag15              97.6 MB   complete  
+  2026_11_27_ServalTest_A7III_Mag04             97.6 MB   complete  
+  2026_11_27_ServalTest_A7III_Mag13             97.6 MB   complete  
+2026-12-23T10:56:34Z  INFO   zmag      zmag-copy by magvault: copy of 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+2026-12-23T10:56:37Z  INFO   zmag      copy of 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b to zmag-02 started (rsync, whole mag)
+2026-12-23T10:56:41Z  INFO   zmag      20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b copied to zmag-02 and verified (copy 1)
+2026-12-23T10:56:41Z  INFO   events    event 74 zmag-copy-done written: 20261223T105641Z-00000074-zmag-copy-done.txt
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       4
+
+auto-backup  off
+copies       none under way
+last copy    2011_05_01_ServalTest_VG20_Mag15 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted

@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · 0 mag(s)  · requires none          ║│  ServalTest                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · 13 mag(s)  · requires 25 fps       ║│  Mags       13                                                 │
+║                                                    ║│  Created    2026-12-21T13:58:56Z                               │
+║ Temp projects (T): waiting for a producer          ║│  Approved   2026-12-21T13:58:56Z by magvault                   │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps       ║│                                                                │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps       ║│  e edit name / requirements · c close                          │
+║                                                    ║│                                                                │
+║                                                    ║│  Project log (latest first)                                    │
+║                                                    ║│  2026-12-21T19:05  WARN  Camera footage does not meet project  │
+║                                                    ║│  requirements. Mag                                             │
+║                                                    ║│  20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edb│
+║                                                    ║│  c7c84: frame rate 50 fps (project requires 25 fps)            │
+║                                                    ║│  2026-12-21T14:21  WARN  Camera footage does not meet project  │
+║                                                    ║│  requirements. Mag                                             │
+║                                                    ║│  20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b971│
+║                                                    ║│  5d573c: frame rate mixed: 50 fps, 25i (project requires 25    │
+║                                                    ║│  fps)                                                          │
+║                                                    ║│  … 11 older line(s): magvault projects show ServalTest --all   │
+║                                                    ║│                                                                │
+║                                                    ║│  Mags (13)                                                     │
+║                                                    ║│  ServalTest…Mag01  CX350     25i/50 fps  2026-11-27  0/4       │
+║                                                    ║│  ServalTest…Mag02  AX53      25i/25/50 … 2026-11-27  0/3       │
+║                                                    ║│  ServalTest…Mag03  FX6       50 fps      2026-11-27  0/2       │
+║                                                    ║│  ServalTest…Mag04  A7III     50 fps      2026-11-27  0/1       │
+║                                                    ║│  ServalTest…Mag05  VG20      25i/50 fps  2011-05-01  0/2       │
+║                                                    ║│  ServalTest…Mag06  FS5       25i/25/50 … 2015-01-01  0/4       │
+║                                                    ║│  ServalTest…Mag07  FS7       25i/50 fps  2026-11-27  0/3       │
+║                                                    ║│  … 6 more: the Library, or magvault mags --project             │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · z zmag · l lists · r · Esc · F1
+

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  new zmag  ·  magvault · admin                                                                server running
+╔ 1 Raw drives (mark 2 to 12) ════════════════════════════════════════════════╗┌ 2 Confirm ──────────────────────────────────────────────────────────┐
+║                                                                             ║│                                                                     │
+║ drive      model      serial       size     state                           ║│ name          zmag-04  (auto-generated, next free)                  │
+║   [x] loop5  loop devi…              3.2 GB   raw                           ║│ role           primary  [backup]   ←→ chooses                       │
+║ ▶ [x] loop6  loop devi…              3.2 GB   raw                           ║│ layout        [mirror]                                              │
+║   [ ] loop7  loop devi…              3.2 GB   raw                           ║│   2 drives · 1 may fail · about 3.1 GB usable                       │
+║                                                                             ║│                                                                     │
+║ 2 marked (2 to 12)                                                          ║│ fixed properties                                                    │
+║                                                                             ║│   recordsize=1M                                                     │
+║ Space mark / unmark                                                         ║│   compression=lz4                                                   │
+║ Only drives with no pool and no partitions are listed.                      ║│   atime=off                                                         │
+║ A disk with two paths is one drive (one row).                               ║│   magvault:type=zmag                                                │
+║                                                                             ║│   setuid, devices, exec, sharenfs, sharesmb=off                     │
+║ Pools already on the system (not listed, never touched):                    ║│   magvault:role=backup                                              │
+║   wildraid  not a zmag, ignored    ╔ sudo ════════════════════════════════════════════════════════════════════╗                                    │
+║                                    ║                                                                          ║be erased.                          │
+║                                    ║  Create zmag-04 (backup, mirror) from loop5 loop6 needs your sudo        ║                                    │
+║                                    ║  password.                                                               ║                                    │
+║                                    ║                                                                          ║reate).                             │
+║                                    ║  Password  ▏                                                             ║                                    │
+║                                    ║                                                                          ║ncel                                │
+║                                    ║  Enter run · Esc or Ctrl-C cancel (nothing is run)                       ║                                    │
+║                                    ║  The password goes to sudo only; it is never logged.                     ║                                    │
+║                                    ╚══════════════════════════════════════════════════════════════════════════╝at /mnt/zmags/zmag-04.              │
+║                                                                             ║│     New zmag then appears in the contents pane.                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+║                                                                             ║│                                                                     │
+╚═════════════════════════════════════════════════════════════════════════════╝└─────────────────────────────────────────────────────────────────────┘
+ ↑↓ move · Space mark · l layout · ←→ role · Tab pane · Enter create (sudo password) · F1 · Esc back
+

@@ -1,0 +1,4 @@
+seen: /mnt/zmags/zmag-02/mags/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/.A019C001_26112750.MXF.smjxHH at 18:44:23.404
+kill -9 2203077 rc 0 18:44:23.451
+ls: cannot access '/mnt/zmags/zmag-02/mags/*319f3784*/XDROOT/Clip/.A019C001*': No such file or directory
+serve active pid 2207799 18:44:29

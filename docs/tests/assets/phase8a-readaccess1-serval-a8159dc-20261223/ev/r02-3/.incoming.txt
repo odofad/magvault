@@ -1,0 +1,12 @@
+128 8 1797792325.5628299890 magvault:magvault-spool 2770 d .clients
+132978 3 1797964875.6948082840 magvaultclient:magvault-spool 2770 d .clients/claude-vm/library
+132980 206 1797964875.6948082840 magvaultclient:magvault-spool 640 f .clients/claude-vm/library/b7b71885-62bd-41d0-b1e2-be70004642f7.req
+141012 3 1797637311.7145737270 magvaultclient:magvault-spool 2770 d .clients/magvault-client
+18296 2 1797631793.5861148480 magvaultclient:magvault-spool 2770 d .clients/p5-gen
+22410 2 1797431447.1367728180 magvaultclient:magvault-spool 2770 d .clients/serihopper
+231144 2 1797431650.0797143950 magvaultclient:magvault-spool 2770 d .clients/kmcheck
+231418 34 1798013838.5744439790 magvault:magvault 777 l .results
+34052 3 1797637311.7115738590 magvaultclient:magvault-spool 2770 d .clients/magvault-client/library
+34054 25 1797637311.4535852120 magvaultclient:magvault-spool 660 f .clients/magvault-client/library/seq
+48740 3 1798014322.9260632890 magvaultclient:magvault-spool 2770 d .clients/claude-vm
+4886 2 1797123569.4323817990 magvaultclient:magvault-spool 2770 d .clients/rafiki

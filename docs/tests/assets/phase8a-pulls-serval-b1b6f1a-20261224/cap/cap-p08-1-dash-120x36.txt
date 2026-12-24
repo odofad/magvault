@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                                  server running
+╔ Modules ═══════════════════╗┌ Status ────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                        │
+║  ▶ m  Project manager      ║│  Server       running                                                                  │
+║    g  Logging              ║│                                                                                        │
+║    l  Library              ║│  Projects     1 open real · 5 temp (T) · 2 closed                                      │
+║    e  Export bins          ║│  Waiting      6 mag(s) in temp projects, for a producer to                             │
+║    v  Logs                 ║│               merge or approve them (m Project manager)                                │
+║    t  Encoder              ║│  Encoder      0 job(s) queued                                                          │
+║    s  Settings             ║│  Health       ok                                                                       │
+║    k  Key module           ║│  Cold pulls   2026_11_27_ServalTest_FX6_Mag20 asked by program mvtestask: dock zmag-02 │
+║    z  Zmag manager         ║│               2026_11_27_ServalTest_A7III_Mag23 asked by program mvtestask: dock       │
+║    p  Profile Editor       ║│zmag-02                                                                                 │
+║                            ║│               2026_11_27_ServalTest_A7III_Mag25 asked by program mvtestask: dock       │
+║  ↑↓ move · Enter open      ║│zmag-02                                                                                 │
+║                            ║│               and 1 more: z, then u                                                    │
+║                            ║│  Snapshots    1.6 GB held · about 561.9 MB can be freed                                │
+║                            ║│               3 of mags, 3 of proxies · newest 1 hour ago                              │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+╚════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit
+

@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Logging  ·  ServalTest  ·  magvault · admin                                     server running
+╔ 1 Mags ══════════════════════╗┌ 3 Player ────────────────────────────────┐┌ 4 Log clip ──────────────────────────────┐
+║  mag                logged   ║│                             ● proxy ready││                                          │
+║▶ ServalTest_FX6_Mag03   0/2  ║│                                          ││  Description                             │
+║  ServalTest_FS7_Mag09   0/3  ║│                                          ││  ┌─────────────────────────────────────┐ │
+║  ServalTest_A7III_Mag13 0/1  ║│                                          ││  │ what is happening                   │ │
+║  ServalTest_A7III_Mag04 0/1  ║│                                          ││  └─────────────────────────────────────┘ │
+║  ServalTest_A7III_Mag10 0/1  ║│                                          ││  Tags                                    │
+║  ServalTest_AX53_Mag02  0/3  ║│                                          ││  none · Enter to add                     │
+║  ServalTest_FS7_Mag07   0/3  ║│                                          ││  Rating    ☆☆☆☆☆    1-5 sets · 0 clears  │
+║  ServalTest_CX350_Mag01 0/4  ║│                                          ││  Slow motion   [ ]   m                   │
+║  ServalTest_FS5_Mag06   0/4  ║│                                          ││  Technical note                          │
+║  ServalTest_VG20_Mag11  0/2  ║│                                          ││  ┌─────────────────────────────────────┐ │
+║  c  mark mag complete        ║│                                          ││  │ audio, focus, exposure…             │ │
+╚══════════════════════════════╝│                                          ││  └─────────────────────────────────────┘ │
+┌ 2 Clips ─────────────────────┐│     Playback comes in a later pass:      ││  Shot type                               │
+│▶ ○ XDROOT/Clip/PDTV-FX6_3985…││          mpv on the 320p proxy.          ││  wide  medium  close  aerial             │
+│  ○ XDROOT/Clip/PDTV-FX6_3986…││                                          ││  Camera operator                         │
+│                              ││                                          ││  none · Enter to add                     │
+│                              ││                                          ││  Director / Producer                     │
+│                              ││                                          ││  none · Enter to add                     │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││                                          ││                                          │
+│                              ││ XDROOT/Clip/PDTV-FX6_3985.MXF            ││                                          │
+│                              ││ 3840x2160 · 50 fps · 0:05                ││                                          │
+│  0 of 2 logged               ││                                          ││  Ctrl+Z undo · v revert from mag card    │
+│  ] next unlogged  [ previous ││                                          ││  saved ✓ on field exit                   │
+└──────────────────────────────┘└──────────────────────────────────────────┘└──────────────────────────────────────────┘
+ Tab pane · ↑↓ · Enter edit · 1-5 rate · m slow-mo · t tags · ][ unlogged · c done · v revert · Ctrl+Z undo · Esc
+

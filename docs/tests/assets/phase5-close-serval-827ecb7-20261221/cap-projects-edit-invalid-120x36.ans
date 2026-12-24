@@ -1,0 +1,36 @@
+[1m MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin[0m                                            [38;5;2mserver running[39m
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║[1m Unassigned: mags not sorted into a project yet[0m     ║│                                                                │
+║   Unassigned  · 0 mag(s)  · requires none          ║│[1m  ServalTest[0m                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║[1m Open real projects[0m                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · 13 mag(s)  · requires 25 fps       ║│  Mags       13                                                 │
+║                                                    ║│  Created    2026-12-21T13:58:56Z                               │
+║[1m Temp projects (T): waiting for a producer[0m          ║│  Approved   2026-12-21T13:58:56Z by magvault                   │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps       ║│                                                                │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps       ║│[38;5;8m  e edit name / requirements · c close[39m                          │
+║           ╔ Edit ServalTest ═════════════════════════════════════════════════════════════════════════════╗           │
+║           ║                                                                                              ║           │
+║           ║  Requirements apply to later ingests; old mags are not rewritten.                            ║[1m[38;5;3mt project [0m │
+║           ║                                                                                              ║           │
+║           ║  ▶ Name        ServalTest|▏                                                                  ║[1m[38;5;3m8c4-d2c5edb[0m│
+║           ║    Frame rate  ◀ 25 fps ▶                                                                    ║           │
+║           ║    Resolution  ◀ none ▶                                                                      ║[1m[38;5;3mt project [0m │
+║           ║    GOP         ◀ none ▶                                                                      ║           │
+║           ║                                                                                              ║[1m[38;5;3m85f4-d7b971[0m│
+║           ║[1m[38;5;3m  project name contains '|', which is the card field separator: "ServalTest|"[0m                 ║[1m[38;5;3mires 25 [0m   │
+║           ║                                                                                              ║           │
+║           ║[38;5;8m  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel[39m                ║[38;5;8mst --all[39m   │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                    ║│[1m  Mags (13)[0m                                                     │
+║                                                    ║│  ServalTest…Mag01  CX350     12.5i/25i/… 2026-11-27  0/4       │
+║                                                    ║│  ServalTest…Mag02  AX53      25i/25/50 … 2026-11-27  0/3       │
+║                                                    ║│  ServalTest…Mag03  FX6       50 fps      2026-11-27  0/2       │
+║                                                    ║│  ServalTest…Mag04  A7III     50 fps      2026-11-27  0/1       │
+║                                                    ║│  ServalTest…Mag05  VG20      25i/50 fps  2011-05-01  0/2       │
+║                                                    ║│  ServalTest…Mag06  FS5       25i/25/50 … 2015-01-01  0/4       │
+║                                                    ║│  ServalTest…Mag07  FS7       25i/50 fps  2026-11-27  0/3       │
+║                                                    ║│[38;5;8m  … 6 more: the Library, or magvault mags --project[39m             │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · z zmag · l lists · r · Esc · F1[39m
+

@@ -1,0 +1,4 @@
+B=/srv/magvault/bins; date -u +%FT%TZ
+echo '$ [magvault] magvault bins grant'; sudo -n -u magvault -i magvault bins grant; echo rc=$?
+for e in P8a-One P-Close; do M=$(sudo ls $B/$e | grep -v exportcard); F=$(sudo find "$B/$e/$M" -type f | grep -v '/\.' | head -1); sudo getfacl -p $B/$e "$B/$e/$M" "$F"; done
+echo "== log"; sudo tail -3 /srv/magvault/logs/2026-12-22.log

@@ -1,0 +1,5 @@
+2026-12-23T18:02:32Z  INFO   export    20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c in X04-Gone: copied and checked (12 file(s), 97563602 bytes)
+2026-12-23T18:02:32Z  INFO   export    X04-Gone is complete: 1 mag(s), every file checked
+2026-12-23T18:02:32Z  INFO   events    event 87 export-done written: 20261223T180232Z-00000087-export-done.txt
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:02 X04-Gone
+17

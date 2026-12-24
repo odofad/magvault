@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+┌ 1 Projects ────────────┐╔ 2 Mags ══════════════════════════════╗┌ 3 Clips ─────────────────────────┐┌ 4 Details ───────────────────────────────────┐
+│                        │║                                      ║│                                  ││                                              │
+│  Unassigned            │║  20110501_Maasai-Mara_VG20_vi… warm  ║│▶  XDROOT/Clip/PDTV-FX6_3985.MXF  ││ 2026_11_27_ServalTest_FX6_Mag03              │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│   XDROOT/Clip/PDTV-FX6_3986.MXF  ││                                              │
+│▶ ServalTest            │║  20110501_Maasai-Mara_VG20_vi… warm  ║│                                  ││ state     warm                               │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│                                  ││ camera    sony-ilme-fx6                      │
+│  P-Close (T)           │║  20110501_Lake-Natron_VG20_vi… warm  ║│                                  ││ project   ServalTest (Mag03)                 │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│                                  ││ shoot day 2026-11-27                         │
+│  P-Fix (T)             │║  20150101_Ngorongoro-Crater_F… warm  ║│                                  ││ location  Serengeti                          │
+│  open                  │║  25, 25i, 50 fps · 0/4 logged        ║│                                  ││ kind      video                              │
+│  P-LetGo (T)           │║  20240717_Serengeti_FX6_video  warm  ║│                                  ││ fps       50                                 │
+│  open                  │║  fps ? · 0/0 logged                  ║│                                  ││ clips     2 (0 logged)                       │
+│  P-Sync (T)            │║  20261127_Olduvai-Gorge_A7III… warm  ║│                                  ││ size      726.3 MB in 12 files               │
+│  open                  │║  50 fps · 0/1 logged                 ║│                                  ││ exports   P8a-One queued                     │
+│  P-Sync2 (T)           │║  20261127_Olduvai-Gorge_A7III… warm  ║│                                  ││                                              │
+│  open                  │║  50 fps · 0/1 logged                 ║│                                  ││ mag folder                                   │
+│  P8a-Closed            │║  20261127_Serengeti_A7III_vid… warm  ║│                                  ││ 20261127_Serengeti_FX6_video_                │
+│  closed                │║  50 fps · 0/1 logged                 ║│                                  ││ 668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5         │
+│                        │║  20261127_Ngorongoro-Crater_A… warm  ║│                                  ││ mag id                                       │
+│                        │║  25, 25i, 50 fps · 0/3 logged        ║│                                  ││ 668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5         │
+│                        │║  20261127_Maasai-Mara_CX350_v… warm  ║│                                  ││                                              │
+│                        │║  25i, 50 fps · 0/4 logged            ║│                                  ││ clip  XDROOT/Clip/PDTV-FX6_3985.MXF          │
+│                        │║  20261127_Maasai-Mara_FS7_vid… warm  ║│                                  ││                                              │
+│                        │║  25i, 50 fps · 0/3 logged            ║│                                  ││                                              │
+│                        │║  20261127_Serengeti_FS7_video  warm  ║│                                  ││                                              │
+│                        │║  25i, 50 fps · 0/3 logged            ║│                                  ││                                              │
+│                        │║▶ 20261127_Serengeti_FX6_video  warm  ║│                                  ││                                              │
+│                        │║  50 fps · 0/2 logged                 ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║ warm = online on server              ║│                                  ││ e export the mag                             │
+│                        │║ cold = on a zmag only                ║│ read-only: mags are              ││ E export the project                         │
+│ open + closed shown    │║ hot & cold = both                    ║│ exported whole                   ││ / search                                     │
+└────────────────────────┘╚══════════════════════════════════════╝└──────────────────────────────────┘└──────────────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+ 20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5 added again to P8a-One (1 mag(s)); its copy is queued

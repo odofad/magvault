@@ -1,0 +1,18 @@
+2026-12-24T09:23:54Z
+== P00.1 backup
+ok
+schema|12
+total 9060
+drwx------   5 magvault magvault             4096 Dec 24 09:23 .
+drwxr-x---+ 32 magvault magvault             4096 Dec 24 09:23 ..
+drwxr-xr-x+  5 magvault magvault-producer    4096 Dec 23 23:09 config
+drwxr-xr-x   2 root     magvault-producer    4096 Dec 23 22:05 etc-magvault
+-rwxr-xr-x   1 root     root              7792960 Dec 23 21:52 magvault
+-rwxr-xr-x   1 root     root              1017672 Dec 23 21:52 magvault-helper
+-rw-r--r--   1 root     root                  354 Dec 12 23:45 magvault-serve.service
+drwxr-xr-x   2 root     root                 4096 Dec 21 20:50 magvault-serve.service.d
+-rw-r--r--   1 magvault magvault           438272 Dec 24 09:23 magvault.sqlite
+7b8813b5c172665a4f6d2aa97f3138fb108e8136428245c9ea51cad7d542a45d  /home/magvault/backup-20261224-preb1b6f1a/magvault.sqlite
+362b408ff66b5a27b97ee08640c1fb89ac8723e76bb30ffea9b1c7cec001814c  /home/magvault/backup-20261224-preb1b6f1a/magvault
+0ba1bc53b69b917602274399280da3b83bbad98c34459234af59d104d70b7bb2  /home/magvault/backup-20261224-preb1b6f1a/magvault-helper
+2026-12-24T09:23:54Z

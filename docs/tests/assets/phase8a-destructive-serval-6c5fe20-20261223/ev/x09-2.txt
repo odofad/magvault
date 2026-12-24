@@ -1,0 +1,45 @@
+18:29:09
+$ zfs set quota=none wildraid/magvault/mags
+rc=0
+wildraid/magvault/mags	quota	none
+$ magvault sync
+sync 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e (local staging) …
+copying with rsync → magvaultclient@10.66.0.9:20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e/
+         32,768B   0%       0B/s    0:00:00       12,386,304B   2%   12.3MB/s    0:00:41       23,658,496B   4%   11.8MB/s    0:00:42       34,930,688B   6%   11.6MB/s    0:00:41       46,202,880B   8%   11.5MB/s    0:00:41       57,081,856B  10%   11.1MB/s    0:00:41       68,386,816B  13%   11.1MB/s    0:00:40       79,626,240B  15%   11.1MB/s    0:00:39       90,931,200B  17%   11.1MB/s    0:00:38      102,203,392B  19%   11.2MB/s    0:00:37      113,049,600B  21%   11.1MB/s    0:00:36      124,321,792B  23%   11.1MB/s    0:00:35      135,561,216B  26%   11.1MB/s    0:00:34      146,800,640B  28%   11.1MB/s    0:00:33      157,974,528B  30%   11.2MB/s    0:00:32      168,689,664B  32%   11.1MB/s    0:00:31      179,961,856B  34%   11.1MB/s    0:00:30      191,234,048B  36%   11.1MB/s    0:00:29      202,506,240B  38%   11.1MB/s    0:00:28      213,778,432B  41%   11.2MB/s    0:00:27      223,903,744B  43%   10.9MB/s    0:00:26      235,175,936B  45%   11.0MB/s    0:00:25      246,448,128B  47%   10.9MB/s    0:00:24      257,720,320B  49%   10.9MB/s    0:00:23      268,992,512B  51%   11.1MB/s    0:00:22      280,363,008B  53%   11.1MB/s    0:00:21      291,569,664B  56%   11.1MB/s    0:00:20      302,972,928B  58%   11.1MB/s    0:00:19      314,245,120B  60%   11.2MB/s    0:00:18      324,993,024B  62%   11.1MB/s    0:00:17      336,232,448B  64%   11.1MB/s    0:00:16      347,373,568B  66%   11.1MB/s    0:00:15      358,645,760B  69%   11.1MB/s    0:00:14      369,917,952B  71%   11.2MB/s    0:00:13      379,997,232B  73%   11.2MB/s    0:00:34 (xfr#1, to-chk=11/19)    379,999,744B  73%   11.2MB/s    0:00:34 (xfr#2, to-chk=10/19)    380,786,176B  73%   11.1MB/s    0:00:12      381,011,456B  73%   11.1MB/s    0:00:34 (xfr#3, to-chk=9/19)     392,054,272B  75%   11.1MB/s    0:00:11      403,326,464B  77%   11.1MB/s    0:00:10      414,598,656B  79%   11.1MB/s    0:00:09      425,936,384B  82%   11.3MB/s    0:00:08      436,815,360B  84%   11.1MB/s    0:00:07      448,022,016B  86%   11.1MB/s    0:00:06      459,294,208B  88%   11.1MB/s    0:00:05      470,533,632B  90%   11.1MB/s    0:00:04      478,039,088B  92%   11.1MB/s    0:00:42 (xfr#4, to-chk=8/19)    478,041,324B  92%   11.1MB/s    0:00:42 (xfr#5, to-chk=7/19)    479,022,316B  92%   11.1MB/s    0:00:42 (xfr#6, to-chk=6/19)    481,807,596B  92%   11.2MB/s    0:00:03      492,522,732B  94%   11.1MB/s    0:00:02      503,794,924B  97%   11.1MB/s    0:00:01      515,067,116B  99%   11.1MB/s    0:00:00      518,446,376B  99%   11.1MB/s    0:00:46 (xfr#7, to-chk=5/19)    518,448,895B  99%   11.1MB/s    0:00:46 (xfr#8, to-chk=4/19)    519,294,719B  99%   11.1MB/s    0:00:46 (xfr#9, to-chk=3/19)    519,298,754B  99%   11.1MB/s    0:00:46 (xfr#10, to-chk=1/19)    519,299,124B  99%   11.1MB/s    0:00:46 (xfr#11, to-chk=0/19)    519,299,124B  99%   11.1MB/s    0:00:46 (xfr#11, to-chk=0/19)    519,299,124B  99%   11.1MB/s    0:00:46 (xfr#11, to-chk=0/19)    519,299,124B  99%   11.1MB/s    0:00:46 (xfr#11, to-chk=0/19)
+synced    20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e  (local staging)
+kept      20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5  (local staging: on the server; kept in staging until a second backup exists (field set))
+1 synced, 0 failed
+rc=0
+18:30:21
+2026-12-23T18:30:18Z  INFO   ingest    Mag 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e committed from client claude-vm · 519.3 MB · 12 files, 3 clips · project ServalTest
+ok        20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e
+750 magvault:magvault /srv/magvault/mags/20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e
+total 35
+drwxrws---+ 3 magvaultclient magvault-spool 3 Dec 23 18:30 .
+drwxrws---+ 8 magvault       magvault-spool 8 Dec 20 18:45 ..
+drwxrws---+ 2 magvaultclient magvault-spool 3 Dec 22 18:41 library

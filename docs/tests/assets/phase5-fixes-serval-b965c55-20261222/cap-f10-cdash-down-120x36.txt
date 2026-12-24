@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Dashboard                                                                     ◐ server up, committer down
+╔ 1 Modules ═════════════╗┌ Next ──────────────────────────────────────────────────────────────────────────────────────┐
+║                        ║│ The server's committer is down: ingest still copies locally; sync waits.                   │
+║▶ [i] Ingest            ║└────────────────────────────────────────────────────────────────────────────────────────────┘
+║                        ║┌ 2 Server ───────────────────────────────────┐┌ 3 Local media ──────────────────────────────┐
+║  [j] Job card          ║│                                             ││                                             │
+║                        ║│ ◐ server up, committer down                 ││ Local staging   14 mag(s) on the server, kep│
+║  [g] Logging           ║│ The server answers but does not commit      ││                 ███░░░░░░░░░░░░░  2.6 GB use│
+║                        ║│ (magvault serve is not running).            ││ No field drive connected.                   │
+║  [l] Library           ║│                                             ││                                             │
+║                        ║│                                             ││                                             │
+║  [h] Server dashboard  ║│                                             ││                                             │
+║                        ║└─────────────────────────────────────────────┘└─────────────────────────────────────────────┘
+║  [s] Settings          ║┌ 4 Recent activity ─────────────────────────────────────────────────────────────────────────┐
+║                        ║│ 21:36  pulled 2 proxies of mag 2011-05-01 Maasai-Mara VG20                                 │
+║ g h: later phases      ║│ 21:36  pulled 2 proxies of mag 2011-05-01 Maasai-Mara VG20                                 │
+║                        ║│ 21:36  ⚠ Job card of ServalTest not changed: this key is not a producer key; the Job card  │
+║ ↑↓ move   Enter open   ║│ is read-only for it                                                                        │
+║ y sync   r refresh     ║│ 21:36  ⚠ Job card of ServalTest not changed: this key is not a producer key; the Job card  │
+║ d details   F1 help    ║│ is read-only for it                                                                        │
+║ q quit                 ║│ 21:35  prepare cancelled; nothing written                                                  │
+║                        ║│ 21:35  prepare cancelled; nothing written                                                  │
+║                        ║│ 20:54  Mag 2011-05-01 Maasai-Mara VG20: magcard now names it 2011_05_01_P-Close_VG20_Mag01 │
+║                        ║│ (local staging; previous card backed up)                                                   │
+║                        ║│ 20:53  people synced: 2                                                                    │
+║                        ║│ 20:53  locations synced: 5 in use                                                          │
+║                        ║│ 20:53  Mag 2011-05-01 Maasai-Mara VG20 ingested on client (97.6 MB) · 12 files, 2 clips ·  │
+║                        ║│ project P-Close                                                                            │
+║                        ║│ 20:53  Mag 2011-05-01 Maasai-Mara VG20 committed on the server (magvaultclient@10.66.0.9)  │
+║                        ║│ 20:53  ⚠ project P-Close: Camera footage does not meet project requirements. Mag 2011-05-01│
+║                        ║│ Maasai-Mara VG20: frame rate mixed: 50 fps, 25i (project requires 25 fps)                  │
+║                        ║│                                                                                            │
+║                        ║│                                                                                            │
+║                        ║│                                                                                            │
+╚════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit

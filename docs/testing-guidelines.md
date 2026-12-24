@@ -123,6 +123,7 @@ These rules apply to every hardware test, whoever runs it (a person or a bot). T
 - Put the machine back as the prompt says, and record the end state the same way as the starting state.
 - Write the report to `docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/<same name>/`.
 - The report has: the status line; the rules kept (and any broken); a PASS / FAIL / SKIPPED table, one row per step; each step's evidence (log lines with timestamps, command output before / during / after); the screen review (section 11); numbered findings, each with a suggested fix; the sha256s; the backup location.
+- The report goes on a branch of its own. Once it has been read it is brought into `dev`, with its evidence, so that `dev` has every report.
 - Before committing, search the report and every capture for the password (`grep -F -f` against a file holding it, outside the repository). Say in the report that it was done.
 
 ## 11. Screen captures and the screen tour

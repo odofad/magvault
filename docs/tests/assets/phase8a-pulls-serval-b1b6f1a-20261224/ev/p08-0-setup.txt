@@ -1,0 +1,74 @@
+== evict 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+Connection to 10.66.0.9 closed.
+EXIT 0
+== evict 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1
+20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+Connection to 10.66.0.9 closed.
+EXIT 0
+== evict 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a
+20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+Connection to 10.66.0.9 closed.
+EXIT 0
+== evict 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+Connection to 10.66.0.9 closed.
+EXIT 0
+== purge
+purge deletes the mags' folders from the server (their zmag copies stay). Go ahead? [y/N] y
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 cleared from the server; its 726.3 MB are deleted next (sudo); its copies stay on zmag-02, zmag-04
+20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-02, zmag-04
+20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-02, zmag-04
+20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de cleared from the server; its 97.6 MB are deleted next (sudo); its copies stay on zmag-02, zmag-04
+The files wait in the mags folder: `magvault zmags clear` deletes them (sudo).
+Connection to 10.66.0.9 closed.
+EXIT 0
+== clear
+Delete the cleared mags' files needs your sudo password: 
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 deleted; 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a deleted; 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 deleted; 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de deleted
+Connection to 10.66.0.9 closed.
+EXIT 0
+== eject zmag-02
+Eject zmag-02 needs your sudo password: 
+zmag-02 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+== eject zmag-04
+Eject zmag-04 needs your sudo password: 
+zmag-04 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+== ask 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-02 is docked
+== ask 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 is asked for; it comes back once zmag-02 is docked
+== ask 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for; it comes back once zmag-02 is docked
+== ask 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is asked for; it comes back once zmag-02 is docked
+2026_11_27_ServalTest_FX6_Mag20             dock zmag-02        asked by program mvtestask since 2026-12-24 · P08 screens, 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is needed for the species review
+2026_11_27_ServalTest_A7III_Mag23           dock zmag-02        asked by program mvtestask since 2026-12-24 · P08 screens, 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 is needed for the species review
+2026_11_27_ServalTest_A7III_Mag25           dock zmag-02        asked by program mvtestask since 2026-12-24 · P08 screens, 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is needed for the species review
+2026_11_27_ServalTest_A7III_Mag18           dock zmag-02        asked by program mvtestask since 2026-12-24 · P08 screens, 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is needed for the species review
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  not plugged in (last seen 2026-12-24T10:39:56Z)          1.9 TB                10
+zmag-03   backup   forgotten                                   2.8 GB                0
+zmag-04   backup   not plugged in (last seen 2026-12-24T10:39:56Z)          2.8 GB                4
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_A7III_Mag18 → zmag-04 done
+pulls        2026_11_27_ServalTest_FX6_Mag20 asked by program mvtestask: dock zmag-02; 2026_11_27_ServalTest_A7III_Mag23 asked by program mvtestask: dock zmag-02; 2026_11_27_ServalTest_A7III_Mag25 asked by program mvtestask: dock zmag-02; 2026_11_27_ServalTest_A7III_Mag18 asked by program mvtestask: dock zmag-02
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted

@@ -1,0 +1,6 @@
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is cold (copies on zmag-02, zmag-03); its folder stays on the server until it is cleared from the recycle bin
+rc=0
+recycle bin (hot & cold: cold, the folder still on the server)
+  2026_11_27_ServalTest_FX6_Mag20               726.3 MB  zmag-02 zmag-03
+cleared, waiting to be deleted in /srv/magvault/mags
+  none

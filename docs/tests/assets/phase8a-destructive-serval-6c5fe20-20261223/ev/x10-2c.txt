@@ -1,0 +1,14 @@
+2026-12-23T18:42:48Z  INFO   library   export-create by magvault: export X10-Kill created for ServalTest
+2026-12-23T18:42:48Z  INFO   library   export-add by magvault: 20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea added to X10-Kill (1 mag(s)); its copy is queued
+2026-12-23T18:42:48Z  INFO   events    event 105 export-started written: 20261223T184248Z-00000105-export-started.txt
+2026-12-23T18:42:49Z  INFO   export    copying 20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea into X10-Kill
+2026-12-23T18:42:55Z  INFO   export    1 export copy(ies) that were running when serve stopped are queued again
+2026-12-23T18:42:55Z  INFO   export    export worker started: 1 mag(s) waiting
+2026-12-23T18:42:55Z  INFO   export    checking 20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea in X10-Kill
+2026-12-23T18:43:05Z  INFO   export    20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea in X10-Kill: already there and checked (12 file(s), 519297028 bytes)
+2026-12-23T18:43:05Z  INFO   export    X10-Kill is complete: 1 mag(s), every file checked
+2026-12-23T18:43:06Z  INFO   events    event 106 export-done written: 20261223T184305Z-00000106-export-done.txt
+X10-Kill
+done|
+0f3c84052591699dab1e
+0f3c84052591699dab1e

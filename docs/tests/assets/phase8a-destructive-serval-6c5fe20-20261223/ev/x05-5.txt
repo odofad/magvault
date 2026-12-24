@@ -1,0 +1,9 @@
+18:14:17
+ls: cannot access '/srv/magvault/mags/*ca6919c6*': No such file or directory
+ls: cannot access '/srv/magvault/mags/*71b440a5*': No such file or directory
+ls: cannot access '/srv/magvault/mags/.clearing-*': No such file or directory
+NAME                            AVAIL        USED    USEDSNAP      USEDDS
+wildraid/magvault/mags  1927182987264  3896332288  1544990720  2351341568
+NAME                    AVAIL   USED  USEDSNAP  USEDDS
+wildraid/magvault/mags  1.75T  3.63G     1.44G   2.19G
+2026-12-23T18:14:05Z  INFO   zmag      Delete the cleared mags' files by magvault: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 deleted; 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f99

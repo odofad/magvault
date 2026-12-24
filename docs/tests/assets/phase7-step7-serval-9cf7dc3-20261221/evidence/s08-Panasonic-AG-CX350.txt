@@ -1,0 +1,34 @@
+== Panasonic-AG-CX350 13:59:44
+probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Panasonic-AG-CX350 …
+
+  source      /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Panasonic-AG-CX350
+  files       18 (4 clips, 0 sidecars, 14 other) · 176.6 MB
+  camera      Panasonic AG-CX350 [panasonic-ag-cx350]  (guessed)
+  model hint  AG-CX350 (XML inside the clip)  — confirm, or pass --model <name>
+  format      MOV  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2026-11-27  (guessed: earliest media creation time)
+  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
+  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server      magvaultclient@10.66.0.9 (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        50 fps  mixed · 4K  mixed · long-GOP
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 12.500i, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
+  location    Maasai-Mara
+  operator    Anna W Kirui
+  kind        video
+  folder      20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55/  (fixed for good)
+
+copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55/
+             15B   0%       0B/s    0:00:00               15B   0%       0B/s    0:00:00 (xfr#1, to-chk=31/32)     14,542,299B   8%    163MB/s    0:00:00 (xfr#2, to-chk=28/32)     14,544,399B   8%    162MB/s    0:00:00 (xfr#3, to-chk=26/32)     14,555,253B   8%    160MB/s    0:00:00 (xfr#4, to-chk=24/32)     14,571,637B   8%    160MB/s    0:00:00 (xfr#5, to-chk=20/32)     14,571,721B   8%    160MB/s    0:00:00 (xfr#6, to-chk=19/32)     14,572,327B   8%    160MB/s    0:00:00 (xfr#7, to-chk=17/32)     14,572,409B   8%    160MB/s    0:00:00 (xfr#8, to-chk=16/32)     14,572,987B   8%    160MB/s    0:00:00 (xfr#9, to-chk=14/32)     14,574,041B   8%    158MB/s    0:00:00 (xfr#10, to-chk=12/32)     24,392,153B  13%    158MB/s    0:00:00 (xfr#11, to-chk=10/32)     24,596,953B  13%    159MB/s    0:00:00 (xfr#12, to-chk=8/32)      24,873,433B  14%    151MB/s    0:00:00 (xfr#13, to-chk=7/32)     25,149,913B  14%    151MB/s    0:00:00 (xfr#14, to-chk=6/32)     34,587,097B  19%    169MB/s    0:00:00 (xfr#15, to-chk=4/32)     34,587,225B  19%    169MB/s    0:00:00 (xfr#16, to-chk=3/32)     97,959,093B  55%    189MB/s    0:00:00 (xfr#17, to-chk=1/32)    174,144,693B  98%    174MB/s    0:00:00      176,626,709B 100%    176MB/s    0:00:01 (xfr#18, to-chk=0/32)    176,626,709B 100%    176MB/s    0:00:01 (xfr#18, to-chk=0/32)    176,626,709B 100%    175MB/s    0:00:01 (xfr#18, to-chk=0/32)    176,626,709B 100%    175MB/s    0:00:01 (xfr#18, to-chk=0/32)
+copying with rsync → magvaultclient@10.66.0.9:20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55/
+             15B   0%       0B/s    0:00:00               15B   0%       0B/s    0:00:00 (xfr#1, to-chk=35/36)          3,435B   0%   3.42MB/s    0:00:00 (xfr#2, to-chk=34/36)     12,029,291B   6%   11.9MB/s    0:00:13       14,545,719B   8%   11.8MB/s    0:00:01 (xfr#3, to-chk=31/36)     14,547,819B   8%   11.8MB/s    0:00:01 (xfr#4, to-chk=29/36)     14,558,673B   8%   11.8MB/s    0:00:01 (xfr#5, to-chk=27/36)     14,575,057B   8%   11.8MB/s    0:00:01 (xfr#6, to-chk=23/36)     14,575,141B   8%   11.8MB/s    0:00:01 (xfr#7, to-chk=22/36)     14,575,747B   8%   11.9MB/s    0:00:01 (xfr#8, to-chk=20/36)     14,575,829B   8%   11.9MB/s    0:00:01 (xfr#9, to-chk=19/36)     14,576,407B   8%   11.9MB/s    0:00:01 (xfr#10, to-chk=17/36)     14,577,461B   8%   11.9MB/s    0:00:01 (xfr#11, to-chk=15/36)     23,293,749B  13%   11.6MB/s    0:00:13       24,395,573B  13%   11.6MB/s    0:00:02 (xfr#12, to-chk=13/36)     24,600,373B  13%   11.6MB/s    0:00:02 (xfr#13, to-chk=11/36)     24,876,853B  14%   11.6MB/s    0:00:02 (xfr#14, to-chk=10/36)     25,153,333B  14%   11.6MB/s    0:00:02 (xfr#15, to-chk=9/36)      34,459,445B  19%   11.4MB/s    0:00:12       34,590,517B  19%   11.4MB/s    0:00:03 (xfr#16, to-chk=7/36)     34,590,645B  19%   11.4MB/s    0:00:03 (xfr#17, to-chk=6/36)     45,731,765B  25%   11.4MB/s    0:00:11       56,840,117B  32%   11.2MB/s    0:00:10       67,719,093B  38%   11.1MB/s    0:00:09       78,860,213B  44%   11.1MB/s    0:00:08       90,132,405B  51%   11.1MB/s    0:00:07       97,962,513B  55%   11.2MB/s    0:00:08 (xfr#18, to-chk=4/36)    101,435,921B  57%   11.1MB/s    0:00:06      112,544,273B  63%   11.1MB/s    0:00:05      123,292,177B  69%   11.1MB/s    0:00:04      134,564,369B  76%   11.0MB/s    0:00:03      145,836,561B  82%   11.1MB/s    0:00:02      157,108,753B  88%   11.1MB/s    0:00:01      168,348,177B  95%   11.2MB/s    0:00:00      176,630,129B  99%   11.2MB/s    0:00:15 (xfr#19, to-chk=3/36)    176,635,899B  99%   11.2MB/s    0:00:15 (xfr#20, to-chk=1/36)    176,636,271B 100%   11.2MB/s    0:00:15 (xfr#21, to-chk=0/36)    176,636,271B 100%   11.2MB/s    0:00:15 (xfr#21, to-chk=0/36)    176,636,271B 100%   11.0MB/s    0:00:16 (xfr#21, to-chk=0/36)    176,636,271B 100%   11.0MB/s    0:00:16 (xfr#21, to-chk=0/36)
+local staging copy kept: on the server; kept in staging until a second backup exists (field set)
+ingested 20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server  committed
+  staging kept
+rc=0 secs=38

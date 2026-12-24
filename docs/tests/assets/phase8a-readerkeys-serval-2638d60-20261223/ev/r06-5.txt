@@ -1,0 +1,30 @@
+### -L 7999 -> serval 127.0.0.1:22
+ssh exit 0
+127.0.0.1: Connection closed by remote host
+127.0.0.1: Connection closed by remote host
+keyscan exit 1
+### -R 7998 on serval
+ssh exit 0
+0
+### -D 7997
+ssh exit 0
+curl exit 97
+### -A
+format: magvault-reader-folders/1
+folder: catalogue
+folder: mags
+exit 0
+/run/user/999
+/run/user/999/openssh_agent
+/run/user/999/snapd-session-agent.socket
+/run/user/999/pk-debconf-socket
+/run/user/999/gnupg
+/run/user/999/gnupg/S.keyboxd
+/run/user/999/gnupg/S.gpg-agent
+/run/user/999/gnupg/S.gpg-agent.ssh
+/run/user/999/gnupg/S.gpg-agent.extra
+/run/user/999/gnupg/S.gpg-agent.browser
+Received disconnect from 127.0.0.1 port 35710:11: disconnected by user
+Disconnected from user magvaultreader 127.0.0.1 port 35710
+Received disconnect from 127.0.0.1 port 35742:11: disconnected by user
+Disconnected from user magvaultreader 127.0.0.1 port 35742

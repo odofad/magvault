@@ -1,0 +1,7 @@
+22:18:07
+rsync exit 0
+total 156
+drwxr-s--- 2 ubuntu ubuntu     80 Dec 24 00:18 .
+drwxr-xr-x 3 ubuntu ubuntu     60 Dec 24 00:18 ..
+-rw-r----- 1 ubuntu ubuntu 155648 Dec 24 00:06 catalogue-1.sqlite
+-rw-r----- 1 ubuntu ubuntu    242 Dec 23 23:52 share.txt

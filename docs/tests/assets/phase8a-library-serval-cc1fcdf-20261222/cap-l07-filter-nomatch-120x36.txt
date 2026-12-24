@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                    server running
+┌ 1 Projects ────────┐╔ 2 Mags ════════════════════════╗┌ 3 Clips ───────────────┐┌ 4 Details ─────────────────────────┐
+│                    │║                                ║│                        ││                                    │
+│  Unassigned        │║  2011_05_01 VG20 Mag05   warm  ║│▶  …019C001_26112750.MXF││ 2026_11_27_ServalTest_FS7_Mag07    │
+│  open              │║  25i, 50 fps · 0/2 logged      ║│   …019C002_261127P3.MXF││                                    │
+│▶ ServalTest        │║  2011_05_01 VG20 Mag11   warm  ║│   …019C003_261127DT.MXF││ state     warm                     │
+│  open              │║  25i, 50 fps · 0/2 logged      ║│                        ││ camera    sony-pxw-fs7             │
+│  P-Close (T)       │║  2011_05_01 VG20 Mag12   warm  ║│                        ││ shoot day 2026-11-27               │
+│  open              │║  25i, 50 fps · 0/2 logged      ║│                        ││ location  Maasai-Mara              │
+│  P-Fix (T)         │║  2015_01_01 FS5 Mag06    warm  ║│                        ││ kind      video                    │
+│  open              │║  25i, 25, 50 fps · 0/4 logged  ║│                        ││ fps       50, 25i                  │
+│  P-LetGo (T)       │║  2024_╔ Project ═════════════════════════════════════════════════╗    3 (0 logged)             │
+│  open              │║  fps ?║                                                          ║    519.3 MB in 12 files     │
+│  P-Sync (T)        │║  2026_║  Copy 2026_11_27_ServalTest_FS7_Mag07 to:                ║s   none                     │
+│  open              │║  50 fp║  ┌────────────────────────────────────────────────┐      ║                             │
+│  P-Sync2 (T)       │║  2026_║  │ z▏                                             │      ║lder                         │
+│  open              │║  50 fp║  └────────────────────────────────────────────────┘      ║27_Maasai-Mara_FS7_video_    │
+│                    │║  2026_║  no open project matches                                 ║62-4440-4801-ad80-           │
+│                    │║  50 fp║                                                          ║88a13d                       │
+│                    │║  2026_║  open real projects and Unassigned; temps are approved   ║                             │
+│                    │║  25i, ║  or merged in the Project manager                        ║…T/Clip/A019C001_26112750.MXF│
+│                    │║  2026_║  type to filter · ↑↓ pick · Enter ask · Esc cancel       ║                             │
+│                    │║  25i, ╚══════════════════════════════════════════════════════════╝                             │
+│                    │║▶ 2026_11_27 FS7 Mag07    warm  ║│                        ││                                    │
+│                    │║  50, 25i fps · 0/3 logged      ║│                        ││                                    │
+│                    │║  2026_11_27 FS7 Mag09    warm  ║│                        ││                                    │
+│                    │║  50, 25i fps · 0/3 logged      ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║ warm = online on server        ║│                        ││ e export the mag                   │
+│                    │║ cold = on a zmag only          ║│ read-only: mags are    ││ E export the project               │
+│ open + closed shown│║ hot & cold = both              ║│ exported whole         ││ / search                           │
+└────────────────────┘╚════════════════════════════════╝└────────────────────────┘└────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

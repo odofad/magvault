@@ -1,0 +1,9 @@
+/srv/magvault/mags/.incoming/.clients/claude-vm/library
+/srv/magvault/mags/.incoming/.clients/claude-vm/library/b7b71885-62bd-41d0-b1e2-be70004642f7.req
+/srv/magvault/mags/.incoming/.clients/kmcheck
+/srv/magvault/mags/.incoming/.clients/magvault-client
+/srv/magvault/mags/.incoming/.clients/magvault-client/library
+/srv/magvault/mags/.incoming/.clients/magvault-client/library/seq
+/srv/magvault/mags/.incoming/.clients/p5-gen
+/srv/magvault/mags/.incoming/.clients/rafiki
+/srv/magvault/mags/.incoming/.clients/serihopper

@@ -1,0 +1,242 @@
+2026-12-23T23:09:43Z
+== build
+magvault 0.1.0 (2638d60)
+362b408ff66b5a27b97ee08640c1fb89ac8723e76bb30ffea9b1c7cec001814c  /usr/local/bin/magvault
+0ba1bc53b69b917602274399280da3b83bbad98c34459234af59d104d70b7bb2  /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 1017672 Dec 23 21:52 /usr/lib/magvault/magvault-helper
+-rwxr-xr-x 1 root root 7792960 Dec 23 21:52 /usr/local/bin/magvault
+active
+MainPID=2372618
+$ [magvault] magvault mags
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag14              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag15              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag16              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag17              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag19              warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag13             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag23             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag25             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag21               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag22               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag24               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag20               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)
+rc=0
+$ [magvault] magvault exports
+export                                  project
+P-Close                                 P-Close (T)
+P8a-Ace                                 ServalTest
+P8a-Acl                                 ServalTest
+P8a-Fix                                 ServalTest
+P8a-One                                 ServalTest
+P8a-Readers                             ServalTest
+P8a-Sealed                              ServalTest
+P8a-Two                                 ServalTest
+R02-Full                                ServalTest
+R05-Ev                                  ServalTest
+R07-Copy                                ServalTest
+X04-Gone                                ServalTest
+X06-Cold                                ServalTest
+X06-Other                               ServalTest
+X09-Full                                ServalTest
+X10-Kill                                ServalTest
+X10-Pull                                ServalTest
+rc=0
+$ [magvault] magvault zmags
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    2.6 GB / 1.9 TB       7
+zmag-03   backup   forgotten                                   2.8 GB                0
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_FS7_Mag22 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+rc=0
+$ [magvault] magvault keys
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+rc=0
+$ [magvault] magvault readers
+no program has read access (magvault readers add <account>)
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+rc=0
+$ [magvault] magvault snapshots
+1.0 GB held · about 270.3 KB can be freed
+1 of mags, 1 of proxies · newest 1 hour ago
+mags (wildraid/magvault/mags): 1.0 GB held · about 163.8 KB can be freed · 1 daily · 2 of others
+  magvault-auto-20261223-220921   163.8 KB
+proxies (wildraid/magvault/proxies): 3.6 MB held · about 106.5 KB can be freed · 1 daily · 2 of others
+  magvault-auto-20261223-220921   106.5 KB
+clear would free:
+  older than 3 days   none
+  older than 1 day    none
+  all                 2 snapshot(s) · frees about 270.3 KB
+rc=0
+$ [magvault] magvault status --check
+ok
+rc=0
+== passwd/group
+magvault:x:1001:1001::/home/magvault:/bin/bash
+magvault-producer:x:1002:1003::/home/magvault-producer:/bin/bash
+magvaultclient:x:1003:1002::/home/magvaultclient:/bin/sh
+llmtest:x:1004:1004:LLM test runner (read-only magvault checks):/home/llmtest:/bin/bash
+magvaultreader:x:999:982:Magvault reader keys:/:/usr/sbin/nologin
+video:x:44:serval,magvault
+render:x:991:serval,magvault
+magvault:x:1001:
+magvault-spool:x:1002:magvault
+magvault-producer:x:1003:magvault
+magvault-scripts:x:983:llmtest
+magvault-bins:x:1005:
+magvault-readers:x:980:
+magvault-library:x:979:
+magvaultreader:x:982:
+== acl
+# file: /srv/magvault/event_folder
+# owner: magvault
+# group: magvault
+user::rwx
+group::r-x
+other::r-x
+
+# file: /srv/magvault/event_folder/answers
+# owner: magvault
+# group: magvault-spool
+# flags: -s-
+user::rwx
+group::r-x
+other::--x
+
+# file: /srv/magvault/event_folder/events
+# owner: magvault
+# group: magvault-scripts
+# flags: -s-
+user::rwx
+group::r-x
+group:magvaultreader:r-x
+mask::r-x
+other::---
+default:user::rwx
+default:group::r-x
+default:group:magvaultreader:r-x
+default:mask::r-x
+default:other::---
+
+# file: /srv/magvault/event_folder/inbox
+# owner: magvault
+# group: magvault
+user::rwx
+group::r-x
+other::--x
+
+# file: /srv/magvault/event_folder/library
+# owner: magvault
+# group: magvault-library
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+# file: /srv/magvault/event_folder/readers
+# owner: magvault
+# group: magvault-readers
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+# file: /srv/magvault/event_folder/inbox
+# owner: magvault
+# group: magvault
+user::rwx
+group::r-x
+other::--x
+
+/srv/magvault/event_folder:
+total 86
+drwxr-xr-x   7 magvault magvault           7 Dec 23 10:46 .
+drwxr-xr-x  13 magvault magvault          14 Dec 23 08:17 ..
+drwxr-s--x   8 magvault magvault-spool    16 Dec 23 23:09 answers
+drwxr-s---+  2 magvault magvault-scripts 173 Dec 23 22:52 events
+drwxr-x--x  11 magvault magvault          11 Dec 23 22:12 inbox
+drwxr-s---   2 magvault magvault-library   4 Dec 23 23:09 library
+drwxr-s---   2 magvault magvault-readers   4 Dec 23 23:09 readers
+
+/srv/magvault/event_folder/inbox:
+total 75
+drwxr-x--x 11 magvault       magvault          11 Dec 23 22:12 .
+drwxr-xr-x  7 magvault       magvault           7 Dec 23 10:46 ..
+drwxrws---  6 magvaultreader magvault           6 Dec 23 22:28 .reader-keys
+drwx------  2 magvault       magvault           3 Dec 23 23:09 admin
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 claude-vm
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 kmcheck
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 magvault-client
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 p5-gen
+drwxrws--T  2 magvault       magvault-producer  3 Dec 23 08:23 producer
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 rafiki
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 serihopper
+== quotas
+wildraid/magvault/bins	none
+wildraid/magvault/mags	none
+== snapshots
+1ab6f0f5c5b26387f69dd324b5d46ab1  -
+30
+== health
+format: app-health/1
+at: 2026-12-23T23:09:08Z
+state: ok
+== log today: lines 569, WARN/ERROR 104
+== sudo failures of magvault today
+1
+== R00.3 sha
+f5f0b40412fd9a84b787d967efbcb576728d398e8d40d0d32c825004a04a4999  /etc/ssh/sshd_config
+6bf43c7543d384fe7c3442bd97b1c91b9da62b51521184b6c1e421a7ef8bac1d  /etc/ssh/sshd_config.d/50-cloud-init.conf
+ec77b2e5f4d5a07c2442f5a887717905d3b4966a49307b49f586e740fadd1dfb  /etc/ssh/sshd_config.d/60-magvault-keys.conf
+0101a38c98a562e7ac550c82c7a6e7ff7ac6317148bc867c436a935948b47293  /etc/ssh/sshd_config.d/60-magvault-keys.conf.pre-20261219
+e6d7ec8d589afbfd320904e18a473a6e578431aa0d9cb7d386398e775efea373  /etc/sudoers.d/llm_runner
+10eb9f81463b53eb0c2ed200128b326c6a4901aaf7294bd973c4df27e89647f4  /etc/sudoers.d/llm_runner_reset
+054012bdb48871041c126b20121f4c4c4e869d2d01690e4b7b4fd6e8f8f02d02  /etc/sudoers.d/llm_runner_setup
+31cfeeed26d54469e462c774f3537582a74fc7840bb03f474187b54151e57044  /etc/sudoers.d/magvault-zmag
+5c108b32f7e4f0f33ed7a76e6e6aa1713358ccfc76ec0719b17a1b3a87b8e1ef  /etc/sudoers.d/README
+3ecfdae3bc399a614270f8d0490c6ad715a9cc960671b36da2b7a3cb30566b78  /etc/sudoers.d/serval-test-nopasswd
+ee024ad9f76901bd6557dc66e93881ff5e2da5a62449fe4cfe6b02d657e23a62  /etc/sudoers.d/zfs
+783f5983a3a20cea9c5faf07e5c4c4a7ff8d407860442367ad0ed509d2598774  /home/magvaultclient/.ssh/authorized_keys
+== R00.4
+active
+active
+LISTEN 0      128        127.0.0.1:7022      0.0.0.0:*    users:(("sshd",pid=2297226,fd=6))                      
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=2278,fd=3),("systemd",pid=1,fd=226))
+LISTEN 0      4096            [::]:22           [::]:*    users:(("sshd",pid=2278,fd=4),("systemd",pid=1,fd=229))
+rsync  version 3.5.2  protocol version 33
+-rwxr-xr-x 1 root root 46197 Nov 16 12:46 /usr/bin/rrsync
+total 16
+drwx------  2 root root  120 Dec 23 21:37 .
+drwxr-xr-x 37 root root 1060 Dec 23 23:09 ..
+-rw-------  1 root root  399 Dec 23 21:37 hostkey
+-rw-r--r--  1 root root   93 Dec 23 21:37 hostkey.pub
+-rw-r--r--  1 root root    8 Dec 23 21:37 pid
+-rw-r--r--  1 root root  384 Dec 23 21:37 sshd_config
+2026-12-23T23:09:45Z

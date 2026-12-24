@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                                                         server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════════════════════════╗┌ 2 Selected setting ────────────────────────┐
+║                                                                                                      ║│                                            │
+║ setting           value                                                                              ║│ file      path.conf                        │
+║ ▶ mags             /srv/magvault/mags                                      ✓ exists                  ║│ key       mags                             │
+║   proxies          /srv/magvault/proxies                                   ✓ exists                  ║│ on disk   /srv/magvault/mags               │
+║   bins             /srv/magvault/bins                                      ✓ exists                  ║│                                            │
+║   db               /srv/magvault/db                                        ✓ exists                  ║│ Validation                                 │
+║   logs             /srv/magvault/logs                                      ✓ exists                  ║│ ✓ exists                                   │
+║   cameras          cameras                                                 ✓ exists                  ║│                                            │
+║   encoders         encoders                                                ✓ exists                  ║│ Other roots                                │
+║   custom_encode    /srv/magv╔ Apps with read access ═════════════════════════════════════════════════════════════════╗ can be created              │
+║   event_folder     /srv/magv║                                                                                        ║                             │
+║                             ║  Programs on this server that read mags, proxies, exports and the catalogue.           ║                             │
+║ ✓ exists   + can be created ║  They change nothing, and never see the database, the uploads or the logs.             ║hrough serve)                │
+║                             ║                                                                                        ║.conf                        │
+║ magvault.conf (non-path sett║    magvaultreader          archive and catalogue                                       ║ Restart serve               │
+║   changed in the file itself║  ▶ mvtestask               archive and catalogue                                       ║                             │
+║   for example debug, the dis║                            may ask for cold mags                                       ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  Give mvtestask this file: /srv/magvault/event_folder/readers/share.txt                ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  mvtestask may ask for cold mags: its requests go into                                 ║                             │
+║                             ║  /srv/magvault/event_folder/inbox/mvtestask/, the answers come in                      ║                             │
+║                             ║  /srv/magvault/event_folder/answers/mvtestask/                                         ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  a add a program · x remove it (asks) · p names of people yes / no                     ║                             │
+║                             ║  c may it ask for cold mags yes / no · s set the access again                          ║                             │
+║                             ║  m let reader keys in (programs on other machines)                                     ║                             │
+║                             ║  ↑↓ select · F1 · Esc close                                                            ║                             │
+║                             ╚════════════════════════════════════════════════════════════════════════════════════════╝                             │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║ Ctrl+S writes the files · r reload from disk                                                         ║│                                            │
+║ Roots are read from path.conf.                                                                       ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│ Enter edit · Esc dashboard                 │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+ Let mvtestask ask for cold mags: done

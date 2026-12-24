@@ -1,0 +1,16 @@
+R09.2 docs/sop/reader-keys.md (at 2638d60) read against what happened
+- matches: account set-up with Settings a m and the two questions; keys add; folders; one transfer at a time;
+  e holds from the next login (R07.6); x: the running copy goes on (R08.1); readers remove shuts all out;
+  "This account is currently not available" after readers remove (R08.2); "command refused by the Magvault gate"
+  with the reason, logged under reader; rrsync error for --remove-source-files, --log-file, --copy-unsafe-links, "..".
+- out of date: "Status: ... Not tested on serval yet".
+- missing: a mag folder can hold a closed .magvault folder (magcard.lock and a magcard backup, after a magcard
+  edit), so a copy of that one mag also ends with rsync exit 23 / "opendir .../.magvault failed" although every file
+  arrived (Mag20, R07.5); only "all of mags/" is warned about.
+- missing: a key with catalogue-people while the account has no yes for names gets rrsync's raw
+  "unable to chdir to restricted dir: [Errno 13] Permission denied" (R05.5).
+- missing: rrsync's "post-realpath open failed (race detected)" is how a closed or missing path looks (R06.3/.4).
+- missing: logins open a PAM session and a systemd --user manager for magvaultreader (UsePAM yes) (R06.5).
+- missing: after kill -9 of a copy the key is busy about 2 s; rsync keeps no partial file, the copy starts over (R07.3).
+- not tested here: step 2 (the real sshd drop-in; the owner's mvtest-sshd was used, not touched);
+  "A copy that gets no byte through for 30 minutes is ended" (too long for this run).

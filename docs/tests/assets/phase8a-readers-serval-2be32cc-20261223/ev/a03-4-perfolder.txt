@@ -1,0 +1,68 @@
+== /srv/magvault/mags
+   stat: 755 magvault:magvault /srv/magvault/mags
+   added: ['group:magvault-readers:r-x', 'mask::r-x', 'default:user::rwx', 'default:group::r-x', 'default:group:magvault-readers:r-x', 'default:mask::r-x', 'default:other::r-x']
+   removed: []
+== /srv/magvault/mags/.incoming
+   stat: 755 magvault:magvault /srv/magvault/mags/.incoming
+   added: ['group:magvault-readers:---', 'mask::r-x', 'default:user::rwx', 'default:group::r-x', 'default:group:magvault-readers:r-x', 'default:mask::r-x', 'default:other::r-x']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients
+   stat: 2770 magvault:magvault-spool /srv/magvault/mags/.incoming/.clients
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/claude-vm
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/claude-vm
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/kmcheck
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/kmcheck
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/magvault-client
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/magvault-client
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/p5-gen
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/p5-gen
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/rafiki
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/rafiki
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/mags/.incoming/.clients/serihopper
+   stat: 2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/serihopper
+   added: ['default:user::rwx', 'default:group::rwx', 'default:group:magvault-readers:r-x', 'default:mask::rwx', 'default:other::---']
+   removed: []
+== /srv/magvault/proxies
+   stat: 755 magvault:magvault /srv/magvault/proxies
+   added: ['group:magvault-readers:r-x', 'mask::r-x', 'default:user::rwx', 'default:group::r-x', 'default:group:magvault-readers:r-x', 'default:mask::r-x', 'default:other::r-x']
+   removed: []
+== /srv/magvault/bins
+   stat: 775 magvault:magvault /srv/magvault/bins
+   added: ['group:magvault-readers:r-x', 'default:group:magvault-readers:r-x']
+   removed: []
+== /srv/magvault/db
+   stat: 2750 magvault:magvault-producer /srv/magvault/db
+   added: ['group:magvault-readers:---']
+   removed: []
+== /srv/magvault/logs
+   stat: 755 magvault:magvault /srv/magvault/logs
+   added: ['group:magvault-readers:---', 'mask::r-x']
+   removed: []
+== /home/magvault/config
+   stat: 755 magvault:magvault-producer /home/magvault/config
+   added: ['group:magvault-readers:---']
+   removed: []
+== /srv/magvault/event_folder/answers/admin
+   stat: 700 magvault:magvault /srv/magvault/event_folder/answers/admin
+   added: ['700 magvault:magvault /srv/magvault/event_folder/answers/admin']
+   removed: ['700 magvault:magvault-producer /srv/magvault/event_folder/answers/admin']
+== /srv/magvault/event_folder/library
+   stat: 2750 magvault:magvault-library /srv/magvault/event_folder/library
+   added: ['2750 magvault:magvault-library /srv/magvault/event_folder/library']
+   removed: ['2750 magvault:magvault /srv/magvault/event_folder/library']
+== /srv/magvault/event_folder/readers
+   stat: 2750 magvault:magvault-readers /srv/magvault/event_folder/readers
+   added: ['2750 magvault:magvault-readers /srv/magvault/event_folder/readers']
+   removed: ['2750 magvault:magvault /srv/magvault/event_folder/readers']

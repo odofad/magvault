@@ -1,0 +1,12 @@
+grep: /home/magvault/config/magvault.conf: Permission denied
+ls: cannot open file '/home/magvault/config/magvault.conf': Permission denied
+active
+reader key ev added (SHA256:CgoTy/WS0OQvwpqwAhTz7Juo4S5Wlh/l75Xua27C2Ns); it may read events
+09:48:59
+catalogue exit 0
+events exit 0 (176 files)
+2026-12-24T09:49:03Z  DEBUG  reader    cuda  read catalogue/ (0 s)
+2026-12-24T09:49:05Z  DEBUG  reader    ev  read events/ (0 s)
+10:debug: yes
+644 magvault:magvault /home/magvault/config/magvault.conf
+P02.10 PASS

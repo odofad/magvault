@@ -1,0 +1,12 @@
+reader key far added (SHA256:92ZpBsQrjttQQlqzxP2Rdj5itzudLea0g2qas4buk5U); it may read catalogue, mags
+### pull without right
+error: command refused by the Magvault gate: this key may not ask for cold mags; the admin allows it in the Key module
+exit 3
+### magvault keys
+far                               ssh-ed25519           SHA256:92ZpBsQrjttQQlqzxP2Rdj5itzudLea0g2qas4buk5U
+  a program's key, reads: catalogue, mags, may ask for cold mags
+### folders
+format: magvault-reader-folders/1
+folder: catalogue
+folder: mags
+pulls: yes

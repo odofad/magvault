@@ -1,0 +1,29 @@
+set -u; C=a8159dc; B=/home/magvault/backup-20261223-pre$C; DB=/srv/magvault/db/magvault.sqlite; M=/srv/magvault/mags; EF=/srv/magvault/event_folder
+date -u +%FT%TZ
+[ -e $B ] && { echo "$B exists"; exit 1; }
+echo "== R00.1 backup"
+sudo install -d -o magvault -g magvault -m 0700 $B
+sudo cp -a /usr/local/bin/magvault /usr/lib/magvault/magvault-helper $B/
+sudo cp -a /home/magvault/config $B/config; sudo cp -a /etc/magvault $B/etc-magvault
+sudo cp -a /etc/systemd/system/magvault-serve.service /etc/systemd/system/magvault-serve.service.d $B/ 2>&1
+sudo -u magvault sqlite3 -cmd ".timeout 20000" $DB ".backup $B/magvault.sqlite"
+sudo sqlite3 -readonly $B/magvault.sqlite "pragma integrity_check; select 'schema|'||value from meta where key='schema_version'"
+sudo chown magvault:magvault $B/magvault.sqlite; sudo ls -la $B; sudo sha256sum $B/magvault.sqlite $B/magvault $B/magvault-helper /home/magvault/config/path.conf
+echo "== R00.2"; magvault --version; systemctl is-active magvault-serve; systemctl show -p MainPID -p NRestarts magvault-serve
+sudo sqlite3 -readonly -cmd ".timeout 5000" $DB "select 'mags|'||count(*) from mags; select 'mags by status|'||status||'|'||count(*) from mags group by status; select 'projects|'||count(*) from projects; select 'clips|'||count(*) from clips; select 'files|'||count(*) from files; select 'jobs|'||count(*) from encoder_jobs; select 'exports|'||count(*) from exports; select 'copies|'||count(*) from copies;" 2>&1
+echo "-- path.conf"; sudo cat /home/magvault/config/path.conf
+echo "-- id"; id magvault; id magvaultclient; id magvault-producer; id llmtest; getent group magvault-scripts magvault-readers magvault-library magvault-spool magvault-bins
+P(){ echo "\$ [$U] magvault $*"; sudo -n -u $U -i magvault "$@" 2>&1; echo "rc=$?"; }
+U=magvault; P mags; P projects --all; P exports; P zmags; P zmags mags; P locations; P keys
+echo "-- df"; df -B1 $M; df -h $M
+echo "== sudoers.d"; sudo ls -l --time-style=full-iso /etc/sudoers.d/
+echo "== sshd"; sudo sha256sum /home/magvaultclient/.ssh/authorized_keys /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*; sudo stat -c '%a %U:%G %y %n' /home/magvaultclient/.ssh/authorized_keys /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*
+echo "== health"; cat /run/magvault/health 2>&1; ls -l /run/magvault/ 2>&1
+echo "== R00.5 event_folder two levels"; sudo find $EF -maxdepth 2 \( -type d -o -type l \) -printf '%m %u:%g %y %p\n' | sort -k4
+for p in $EF/*/; do echo "$(sudo find $p -maxdepth 1 -type f | wc -l) files  $p"; done
+echo "-- events sample"; sudo ls -l --time-style=full-iso $EF/events | tail -4; sudo stat -c '%a %U:%G %n' $EF/events
+echo "-- llmtest read"; L=$(sudo ls $EF/events | grep -v '^\.' | sort | tail -1); echo $L; sudo -n -u llmtest head -c 60 $EF/events/$L; echo " rc=$?"
+echo "== dmesg"; echo "dmesg error-ish: $(sudo dmesg | grep -iE 'ata[0-9].*(error|fail|reset|exception)|amdgpu.*(error|fail|fault)' | wc -l)"; sudo dmesg | tail -1; sudo dmesg | wc -l; sudo dmesg | grep -iE 'ata[0-9]|amdgpu' | tail -6
+echo "== log ERROR today"; sudo grep -c ERROR /srv/magvault/logs/$(date -u +%F).log
+echo "== serve screens"; pgrep -a -u magvault -f 'magvault ui'; pgrep -af 'magvault ui'; sudo -u magvault tmux -L p7 ls 2>&1; sudo -u magvault tmux ls 2>&1
+date -u +%FT%TZ

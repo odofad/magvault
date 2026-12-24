@@ -1,0 +1,31 @@
+20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8|online
+20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e|online
+20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6|online
+20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b|online
+20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71|online
+20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4|online
+20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c|online
+20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0|online
+20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8|online
+20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a|online
+20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1|online
+20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1|online
+20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55|online
+20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d|online
+20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a|online
+20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5|online
+20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc|online
+20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84|online
+20261127_Serengeti_FS7_video_31133ffc-0133-4099-ac64-3e4c08bcbb69|online
+20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5|online
+3
+e04e3ad1-5477-4ba6-b9eb-2c82cbf0d93c|85b81c36-f162-42ff-88c4-d2c5edbc7c84|zmag-02|1|complete|2026-12-21T21:05:03Z|2026-12-21T21:05:03Z||
+f8869421-e3f1-4bc8-91e7-376e3f4d5bf5|1d9f8d8d-111b-430c-a0d5-5acdb7967df8|zmag-02|1|complete|2026-12-21T21:14:49Z|2026-12-21T21:14:49Z||
+05d33573-e3e3-42be-9c35-0cd4f0cab5bb|a25b4c7b-fce1-411f-8ace-5babb81035cc|zmag-02|1|complete|2026-12-22T00:08:39Z|2026-12-22T00:08:39Z||
+ls: cannot access '/srv/magvault/mags/.incoming/.clients/*': No such file or directory
+/srv/magvault/mags/.incoming:
+total 67
+drwxr-xr-x  3 magvault magvault        4 Dec 23 08:17 .
+drwxr-xr-x 23 magvault magvault       23 Dec 23 08:20 ..
+drwxrws---  8 magvault magvault-spool  8 Dec 20 18:45 .clients
+lrwxrwxrwx  1 magvault magvault       34 Dec 23 08:17 .results -> /srv/magvault/event_folder/answers

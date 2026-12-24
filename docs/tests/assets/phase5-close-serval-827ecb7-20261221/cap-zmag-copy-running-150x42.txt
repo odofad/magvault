@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                server running
+╔ 1 Server mags ═════════════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────────────────────────────┐
+║                                                            ║│                                                                                      │
+║ project all projects ▾   (f)                               ║│   [zmag-02]                                                                          │
+║                                                            ║│                                                                                      │
+║   mag               size       copies  02                  ║│ zmag-02  primary · local · ONLINE                                                    │
+║   ServalTest…Mag03  726.3 MB     0     ·                   ║│ 1.5 GB used of 1.9 TB · 1 mags                                                       │
+║   ServalTest…Mag09  519.3 MB     0     ·                   ║│                                                                                      │
+║ ▶ ServalTest…Mag13  97.6 MB      1     ●                   ║│ mag                 size                                                             │
+║   ServalTest…Mag04  97.6 MB      0     ·                   ║│   ServalTest…Mag13  97.6 MB                                                          │
+║   ServalTest…Mag10  97.6 MB      0     ·                   ║│                                                                                      │
+║   ServalTest…Mag02  165.1 MB     0     ·                   ║│                                                                                      │
+║   ServalTest…Mag07  519.3 MB     0     ·                   ║│                                                                                      │
+║   ServalTest…Mag01  176.6 MB     0     ·                   ║│                                                                                      │
+║   ServalTest…Mag08  755.2 KB     0     ·                   ║│                                                                                      │
+║   ServalTest…Mag06  232.0 MB     0     ·                   ║│                                                                                      │
+║   ServalTest…Mag11  97.6 MB      0     ·                   ║│                                                                                      │
+║   P-Close_VG…Mag01  97.6 MB      0     ·                   ║│                                                                                      │
+║   ServalTest…Mag05  97.6 MB      0     ·                   ║│                                                                                      │
+║   ServalTest…Mag12  97.6 MB      0     ·                   ║│                                                                                      │
+║   P-LetGo_VG…Mag01  97.6 MB      0     ·                   ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ copies = placements across zmags. 0 or 1 shown in amber.   ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║                                                            ║│                                                                                      │
+║ c copy to selected zmag (whole mag)                        ║│ ← → switch zmag                                                                      │
+║ s snapshots   p pool health   n new zmag                   ║│                                                                                      │
+╚════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────┘
+┌ 3 Operations ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                                                   │
+│ No copy running.                                                                                                                                   │
+│ last: ServalTest…Mag13 → zmag-02 done                                                                                                              │
+│ queued  nothing                                                                                                                                    │
+│ Cold pull requests  none                                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+ copy of 20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check

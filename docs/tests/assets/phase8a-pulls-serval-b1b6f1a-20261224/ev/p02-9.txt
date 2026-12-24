@@ -1,0 +1,25 @@
+whole exit 0
+20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991: 12 same, 0 different, 0 missing
+Clip 01 (a) é.MP4
+error: command refused by the Magvault gate: no path was asked for
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+single (-s) exit 12
+error: mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991/MP_ROOT/100PNV01/Clip\ 01\ \(a\)\ é.MP4 is not on the server
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+single (escaped) exit 12
+sha256sum: '<scratch-out>/n1single/Clip 01 (a) é.MP4': No such file or directory
+catalogue: 388cac506e1f277af31488f9d820b0cc8edd517ff45c2498ad91e61175d9430b MP_ROOT/100PNV01/Clip 01 (a) é.MP4
+### plain name, no -s
+exit 0
+388cac506e1f277af31488f9d820b0cc8edd517ff45c2498ad91e61175d9430b
+### --old-args
+exit 0
+Clip 01 (a) é.MP4
+2026-12-24T09:47:34Z  INFO   reader    cuda  read mags/20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02/ (66 s)
+2026-12-24T09:48:10Z  INFO   reader    cuda  read mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991/ (9 s)
+2026-12-24T09:48:12Z  WARN   reader    cuda  command refused by the Magvault gate: no path was asked for (command: rsync --server --sender -slogDtpre.iLsfxCIvu)
+2026-12-24T09:48:12Z  WARN   reader    cuda  mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991/MP_ROOT/100PNV01/Clip\ 01\ \(a\)\ é.MP4 is not on the server (command: rsync --server --sender -logDtpre.iLsfxCIvu . mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46
+2026-12-24T09:48:25Z  INFO   reader    cuda  read mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991/MP_ROOT/100PNV01/Clip\ 01\ \(a\)\ é.MP4 (0 s)
+2026-12-24T09:48:27Z  INFO   reader    cuda  read mags/20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991/MP_ROOT/100PNV01/Clip\ 01\ \(a\)\ é.MP4 (0 s)

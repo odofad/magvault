@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  Job card[0m                                                                                                                 [38;5;2m● server ready[39m
+╔ Open projects ═══════════════════════════════════════════╗┌ Job card ──────────────────────────────────────────────────────────────────────────────┐
+║                                                          ║│                                                                                        │
+║ ▶ ServalTest                                             ║│[1m  ServalTest[0m                                                                            │
+║   P-Close (T)                                            ║│[38;5;8m  real project[39m                                                                          │
+║   P-LetGo (T)                                            ║│                                                                                        │
+║   P7-Temp (T)                                            ║│  Frame rate   25 fps                                                                   │
+║                                                          ║│  Resolution   any                                                                      │
+║                                                          ║│  GOP          any                                                                      │
+║                                                          ║│                                                                                        │
+║                                                          ║│[38;5;8m  A card that does not meet these is a warning at ingest, logged to the project.[39m        │
+║                                                          ║│                                                                                        │
+║                                                          ║│[38;5;8m  This key: read-only (a producer key may change the Job card)[39m                          │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                ╔ Magvault ════════════════════════════════════════════════════════════════════════╗                                │
+║                                ║                                                                                  ║                                │
+║                                ║  Only a producer key can change the Job card. This key is read-only for it.      ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║[38;5;8m  any key closes[39m                                                                  ║                                │
+║                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+╚══════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help

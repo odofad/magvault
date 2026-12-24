@@ -1,0 +1,35 @@
+1001
+18:25:31
+$ zfs snapshot wildraid/magvault/db@magvault-auto-20261201-024000
+rc=0
+service rc=0
+good (newest, not held): wildraid/magvault/mags@magvault-auto-20261223-182531
+34
+$ magvault-helper snapshots-clear wildraid/magvault/db@magvault-auto-20261201-024000
+magvault-helper: "wildraid/magvault/db@magvault-auto-20261201-024000" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@before-destructive
+magvault-helper: "wildraid/magvault/mags@before-destructive" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@golden
+magvault-helper: "wildraid/magvault/mags@golden" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@magvault-auto-20261223-175338,golden
+magvault-helper: "wildraid/magvault/mags@magvault-auto-20261223-175338,golden" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@magvault-auto-20261223-175338%
+magvault-helper: "wildraid/magvault/mags@magvault-auto-20261223-175338%" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@magvault-auto-20261223-175338%magvault-auto-20261223-175338
+magvault-helper: "wildraid/magvault/mags@magvault-auto-20261223-175338%magvault-auto-20261223-175338" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags
+magvault-helper: "wildraid/magvault/mags" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear wildraid/magvault/mags@
+magvault-helper: "wildraid/magvault/mags@" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+$ magvault-helper snapshots-clear <good one> wildraid/magvault/mags@golden
+magvault-helper: "wildraid/magvault/mags@golden" is not a daily snapshot of the mags or the proxies; nothing was destroyed
+rc=1
+snapshot list unchanged

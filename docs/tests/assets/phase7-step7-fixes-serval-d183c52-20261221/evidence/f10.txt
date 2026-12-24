@@ -1,0 +1,23 @@
+== F10.1 setup 19:09:49
+copied to 20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6 and added to .magvault/synced
+20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6
+== F10.2
+$ magvault staging
+local staging /home/ubuntu/mvclient-serval/staging  ·  2.4 GB used / 11.5 GB free  ·  autoclean on (two backups)
+  20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6  marked synced, but the server does not have it now (cleared there?): staging is the only copy besides the card; never removed
+rc=0
+== F10.3
+$ magvault staging clean
+kept      20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6  (marked synced, but the server does not have it now (cleared there?): staging is the only copy besides the card; never removed)
+0 removed
+rc=0
+/home/ubuntu/mvclient-serval/staging/20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6
+$ magvault staging clean 20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6 --yes
+error: 20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6 is marked synced, but the server does not have it now (cleared there?): staging is the only copy besides the card; never removed
+rc=1
+/home/ubuntu/mvclient-serval/staging/20240717_Serengeti_FX6_video_480117f6-47b4-4c28-b05d-954bd38819b6
+== F10.4 undo 19:09:54
+synced list as before
+0
+0

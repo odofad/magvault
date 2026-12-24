@@ -1,0 +1,26 @@
+CREATE TABLE cold_pull_requests (
+  id           TEXT PRIMARY KEY,
+  mag_id       TEXT NOT NULL REFERENCES mags(id),
+  zmag_id      TEXT REFERENCES zmags(id),
+  export_id    TEXT REFERENCES exports(id),
+  requested_by TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('pending','dock_needed','pulling','complete','failed','cancelled')),
+  error        TEXT,
+  created_at   TEXT NOT NULL,
+  completed_at TEXT,
+  notes        TEXT
+);
+2fcf224d-5bdc-42c5-8ea2-b1c1fc75480f|71b440a5-0ba3-4f26-9cd0-4d78e0985f02|zmag-04||program mvtestask|dock_needed||2026-12-24T10:15:27Z||p06 again
+82a865a2-80b9-4d40-aa75-06c8751fecdd|71b440a5-0ba3-4f26-9cd0-4d78e0985f02|zmag-04|29a2ad62-1f91-4b96-a59c-95362d376239|magvault|cancelled|cancelled by magvault|2026-12-24T10:14:04Z|2026-12-24T10:15:11Z|
+910d1fa0-6245-4c90-99bc-17a44651c4d2|71b440a5-0ba3-4f26-9cd0-4d78e0985f02|zmag-04||reader key far|cancelled|cancelled by magvault|2026-12-24T10:14:03Z|2026-12-24T10:15:25Z|p06 far
+10:15:49
+update-rc=0
+status cancelled after ~5 s (10:15:53)
+2fcf224d-5bdc-42c5-8ea2-b1c1fc75480f|71b440a5-0ba3-4f26-9cd0-4d78e0985f02|zmag-04||program mvtestask|cancelled|not docked within 7 days|2026-12-01T00:00:00Z|2026-12-24T10:15:53Z|p06 again
+no mag is asked for
+2026-12-24T10:15:53Z  WARN   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 asked by program mvtestask expired: not docked within 7 days
+### ask again 10:16:04
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-04 is docked

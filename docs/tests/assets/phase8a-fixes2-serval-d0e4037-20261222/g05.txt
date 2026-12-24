@@ -1,0 +1,10 @@
+2026-12-22T23:23:18Z
+2026-12-22T23:22:22Z  INFO   library   export-create by magvault: export P8a-Two created for ServalTest
+2026-12-22T23:22:22Z  INFO   library   export-add by magvault: 20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5 added to P8a-Two (1 mag(s)); its copy is queued
+2026-12-22T23:22:22Z  INFO   events    event 62 export-started written: 20261222T232222Z-00000062-export-started.txt
+2026-12-22T23:22:26Z  INFO   export    copying 20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5 into P8a-Two
+2026-12-22T23:22:28Z  INFO   export    20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5 in P8a-Two: copied and checked (12 file(s), 97553017 bytes)
+2026-12-22T23:22:28Z  INFO   export    P8a-Two is complete: 1 mag(s), every file checked
+2026-12-22T23:22:29Z  INFO   events    event 63 export-done written: 20261222T232228Z-00000063-export-done.txt
+-rw-r----- 1 magvault magvault-scripts 297 23:22:22 20261222T232222Z-00000062-export-started.txt
+-rw-r----- 1 magvault magvault-scripts 189 23:22:29 20261222T232228Z-00000063-export-done.txt

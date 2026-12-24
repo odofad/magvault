@@ -1,0 +1,36 @@
+2026-12-21T13:54:24Z
+ok        20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+ok        20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+ok        20150101_3e6c5b1f-7e90-4c44-8084-08675c3c827a
+ok        20150101_80148198-e85e-4c12-aff6-963fe351f86e
+ok        20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d
+ok        20261127_18915ef1-63c2-4025-8074-f20dfe8228a4
+ok        20261127_ace0c607-94df-4398-af41-b57cb3505087
+ok        20261127_f695903c-12dc-4b78-bdad-6d8043aa8891
+ok        20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+ok        20261220_dfb66ee3-8756-4981-9b29-92687be21320
+ok        20261220_e7b51eda-d3ad-4f8f-b185-04409240ce22
+rc=0
+0
+== pre-S04
+format: magvault-locations/1
+# name | state | added_at | added_by
+Maasai-Mara | in use | 2026-12-21T12:32:59Z | magvault-producer
+format: magvault-people/1
+# id | name | added_at | added_by
+803dc70e-3676-468a-9109-8fbc2570bd49 | Anna Kirui | 2026-12-21T12:33:00Z | magvault-producer
+inactive
+removed '/home/magvault/config/locations.txt'
+removed '/home/magvault/config/people.txt'
+active
+2026-12-21T13:54:30Z
+total 20
+drwxr-xr-x  2 magvault magvault-producer 4096 Dec 20 22:11 cameras
+-rw-r-----  1 magvault magvault           399 Dec 20 18:45 client-keys.txt
+drwxr-xr-x  2 magvault magvault-producer 4096 Dec 18 22:20 encoders
+-rw-r--r--+ 1 magvault magvault-producer  518 Dec 12 23:58 magvault.conf
+-rw-r--r--+ 1 magvault magvault-producer  648 Dec 13 16:28 path.conf
+format: magvault-locations/1
+# name | state | added_at | added_by
+format: magvault-people/1
+# id | name | added_at | added_by

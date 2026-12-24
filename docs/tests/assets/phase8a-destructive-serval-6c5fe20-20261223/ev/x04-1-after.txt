@@ -1,0 +1,18 @@
+18:00:22
+$ magvault reconcile N1
+INTEGRITY 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+rc=1
+$ magvault reconcile --all
+INTEGRITY 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+rc=0
+== health
+format: app-health/1
+at: 2026-12-23T17:59:50Z
+state: ok
+$ magvault mags
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+active
+2026-12-23T18:00:22Z  ERROR  system    Integrity problem in mag 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+2026-12-23T18:00:23Z  ERROR  system    Integrity problem in mag 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+2026-12-23T18:00:23Z  INFO   events    event 83 problem written: 20261223T180022Z-00000083-problem.txt
+2026-12-23T18:00:25Z  INFO   events    event 84 problem written: 20261223T180023Z-00000084-problem.txt

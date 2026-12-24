@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Export bins  ·  magvault · admin                                                                              server running
+╔ 1 Exports (bins/) ═══════════════════════════════════════════════╗┌ 2 Export card · P5-close ──────────────────────────────────────────────────────┐
+║                                                                  ║│                                                                                │
+║   name              project             date       status        ║│ exportcard.txt cannot be read                                                  │
+║   P-Close           P-Close             2026-12-22 done          ║│                                                                                │
+║   P8a-One           ServalTest          2026-12-22 done          ║│                                                                                │
+║ ▶ P5-close          —                              no card       ║│                                                                                │
+║                                                                  ║│                                                                                │
+║ status: warm · cold · copying · done · failed                    ║│                                                                                │
+║ dim: being built, hidden from the share                          ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║└────────────────────────────────────────────────────────────────────────────────┘
+║                                                                  ║┌ 3 On disk ─────────────────────────────────────────────────────────────────────┐
+║                                                                  ║│ bins/P5-close/                                                                 │
+║                                                                  ║│   exportcard.txt                                                               │
+║                                                                  ║│   exportcard.txt.backup                                                        │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║ Read-only. No editing and no delete here.                        ║│                                                                                │
+║ Exports are found by walking bins/ and                           ║│                                                                                │
+║ reading each exportcard.txt.                                     ║│ P5-close has no readable export card: nothing to edit                          │
+║                                                                  ║│ e / l  open in Library for editing                                             │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard
+

@@ -1,0 +1,6 @@
+kept      20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5  (local staging: on the server; kept in staging until a second backup exists (field set))
+0 synced, 0 failed
+/srv/magvault/mags/.incoming/.clients 2770 magvault
+/srv/magvault/mags/.incoming/.clients/claude-vm 2770 magvaultclient

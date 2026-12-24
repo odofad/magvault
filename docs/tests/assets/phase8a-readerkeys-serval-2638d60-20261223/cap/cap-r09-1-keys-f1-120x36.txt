@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Key module  ·  server (admin)  ·  magvault · admin                              server running
+╔ 1 Keys ════════════════════════════════════════════════════════════════╗┌ 2 Selected key ────────────────────────────┐
+║                                                                        ║│                                            │
+║   label (client)      fingerprint                                      ║│ label (program)  lib                       │
+║   serihopper          SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP2… ║│ fingerprint                                │
+║   magvault-client     SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux… ║│   SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqV│
+║   rafiki       ╔ Help · Key module ═════════════════════════════════════════════════════════════════╗                │
+║   claude-vm    ║                                                                                    ║                │
+║                ║  The client keys, by label (the client's name) and fingerprint. Admin only:        ║                │
+║   programs on o║  nobody else can grant access, and there is no self-service enrollment.            ║ people too     │
+║ ▶ lib          ║                                                                                    ║gs, named       │
+║                ║  g  generate a key pair here: the public key goes to serve, the private key is     ║t files         │
+║ 4 keys in clien║     shown once (to check; hand it over with w or u, not by copying the screen);    ║copy at a time  │
+║                ║     w writes it to a new file, u to a mounted USB drive                            ║                │
+║                ║     (magvault-client.key). Esc on the shown key (leaving without writing)          ║r>:catalogue-pe…│
+║                ║     discards it and revokes its public key at once: a key nobody holds grants      ║                │
+║                ║     nothing. A private key is never kept on the server.                            ║                │
+║                ║     A FAT stick cannot keep it private: move it to the client, delete it from the  ║d               │
+║                ║     stick.                                                                         ║first)          │
+║                ║  p  paste a client's own public key (ssh-ed25519 …) with its label                 ║-keys.txt       │
+║                ║  m  a reader key: a program on another machine copies the folders you tick with    ║                │
+║                ║     rsync, read-only, one copy at a time · e  change them on the selected key      ║                │
+║                ║  x  revoke the selected key (asks first) · n new key (g, p or m)                   ║  p  Paste      │
+║                ║                                                                                    ║er machine      │
+║                ║  Keys live in client-keys.txt and reader-keys.txt in the config folder; sshd reads ║                │
+║                ║  them through `magvault authorized-keys`. authorized_keys is not edited.           ║n grant access. │
+║                ║                                                                                    ║                │
+║                ║  F2 About Magvault: version, licence, third-party software                         ║                │
+║                ║  any key closes                                                                    ║                │
+║                ╚════════════════════════════════════════════════════════════════════════════════════╝                │
+║                                                                        ║│                                            │
+║ Public keys and labels only. Server-generated private                  ║│                                            │
+║ keys are never kept after they have been shown.                        ║│                                            │
+╚════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · n new key · g generate · p paste public key · m program · x revoke (asks) · Esc dashboard
+

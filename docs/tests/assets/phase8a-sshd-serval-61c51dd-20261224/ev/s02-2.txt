@@ -1,0 +1,19 @@
+ingest start 13:08:36
+ingest rc=0 end 13:09:01
+  server      magvaultclient@<serval> (reachable)
+ingested 20110501_Lake-Natron_VG20_video_3cdba1c5-fb95-43f5-9b12-9ae64a5e4ae3
+  server  committed
+== client Library (magvault mags)
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag20               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)
+rc=0
+client mags warm: 35
+2011_05_01_ServalTest_VG20_Mag29              warm        ServalTest
+2026-12-24T13:08:59Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_3cdba1c5-fb95-43f5-9b12-9ae64a5e4ae3 committed from client claude-vm · 97.6 MB · 12 files, 2 clips · project ServalTest
+S02.2 PASS

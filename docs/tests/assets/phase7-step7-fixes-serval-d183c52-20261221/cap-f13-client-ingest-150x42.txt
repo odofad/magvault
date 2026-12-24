@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+╔ 1 Detected ════════════════════╗┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+║                                ║│                                                              ││ 21/12/2026  21:13:29                             │
+║▶ Panasonic AG-CX350    176.6 MB║│ pick a card in 1 Detected                                    │└──────────────────────────────────────────────────┘
+║  Panasonic-AG-CX350 · directory║│                                                              │┌ 3 Project ───────────────────────────────────────┐
+║  ● files match an ingested mag ║│                                                              ││  Project    (pick one)  ▾                        │
+║                                ║│                                                              ││  Enter pick · n new temp project                 │
+║  Sony FDR-AX53         165.1 MB║│                                                              ││                                                  │
+║  Sony-FDR-AX3 · directory      ║│                                                              ││                                                  │
+║  ● files match an ingested mag ║│                                                              ││                                                  │
+║                                ║│                                                              │└──────────────────────────────────────────────────┘
+║  Sony ILME-FX6         726.3 MB║│                                                              │┌ 4 Details ───────────────────────────────────────┐
+║  Sony-FX6-ACAE-E116 · directory║│                                                              ││  Camera     (pick one)  ▾                        │
+║  ● files match an ingested mag ║│                                                              ││  Format     -  ▾                                 │
+║                                ║│                                                              ││  Gamma      -  ▾                                 │
+║  Sony A7 III            97.6 MB║│                                                              ││  Gamut      -  ▾                                 │
+║  Sony-ILCE-7M3 · directory     ║│                                                              ││  Shoot day  (pick one)                           │
+║  ● 2 copies · on server        ║│                                                              ││  Notes      (optional)                           │
+║                                ║│                                                              ││  Model      (not on the card)                    │
+║  Sony NEX-VG20          97.6 MB║│                                                              ││  Location   (pick one)  ▾                        │
+║  Sony-NEX-VG20 · directory     ║│                                                              ││  Operator   (not set)  ▾                         │
+║  ● 2 copies · on server        ║│                                                              ││ ✗ camera  ✗ gamma/gamut  ✗ location              │
+║                                ║│                                                              ││ ✗ project  ✗ shoot day  ✓ target                 │
+║  Sony PXW-FS5          232.0 MB║│                                                              ││                                                  │
+╚════════════════════════════════╝└──────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
+┌ Ingest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder ?_?_?_?_…                                                                  │
+│ Next: Pick a card in 1 Detected (Enter).                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.5 GB used / 11.4 GB free  · 13 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│  [ ] USB drive       Sony-FX6-PMHOME  ·  not prepared (a folder, not a drive)                                                                      │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

@@ -1,0 +1,4 @@
+seen: /srv/magvault/mags/.sealing-20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea at 18:39:29.044
+kill -9 2059630 rc 0 18:39:29.064
+/srv/magvault/mags/.sealing-20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea
+serve active pid 2193249 18:39:34

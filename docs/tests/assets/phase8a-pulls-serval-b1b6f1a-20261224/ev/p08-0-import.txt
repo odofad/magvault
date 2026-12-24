@@ -1,0 +1,39 @@
+10:42:52
+Import the zmags on the attached drives needs your sudo password: 
+zmag-04: imported; zmag-02: imported
+Connection to 10.66.0.9 closed.
+EXIT 0
+10:43:57
+no mag is asked for
+2026-12-24T10:40:01Z  INFO   zmag      Eject zmag-04 by magvault: zmag-04 ejected; its drives can be removed
+2026-12-24T10:40:02Z  INFO   zmag      mag-pull by program mvtestask: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-02 is docked
+2026-12-24T10:40:05Z  INFO   zmag      mag-pull by program mvtestask: 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 is asked for; it comes back once zmag-02 is docked
+2026-12-24T10:40:07Z  INFO   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02: dock zmag-02
+2026-12-24T10:40:07Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1: dock zmag-02
+2026-12-24T10:40:09Z  INFO   zmag      mag-pull by program mvtestask: 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for; it comes back once zmag-02 is docked
+2026-12-24T10:40:12Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a: dock zmag-02
+2026-12-24T10:40:14Z  INFO   zmag      mag-pull by program mvtestask: 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is asked for; it comes back once zmag-02 is docked
+2026-12-24T10:40:17Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de: dock zmag-02
+2026-12-24T10:42:59Z  INFO   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 from zmag-04 started (rsync, whole mag)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-04: found on the attached drives (pool id 2002648539184982262, ONLINE)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-04: imported unmounted and off the boot list (-N, cachefile=none, -d /dev/disk/by-id -d /dev)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-04: checked: magvault:type=zmag, every dataset a filesystem under /mnt/zmags/zmag-04
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-04: setuid, devices, exec, sharenfs, sharesmb off on every dataset; mounted at /mnt/zmags/zmag-04 (nosuid, nodev, noexec)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-04: on the boot list (/etc/zfs/zpool.cache)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: found on the attached drives (pool id 5868459763795631013, ONLINE)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: imported unmounted and off the boot list (-N, cachefile=none, -d /dev/disk/by-id -d /dev)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: checked: magvault:type=zmag, every dataset a filesystem under /mnt/zmags/zmag-02
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: setuid, devices, exec, sharenfs, sharesmb off on every dataset; mounted at /mnt/zmags/zmag-02 (nosuid, nodev, noexec)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: on the boot list (/etc/zfs/zpool.cache)
+2026-12-24T10:42:59Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-04: imported; zmag-02: imported
+2026-12-24T10:43:22Z  INFO   zmag      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 pulled back from zmag-04 and verified; online
+2026-12-24T10:43:23Z  INFO   events    event 151 mag-pulled written: 20261224T104322Z-00000151-mag-pulled.txt
+2026-12-24T10:43:27Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 from zmag-02 started (rsync, whole mag)
+2026-12-24T10:43:30Z  INFO   zmag      20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 pulled back from zmag-02 and verified; online
+2026-12-24T10:43:31Z  INFO   events    event 152 mag-pulled written: 20261224T104330Z-00000152-mag-pulled.txt
+2026-12-24T10:43:35Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a from zmag-02 started (rsync, whole mag)
+2026-12-24T10:43:39Z  INFO   zmag      20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a pulled back from zmag-02 and verified; online
+2026-12-24T10:43:40Z  INFO   events    event 153 mag-pulled written: 20261224T104339Z-00000153-mag-pulled.txt
+2026-12-24T10:43:44Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de from zmag-02 started (rsync, whole mag)
+2026-12-24T10:43:47Z  INFO   zmag      20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de pulled back from zmag-02 and verified; online
+2026-12-24T10:43:49Z  INFO   events    event 154 mag-pulled written: 20261224T104347Z-00000154-mag-pulled.txt

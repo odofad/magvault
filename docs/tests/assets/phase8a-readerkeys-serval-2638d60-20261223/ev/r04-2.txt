@@ -1,0 +1,9 @@
+adding lib (SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqVbR5ySntsE)
+reader key lib added (SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqVbR5ySntsE); it may read catalogue-people, exports, events, at most 20000 KiB/s
+rc 0
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+cuda                              ssh-ed25519           SHA256:bbmKEpPknoFiWrzD9MxiFet6TdgGH3O34glvkqgo5Gg
+  a program's key, reads: catalogue, mags, proxies
+lib                               ssh-ed25519           SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqVbR5ySntsE
+  a program's key, reads: catalogue-people, exports, events, at most 20000 KiB/s
+WARNING: a reader key may read the names of people and magvaultreader may not; Settings → a → p on it, or `magvault readers add magvaultreader --people`

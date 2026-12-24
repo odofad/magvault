@@ -1,0 +1,19 @@
+== F00 extra 2026-12-22T21:13:02Z
+644 magvault:magvault /srv/magvault/bins/P-Close/exportcard.txt
+644 magvault:magvault /srv/magvault/bins/P-Close/exportcard.txt.backup
+644 magvault:magvault /srv/magvault/bins/P5-close/exportcard.txt
+644 magvault:magvault /srv/magvault/bins/P5-close/exportcard.txt.backup
+664 magvault:magvault /srv/magvault/bins/P8a-Acl/exportcard.txt
+664 magvault:magvault /srv/magvault/bins/P8a-Acl/exportcard.txt.backup
+644 magvault:magvault /srv/magvault/bins/P8a-One/exportcard.txt
+644 magvault:magvault /srv/magvault/bins/P8a-One/exportcard.txt.backup
+mag      2026_11_27_ServalTest_FS7_Mag07
+folder   20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+project  ServalTest
+state    warm
+rate     50/25i fps
+
+XDROOT/Clip/A019C001_26112750.MXF               320p ready
+XDROOT/Clip/A019C002_261127P3.MXF               320p ready
+XDROOT/Clip/A019C003_261127DT.MXF               320p ready
+rc=0

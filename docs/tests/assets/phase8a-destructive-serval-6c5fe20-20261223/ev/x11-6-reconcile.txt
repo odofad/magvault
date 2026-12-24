@@ -1,0 +1,9 @@
+18:58:12
+rc=0
+28
+ONLINE
+ONLINE
+19:00:17
+[Wed Dec 23 18:04:52 2026] loop5: detected capacity change from 0 to 6291456
+[Wed Dec 23 18:04:52 2026] loop6: detected capacity change from 0 to 6291456
+[Wed Dec 23 18:04:52 2026] loop7: detected capacity change from 0 to 6291456

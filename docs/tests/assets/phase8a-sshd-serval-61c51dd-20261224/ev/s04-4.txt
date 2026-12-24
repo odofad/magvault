@@ -1,0 +1,80 @@
+== 14:03:21 cuda pull W2
+ok 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 is asked for; it comes back once zmag-02 or zmag-05 is docked
+rc=0
+== 14:03:23 import
+Import the zmags on the attached drives needs your sudo password: 
+zmag-05: imported; zmag-02: imported
+Connection to <serval> closed.
+EXIT 0
+14:03:47
+2011_05_01_ServalTest_VG20_Mag27              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag28              warm        ServalTest
+export   S04-Exp
+
+mags (1: copy, on the server, folder)
+  done     warm     20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+cold pulls
+W1-no-.magvault
+ebb1e46295e3e40972c9cfc5c61b0ef798dfae019c2a571be8b0629664c12407  20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/magcard.txt
+5e78be97e0795c2bedacdc9fa02ee29296e5a4e7bcfb2a193a4325224eb7aa9d  20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/magcard.txt
+total 16
+drwxr-x---+ 2 magvault magvault    4 Dec 24 14:00 .
+drwxr-x---+ 7 magvault magvault    8 Dec 24 14:03 ..
+-rw-r-----+ 1 magvault magvault 2542 Dec 24 14:00 magcard.20261224-140006.backup
+-rw-r-----+ 1 magvault magvault    0 Dec 24 14:00 magcard.lock
+2e12c33e7edf25b77ff830643034fff6eb15f5e86f06f5e5b1fb20a8602951dd  20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.20261224-140006.backup
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.lock
+750 magvault:magvault 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+750 magvault:magvault 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869
+W1 magcard = zmag-02 copy byte for byte
+W1 magcard = zmag-05 copy byte for byte
+ok        20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+ok        20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869
+rc=0
+2026-12-24T14:03:23Z  INFO   zmag      mag-pull by reader key cuda: 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 is asked for; it comes back once zmag-02 or zmag-05 is docked
+2026-12-24T14:03:26Z  INFO   zmag      cold pull of 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869: dock zmag-02
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-05: found on the attached drives (pool id 12294126593511234407, ONLINE)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-05: imported unmounted and off the boot list (-N, cachefile=none, -d /dev/disk/by-id -d /dev)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-05: checked: magvault:type=zmag, every dataset a filesystem under /mnt/zmags/zmag-05
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-05: setuid, devices, exec, sharenfs, sharesmb off on every dataset; mounted at /mnt/zmags/zmag-05 (nosuid, nodev, n
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-05: on the boot list (/etc/zfs/zpool.cache)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: found on the attached drives (pool id 5868459763795631013, ONLINE)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: imported unmounted and off the boot list (-N, cachefile=none, -d /dev/disk/by-id -d /dev)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: checked: magvault:type=zmag, every dataset a filesystem under /mnt/zmags/zmag-02
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: setuid, devices, exec, sharenfs, sharesmb off on every dataset; mounted at /mnt/zmags/zmag-02 (nosuid, nodev, n
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives: zmag-02: on the boot list (/etc/zfs/zpool.cache)
+2026-12-24T14:03:30Z  INFO   zmag      Import the zmags on the attached drives by magvault: zmag-05: imported; zmag-02: imported
+2026-12-24T14:03:31Z  INFO   zmag      cold pull of 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 from zmag-02 started (rsync, whole mag)
+2026-12-24T14:03:35Z  INFO   zmag      20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 pulled back from zmag-02 and verified; online
+2026-12-24T14:03:35Z  INFO   export    copying 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 into S04-Exp
+2026-12-24T14:03:36Z  INFO   events    event 164 mag-pulled written: 20261224T140334Z-00000164-mag-pulled.txt
+2026-12-24T14:03:38Z  INFO   export    20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 in S04-Exp: copied and checked (12 file(s), 97563602 bytes)
+2026-12-24T14:03:38Z  INFO   export    S04-Exp is complete: 1 mag(s), every file checked
+2026-12-24T14:03:39Z  INFO   events    event 165 export-done written: 20261224T140338Z-00000165-export-done.txt
+2026-12-24T14:03:40Z  INFO   zmag      cold pull of 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 from zmag-02 started (rsync, whole mag)
+2026-12-24T14:03:43Z  INFO   zmag      20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 pulled back from zmag-02 and verified; online
+2026-12-24T14:03:45Z  INFO   events    event 166 mag-pulled written: 20261224T140343Z-00000166-mag-pulled.txt
+== 
+format: magvault-event/1
+seq: 164
+event: mag-pulled
+at: 2026-12-24T14:03:34Z
+mag: 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+mag_id: 1e450d2f-da07-4650-91c5-6a296e3d1cd0
+mag_path: /srv/magvault/mags/20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+zmag: zmag-02
+asked_by: program mvtestask, export S04-Exp
+
+user::rwx
+group::r-x
+group:magvault-readers:---
+mask::r-x
+other::---
+default:user::rwx
+default:group::r-x
+default:group:magvault-readers:r-x
+default:mask::r-x
+default:other::r-x
+
+ls: cannot open directory '/srv/magvault/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault': Permission denied
+S04.4 PASS (note: W2's .magvault came back 750/640, it was 700/644; still closed to readers: ACL magvault-readers ---)

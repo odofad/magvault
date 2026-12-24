@@ -1,0 +1,35 @@
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag14              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag15              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag16              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag17              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag19              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag26              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag27              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag28              warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag13             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag23             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag25             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag21               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag22               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag24               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag20               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)

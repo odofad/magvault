@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Logs  ·  follow: off  ·  magvault · admin                                                                     server running
+┌ 1 Filter ──────────────────────────────────────────────────────────────────────────────────────┐┌ 3 Entry ─────────────────────────────────────────┐
+│ module  all  client  encoder  events  ingest  keys  library  lists  logging  profiles  project ││                                                  │
+│ level   all  DEBUG  INFO  WARN  ERROR                                                          ││ time     2026-12-21T21:02:47Z                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘│ level    WARN                                    │
+╔ 2 Log (newest first) ══════════════════════════════════════════════════════════════════════════╗│ module   client                                  │
+║ time      level  module    message                                                             ║│ file     logs/2026-12-21.log                     │
+║ ── logs/2026-12-21.log ─────────────────────────────────────────────────────────────────────── ║│                                                  │
+║ ▶ 21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, committer down (stop…║│ Message                                          │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, committer down (stop…║│   claude-vm [2026-12-21T20:58:33Z] server up,    │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:55:12Z] cannot reach the server: server…║│   committer down (stopped at                     │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:58:33Z] server up, committer down (stop…║│   2026-12-21T20:57:38Z)                          │
+║   21:02:47  WARN   client    claude-vm  [2026-12-21T20:55:12Z] cannot reach the server: server…║│                                                  │
+║   20:53:55  WARN   project   project P-Close: Camera footage does not meet project requirement…║│ Context (lines that follow)                      │
+║   20:53:42  WARN   client    claude-vm  [2026-12-21T20:53:41Z] project P-Close: Camera footage…║│   (none)                                         │
+║   20:53:42  WARN   client    claude-vm  [2026-12-21T20:53:37Z] re-ingest of an already dumped …║│                                                  │
+║   19:12:43  WARN   project   project P-LetGo: Camera footage does not meet project requirement…║│                                                  │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:17Z] project P-LetGo: Camera footage…║│                                                  │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:12Z] re-ingest of an already dumped …║│                                                  │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:17Z] project P-LetGo: Camera footage…║│                                                  │
+║   19:11:20  WARN   client    claude-vm  [2026-12-21T19:11:12Z] re-ingest of an already dumped …║│                                                  │
+║   19:05:48  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│                                                  │
+║   19:05:36  WARN   client    claude-vm  [2026-12-21T19:05:34Z] project ServalTest: Camera foot…║│                                                  │
+║   19:05:36  WARN   client    claude-vm  [2026-12-21T19:05:30Z] re-ingest of an already dumped …║│                                                  │
+║   19:03:58  WARN   client    claude-vm  [2026-12-21T19:03:11Z] cannot reach the server: server…║│                                                  │
+║   19:02:47  WARN   client    claude-vm  [2026-12-21T19:02:36Z] server up, committer down (stop…║│                                                  │
+║   14:21:54  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│                                                  │
+║   14:21:34  WARN   client    claude-vm  [2026-12-21T14:21:34Z] project ServalTest: Camera foot…║│                                                  │
+║   14:21:34  WARN   client    claude-vm  [2026-12-21T14:21:30Z] re-ingest of an already dumped …║│                                                  │
+║   14:21:27  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│                                                  │
+║   14:20:53  WARN   client    claude-vm  [2026-12-21T14:20:52Z] project ServalTest: Camera foot…║│                                                  │
+║   14:20:53  WARN   client    claude-vm  [2026-12-21T14:20:47Z] re-ingest of an already dumped …║│                                                  │
+║   14:19:53  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│                                                  │
+║   14:19:41  WARN   client    claude-vm  [2026-12-21T14:19:40Z] project ServalTest: Camera foot…║│                                                  │
+║   14:19:41  WARN   client    claude-vm  [2026-12-21T14:19:36Z] re-ingest of an already dumped …║│ Reads logs/*.log files only,                     │
+║   14:10:24  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│ never the database.                              │
+║   14:07:17  WARN   client    claude-vm  [2026-12-21T14:07:16Z] re-ingest of an already dumped …║│ Old day files are removed per                    │
+║   14:06:31  WARN   project   project ServalTest: Camera footage does not meet project requirem…║│ log_retention_days: 30                           │
+║   14:05:26  WARN   client    claude-vm  [2026-12-21T14:05:23Z] project ServalTest: Camera foot…║│                                                  │
+╚════════════════════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard
+

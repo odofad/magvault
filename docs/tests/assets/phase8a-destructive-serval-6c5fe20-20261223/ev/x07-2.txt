@@ -1,0 +1,32 @@
+18:25:50
+8eae8bde0c0d517c1c36cee15c68dece4dac71648c25504153d23d86993f8c7c  /etc/magvault/snapshots.conf
+aa7f1539d9618881ac05cfeff496582f29867f2ae552db9382523c847dab9db8  /etc/systemd/system/magvault-snapshots.service
+bbbcb410e04dee78938d44e96894cf7413ba4acbf0c90159a9c8f7062314b740  /etc/systemd/system/magvault-snapshots.timer
+2026-12-23 17:52:36.097772769 +0000 /etc/magvault/snapshots.conf
+$ magvault-helper snapshots-setup /srv/magvault/db /srv/magvault/proxies
+magvault-helper: /srv/magvault/db holds a database; its snapshots are the restore points and not these
+rc=1
+$ magvault-helper snapshots-setup /srv/magvault/event_folder /srv/magvault/proxies
+magvault-helper: /srv/magvault/event_folder is not a ZFS dataset of its own; nothing was changed
+rc=1
+$ magvault-helper snapshots-setup /srv/magvault/mags /srv/magvault/event_folder
+magvault-helper: /srv/magvault/event_folder is not a ZFS dataset of its own; nothing was changed
+rc=1
+$ magvault-helper snapshots-setup /etc /srv/magvault/proxies
+magvault-helper: /etc is not the caller's own folder; nothing was changed
+rc=1
+$ magvault-helper snapshots-setup /srv/magvault/mags /etc
+magvault-helper: /etc is not the caller's own folder; nothing was changed
+rc=1
+$ magvault-helper snapshots-setup /srv/magvault/mags/../db /srv/magvault/proxies
+magvault-helper: "/srv/magvault/mags/../db" is not a folder's own full path
+rc=1
+$ magvault-helper snapshots-setup /srv/magvault/mags/.incoming /srv/magvault/proxies
+magvault-helper: /srv/magvault/mags/.incoming is not a ZFS dataset of its own; nothing was changed
+rc=1
+$ magvault-helper snapshots-setup /mnt/zmags/zmag-02 /srv/magvault/proxies
+magvault-helper: /mnt/zmags/zmag-02 is not a ZFS dataset of its own; nothing was changed
+rc=1
+conf and units unchanged
+2026-12-23 17:52:36.097772769 +0000 /etc/magvault/snapshots.conf
+snapshots unchanged

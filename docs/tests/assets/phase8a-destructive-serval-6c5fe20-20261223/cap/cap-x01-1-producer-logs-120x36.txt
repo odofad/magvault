@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Logs  ·  follow: off  ·  magvault-producer · producer                           server running
+┌ 1 Filter ────────────────────────────────────────────────────────────────────┐┌ 3 Entry ─────────────────────────────┐
+│ module  all  client  encoder  events  export  ingest  keys  library  lists  l││                                      │
+│ level   all  DEBUG  INFO  WARN  ERROR                                        ││ time     2026-12-23T17:50:04Z        │
+└──────────────────────────────────────────────────────────────────────────────┘│ level    INFO                        │
+╔ 2 Log (newest first) ════════════════════════════════════════════════════════╗│ module   readers                     │
+║ time      level  module    message                                           ║│ file     logs/2026-12-23.log         │
+║ ── logs/2026-12-23.log ───────────────────────────────────────────────────── ║│                                      │
+║ ▶ 17:50:04  INFO   readers   Let mvtestlib read the names of people by magva…║│ Message                              │
+║   17:49:44  INFO   readers   Take the names of people from mvtestlib by magv…║│   Let mvtestlib read the names of    │
+║   17:49:44  INFO   readers   Take the names of people from mvtestlib: mvtest…║│   people by magvault: 1085 folder(s) │
+║   17:49:06  INFO   readers   Give mvtestlib read access, with the names of p…║│   and file(s) of the archive looked  │
+║   17:48:41  INFO   readers   Give mvtestreader read access by magvault: 1085…║│   at, 0 ACL entry(ies) set; mvtestlib│
+║   17:46:41  INFO   export    export worker started: 0 mag(s) waiting         ║│   may read the mags, the proxies, the│
+║   17:46:41  INFO   readers   the catalogue for other programs is in /srv/mag…║│   exports and the catalogue with the │
+║   17:46:41  INFO   events    event files for outside scripts are written to …║│   names of people, from its next     │
+║   17:46:41  INFO   system    serve started (client commits)                  ║│   start                              │
+║   17:46:41  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/rend…║│                                      │
+║   17:46:41  INFO   events    the line events: /srv/magvault/events in path.c…║│ Context (lines that follow)          │
+║   17:46:41  INFO   system    /srv/magvault/logs closed to other accounts; it…║│   (none)                             │
+║   17:46:41  INFO   system    serve stopped                                   ║│                                      │
+║   14:55:30  WARN   readers   Take read access from mvtestreader by magvault …║│                                      │
+║   14:55:16  INFO   readers   Take read access from mvtestreader by magvault:…║│                                      │
+║   14:55:16  INFO   readers   Take read access from mvtestreader: mvtestreade…║│                                      │
+║   14:55:02  INFO   readers   Take read access from mvtestlib by magvault: mv…║│                                      │
+║   14:55:02  INFO   readers   Take read access from mvtestlib: mvtestlib take…║│                                      │
+║   14:55:02  INFO   readers   Take read access from mvtestlib: mvtestlib take…║│                                      │
+║   14:53:57  WARN   readers   Give root read access by magvault failed: the h…║│                                      │
+║   14:53:20  INFO   readers   Give mvtestlib read access, with the names of p…║│ Reads logs/*.log files only,         │
+║   14:53:01  INFO   readers   Give mvtestlib read access by magvault: 1085 fo…║│ never the database.                  │
+║   14:53:01  INFO   readers   Give mvtestlib read access: mvtestlib taken out…║│ Old day files are removed per        │
+║   14:52:22  INFO   readers   Give mvtestlib read access, with the names of p…║│ log_retention_days: 30               │
+║   14:51:51  INFO   readers   Set the readers' access on the archive by magva…║│                                      │
+╚══════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard
+

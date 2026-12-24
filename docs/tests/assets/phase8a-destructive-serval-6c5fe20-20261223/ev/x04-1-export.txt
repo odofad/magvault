@@ -1,0 +1,14 @@
+2026-12-23T18:01:06Z  INFO   library   export-create by magvault: export X04-Gone created for ServalTest
+2026-12-23T18:01:07Z  INFO   library   export-add by magvault: 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c added to X04-Gone (1 mag(s)); its copy is queued
+2026-12-23T18:01:07Z  INFO   events    event 85 export-started written: 20261223T180107Z-00000085-export-started.txt
+2026-12-23T18:01:09Z  INFO   export    copying 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c into X04-Gone
+2026-12-23T18:01:09Z  ERROR  export    export copy of 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c into X04-Gone failed: 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is not in the mags folder on the server
+2026-12-23T18:01:11Z  INFO   events    event 86 problem written: 20261223T180109Z-00000086-problem.txt
+X04-Gone                                ServalTest
+drwxrwx---+  2 magvault magvault  4 Dec 23 18:01 .exporting-X04-Gone
+ls: cannot access '/srv/magvault/bins/X04-Gone': No such file or directory
+format: app-health/1
+at: 2026-12-23T18:00:50Z
+state: problem
+problem: integrity problem in mag 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+active

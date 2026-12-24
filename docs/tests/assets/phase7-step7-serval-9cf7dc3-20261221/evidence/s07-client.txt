@@ -1,0 +1,31 @@
+2026-12-21T13:59:04Z
+local staging /home/ubuntu/mvclient-serval/staging  ·  106.9 MB used / 13.8 GB free  ·  autoclean on (two backups)
+  20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd  on the server; kept in staging until a second backup exists (field set)
+  20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d  on the server; kept in staging until a second backup exists (field set)
+  20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996  on the server; kept in staging until a second backup exists (field set)
+rc=0
+staging=/home/ubuntu/mvclient-serval/staging
+total 28
+drwxr-xr-x 7 ubuntu ubuntu 4096 Dec 21 00:13 .
+drwxr-xr-x 6 ubuntu ubuntu 4096 Dec 20 20:44 ..
+drwxr-xr-x 2 ubuntu ubuntu 4096 Dec 21 00:13 .incoming
+drwxr-xr-x 2 ubuntu ubuntu 4096 Dec 21 00:13 .magvault
+drwxr-xr-x 7 ubuntu ubuntu 4096 Dec 20 20:49 20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+drwxr-xr-x 5 ubuntu ubuntu 4096 Dec 21 00:13 20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d
+drwxr-xr-x 6 ubuntu ubuntu 4096 Dec 20 20:50 20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+94M	/home/ubuntu/mvclient-serval/staging/20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+864K	/home/ubuntu/mvclient-serval/staging/20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d
+8.3M	/home/ubuntu/mvclient-serval/staging/20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd is on the server only: after this the server holds the only Magvault copy.
+removed   20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+rc=0
+20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d is on the server only: after this the server holds the only Magvault copy.
+removed   20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d
+rc=0
+20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996 is on the server only: after this the server holds the only Magvault copy.
+removed   20261220_113b8bfe-6800-4cd7-9f1d-fc6097a79996
+rc=0
+local staging /home/ubuntu/mvclient-serval/staging  ·  26 B used / 13.9 GB free  ·  autoclean on (two backups)
+  empty
+.incoming
+.magvault

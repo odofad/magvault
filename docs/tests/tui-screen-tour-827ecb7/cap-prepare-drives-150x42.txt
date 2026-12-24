@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+╔ 1 Detected ════════════════════╗┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+║                                ║│                                                              ││ 21/12/2026  23:35:25                             │
+║  no camera card detected       ║│ pick a card in 1 Detected                                    │└──────────────────────────────────────────────────┘
+║                                ║│                                                              │┌ 3 Project ───────────────────────────────────────┐
+║▶ type a path…                  ║│                                                              ││  Project    (pick one)  ▾                        │
+║                                ║│                                                              ││  Enter pick · n new temp project                 │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              │└──────────────────────────────────────────────────┘
+║                                ║│                                                              │┌ 4 Details ───────────────────────────────────────┐
+║                                ║│                                                              ││  Camera     (pick one)  ▾                        │
+║                                ║│                                                              ││  Format     -  ▾                                 │
+║                          ╔ Prepare USB drive · step 1 of 2 · master ════════════════════════════════════════════════════╗                          │
+║                          ║                                                                                              ║                          │
+║                          ║  Mount the smaller drive first and prepare it as master.                                     ║                          │
+║                          ║                                                                                              ║                          │
+║                          ║  Connected drives                                                                            ║ card)                    │
+║                          ║    no USB drive found (camera cards are never prepared)                                      ║ ▾                        │
+║                          ║                                                                                              ║▾                         │
+║                          ║  Enter  pick as master                                                                       ║  ✗ location              │
+║                          ║  Pick the master first. Its size becomes the set size.                                       ║ ✓ target                 │
+║                          ║  Nothing is written until the sudo password is accepted.                                     ║                          │
+║ r rescan    ↑↓ item      ║  d shows device names                                                                        ║                          │
+╚══════════════════════════║                                                                                              ║──────────────────────────┘
+┌ Ingest ──────────────────║  Esc  Cancel · nothing is written until sudo is accepted                                     ║──────────────────────────┐
+│ [ p  PULL ]  card → local╚══════════════════════════════════════════════════════════════════════════════════════════════╝                          │
+│ Next: Pick a card in 1 Detected (Enter).                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.6 GB used / 11.3 GB free  · 14 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

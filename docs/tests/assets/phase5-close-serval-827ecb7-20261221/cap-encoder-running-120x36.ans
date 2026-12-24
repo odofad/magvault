@@ -1,0 +1,36 @@
+[1m MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin[0m                                                    [38;5;2mserver running[39m
+╔ Queue · running · depth 1 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║[1m Active[0m                                                                     ║│                                        │
+║ ▶ custom ServalTest_A7III_Mag13  hevc-hq                                   ║│[1m  custom job 48d8c887[0m                   │
+║     ███████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  18%  0/1 clip(s)             ║│  Mag      ServalTest_A7III_Mag13       │
+║                                                                            ║│[38;5;8m  Folder   20261127_Serengeti_A7III_vid…[39m│
+║[1m Waiting[0m                                                                    ║│  Project  ServalTest                   │
+║   custom ServalTest_A7III_Mag04  default-320p  · prio +0 · 1 clip(s)       ║│  Profile  hevc-hq                      │
+║                                                                            ║│  Clips    0 of 1                       │
+║[1m Finished (latest)[0m                                                          ║│  Status   running                      │
+║[38;5;8m   320p   P-Close_VG20_Mag01  default-320p-gpu  · done 20:54[39m                ║│  Priority +0                           │
+║[38;5;8m   320p   P-LetGo_VG20_Mag01  default-320p-gpu  · done 19:12[39m                ║│  Output   …f-88c4-d2c5edbc7c84/hevc-hq/│
+║[38;5;8m   320p   ServalTest_A7III_Mag13  default-320p-gpu  · done 19:05[39m            ║│[38;5;8m  Not a Magvault proxy; not logged[39m      │
+║[38;5;8m   320p   ServalTest_VG20_Mag12  default-320p-gpu  · done 14:22[39m             ║│[38;5;8m  as an asset.[39m                          │
+║[38;5;8m   320p   ServalTest_VG20_Mag11  default-320p-gpu  · done 14:21[39m             ║│                                        │
+║[38;5;8m   320p   ServalTest_A7III_Mag10  default-320p-gpu  · done 14:19[39m            ║│[1m  Encoder[0m                               │
+║[38;5;8m   320p   ServalTest_FS7_Mag09  default-320p-gpu  · done 14:11[39m              ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║[38;5;8m   320p   ServalTest_FS7_Mag07  default-320p-gpu  · done 14:07[39m              ║│  320p CPU  default-320p                │
+║                                                                            ║│  320p GPU  default-320p-gpu            │
+║                                                                            ║│[38;5;8m  Rules: aspect kept, exact fps,[39m        │
+║                                                                            ║│[38;5;8m  no audio downmix.[39m                     │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+[38;5;8m ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc[39m
+

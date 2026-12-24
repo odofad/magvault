@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                  server running
+╔ 1 Server mags ═══════════════════════════════════════╗┌ 2 Zmag contents ─────────────────────────────────────────────┐
+║                                                      ║│                                                              │
+║ project ServalTest ▾   (f)                           ║│   [zmag-02]                                                  │
+║                                                      ║│                                                              │
+║   mag                     size       copies  02      ║│ zmag-02  primary · local · ONLINE                            │
+║ ▶ 2011_05_01 VG20 Mag05   97.6 MB      0     ·       ║│ 1.6 GB used of 1.9 TB · 2 mags                               │
+║   2011_05_01 VG20 Mag11   97.6 MB      0     ·       ║│                                                              │
+║   2011_05_01 VG20 Mag12   97.6 MB      0     ·       ║│ mag                       size                               │
+║   2015_01_01 FS5 Mag06    232.0 MB     0     ·       ║│   ServalTest_A7III_Mag13  97.6 MB                            │
+║   2024_07_17 FX6 Mag08    755.2 KB     0     ·       ║│   P-Close_VG20_Mag01      97.6 MB                            │
+║   2026_11_27 A7III Mag04  97.6 MB      0     ·       ║│                                                              │
+║   2026_11_27 A7III Mag10  97.6 MB      0     ·       ║│                                                              │
+║   2026_11_27 A7III Mag13  97.6 MB      1     ●       ║│                                                              │
+║   2026_11_27 AX53 Mag02   165.1 MB     0     ·       ║│                                                              │
+║   2026_11_27 CX350 Mag01  176.6 MB     0     ·       ║│                                                              │
+║   2026_11_27 FS7 Mag07    519.3 MB     0     ·       ║│                                                              │
+║   2026_11_27 FS7 Mag09    519.3 MB     0     ·       ║│                                                              │
+║   2026_11_27 FX6 Mag03    726.3 MB     0     ·       ║│                                                              │
+║                                                      ║│                                                              │
+║ copies = zmags holding it; 0 or 1 in amber.          ║│                                                              │
+║                                                      ║│                                                              │
+║                                                      ║│                                                              │
+║                                                      ║│                                                              │
+║ c copy to selected zmag (whole mag)                  ║│ ← → switch zmag                                              │
+║ s snapshots   p pool health   n new zmag             ║│                                                              │
+╚══════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────┘
+┌ 3 Operations ────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                     │
+│ No copy running.                                                                                                     │
+│ last: P-Close_VG20_Mag01 → zmag-02 done                                                                              │
+│ queued  nothing                                                                                                      │
+│ Cold pull requests  none                                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc
+

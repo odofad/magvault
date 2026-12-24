@@ -1,0 +1,36 @@
+== keys add mvtestask (client key)
+adding mvtestask (SHA256:BzK+sHv4WJ5WKed+muqYILyoVpp/eRL9MIQLe5TEnF0)
+error: refused by serve: mvtestask is a program on this server that asks for mags; choose another label
+Connection to 10.66.0.9 closed.
+EXIT 1
+== readers pulls admin yes
+error: admin has no read access; give it that first; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+== readers pulls producer yes
+error: producer has no read access; give it that first; nothing was run
+Connection to 10.66.0.9 closed.
+EXIT 1
+2026-12-24T10:10:39Z  INFO   system    serve stopped
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+cuda                              ssh-ed25519           SHA256:0CydttW0sE9XlDogrUaz8M0qlBZUfQOZhl1XCmCkbh8
+  a program's key, reads: catalogue, catalogue-people, mags, proxies
+slow                              ssh-ed25519           SHA256:C5FWH9QNCVj4F29GkqHobyTFoRRdp+jwfLazP6xI3CQ
+  a program's key, reads: mags
+far                               ssh-ed25519           SHA256:92ZpBsQrjttQQlqzxP2Rdj5itzudLea0g2qas4buk5U
+  a program's key, reads: catalogue, mags
+WARNING: a reader key may read the names of people and magvaultreader may not; Settings → a → p on it, or `magvault readers add magvaultreader --people`
+2026-12-24T10:36:00Z  INFO   encoder   320p job 8cc955df for 20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 done: 2 clip(s) on the GPU (default-320p-gpu) in 5 s
+2026-12-24T10:36:00Z  DEBUG  readers   catalogue 138 published in 680 ms
+2026-12-24T10:36:01Z  INFO   events    event 150 proxies-done written: 20261224T103600Z-00000150-proxies-done.txt
+2026-12-24T10:36:29Z  WARN   keys      key-add by magvault refused: mvtestask is a program on this server that asks for mags; choose another label
+2026-12-24T10:37:19Z  WARN   keys      key-add by magvault refused: mvtestask is a program on this server that asks for mags; choose another label
+7
+TUI (150x42) Key module p, label mvtestask: "refused: mvtestask is a program on this server that asks for mags; choose another label" (status line), logged WARN; keys unchanged (7).
+Note: the list still shows "adding mvtestask (…): sent to serve" next to the refusal.
+readers pulls admin/producer yes: refused "has no read access; give it that first; nothing was run" (not logged: nothing was run).
+P07.6 PASS

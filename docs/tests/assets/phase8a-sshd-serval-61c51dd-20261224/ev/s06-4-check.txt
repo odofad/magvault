@@ -1,0 +1,13 @@
+S06.4  State against S00   (UTC 2026-12-24 14:23–14:27; s06-4.txt, s06-4-files.txt, s06-4-reconcile.txt)
+S00.3 sha256s (sshd_config, sshd_config.d/* incl. 61-magvault-reader-keys.conf 2554d06a…, sudoers.d/*, multipath.conf,
+  ~magvaultclient/.ssh/authorized_keys): the same as at S00.
+snapshots (names and userrefs, md5): the same. quotas, health (ok), magvault.conf, /etc/magvault (no allow-loop-devices),
+  no losetup, S00.4 (mvtest-sshd inactive, nothing on 7022, ssh active): the same. Accounts and groups: the same.
+Magvault: build 61c51dd (was b1b6f1a), serve restarted at S01; 3 new test mags Mag29–31 (all warm); exports S04-Exp,
+  S04-Cxl (failed, its .exporting-S04-Cxl folder stays) and S05-Exp…; zmag-02 ONLINE, 12 copies (W1, W2 added);
+  zmag-05 forgotten (as zmag-03/04); keys: the 4 client keys only; readers: none.
+Files outside the test mags (Mag27–31 and W1/W2): no file changed; only the new export folders and the entry counts of
+  mags/, bins/ and proxies/db.
+reconcile --all --verify-hashes: 37 ok, rc=0 (14:24:14–14:26:50).
+FINDING (minor): `magvault exports` runs a long export name into the project column ("…-for-the-dashboardServalTest").
+RESULT: PASS

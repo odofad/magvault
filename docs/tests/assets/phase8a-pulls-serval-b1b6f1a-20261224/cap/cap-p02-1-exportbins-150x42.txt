@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Export bins  ·  magvault · admin                                                                              server running
+╔ 1 Exports (bins/) ═══════════════════════════════════════════════╗┌ 2 Export card · P02-Full (failed, hidden) ─────────────────────────────────────┐
+║                                                                  ║│                                                                                │
+║   name              project             date       status        ║│ name          P02-Full                                                         │
+║ ▶ P02-Full          ServalTest          2026-12-24 failed        ║│ project_name  ServalTest                                                       │
+║   P8a-Ace           ServalTest          2026-12-23 done          ║│ created       2026-12-24T09:34:37Z by magvault                                 │
+║   P8a-Readers       ServalTest          2026-12-23 done          ║│ updated       2026-12-24T09:34:40Z                                             │
+║   P8a-Sealed        ServalTest          2026-12-23 done          ║│ notes                                                                          │
+║   R02-Full          ServalTest          2026-12-23 done          ║│                                                                                │
+║   R05-Ev            ServalTest          2026-12-23 done          ║│ Mags (whole, as ingested)                                                      │
+║   R07-Copy          ServalTest          2026-12-23 done          ║│   mag                                                                status    │
+║   X04-Gone          ServalTest          2026-12-23 done          ║│   2026_11_27_ServalTest_FS7_Mag22                                    failed    │
+║   X06-Cold          ServalTest          2026-12-23 done          ║│ Export status: failed                                                          │
+║   X06-Other         ServalTest          2026-12-23 done          ║│   the bins are full: every file is copied, but the export cannot be shown; add │
+║   X09-Full          ServalTest          2026-12-23 done          ║│   it again to finish it                                                        │
+║   X10-Kill          ServalTest          2026-12-23 done          ║│ mags: 1 failed                                                                 │
+║   X10-Pull          ServalTest          2026-12-23 done          ║│                                                                                │
+║   P-Close           P-Close             2026-12-22 done          ║│                                                                                │
+║   P8a-Acl           ServalTest          2026-12-22 done          ║│                                                                                │
+║   P8a-Fix           ServalTest          2026-12-22 done          ║│                                                                                │
+║   P8a-One           ServalTest          2026-12-22 done          ║│                                                                                │
+║   P8a-Two           ServalTest          2026-12-22 done          ║│                                                                                │
+║   P5-close          —                              no card       ║│                                                                                │
+║                                                                  ║└────────────────────────────────────────────────────────────────────────────────┘
+║ status: warm · cold · copying · done · failed                    ║┌ 3 On disk ─────────────────────────────────────────────────────────────────────┐
+║ dim: not whole yet, hidden from the share                        ║│ bins/.exporting-P02-Full/  (failed: hidden until it is whole)                  │
+║                                                                  ║│   exportcard.txt                                                               │
+║                                                                  ║│   exportcard.txt.backup                                                        │
+║                                                                  ║│   20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/         │
+║                                                                  ║│     XDROOT/CUEUP.XML                                                           │
+║                                                                  ║│     XDROOT/Clip/A019C001_26112750.MXF                                          │
+║                                                                  ║│     XDROOT/Clip/A019C001_26112750M01.XML                                       │
+║                                                                  ║│     XDROOT/Clip/A019C001_26112750R01.BIM                                       │
+║                                                                  ║│     XDROOT/Clip/A019C002_261127P3.MXF                                          │
+║                                                                  ║│     XDROOT/Clip/A019C002_261127P3M01.XML                                       │
+║ Read-only. No editing and no delete here.                        ║│     XDROOT/Clip/A019C002_261127P3R01.BIM                                       │
+║ Exports are found by walking bins/ and                           ║│     XDROOT/Clip/A019C003_261127DT.MXF                                          │
+║ reading each exportcard.txt.                                     ║│ … 7 more                                                                       │
+║                                                                  ║│ e / l  open in Library for editing                                             │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard
+

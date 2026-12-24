@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                           server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting           value                                                          ║│ file      path.conf              │
+║ ▶ mags             /srv/magvault/mags                  ✓ exists                  ║│ key       mags                   │
+║   proxies          /srv/magvault/proxies               ✓ exists                  ║│ on disk   /srv/magvault/mags     │
+║   bins       ╔ Help · Apps with read access ══════════════════════════════════════════════════════════╗              │
+║   db         ║                                                                                        ║              │
+║   logs       ║  A program that reads the archive runs as an account of its own on this server. Read   ║              │
+║   cameras    ║  access lets it read mags, proxies, exports and the catalogue, and nothing else; it    ║              │
+║   encoders   ║  can change nothing.                                                                   ║              │
+║   custom_enco║                                                                                        ║be created    │
+║   event_folde║  a gives an account read access; p lets it read the names of people too, or no more.   ║              │
+║              ║                                                                                        ║              │
+║ ✓ exists   + ║  c lets it ask for a cold mag: it gets a folder in the inbox for its requests and one  ║h serve)      │
+║              ║  for the answers. The Zmag manager (u) and the Dashboard then say which zmag to dock.  ║              │
+║ magvault.conf║  c again takes the right away.                                                         ║art serve     │
+║   changed in ║                                                                                        ║              │
+║   for example║  x takes everything away: what it reads, the names and the right to ask. What it       ║              │
+║              ║  asked for already stays asked, and adding it again does not give the right back.      ║              │
+║              ║                                                                                        ║              │
+║              ║  m lets reader keys in: programs on other machines, which copy with a key from the     ║              │
+║              ║  Key module. All of them log in as magvaultreader; what each may do is set on its      ║              │
+║              ║  key.                                                                                  ║              │
+║              ║                                                                                        ║              │
+║              ║  s sets the access on the whole archive again, and the folders of the programs that    ║              │
+║              ║  may ask.                                                                              ║              │
+║              ║                                                                                        ║              │
+║              ║  any key closes                                                                        ║              │
+║ Ctrl+S writes╚════════════════════════════════════════════════════════════════════════════════════════╝              │
+║ Roots are read from path.conf.                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+

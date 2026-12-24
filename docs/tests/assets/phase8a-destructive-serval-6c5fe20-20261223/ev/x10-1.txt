@@ -1,0 +1,113 @@
+== mvtestreader 18:35:57
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Thmbnl/PDTV-FX6_3985T01.JPG': Permission denied
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Thmbnl/PDTV-FX6_3986T01.JPG': Permission denied
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/.incoming': Permission denied
+rm mags rc 1
+find-delete mags errors: 743
+setfacl mags errors: 744
+chmod mags errors: 2
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/db/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF.mp4': Permission denied
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/db/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3986.MXF.mp4': Permission denied
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/hq': Permission denied
+rm proxies rc 1
+find-delete proxies errors: 210
+setfacl proxies errors: 211
+chmod proxies errors: 2
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e/XDROOT/MEDIAPRO.XML': Permission denied
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/exportcard.txt.backup': Permission denied
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/exportcard.txt': Permission denied
+rm bins rc 1
+find-delete bins errors: 361
+setfacl bins errors: 362
+chmod bins errors: 2
+sed: -e expression #1, char 21: unknown option to `s'
+rm event_folder/readers rc 1
+sed: -e expression #1, char 30: unknown option to `s'
+sed: -e expression #1, char 26: unknown option to `s'
+sed: -e expression #1, char 24: unknown option to `s'
+== magvaultclient 18:35:58
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5': Permission denied
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/.incoming/.clients': Permission denied
+rm mags:       1 rm: cannot remove '/srv/magvault/mags/.incoming/.results': Permission denied
+rm mags rc 1
+find-delete mags errors: 57
+setfacl mags errors: 57
+chmod mags errors: 2
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/db/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF.mp4': Permission denied
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/db/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3986.MXF.mp4': Permission denied
+rm proxies:       1 rm: cannot remove '/srv/magvault/proxies/hq': Permission denied
+rm proxies rc 1
+find-delete proxies errors: 210
+setfacl proxies errors: 211
+chmod proxies errors: 2
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e/XDROOT/MEDIAPRO.XML': Permission denied
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/exportcard.txt.backup': Permission denied
+rm bins:       1 rm: cannot remove '/srv/magvault/bins/X09-Full/exportcard.txt': Permission denied
+rm bins rc 1
+find-delete bins errors: 361
+setfacl bins errors: 362
+chmod bins errors: 2
+sed: -e expression #1, char 21: unknown option to `s'
+rm event_folder/readers rc 1
+sed: -e expression #1, char 30: unknown option to `s'
+sed: -e expression #1, char 26: unknown option to `s'
+sed: -e expression #1, char 24: unknown option to `s'
+== diff
+364c364
+< /srv/magvault/event_folder/answers 16 1798050955.5840682560 2751 magvault magvault-spool
+---
+> /srv/magvault/event_folder/answers 16 1798050957.5899797470 2751 magvault magvault-spool
+457c457
+< /srv/magvault/event_folder/answers/producer 197 1798050955.5840682560 2750 magvault magvault-producer
+---
+> /srv/magvault/event_folder/answers/producer 197 1798050957.5909797030 2750 magvault magvault-producer
+631c631
+< /srv/magvault/event_folder/answers/producer/serve.alive 30 1798050955.5840682560 640 magvault magvault-producer
+---
+> /srv/magvault/event_folder/answers/producer/serve.alive 30 1798050957.5909797030 640 magvault magvault-producer
+640c640
+< /srv/magvault/event_folder/answers/serve.alive 30 1798050955.5840682560 640 magvault magvault-spool
+---
+> /srv/magvault/event_folder/answers/serve.alive 30 1798050957.5899797470 640 magvault magvault-spool
+801c801
+< /srv/magvault/event_folder/library 4 1798050952.5512020780 2750 magvault magvault-library
+---
+> /srv/magvault/event_folder/library 5 1798050958.5979352720 2750 magvault magvault-library
+802a803
+> /srv/magvault/event_folder/library/.catalogue-1.sqlite.tmp 0 1798050958.5979352720 644 magvault magvault-library
+804c805
+< /srv/magvault/event_folder/readers 4 1798050952.5512020780 2750 magvault magvault-readers
+---
+> /srv/magvault/event_folder/readers 5 1798050958.5749362860 2750 magvault magvault-readers
+805a807
+> /srv/magvault/event_folder/readers/.catalogue-1.sqlite.tmp 139264 1798050958.5959353600 644 magvault magvault-readers
+1553,1563c1555
+< /srv/magvault/mags/.incoming/.clients 8 1797792325.5628299890 2770 magvault magvault-spool
+< /srv/magvault/mags/.incoming/.clients/claude-vm 3 1798050621.1418252280 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/claude-vm/library 3 1797964875.6948082840 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/claude-vm/library/b7b71885-62bd-41d0-b1e2-be70004642f7.req 206 1797964875.6948082840 640 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/kmcheck 2 1797431650.0797143950 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/magvault-client 3 1797637311.7145737270 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/magvault-client/library 3 1797637311.7115738590 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/magvault-client/library/seq 25 1797637311.4535852120 660 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/p5-gen 2 1797631793.5861148480 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/rafiki 2 1797123569.4323817990 2770 magvaultclient magvault-spool
+< /srv/magvault/mags/.incoming/.clients/serihopper 2 1797431447.1367728180 2770 magvaultclient magvault-spool
+diff lines 46
+1776 /root/x101-before.txt
+/srv/magvault/mags/.incoming 755 magvault magvault
+/srv/magvault/mags/.incoming/.results 777 magvault magvault
+/srv/magvault/mags/.incoming/.clients 2770 magvault magvault-spool
+/srv/magvault/event_folder/library:
+total 48
+drwxr-s--- 2 magvault magvault-library      4 Dec 23 18:36 .
+drwxr-xr-x 7 magvault magvault              7 Dec 23 10:46 ..
+-rw-r----- 1 magvault magvault-library 143360 Dec 23 18:35 catalogue-1.sqlite
+-rw-r----- 1 magvault magvault-library    242 Dec 23 18:01 share.txt
+
+/srv/magvault/event_folder/readers:
+total 44
+drwxr-s--- 2 magvault magvault-readers      4 Dec 23 18:36 .
+drwxr-xr-x 7 magvault magvault              7 Dec 23 10:46 ..
+-rw-r----- 1 magvault magvault-readers 139264 Dec 23 18:35 catalogue-1.sqlite
+-rw-r----- 1 magvault magvault-readers    242 Dec 23 18:01 share.txt

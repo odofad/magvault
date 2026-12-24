@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                                                  server running
+╔ Queue · running · depth 1 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Active                                                                                                   ║│                                        │
+║   custom 2026_11_27_ServalTest_A7III_Mag13  hevc-hq                                                      ║│  320p job a5a42463                     │
+║     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   0%  0/1 clip(s)                                           ║│  Mag      ServalTest_VG20_Mag11        │
+║                                                                                                          ║│  Folder   20110501_Maasai-Mara_VG20_vi…│
+║ Waiting                                                                                                  ║│  Project  ServalTest                   │
+║   custom 2026_11_27_ServalTest_A7III_Mag04  default-320p  · prio +0 · 1 clip(s)                          ║│  Profile  default-320p-gpu             │
+║                                                                                                          ║│  Clips    2 of 2                       │
+║ Finished (latest)                                                                                        ║│  Status   done                         │
+║   320p   2011_05_01_P-Close_VG20_Mag01  default-320p-gpu  · done 20:54                                   ║│  Priority +0                           │
+║   320p   2011_05_01_P-LetGo_VG20_Mag01  default-320p-gpu  · done 19:12                                   ║│  Output   …d52d-4a3e-b4db-1d2e2044428a/│
+║   320p   2026_11_27_ServalTest_A7III_Mag13  default-320p-gpu  · done 19:05                               ║│                                        │
+║   320p   2011_05_01_ServalTest_VG20_Mag12  default-320p-gpu  · done 14:22                                ║│  Encoder                               │
+║ ▶ 320p   2011_05_01_ServalTest_VG20_Mag11  default-320p-gpu  · done 14:21                                ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║   320p   2026_11_27_ServalTest_A7III_Mag10  default-320p-gpu  · done 14:19                               ║│  320p CPU  default-320p                │
+║   320p   2026_11_27_ServalTest_FS7_Mag09  default-320p-gpu  · done 14:11                                 ║│  320p GPU  default-320p-gpu            │
+║   320p   2026_11_27_ServalTest_FS7_Mag07  default-320p-gpu  · done 14:07                                 ║│  Rules: aspect kept, exact fps,        │
+║                                                                                                          ║│  no audio downmix.                     │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+ custom job b49385ed for 20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc queued: 1 clip(s), profile default-320p, to custom_en

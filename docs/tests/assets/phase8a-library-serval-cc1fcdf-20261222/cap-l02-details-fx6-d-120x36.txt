@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                    server running
+┌ 1 Projects ────────┐╔ 2 Mags ════════════════════════╗┌ 3 Clips ───────────────┐┌ 4 Details ─────────────────────────┐
+│                    │║                                ║│                        ││                                    │
+│  Unassigned        │║  20110501_Maasai-Mara_V… warm  ║│▶  …ip/PDTV-FX6_3985.MXF││ 2026_11_27_ServalTest_FX6_Mag03    │
+│  open              │║  25i, 50 fps · 0/2 logged      ║│   …ip/PDTV-FX6_3986.MXF││                                    │
+│▶ ServalTest        │║  20110501_Lake-Natron_V… warm  ║│                        ││ state     warm                     │
+│  open              │║  25i, 50 fps · 0/2 logged      ║│                        ││ camera    sony-ilme-fx6            │
+│  P-Close (T)       │║  20150101_Ngorongoro-Cr… warm  ║│                        ││ shoot day 2026-11-27               │
+│  open              │║  25i, 25, 50 fps · 0/4 logged  ║│                        ││ location  Serengeti                │
+│  P-Fix (T)         │║  20240717_Serengeti_FX6… warm  ║│                        ││ kind      video                    │
+│  open              │║  fps ? · 0/0 logged            ║│                        ││ fps       50                       │
+│  P-LetGo (T)       │║  20261127_Olduvai-Gorge… warm  ║│                        ││ clips     2 (0 logged)             │
+│  open              │║  50 fps · 0/1 logged           ║│                        ││ size      726.3 MB in 12 files     │
+│  P-Sync (T)        │║  20261127_Olduvai-Gorge… warm  ║│                        ││ exports   none                     │
+│  open              │║  50 fps · 0/1 logged           ║│                        ││                                    │
+│  P-Sync2 (T)       │║  20261127_Serengeti_A7I… warm  ║│                        ││ mag folder                         │
+│  open              │║  50 fps · 0/1 logged           ║│                        ││ 20261127_Serengeti_FX6_video_      │
+│                    │║  20261127_Ngorongoro-Cr… warm  ║│                        ││ 668d0a2e-1253-4ddc-9ca8-           │
+│                    │║  25i, 25, 50 fps · 0/3 logged  ║│                        ││ bc44cf02a8e5                       │
+│                    │║  20261127_Maasai-Mara_C… warm  ║│                        ││ mag 668d0a2e-1253-4ddc-9ca8-bc44cf…│
+│                    │║  25i, 50 fps · 0/4 logged      ║│                        ││                                    │
+│                    │║  20261127_Maasai-Mara_F… warm  ║│                        ││ clip  XDROOT/Clip/PDTV-FX6_3985.MXF│
+│                    │║  50, 25i fps · 0/3 logged      ║│                        ││                                    │
+│                    │║  20261127_Serengeti_FS7… warm  ║│                        ││                                    │
+│                    │║  50, 25i fps · 0/3 logged      ║│                        ││                                    │
+│                    │║▶ 20261127_Serengeti_FX6… warm  ║│                        ││                                    │
+│                    │║  50 fps · 0/2 logged           ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║                                ║│                        ││                                    │
+│                    │║ warm = online on server        ║│                        ││ e export the mag                   │
+│                    │║ cold = on a zmag only          ║│ read-only: mags are    ││ E export the project               │
+│ open + closed shown│║ hot & cold = both              ║│ exported whole         ││ / search                           │
+└────────────────────┘╚════════════════════════════════╝└────────────────────────┘└────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

@@ -1,0 +1,22 @@
+1
+inactive
+10:10:39
+error: no answer from serve in time; the request stays queued
+exit 1 after 31 s
+total 32
+drwxrws--- 2 magvaultreader magvault   4 Dec 24 10:11 .
+drwxrws--- 5 magvaultreader magvault   5 Dec 24 10:07 ..
+-rw-rw---- 1 magvaultreader magvault 171 Dec 24 10:11 .client-log
+-rw-rw---- 1 magvaultreader magvault 190 Dec 24 10:10 ad5e12c4-0431-4da2-a9f4-084063ea96d2.req
+10:11:11
+active
+2026_11_27_ServalTest_A7III_Mag25           dock zmag-04        asked by reader key far since 2026-12-24 · species run 7
+2026-12-24T10:11:11Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-24T10:11:11Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-24T10:11:11Z  INFO   system    serve started (client commits)
+2026-12-24T10:11:11Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-24T10:11:11Z  INFO   readers   the catalogue for other programs is in /srv/magvault/event_folder/readers
+2026-12-24T10:11:11Z  INFO   export    export worker started: 0 mag(s) waiting
+2026-12-24T10:11:11Z  INFO   zmag      mag-pull by reader key far: 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for already; it waits
+2026-12-24T10:11:11Z  WARN   reader    far  no answer from serve in time; the request stays queued (command: pull 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a while stopped)
+1

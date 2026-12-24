@@ -1,0 +1,8 @@
+import os, sqlite3
+EF="/srv/magvault/event_folder"
+print("uid", os.getuid(), "groups", os.getgroups())
+print("library/:", sorted(os.listdir(f"{EF}/library")))
+for p in (f"{EF}/library/catalogue-1.sqlite", f"{EF}/readers/catalogue-1.sqlite"):
+    c=sqlite3.connect(f"file:{p}?mode=ro&immutable=1",uri=True)
+    t=[r[0] for r in c.execute("select name from sqlite_master where type='table'")]
+    print(p, "tables", t, "people rows", c.execute("select count(*) from people").fetchone()[0] if "people" in t else "no table")

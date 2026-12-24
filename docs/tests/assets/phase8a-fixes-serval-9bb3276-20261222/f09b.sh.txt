@@ -1,0 +1,7 @@
+B=/srv/magvault/bins/P8a-Fix; M=$B/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1; F=$M/PRIVATE/XDROOT/Clip/Clip0001.MXF
+date -u +%FT%TZ; echo "== log"; sudo grep -E 'T21:3[6-9]' /srv/magvault/logs/2026-12-22.log
+echo "== events"; sudo ls -l --time-style=+%T /srv/magvault/events | tail -3
+echo "== file"; sudo sha256sum $F; sudo stat -c '%a %U:%G %s %y %n' $F; sudo getfacl -p $F
+echo "== other files"; sudo getfacl -p $M/PRIVATE/XDROOT/Clip/Clip0002.MXF | grep bins
+echo "== F09.3 card modes"; sudo sh -c "stat -c '%a %A %n' $B/exportcard.txt* /srv/magvault/bins/P8a-One/exportcard.txt*"; sudo getfacl -p $B/exportcard.txt
+echo "== files count"; sudo find $M -type f | grep -v '/\.' | wc -l; sudo ls -la $B

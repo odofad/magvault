@@ -1,0 +1,25 @@
+### readers add root  (password asked: yes) 14:43:25
+Give root read access needs your sudo password:
+error: the helper refused: root can write everything of Magvault's; a reader has its own account
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvault  (password asked: yes) 14:43:31
+Give magvault read access needs your sudo password:
+error: the helper refused: magvault can write everything of Magvault's; a reader has its own account
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvaultclient  (password asked: yes) 14:43:37
+Give magvaultclient read access needs your sudo password:
+error: the helper refused: magvaultclient is the account clients upload with; a reader has its own account
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add magvault-producer  (password asked: yes) 14:43:43
+Give magvault-producer read access needs your sudo password:
+error: the helper refused: magvault-producer is in the group magvault-producer, which writes; a reader only reads
+Connection to 10.66.0.9 closed.
+EXIT 1
+### readers add nosuchaccount  (password asked: yes) 14:43:49
+Give nosuchaccount read access needs your sudo password:
+error: the helper refused: there is no account nosuchaccount on this machine
+Connection to 10.66.0.9 closed.
+EXIT 1

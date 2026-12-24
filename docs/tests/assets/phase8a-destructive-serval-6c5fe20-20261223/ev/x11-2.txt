@@ -1,0 +1,39 @@
+online|28
+error: zmags status: wrong arguments (see `magvault zmags --help`)
+magvault zmags — the Zmag manager (server, admin)
+
+Each change is a request that serve checks again, applies and logs; it is for the admin
+(the account serve runs as). A mag is named by its display name, folder or UUID, a zmag
+by its name.
+
+USAGE
+  magvault zmags [list]               each zmag: role, where, health, used / size, copies;
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    2.6 GB / 1.9 TB       7
+zmag-03   backup   not plugged in (last seen 2026-12-23T18:24:19Z)          2.8 GB                2
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_FS7_Mag22 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+s forget zmag-03; echo EXIT $?
+forget means its copies no longer count. Go ahead? [y/N] y
+zmag-03 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+Connection to 10.66.0.9 closed.
+EXIT 0
+ubuntu@claude-vm:<scratch>/s20$
+detached loop5 (/home/serval/mvloops/zl1.img) rc 0
+detached loop6 (/home/serval/mvloops/zl2.img) rc 0
+detached loop7 (/home/serval/mvloops/zl3.img) rc 0
+total 1520852
+drwxr-xr-x 2 serval serval       4096 Dec 23 18:04 .
+drwxr-x--- 8 serval serval       4096 Dec 23 18:04 ..
+-rw-r--r-- 1 root   root   3221225472 Dec 23 18:23 zl1.img
+-rw-r--r-- 1 root   root   3221225472 Dec 23 18:24 zl2.img
+-rw-r--r-- 1 root   root   3221225472 Dec 23 18:24 zl3.img
+ls: cannot access '/home/serval/mvloops': No such file or directory
+config-dir
+snapshots.conf
+0
+/dev/mapper/ubuntu--vg-ubuntu--lv   27G   12G   14G  46% /

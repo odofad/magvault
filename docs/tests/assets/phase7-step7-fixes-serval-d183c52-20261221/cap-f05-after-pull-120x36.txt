@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Ingest                                                                                     ● server ready
+┌ 1 Detected ────────────────┐┌ 2 Card ────────────────────────────────────────┐┌ System time ─────────────────────────┐
+│                            ││                                                ││ 21/12/2026  21:05:53                 │
+│  no camera card detected   ││ pick a card in 1 Detected                      │└──────────────────────────────────────┘
+│                            ││                                                │┌ 3 Project ───────────────────────────┐
+│  type a path…              ││                                                ││  Project    ServalTest  ▾            │
+│                            ││                                                ││  Requires   25 fps                   │
+│                            ││                                                ││  Camera footage does not meet project│
+│                            ││                                                ││  requirements.                       │
+│                            ││                                                ││  Not a hard stop. Logged to the      │
+│                            ││                                                │└──────────────────────────────────────┘
+│                            ││                                                │╔ 4 Details ═══════════════════════════╗
+│                            ││                                                │║  Camera     Sony A7 III  ▾           ║
+│                            ││                                                │║  Format     XAVC S HD  ▾             ║
+│                            ││                                                │║  Gamma      Rec.709  ▾               ║
+│                            ││                                                │║  Gamut      Rec.709  ▾               ║
+│                            ││                                                │║  Shoot day  27/11/2026  guessed      ║
+│                            ││                                                │║  Notes      (optional)               ║
+│                            ││                                                │║  Model      ILCE-7M3 (from card)     ║
+│                            ││                                                │║  Location   Serengeti  ▾             ║
+│                            ││                                                │║▶ Operator   Anna W Kirui  ▾          ║
+│                            ││                                                │║ ✓ camera  ✓ gamma/gamut  ✓ location  ║
+│                            ││                                                │║ ✓ project  ✓ shoot day  ✓ target     ║
+│                            ││                                                │║                                      ║
+│ r rescan    ↑↓ item        ││                                                │║                                      ║
+└────────────────────────────┘└────────────────────────────────────────────────┘╚══════════════════════════════════════╝
+┌ Ingest ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_Serengeti_A7III_video_…             │
+│ Next: Pick a card in 1 Detected (Enter).                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ███░░░░░░░░░░░░░░░░░  2.4 GB used / 11.5 GB free  · 12 on server, kept                          │
+│  [x] Server          ready                                                                                           │
+│[!] No field backup selected: keep the card until the server confirms.                                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

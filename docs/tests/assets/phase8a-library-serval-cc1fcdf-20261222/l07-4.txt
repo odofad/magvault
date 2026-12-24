@@ -1,0 +1,63 @@
+$ [magvault-producer] magvault projects create P8a-Closed --require-fps 25 --notes made by the 8a test (L07.4)
+real project P8a-Closed created (requires 25 fps)
+  project 7e8b6969-a65b-49a4-8797-97d3913be655
+rc=0
+$ [magvault-producer] magvault projects close P8a-Closed
+P8a-Closed closed (hidden from ingest)
+rc=0
+$ [magvault] magvault projects --all
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 13 warning(s) in the project log
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps  · 1 warning(s) in the project log
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps  · 2 warning(s) in the project log
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps  · 1 warning(s) in the project log
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps  · 1 warning(s) in the project log
+7e8b6969-a65b-49a4-8797-97d3913be655  P8a-Closed  requires 25 fps  · closed
+rc=0
+$ [magvault] magvault mags copy 2026_11_27_ServalTest_FS7_Mag07 --into P8a-Closed
+error: refused by serve: P8a-Closed is closed: a closed project takes no mags (PLAN.md D3)
+rc=1
+$ [magvault] magvault mags remove 2026_11_27_ServalTest_FS7_Mag07 --project ServalTest
+2026_11_27_ServalTest_FS7_Mag07 removed from ServalTest: back in Unassigned
+rc=0
+$ [magvault] magvault mags show 2026_11_27_Unassigned_FS7_Mag01
+mag      2026_11_27_Unassigned_FS7_Mag01
+folder   20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+project  Unassigned
+state    warm
+rate     50/25i fps
+
+XDROOT/Clip/A019C001_26112750.MXF               320p ready
+XDROOT/Clip/A019C002_261127P3.MXF               320p ready
+XDROOT/Clip/A019C003_261127DT.MXF               320p ready
+rc=0
+$ [magvault] magvault mags remove 2026_11_27_Unassigned_FS7_Mag01 --project Unassigned
+error: refused by serve: 2026_11_27_Unassigned_FS7_Mag01 is only in Unassigned: a mag always has a project (move it with m)
+rc=1
+$ [magvault] magvault mags move 2026_11_27_Unassigned_FS7_Mag01 --project Unassigned --into ServalTest
+2026_11_27_Unassigned_FS7_Mag01 moved from Unassigned to ServalTest (mag 7 there); it does not meet the project's requirements (project log)
+rc=0
+$ [magvault] magvault mags show 2026_11_27_ServalTest_FS7_Mag07
+mag      2026_11_27_ServalTest_FS7_Mag07
+folder   20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+project  ServalTest
+state    warm
+rate     50/25i fps
+
+XDROOT/Clip/A019C001_26112750.MXF               320p ready
+XDROOT/Clip/A019C002_261127P3.MXF               320p ready
+XDROOT/Clip/A019C003_261127DT.MXF               320p ready
+rc=0
+# projects
+# project_uuid | project_name | mag_number | display_name
+7d8c3dda-f79c-4391-b880-6b69ce90444d | ServalTest | 7 | 2026_11_27_ServalTest_FS7_Mag07
+
+== log
+2026-12-22T18:40:16Z  INFO   project   create by magvault-producer: real project P8a-Closed created (requires 25 fps)
+2026-12-22T18:40:17Z  INFO   project   close by magvault-producer: P8a-Closed closed (hidden from ingest)
+2026-12-22T18:40:17Z  WARN   library   mag-copy by magvault refused: P8a-Closed is closed: a closed project takes no mags (PLAN.md D3)
+2026-12-22T18:40:17Z  INFO   library   mag-remove by magvault: 2026_11_27_ServalTest_FS7_Mag07 removed from ServalTest: back in Unassigned
+2026-12-22T18:40:17Z  WARN   library   mag-remove by magvault refused: 2026_11_27_Unassigned_FS7_Mag01 is only in Unassigned: a mag always has a project (move it with m)
+2026-12-22T18:40:18Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d: frame rate mixed: 50 fps, 25i (projec
+2026-12-22T18:40:18Z  INFO   library   mag-move by magvault: 2026_11_27_Unassigned_FS7_Mag01 moved from Unassigned to ServalTest (mag 7 there); it does not meet the project's requirements (project log)

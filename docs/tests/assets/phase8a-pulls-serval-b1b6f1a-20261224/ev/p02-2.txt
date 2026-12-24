@@ -1,0 +1,25 @@
+09:37:05
+.mvtest-20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+2026_11_27_ServalTest_A7III_Mag18             missing     ServalTest
+## 150x42
+║ ~ ║│  2026_11_27 A7III Mag18 ~ missing││ ~ ││ ~ │
+ ServalTest: 26 mag(s)   warm 25   cold 0   pulling 0   missing 1
+## 120x36
+ ServalTest: 26 mag(s)   warm 25   cold 0   pulling 0   missing 1
+## 150x42
+│  Unassigned ~ │║  2011_05_01 VG20 Mag05 ~ warm  ║│▶  PRIVATE/M4ROOT/CLIP/C0001.MP4  ││ 2026_11_27_ServalTest_A7III_Mag18 ~ │
+│▶ ServalTest ~ │║  2011_05_01 VG20 Mag11 ~ warm  ║│ ~ ││ state ~ missing ~ │
+│  P-Close (T) ~ │║  2011_05_01 VG20 Mag12 ~ warm  ║│ ~ ││ project   ServalTest (Mag18) ~ │
+│ ~ │║▶ 2026_11_27 A7III Mag18 ~ missing║│ ~ ││ ~ │
+ ServalTest: 26 mag(s)   warm 25   cold 0   pulling 0   missing 1
+## 120x36
+│  Unassigned ~ │║  2011_05_01 VG20 Mag14   warm  ║│▶  …4ROOT/CLIP/C0001.MP4││ 2026_11_27_ServalTest_A7III_Mag18  │
+│▶ ServalTest ~ │║  2011_05_01 VG20 Mag15   warm  ║│ ~ ││ state ~ missing ~ │
+│  P-Close (T) ~ │║  2011_05_01 VG20 Mag16   warm  ║│ ~ ││ project   ServalTest (Mag18) ~ │
+│ ~ │║▶ 2026_11_27 A7III Mag18 missing║│ ~ ││ ~ │
+ ServalTest: 26 mag(s)   warm 25   cold 0   pulling 0   missing 1
+09:37:45
+ls: cannot access '.mvtest-*': No such file or directory
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+ok        20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+P02.2 PASS. note: 'missing' touches the pane border (no space) at both sizes

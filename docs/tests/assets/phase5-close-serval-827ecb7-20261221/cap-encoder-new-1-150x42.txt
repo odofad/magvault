@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                                                  server running
+╔ Queue · running · depth 0 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                                                        ║│                                        │
+║ ▶ 320p   2011_05_01_P-Close_VG20_Mag01  default-320p-gpu  · done 20:54                                   ║│  320p job 27b8021d                     │
+║   320p   2011_05_01_P-LetGo_VG20_Mag01  default-320p-gpu  · done 19:12                                   ║│  Mag      2011_05_01_P-Close_VG20_Mag01│
+║   320p   2026_11_27_ServalTest_A7III_Mag13  default-320p-gpu  · done 19:05                               ║│  Folder   20110501_Maasai-Mara_VG20_vi…│
+║   320p   2011_05_01_ServalTest_VG20_Mag12  default-320p-gpu  · done 14:22                                ║│  Project  P-Close                      │
+║   320p   2011_05_01_ServalTest_VG20_Mag11  default-320p-gpu  · done 14:21                                ║│  Profile  default-320p-gpu             │
+║   320p   2026_11_27_ServalTest_A7III_Mag10  default-320p-gpu  · done 14:19                               ║│  Clips    2 of 2                       │
+║   320p   2026_11_27_ServalTest_FS7_Mag09  default-320p-gpu  · done 14:11                                 ║│  Status   done                         │
+║   320p   2026_11_27_ServalTest_FS7_Mag07  default-320p-gpu  · done 14:07                                 ║│  Priority +0                           │
+║                                                                                                          ║│  Output   …111b-430c-a0d5-5acdb7967df8/│
+║                   ╔ New job · 1 of 3 · mag ════════════════════════════════════════════════════════════════════════════════════╗                   │
+║                   ║                                                                                                            ║                   │
+║                   ║  ▶ 2026_11_27_ServalTest_FX6_Mag03  ServalTest  · 2 clip(s)                                                ║gpu · /dev/dri/ren…│
+║                   ║    2026_11_27_ServalTest_FS7_Mag09  ServalTest  · 3 clip(s)                                                ║20p                │
+║                   ║    2026_11_27_ServalTest_A7III_Mag13  ServalTest  · 1 clip(s)                                              ║20p-gpu            │
+║                   ║    2026_11_27_ServalTest_A7III_Mag04  ServalTest  · 1 clip(s)                                              ║ exact fps,        │
+║                   ║    2026_11_27_ServalTest_A7III_Mag10  ServalTest  · 1 clip(s)                                              ║                   │
+║                   ║    2026_11_27_ServalTest_AX53_Mag02  ServalTest  · 3 clip(s)                                               ║                   │
+║                   ║    2026_11_27_ServalTest_FS7_Mag07  ServalTest  · 3 clip(s)                                                ║                   │
+║                   ║    2026_11_27_ServalTest_CX350_Mag01  ServalTest  · 4 clip(s)                                              ║                   │
+║                   ║    2015_01_01_ServalTest_FS5_Mag06  ServalTest  · 4 clip(s)                                                ║                   │
+║                   ║    2011_05_01_ServalTest_VG20_Mag11  ServalTest  · 2 clip(s)                                               ║                   │
+║                   ║    2011_05_01_ServalTest_VG20_Mag05  ServalTest  · 2 clip(s)                                               ║                   │
+║                   ║    2011_05_01_ServalTest_VG20_Mag12  ServalTest  · 2 clip(s)                                               ║                   │
+║                   ║                                                                                                            ║                   │
+║                   ║  ↑↓ pick a mag · Enter next · Esc cancel                                                                   ║                   │
+║                   ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                   │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+

@@ -1,0 +1,14 @@
+answers before: 2
+start 14:07:26
+write start 14:07:27.615349263
+written 14:07:31.063394087
+inbox empty 14:07:34.692844714
+202
+answers now: 202
+answers for nosuchmag200: 200
+WARN lines for nosuchmag200: 420
+20
+2026-12-24T14:07:28Z  WARN   zmag      program mvtestask: 20 refusals in a minute: more of them are not logged
+2026-12-24T14:07:27Z  WARN   zmag      mag-pull by program mvtestask refused: there is no mag "nosuchmag200"
+2026-12-24T14:07:28Z  WARN   zmag      mag-pull by program mvtestask refused: there is no mag "nosuchmag200"
+S04.7 PASS

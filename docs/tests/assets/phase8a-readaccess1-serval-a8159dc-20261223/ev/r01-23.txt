@@ -1,0 +1,31 @@
+2026-12-23T10:46:40Z
+== R01.2 screens
+pgrep rc=1
+no server running on /tmp/tmux-1001/default
+error connecting to /tmp/tmux-1002/default (No such file or directory)
+stop rc=0 10:46:41
+inactive
+2026-12-23T08:26:05Z  INFO   export    P8a-Ace is complete: 1 mag(s), every file checked
+2026-12-23T08:26:07Z  INFO   events    event 67 export-done written: 20261223T082605Z-00000067-export-done.txt
+2026-12-23T10:46:41Z  INFO   system    serve stopped
+== R01.3 before
+2750 magvault:magvault /srv/magvault/event_folder/events
+    113 magvault
+chgrp rc=0 10:46:41
+== after
+drwxr-s--- 2 magvault magvault-scripts 115 Dec 23 08:26 /srv/magvault/event_folder/events
+drwxr-s--- 2 magvault magvault-scripts 115 Dec 23 08:26 /srv/magvault/event_folder/events
+-rw-r----- 1 magvault magvault-scripts 472 Dec 23 08:17 20261213T163014Z-00000001-proxies-done.txt
+-rw-r----- 1 magvault magvault-scripts 189 Dec 23 08:26 20261223T082605Z-00000067-export-done.txt
+    113 magvault-scripts 640
+llmtest reads 20261223T082605Z-00000067-export-done.txt:
+format: magvault-event/1
+seq: 67
+event: export-done
+at: 2026-12-23T08:26:05Z
+export: P8a-Ace
+export_id: 627d1f8b-284d-4ead-864e-1fdde7142797
+export_path: /srv/magvault/bins/P8a-Ace
+mags: 1
+rc=0
+113

@@ -1,0 +1,58 @@
+import os, sqlite3, stat, subprocess, re
+EF="/srv/magvault/event_folder"; DB="/srv/magvault/db/magvault.sqlite"
+def ro(p): return sqlite3.connect(f"file:{p}?mode=ro&immutable=1", uri=True)
+def st(p):
+    s=os.stat(p); import pwd, grp
+    return f"{stat.S_IMODE(s.st_mode):o} {pwd.getpwuid(s.st_uid).pw_name}:{grp.getgrgid(s.st_gid).gr_name} ino={s.st_ino} {p}"
+print("== R07.1")
+for d in ("readers","library"):
+    print(st(f"{EF}/{d}"));
+    for f in sorted(os.listdir(f"{EF}/{d}")): print("  ", st(f"{EF}/{d}/{f}"))
+print(st("/run/magvault/share.txt"))
+for p in (f"{EF}/readers/share.txt", f"{EF}/library/share.txt", "/run/magvault/share.txt"):
+    print("--", p); txt=open(p).read(); print(txt.rstrip())
+    for line in txt.splitlines()[1:]:
+        k,v=line.split(": ",1); print(f"   {k}: exists={os.path.exists(v)}")
+print("same /run and readers:", open("/run/magvault/share.txt").read()==open(f"{EF}/readers/share.txt").read())
+live=sqlite3.connect(f"file:{DB}?mode=ro", uri=True); live.execute("pragma query_only=1")
+L=lambda q: live.execute(q).fetchone()[0]
+expect={
+ "mags": L("select count(*) from mags where status not in ('failed','ingesting')"),
+ "projects": L("select count(*) from projects where merged_into is null"),
+ "clips": L("select count(*) from clips where mag_id in (select id from mags where status not in ('failed','ingesting'))"),
+ "files": L("select count(*) from files where mag_id in (select id from mags where status not in ('failed','ingesting'))"),
+ "exports": L("select count(*) from export_mags"),
+ "copies": L("select count(*) from placements"),
+ "locations": len([l for l in open('/home/magvault/config/locations.txt') if l.strip() and not l.startswith(('#','format:'))]),
+}
+print("== R07.2 live (read-only):", expect, "| live mags all:", L("select count(*) from mags"), "merged projects:", L("select count(*) from projects where merged_into is not null"))
+names=[l.split(" | ")[1] for l in open('/home/magvault/config/people.txt') if " | " in l and not l.startswith('#')]
+mv=subprocess.run(["sudo","-n","-u","magvault","-i","magvault","mags"],capture_output=True,text=True).stdout
+mvnames={l.split()[0] for l in mv.splitlines()[1:] if l.strip()}
+mvstate={l.split()[0]:l.split()[1] for l in mv.splitlines()[1:] if l.strip()}
+for d in ("readers","library"):
+    p=f"{EF}/{d}/catalogue-1.sqlite"; c=ro(p); print(f"--- {d}")
+    meta=dict(c.execute("select key,value from meta")); print("meta:", meta)
+    tabs=[r[0] for r in c.execute("select name from sqlite_master where type='table' order by name")]; print("tables:", tabs)
+    for t,v in expect.items():
+        n=c.execute(f"select count(*) from {t}").fetchone()[0]; print(f"  {t}: catalogue {n} live {v} {'ok' if n==v else 'DIFF'}")
+    cn={r[0] for r in c.execute("select display_name from mags")}; print("  display names = magvault mags:", cn==mvnames, len(cn), len(mvnames), sorted(cn^mvnames))
+    stmap={"online":"warm","cold":"cold","hot_and_cold":"hot&cold","pulling":"pulling"}
+    bad=[(n,s,mvstate.get(n)) for n,s in c.execute("select display_name,state from mags") if stmap.get(s)!=mvstate.get(n)]
+    print("  states:", dict(c.execute("select state,count(*) from mags group by state").fetchall()), "mismatch vs mags list:", bad)
+    pr=c.execute("select path from proxies where status='done'").fetchall(); miss=[p for (p,) in pr if not os.path.isfile(os.path.join('/srv/magvault/proxies',p))]
+    print(f"  proxies done: {len(pr)}, missing on disk: {len(miss)} {miss[:3]}; by status:", dict(c.execute("select status,count(*) from proxies group by status").fetchall()))
+    print("  camera_operator non-empty:", c.execute("select count(*) from mags where camera_operator<>''").fetchone()[0], "| people table:", "people" in tabs, c.execute("select count(*) from people").fetchone()[0] if "people" in tabs else "-")
+    data=open(p,"rb").read()
+    for i,nm in enumerate(names,1):
+        hits=data.count(nm.encode()); desc=c.execute("select count(*) from clips where description like ?",(f"%{nm}%",)).fetchone()[0]
+        print(f"  person {i}: occurrences in file {hits}, clips whose description holds it {desc}")
+        first=nm.split()[0].encode(); print(f"  person {i} first name alone: {data.count(first)}")
+    c.close()
+print("== R07.7")
+for u in ("magvaultclient","llmtest"):
+    for d in ("readers","library"):
+        r=subprocess.run(["sudo","-n","-u",u,"python3","-c",f"import sqlite3;c=sqlite3.connect('file:{EF}/{d}/catalogue-1.sqlite?mode=ro&immutable=1',uri=True);print(c.execute('select count(*) from mags').fetchone())"],capture_output=True,text=True,cwd="/")
+        print(f"  {u} {d}: rc={r.returncode} {(r.stdout+r.stderr).strip().splitlines()[-1]}")
+        r=subprocess.run(["sudo","-n","-u",u,"head","-c","1",f"{EF}/{d}/catalogue-1.sqlite"],capture_output=True,text=True,cwd="/"); print(f"     head: rc={r.returncode} {r.stderr.strip()}")
+print("health:", open("/run/magvault/health").read().replace("\n"," | "))

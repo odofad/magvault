@@ -1,0 +1,12 @@
+2026-12-23T10:52:42Z
+  kind        video
+  folder      20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/  (fixed for good)
+
+WARNING: already dumped: this card was ingested here as mag 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b (2 copies · on server).
+copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/
+WARNING: no field-set backup and the server has not confirmed 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: the only copies are /home/ubuntu/mvclient-serval/staging/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 and the card. Keep the card until `magvault sync` succeeds.
+ingested 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server  pending (run `magvault sync`)
+  staging kept
+rc=0

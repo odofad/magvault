@@ -1,0 +1,5 @@
+== F07.2 19:07:41
+person John Smyth is now John Smith
+rc=0
+person John Smith is now John Smyth
+rc=0

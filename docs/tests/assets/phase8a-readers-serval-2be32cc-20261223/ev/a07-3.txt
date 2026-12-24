@@ -1,0 +1,11 @@
+14:53:06
+mvtestreader            archive and catalogue
+mvtestlib               archive and catalogue
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+magvault-library:x:979:
+uid=995(mvtestlib) gid=981(mvtestlib) groups=981(mvtestlib),980(magvault-readers)
+ls: cannot open directory '/srv/magvault/event_folder/library': Permission denied
+head: cannot open '/srv/magvault/event_f
+SQLite
+2026-12-23T14:53:01Z  INFO   readers   Give mvtestlib read access: mvtestlib taken out of the group magvault-library
+2026-12-23T14:53:01Z  INFO   readers   Give mvtestlib read access by magvault: 1085 folder(s) and file(s) of the archive looked at, 0 ACL entry(ies) set; mvtestlib may read the mags, the proxies, the exports and the catalogue, from its next start

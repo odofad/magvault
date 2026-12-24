@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                                                          server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║   Unassigned  · 0 mag(s)  · requires none                        ║│  P-Close (T)                                                                   │
+║                                                                  ║│  Kind       temp (T) · open · waiting to be merged or approved                 │
+║ Open real projects                                               ║│  Requires   25 fps                                                             │
+║   ServalTest  · 13 mag(s)  · requires 25 fps                     ║│  Mags       1                                                                  │
+║                                                                  ║│  Created    2026-12-21T20:53:39Z                                               │
+║ Temp projects (T): waiting for a producer                        ║│  UUID       77504ecb-37c3-4470-8d0b-720b0f840a91                               │
+║ ▶ P-Close (T)  · 1 mag(s)  · requires 25 fps                     ║│                                                                                │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps                     ║│  a approve as a real project (the name can change)                             │
+║                                                                  ║│  m merge into a real project · e edit · c close (empty only)                   │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Project log (latest first)                                                    │
+║                                                                  ║│  2026-12-21T20:53  WARN  Camera footage does not meet project requirements. Mag│
+║                                                                  ║│  20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8: frame   │
+║                                                                  ║│  rate mixed: 50 fps, 25i (project requires 25 fps)                             │
+║                                                                  ║│  2026-12-21T20:53  INFO  Temp project created with mag                         │
+║                          ╔ Project manager ═════════════════════════════════════════════════════════════════════════════╗0d5-5acdb7967df8 (by      │
+║                          ║                                                                                              ║                          │
+║                          ║  P-Close (T) holds 1 mag(s); a temp with mags is merged (m) or approved (a), not closed.     ║                          │
+║                          ║                                                                                              ║                          │
+║                          ║  any key closes                                                                              ║ 2011-05-01  0/2          │
+║                          ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                          │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · l lists · r refresh · Esc · F1
+

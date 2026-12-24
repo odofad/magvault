@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Dashboard                                                                     ◐ server up, committer down
+╔ 1 Modules ═════════════╗┌ Next ──────────────────────────────────────────────────────────────────────────────────────┐
+║         ╔ About Magvault ══════════════════════════════════════════════════════════════════════════════════╗         │
+║▶ [i] Ing║                                                                                                  ║─────────┘
+║         ║        /|   ,^.                                                                                  ║─────────┐
+║  [j] Job║       / |_.'   `-._______________                                                                ║         │
+║         ║      <     o                     `-.                                                             ║rver, kep│
+║  [g] Log║       `-._   ._____________.--.     \~                                                           ║.6 GB use│
+║         ║           | |               |  |  | |                                                            ║         │
+║  [l] Lib║           |_|               |__|  |_|                                                            ║         │
+║         ║                                                                                                  ║         │
+║  [h] Ser║     M A G V A U L T      archive system for camera media mags                                    ║         │
+║         ║                                                                                                  ║─────────┘
+║  [s] Set║  Version    0.1.0, built from commit 827ecb7 of 2026-12-21                                       ║─────────┐
+║         ║  Copyright  © 2026 Painted Dog TV (Pty) Ltd                                                      ║20_Mag01 │
+║ g l h s:║  Licence    Apache License 2.0, the LICENSE file in the source                                   ║         │
+║         ║  Source     https://github.com/odofad/magvault                                                   ║         │
+║ ↑↓ move ║  Family     MagPlay (player), Vitalstatistix (machine health), MagStudio (rules, backups)        ║         │
+║ y sync  ║                                                                                                  ║clips ·  │
+║ d detail║  Built from 163 Rust crates (every one by name: magvault about):                                 ║         │
+║ q quit  ║    103  Apache-2.0 OR MIT                                                                        ║66.0.9)  │
+║         ║     47  MIT                                                                                      ║011-05-01│
+║         ║      2  Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT                                      ║         │
+║         ║     11  under other open licences                                                                ║         │
+║         ║                                                                                                  ║G20):    │
+║         ║  SQLite (public domain) is linked from the system. Runs, not included:                           ║         │
+║         ║    rsync and rrsync             GPL-3.0           FFmpeg and ffprobe           GPL-2.0+ (Ubuntu) ║         │
+║         ║    OpenZFS (zpool, zfs)         CDDL-1.0          OpenSSH (ssh, ssh-keygen)    BSD               ║20_Mag01 │
+║         ║    smartmontools (smartctl)     GPL-2.0           util-linux (lsblk, findmnt)  GPL-2.0           ║         │
+║         ║    sudo                         ISC               git (at build time only)     GPL-2.0           ║)        │
+║         ║                                                                                                  ║         │
+║         ║  any key closes                                                                                  ║         │
+║         ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝         │
+║                        ║│                                                                                            │
+╚════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit

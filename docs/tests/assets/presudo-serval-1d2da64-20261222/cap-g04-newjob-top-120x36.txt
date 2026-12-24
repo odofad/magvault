@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 0 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                          ║│                                        │
+║ ▶ 320p   P-Sync2_VG20_Mag01  default-320p-gpu  · done 11:27                ║│  320p job ec689242                     │
+║   custom ServalTest_A7III_Mag10  default-320p  · done 09:19                ║│  Mag      2011_05_01_P-Sync2_VG20_Mag01│
+║   320p   P-Sync_VG20_Mag01  default-320p-gpu  · done 09:16                 ║│  Folder   20110501_Lake-Natron_VG20_vi…│
+║   320p   P-Fix_VG20_Mag02  default-320p-gpu  · done 00:17                  ║│  Project  P-Sync2                      │
+║   320p   P-Fix_VG20_Mag01  default-320p-gpu  · done 00:16                  ║│  Profile  default-320p-gpu             │
+║   custom ServalTest_AX53_Mag02  default-320p  · done 00:12                 ║│  Clips    2 of 2                       │
+║   c╔ New job · 1 of 3 · mag ════════════════════════════════════════════════════════════════════════════════════╗    │
+║   c║                                                                                                            ║    │
+║    ║  ▶ 2011_05_01_ServalTest_VG20_Mag05  ServalTest  · 2 clip(s)                                               ║8f6/│
+║    ║    2011_05_01_ServalTest_VG20_Mag11  ServalTest  · 2 clip(s)                                               ║    │
+║    ║    2011_05_01_ServalTest_VG20_Mag12  ServalTest  · 2 clip(s)                                               ║    │
+║    ║    2015_01_01_ServalTest_FS5_Mag06  ServalTest  · 4 clip(s)                                                ║ren…│
+║    ║    2026_11_27_ServalTest_A7III_Mag04  ServalTest  · 1 clip(s)                                              ║    │
+║    ║    2026_11_27_ServalTest_A7III_Mag10  ServalTest  · 1 clip(s)                                              ║    │
+║    ║    2026_11_27_ServalTest_A7III_Mag13  ServalTest  · 1 clip(s)                                              ║    │
+║    ║    2026_11_27_ServalTest_AX53_Mag02  ServalTest  · 3 clip(s)                                               ║    │
+║    ║    2026_11_27_ServalTest_CX350_Mag01  ServalTest  · 4 clip(s)                                              ║    │
+║    ║    2026_11_27_ServalTest_FS7_Mag07  ServalTest  · 3 clip(s)                                                ║    │
+║    ║    2026_11_27_ServalTest_FS7_Mag09  ServalTest  · 3 clip(s)                                                ║    │
+║    ║    2026_11_27_ServalTest_FX6_Mag03  ServalTest  · 2 clip(s)                                                ║    │
+║    ║                                                                                                            ║    │
+║    ║  Online mags with clips, of real projects: a temp project's mags wait for approval.                        ║    │
+║    ║  ↑↓ pick a mag · Enter next · Esc cancel                                                                   ║    │
+║    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+

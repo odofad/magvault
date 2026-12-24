@@ -1,0 +1,96 @@
+== S04.1
+$ [magvault-producer] magvault locations add Maasai Mara
+location Maasai-Mara added
+rc=0
+$ [magvault-producer] magvault locations add Ngorongoro-Crater
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations add Serengeti
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations add Test-Retire
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+== S04.2
+$ [magvault-producer] magvault locations add maasai-mara
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations add Mara/North
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations add Abcdefghijklmnopqrstuvwxy
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+== S04.3
+$ [magvault-producer] magvault locations retire Test-Retire --yes
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations add Test-Retire
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault locations
+error: cannot read /home/magvault/config/locations.txt: Permission denied (os error 13)
+rc=1
+== S04.4
+$ [magvault-producer] magvault people add Anna Kirui
+person Anna Kirui added
+rc=0
+$ [magvault-producer] magvault people add John Smith
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault people add john smith
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault people add Anna_K
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault people
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+== S04.5
+$ [magvault-producer] magvault people correct John Smith John Smyth
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+$ [magvault-producer] magvault people
+error: cannot read /home/magvault/config/people.txt: Permission denied (os error 13)
+rc=1
+== S04.6 log
+2026-12-21T12:32:59Z  INFO   lists     location-add by magvault-producer: location Maasai-Mara added
+2026-12-21T12:33:00Z  INFO   lists     person-add by magvault-producer: person Anna Kirui added
+total 36
+drwxr-xr-x+  4 magvault magvault-producer 4096 Dec 21 12:33 .
+drwxr-x---+ 16 magvault magvault          4096 Dec 21 12:26 ..
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 20 22:11 cameras
+-rw-r-----   1 magvault magvault           399 Dec 20 18:45 client-keys.txt
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 18 22:20 encoders
+-rw-r-----   1 magvault magvault           130 Dec 21 12:32 locations.txt
+-rw-r--r--+  1 magvault magvault-producer  518 Dec 12 23:58 magvault.conf
+-rw-r--r--+  1 magvault magvault-producer  648 Dec 13 16:28 path.conf
+-rw-r-----   1 magvault magvault           153 Dec 21 12:33 people.txt
+# file: /home/magvault/config
+# owner: magvault
+# group: magvault-producer
+user::rwx
+user:magvaultclient:--x
+group::r-x
+mask::r-x
+other::r-x
+
+# file: /home/magvault/config/locations.txt
+# owner: magvault
+# group: magvault
+user::rw-
+group::r--
+other::---
+
+# file: /home/magvault/config/magvault.conf
+# owner: magvault
+# group: magvault-producer
+user::rw-
+user:magvaultclient:r--
+group::r--
+mask::r--
+other::r--
+
+uid=1002(magvault-producer) gid=1003(magvault-producer) groups=1003(magvault-producer)
+conf-readable

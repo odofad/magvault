@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                                              server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║   Unassigned  · 0 mag(s)  · requires none                        ║│  P8a-Inbox                                                                     │
+║                                                                  ║│  Kind       real · closed                                                      │
+║ Open real projects                                               ║│  Requires   25 fps                                                             │
+║   ServalTest  · 14 mag(s)  · requires 25 fps                     ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-23T08:22:57Z                                               │
+║ Temp projects (T): waiting for a producer                        ║│  Approved   2026-12-23T08:22:57Z by magvault-producer                          │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps                     ║│                                                                                │
+║   P-Fix (T)  · 2 mag(s)  · requires 25 fps                       ║│  c reopen                                                                      │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps                     ║│                                                                                │
+║   P-Sync (T)  · 1 mag(s)  · requires 25 fps                      ║│  Project log (latest first)                                                    │
+║   P-Sync2 (T)  · 1 mag(s)  · requires 25 fps                     ║│  2026-12-23T08:23  INFO  Closed by magvault-producer                           │
+║                                                                  ║│  2026-12-23T08:22  INFO  Real project created by magvault-producer (requires 25│
+║ Closed                                                           ║│  fps)                                                                          │
+║   P8a-Closed  · 0 mag(s)  · requires 25 fps                      ║│                                                                                │
+║ ▶ P8a-Inbox  · 0 mag(s)  · requires 25 fps                       ║│  Mags (0)                                                                      │
+║                                                                  ║│  (none)                                                                        │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r refresh · Esc · F1
+ P8a-Inbox closed (hidden from ingest)

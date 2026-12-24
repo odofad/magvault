@@ -1,0 +1,24 @@
+db
+hq
+/srv/magvault/proxies/db/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4
+84910 644 magvault:magvault 2026-12-23 17:53:53.813343295 +0000
+0652e51ac313ae80
+21:57:21
+rm rc 0
+note      20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de  1 proxy file(s) missing (PRIVATE/M4ROOT/CLIP/C0001.MP4): the encoder makes them again
+21:57:25
+84910 644 magvault:magvault 2026-12-23 21:57:24.328320389 +0000
+  cannot move /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/ascmhl into /srv/magvault/mags/.sealing-20110501_Serengeti_VG20_video_9f19e285-4605-450e-bd
+  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+  mag folder /srv/magvault/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c is missing but the database says online
+  SHA-256 differs from manifest: PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+  mag folder /srv/magvault/mags/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is missing but the database says online
+  SHA-256 differs from manifest: PRIVATE/M4ROOT/CLIP/C0001.MP4
+2026-12-23T21:57:21Z  WARN   system    20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de: 1 proxy file(s) missing (PRIVATE/M4ROOT/CLIP/C0001.MP4): the encoder makes them again
+2026-12-23T21:57:22Z  INFO   encoder   320p job b0331eb8 for 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de started: 1 clip(s), GPU profile default-320p-gpu
+2026-12-23T21:57:24Z  INFO   encoder   320p job b0331eb8 for 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de done: 1 clip(s) on the GPU (default-320p-gpu) in 2 s
+2026-12-23T21:57:25Z  INFO   events    event 114 proxies-done written: 20261223T215724Z-00000114-proxies-done.txt
+2026-12-23T21:57:25Z  INFO   health    20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de checks out again: every hash is right
+format: app-health/1
+at: 2026-12-23T21:57:25Z
+state: ok

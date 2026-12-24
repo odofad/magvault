@@ -1,0 +1,76 @@
+14:49:44
+Error: in prepare, no such column: state
+  select name,state,created_at from exports order by created_at desc limit 3
+              ^--- error here
+8
+2026-12-23T14:49:17Z  INFO   library   export-create by magvault: export P8a-Readers created for ServalTest
+2026-12-23T14:49:17Z  INFO   library   export-add by magvault: 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 added to P8a-Readers (1 mag(s)); its copy is queued
+2026-12-23T14:49:17Z  INFO   events    event 77 export-started written: 20261223T144917Z-00000077-export-started.txt
+2026-12-23T14:49:19Z  INFO   export    copying 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 into P8a-Readers
+2026-12-23T14:49:21Z  INFO   export    20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 in P8a-Readers: copied and checked (12 file(s), 97563602 bytes)
+2026-12-23T14:49:21Z  INFO   export    P8a-Readers is complete: 1 mag(s), every file checked
+2026-12-23T14:49:22Z  INFO   events    event 78 export-done written: 20261223T144921Z-00000078-export-done.txt
+P-Close
+P5-close
+P8a-Ace
+P8a-Acl
+P8a-Fix
+P8a-One
+P8a-Readers
+P8a-Sealed
+P8a-Two
+drwxrwx--- magvault:magvault 
+-rw-r----- magvault:magvault exportcard.txt
+-rw-r----- magvault:magvault exportcard.txt.backup
+drwxrwx--- magvault:magvault 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+-rw-r----- magvault:magvault 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/magcard.txt
+drwxrwx--- magvault:magvault 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/AVF_INFO
+== new
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-readers:r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-readers:r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-readers:r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+== old P8a-Sealed
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-readers:r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-readers:r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-readers:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+97571179

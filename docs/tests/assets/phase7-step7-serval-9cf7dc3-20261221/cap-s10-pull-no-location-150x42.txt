@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+┌ 1 Detected ────────────────────┐┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+│                                ││                                                              ││ 21/12/2026  16:11:25                             │
+│  no camera card detected       ││ Card         Sony-ILCE-7M3 · 97.6 MB                         │└──────────────────────────────────────────────────┘
+│                                ││              Sony-ILCE-7M3                                   │╔ 3 Project ═══════════════════════════════════════╗
+│  type a path…                  ││                                                              │║▶ Project    ServalTest  ▾                        ║
+│  ● Sony-ILCE-7M3 · selected    ││ Shoot date   27/11/2026  16:09 – 16:09                       │║  Requires   25 fps                               ║
+│                                ││ Clips        1                                               │║  Camera footage does not meet project            ║
+│                                ││ Total size   97.6 MB                                         │║  requirements.                                   ║
+│                                ││ Frame rate   50 fps  (project requires 25 fps)               │║  Not a hard stop. Logged to the project.         ║
+│                                ││ Resolution   HD                                              │╚══════════════════════════════════════════════════╝
+│                                ││ GOP          long-GOP                                        │┌ 4 Details ───────────────────────────────────────┐
+│                                ││                                                              ││  Camera     Sony A7 III  ▾                       │
+│                                ││ Dump status  not checked (typed path)                        ││  Format     XAVC S HD  ▾                         │
+│                                ││                                                              ││  Gamma      Rec.709  ▾                           │
+│                                ││ One frame rate and one resolution for the whole card. Shows  ││  Gamut      Rec.709  ▾                           │
+│                                ││ "mixed" when clips differ. No file list.                     ││  Shoot day  27/11/2026  guessed                  │
+│                                ╔ Magvault ════════════════════════════════════════════════════════════════════════╗onal)                           │
+│                                ║                                                                                  ║7M3 (from card)                 │
+│                                ║  Pull needs:                                                                     ║ one)  ▾                        │
+│                                ║    location                                                                      ║set: say who in Notes)  ▾       │
+│                                ║                                                                                  ║/gamut  ✗ location              │
+│                                ║  any key closes                                                                  ║t day  ✓ target                 │
+│                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                │
+│ r rescan    ↑↓ item            ││                                                              ││                                                  │
+└────────────────────────────────┘└──────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
+┌ Ingest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_?_A7III_video_…                                                   │
+│ Next: Still needed: location.                                                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ███░░░░░░░░░░░░░░░░░  2.0 GB used / 11.9 GB free  · 8 on server, kept                                                         │
+│  [x] Server          ready                                                                                                                         │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ card selected   Sony-ILCE-7M3                                                                                                                      │
+│ model hint      ILCE-7M3 (clip sidecar XML)                                                                                                        │
+│ guessed         camera sony-ilce-7m3                                                                                                               │
+│ probe done      1 clips · 97.6 MB · 27/11/2026  16:09 – 16:09                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · ↑↓ item · Enter pick · n new temp project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard

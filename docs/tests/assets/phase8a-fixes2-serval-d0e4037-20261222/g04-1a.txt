@@ -1,0 +1,14 @@
+2026-12-22T23:19:49Z
+target=/srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/PRIVATE/XDROOT/Clip/Clip0002.MXF
+3bdac53a0aa99b3497872d33b74d697e1bd4e7a6f56f5a6ee58b8e6b2eb9f6fc  /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/PRIVATE/XDROOT/Clip/Clip0002.MXF
+640 magvault:magvault 31623216 /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/PRIVATE/XDROOT/Clip/Clip0002.MXF
+$ sudo -n -u magvault rm -- <target>
+rc=0
+total 108201
+-rw-r-----+ 1 magvault magvault 69382704 Jan  1  2015 Clip0001.MXF
+-rw-r-----+ 1 magvault magvault     1964 Jan  1  2015 Clip0001M01.XML
+-rw-r-----+ 1 magvault magvault     1968 Jan  1  2015 Clip0002M01.XML
+-rw-r-----+ 1 magvault magvault 43499568 Jan  1  2015 Clip0003.MXF
+-rw-r-----+ 1 magvault magvault     1968 Jan  1  2015 Clip0003M01.XML
+log lines: 184
+20261222T213655Z-00000060-export-done.txt

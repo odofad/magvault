@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                           server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting           value                                                          ║│ file      path.conf              │
+║ ▶ mags             /srv/magvault/mags                  ✓ exists                  ║│ key       mags                   │
+║   proxies          /srv/magvault/proxies               ✓ exists                  ║│ on disk   /srv/magvault/mags     │
+║   bins             /srv/magvault/bins                  ✓ exists                  ║│                                  │
+║   db               /srv/magvault/db                    ✓ exists                  ║│ Validation                       │
+║   logs             /srv/magvault/logs                  ✓ exists                  ║│ ✓ exists                         │
+║   cameras          cameras                             ✓ exists                  ║│                                  │
+║   encoders         encoders                            ✓ exists                  ║│ Other roots                      │
+║   custom_encode ╔ Locations and people ════════════════════════════════════════════════════════════╗an be created    │
+║                 ║                                                                                  ║                 │
+║ ✓ exists   + can║  [Locations]   People                                                            ║                 │
+║                 ║                                                                                  ║ough serve)      │
+║ magvault.conf (n║  ▶ Maasai-Mara               in use   added by magvault-producer                 ║(nothing yet)    │
+║   none defined  ║    Ngorongoro-Crater         in use   added by magvault-producer                 ║estart serve     │
+║   Future setting║    Olduvai-Gorge             in use   added by magvault-producer                 ║                 │
+║                 ║    Serengeti                 in use   added by magvault-producer                 ║                 │
+║                 ║    Test-Retire               retired  added by magvault-producer                 ║                 │
+║                 ║  4 in use                                                                        ║                 │
+║                 ║                                                                                  ║                 │
+║                 ║  ↑↓ · a add · r retire (asks) · Tab people · Esc close                           ║                 │
+║                 ╚══════════════════════════════════════════════════════════════════════════════════╝                 │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║ Ctrl+S writes the files · r reload from disk                                     ║│                                  │
+║ Roots are read from path.conf.                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard (asks…│
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard
+

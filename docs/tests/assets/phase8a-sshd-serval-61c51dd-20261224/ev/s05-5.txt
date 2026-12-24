@@ -1,0 +1,8 @@
+S05.5  Library "missing"   (UTC 2026-12-24)
+14:17:55 as serval: sudo mv mags/<Mag29 folder 3cdba1c5> mags/.mvtest-<same>   (test mag only)
+Library, ServalTest, Mag29 selected (r refresh), both sizes (cap-s05-5-lib-*):
+  list  150x42 "▶ 2011_05_01 VG20 Mag29       missing ║"   120x36 "▶ 2011_05_01 VG20 Mag29 missing ║"  clear of the border
+  Details "state     missing"; footer "ServalTest: 30 mag(s) warm 29 cold 0 pulling 0 missing 1"
+14:19:17 renamed back; no .mvtest left in mags/; Library r: Mag29 warm at both sizes (cap-s05-5-lib-back-*)
+reconcile <Mag29>: ok. WARN/ERROR since 14:17: none.
+RESULT: PASS

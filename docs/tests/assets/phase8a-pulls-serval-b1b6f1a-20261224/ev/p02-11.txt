@@ -1,0 +1,48 @@
+reader key slow added (SHA256:C5FWH9QNCVj4F29GkqHobyTFoRRdp+jwfLazP6xI3CQ); it may read mags
+start 09:49:28
+rsync pids: 381095
+381097
+STOP 09:49:32
+    PID STAT COMMAND
+ 381095 Ts   rsync -a --exclude=.magvault -e ssh -p 7022 -i <keys>…
+ 381097 T    rsync -a --exclude=.magvault -e ssh -p 7022 -i <keys>…
+18878812	<scratch-out>/slow
+2585223 /usr/lib/systemd/systemd --user
+2585225 (sd-pam)
+2585319 sshd-session: magvaultreader@notty
+2585320 sh -c /usr/local/bin/magvault gate --reader slow --mailbox /srv/magvault/event_folder/inbox/.reader-keys --read mags=/srv/magvault/mags
+2585321 /usr/local/bin/magvault gate --reader slow --mailbox /srv/magvault/event_folder/inbox/.reader-keys --read mags=/srv/magvault/mags
+2585322 /usr/bin/python3 /usr/bin/rrsync -ro /srv/magvault/mags
+2585323 /usr/bin/rsync --server --sender -logDtpre.iLsfxCIvu --timeout=1800 --confine-root=/srv/magvault/mags -- . /proc/self/fd/3/
+10:19:24
+2585223 /usr/lib/systemd/systemd --user
+2585225 (sd-pam)
+2585319 sshd-session: magvaultreader@notty
+2585320 sh -c /usr/local/bin/magvault gate --reader slow --mailbox /srv/magvault/event_folder/inbox/.reader-keys --read 
+2585321 /usr/local/bin/magvault gate --reader slow --mailbox /srv/magvault/event_folder/inbox/.reader-keys --read mags=/
+2585322 /usr/bin/python3 /usr/bin/rrsync -ro /srv/magvault/mags
+2585323 /usr/bin/rsync --server --sender -logDtpre.iLsfxCIvu --timeout=1800 --confine-root=/srv/magvault/mags -- . /proc
+2026-12-24T10:15:16Z  DEBUG  readers   catalogue 132 published in 332 ms
+2026-12-24T10:15:25Z  INFO   zmag      pull-cancel by magvault: the pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 asked by reader key far is cancelled
+2026-12-24T10:16:32Z  INFO   readers   Take the right to ask for cold mags from mvtestask by magvault: mvtestask may not ask for cold mags any more; what it asked for already stays asked
+10:21:02
+2585223 /usr/lib/systemd/systemd --user
+2585225 (sd-pam)
+2585319 sshd-session: magvaultreader@notty
+2026-12-24T10:19:35Z  WARN   reader    slow  reading mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/ ended with status 30 after 1803 s
+total 3
+drwxrws--- 2 magvaultreader magvault 3 Dec 24 10:19 .
+drwxrws--- 5 magvaultreader magvault 5 Dec 24 10:07 ..
+-rw-rw---- 1 magvaultreader magvault 0 Dec 24 09:49 lock
+### claude_vm rsync
+    PID STAT COMMAND
+ 381095 Ts   rsync -a --exclude=.magvault -e ssh -p 7022 -i <keys>…
+ 381097 T    rsync -a --exclude=.magvault -e ssh -p 7022 -i <keys>…
+### key free? 10:21:14
+small copy exit 0
+### kill -9 10:21:15
+left: 0
+2585223 /usr/lib/systemd/systemd --user
+2585225 (sd-pam)
+2026-12-24T10:21:15Z  INFO   reader    slow  read mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/MEDIAPRO.XML (0 s)
+P02.11 PASS: STOP 09:49:32, ended on serval 10:19:35 (1803 s, status 30); key free; kill -9 at 10:21. note: the log says 'status 30' and not that no byte came for 30 minutes

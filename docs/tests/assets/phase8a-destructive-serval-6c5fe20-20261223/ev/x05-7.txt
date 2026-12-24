@@ -1,0 +1,38 @@
+18:16:08
+wildraid/magvault/mags	1927671656448	3356196864	1004855296
+wildraid/magvault/proxies	1927671656448	32325632	3473408
+NAME                                                   USED  USERREFS
+wildraid/magvault@golden                               184K         0
+wildraid/magvault@before-destructive                   412K         0
+wildraid/magvault/bins@golden                           88K         0
+wildraid/magvault/bins@before-destructive               64K         0
+wildraid/magvault/cameras@golden                         0B         0
+wildraid/magvault/cameras@before-destructive             0B         0
+wildraid/magvault/custom_encode@golden                  64K         0
+wildraid/magvault/custom_encode@before-destructive       0B         0
+wildraid/magvault/db@pre-7e19732                         0B         0
+wildraid/magvault/db@pre-78837b2                         0B         0
+wildraid/magvault/db@pre-5a74744                       108K         0
+wildraid/magvault/db@pre-9b5eca9                       120K         0
+wildraid/magvault/db@golden                             80K         0
+wildraid/magvault/db@pre-caa16e6                        80K         0
+wildraid/magvault/db@pre-80f08bb                       132K         0
+wildraid/magvault/db@pre-ec03615                       136K         0
+wildraid/magvault/db@pre-870d8db                        88K         0
+wildraid/magvault/db@pre-9cf7dc3                        88K         0
+wildraid/magvault/db@pre-d183c52                       156K         0
+wildraid/magvault/db@before-destructive                212K         0
+wildraid/magvault/encoders@golden                        0B         0
+wildraid/magvault/encoders@before-destructive            0B         0
+wildraid/magvault/logs@golden                           80K         0
+wildraid/magvault/logs@before-destructive               72K         0
+wildraid/magvault/mags@golden                          938M         0
+wildraid/magvault/mags@before-destructive              144K         0
+wildraid/magvault/mags@magvault-auto-20261223-175338   148K         1
+wildraid/magvault/proxies@golden                      3.04M         0
+wildraid/magvault/proxies@before-destructive           284K         0
+wildraid/magvault/staging@golden                         0B         0
+wildraid/magvault/staging@before-destructive             0B         0
+2026-12-23T18:15:25Z  INFO   snapshots  Free snapshot space (all): destroyed: wildraid/magvault/mags@magvault-auto-20261223-181206,magvault-auto-20261223-175937,magvault-auto-20261223-175838,magvault-auto-20261223-175443,magvault-auto-20261223-175440,magvault-auto-20261223-175403,magvault-auto-20261
+2026-12-23T18:15:25Z  INFO   snapshots  Free snapshot space (all): destroyed: wildraid/magvault/proxies@magvault-auto-20261223-181206,magvault-auto-20261223-175937,magvault-auto-20261223-175838,magvault-auto-20261223-175443,magvault-auto-20261223-175440,magvault-auto-20261223-175403,magvault-auto-20
+2026-12-23T18:15:25Z  INFO   snapshots  Free snapshot space (all) by magvault: 14 daily snapshot(s) destroyed

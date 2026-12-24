@@ -1,0 +1,36 @@
+[1m MAGVAULT  ·  Settings  ·  CLIENT VIEW[0m                                                                   [38;5;2m● server ready[39m
+╔ 1 Client settings ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║[38;5;8m setting       value[39m                                                              ║│ file      client path.conf       │
+║ ▶ proxy cache */home/ubuntu/mvclient-serval/client-proxies|x                     ║│ key       proxy cache            │
+║[1m[38;5;3m                ✖ proxy_cache contains '|', which is the card field separator: …[0m  ║│ value     /home/ubuntu/mvclient-…│
+║   server host  10.66.0.9                                                         ║│ edited    /home/ubuntu/mvclient-…│
+║[38;5;8m                limited edit[39m                                                      ║│                                  │
+║   server user  magvaultclient                                                    ║│ Validation                       │
+║[38;5;8m                limited edit[39m                                                      ║│[1m[38;5;3m ✖ proxy_cache contains '|',[0m      │
+║                                                                                  ║│[1m[38;5;3m which is the card field[0m          │
+║ Not shown on the client                                                          ║│[1m[38;5;3m separator:[0m                       │
+║[38;5;8m   server paths, admin settings[39m                                                   ║│[1m[38;5;3m "/home/ubuntu/mvclient-serval/c…[0m │
+║                                                                                  ║│                                  │
+║[38;5;8m Proxy cache path comes from the client path.conf.[39m                                ║│[38;5;8m Holds the local 320p proxy[39m       │
+║                                                                                  ║│[38;5;8m cache.[39m                           │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║[38;5;8m Ctrl+S saves · r reload from disk[39m                                                ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│[38;5;8m Enter edit · Esc dashboard[39m       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+[38;5;8m ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard[39m

@@ -1,0 +1,73 @@
+== C07 2026-12-21T21:14:33Z
+$ magvault zmags
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.5 GB / 1.9 TB       1
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_A7III_Mag13 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+rc=0
+$ magvault zmags mags
+mag                                           project             size      copies
+2026_11_27_ServalTest_FX6_Mag03               ServalTest          726.3 MB  none
+2026_11_27_ServalTest_FS7_Mag09               ServalTest          519.3 MB  none
+2026_11_27_ServalTest_A7III_Mag13             ServalTest          97.6 MB   zmag-02
+2026_11_27_ServalTest_A7III_Mag04             ServalTest          97.6 MB   none
+2026_11_27_ServalTest_A7III_Mag10             ServalTest          97.6 MB   none
+2026_11_27_ServalTest_AX53_Mag02              ServalTest          165.1 MB  none
+2026_11_27_ServalTest_FS7_Mag07               ServalTest          519.3 MB  none
+2026_11_27_ServalTest_CX350_Mag01             ServalTest          176.6 MB  none
+2024_07_17_ServalTest_FX6_Mag08               ServalTest          755.2 KB  none
+2015_01_01_ServalTest_FS5_Mag06               ServalTest          232.0 MB  none
+2011_05_01_ServalTest_VG20_Mag11              ServalTest          97.6 MB   none
+2011_05_01_P-Close_VG20_Mag01                 P-Close             97.6 MB   none
+2011_05_01_ServalTest_VG20_Mag05              ServalTest          97.6 MB   none
+2011_05_01_ServalTest_VG20_Mag12              ServalTest          97.6 MB   none
+2011_05_01_P-LetGo_VG20_Mag01                 P-LetGo             97.6 MB   none
+rc=0
+$ magvault zmags show zmag-02
+zmag     zmag-02
+role     primary
+where    here, mounted
+health   ONLINE
+
+mags (1)
+  2026_11_27_ServalTest_A7III_Mag13             97.6 MB   complete  
+rc=0
+$ magvault zmags bin
+recycle bin (hot & cold: cold, the folder still on the server)
+  empty
+cleared, waiting to be deleted in /srv/magvault/mags
+  none
+rc=0
+$ magvault zmags copy 2011_05_01_P-Close_VG20_Mag01 zmag-02
+copy of 20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8 to zmag-02 (primary) queued: rsync of the whole mag, then a hash check
+rc=0
+2026-12-21T21:14:43Z  INFO   zmag      zmag-copy by magvault: copy of 20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8 to zmag-02 (primary) queued: rsync of the whole mag, then a h
+2026-12-21T21:14:46Z  INFO   zmag      copy of 20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8 to zmag-02 started (rsync, whole mag)
+2026-12-21T21:14:49Z  INFO   zmag      20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8 copied to zmag-02 and verified (copy 1)
+$ magvault zmags copy 2011_05_01_P-Close_VG20_Mag01 zmag-02 (again)
+error: 2011_05_01_P-Close_VG20_Mag01 is already on zmag-02
+rc=1
+$ magvault zmags evict 2026_11_27_ServalTest_A7III_Mag13
+error: 2026_11_27_ServalTest_A7III_Mag13 has 1 zmag copy(ies); evicting needs two
+rc=1
+$ magvault zmags auto on
+auto-backup on: each mounted zmag receives the mags its role still needs
+rc=0
+auto-backup  on
+$ magvault zmags auto off
+auto-backup off: copies only when asked (c)
+rc=0
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       2
+auto-backup  off
+last copy    2011_05_01_P-Close_VG20_Mag01 → zmag-02 done
+2026-12-21T21:14:52Z  INFO   zmag      zmag-auto by magvault: auto-backup on: each mounted zmag receives the mags its role still needs
+2026-12-21T21:14:53Z  INFO   zmag      zmag-auto by magvault: auto-backup off: copies only when asked (c)
+== after auto on/off (+20 s)
+2026-12-21T21:14:51Z  INFO   events    event 32 zmag-copy-done written: 20261221T211449Z-00000032-zmag-copy-done.txt
+2026-12-21T21:14:52Z  INFO   zmag      zmag-auto by magvault: auto-backup on: each mounted zmag receives the mags its role still needs
+2026-12-21T21:14:53Z  INFO   zmag      zmag-auto by magvault: auto-backup off: copies only when asked (c)
+done|2

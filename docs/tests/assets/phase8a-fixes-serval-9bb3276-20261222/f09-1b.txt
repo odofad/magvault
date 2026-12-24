@@ -1,0 +1,58 @@
+21:35:20
+# file: /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF
+# owner: magvault
+# group: magvault
+user::rw-
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:r-x
+mask::r-x
+other::---
+
+# file: /srv/magvault/bins/P5-close
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P5-close/exportcard.txt
+# owner: magvault
+# group: magvault
+user::rw-
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:r-x
+mask::r-x
+other::r--
+
+# file: /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+# owner: magvault
+# group: magvault
+user::rw-
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:r-x
+mask::r-x
+other::---
+
+654 -rw-r-xr-- /srv/magvault/bins/P-Close/exportcard.txt
+654 -rw-r-xr-- /srv/magvault/bins/P-Close/exportcard.txt.backup
+654 -rw-r-xr-- /srv/magvault/bins/P5-close/exportcard.txt
+654 -rw-r-xr-- /srv/magvault/bins/P5-close/exportcard.txt.backup
+654 -rw-r-xr-- /srv/magvault/bins/P8a-Acl/exportcard.txt
+654 -rw-r-xr-- /srv/magvault/bins/P8a-Acl/exportcard.txt.backup
+650 -rw-r-x--- /srv/magvault/bins/P8a-Fix/exportcard.txt
+650 -rw-r-x--- /srv/magvault/bins/P8a-Fix/exportcard.txt.backup
+654 -rw-r-xr-- /srv/magvault/bins/P8a-One/exportcard.txt
+654 -rw-r-xr-- /srv/magvault/bins/P8a-One/exportcard.txt.backup
+650 -rw-r-x--- /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF

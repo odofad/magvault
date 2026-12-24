@@ -1,0 +1,23 @@
+2026-12-23T08:17:17Z
+$ sudo systemctl start magvault-serve
+active
+MainPID=1834133
+NRestarts=0
+ExecMainStatus=0
+== log since start
+2026-12-23T08:17:17Z  WARN   system    cannot give /srv/magvault/event_folder/events the group of /srv/magvault/events: Operation not permitted (os error 1); its accounts cannot use it until it has
+2026-12-23T08:17:17Z  INFO   lists     location-add by magvault-producer: location P8a-Waits added
+2026-12-23T08:17:17Z  INFO   system    1 request(s) left in the old request folders applied
+2026-12-23T08:17:18Z  INFO   system    /srv/magvault/mags/.incoming/.results moved to /srv/magvault/event_folder/answers
+2026-12-23T08:17:23Z  INFO   system    /srv/magvault/mags/.incoming/.producer-results moved to /srv/magvault/event_folder/answers/producer
+2026-12-23T08:17:23Z  INFO   system    /srv/magvault/mags/.incoming/.admin moved to /srv/magvault/event_folder/inbox/admin
+2026-12-23T08:17:23Z  INFO   system    /srv/magvault/mags/.incoming/.producer moved to /srv/magvault/event_folder/inbox/producer
+2026-12-23T08:17:25Z  INFO   system    /srv/magvault/events moved to /srv/magvault/event_folder/events
+2026-12-23T08:17:25Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-23T08:17:26Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T08:17:26Z  INFO   system    serve started (client commits)
+2026-12-23T08:17:26Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T08:17:26Z  INFO   export    export worker started: 0 mag(s) waiting
+format: app-health/1
+at: 2026-12-23T08:17:26Z
+state: ok

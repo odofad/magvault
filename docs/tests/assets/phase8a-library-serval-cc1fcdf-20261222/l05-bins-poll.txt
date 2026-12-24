@@ -1,0 +1,2246 @@
+@ 18:34:15.123
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.206
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.292
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.386
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.474
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.559
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.645
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.729
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.814
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.903
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:15.986
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.076
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.169
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.251
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.336
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.424
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.507
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.589
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.674
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.762
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.845
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:16.932
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.021
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.112
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.197
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.283
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.367
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.462
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.549
+. .. P5-close P8a-One 
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.637
+. .. P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     none yet · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.725
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.812
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.909
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:17.999
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.088
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.176
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.260
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.349
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.437
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.524
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.608
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.693
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.779
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.864
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:18.948
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.032
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.119
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.210
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.302
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.389
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.478
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.565
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.649
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.740
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.822
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.910
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:19.997
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.081
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.172
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.256
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.348
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.446
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.547
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.629
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.713
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.800
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.885
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:20.970
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.057
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.144
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.227
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.311
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.398
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.494
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.576
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.659
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.744
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  warm     1 warm · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.837
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:21.925
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.036
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.141
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.248
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.351
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.457
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.573
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.704
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.818
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:22.921
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.028
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.131
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.238
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.342
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.449
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.554
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.695
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.799
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:23.908
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  copying  1 copying · hidden until every mag is in
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.012
+. .. .exporting-P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.166
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.258
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.342
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.425
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.509
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.596
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.688
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.771
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.855
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:24.941
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.025
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.111
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.194
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.277
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.364
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.446
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.548
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.642
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.726
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.810
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.894
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:25.980
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.062
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.146
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.230
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.312
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.402
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.487
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.571
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.658
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.745
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.826
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:26.916
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.006
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.087
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.171
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.256
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.349
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.439
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.523
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.609
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.695
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.828
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:27.922
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.005
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.087
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.170
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.256
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.347
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.439
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.526
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.620
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.713
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.798
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.888
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:28.971
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.057
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.144
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.226
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.315
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.401
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.489
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.573
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.660
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.743
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.826
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:29.913
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.001
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.086
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.169
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.253
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.339
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.423
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.509
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.606
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.703
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.795
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.880
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:30.965
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.048
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.133
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.220
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.305
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.394
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.477
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.566
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.649
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.732
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.816
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.906
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:31.994
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.077
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.161
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.247
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.331
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.416
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.501
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.586
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.673
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.754
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.843
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:32.946
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.036
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.120
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.204
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.295
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.376
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.468
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.553
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.637
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.721
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.805
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.893
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:33.978
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.060
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.143
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.228
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.313
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.398
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.484
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.568
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.654
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.741
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.823
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.910
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:34.994
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.078
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.163
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.247
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.333
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.417
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.502
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.584
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.668
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.764
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.856
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:35.941
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.024
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.115
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.200
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.287
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.370
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.465
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.565
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.649
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.732
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.821
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.912
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:36.998
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.081
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.171
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.254
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.336
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.422
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.507
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.588
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.678
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.762
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.845
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:37.934
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.053
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.135
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.222
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.306
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.391
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.475
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.558
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.642
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.726
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.808
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.897
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:38.989
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.075
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.167
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.255
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.339
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.422
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.505
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.589
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.674
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.760
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.849
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:39.934
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.018
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.103
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.187
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.275
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.357
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.440
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.526
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.610
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.695
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.778
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.871
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:40.967
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.054
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.147
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.230
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.313
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.396
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.479
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.566
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.648
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.732
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.817
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.900
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:41.986
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.070
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.151
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.232
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.314
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.398
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.489
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.576
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.659
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.740
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.826
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.908
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:42.994
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.084
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.181
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.262
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.346
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.433
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.518
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.606
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.698
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.782
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.867
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:43.949
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.032
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.126
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.208
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.294
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.380
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.466
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.547
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.638
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.725
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.814
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.898
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:44.980
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.065
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.150
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.233
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.318
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.402
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.500
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.597
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.682
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.765
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.852
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:45.940
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.038
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.130
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.215
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.298
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.384
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.471
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.560
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.649
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.732
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.822
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.906
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:46.992
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.074
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.160
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.243
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.324
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.412
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.503
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.585
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.675
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.761
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.843
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:47.927
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.012
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.095
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.190
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.286
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.371
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.457
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.539
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.624
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.709
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.804
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.895
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:48.978
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.060
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.142
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.230
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.312
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.397
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.483
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.567
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.656
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.738
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.820
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.907
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:49.998
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.085
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.175
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.264
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.349
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.433
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.524
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.608
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.697
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.779
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.861
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:50.947
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.029
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.124
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.210
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.296
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.378
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.464
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.551
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.636
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.721
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.806
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.897
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:51.982
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.068
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.153
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.246
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.327
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.410
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.493
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.580
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.665
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.753
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.839
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:52.937
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.024
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.109
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.192
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.280
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.402
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.491
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.578
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.662
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.749
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.833
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:53.918
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.004
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.088
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.174
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.261
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.345
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.431
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.516
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.599
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.682
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.775
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.857
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read
+@ 18:34:54.943
+. .. P-Close P5-close P8a-One 
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  exportcard.txt cannot be read

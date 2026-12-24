@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Dashboard                                                                                                                ● server ready
+╔ 1 Modules ═════════════════╗┌ Next ────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│ 7 card(s) detected. Press i to ingest.                                                                               │
+║▶ [i] Ingest                ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║                            ║┌ 2 Server ────────────────────────────────────────────────┐┌ 3 Local media ───────────────────────────────────────────┐
+║  [j] Job card              ║│                                                          ││                                                          │
+║                            ║│ ● server ready                                           ││ Local staging   11 mag(s) on the server, kept (one backup│
+║  [g] Logging               ║│ Uploads are verified and committed.                      ││                 ███░░░░░░░░░░░░░  2.3 GB used / 11.6 GB f│
+║                            ║│                                                          ││ USB  Sony-FX6-PMHOME  ·  not prepared (a folder, not a dr│
+║  [l] Library               ║│                                                          ││                                                          │
+║                            ║│                                                          ││                                                          │
+║  [h] Server dashboard      ║│                                                          ││                                                          │
+║                            ║└──────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
+║  [s] Settings              ║┌ 4 Recent activity ───────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│ 14:21  Mag 2011-05-01 Lake-Natron VG20: magcard now names it 2011_05_01_ServalTest_VG20_Mag12 (local staging;        │
+║ g l h s: later phases      ║│ previous card backed up)                                                                                             │
+║                            ║│ 14:21  Mag 2011-05-01 Lake-Natron VG20 committed on the server (from local staging)                                  │
+║ ↑↓ move   Enter open       ║│ 14:21  people synced: 2                                                                                              │
+║ y sync   r refresh         ║│ 14:21  locations synced: 5 in use                                                                                    │
+║ d details   F1 help        ║│ 14:21  ⚠ no field-set backup and the server has not confirmed mag 2011-05-01 Lake-Natron VG20: the only copies are   │
+║ q quit                     ║│ mag 2011-05-01 Lake-Natron VG20 and the card. Keep the card until `magvault sync` succeeds.                          │
+║                            ║│ 14:21  Mag 2011-05-01 Lake-Natron VG20 ingested on client (97.6 MB) · 12 files, 2 clips · project ServalTest         │
+║                            ║│ 14:21  ⚠ project ServalTest: Camera footage does not meet project requirements. Mag 2011-05-01 Lake-Natron VG20:     │
+║                            ║│ frame rate mixed: 50 fps, 25i (project requires 25 fps)                                                              │
+║                            ║│ 14:21  Mag 2011-05-01 Lake-Natron VG20 copied to local staging (97.6 MB)                                             │
+║                            ║│ 14:21  ⚠ re-ingest of an already dumped card (earlier mag 2011-05-01 Maasai-Mara VG20): forced (--force, or confirmed│
+║                            ║│ in the TUI)                                                                                                          │
+║                            ║│ 14:21  Mag 2026-11-27 Olduvai-Gorge A7III: magcard now names it 2026_11_27_ServalTest_A7III_Mag10 (local staging;    │
+║                            ║│ previous card backed up)                                                                                             │
+║                            ║│ 14:21  Mag 2024-07-17 Serengeti FX6: magcard now names it 2024_07_17_ServalTest_FX6_Mag08 (local staging; previous   │
+║                            ║│ card backed up)                                                                                                      │
+║                            ║│ 14:21  Mag 2011-05-01 Maasai-Mara VG20: magcard now names it 2011_05_01_ServalTest_VG20_Mag11 (local staging;        │
+║                            ║│ previous card backed up)                                                                                             │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit

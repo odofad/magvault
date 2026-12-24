@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Job card                                                                                                                 ● server ready
+╔ Open projects ═══════════════════════════════════════════╗┌ Job card ──────────────────────────────────────────────────────────────────────────────┐
+║                                                          ║│                                                                                        │
+║ ▶ ServalTest                                             ║│  ServalTest                                                                            │
+║   P-Close (T)                                            ║│  real project                                                                          │
+║   P-Fix (T)                                              ║│                                                                                        │
+║   P-LetGo (T)                                            ║│  Frame rate   25 fps                                                                   │
+║   P-Sync (T)                                             ║│  Resolution   any                                                                      │
+║   P-Sync2 (T)                                            ║│  GOP          any                                                                      │
+║   P7-Temp (T)                                            ║│                                                                                        │
+║                                                          ║│  A card that does not meet these is a warning at ingest, logged to the project.        │
+║                                                          ║│                                                                                        │
+║                                                          ║│  This key: read-only (a producer key may change the Job card)                          │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+║                                                          ║│                                                                                        │
+╚══════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · e change (producer key) · r refresh · d details · Esc dashboard · F1 help

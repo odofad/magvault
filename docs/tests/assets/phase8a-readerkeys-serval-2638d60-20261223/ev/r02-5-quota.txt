@@ -1,0 +1,9 @@
+2834309120
+0
+set quota=2886737920 on wildraid/magvault/bins
+name check: wildraid/magvault/bins
+rc 0
+wildraid/magvault/bins	2886737920
+wildraid/magvault/bins	2834309120
+wildraid/magvault/bins	52428800
+21:57:37

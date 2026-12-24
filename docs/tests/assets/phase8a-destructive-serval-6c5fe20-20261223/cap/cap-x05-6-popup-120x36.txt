@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                                  server running
+╔ Modules ═══════════════════╗┌ Status ────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                        │
+║  ▶ m  Project manager      ║│  Server       running                                                                  │
+║    g  Logging              ║│                                                                                        │
+║    l  Library              ║│  Projects     1 open real · 5 temp (T) · 2 closed                                      │
+║    e  Export bins          ║│  Waiting      6 mag(s) in temp projects, for a producer to                             │
+║    v  Logs                 ║│               merge or approve them (m Project manager)                                │
+║    t  Encoder╔ Snapshots of mags and proxies ═════════════════════════════════════════════════════════╗              │
+║    s  Setting║                                                                                        ║              │
+║    k  Key mod║  A snapshot of the mags and the proxies is taken every night and the 7 newest stay,    ║              │
+║    z  Zmag ma║  so a mistake can be undone.                                                           ║              │
+║    p  Profile║  Mags do not change, so they hold little, until mags are cleared: that space comes     ║tes ago       │
+║              ║  back when the last snapshot of them goes.                                             ║              │
+║  ↑↓ move · En║                                                                                        ║              │
+║              ║  mags     1.5 GB     held · 8 daily · 2 of others, not touched ·                       ║              │
+║              ║  wildraid/magvault/mags                                                                ║              │
+║              ║  proxies  3.7 MB     held · 7 daily · 2 of others, not touched ·                       ║              │
+║              ║  wildraid/magvault/proxies                                                             ║              │
+║              ║                                                                                        ║              │
+║              ║  Free the space of the daily snapshots:                                                ║              │
+║              ║  ▶ older than 3 days   none                                                            ║              │
+║              ║    older than 1 day    none                                                            ║              │
+║              ║    all                 14 snapshot(s) · frees 540.3 MB                                 ║              │
+║              ║                                                                                        ║              │
+║              ║  ↑↓ select · Enter free it (asks) · r read again · Esc close                           ║              │
+║              ║  s set up the nightly timer (again)                                                    ║              │
+║              ╚════════════════════════════════════════════════════════════════════════════════════════╝              │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+╚════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit
+

@@ -1,0 +1,37 @@
+-rw-r--r-- 1 magvault magvault 56 20:55:25 /run/magvault/health
+format: app-health/1
+at: 2026-12-21T20:55:25Z
+state: ok
+-rw-r--r-- 1 magvault magvault 56 20:56:27 /run/magvault/health
+format: app-health/1
+at: 2026-12-21T20:56:27Z
+ok
+rc=0
+ok
+rc=0
+== gate health (serve running) 20:57:34
+format: app-health/1
+at: 2026-12-21T20:57:28Z
+state: ok
+rc=0
+== stop serve 20:57:37
+inactive
+ls: cannot access '/run/magvault/health': No such file or directory
+problem: serve not running
+rc=1
+== gate health (serve stopped) 20:57:46
+format: app-health/1
+at: 2026-12-21T20:57:47Z
+state: problem
+problem: serve not running
+rc=0
+== +5 min 21:02:45
+problem: serve not running
+rc=1
+== start serve 21:02:47
+active
+format: app-health/1
+at: 2026-12-21T21:02:47Z
+state: ok
+ok
+rc=0

@@ -1,0 +1,109 @@
+2026-12-23T08:19:44Z
+20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8
+20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e
+20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6
+20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b
+20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4
+20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c
+20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8
+20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a
+20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1
+20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a
+20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc
+20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84
+20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+$ magvault ingest <card> --project ServalTest --no-sync --yes
+probing <scratch>/s17/cards/vg20 …
+error: --yes needs --location <name> (see `magvault locations`)
+rc=1
+20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8
+20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e
+20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6
+20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b
+20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4
+20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c
+20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8
+20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a
+20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1
+20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d
+20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a
+20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc
+20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84
+20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+2026-12-23T08:19:51Z
+$ magvault ingest <card> --project ServalTest --location Lake-Natron --no-sync --yes
+probing <scratch>/s17/cards/vg20 …
+
+  source      <scratch>/s17/cards/vg20
+  files       12 (2 clips, 0 sidecars, 10 other) · 97.6 MB
+  camera      Sony NEX-VG20 [sony-vg20]  (guessed)
+  model hint  NEX-VG20E (MPEG MVI_DATA)  — confirm, or pass --model <name>
+  format      AVCHD  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2011-05-01  (guessed: earliest file modification time)
+  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
+  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server      magvaultclient@10.66.0.9 (not contacted: --no-sync; mag stays pending)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25i  mixed · HD  mixed · long-GOP
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
+  location    Lake-Natron
+  operator    not set (say who in Notes; a logger sets it)
+  kind        video
+  folder      20110501_Lake-Natron_VG20_video_b030ae1a-4fce-4fd9-b649-b8ab3cbd16a6/  (fixed for good)
+
+WARNING: already dumped: the files on this card match mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6, ingested from another volume (an image or copy of this card).
+error: already dumped: the files on this card match mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6, ingested from another volume (an image or copy of this card). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
+rc=1
+20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6
+20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b
+2026-12-23T08:20:03Z
+$ magvault ingest <card> --project ServalTest --location Lake-Natron --no-sync --yes --force
+probing <scratch>/s17/cards/vg20 …
+
+  source      <scratch>/s17/cards/vg20
+  files       12 (2 clips, 0 sidecars, 10 other) · 97.6 MB
+  camera      Sony NEX-VG20 [sony-vg20]  (guessed)
+  model hint  NEX-VG20E (MPEG MVI_DATA)  — confirm, or pass --model <name>
+  format      AVCHD  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2011-05-01  (guessed: earliest file modification time)
+  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
+  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server      magvaultclient@10.66.0.9 (not contacted: --no-sync; mag stays pending)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25i  mixed · HD  mixed · long-GOP
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
+  location    Lake-Natron
+  operator    not set (say who in Notes; a logger sets it)
+  kind        video
+  folder      20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/  (fixed for good)
+
+WARNING: already dumped: the files on this card match mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6, ingested from another volume (an image or copy of this card).
+copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/
+
+WARNING: no field-set backup and the server has not confirmed 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71: the only copies are /home/ubuntu/mvclient-serval/staging/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71 and the card. Keep the card until `magvault sync` succeeds.
+ingested 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71
+  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server  pending (run `magvault sync`)
+  staging kept
+rc=0
+2026-12-23T08:20:09Z
+server   ready (magvaultclient@10.66.0.9): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  1 mag(s) wait for the server: 1 in local staging

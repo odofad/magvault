@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 0 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                          ║│                                        │
+║ ▶ 320p   P-Sync2_VG20_Mag01  default-320p-gpu  · done 11:27                ║│  320p job ec689242                     │
+║   custom ServalTest_A7III_Mag10  default-320p  · done 09:19                ║│  Mag      2011_05_01_P-Sync2_VG20_Mag01│
+║   320p   P-Sync_VG20_Mag01  default-320p-gpu  · done 09:16                 ║│  Folder   20110501_Lake-Natron_VG20_vi…│
+║   320p   P-Fix_VG20_Mag02  default-320p-gpu  · done 00:17                  ║│  Project  P-Sync2                      │
+║   320p   P-Fix_VG20_Mag01  default-320p-gpu  · done 00:16                  ║│  Profile  default-320p-gpu             │
+║   custom ServalTest_AX53_Mag02  default-320p  · done 00:12                 ║│  Clips    2 of 2                       │
+║   custom ServalTest_A7III_Mag10  default-320p  · done 00:11                ║│  Status   done                         │
+║   custom ServalTest_A7III_Mag04  default-320p  · done 21/12 21:43          ║│  Priority +0                           │
+║                                                                            ║│  Output   …bbef-49a3-93dd-65f88cf3b8f6/│
+║         ╔ Confirm ═════════════════════════════════════════════════════════════════════════════════════════╗402f3c4  │
+║         ║                                                                                                  ║         │
+║         ║  New job: 1 clip(s) of 2026_11_27_ServalTest_A7III_Mag10, profile default-320p (libx264 · 320p · ║         │
+║         ║  crf 23 · mp4).                                                                                  ║/dri/ren…│
+║         ║  Destination (fixed): custom_encode/20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-  ║         │
+║         ║  80f23f86eaa5/default-320p/                                                                      ║         │
+║         ║  Pure encoder output: not a proxy, not linked, not logged as an asset.                           ║,        │
+║         ║                                                                                                  ║         │
+║         ║  [ y  Send to serve ]                                                                            ║         │
+║         ║  Esc / n cancels                                                                                 ║         │
+║         ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝         │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+

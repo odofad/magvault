@@ -1,0 +1,3 @@
+2026-12-23T14:42:45Z  WARN   readers   Set the readers' access on the archive by magvault failed: sudo did not accept the password; nothing was run
+---
+2026-12-23T14:42:43+00:00 serval sudo[1969031]: pam_unix(sudo:auth): authentication failure; logname=serval uid=1001 euid=0 tty=/dev/pts/1 ruser=magvault rhost=  user=magvault

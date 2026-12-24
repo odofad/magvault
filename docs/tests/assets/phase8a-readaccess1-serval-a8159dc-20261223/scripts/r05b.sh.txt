@@ -1,0 +1,10 @@
+cd / || exit 1; set -e
+F=20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61; M=/srv/magvault/mags; CV=$M/.incoming/.clients/claude-vm; EF=/srv/magvault/event_folder
+L=/srv/magvault/logs/$(date -u +%F).log; N=$(sudo wc -l < $L); date -u +%T.%N
+sudo -n -u magvaultclient bash -ec "cd /; umask 007; find $CV/$F -type d -exec chmod 2770 {} +; find $CV/$F -type f -exec chmod 0660 {} +; ln $CV/$F/MP_ROOT/100PNV01/M2U00001.MPG $CV/second-name; echo modes-and-link-ok"
+sudo find $CV/$F -printf '%m %u:%g\n' | sort | uniq -c; sudo stat -c '%h %i %a %n' $CV/second-name $CV/$F/MP_ROOT/100PNV01/M2U00001.MPG
+sudo -n -u magvaultclient bash -ec "cd /; umask 007; : > $CV/.$F.ready"; echo "ready made $(date -u +%T.%N)"
+set +e; for i in $(seq 120); do sudo test -e $EF/answers/claude-vm/$F.result && [ "$(sudo stat -c %Y $EF/answers/claude-vm/$F.result)" -ge "$(date -d '-20 sec' +%s)" ] && break; sleep 0.5; done; sleep 1; date -u +%T.%N
+echo "== R05.2"; sudo stat -c '%y %n' $EF/answers/claude-vm/$F.result; sudo cat $EF/answers/claude-vm/$F.result; echo; echo "-- log"; sudo tail -n +$((N+1)) $L
+echo "-- mags/: $(sudo ls $M | grep -c 9f19e285) folder(s) named 9f19e285"; sudo find $M -maxdepth 1 -name '.sealing-*' -printf '%m %u:%g %f\n'; sudo find $M/.sealing-$F -mindepth 1 2>/dev/null | wc -l
+echo "-- claude-vm:"; sudo find $CV -maxdepth 1 -printf '%m %u:%g %n %f\n'; sudo stat -c '%h %n' $CV/second-name

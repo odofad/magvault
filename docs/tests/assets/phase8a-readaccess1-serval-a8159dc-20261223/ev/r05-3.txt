@@ -1,0 +1,32 @@
+10:54:31
+second-name-removed
+tmp-removed
+ls: cannot access '/tmp/r05-claude': No such file or directory
+sync 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 (local staging) …
+copying with rsync → magvaultclient@10.66.0.9:20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/
+          2,578B   0%       0B/s    0:00:00            2,578B   0%       0B/s    0:00:00 (xfr#1, to-chk=25/26)      8,718,866B   8%   8.71MB/s    0:00:10       20,056,594B  20%   10.0MB/s    0:00:07       31,263,250B  32%   10.4MB/s    0:00:06       33,557,010B  34%   10.5MB/s    0:00:03 (xfr#2, to-chk=23/26)     42,600,978B  43%   10.6MB/s    0:00:05       54,004,242B  55%   11.3MB/s    0:00:03       64,883,218B  66%   11.1MB/s    0:00:02       67,111,442B  68%   10.8MB/s    0:00:06 (xfr#3, to-chk=22/26)     69,569,042B  71%   10.8MB/s    0:00:06 (xfr#4, to-chk=21/26)     71,513,518B  73%   10.8MB/s    0:00:06 (xfr#5, to-chk=20/26)     71,513,538B  73%   10.8MB/s    0:00:06 (xfr#6, to-chk=19/26)     76,232,130B  78%   11.1MB/s    0:00:01       77,018,562B  78%   10.8MB/s    0:00:07 (xfr#7, to-chk=16/26)     77,019,174B  78%   10.8MB/s    0:00:07 (xfr#8, to-chk=12/26)     77,019,316B  78%   10.8MB/s    0:00:07 (xfr#9, to-chk=11/26)     77,019,986B  78%   10.8MB/s    0:00:07 (xfr#10, to-chk=9/26)     77,020,644B  78%   10.8MB/s    0:00:07 (xfr#11, to-chk=7/26)     87,440,868B  89%   11.1MB/s    0:00:00       97,566,180B  99%   10.9MB/s    0:00:08 (xfr#12, to-chk=5/26)     97,566,180B  99%   10.9MB/s    0:00:08 (xfr#13, to-chk=3/26)     97,570,166B  99%   10.9MB/s    0:00:08 (xfr#14, to-chk=1/26)     97,570,535B 100%   10.9MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,535B 100%   10.9MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,535B 100%   10.7MB/s    0:00:09 (xfr#15, to-chk=0/26)     97,570,535B 100%   10.7MB/s    0:00:09 (xfr#15, to-chk=0/26)
+synced    20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61  (local staging)
+1 synced, 0 failed
+rc=0
+10:54:50
+server   ready (magvaultclient@10.66.0.9): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
+750 magvault:magvault /srv/magvault/mags/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+sealing left: 0
+format: magvault-commit-result/1
+committed
+
+total 35
+drwxrws--- 3 magvaultclient magvault-spool 3 Dec 23 10:54 .
+drwxrws--- 8 magvault       magvault-spool 8 Dec 20 18:45 ..
+drwxrws--- 2 magvaultclient magvault-spool 3 Dec 22 18:41 library
+2026-12-23T10:54:15Z  ERROR  ingest    Upload 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 from client claude-vm refused; nothing committed
+2026-12-23T10:54:48Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-23T10:54:48Z  INFO   ingest    Mag 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 committed from client claude-vm · 97.6 MB · 12 files, 2 clips · project ServalTest
+2026-12-23T10:54:48Z  INFO   events    event 70 mag-committed written: 20261223T105448Z-00000070-mag-committed.txt
+2026-12-23T10:54:48Z  INFO   encoder   320p job ba8a6807 for 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 started: 2 clip(s), GPU profile default-320p-gpu
+2026-12-23T10:54:53Z  INFO   encoder   320p job ba8a6807 for 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 done: 2 clip(s) on the GPU (default-320p-gpu) in 4 s
+2026-12-23T10:54:55Z  INFO   events    event 71 proxies-done written: 20261223T105453Z-00000071-proxies-done.txt
+ok        20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+rc=0

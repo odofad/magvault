@@ -1,0 +1,42 @@
+10:25:25
+### mag-purge
+format: magvault-outcome/1
+status: refused
+project: 
+message: a program asks for cold mags (mag-pull) and nothing else
+### mag-evict
+format: magvault-outcome/1
+status: refused
+project: 
+message: a program asks for cold mags (mag-pull) and nothing else
+### key-add
+format: magvault-outcome/1
+status: refused
+project: 
+message: a program asks for cold mags (mag-pull) and nothing else
+### settings-save
+format: magvault-outcome/1
+status: refused
+project: 
+message: a program asks for cold mags (mag-pull) and nothing else
+### export-create
+format: magvault-outcome/1
+status: refused
+project: 7d8c3dda-f79c-4391-b880-6b69ce90444d
+message: a program asks for cold mags (mag-pull) and nothing else
+### pull-cancel
+format: magvault-outcome/1
+status: refused
+project: 
+message: a program asks for cold mags (mag-pull) and nothing else
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+0
+0
+0
+2026-12-24T10:25:27Z  WARN   zmag      mag-purge by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+2026-12-24T10:25:30Z  WARN   zmag      mag-evict by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+2026-12-24T10:25:34Z  WARN   keys      key-add by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+2026-12-24T10:25:38Z  WARN   settings  settings-save by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+2026-12-24T10:25:42Z  WARN   library   export-create by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+2026-12-24T10:25:46Z  WARN   zmag      pull-cancel by program mvtestask refused: a program asks for cold mags (mag-pull) and nothing else
+P07.2 PASS

@@ -1,0 +1,18 @@
+18:23:36
+2026-12-23T18:22:54Z  INFO   zmag      Replace loop5 in zmag-03 with loop7 by magvault: loop5 in zmag-03 is being replaced by loop7; resilver runs by itself
+mags
+magvault-zmag.txt
+/mnt/zmags/zmag-03/mags/20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+zmag     zmag-03
+role     backup
+where    here, mounted
+health   ONLINE
+
+mags (2)
+  2011_05_01_ServalTest_VG20_Mag19              97.6 MB   complete  
+  2026_11_27_ServalTest_FX6_Mag20               726.3 MB  complete  
+Error: in prepare, no such column: path
+  select path, sha256 from files where mag_uuid='ca6919c6-d80b-4697-9fc1-8f998c5
+         ^--- error here
+20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c on zmag-03: 0 same, 0 different
+20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c on zmag-03: 12 same, 0 different

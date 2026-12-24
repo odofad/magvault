@@ -1,0 +1,29 @@
+17:54:38
+$ zfs hold mvtest wildraid/magvault/mags@magvault-auto-20261223-175338
+rc=0
+NAME                                                  TAG     TIMESTAMP
+wildraid/magvault/mags@magvault-auto-20261223-175338  mvtest  Wed Dec 23 17:54 2026
+run 11 17:54:40 rc=0
+  mags: 8 auto
+  proxies: 7 auto
+wildraid/magvault/mags@magvault-auto-20261223-175338	1
+run 12 17:54:43 rc=0
+  mags: 8 auto
+  proxies: 7 auto
+wildraid/magvault/mags@magvault-auto-20261223-175338	1
+2026-12-23T17:54:41+00:00 serval magvault-helper[2041437]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175440, wildraid/magvault/proxies@magvault-auto-20261223-175440
+2026-12-23T17:54:41+00:00 serval magvault-helper[2041437]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175338
+2026-12-23T17:54:44+00:00 serval magvault-helper[2041581]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175443, wildraid/magvault/proxies@magvault-auto-20261223-175443
+2026-12-23T17:54:44+00:00 serval magvault-helper[2041581]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175342
+2026-12-23T17:54:44+00:00 serval magvault-helper[2041581]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175342
+NAME                                                   USED  USERREFS
+wildraid/magvault/mags@golden                          938M         0
+wildraid/magvault/mags@before-destructive              144K         0
+wildraid/magvault/mags@magvault-auto-20261223-175338   148K         1
+wildraid/magvault/mags@magvault-auto-20261223-175346   172K         0
+wildraid/magvault/mags@magvault-auto-20261223-175350   180K         0
+wildraid/magvault/mags@magvault-auto-20261223-175355     0B         0
+wildraid/magvault/mags@magvault-auto-20261223-175359     0B         0
+wildraid/magvault/mags@magvault-auto-20261223-175403     0B         0
+wildraid/magvault/mags@magvault-auto-20261223-175440     0B         0
+wildraid/magvault/mags@magvault-auto-20261223-175443     0B         0

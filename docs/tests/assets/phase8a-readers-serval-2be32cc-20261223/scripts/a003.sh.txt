@@ -1,0 +1,5 @@
+# A00.3 / A00.4: folders: stat, getfacl, findmnt
+cd /; M=/srv/magvault/mags; EF=/srv/magvault/event_folder; CF=/home/magvault/config
+L="$M $M/.incoming $M/.incoming/.clients $(find $M/.incoming/.clients -mindepth 1 -maxdepth 1 | sort) /srv/magvault/proxies /srv/magvault/bins /srv/magvault/db /srv/magvault/logs $CF $EF $(find $EF -mindepth 1 -maxdepth 2 -type d | sort)"
+for p in $L; do echo "##F $p"; stat -c '%a %U:%G %n' $p; getfacl -p $p 2>&1 | grep -v '^#\|^$'; done
+echo "##MOUNTS"; for p in $L; do printf '%s  ' $p; findmnt -no TARGET,FSTYPE,OPTIONS -T $p; done

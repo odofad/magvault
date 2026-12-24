@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+┌ 1 Detected ────────────────────┐┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+│                                ││                                                              ││ 21/12/2026  21:13:45                             │
+│  Panasonic AG-CX350    176.6 MB││ Card         Sony NEX-VG20 · 97.6 MB                         │└──────────────────────────────────────────────────┘
+│  Panasonic-AG-CX350 · directory││              Sony-NEX-VG20                                   │╔ 3 Project ═══════════════════════════════════════╗
+│  ● files match an ingeste╔ Help · Ingest ═══════════════════════════════════════════════════════════════════════════════╗ ▾                        ║
+│                          ║                                                                                              ║p project                 ║
+│  Sony FDR-AX53         16║  1 Detected  pick a card (dot: red not dumped, yellow dumped but not yet safe,               ║                          ║
+│  Sony-FDR-AX3 · directory║              green two copies and on the server)                                             ║                          ║
+│  ● files match an ingeste║  2 Card      shoot date and clip times, clips, size, frame rate, resolution                  ║                          ║
+│                          ║  3 Project   Enter picks; n new temp project (T): name and frame rate                        ║══════════════════════════╝
+│  Sony ILME-FX6         72║              required, resolution, GOP and notes optional. e edits, Del deletes              ║──────────────────────────┐
+│  Sony-FX6-ACAE-E116 · dir║              a local temp with no mags (asks first); once a mag is assigned it is            ║20  ▾                     │
+│  ● files match an ingeste║              locked and the producer changes it on the server. Real projects                 ║                          │
+│                          ║              are made in the Project manager. A card that does not meet the                  ║                          │
+│  Sony A7 III            9║              requirements is a warning, not a stop; it is logged to the project.             ║                          │
+│  Sony-ILCE-7M3 · director║  4 Details   camera, format, gamma, gamut, shoot day, notes; location, operator              ║ guessed                  │
+│  ● 2 copies · on server  ║              (an operator not on the list: leave it not set and say who in Notes)            ║                          │
+│                          ║  5 Targets   local staging, server, field set (Enter / space toggles)                        ║from card)                │
+│  Sony NEX-VG20          9║                                                                                              ║ ▾                        │
+│  Sony-NEX-VG20 · director║  p pull   o Prepare a USB drive   c Clean a synced set   y sync   r rescan   l log           ║▾                         │
+│  ● 2 copies · on server ·║  While pulling: x aborts (nothing is committed).                                             ║  ✗ location              │
+│                          ║  Staging is cleaned once two backups exist (server + field set); never                       ║ ✓ target                 │
+│  Sony PXW-FS5          23║  when it is the only copy. A card with several cameras asks before Pull.                     ║                          │
+└──────────────────────────║  Before a shoot: docs/sop/field-shoot.md (the locations and people lists                     ║──────────────────────────┘
+┌ Ingest ──────────────────║  synced today; the folder name is fixed for good).                                           ║──────────────────────────┐
+│ [ p  PULL ]  card → local║                                                                                              ║                          │
+│ Next: Pick a project in 3║  Shared keys                                                                                 ║                          │
+└──────────────────────────║  ←→ / Tab   move between panes        ↑↓   select the item                                   ║──────────────────────────┘
+┌ 5 Targets ───────────────║  Enter      confirm, open, select     Esc  back to the dashboard                             ║──────────────────────────┐
+│  [x] Local staging   ████║  F1         this help                 q    quit (dashboard only)                             ║                          │
+│  [x] Server          read║  d          show / hide details (paths, UUIDs, device names)                                 ║                          │
+│  [ ] USB drive       Sony║                                                                                              ║                          │
+│[!] No field backup select║  F2 About Magvault: version, licence, third-party software                                   ║isabled).                 │
+└──────────────────────────║  any key closes                                                                              ║──────────────────────────┘
+┌ Log ─────────────────────╚══════════════════════════════════════════════════════════════════════════════════════════════╝──────────────────────────┐
+│ card selected   Sony-NEX-VG20                                                                                                                      │
+│ model hint      NEX-VG20E (MPEG MVI_DATA)                                                                                                          │
+│ guessed         camera sony-vg20                                                                                                                   │
+│ probe done      2 clips · 97.6 MB · 01/05/2011  04:48 – 04:48                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

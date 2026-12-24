@@ -1,0 +1,43 @@
+14:50:50
+/usr/bin/setfacl
+== before
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-readers:r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-readers:r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+rc=0
+== after
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+group:magvault-readers:r-x
+default:group:magvault-readers:r-x
+== as mvtestreader
+P-Close
+P5-close
+== readers CLI
+mvtestreader            archive and catalogue
+WARNING: readers cannot read all of bins; `magvault readers setup` mends it
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+rc=0

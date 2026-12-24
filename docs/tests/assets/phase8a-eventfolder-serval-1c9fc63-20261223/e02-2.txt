@@ -1,0 +1,21 @@
+2026-12-23T08:15:55Z
+$ magvault status
+server   server up, committer down (magvaultclient@10.66.0.9): the server answers but does not commit; not running
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
+rc=0
+$ magvault mags
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+rc=0
+$ magvault projects
+e8569048-567a-4691-958f-8d8f037ae7ef  P7-Temp (T)  requires 25 fps  · local temp, not on the server yet (e edit, delete)
+rc=0
+$ magvault locations
+Lake-Natron
+Maasai-Mara
+Ngorongoro-Crater
+Olduvai-Gorge
+rc=0

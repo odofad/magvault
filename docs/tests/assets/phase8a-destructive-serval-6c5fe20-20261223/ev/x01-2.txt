@@ -1,0 +1,7 @@
+17:47:13
+rc=0
+rc=0
+uid=999(mvtestreader) gid=982(mvtestreader) groups=982(mvtestreader)
+uid=995(mvtestlib) gid=981(mvtestlib) groups=981(mvtestlib)
+mvtestreader:x:999:982::/home/mvtestreader:/usr/sbin/nologin
+mvtestlib:x:995:981::/home/mvtestlib:/usr/sbin/nologin

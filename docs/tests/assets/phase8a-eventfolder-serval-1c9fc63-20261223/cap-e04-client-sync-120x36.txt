@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Dashboard                                                                                  ● server ready
+╔ 1 Modules ═════════════╗┌ Next ──────────────────────────────────────────────────────────────────────────────────────┐
+║                        ║│ Insert a camera card, then press i to ingest.                                              │
+║▶ [i] Ingest            ║└────────────────────────────────────────────────────────────────────────────────────────────┘
+║                        ║┌ 2 Server ───────────────────────────────────┐┌ 3 Local media ──────────────────────────────┐
+║  [j] Job card          ║│                                             ││                                             │
+║                        ║│ ● server ready                              ││ Local staging   19 mag(s) on the server, kep│
+║  [g] Logging           ║│ Uploads are verified and committed.         ││                 ████░░░░░░░░░░░░  3.1 GB use│
+║                        ║│                                             ││ No field drive connected.                   │
+║  [h] Server dashboard  ║│                                             ││                                             │
+║                        ║│                                             ││                                             │
+║  [s] Settings          ║│                                             ││                                             │
+║                        ║└─────────────────────────────────────────────┘└─────────────────────────────────────────────┘
+║ g h: later phases      ║┌ 4 Recent activity ─────────────────────────────────────────────────────────────────────────┐
+║                        ║│ 08:21  ⚠ Job card of ServalTest not changed: the key claude-vm is not a producer key; the  │
+║ ↑↓ move   Enter ╔ Magvault ════════════════════════════════════════════════════════════════════════╗                 │
+║ y sync   r refre║                                                                                  ║                 │
+║ d details   F1 h║  Nothing to sync: no mag is waiting for the server.                              ║                 │
+║ q quit          ║                                                                                  ║ staging)        │
+║                 ║  any key closes                                                                  ║                 │
+║                 ╚══════════════════════════════════════════════════════════════════════════════════╝                 │
+║                        ║│ 08:20  ⚠ no field-set backup and the server has not confirmed mag 2011-05-01 Lake-Natron   │
+║                        ║│ VG20: the only copies are mag 2011-05-01 Lake-Natron VG20 and the card. Keep the card until│
+║                        ║│ `magvault sync` succeeds.                                                                  │
+║                        ║│ 08:20  Mag 2011-05-01 Lake-Natron VG20 ingested on client (97.6 MB) · 12 files, 2 clips ·  │
+║                        ║│ project ServalTest                                                                         │
+║                        ║│ 08:20  ⚠ project ServalTest: Camera footage does not meet project requirements. Mag        │
+║                        ║│ 2011-05-01 Lake-Natron VG20: frame rate mixed: 50 fps, 25i (project requires 25 fps)       │
+║                        ║│ 08:20  Mag 2011-05-01 Lake-Natron VG20 copied to local staging (97.6 MB)                   │
+║                        ║│ 08:20  ⚠ re-ingest of an already dumped card (earlier mag 2011-05-01 Lake-Natron VG20):    │
+║                        ║│ forced (--force, or confirmed in the TUI)                                                  │
+║                        ║│                                                                                            │
+║                        ║│                                                                                            │
+║                        ║│                                                                                            │
+╚════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit

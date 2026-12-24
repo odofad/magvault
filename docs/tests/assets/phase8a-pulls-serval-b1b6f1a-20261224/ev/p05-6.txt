@@ -1,0 +1,5 @@
+catalogue exit 0
+copy exit 0
+20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a: 12 same, 0 different, 0 missing
+2585323 /usr/bin/rsync --server --sender -logDtpre.iLsfxCIvu --timeout=1800 --confine-root=/srv/magvault/mags -- . /proc
+10:13:26

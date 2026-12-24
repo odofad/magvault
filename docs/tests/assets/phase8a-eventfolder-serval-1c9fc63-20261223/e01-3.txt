@@ -1,0 +1,12 @@
+08:13:41
+mags            /srv/magvault/mags                                ok
+proxies         /srv/magvault/proxies                             ok
+bins            /srv/magvault/bins                                ok
+db              /srv/magvault/db                                  ok
+logs            /srv/magvault/logs                                ok
+cameras         cameras                                           ok
+encoders        encoders                                          ok
+custom_encode   /srv/magvault/custom_encode                       ok
+event_folder    (not set)                                         not set: requests and answers stay under incoming
+Each running Magvault keeps the roots it started with: restart serve after a change.
+rc=0

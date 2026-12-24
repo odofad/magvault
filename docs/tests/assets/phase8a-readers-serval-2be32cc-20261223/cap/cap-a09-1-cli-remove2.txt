@@ -1,0 +1,4 @@
+Take read access from mvtestreader needs your sudo password:
+error: the helper refused: mvtestreader has no read access
+Connection to 10.66.0.9 closed.
+EXIT 1

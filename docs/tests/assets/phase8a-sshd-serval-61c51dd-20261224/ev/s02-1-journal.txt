@@ -1,0 +1,20 @@
+2026-12-24T12:52:22.822298+00:00 serval sshd-session[2787363]: Accepted publickey for serval from <another host> port 49556 ssh2: ED25519 SHA256:tE9/z4pRrD8Eu8ZKpyt1JiZFWF9OGf6i4qLedk1QEQ4
+2026-12-24T12:53:27.119426+00:00 serval sshd-session[2787903]: Accepted publickey for serval from <claude_vm> port 40896 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:57:12.489817+00:00 serval sshd-session[2788997]: Accepted publickey for serval from <claude_vm> port 36936 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:57:51.287418+00:00 serval sshd-session[2789287]: Accepted publickey for serval from <claude_vm> port 49072 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:57:58.867982+00:00 serval sshd-session[2789398]: Accepted publickey for serval from <claude_vm> port 34870 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:58:06.362565+00:00 serval sshd-session[2789474]: Accepted publickey for serval from <claude_vm> port 34444 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:58:15.261185+00:00 serval sshd-session[2789584]: Accepted publickey for serval from <claude_vm> port 60868 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:58:19.625677+00:00 serval sshd-session[2789974]: Accepted publickey for serval from <claude_vm> port 60878 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:58:33.593269+00:00 serval sshd-session[2790126]: Accepted publickey for serval from <claude_vm> port 42492 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:58:49.635024+00:00 serval sshd-session[2790286]: Accepted publickey for serval from <claude_vm> port 49792 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:59:20.195196+00:00 serval sshd-session[2790534]: Accepted publickey for serval from <claude_vm> port 50100 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:59:23.585123+00:00 serval sshd-session[2790809]: Accepted publickey for serval from <claude_vm> port 50114 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T12:59:29.723110+00:00 serval sshd-session[2790940]: Accepted publickey for serval from <claude_vm> port 36298 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:13.153248+00:00 serval sshd-session[2793261]: Accepted publickey for serval from <claude_vm> port 52914 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:31.717822+00:00 serval sshd-session[2793545]: Accepted publickey for serval from <claude_vm> port 37388 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:39.653911+00:00 serval sshd-session[2793621]: Accepted publickey for serval from <claude_vm> port 34918 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:49.526226+00:00 serval sshd-session[2793715]: Accepted publickey for serval from <claude_vm> port 50576 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:52.272156+00:00 serval sshd-session[2793791]: Accepted publickey for serval from <claude_vm> port 50592 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:07:55.010045+00:00 serval sshd-session[2793847]: Accepted publickey for serval from <claude_vm> port 50604 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w
+2026-12-24T13:08:08.993083+00:00 serval sshd-session[2793963]: Accepted publickey for serval from <claude_vm> port 40342 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+F7w

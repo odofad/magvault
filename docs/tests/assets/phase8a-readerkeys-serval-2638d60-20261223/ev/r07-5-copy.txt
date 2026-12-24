@@ -1,0 +1,2 @@
+rsync: [sender] opendir "/proc/self/fd/3/.magvault" failed: Permission denied (13)
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1987) [generator=3.5.2]

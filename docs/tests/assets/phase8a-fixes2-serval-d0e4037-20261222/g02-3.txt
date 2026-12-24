@@ -1,0 +1,238 @@
+2026-12-22T23:18:45Z
+$ [magvault] magvault bins grant
+/srv/magvault/bins: the group magvault-bins may read and delete exports (ACL)
+4 export(s) already in the bins granted too
+P5-close: not an export (no export card Magvault reads), left as it is
+rc=0
+######## P8a-One
+770 /srv/magvault/bins/P8a-One
+770 /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+640 /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF
+640 /srv/magvault/bins/P8a-One/exportcard.txt
+# file: /srv/magvault/bins/P8a-One
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3985.MXF
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+# file: /srv/magvault/bins/P8a-One/exportcard.txt
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+######## P-Close
+770 /srv/magvault/bins/P-Close
+770 /srv/magvault/bins/P-Close/20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8
+640 /srv/magvault/bins/P-Close/20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8/MP_ROOT/100PNV01/M2U00001.MPG
+640 /srv/magvault/bins/P-Close/exportcard.txt
+# file: /srv/magvault/bins/P-Close
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P-Close/20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P-Close/20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8/MP_ROOT/100PNV01/M2U00001.MPG
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+# file: /srv/magvault/bins/P-Close/exportcard.txt
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+######## P8a-Acl
+770 /srv/magvault/bins/P8a-Acl
+770 /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+640 /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+640 /srv/magvault/bins/P8a-Acl/exportcard.txt
+# file: /srv/magvault/bins/P8a-Acl
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0/MP_ROOT/100PNV01/M2U00001.MPG
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+# file: /srv/magvault/bins/P8a-Acl/exportcard.txt
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+######## P8a-Fix
+770 /srv/magvault/bins/P8a-Fix
+770 /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+640 /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/PRIVATE/XDROOT/Clip/Clip0001.MXF
+640 /srv/magvault/bins/P8a-Fix/exportcard.txt
+# file: /srv/magvault/bins/P8a-Fix
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/PRIVATE/XDROOT/Clip/Clip0001.MXF
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+# file: /srv/magvault/bins/P8a-Fix/exportcard.txt
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+######## P5-close
+775 /srv/magvault/bins/P5-close
+654 /srv/magvault/bins/P5-close/exportcard.txt
+# file: /srv/magvault/bins/P5-close
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+# file: /srv/magvault/bins/P5-close/exportcard.txt
+user::rw-
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:r-x
+mask::r-x
+other::r--
+
+== every file and dir in bins by mode
+     80 640 f
+      2 654 f
+     51 770 d
+      1 775 d
+== per export, files with x anywhere (count)
+P8a-One 0 of 17
+P-Close 0 of 17
+P8a-Acl 0 of 17
+P8a-Fix 0 of 29
+P5-close 2 of 2

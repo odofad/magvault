@@ -1,0 +1,7 @@
+STOP at S03.4, 13:13:37 UTC: a new login as serval failed ("Connection closed by … port 22").
+Cause (sshd journal, read through the open session): PerSourcePenalties (crash:90 authfail:5 … min:15 max:600).
+13:13:27-28 the S03.4 refusals (cuda as magvaultclient, serval, magvault; claude-vm key as magvaultreader) = 4 failed authentications from claude_vm's address
+-> 13:13:28 "srclimit_penalise: <addr>/32: activating ipv4 penalty of 19 seconds for penalty: failed authentication"
+-> 13:13:28 the last two S03.4 tries (stranger as magvaultreader; client key as magvaultclient) and the serval login at 13:13:37 dropped.
+The open session (pid 2789080) stayed open and answered. ssh.service active. Nothing was changed.
+13:14:11: a new login as serval works again (rc 0). Not run: S03.4 "stranger as magvaultreader" and the control; S03.5 onwards.

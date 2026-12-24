@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Ingest                                                                                     ● server ready
+┌ 1 Detected ────────────────┐┌ 2 Card ────────────────────────────────────────┐┌ System time ─────────────────────────┐
+│                            ││                                                ││ 21/12/2026  21:11:36                 │
+│  Panasonic AG-CX350 176.6 M││ pick a card in 1 Detected                      │└──────────────────────────────────────┘
+│  Panasonic-AG-CX350 · direc││                                                │╔ 3 Project ═══════════════════════════╗
+│  ● files match an ingested ││                                                │║▶ Project    P-LetGo (T)  ▾           ║
+│                            ││                                                │║  Requires   25 fps                   ║
+│  Sony FDR-AX53     165.1 MB││                                                │║  Temp · local · locked (mags assigned║
+│  Sony-FDR-AX3 · directory  ││                                                │║  Camera footage does not meet project║
+│  ● files match an ingested ││                                                │║  requirements.                       ║
+│                            ││                                                │╚══════════════════════════════════════╝
+│  Sony ILME-FX6     726.3 MB││                                                │┌ 4 Details ───────────────────────────┐
+│  Sony-FX6-ACAE-E116 · direc││                                                ││  Camera     Sony NEX-VG20  ▾         │
+│  ● files match an ingested ││                                                ││  Format     AVCHD  ▾                 │
+│                 ╔ Magvault ════════════════════════════════════════════════════════════════════════╗ ▾               │
+│  Sony A7 III    ║                                                                                  ║ ▾               │
+│  Sony-ILCE-7M3 ·║  P-LetGo (T) cannot be edited here:                                              ║11  guessed      │
+│  ● 2 copies · on║    locked: 1 mag(s) assigned here; the temp goes to the server with them and the ║l)               │
+│                 ║    producer edits it there                                                       ║E (from card)    │
+│  Sony NEX-VG20  ║                                                                                  ║ron  ▾           │
+│  Sony-NEX-VG20 ·║  any key closes                                                                  ║)  ▾             │
+│  ● dumped · not ╚══════════════════════════════════════════════════════════════════════════════════╝mut  ✓ location  │
+│                            ││                                                ││ ✓ project  ✓ shoot day  ✓ target     │
+│  Sony PXW-FS5      232.0 MB││                                                ││                                      │
+└────────────────────────────┘└────────────────────────────────────────────────┘└──────────────────────────────────────┘
+┌ Ingest ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · server later (mag stays pending)  · SHA-256 verified · folder 20110501_│
+│ Next: Pick a card in 1 Detected (Enter).                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.5 GB used / 11.4 GB free  · 1 waiting · 12 on server, kept              │
+│  [ ] Server          ready                                                                                           │
+│  [ ] USB drive       Sony-FX6-PMHOME  ·  not prepared (a folder, not a drive)                                        │
+│[!] No backup and server sync not confirmed: keep the card until `magvault sync` succeeds.                            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

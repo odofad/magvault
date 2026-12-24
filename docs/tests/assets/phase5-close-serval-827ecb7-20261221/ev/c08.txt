@@ -1,0 +1,16 @@
+== C08 2026-12-21T21:15:26Z
+$ magvault zmags status zmag-02 </dev/null
+zmag     zmag-02
+state    ONLINE
+layout   mirror
+errors   No known data errors
+scan     
+
+drive           state       read  write  cksum
+sdb             ONLINE         0      0      0
+sdd             ONLINE         0      0      0
+rc=0
+$ magvault zmags drives </dev/null
+drive     size        model                     serial                note
+no raw, unused drives
+rc=0

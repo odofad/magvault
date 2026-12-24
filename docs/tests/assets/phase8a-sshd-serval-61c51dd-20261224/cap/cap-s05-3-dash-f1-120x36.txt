@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                                  server running
+╔ Modules ═══════════════════╗┌ Status ────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                        │
+║  ▶ m  Project manager      ║│  Server       running                                                                  │
+║    g  Logging              ║│                                                                                        │
+║    l  Library     ╔ Help · Dashboard ════════════════════════════════════════════════════════════╗                   │
+║    e  Export bins ║                                                                              ║                   │
+║    v  Logs        ║  The Dashboard shows serve's state, the projects, the mags waiting in        ║                   │
+║    t  Encoder     ║  temp projects and the encoder queue. Each module opens from here:           ║                   │
+║    s  Settings    ║                                                                              ║                   │
+║    k  Key module  ║  m   Project manager                                                         ║stask: dock zmag-02│
+║    z  Zmag manager║  g   Logging                                                                 ║                   │
+║    p  Profile Edit║  l   Library                                                                 ║uda: dock zmag-02  │
+║                   ║  e   Export bins                                                             ║                   │
+║  ↑↓ move · Enter o║  v   Logs                                                                    ║                   │
+║                   ║  t   Encoder                                                                 ║02 or zmag-05      │
+║                   ║  s   Settings                                                                ║                   │
+║                   ║  k   Key module                                                              ║                   │
+║                   ║  z   Zmag manager                                                            ║                   │
+║                   ║  p   Profile Editor                                                          ║                   │
+║                   ║                                                                              ║                   │
+║                   ║  ↑↓ and Enter open the selected module, as its letter does.                  ║                   │
+║                   ║  Cold pulls: mags asked back from a zmag, by an export or a program, and the ║                   │
+║                   ║  zmags to dock one of (admin; z, then u, has them all).                      ║                   │
+║                   ║  f the snapshots of mags and proxies, and their space (admin)                ║                   │
+║                   ║  r refresh · d details · q quit                                              ║                   │
+║                   ║                                                                              ║                   │
+║                   ║  F2 About Magvault: version, licence, third-party software                   ║                   │
+║                   ║  any key closes                                                              ║                   │
+║                   ╚══════════════════════════════════════════════════════════════════════════════╝                   │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+║                            ║│                                                                                        │
+╚════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit
+

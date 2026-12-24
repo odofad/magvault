@@ -1,0 +1,33 @@
+import os, sqlite3, subprocess, time, datetime
+EF="/srv/magvault/event_folder"; P={d:f"{EF}/{d}/catalogue-1.sqlite" for d in ("readers","library")}
+now=lambda: datetime.datetime.now(datetime.UTC).strftime("%H:%M:%S.%f")[:-3]
+def snap():
+    out={}
+    for d,p in P.items():
+        c=sqlite3.connect(f"file:{p}?mode=ro&immutable=1",uri=True)
+        g=int(dict(c.execute("select key,value from meta"))["generation"]); locs=dict(c.execute("select name,retired from locations")); c.close()
+        out[d]=(g, os.stat(p).st_ino, locs)
+    return out
+def mv(*a):
+    r=subprocess.run(["sudo","-n","-u","magvault","-i","magvault",*a],capture_output=True,text=True,cwd="/"); print(f"{now()} $ magvault {' '.join(a)} rc={r.returncode}: {(r.stdout+r.stderr).strip()}")
+def show(s,name):
+    return " | ".join(f"{d} gen={g} ino={i} {name}={l.get(name,'absent')}" for d,(g,i,l) in s.items())
+def wait_change(s0,name,limit=10):
+    t0=time.time()
+    while time.time()-t0<limit:
+        s=snap()
+        if all(s[d][0]!=s0[d][0] for d in s): return s, time.time()-t0
+        time.sleep(0.25)
+    return snap(), None
+print("== R07.4"); s0=snap(); print(now(), "before:", show(s0,"P8a-Cat"))
+mv("locations","add","P8a-Cat"); s1,dt=wait_change(s0,"P8a-Cat"); print(now(), f"after {dt and round(dt,2)} s:", show(s1,"P8a-Cat"), "| +1:", all(s1[d][0]==s0[d][0]+1 for d in s1), "new inode:", all(s1[d][1]!=s0[d][1] for d in s1))
+mv("locations","retire","P8a-Cat","--yes"); s2,dt=wait_change(s1,"P8a-Cat"); print(now(), f"after {dt and round(dt,2)} s:", show(s2,"P8a-Cat"), "| +1:", all(s2[d][0]==s1[d][0]+1 for d in s2), "new inode:", all(s2[d][1]!=s1[d][1] for d in s2))
+print(now(), "60 s with no change …"); time.sleep(60); s3=snap(); print(now(), show(s3,"P8a-Cat"), "| unchanged:", all(s3[d][:2]==s2[d][:2] for d in s3))
+print("== R07.5"); c=sqlite3.connect(f"file:{P['readers']}?mode=ro&immutable=1",uri=True)
+q=lambda c: (dict(c.execute("select key,value from meta"))["generation"], dict(c.execute("select name,retired from locations")).get("P8a-Cat2","absent"))
+print(now(), "held connection:", q(c)); s4=snap()
+mv("locations","add","P8a-Cat2"); s5,dt=wait_change(s4,"P8a-Cat2"); print(now(), f"new file after {dt and round(dt,2)} s:", show(s5,"P8a-Cat2"))
+print(now(), "same connection again:", q(c)); c.close()
+c=sqlite3.connect(f"file:{P['readers']}?mode=ro&immutable=1",uri=True); print(now(), "opened again:", q(c)); c.close()
+mv("locations","retire","P8a-Cat2","--yes"); s6,dt=wait_change(s5,"P8a-Cat2"); print(now(), f"after {dt and round(dt,2)} s:", show(s6,"P8a-Cat2"))
+mv("locations")

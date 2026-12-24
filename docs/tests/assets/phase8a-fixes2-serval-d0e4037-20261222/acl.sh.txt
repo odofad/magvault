@@ -1,0 +1,10 @@
+B=/srv/magvault/bins
+for e in P8a-One P-Close P8a-Acl P8a-Fix P5-close; do
+  echo "######## $e"
+  M=$(sudo ls $B/$e | grep -v exportcard | head -1)
+  F=""; [ -n "$M" ] && F=$(sudo find "$B/$e/$M" -type f \( -name '*.MXF' -o -name '*.MPG' \) | sort | head -1)
+  for p in $B/$e ${M:+"$B/$e/$M"} ${F:+"$F"} $B/$e/exportcard.txt; do sudo stat -c '%a %n' "$p"; done
+  sudo getfacl -p $B/$e ${M:+"$B/$e/$M"} ${F:+"$F"} $B/$e/exportcard.txt 2>&1 | grep -v '^# \(owner\|group\)'
+done
+echo "== every file and dir in bins by mode"; sudo find $B -mindepth 1 -type f -printf '%m f %P\n' | awk '{print $1, $2}' | sort | uniq -c; sudo find $B -mindepth 1 -type d -printf '%m d\n' | sort | uniq -c
+echo "== per export, files with x anywhere (count)"; for e in P8a-One P-Close P8a-Acl P8a-Fix P5-close; do echo "$e $(sudo find $B/$e -type f -perm /111 | wc -l) of $(sudo find $B/$e -type f | wc -l)"; done

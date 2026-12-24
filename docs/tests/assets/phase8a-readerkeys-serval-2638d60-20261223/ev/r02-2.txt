@@ -1,0 +1,20 @@
+21:54:59
+mv rc 0
+/srv/magvault/mags/.mvtest-20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+2026_11_27_ServalTest_A7III_Mag18             missing     ServalTest
+INTEGRITY 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de  mag folder /srv/magvault/mags/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is missing but the database says online
+21:55:45
+format: app-health/1
+at: 2026-12-23T21:55:24Z
+state: problem
+problem: integrity problem in mag 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+21:56:10
+mv rc 0
+ok        20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de
+rc 0
+21:56:27
+format: app-health/1
+at: 2026-12-23T21:56:25Z
+state: ok
+2026_11_27_ServalTest_A7III_Mag18             warm        ServalTest
+serve not restarted

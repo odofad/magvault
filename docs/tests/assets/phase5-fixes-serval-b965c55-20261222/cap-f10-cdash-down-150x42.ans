@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  Dashboard[0m                                                                                                   [1m[38;5;3m◐ server up, committer down[0m
+╔ 1 Modules ═════════════════╗┌ Next ────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│[1m The server's committer is down: ingest still copies locally; sync waits.[0m                                             │
+║▶ [i] Ingest                ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+║                            ║┌ 2 Server ────────────────────────────────────────────────┐┌ 3 Local media ───────────────────────────────────────────┐
+║  [j] Job card              ║│                                                          ││                                                          │
+║                            ║│[1m[38;5;3m ◐ server up, committer down[0m                              ││ Local staging   14 mag(s) on the server, kept (one backup│
+║  [g] Logging               ║│ The server answers but does not commit                   ││                 ███░░░░░░░░░░░░░  2.6 GB used / 11.3 GB f│
+║                            ║│ (magvault serve is not running).                         ││[38;5;8m No field drive connected.[39m                                │
+║  [l] Library               ║│                                                          ││                                                          │
+║                            ║│                                                          ││                                                          │
+║  [h] Server dashboard      ║│                                                          ││                                                          │
+║                            ║└──────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
+║  [s] Settings              ║┌ 4 Recent activity ───────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│ 21:36  pulled 2 proxies of mag 2011-05-01 Maasai-Mara VG20                                                           │
+║[38;5;8m g h: later phases[39m          ║│ 21:36  pulled 2 proxies of mag 2011-05-01 Maasai-Mara VG20                                                           │
+║                            ║│[1m[38;5;3m 21:36  ⚠ Job card of ServalTest not changed: this key is not a producer key; the Job card is read-only for it[0m        │
+║[38;5;8m ↑↓ move   Enter open[39m       ║│[1m[38;5;3m 21:36  ⚠ Job card of ServalTest not changed: this key is not a producer key; the Job card is read-only for it[0m        │
+║[38;5;8m y sync   r refresh[39m         ║│ 21:35  prepare cancelled; nothing written                                                                            │
+║[38;5;8m d details   F1 help[39m        ║│ 21:35  prepare cancelled; nothing written                                                                            │
+║[38;5;8m q quit[39m                     ║│ 20:54  Mag 2011-05-01 Maasai-Mara VG20: magcard now names it 2011_05_01_P-Close_VG20_Mag01 (local staging; previous  │
+║                            ║│ card backed up)                                                                                                      │
+║                            ║│ 20:53  people synced: 2                                                                                              │
+║                            ║│ 20:53  locations synced: 5 in use                                                                                    │
+║                            ║│ 20:53  Mag 2011-05-01 Maasai-Mara VG20 ingested on client (97.6 MB) · 12 files, 2 clips · project P-Close            │
+║                            ║│ 20:53  Mag 2011-05-01 Maasai-Mara VG20 committed on the server (magvaultclient@10.66.0.9)                            │
+║                            ║│[1m[38;5;3m 20:53  ⚠ project P-Close: Camera footage does not meet project requirements. Mag 2011-05-01 Maasai-Mara VG20: frame [0m │
+║                            ║│[1m[38;5;3m rate mixed: 50 fps, 25i (project requires 25 fps)[0m                                                                    │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit

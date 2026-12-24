@@ -1,0 +1,32 @@
+probing <scratch>/cards/n1 …
+
+  source      <scratch>/cards/n1
+  files       12 (2 clips, 0 sidecars, 10 other) · 97.6 MB
+  camera      Sony NEX-VG20 [sony-vg20]  (guessed)
+  format      AVCHD  (guessed)
+  gamma       Rec.709  (guessed)
+  gamut       Rec.709  (guessed)
+  shoot day   2011-05-01  (guessed: earliest file modification time)
+  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
+  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server      magvaultclient@10.66.0.9 (reachable)
+  backup      none: keep the card until the server confirms
+  staging     kept after the server confirms (one backup; autoclean needs two)
+  card        25i  mixed · HD  mixed · long-GOP
+  requires    25 fps
+  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
+  location    Lake-Natron
+  operator    not set (say who in Notes; a logger sets it)
+  kind        video
+  folder      20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/  (fixed for good)
+
+WARNING: already dumped: this card was ingested here as mag 20110501_Lake-Natron_VG20_video_92a166ae-f5ea-46bf-93f9-b46f24a26991 (2 copies · on server).
+copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/
+         32,768B   0%       0B/s    0:00:00       33,554,432B  34%    141MB/s    0:00:00 (xfr#1, to-chk=20/22)     67,108,864B  68%    148MB/s    0:00:00 (xfr#2, to-chk=19/22)     69,566,464B  71%    147MB/s    0:00:00 (xfr#3, to-chk=18/22)     71,510,940B  73%    149MB/s    0:00:00 (xfr#4, to-chk=17/22)     71,510,960B  73%    149MB/s    0:00:00 (xfr#5, to-chk=16/22)     77,015,984B  78%    151MB/s    0:00:00 (xfr#6, to-chk=13/22)     77,016,596B  78%    151MB/s    0:00:00 (xfr#7, to-chk=9/22)      77,016,738B  78%    151MB/s    0:00:00 (xfr#8, to-chk=8/22)     77,017,408B  78%    151MB/s    0:00:00 (xfr#9, to-chk=6/22)     77,018,066B  78%    151MB/s    0:00:00 (xfr#10, to-chk=4/22)     97,563,602B 100%    164MB/s    0:00:00 (xfr#11, to-chk=2/22)     97,563,602B 100%    164MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    164MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    163MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    163MB/s    0:00:00 (xfr#12, to-chk=0/22)
+copying with rsync → magvaultclient@10.66.0.9:20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/
+          2,541B   0%       0B/s    0:00:00            2,541B   0%       0B/s    0:00:00 (xfr#1, to-chk=25/26)     11,799,021B  12%   11.8MB/s    0:00:07       23,071,213B  23%   11.5MB/s    0:00:06       33,556,973B  34%   11.5MB/s    0:00:02 (xfr#2, to-chk=23/26)     34,376,173B  35%   11.4MB/s    0:00:05       45,648,365B  46%   11.4MB/s    0:00:04       56,920,557B  58%   11.2MB/s    0:00:03       67,111,405B  68%   11.3MB/s    0:00:05 (xfr#3, to-chk=22/26)     67,799,533B  69%   11.1MB/s    0:00:02       69,569,005B  71%   11.3MB/s    0:00:06 (xfr#4, to-chk=21/26)     71,513,481B  73%   11.3MB/s    0:00:06 (xfr#5, to-chk=20/26)     71,513,501B  73%   11.3MB/s    0:00:06 (xfr#6, to-chk=19/26)     77,018,525B  78%   11.3MB/s    0:00:06 (xfr#7, to-chk=16/26)     77,019,137B  78%   11.3MB/s    0:00:06 (xfr#8, to-chk=12/26)     77,019,279B  78%   11.3MB/s    0:00:06 (xfr#9, to-chk=11/26)     77,019,949B  78%   11.3MB/s    0:00:06 (xfr#10, to-chk=9/26)     77,020,607B  78%   11.3MB/s    0:00:06 (xfr#11, to-chk=7/26)     79,052,223B  81%   11.1MB/s    0:00:01       90,357,183B  92%   11.1MB/s    0:00:00       97,566,143B  99%   11.2MB/s    0:00:08 (xfr#12, to-chk=5/26)     97,566,143B  99%   11.2MB/s    0:00:08 (xfr#13, to-chk=3/26)     97,570,135B  99%   11.2MB/s    0:00:08 (xfr#14, to-chk=1/26)     97,570,506B 100%   11.2MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,506B 100%   11.2MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,506B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,506B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/26)
+local staging copy kept: on the server; kept in staging until a second backup exists (field set)
+ingested 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0
+  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
+  server  committed
+  staging kept

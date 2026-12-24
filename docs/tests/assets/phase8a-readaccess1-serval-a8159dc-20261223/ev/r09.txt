@@ -1,0 +1,198 @@
+2026-12-23T11:01:44Z
+== R09.1
+magvault 0.1.0 (a8159dc)
+active
+MainPID=1903090
+NRestarts=0
+da994e11d8ed42d3fd9c589db3657883b191257fdb4c5baa4655afc0afb2eb34  /usr/local/bin/magvault
+88eabd4da67d20b62a4d2aa6f4e3f82aee4d211fe514b24daf81b87e83d45603  /usr/lib/magvault/magvault-helper
+da994e11d8ed42d3fd9c589db3657883b191257fdb4c5baa4655afc0afb2eb34  /proc/1903090/exe
+ok
+schema|12
+mags|22
+mags by status|online|22
+projects|9
+clips|46
+files|309
+jobs|27
+exports|7
+placements|4
+-- path.conf
+246914e159fed0d73eb8095bbc9c41dea528b4dab757dafff217b23a09d33b3b  /home/magvault/config/path.conf
+-- id
+uid=1001(magvault) gid=1001(magvault) groups=1001(magvault),44(video),991(render),1002(magvault-spool),1003(magvault-producer)
+uid=1003(magvaultclient) gid=1002(magvault-spool) groups=1002(magvault-spool)
+uid=1002(magvault-producer) gid=1003(magvault-producer) groups=1003(magvault-producer)
+uid=1004(llmtest) gid=1004(llmtest) groups=1004(llmtest),100(users),999(systemd-journal),983(magvault-scripts)
+$ [magvault] magvault mags
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag14              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag15              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag16              warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag13             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)
+rc=0
+$ [magvault] magvault projects --all
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 17 warning(s) in the project log
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps  · 1 warning(s) in the project log
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps  · 2 warning(s) in the project log
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps  · 1 warning(s) in the project log
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps  · 1 warning(s) in the project log
+7e8b6969-a65b-49a4-8797-97d3913be655  P8a-Closed  requires 25 fps  · closed
+d18ba077-a2a5-426e-af81-da5d2b3d3087  P8a-Inbox  requires 25 fps  · closed
+rc=0
+$ [magvault] magvault exports
+export                                  project
+P-Close                                 P-Close (T)
+P8a-Ace                                 ServalTest
+P8a-Acl                                 ServalTest
+P8a-Fix                                 ServalTest
+P8a-One                                 ServalTest
+P8a-Sealed                              ServalTest
+P8a-Two                                 ServalTest
+rc=0
+$ [magvault] magvault zmags
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       4
+
+auto-backup  off
+copies       none under way
+last copy    2011_05_01_ServalTest_VG20_Mag15 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+rc=0
+$ [magvault] magvault zmags show zmag-02
+zmag     zmag-02
+role     primary
+where    here, mounted
+health   ONLINE
+
+mags (4)
+  2011_05_01_P-Close_VG20_Mag01                 97.6 MB   complete  
+  2011_05_01_ServalTest_VG20_Mag15              97.6 MB   complete  
+  2026_11_27_ServalTest_A7III_Mag04             97.6 MB   complete  
+  2026_11_27_ServalTest_A7III_Mag13             97.6 MB   complete  
+rc=0
+$ [magvault] magvault locations
+location                  state     added                 added by
+Lake-Natron               in use    2026-12-21T14:21:12Z  magvault-producer
+Maasai-Mara               in use    2026-12-21T13:54:34Z  magvault-producer
+Ngorongoro-Crater         in use    2026-12-21T13:54:34Z  magvault-producer
+Olduvai-Gorge             in use    2026-12-21T13:55:15Z  magvault-producer
+Serengeti                 in use    2026-12-21T13:54:34Z  magvault-producer
+P8a-Cat                   retired   2026-12-23T10:57:54Z  magvault
+P8a-Cat2                  retired   2026-12-23T10:59:02Z  magvault
+P8a-Waits                 retired   2026-12-23T08:17:17Z  magvault-producer
+Test-Retire               retired   2026-12-21T13:54:35Z  magvault-producer
+5 in use, 4 retired
+rc=0
+-- snapshots view (TUI-free, read-only): magvault zmags status zmag-02
+$ [magvault] magvault zmags status zmag-02
+zmag     zmag-02
+state    ONLINE
+layout   mirror
+errors   No known data errors
+scan     scrub repaired 0B in 00:00:09 with 0 errors on Tue Dec 22 13:04:25 2026
+
+drive           state       read  write  cksum  serial · wwn
+sdb             ONLINE         0      0      0  ZC20L911 · 0x5000c500a280b904
+sdd             ONLINE         0      0      0  314AKTRKFWCC · 0x5000039aabb80159
+rc=0
+-- df
+Filesystem                 1B-blocks       Used     Available Use% Mounted on
+wildraid/magvault/mags 1930054074368 2300575744 1927753498624   1% /srv/magvault/mags
+-- mag folders
+     22 750 magvault:magvault
+      1 755 magvault:magvault
+.sealing: 0
+== R00.5 again
+755 magvault:magvault d /srv/magvault/event_folder
+2751 magvault:magvault-spool d /srv/magvault/event_folder/answers
+700 magvault:magvault-producer d /srv/magvault/event_folder/answers/admin
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/claude-vm
+2755 magvault:magvault-spool d /srv/magvault/event_folder/answers/magvault-client
+2750 magvault:magvault-producer d /srv/magvault/event_folder/answers/producer
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/rafiki
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/serihopper
+2750 magvault:magvault-scripts d /srv/magvault/event_folder/events
+751 magvault:magvault d /srv/magvault/event_folder/inbox
+700 magvault:magvault d /srv/magvault/event_folder/inbox/admin
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/claude-vm
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/kmcheck
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/magvault-client
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/p5-gen
+3770 magvault:magvault-producer d /srv/magvault/event_folder/inbox/producer
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/rafiki
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/serihopper
+2750 magvault:magvault d /srv/magvault/event_folder/library
+2750 magvault:magvault d /srv/magvault/event_folder/readers
+8 files  /srv/magvault/event_folder/answers/
+120 files  /srv/magvault/event_folder/events/
+0 files  /srv/magvault/event_folder/inbox/
+2 files  /srv/magvault/event_folder/library/
+2 files  /srv/magvault/event_folder/readers/
+events groups:     120 magvault-scripts 
+== sudoers.d
+total 28
+-r--r----- 1 root root 863 2026-01-14 18:11:51.000000000 +0000 README
+-r--r----- 1 root root 167 2026-12-17 14:15:41.151864934 +0000 llm_runner
+-r--r----- 1 root root 616 2026-12-17 14:15:41.261860015 +0000 llm_runner_reset
+-r--r----- 1 root root 186 2026-12-17 14:15:41.206862475 +0000 llm_runner_setup
+-r--r----- 1 root root  92 2026-12-12 23:45:06.258709238 +0000 magvault-zmag
+-r--r----- 1 root root  35 2026-12-19 23:56:58.223045749 +0000 serval-test-nopasswd
+-r--r----- 1 root root 666 2024-06-12 15:39:52.000000000 +0000 zfs
+== sshd
+783f5983a3a20cea9c5faf07e5c4c4a7ff8d407860442367ad0ed509d2598774  /home/magvaultclient/.ssh/authorized_keys
+f5f0b40412fd9a84b787d967efbcb576728d398e8d40d0d32c825004a04a4999  /etc/ssh/sshd_config
+6bf43c7543d384fe7c3442bd97b1c91b9da62b51521184b6c1e421a7ef8bac1d  /etc/ssh/sshd_config.d/50-cloud-init.conf
+ec77b2e5f4d5a07c2442f5a887717905d3b4966a49307b49f586e740fadd1dfb  /etc/ssh/sshd_config.d/60-magvault-keys.conf
+0101a38c98a562e7ac550c82c7a6e7ff7ac6317148bc867c436a935948b47293  /etc/ssh/sshd_config.d/60-magvault-keys.conf.pre-20261219
+2026-12-16 02:00:58.276901000 +0000 /home/magvaultclient/.ssh/authorized_keys
+2026-12-12 22:55:24.642654156 +0000 /etc/ssh/sshd_config.d/50-cloud-init.conf
+2026-12-18 22:38:26.681534266 +0000 /etc/ssh/sshd_config.d/60-magvault-keys.conf
+2026-12-16 14:30:19.522141477 +0000 /etc/ssh/sshd_config.d/60-magvault-keys.conf.pre-20261219
+== R09.2 dmesg
+error-ish: 0
+1223
+     96 audit:
+      4 kauditd_printk_skb:
+== log ERROR/WARN since 10:46:00
+2026-12-23T10:51:09Z  WARN   client    claude-vm  [2026-12-23T10:51:02Z] re-ingest of an already dumped card (earlier mag 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71): forced (--force, or confirmed in the TUI)
+2026-12-23T10:51:09Z  WARN   client    claude-vm  [2026-12-23T10:51:07Z] project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-23T10:51:29Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-23T10:52:50Z  WARN   client    claude-vm  [2026-12-23T10:52:43Z] re-ingest of an already dumped card (earlier mag 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b): forced (--force, or confirmed in the TUI)
+2026-12-23T10:52:50Z  WARN   client    claude-vm  [2026-12-23T10:52:48Z] project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-23T10:53:28Z  ERROR  ingest    Upload 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 from client claude-vm refused; nothing committed
+2026-12-23T10:54:15Z  ERROR  ingest    Upload 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 from client claude-vm refused; nothing committed
+2026-12-23T10:54:48Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-23T10:59:47Z  WARN   client    claude-vm  [2026-12-23T10:59:45Z] server up, committer down (stopped at 2026-12-23T10:59:40Z)
+ERROR count: 2
+== left behind
+ls: cannot access '/tmp/r05-claude': No such file or directory
+total 35
+drwxrws--- 3 magvaultclient magvault-spool 3 Dec 23 11:01 .
+drwxrws--- 8 magvault       magvault-spool 8 Dec 20 18:45 ..
+drwxrws--- 2 magvaultclient magvault-spool 3 Dec 22 18:41 library
+ui rc=1
+format: app-health/1
+at: 2026-12-23T11:00:47Z
+state: ok

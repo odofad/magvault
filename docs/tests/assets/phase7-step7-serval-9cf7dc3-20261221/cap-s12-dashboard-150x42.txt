@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault-producer · producer                                                                    server running
+╔ Modules ═══════════════════╗┌ Status ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║  ▶ m  Project manager      ║│  Server       running                                                                                                │
+║    g  Logging              ║│                                                                                                                      │
+║    l  Library              ║│  Projects     1 open real · 0 temp (T) · 0 closed                                                                    │
+║    e  Export bins          ║│  Encoder      0 job(s) queued                                                                                        │
+║    v  Logs                 ║│  Health       ok                                                                                                     │
+║                            ║│                                                                                                                      │
+║  ↑↓ move · Enter open      ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit
+

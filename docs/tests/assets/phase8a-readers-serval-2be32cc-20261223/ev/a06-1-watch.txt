@@ -1,0 +1,42 @@
+watch start 14:47:09.368
+--- 14:47:09.389 upload dir library (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/library': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:27.838 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:27.998 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.132 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.319 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/SONY (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/SONY': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.474 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/ascmhl (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/ascmhl': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.613 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/MP_ROOT (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/MP_ROOT': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.767 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/MP_ROOT/100PNV01 (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/MP_ROOT/100PNV01': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:28.962 upload dir 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/AVF_INFO (2770 magvaultclient:magvault-spool)
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/AVF_INFO': Permission denied
+ls: cannot open file '/srv/magvault/mags/.incoming/.clients/claude-vm': Permission denied
+--- 14:47:39.911 new in mags: 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 (750 magvault:magvault)
+    files 15; unreadable as mvtestreader: []; bytes read: 97570540; done 14:47:40.219
+user::rwx
+group::r-x
+group:magvault-readers:r-x
+mask::r-x
+other::---
+default:user::rwx
+default:group::r-x
+default:group:magvault-readers:r-x
+default:mask::r-x
+default:other::r-x
+
+watch end 14:47:40

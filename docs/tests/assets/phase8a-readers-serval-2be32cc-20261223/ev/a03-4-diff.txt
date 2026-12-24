@@ -1,0 +1,92 @@
+4a5,6
+> group:magvault-readers:r-x
+> mask::r-x
+5a8,12
+> default:user::rwx
+> default:group::r-x
+> default:group:magvault-readers:r-x
+> default:mask::r-x
+> default:other::r-x
+9a17,18
+> group:magvault-readers:---
+> mask::r-x
+10a20,24
+> default:user::rwx
+> default:group::r-x
+> default:group:magvault-readers:r-x
+> default:mask::r-x
+> default:other::r-x
+15a30,34
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+20a40,44
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+25a50,54
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+30a60,64
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+35a70,74
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+40a80,84
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+45a90,94
+> default:user::rwx
+> default:group::rwx
+> default:group:magvault-readers:r-x
+> default:mask::rwx
+> default:other::---
+49a99,100
+> group:magvault-readers:r-x
+> mask::r-x
+50a102,106
+> default:user::rwx
+> default:group::r-x
+> default:group:magvault-readers:r-x
+> default:mask::r-x
+> default:other::r-x
+55a112
+> group:magvault-readers:r-x
+61a119
+> default:group:magvault-readers:r-x
+70a129
+> group:magvault-readers:---
+81a141,142
+> group:magvault-readers:---
+> mask::r-x
+87a149
+> group:magvault-readers:---
+101c163
+< 700 magvault:magvault-producer /srv/magvault/event_folder/answers/admin
+---
+> 700 magvault:magvault /srv/magvault/event_folder/answers/admin
+181c243
+< 2750 magvault:magvault /srv/magvault/event_folder/library
+---
+> 2750 magvault:magvault-library /srv/magvault/event_folder/library
+186c248
+< 2750 magvault:magvault /srv/magvault/event_folder/readers
+---
+> 2750 magvault:magvault-readers /srv/magvault/event_folder/readers

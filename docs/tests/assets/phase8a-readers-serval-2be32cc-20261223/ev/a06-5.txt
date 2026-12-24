@@ -1,0 +1,13 @@
+online|23
+4
+14:50:01
+active
+pid=1974197
+== log since restart
+2026-12-23T14:50:01Z  INFO   system    serve stopped
+2026-12-23T14:50:01Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-23T14:50:01Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T14:50:01Z  INFO   system    serve started (client commits)
+2026-12-23T14:50:01Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T14:50:01Z  INFO   readers   the catalogue for other programs is in /srv/magvault/event_folder/readers
+2026-12-23T14:50:01Z  INFO   export    export worker started: 0 mag(s) waiting

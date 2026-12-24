@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  cold pulls  ·  magvault · admin                                server running
+╔ Cold pulls ══════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                      ║
+║ 4 mag(s) asked back from a zmag                                                                                      ║
+║                                                                                                                      ║
+║   mag                         asked                               what it waits for             since                ║
+║ ▶ ServalTest_FX6_Mag20        asked by program mvtestask          dock zmag-02                  2026-12-24           ║
+║   ServalTest_A7III_Mag23      asked by program mvtestask          dock zmag-02                  2026-12-24           ║
+║   ServalTest_A7III_Mag25      asked by program mvtestask          dock zmag-02                  2026-12-24           ║
+║   ServalTest_A7III_Mag18      asked by program mvtestask          dock zmag-02                  2026-12-24           ║
+║                                                                                                                      ║
+║ ServalTest_FX6_Mag20: P08 screens, 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is needed for…║
+║ Cancel the pull of ServalTest_FX6_Mag20 asked by program mvtestask?                                                  ║
+║ y cancel it · n / Esc it stays                                                                                       ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+║                                                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · x cancel the request (asks) · r read again · F1 · Esc back
+

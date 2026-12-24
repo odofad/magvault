@@ -1,0 +1,68 @@
+18:04:08
+drwxrwxrwx   1 root     root      0 Dec 18 19:02 /srv/magvault/mags/.zfs
+drwxrwxrwx  12 root     root      2 Dec 23 17:59 /srv/magvault/mags/.zfs/snapshot
+drwxr-xr-x+ 28 magvault magvault 28 Dec 23 17:59 /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937
+$ [mvtestreader] find /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 -type f ! -readable | wc -l; find /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23 -type f -exec cat {} + | wc -c
+0
+97570540
+rc=0
+$ [mvtestreader] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/.incoming
+ls: cannot open directory '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/.incoming': Permission denied
+rc=2
+$ [mvtestreader] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/.incoming/.clients/claude-vm
+ls: cannot open file '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/.incoming/.clients/claude-vm': Permission denied
+rc=2
+$ [mvtestreader] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d/.magvault
+ls: cannot open directory '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d/.magvault': Permission denied
+rc=2
+$ [mvtestreader] ls /srv/magvault/mags/.zfs/snapshot
+before-destructive
+golden
+magvault-auto-20261223-175338
+rc=0
+$ [magvaultclient] ls /srv/magvault/mags/.zfs/snapshot
+before-destructive
+golden
+magvault-auto-20261223-175338
+rc=0
+$ [magvaultclient] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937
+20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8
+20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+rc=0
+$ [magvaultclient] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+ls: cannot open directory '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23': Permission denied
+rc=2
+$ [magvaultclient] head -c1 /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/magcard.txt
+head: cannot open '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/magcard.txt' for reading: Permission denied
+rc=1
+$ [llmtest] ls /srv/magvault/mags/.zfs/snapshot
+before-destructive
+golden
+magvault-auto-20261223-175338
+rc=0
+$ [llmtest] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937
+20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8
+20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c
+rc=0
+$ [llmtest] ls /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+ls: cannot open directory '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23': Permission denied
+rc=2
+$ [llmtest] head -c1 /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/magcard.txt
+head: cannot open '/srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/magcard.txt' for reading: Permission denied
+rc=1
+755 magvault:magvault /srv/magvault/mags
+user::rwx
+group::r-x
+group:magvault-readers:r-x
+mask::r-x
+other::r-x
+default:user::rwx
+default:group::r-x
+default:group:magvault-readers:r-x
+default:mask::r-x
+default:other::r-x
+
+[llmtest] live mags: 25 entries
+[magvaultclient] live mags: 25 entries

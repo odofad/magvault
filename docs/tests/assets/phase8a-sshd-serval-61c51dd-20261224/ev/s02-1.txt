@@ -1,0 +1,19 @@
+login-ok serval 13:07:49
+login 1: .755398003 s
+login-ok serval 13:07:52
+login 2: .725271706 s
+login-ok serval 13:07:55
+login 3: .724585468 s
+239
+2026-12-24T10:39:42+00:00 serval sshd-session[2722057]: syslogin_perform_logout: logout() returned an error
+2026-12-24T10:39:43+00:00 serval sshd-session[2722226]: syslogin_perform_logout: logout() returned an error
+2026-12-24T10:45:51+00:00 serval sshd-session[2738177]: syslogin_perform_logout: logout() returned an error
+2026-12-24T10:47:16+00:00 serval sshd-session[2741039]: syslogin_perform_logout: logout() returned an error
+2026-12-24T10:47:18+00:00 serval sshd-session[2741139]: syslogin_perform_logout: logout() returned an error
+     53 09
+    164 10
+      1 11
+     13 12
+      8 13
+Note: no login time was recorded before the block went in (12:52, before this test). The three logins now take 0.72-0.76 s each (ControlPath=none, fresh). Every serval login of the day was accepted (journal), with no Failed/error lines for serval. The open session (pid 2789080) is untouched.
+S02.1 PASS

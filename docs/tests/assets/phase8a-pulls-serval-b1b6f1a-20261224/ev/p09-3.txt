@@ -1,0 +1,12 @@
+10:debug: no
+644 magvault:magvault
+active
+MainPID=2743355
+NRestarts=0
+ok
+wildraid/magvault/bins	quota	none
+wildraid/magvault/mags	quota	none
+644 root:root /etc/magvault/snapshots.conf
+(leftovers above, if any)
+2026-12-24T10:48:08Z  INFO   system    serve stopped
+2026-12-24T10:48:08Z  INFO   system    serve started (client commits)

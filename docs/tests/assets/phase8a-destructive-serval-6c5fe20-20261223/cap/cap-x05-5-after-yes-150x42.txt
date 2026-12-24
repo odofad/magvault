@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  recycle bin  ·  magvault · admin                                                             server running
+╔ Recycle bin · hot & cold ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                                                    ║
+║ 0 mag(s) hot & cold, 0 B on the server + 823.9 MB waiting to be deleted                                                                            ║
+║                                                                                                                                                    ║
+║     mag                       size        copies on                                                                                                ║
+║   empty: no evicted mag is still on the server                                                                                                     ║
+║                                                                                                                                                    ║
+║ 2 cleared mag(s) wait to be deleted: x (sudo password)                                                                                             ║
+║     ServalTest_VG20_Mag19   97.6 MB                                                                                                                ║
+║     ServalTest_FX6_Mag20    726.3 MB                                                                                                               ║
+║                                                                                                                                                    ║
+║ d deletes only the server's working copy; the zmag copies stay.                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                    ╔ sudo ════════════════════════════════════════════════════════════════════╗                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Delete the cleared mags' files needs your sudo password.                ║                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Password  ▏                                                             ║                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Enter run · Esc or Ctrl-C cancel (nothing is run)                       ║                                    ║
+║                                    ║  The password goes to sudo only; it is never logged.                     ║                                    ║
+║                                    ╚══════════════════════════════════════════════════════════════════════════╝                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · F1 · Esc back
+ 2 accepted by serve; the last: …71b440a5… cleared from the server; its 726…deleted next (sudo); its copies stay on zmag-02, zmag-03 (each in the log)

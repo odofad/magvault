@@ -1,0 +1,27 @@
+2026-12-23T08:26:32Z
+2026-12-23T08:26:00Z  INFO   library   export-create by magvault: export P8a-Ace created for ServalTest
+2026-12-23T08:26:00Z  INFO   library   export-add by magvault: 20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a added to P8a-Ace (1 mag(s)); its copy is queued
+2026-12-23T08:26:00Z  INFO   events    event 66 export-started written: 20261223T082600Z-00000066-export-started.txt
+2026-12-23T08:26:02Z  INFO   export    copying 20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a into P8a-Ace
+2026-12-23T08:26:05Z  INFO   export    20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a in P8a-Ace: copied and checked (12 file(s), 97563602 bytes)
+2026-12-23T08:26:05Z  INFO   export    P8a-Ace is complete: 1 mag(s), every file checked
+2026-12-23T08:26:07Z  INFO   events    event 67 export-done written: 20261223T082605Z-00000067-export-done.txt
+file=/srv/magvault/bins/P8a-Ace/20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a/MP_ROOT/100PNV01/M2U00001.MPG
+640 magvault:magvault -rw-r----- /srv/magvault/bins/P8a-Ace/20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a/MP_ROOT/100PNV01/M2U00001.MPG
+640 magvault:magvault -rw-r----- /srv/magvault/bins/P8a-Ace/exportcard.txt
+# file: /srv/magvault/bins/P8a-Ace/20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a/MP_ROOT/100PNV01/M2U00001.MPG
+# owner: magvault
+# group: magvault
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+files with x in P8a-Ace: 0 of 17
+== every file ACL entry for the group
+     17 group:magvault-bins:r--
+== events
+20261223T082600Z-00000066-export-started.txt
+20261223T082605Z-00000067-export-done.txt

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Key module  ·  server (admin)  ·  magvault · admin                                                            server running
+┌ 1 Keys ────────────────────────────────────────────────────────────────────────────────┐╔ 2 New reader key ════════════════════════════════════════╗
+│                                                                                        │║ label (the program's name)                               ║
+│   label (client)      fingerprint                                                      │║┌────────────────────────────────────────────────────────┐║
+│ ▶ serihopper          SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g               │║│ cuda                                                   │║
+│   magvault-client     SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc               │║└────────────────────────────────────────────────────────┘║
+│   rafiki              SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw               │║ it may read (and nothing else)                           ║
+│   claude-vm           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc               │║   [x] catalogue        with share.txt                    ║
+│                                                                                        │║   [ ] catalogue-people names of people too               ║
+│ 4 keys in client-keys.txt                                                              │║   [x] mags             on the server now                 ║
+│                                                                                        │║   [x] proxies          320p, HQ, previews                ║
+│                                                                                        │║   [ ] exports          whole mags, named                 ║
+│                                                                                        │║   [ ] events           the event files                   ║
+│                                                                                        │║ at most, KiB per second                                  ║
+│                                                                                        │║┌────────────────────────────────────────────────────────┐║
+│                                                                                        │║│ no limit                                               │║
+│                                                                                        │║└────────────────────────────────────────────────────────┘║
+│                                                                                        │║ its public key                                           ║
+│                                                                                        │║┌────────────────────────────────────────────────────────┐║
+│                                                                                        │║│ a3wtV6VxQ33wLUOy0t193Yx3Z4M3TyogVtsp7VU mvtest-cuda▏   │║
+│                                                                                        │║└────────────────────────────────────────────────────────┘║
+│                                                                                        │║  Enter  Done    Esc  Cancel                              ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│                                                                                        │║                                                          ║
+│ Public keys and labels only. Server-generated private                                  │║                                                          ║
+│ keys are never kept after they have been shown.                                        │║                                                          ║
+└────────────────────────────────────────────────────────────────────────────────────────┘╚══════════════════════════════════════════════════════════╝
+ Tab field · Enter done · Esc cancel (back to list)
+

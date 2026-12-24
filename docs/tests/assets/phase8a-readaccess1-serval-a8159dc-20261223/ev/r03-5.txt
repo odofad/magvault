@@ -1,0 +1,10 @@
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 15 warning(s) in the project log
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps  · 1 warning(s) in the project log
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps  · 2 warning(s) in the project log
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps  · 1 warning(s) in the project log
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps  · 1 warning(s) in the project log
+7e8b6969-a65b-49a4-8797-97d3913be655  P8a-Closed  requires 25 fps  · closed
+d18ba077-a2a5-426e-af81-da5d2b3d3087  P8a-Inbox  requires 25 fps  · closed
+rc=0

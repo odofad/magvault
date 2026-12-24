@@ -1,0 +1,28 @@
+== 13:55:23 readers remove magvaultreader
+magvaultreader loses its read access; these reader keys cannot log in after that: cuda2, cuda. Go ahead? [y/N] y
+Take read access from magvaultreader needs your sudo password: 
+no reader key can log in any more; a copy that runs goes on to its end
+Connection to <serval> closed.
+EXIT 0
+== 13:55:25 cuda
+magvaultreader@<serval>: Permission denied (publickey,password).
+rc=255
+== 13:56:01 cuda2
+magvaultreader@<serval>: Permission denied (publickey,password).
+rc=255
+== 13:56:36 readers add magvaultreader
+Give magvaultreader read access needs your sudo password: 
+1787 folder(s) and file(s) of the archive looked at, 0 ACL entry(ies) set; magvaultreader may read the mags, the proxies, the exports and the catalogue, from its next start
+Connection to <serval> closed.
+EXIT 0
+== 13:56:39 cuda
+format: magvault-reader-folders/1
+folder: catalogue
+folder: mags
+pulls: yes
+rc=0
+cuda2                             ssh-ed25519           SHA256:7lN9fPXv7YE9O9+4gfsirVRl7dZVY3JCnGIo+ylxE7c
+  a program's key, reads: mags
+cuda                              ssh-ed25519           SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmTJsCAchy/akI
+  a program's key, reads: catalogue, mags, may ask for cold mags
+S03.8 PASS

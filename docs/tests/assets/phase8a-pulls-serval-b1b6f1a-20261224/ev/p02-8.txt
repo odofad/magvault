@@ -1,0 +1,10 @@
+### without exclude 09:45:17
+rsync: [sender] opendir "/proc/self/fd/3/.magvault" failed: Permission denied (13)
+Magvault: a mag's .magvault/ and the folders in mags/ that start with a dot are closed; leave them out with --exclude=.magvault --exclude='/.*'
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1987) [generator=3.5.2]
+exit 23
+### SOP command 09:46:25
+exit 0
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02: 12 same, 0 different, 0 missing
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02: 12 same, 0 different, 0 missing
+drwx------ 2 ubuntu ubuntu 4096 Dec 23 20:48 .magvault

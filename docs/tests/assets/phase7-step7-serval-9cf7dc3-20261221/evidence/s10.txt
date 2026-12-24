@@ -1,0 +1,12 @@
+drwxrws--- 5 magvaultclient magvault-spool 6 Dec 21 14:19 /srv/magvault/mags/20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+/srv/magvault/mags/20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5/magcard.txt
+Error: in prepare, no such column: display_name
+  select display_name,location,kind,camera_operator,primary_project_id from mags
+         ^--- error here
+location: Olduvai-Gorge
+kind: video
+camera_operator: ff0ee722-d487-4bc6-96db-5d8eb6682c2e
+primary_project: 7d8c3dda-f79c-4391-b880-6b69ce90444d
+drwxr-xr-x 4 magvault magvault 5 Dec 21 14:10 /srv/magvault/mags/20261127_Serengeti_FS7_video_31133ffc-0133-4099-ac64-3e4c08bcbb69
+id folder shoot_date camera_profile_id file_format gamma gamut status logging_complete size_bytes file_count source_label ingested_by ingested_at notes updated_at mixed_cameras location kind camera_operator primary_project_id 
+0633749d-d09d-4155-b3f4-80f23f86eaa5|20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5|2026-11-27|sony-ilce-7m3|XAVC S HD|Rec.709|Rec.709|online|0|97553017|12|Sony-ILCE-7M3|ubuntu@claude-vm|2026-12-21T14:19:38Z||2026-12-21T14:19:38Z|0|Olduvai-Gorge|video|ff0ee722-d487-4bc6-96db-5d8eb6682c2e|7d8c3dda-f79c-4391-b880-6b69ce90444d

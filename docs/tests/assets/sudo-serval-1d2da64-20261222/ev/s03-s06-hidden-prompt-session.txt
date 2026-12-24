@@ -1,0 +1,47 @@
+cd ~ && magvault --config /home/magvault/config zmags smart sdb
+magvault@serval:~$ cd ~ && magvault --config /home/magvault/config zmags smart sdb
+Read SMART of sdb needs your sudo password:
+SMART of sdb read
+  model        ST2000NM0055-1V4104
+  health       PASSED
+  temperature  33 C
+  power on     54960
+  reallocated  0
+  pending sect 0
+  self-test
+magvault@serval:~$ magvault --config /home/magvault/config zmags selftest sdb
+Start a SMART self-test on sdb needs your sudo password:
+short self-test started on sdb; m reads the result in a few minutes
+magvault@serval:~$ magvault --config /home/magvault/config zmags smart sdb
+Read SMART of sdb needs your sudo password:
+SMART of sdb read
+  model        ST2000NM0055-1V4104
+  health       PASSED
+  temperature  33 C
+  power on     54960
+  reallocated  0
+  pending sect 0
+  self-test    Short offline Completed without error
+magvault@serval:~$ magvault --config /home/magvault/config zmags scrub zmag-02
+Scrub zmag-02 needs your sudo password:
+scrub of zmag-02 started; progress shows in its scrub line
+magvault@serval:~$ magvault --config /home/magvault/config zmags smart sdb
+Read SMART of sdb needs your sudo password:
+error: sudo did not accept the password; nothing was run
+magvault@serval:~$ magvault --config /home/magvault/config zmags smart sdb
+Read SMART of sdb needs your sudo password:
+error: sudo did not accept the password; nothing was run
+magvault@serval:~$ magvault --config /home/magvault/config zmags hold zmag-02@sudo-test
+Hold zmag-02@sudo-test needs your sudo password:
+zmag-02@sudo-test held
+magvault@serval:~$ magvault --config /home/magvault/config zmags destroy zmag-02@sudo-test --yes
+Destroy zmag-02@sudo-test needs your sudo password:
+error: magvault-helper: zmag-02@sudo-test is held; release it before destroying
+the helper refused: zmag-02@sudo-test is held; release it before destroying
+magvault@serval:~$ magvault --config /home/magvault/config zmags release zmag-02@sudo-test
+Release zmag-02@sudo-test needs your sudo password:
+zmag-02@sudo-test released
+magvault@serval:~$ magvault --config /home/magvault/config zmags destroy zmag-02@sudo-test --yes
+Destroy zmag-02@sudo-test needs your sudo password:
+zmag-02@sudo-test destroyed
+magvault@serval:~$

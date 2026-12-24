@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer[0m                                                              [38;5;2mserver running[39m
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║[1m Unassigned: mags not sorted into a project yet[0m                   ║│                                                                                │
+║ ▶ Unassigned  · 0 mag(s)  · requires none                        ║│[1m  Unassigned[0m                                                                    │
+║                                                                  ║│  Kind       Unassigned · mags not sorted into a project yet                    │
+║[1m Open real projects[0m                                               ║│  Requires   none                                                               │
+║   ServalTest  · 9 mag(s)  · requires 25 fps                      ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-20T18:44:14Z                                               │
+║[1m Temp projects (T): waiting for a producer[0m                        ║│                                                                                │
+║   P7-TempS (T)  · 1 mag(s)  · requires 25 fps                    ║│[38;5;8m  fixed: never renamed, closed, approved or merged[39m                              │
+║                                                                  ║│                                                                                │
+║[1m Closed[0m                                                           ║│[1m  Project log (latest first)[0m                                                    │
+║   CliTest_20261220  · 1 mag(s)  · requires 25 fps · HD           ║│[38;5;8m  (nothing logged)[39m                                                              │
+║   P7-Temp (T)  · 0 mag(s)  · requires 25 fps                     ║│                                                                                │
+║                                                                  ║│[1m  Mags (0)[0m                                                                      │
+║                                ╔ Locations and people ════════════════════════════════════════════════════════════╗                                │
+║                                ║                                                                                  ║                                │
+║                                ║  [Locations]   People                                                            ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║  ▶ Maasai-Mara               in use   added by magvault-producer                 ║                                │
+║                                ║    Ngorongoro-Crater         in use   added by magvault-producer                 ║                                │
+║                                ║    Serengeti                 in use   added by magvault-producer                 ║                                │
+║                                ║[38;5;8m    Test-Retire               retired  added by magvault-producer[39m                 ║                                │
+║                                ║[38;5;8m  3 in use[39m                                                                        ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║[38;5;8m  ↑↓ · a add · r retire (asks) · Tab people · Esc close[39m                           ║                                │
+║                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+[38;5;8m ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r refresh · Esc · F1[39m
+

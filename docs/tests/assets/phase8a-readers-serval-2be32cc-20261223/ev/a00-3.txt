@@ -1,0 +1,224 @@
+##F /srv/magvault/mags
+755 magvault:magvault /srv/magvault/mags
+user::rwx
+group::r-x
+other::r-x
+##F /srv/magvault/mags/.incoming
+755 magvault:magvault /srv/magvault/mags/.incoming
+user::rwx
+group::r-x
+other::r-x
+##F /srv/magvault/mags/.incoming/.clients
+2770 magvault:magvault-spool /srv/magvault/mags/.incoming/.clients
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/claude-vm
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/claude-vm
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/kmcheck
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/kmcheck
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/magvault-client
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/magvault-client
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/p5-gen
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/p5-gen
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/rafiki
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/rafiki
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/mags/.incoming/.clients/serihopper
+2770 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/serihopper
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/proxies
+755 magvault:magvault /srv/magvault/proxies
+user::rwx
+group::r-x
+other::r-x
+##F /srv/magvault/bins
+775 magvault:magvault /srv/magvault/bins
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+##F /srv/magvault/db
+2750 magvault:magvault-producer /srv/magvault/db
+user::rwx
+user:magvaultclient:--x
+user:llmtest:r-x
+group::r-x
+mask::r-x
+other::---
+default:user::rwx
+default:user:magvaultclient:r--
+default:group::r-x
+default:mask::r-x
+default:other::---
+##F /srv/magvault/logs
+755 magvault:magvault /srv/magvault/logs
+user::rwx
+group::r-x
+other::r-x
+##F /home/magvault/config
+755 magvault:magvault-producer /home/magvault/config
+user::rwx
+user:magvaultclient:--x
+group::r-x
+mask::r-x
+other::r-x
+##F /srv/magvault/event_folder
+755 magvault:magvault /srv/magvault/event_folder
+user::rwx
+group::r-x
+other::r-x
+##F /srv/magvault/event_folder/answers
+2751 magvault:magvault-spool /srv/magvault/event_folder/answers
+user::rwx
+group::r-x
+other::--x
+##F /srv/magvault/event_folder/answers/admin
+700 magvault:magvault-producer /srv/magvault/event_folder/answers/admin
+user::rwx
+group::---
+other::---
+##F /srv/magvault/event_folder/answers/claude-vm
+2750 magvault:magvault-spool /srv/magvault/event_folder/answers/claude-vm
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/answers/magvault-client
+2755 magvault:magvault-spool /srv/magvault/event_folder/answers/magvault-client
+user::rwx
+group::r-x
+other::r-x
+##F /srv/magvault/event_folder/answers/producer
+2750 magvault:magvault-producer /srv/magvault/event_folder/answers/producer
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/answers/rafiki
+2750 magvault:magvault-spool /srv/magvault/event_folder/answers/rafiki
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/answers/serihopper
+2750 magvault:magvault-spool /srv/magvault/event_folder/answers/serihopper
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/events
+2750 magvault:magvault-scripts /srv/magvault/event_folder/events
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/inbox
+751 magvault:magvault /srv/magvault/event_folder/inbox
+user::rwx
+group::r-x
+other::--x
+##F /srv/magvault/event_folder/inbox/admin
+700 magvault:magvault /srv/magvault/event_folder/inbox/admin
+user::rwx
+group::---
+other::---
+##F /srv/magvault/event_folder/inbox/claude-vm
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/claude-vm
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/kmcheck
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/kmcheck
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/magvault-client
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/magvault-client
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/p5-gen
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/p5-gen
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/producer
+3770 magvault:magvault-producer /srv/magvault/event_folder/inbox/producer
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/rafiki
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/rafiki
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/inbox/serihopper
+2770 magvault:magvault-spool /srv/magvault/event_folder/inbox/serihopper
+user::rwx
+group::rwx
+other::---
+##F /srv/magvault/event_folder/library
+2750 magvault:magvault /srv/magvault/event_folder/library
+user::rwx
+group::r-x
+other::---
+##F /srv/magvault/event_folder/readers
+2750 magvault:magvault /srv/magvault/event_folder/readers
+user::rwx
+group::r-x
+other::---
+##MOUNTS
+/srv/magvault/mags  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/claude-vm  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/kmcheck  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/magvault-client  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/p5-gen  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/rafiki  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/mags/.incoming/.clients/serihopper  /srv/magvault/mags zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/proxies  /srv/magvault/proxies zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/bins  /srv/magvault/bins zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/db  /srv/magvault/db zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/logs  /srv/magvault/logs zfs rw,noatime,xattr,posixacl,casesensitive
+/home/magvault/config  / ext4 rw,relatime
+/srv/magvault/event_folder  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/admin  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/claude-vm  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/magvault-client  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/producer  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/rafiki  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/answers/serihopper  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/events  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/admin  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/claude-vm  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/kmcheck  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/magvault-client  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/p5-gen  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/producer  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/rafiki  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/inbox/serihopper  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/library  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive
+/srv/magvault/event_folder/readers  /srv/magvault zfs rw,noatime,xattr,posixacl,casesensitive

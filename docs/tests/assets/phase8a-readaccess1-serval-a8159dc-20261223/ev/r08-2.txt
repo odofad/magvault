@@ -1,0 +1,46 @@
+10:59:39
+stop rc=0
+inactive
+10:59:43
+$ magvault status
+server   server up, committer down (magvaultclient@10.66.0.9): the server answers but does not commit; stopped at 2026-12-23T10:59:40Z
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server
+rc=0
+$ magvault projects
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps
+e8569048-567a-4691-958f-8d8f037ae7ef  P7-Temp (T)  requires 25 fps  · local temp, not on the server yet (e edit, delete)
+rc=0
+-rw-r--r-- 1 ubuntu ubuntu 2214 2026-12-23 12:54:50.666800967 +0200 /home/ubuntu/mvclient-serval/config/assignments.cache
+-rw-r--r-- 1 ubuntu ubuntu  799 2026-12-23 12:54:34.088055339 +0200 /home/ubuntu/mvclient-serval/config/cameras.cache
+-rw-r--r-- 1 ubuntu ubuntu  520 2026-12-23 12:54:34.373068157 +0200 /home/ubuntu/mvclient-serval/config/locations.cache
+-rw-r--r-- 1 ubuntu ubuntu  248 2026-12-23 12:54:34.500073869 +0200 /home/ubuntu/mvclient-serval/config/people.cache
+-rw-r--r-- 1 ubuntu ubuntu  352 2026-12-23 12:59:46.427102786 +0200 /home/ubuntu/mvclient-serval/config/projects.cache
+-rw-r--r-- 1 ubuntu ubuntu  308 2026-12-23 12:59:46.556108588 +0200 /home/ubuntu/mvclient-serval/config/requirements.cache
+-rw-r--r-- 1 ubuntu ubuntu   33 2026-12-23 12:59:46.119088933 +0200 /home/ubuntu/mvclient-serval/config/role.cache
+10:59:46
+start rc=0
+active
+MainPID=1903090
+NRestarts=0
+2026-12-23T10:59:02Z  INFO   lists     location-add by magvault: location P8a-Cat2 added
+2026-12-23T10:59:04Z  INFO   lists     location-retire by magvault: location P8a-Cat2 retired; mags that have it keep it
+2026-12-23T10:59:26Z  INFO   encoder   encoder-pause by magvault: encoder queue paused (a running job finishes; no new job starts)
+2026-12-23T10:59:26Z  INFO   encoder   encoder-resume by magvault: encoder queue resumed
+2026-12-23T10:59:40Z  INFO   system    serve stopped
+2026-12-23T10:59:47Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-23T10:59:47Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T10:59:47Z  INFO   system    serve started (client commits)
+2026-12-23T10:59:47Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T10:59:47Z  INFO   readers   the catalogue for other programs is in /srv/magvault/event_folder/readers
+2026-12-23T10:59:47Z  INFO   export    export worker started: 0 mag(s) waiting
+2026-12-23T10:59:47Z  WARN   client    claude-vm  [2026-12-23T10:59:45Z] server up, committer down (stopped at 2026-12-23T10:59:40Z)
+$ magvault status
+server   ready (magvaultclient@10.66.0.9): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server

@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · 0 mag(s)  · requires none          ║│  ServalTest                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · 12 mag(s)  · requires 25 fps       ║│  Mags       12                                                 │
+║                                                    ║│  Created    2026-12-21T13:58:56Z                               │
+║                                                    ║│  Approved   2026-12-21T13:58:56Z by magvault                   │
+║                                                    ║│  UUID       7d8c3dda-f79c-4391-b880-6b69ce90444d               │
+║                                                    ║│                                                                │
+║                                                    ║│  e edit name / requirements · c close                          │
+║                                                    ║│                                                                │
+║                 ╔ Locations and people ════════════════════════════════════════════════════════════╗                 │
+║                 ║                                                                                  ║ot meet project  │
+║                 ║   Locations   [People]                                                           ║                 │
+║                 ║                                                                                  ║-4cdf-85f4-d7b971│
+║                 ║  ▶ Anna W Kirui                                      added by magvault-producer  ║t requires 25    │
+║                 ║    John Smyth                                        added by magvault-producer  ║                 │
+║                 ║  2 people                                                                        ║ot meet project  │
+║                 ║                                                                                  ║                 │
+║                 ║  ↑↓ · a add · c correct the name · Tab locations · Esc close                     ║-4a3e-b4db-1d2e20│
+║                 ╚══════════════════════════════════════════════════════════════════════════════════╝t requires 25    │
+║                                                    ║│  fps)                                                          │
+║                                                    ║│  2026-12-21T14:19  WARN  Camera footage does not meet project  │
+║                                                    ║│  requirements. Mag                                             │
+║                                                    ║│  20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f│
+║                                                    ║│  23f86eaa5: frame rate 50 fps (project requires 25 fps)        │
+║                                                    ║│  2026-12-21T14:10  WARN  Camera footage does not meet project  │
+║                                                    ║│  requirements. Mag                                             │
+║                                                    ║│  20261127_Serengeti_FS7_video_31133ffc-0133-4099-ac64-3e4c08bcb│
+║                                                    ║│  b69: frame rate mixed: 50 fps, 25i (project requires 25 fps)  │
+║                                                    ║│  2026-12-21T14:06  WARN  Camera footage does not meet project  │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r · Esc · F1
+

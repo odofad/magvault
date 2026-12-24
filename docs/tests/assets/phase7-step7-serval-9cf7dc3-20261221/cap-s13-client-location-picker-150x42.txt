@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest                                                                                                                   ● server ready
+┌ 1 Detected ────────────────────┐┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+│                                ││                                                              ││ 21/12/2026  16:25:03                             │
+│  Panasonic AG-CX350    176.6 MB││ Card         Sony A7 III · 97.6 MB                           │└──────────────────────────────────────────────────┘
+│  Panasonic-AG-CX350 · directory││              Sony-ILCE-7M3                                   │┌ 3 Project ───────────────────────────────────────┐
+│  ● 2 copies · on server        ││                                                              ││  Project    ServalTest  ▾                        │
+│                                ││ Shoot date   27/11/2026  16:09 – 16:09                       ││  Requires   25 fps                               │
+│  Sony FDR-AX53         165.1 MB││ Clips        1                                               ││  Camera footage does not meet project            │
+│  Sony-FDR-AX3 · directory      ││ Total size   97.6 MB                                         ││  requirements.                                   │
+│  ● 2 copies · on server        ││ Frame rate   50 fps  (project requires 25 fps)               ││  Not a hard stop. Logged to the project.         │
+│                                ││ Resolution   HD                                              │└──────────────────────────────────────────────────┘
+│  Sony ILME-FX6         726.3 MB││ GOP          long-GOP                                        │╔ 4 Details ═══════════════════════════════════════╗
+│  Sony-FX6-ACAE-E116 · directory││                                                              │║  Camera     Sony A7 III  ▾                       ║
+│  ● 2 copies · on server        ││ Dump status  ● 2 copies · on server                          │║  Format     XAVC S HD  ▾                         ║
+│                                ││                                                              │║  Gamma      Rec.709  ▾                           ║
+│  Sony A7 III            97.6 MB││ One frame rate and one resolution for the whole card. Shows  │║  Gamut      Rec.709  ▾                           ║
+│  Sony-ILCE-7M3 · directory     ││ "mix╔ Location ══════════════════════════════════════════════════════════╗  27/11/2026  guessed                  ║
+│  ● 2 copies · on server · selec││     ║                                                                    ║  (optional)                           ║
+│                                ││     ║  ▶ Lake-Natron                                                     ║  ILCE-7M3 (from card)                 ║
+│  Sony NEX-VG20          97.6 MB││     ║    Maasai-Mara                                                     ║  (pick one)  ▾                        ║
+│  Sony-NEX-VG20 · directory     ││     ║    Ngorongoro-Crater                                               ║  (not set: say who in Notes)  ▾       ║
+│  ● 2 copies · on server        ││     ║    Olduvai-Gorge                                                   ║✓ gamma/gamut  ✗ location              ║
+│                                ││     ║    Serengeti                                                       ║ ✓ shoot day  ✓ target                 ║
+│  Sony PXW-FS5          232.0 MB││     ║                                                                    ║                                       ║
+└────────────────────────────────┘└─────║  the server's list only · Enter pick · Esc cancel                  ║═══════════════════════════════════════╝
+┌ Ingest ───────────────────────────────╚════════════════════════════════════════════════════════════════════╝───────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_?_A7III_video_…                                                   │
+│ Next: Still needed: location.                                                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ███░░░░░░░░░░░░░░░░░  2.3 GB used / 11.6 GB free  · 11 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│  [ ] USB drive       Sony-FX6-PMHOME  ·  not prepared (a folder, not a drive)                                                                      │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ card selected   Sony-ILCE-7M3                                                                                                                      │
+│ model hint      ILCE-7M3 (clip sidecar XML)                                                                                                        │
+│ guessed         camera sony-ilce-7m3                                                                                                               │
+│ probe done      1 clips · 97.6 MB · 27/11/2026  16:09 – 16:09                                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · ↑↓ item · Enter pick · n new temp project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard

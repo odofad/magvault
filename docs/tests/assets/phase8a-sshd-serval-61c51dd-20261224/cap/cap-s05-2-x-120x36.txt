@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                           server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting           value                                                          ║│ file      path.conf              │
+║ ▶ mags             /srv/magvault/mags                  ✓ exists                  ║│ key       mags                   │
+║   proxies          /srv/magvault/proxies               ✓ exists                  ║│ on disk   /srv/magvault/mags     │
+║   bins             /srv/magvault/bins                  ✓ exists                  ║│                                  │
+║   db               /srv/magvault/db                    ✓ exists                  ║│ Validation                       │
+║   logs             /srv/magvault/logs                  ✓ exists                  ║│ ✓ exists                         │
+║   cameras    ╔ Apps with read access ═════════════════════════════════════════════════════════════════╗              │
+║   encoders   ║                                                                                        ║              │
+║   custom_enco║  Programs on this server that read mags, proxies, exports and the catalogue.           ║be created    │
+║   event_folde║  They change nothing, and never see the database, the uploads or the logs.             ║              │
+║              ║                                                                                        ║              │
+║ ✓ exists   + ║    magvaultreader          archive and catalogue                                       ║h serve)      │
+║              ║  ▶ mvtestask               archive and catalogue                                       ║              │
+║ magvault.conf║                            may ask for cold mags                                       ║art serve     │
+║   changed in ║                                                                                        ║              │
+║   for example║  a reader key may read the names of people and magvaultreader may not; Settings → a →  ║              │
+║              ║  p on it, or `magvault readers add magvaultreader --people`                            ║              │
+║              ║  Give mvtestask this file: /srv/magvault/event_folder/readers/share.txt                ║              │
+║              ║                                                                                        ║              │
+║              ║  Take read access from mvtestask?                                                      ║              │
+║              ║  its right to ask for cold mags goes too; what it asked for stays asked                ║              │
+║              ║  y take it · n / Esc keep it                                                           ║              │
+║              ╚════════════════════════════════════════════════════════════════════════════════════════╝              │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║ Ctrl+S writes the files · r reload from disk                                     ║│                                  │
+║ Roots are read from path.conf.                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+

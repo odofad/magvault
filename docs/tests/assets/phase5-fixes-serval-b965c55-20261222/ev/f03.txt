@@ -1,0 +1,19 @@
+== F03.1 2026-12-22T00:07:23Z
+script /tmp/magvault-f03-1.sh on serval:
+#!/bin/bash
+# F03.1: the two quote characters reach magvault as one argument
+/usr/local/bin/magvault settings set bins '""' </dev/null
+echo "rc=$?"
+before: "" . .. cameras client-keys.txt encoders locations.txt magvault.conf path.conf people.txt 
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+$ sudo -n -u magvault -H bash /tmp/magvault-f03-1.sh (cwd /tmp)
+error: bins: has a quote character: give the path without quotes; nothing was sent
+rc=1
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+after: "" . .. cameras client-keys.txt encoders locations.txt magvault.conf path.conf people.txt 
+== F03.2 2026-12-22T00:07:29Z
+$ sudo -n -u magvault-producer -i magvault settings set bins /home/magvault/bins </dev/null
+error: Settings are the admin's (the account serve runs as); this account cannot change path.conf
+rc=1
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+ls: cannot access '/home/magvault/bins': No such file or directory

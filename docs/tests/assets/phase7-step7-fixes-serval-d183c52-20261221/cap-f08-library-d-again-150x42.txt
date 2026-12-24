@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault-producer · producer                                                                      server running
+┌ 1 Projects ────────────┐╔ 2 Mags ═══════════════════════╗┌ 3 Clips ──────────────────────────────┐┌ 4 Player and export list ──────────────────────┐
+│                        │║                               ║│                                       ││                                                │
+│▶ ServalTest            │║▶ 2026_11_27 FX6 Mag03   warm  ║│▶  XDROOT/Clip/PDTV-FX6_3985.MXF       ││         Playback comes in a later pass         │
+│  open                  │║  2026_11_27 FS7 Mag09   warm  ║│   XDROOT/Clip/PDTV-FX6_3986.MXF       ││            (mpv on the 320p proxy)             │
+│                        │║  2026_11_27 A7III Mag13 warm  ║│                                       ││                                                │
+│                        │║  2026_11_27 A7III Mag04 warm  ║│                                       ││ ▶  XDROOT/Clip/PDTV-FX6_3985.MXF               │
+│                        │║  2026_11_27 A7III Mag10 warm  ║│                                       ││                                                │
+│                        │║  2026_11_27 AX53 Mag02  warm  ║│                                       ││ ────────────────────────────────────────────── │
+│                        │║  2026_11_27 FS7 Mag07   warm  ║│                                       ││ Export list (exportcard.txt)                   │
+│                        │║  2026_11_27 CX350 Mag01 warm  ║│                                       ││ no export open: a asks for its name            │
+│                        │║  2024_07_17 FX6 Mag08   warm  ║│                                       ││                                                │
+│                        │║  2015_01_01 FS5 Mag06   warm  ║│                                       ││                                                │
+│                        │║  2011_05_01 VG20 Mag11  warm  ║│                                       ││                                                │
+│                        │║  2011_05_01 VG20 Mag05  warm  ║│                                       ││                                                │
+│                        │║  2011_05_01 VG20 Mag12  warm  ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║                               ║│                                       ││                                                │
+│                        │║ warm = online on server       ║│                                       ││                                                │
+│                        │║ cold = on a zmag only         ║│ + on the export list                  ││                                                │
+│ open + closed shown    │║ hot & cold = both             ║│ a add to list                         ││                                                │
+└────────────────────────┘╚═══════════════════════════════╝└───────────────────────────────────────┘└────────────────────────────────────────────────┘
+ Export list   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+

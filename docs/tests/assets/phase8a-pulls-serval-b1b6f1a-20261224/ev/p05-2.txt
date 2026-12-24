@@ -1,0 +1,21 @@
+Eject zmag-02 needs your sudo password: 
+zmag-02 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+Eject zmag-04 needs your sudo password: 
+zmag-04 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+### pull 10:09:23
+ok 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for; it comes back once zmag-04 is docked
+exit 0
+### again
+ok 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for already; it waits
+exit 0
+2026_11_27_ServalTest_A7III_Mag25           serve looks for its zmagasked by reader key far since 2026-12-24 · species run 7
+2026_11_27_ServalTest_A7III_Mag25           dock zmag-04        asked by reader key far since 2026-12-24 · species run 7
+2026-12-24T10:09:21Z  INFO   zmag      Eject zmag-02 by magvault: zmag-02 ejected; its drives can be removed
+2026-12-24T10:09:23Z  INFO   zmag      Eject zmag-04 by magvault: zmag-04 ejected; its drives can be removed
+2026-12-24T10:09:24Z  INFO   zmag      mag-pull by reader key far: 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for; it comes back once zmag-04 is docked
+2026-12-24T10:09:25Z  INFO   zmag      mag-pull by reader key far: 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is asked for already; it waits
+2026-12-24T10:09:26Z  INFO   zmag      cold pull of 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a: dock zmag-04

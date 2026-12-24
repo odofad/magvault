@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  two-pane  ·  magvault · admin                                                                server running
+╔ 1 Server mags ═══════════════════════════════════════════════════╗┌ 2 Zmag contents ───────────────────────────────────────────────────────────────┐
+║                                                                  ║│                                                                                │
+║ project all projects ▾   (f)                                     ║│   [zmag-02]   zmag-03   zmag-04                                                │
+║                                                                  ║│                                                                                │
+║   mag                     size       copies  02 04               ║│ zmag-02  primary · not plugged in · last seen 2026-12-24                       │
+║ ▶ P-Close_VG20_Mag01      97.6 MB      1     ●  ·                ║│ 1.9 TB · 10 mags                                                               │
+║   P-Fix_VG20_Mag01        97.6 MB      0     ·  ·                ║│                                                                                │
+║   P-Fix_VG20_Mag02        97.6 ╔ Help · Zmag manager ═════════════════════════════════════════════════════════════╗                                │
+║   P-LetGo_VG20_Mag01      97.6 ║                                                                                  ║                                │
+║   P-Sync2_VG20_Mag01      97.6 ║  Left: online server mags (f cycles the project). copies = how many zmags hold   ║                                │
+║   P-Sync_VG20_Mag01       97.6 ║  the mag (0 or 1 in amber); a column per zmag: ● copy, … copying, ✗ failed.      ║                                │
+║   ServalTest_VG20_Mag05   97.6 ║  Right: the selected zmag (← →): role, where it is, state, usage, its mags.      ║                                │
+║   ServalTest_VG20_Mag11   97.6 ║  A remote station's zmag is status only here.                                    ║                                │
+║   ServalTest_VG20_Mag12   97.6 ║                                                                                  ║                                │
+║   ServalTest_VG20_Mag14   97.6 ║  c copies the selected mag to the selected zmag: rsync of the whole mag          ║                                │
+║   ServalTest_VG20_Mag15   97.6 ║    directory by serve, then every file is checked against its SHA-256.           ║                                │
+║   ServalTest_VG20_Mag16   97.6 ║  e evicts the selected mag to cold once it has verified copies on two zmags;     ║                                │
+║   ServalTest_VG20_Mag17   97.6 ║    it stays on the server (hot & cold) until b, the recycle bin, clears it.      ║                                │
+║   ServalTest_VG20_Mag19   97.6 ║  i imports the zmags on attached drives; x ejects the selected zmag, or forgets  ║                                │
+║   ServalTest_VG20_Mag26   97.6 ║    one not plugged in (destroyed or retired): its copies stop counting.          ║                                │
+║   ServalTest_VG20_Mag27   97.6 ║  A copy marked suspect does not count: folder missing (not on its mounted zmag), ║                                │
+║   ServalTest_VG20_Mag28   97.6 ║    pool made again (the zmag was re-created under its name), zmag forgotten.     ║                                │
+║   ServalTest_FS5_Mag06    232.0║  A cold mag an export or a program asks for comes back by itself when its zmag is║                                │
+║   ServalTest_FX6_Mag08    755.2║    docked; u lists them, with the zmag to dock.                                  ║                                │
+║   ServalTest_A7III_Mag04  97.6 ║  a turns auto-backup on or off: each mounted zmag receives the mags that         ║                                │
+║   ServalTest_A7III_Mag10  97.6 ║    have no copy on a zmag of its role yet (primary, then backup).                ║                                │
+║   ServalTest_A7III_Mag13  97.6 ║  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again    ║                                │
+║                                ║  Pool and drive actions ask for the sudo password every time.                    ║                                │
+║ copies = placements across zmag║                                                                                  ║                                │
+║ c copy to selected zmag (whole ║  F2 About Magvault: version, licence, third-party software                       ║                                │
+║ s snapshots   p pool health   n║  any key closes                                                                  ║                                │
+╚════════════════════════════════╚══════════════════════════════════════════════════════════════════════════════════╝────────────────────────────────┘
+┌ 3 Operations ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Auto-backup   off  a turns it on                                                                                                                   │
+│ No copy running.                                                                                                                                   │
+│ last: ServalTest_A7III_Mag18 → zmag-04 done                                                                                                        │
+│ queued  nothing                                                                                                                                    │
+│ Cold pulls  ServalTest_FX6_Mag20 asked by program mvtestask: dock zmag-02 · and 3 more · u lists them                                              │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · u pulls · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard
+

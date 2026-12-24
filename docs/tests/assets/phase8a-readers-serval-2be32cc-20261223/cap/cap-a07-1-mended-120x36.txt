@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                           server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting           value                                                          ║│ file      path.conf              │
+║ ▶ mags             /srv/magvault/mags                  ✓ exists                  ║│ key       mags                   │
+║   proxies          /srv/magvault/proxies               ✓ exists                  ║│ on disk   /srv/magvault/mags     │
+║   bins             /srv/magvault/bins                  ✓ exists                  ║│                                  │
+║   db               /srv/magvault/db                    ✓ exists                  ║│ Validation                       │
+║   logs             /srv/magvault/logs                  ✓ exists                  ║│ ✓ exists                         │
+║   cameras          cameras                             ✓ exists                  ║│                                  │
+║   encoders         encoders                            ✓ exists                  ║│ Other roots                      │
+║   custom_encode    /srv/magvault/custom_encode         ✓ exists                  ║│   8 ✓ exist or can be created    │
+║   event_folde╔ Apps with read access ═════════════════════════════════════════════════════════════════╗              │
+║              ║                                                                                        ║              │
+║ ✓ exists   + ║  Programs on this server that read mags, proxies, exports and the catalogue.           ║h serve)      │
+║              ║  They change nothing, and never see the database, the uploads or the logs.             ║thing yet)    │
+║ magvault.conf║                                                                                        ║art serve     │
+║   none define║  ▶ mvtestreader            archive and catalogue                                       ║              │
+║   Future sett║                                                                                        ║              │
+║              ║  readers cannot read all of bins; `magvault readers setup` mends it                    ║              │
+║              ║  Give the program this file: /srv/magvault/event_folder/readers/share.txt              ║              │
+║              ║                                                                                        ║              │
+║              ║  ↑↓ · a add · p names of people yes/no · x remove (asks) · s set the access again · Esc║              │
+║              ╚════════════════════════════════════════════════════════════════════════════════════════╝              │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║ Ctrl+S writes the files · r reload from disk                                     ║│                                  │
+║ Roots are read from path.conf.                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+

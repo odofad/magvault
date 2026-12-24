@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Logs  ·  follow: off  ·  magvault · admin                                                                     server running
+┌ 1 Filter ──────────────────────────────────────────────────────────────────────────────────────┐┌ 3 Entry ─────────────────────────────────────────┐
+│ module  all  client  encoder  events  ingest  keys  library  lists  logging  profiles  project ││                                                  │
+│ level   all  DEBUG  INFO  WARN  ERROR                                                          ││ time     2026-12-21T20:50:47Z                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘│ level    ERROR                                   │
+╔ 2 Log (newest first) ══════════════════════════════════════════════════════════════════════════╗│ module   system                                  │
+║ time      level  module    message                                                             ║│ file     logs/2026-12-21.log                     │
+║ ── logs/2026-12-21.log ─────────────────────────────────────────────────────────────────────── ║│                                                  │
+║ ▶ 20:50:47  ERROR  system    no database at /srv/magvault/db/magvault.sqlite: run `magvault in…║│ Message                                          │
+║   19:00:17  ERROR  system    no database at /srv/magvault/db/magvault.sqlite: run `magvault in…║│   no database at                                 │
+║   19:00:12  ERROR  system    no database at /srv/magvault/db/magvault.sqlite: run `magvault in…║│   /srv/magvault/db/magvault.sqlite: run `magvault│
+║   19:00:07  ERROR  system    no database at /srv/magvault/db/magvault.sqlite: run `magvault in…║│   init` (check path.conf if it should be there)  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│ Context (lines that follow)                      │
+║                                                                                                ║│   (none)                                         │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│                                                  │
+║                                                                                                ║│ Reads logs/*.log files only,                     │
+║                                                                                                ║│ never the database.                              │
+║                                                                                                ║│ Old day files are removed per                    │
+║                                                                                                ║│ log_retention_days: 30                           │
+║                                                                                                ║│                                                  │
+╚════════════════════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard
+

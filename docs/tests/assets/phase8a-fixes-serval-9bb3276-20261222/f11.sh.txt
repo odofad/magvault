@@ -1,0 +1,25 @@
+DB=/srv/magvault/db/magvault.sqlite; BINS=/srv/magvault/bins
+date -u +%FT%TZ; magvault --version; sudo -n -u magvault -i magvault status --check; echo rc=$?
+sudo sqlite3 -readonly -cmd ".timeout 5000" $DB "select 'schema|'||value from meta where key='schema_version'; select 'mags|'||count(*) from mags; select 'projects|'||count(*) from projects; select 'clips|'||count(*) from clips; select 'jobs|'||count(*) from encoder_jobs; select 'exports|'||count(*) from exports; pragma integrity_check;"
+P(){ echo "\$ [$U] magvault $*"; sudo -n -u $U -i magvault "$@" 2>&1; echo "rc=$?"; }
+U=magvault; P projects --all; P mags; P exports; P bins; P zmags; P zmags mags; P zmags status zmag-02; P keys; P encoder status; P mags show 2026_11_27_ServalTest_FS7_Mag07
+echo "== FS7 Mag07 card projects"; sudo sed -n '/# projects/,/^$/p' /srv/magvault/mags/20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d/magcard.txt
+echo "== ls -la bins"; sudo ls -la --time-style=full-iso $BINS; getfacl -p $BINS
+echo "== events last"; sudo ls -lt --time-style=full-iso /srv/magvault/events | head -12
+echo "== sudoers.d"; sudo ls -l --time-style=full-iso /etc/sudoers.d/
+echo "== group"; getent group magvault-bins
+echo "== drop-in"; cat /etc/systemd/system/magvault-serve.service.d/override.conf; systemctl show -p MainPID,ActiveState,NRestarts magvault-serve
+PID=$(systemctl show -p MainPID --value magvault-serve); sudo sha256sum /usr/local/bin/magvault /usr/lib/magvault/magvault-helper /proc/$PID/exe
+echo "== health"; cat /run/magvault/health
+echo "== path.conf"; sudo sha256sum /home/magvault/config/path.conf
+echo "== ERROR/WARN in serve log since install (21:25:18)"; sudo awk '$1>="2026-12-22T18:24:23Z"' /srv/magvault/logs/2026-12-22.log | grep -E ' (ERROR|WARN) ' | cut -c1-220
+echo "== the forged request"; sudo ls -la /srv/magvault/mags/.incoming/.clients/claude-vm/library/
+echo "== df"; df -B1 $BINS /srv/magvault/mags
+echo "== dmesg since F00 ([353485.228477])"; sudo dmesg | awk -F'[][]' '{t=$2+0; if (t>353485.228477) print}' | sed -E 's/^\[[ 0-9.]+\] //' | grep -iE 'ata[0-9]+|sata|ahci|amdgpu|error|fail|reset|timeout|I/O' | grep -v apparmor | head; echo "new lines: $(sudo dmesg | awk -F'[][]' '{t=$2+0; if (t>353485.228477) print}' | wc -l)"; sudo dmesg | awk -F'[][]' '{t=$2+0; if (t>353485.228477) print}' | sed -E 's/^\[[ 0-9.]+\] //' | cut -d: -f1 | cut -c1-25 | sort | uniq -c
+echo "== export worker started lines in all logs"; sudo grep -h 'export worker started' /srv/magvault/logs/*.log
+echo "== acls"; for e in P8a-One P-Close P8a-Fix; do M=$(sudo ls $BINS/$e | grep -v exportcard); F=$(sudo find "$BINS/$e/$M" -type f | grep -v '/\.' | grep -E 'MXF|MPG' | head -1); sudo getfacl -p $BINS/$e "$BINS/$e/$M" "$F"; done
+sudo sh -c "stat -c '%a %n' $BINS/*/exportcard.txt*"
+echo "== events last file"; L=$(sudo ls -t /srv/magvault/events | head -1); echo $L; sudo cat /srv/magvault/events/$L
+echo "== dmesg SATA/amdgpu"; sudo dmesg | grep -iE 'ata[0-9]|amdgpu' | tail
+echo "== zmags"; sudo -n -u magvault -i magvault zmags
+echo "== serval /tmp magvault files"; ls -la /tmp | grep -iE 'magvault|\.l1|\.f'

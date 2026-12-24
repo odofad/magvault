@@ -1,0 +1,1 @@
+cd /; find /srv/magvault/mags -mindepth 1 -printf '%i %s %T@ %u:%g %m %y %P\n' | sort -k8

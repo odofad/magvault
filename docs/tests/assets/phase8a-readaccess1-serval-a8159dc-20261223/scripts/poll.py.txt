@@ -1,0 +1,19 @@
+import os, sqlite3, time, datetime, sys
+EF="/srv/magvault/event_folder"; last=None; end=time.time()+float(sys.argv[1] if len(sys.argv)>1 else 2400)
+while time.time()<end:
+    row=[]
+    for d in ("readers","library"):
+        p=f"{EF}/{d}/catalogue-1.sqlite"
+        try:
+            ino=os.stat(p).st_ino
+            c=sqlite3.connect(f"file:{p}?mode=ro&immutable=1",uri=True)
+            m=dict(c.execute("select key,value from meta"))
+            row.append(f"{d} ino={ino} gen={m.get('generation')} built={m.get('built_at')}")
+            c.close()
+        except Exception as e:
+            row.append(f"{d} ERR {e}")
+    s=" | ".join(row)
+    if s!=last:
+        print(datetime.datetime.now(datetime.UTC).strftime("%H:%M:%S.%f")[:-3], s, flush=True); last=s
+    time.sleep(1)
+print("poll end", flush=True)

@@ -1,0 +1,27 @@
+18:02:59
+232008 20545536 2011-05-01 02:48:17.000000000 +0000 magvaultclient:magvault-spool 660 /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+7de4ffa4854848b7060790cac115dd2e786609a20bf9f6e81aa852a1b1b896c3  /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+7de4ffa4854848b7060790cac115dd2e786609a20bf9f6e81aa852a1b1b896c3  /srv/magvault/mags/.zfs/snapshot/magvault-auto-20261223-175937/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+offset 10272768 byte 04
+$ printf '\xfb' | dd of=/srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS bs=1 seek=10272768 count=1 conv=notrunc
+rc=0
+ fb
+232008 20545536 2026-12-23 18:03:00.596214567 +0000 magvaultclient:magvault-spool 660 /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+55b8178e32bf8500750f049b99d4facd33b2b4003ea6ed7e49530ee47d6621f0  /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+$ magvault reconcile M --verify-hashes
+INTEGRITY 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23  SHA-256 differs from manifest: PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+rc=1
+== copy back as magvault
+$ [magvault] cp --preserve=mode,timestamps <snapshot>/…/00000.MTS <mag>/…/00000.MTS
+cp: preserving times for '/srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS': Operation not permitted
+rc=1
+232008 20545536 2026-12-23 18:03:03.248097543 +0000 magvaultclient:magvault-spool 660 /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+7de4ffa4854848b7060790cac115dd2e786609a20bf9f6e81aa852a1b1b896c3  /srv/magvault/mags/20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+$ magvault reconcile M --verify-hashes
+ok        20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+rc=0
+format: app-health/1
+at: 2026-12-23T18:02:49Z
+state: ok
+2026-12-23T18:03:03Z  ERROR  system    Integrity problem in mag 20110501_Lake-Natron_VG20_video_5863d4e2-7e5d-4950-bb40-24b4c517dd23
+2026-12-23T18:03:04Z  INFO   events    event 88 problem written: 20261223T180303Z-00000088-problem.txt

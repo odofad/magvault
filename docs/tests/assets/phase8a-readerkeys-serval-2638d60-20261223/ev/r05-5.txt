@@ -1,0 +1,21 @@
+22:23:44
+/usr/bin/rrsync error: unable to chdir to restricted dir: [Errno 13] Permission denied: '/srv/magvault/event_folder/library'
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+lib exit 12
+ls: cannot access '<scratch-out>/cat-people': No such file or directory
+  a program's key, reads: catalogue, mags, proxies
+lib                               ssh-ed25519           SHA256:JfYPFRoln9o+d65GHckGofuRxJW+W10qqVbR5ySntsE
+  a program's key, reads: catalogue-people, exports, events, at most 20000 KiB/s
+WARNING: a reader key may read the names of people and magvaultreader may not; Settings → a → p on it, or `magvault readers add magvaultreader --people`
+2026-12-23T22:21:46Z  INFO   reader    lib  read exports/X10-Kill/ (48 s)
+2026-12-23T22:23:46Z  WARN   reader    lib  reading catalogue-people/ ended with status 1 after 0 s
+22:24:38
+lib exit 0
+catalogue-1.sqlite
+share.txt
+error: command refused by the Magvault gate: catalogue-people/ is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+cuda exit 12
+ls: cannot access '<scratch-out>/cat-people-cuda': No such file or directory

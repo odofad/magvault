@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · 0 mag(s)  · requires none          ║│  ServalTest                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · 13 mag(s)  · requires 25 fps       ║│  Mags       13                                                 │
+║                                                    ║│  Created    2026-12-21T13:58:56Z                               │
+║ Temp projects (T): waiting for a producer          ║│  Approved   2026-12-21T13:58:56Z by magvault                   │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps       ║│                                                                │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps       ║│  e edit name / requirements · c close                          │
+║           ╔ Edit ServalTest ═════════════════════════════════════════════════════════════════════════════╗           │
+║           ║                                                                                              ║           │
+║           ║  Requirements apply to later ingests; old mags are not rewritten.                            ║t project  │
+║           ║                                                                                              ║           │
+║           ║  ▶ Name        ServalTest|▏                                                                  ║8c4-d2c5edb│
+║           ║    Frame rate  ◀ 25 fps ▶                                                                    ║           │
+║           ║    Resolution  ◀ none ▶                                                                      ║t project  │
+║           ║    GOP         ◀ none ▶                                                                      ║           │
+║           ║                                                                                              ║85f4-d7b971│
+║           ║  project name contains '|', which is the card field separator: "ServalTest|"                 ║ires 25    │
+║           ║                                                                                              ║           │
+║           ║  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel                ║st --all   │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                    ║│  Mags (13)                                                     │
+║                                                    ║│  ServalTest…Mag01  CX350     12.5i/25i/… 2026-11-27  0/4       │
+║                                                    ║│  ServalTest…Mag02  AX53      25i/25/50 … 2026-11-27  0/3       │
+║                                                    ║│  ServalTest…Mag03  FX6       50 fps      2026-11-27  0/2       │
+║                                                    ║│  ServalTest…Mag04  A7III     50 fps      2026-11-27  0/1       │
+║                                                    ║│  ServalTest…Mag05  VG20      25i/50 fps  2011-05-01  0/2       │
+║                                                    ║│  ServalTest…Mag06  FS5       25i/25/50 … 2015-01-01  0/4       │
+║                                                    ║│  ServalTest…Mag07  FS7       25i/50 fps  2026-11-27  0/3       │
+║                                                    ║│  … 6 more: the Library, or magvault mags --project             │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · z zmag · l lists · r · Esc · F1
+

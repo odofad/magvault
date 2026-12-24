@@ -1,0 +1,3 @@
+SLIP 21:59:45: in R02.5 the re-add keys went to the Projects pane (focus there), selection moved to P8a-Inbox (0 mags); 'e' and the letters of R02-Full did nothing (no log line after 21:59:40)
+SLIP 22:18-22:19: R05.2 first copies failed (rsync exit 13/11) because claude_vm's /tmp (tmpfs, 982 MB) was full; copies moved to <scratch-out> (0700). Not a Magvault fault; serve logged them as 'ended with status 13'.
+SLIP 22:22: in R05.4 the project selection overshot to Unassigned; 'e' and the letters of R05-Ev went to the Library; 'E' answered 'Unassigned has no mags to export'; no log line, nothing done.

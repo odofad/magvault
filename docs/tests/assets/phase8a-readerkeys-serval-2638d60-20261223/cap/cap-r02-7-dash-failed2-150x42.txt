@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                                                                server running
+╔ Modules ═══════════════════╗┌ Status ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║  ▶ m  Project manager      ║│  Server       running                                                                                                │
+║    g  Logging              ║│                                                                                                                      │
+║    l  Library              ║│  Projects     1 open real · 5 temp (T) · 2 closed                                                                    │
+║    e  Export bins          ║│  Waiting      6 mag(s) in temp projects, for a producer to                                                           │
+║    v  Logs                 ║│               merge or approve them (m Project manager)                                                              │
+║    t  Encoder              ║│  Encoder      0 job(s) queued                                                                                        │
+║    s  Settings             ║│  Health       ok                                                                                                     │
+║    k  Key module           ║│  Snapshots    1.0 GB held · about 0 B can be freed                                                                   │
+║    z  Zmag manager         ║│               0 of mags, 0 of proxies · the next one tonight                                                         │
+║    p  Profile Editor       ║│               the last nightly run failed (its unit: magvault-snapshots.service)                                     │
+║                            ║│               f opens the snapshots                                                                                  │
+║  ↑↓ move · Enter open      ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit
+ Free snapshot space (all): done

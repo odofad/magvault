@@ -1,0 +1,5 @@
+P07 file list (mags, proxies, bins, event_folder, db, config, /etc/magvault): before 2255 lines (10:23), after 2735 (10:39).
+Removed: 0. New: 480 = 400 answers/mvtestask/*.result (P07.5), 2 new N1 mags Mag27/Mag28 with proxies (P07.5 uploads), 4 events (committed, proxies-done), 2 answers/claude-vm, 2 answers/admin (CLI/TUI refusals of P07.6).
+Changed (inode/size/mtime/mode): 24, all serve's own (db, catalogues, serve.alive, assignments, inbox/admin/seq, folder mtimes); answers/mvtestask and inbox/mvtestask: new inodes from the put-right of P07.4 (pulls no/yes).
+Nothing under /home/magvault/config, /etc/magvault, other mags or bins changed. The .own/.own2 leftovers of P07.3 went with the folder in the put-right.
+P07 file comparison PASS

@@ -1,0 +1,23 @@
+18:04:33
+home avail 14.6 GB
+0
+total 0
+0 -rw-r--r-- 1 root root 3221225472 Dec 23 18:04 zl1.img
+0 -rw-r--r-- 1 root root 3221225472 Dec 23 18:04 zl2.img
+0 -rw-r--r-- 1 root root 3221225472 Dec 23 18:04 zl3.img
+zl1 -> /dev/loop5
+zl2 -> /dev/loop6
+zl3 -> /dev/loop7
+/dev/loop6: [64513]:275789 (/home/serval/mvloops/zl2.img)
+/dev/loop7: [64513]:275790 (/home/serval/mvloops/zl3.img)
+/dev/loop5: [64513]:275788 (/home/serval/mvloops/zl1.img)
+$ install -o root -m 0644 /dev/null /etc/magvault/allow-loop-devices
+rc=0
+-rw-r--r-- 1 root root 0 Dec 23 18:04 /etc/magvault/allow-loop-devices
+$ [magvault] magvault zmags drives
+drive     size        model                     serial                note
+loop5     3.2 GB      loop device                                     
+loop6     3.2 GB      loop device                                     
+loop7     3.2 GB      loop device                                     
+rc=0
+/dev/mapper/ubuntu--vg-ubuntu--lv   27G   12G   14G  46% /

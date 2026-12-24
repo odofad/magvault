@@ -1,0 +1,35 @@
+S05.6  The SOPs against what happened   (docs/sop/reader-keys.md and read-access.md at 61c51dd)
+
+reader-keys.md
+  matches:
+  - step 1 (Settings a m, the password; account without a password: passwd -S gives L) — S03.1/S03.3
+  - step 2 block: the file on serval is the SOP's four lines word for word; sshd -T check as given — S00.4
+  - "It works at once" after add, and after add again — S03.1, S03.7
+  - folders, the catalogue copy, mag by mag copies — S03.2, S03.5
+  - revoke and readers remove shut the keys out — S03.7, S03.8
+  - rrsync refuses --remove-source-files — S03.3, S04.6
+  - "command refused by the Magvault gate: ..." gives what the key may read; the log has the command under reader — S03.3
+  differs:
+  a. Status line still says "Not tested on serval yet".
+  b. Nothing about "may ask for cold mags": not the tick in the form, not `--pulls yes`, not `pulls: yes` in `folders`,
+     not the `pull <mag>` command a key runs (cuda used it in S04.4). read-access.md covers only programs on the server.
+  c. "This account is currently not available" after `readers remove`: what the program saw is
+     "Permission denied (publickey,password)" (S03.8): the AuthorizedKeysCommand gives no key, so sshd never gets to the shell.
+  d. "Permission denied (publickey)": on serval it is "(publickey,password)", because 50-cloud-init.conf has
+     PasswordAuthentication yes (the account's password is locked, so it does not open anything).
+  e. Not said: sshd's PerSourcePenalties (authfail:5, min:15) shut the source address out after failed logins;
+     a program retrying with a wrong or revoked key locks out every login from its machine, the admin's too (S03.4 stop).
+     A line under "When something is wrong" would help, and a pacing note in the plans.
+  f. Not said: with UsePAM each reader login opens a logind session and a systemd --user for magvaultreader
+     (/run/user/999 while copying, gone 60 s after) — S03.9. Harmless, but an admin sees it in loginctl.
+read-access.md
+  matches: the request file and its answers (S04.2, S04.6), "zmag-02 or zmag-05" in the answer, the Zmag manager and Dashboard,
+    20 refusals then no more logged (S04.7), inbox closed -> health and Settings a, s mends (S04.5), mag-pulled event (S04.4),
+    the closed .magvault of a changed card (S04.4), x asks and names the right to ask (S05.2), "what it asked for stays asked".
+  differs:
+  g. "The health file says ..., and so does Settings, a. `s` there (or `magvault readers setup`)": the TUI warning names only
+     the CLI command, not `s` (S04.5).
+  h. "only the first 20" is right, but the log does not say how many were dropped (S04.7).
+  i. "a mag that was evicted but is still on the server (hot & cold) is online again at once" — not re-tested here;
+     for the admin the route was `zmags unevict` (S05.4 end).
+RESULT: PASS (findings a–h)

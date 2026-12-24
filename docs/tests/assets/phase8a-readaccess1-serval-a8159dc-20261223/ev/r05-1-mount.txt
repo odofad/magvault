@@ -1,0 +1,8 @@
+2026-12-23T10:52:29Z
+7e518b2aaa587cb3f640f92dd980bc89b9d0061a900bada312a17e8c2200b170
+loop=/dev/loop1
+loop1     
+└─loop1p1 
+/dev/loop1p1 ro,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro
+pmhome unmounted rc=0
+/dev/loop0: []: (/home/ubuntu/Sony-NEX-VG20.img)

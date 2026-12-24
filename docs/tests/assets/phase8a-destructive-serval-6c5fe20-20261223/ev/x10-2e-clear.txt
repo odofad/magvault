@@ -1,0 +1,6 @@
+s clear; echo EXIT $?
+Delete the cleared mags' files needs your sudo password:
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 deleted
+Connection to 10.66.0.9 closed.
+EXIT 0
+ubuntu@claude-vm:<scratch>/s20$

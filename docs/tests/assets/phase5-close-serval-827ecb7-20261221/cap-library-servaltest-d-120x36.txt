@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault-producer · producer                                        server running
+┌ 1 Projects ────────┐╔ 2 Mags ═══════════════════════╗┌ 3 Clips ────────────────┐┌ 4 Player and export list ──────────┐
+│                    │║                               ║│                         ││                                    │
+│▶ ServalTest        │║▶ 20110501_Maasai-Mara_… warm  ║│▶  …100PNV01/M2U00001.MPG││   Playback comes in a later pass   │
+│  open              │║  20110501_Maasai-Mara_… warm  ║│   …BDMV/STREAM/00000.MTS││      (mpv on the 320p proxy)       │
+│  P-LetGo (T)       │║  20110501_Lake-Natron_… warm  ║│                         ││                                    │
+│  open              │║  20150101_Ngorongoro-C… warm  ║│                         ││ ▶  MP_ROOT/100PNV01/M2U00001.MPG   │
+│                    │║  20240717_Serengeti_FX… warm  ║│                         ││                                    │
+│                    │║  20261127_Olduvai-Gorg… warm  ║│                         ││ ────────────────────────────────── │
+│                    │║  20261127_Olduvai-Gorg… warm  ║│                         ││ Export list (exportcard.txt)       │
+│                    │║  20261127_Serengeti_A7… warm  ║│                         ││ no export open: a asks for its name│
+│                    │║  20261127_Ngorongoro-C… warm  ║│                         ││                                    │
+│                    │║  20261127_Maasai-Mara_… warm  ║│                         ││                                    │
+│                    │║  20261127_Maasai-Mara_… warm  ║│                         ││                                    │
+│                    │║  20261127_Serengeti_FS… warm  ║│                         ││                                    │
+│                    │║  20261127_Serengeti_FX… warm  ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║                               ║│                         ││                                    │
+│                    │║ warm = online on server       ║│                         ││                                    │
+│                    │║ cold = on a zmag only         ║│ + on the export list    ││                                    │
+│ open + closed shown│║ hot & cold = both             ║│ a add to list           ││                                    │
+└────────────────────┘╚═══════════════════════════════╝└─────────────────────────┘└────────────────────────────────────┘
+ Export list   warm 0   cold 0   pulling 0
+ Tab pane · ↑↓ move · Enter next pane · a add to list · e export · r refresh · F1 · Esc dashboard
+

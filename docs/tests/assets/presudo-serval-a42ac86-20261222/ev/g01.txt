@@ -1,0 +1,25 @@
+2026-12-22T09:13:14Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+active
+pid=1417549
+7f1115b895ca48d0cb17c7f579a30536a30ab2ed52749f4bbc84cdd139d3854f  /home/magvault/magvault/target/release/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /home/magvault/magvault/target/release/magvault-helper
+7f1115b895ca48d0cb17c7f579a30536a30ab2ed52749f4bbc84cdd139d3854f  /usr/local/bin/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /usr/lib/magvault/magvault-helper
+7f1115b895ca48d0cb17c7f579a30536a30ab2ed52749f4bbc84cdd139d3854f  /proc/1417549/exe
+magvault 0.1.0 (a42ac86)
+ok
+rc=0
+== log since restart
+2026-12-22T09:13:14Z  WARN   zmag      zmags not read: /usr/sbin/zfs failed (killed): no error output (the Zmag manager needs zfsutils-linux)
+2026-12-22T09:13:14Z  INFO   system    serve stopped
+2026-12-22T09:13:15Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-22T09:13:15Z  INFO   system    serve started (client commits)
+2026-12-22T09:13:15Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+schema_version|10
+fk-done
+7f1115b895ca48d0cb17c7f579a30536a30ab2ed52749f4bbc84cdd139d3854f  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (a42ac86)

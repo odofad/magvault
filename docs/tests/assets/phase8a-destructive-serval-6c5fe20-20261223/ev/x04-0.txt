@@ -1,0 +1,7 @@
+2026-12-23T17:59:27Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c committed from client claude-vm · 97.6 MB · 12 f
+2026-12-23T17:59:33Z  INFO   encoder   320p job 6896dbed for 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c done: 2 clip(s) on the GPU (de
+17:59:37
+rc=0
+2026-12-23T17:59:38+00:00 serval magvault-helper[2053532]: · snapshot taken: wildraid/magvault/mags@magvault-auto-20261223-175937, wildraid/magvault/proxies@magvault-auto-20261223-175937
+2026-12-23T17:59:38+00:00 serval magvault-helper[2053532]: · destroyed: wildraid/magvault/mags@magvault-auto-20261223-175350
+2026-12-23T17:59:38+00:00 serval magvault-helper[2053532]: · destroyed: wildraid/magvault/proxies@magvault-auto-20261223-175350

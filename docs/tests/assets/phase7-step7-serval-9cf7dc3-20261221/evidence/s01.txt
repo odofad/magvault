@@ -1,0 +1,113 @@
+2026-12-21T13:48:16Z
+magvault 0.1.0 (870d8db)
+10
+mags|11
+projects|5
+clips|26
+jobs|18
+mag                                           state       project
+2026_12_20_ServalTest_A7III_Mag07             warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag02               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag05               warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag04               warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag03               warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag06              warm        ServalTest
+2026_12_20_P7-TempS_A7III_Mag01               warm        P7-TempS (T)
+2026_12_20_CliTest_20261220_A7SIII_Mag01      warm        CliTest_20261220
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+c3699b90-d699-46ea-80d3-a64f47f102be  ServalTest  requires 25 fps  · 7 warning(s) in the project log
+3f074b47-9088-4f2f-8254-f9843a3dbe45  P7-TempS (T)  requires 25 fps
+== 20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+format: magvault-magcard/2
+mag_uuid: 042abf48-2b02-4c1b-8399-5cdcd6c315dd
+mag_folder: 20110501_042abf48-2b02-4c1b-8399-5cdcd6c315dd
+shoot_date: 2011-05-01
+camera_profile_id: sony-vg20
+camera_model: Sony NEX-VG20
+file_format: AVCHD
+gamma: Rec.709
+gamut: Rec.709
+location: 
+kind: 
+camera_operator: 
+primary_project: c3699b90-d699-46ea-80d3-a64f47f102be
+source_label: vg20
+ingested_by: ubuntu@claude-vm
+ingested_at: 2026-12-20T18:49:16Z
+updated_at: 2026-12-21T12:32:49Z
+notes: 
+camera_model_hint: NEX-VG20E (MPEG MVI_DATA)
+requirements_warning: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+# projects
+# project_uuid | project_name | mag_number | display_name
+# projects
+# project_uuid | project_name | mag_number | display_name
+c3699b90-d699-46ea-80d3-a64f47f102be | ServalTest | 6 | 2011_05_01_ServalTest_VG20_Mag06
+
+== 20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+format: magvault-magcard/2
+mag_uuid: 3687d233-62b8-49d2-8180-e01d11ba6647
+mag_folder: 20150101_3687d233-62b8-49d2-8180-e01d11ba6647
+shoot_date: 2015-01-01
+camera_profile_id: sony-pxw-fs5
+camera_model: Sony PXW-FS5
+file_format: XAVC HD
+gamma: Rec.709
+gamut: Rec.709
+location: 
+kind: 
+camera_operator: 
+primary_project: c3699b90-d699-46ea-80d3-a64f47f102be
+source_label: FS5
+ingested_by: rafiki@rafiki
+ingested_at: 2026-12-13T00:59:07Z
+updated_at: 2026-12-21T12:32:49Z
+notes: 
+camera_model_hint: PXW-FS5 (clip sidecar XML)
+requirements_warning: frame rate mixed: 25 fps, 50 fps (project requires 25 fps)
+# projects
+# project_uuid | project_name | mag_number | display_name
+# projects
+# project_uuid | project_name | mag_number | display_name
+c3699b90-d699-46ea-80d3-a64f47f102be | ServalTest | 3 | 2015_01_01_ServalTest_FS5_Mag03
+
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+03c35d0f  custom 2026_12_20_ServalTest_A7III_Mag07  ServalTest  hevc-hq  cancelled 0/1 clip(s)  2026-12-20T22:23:44Z
+total 32
+-r--r----- 1 root root 863 2026-01-14 18:11:51.000000000 +0000 README
+-r--r----- 1 root root 167 2026-12-17 14:15:41.151864934 +0000 llm_runner
+-r--r----- 1 root root 616 2026-12-17 14:15:41.261860015 +0000 llm_runner_reset
+-r--r----- 1 root root 186 2026-12-17 14:15:41.206862475 +0000 llm_runner_setup
+-r--r----- 1 root root  34 2026-12-20 19:19:42.923684001 +0000 magvault-test
+-r--r----- 1 root root  92 2026-12-12 23:45:06.258709238 +0000 magvault-zmag
+-r--r----- 1 root root  35 2026-12-19 23:56:58.223045749 +0000 serval-test-nopasswd
+-r--r----- 1 root root 666 2024-06-12 15:39:52.000000000 +0000 zfs
+magvault ALL=(root) NOPASSWD: ALL
+cat: /etc/magvault/path.conf: No such file or directory
+ls: cannot access '/home/magvault/config/.results': No such file or directory
+/home/magvault/config/:
+total 36
+drwxr-xr-x+  4 magvault magvault-producer 4096 Dec 21 12:33 .
+drwxr-x---+ 17 magvault magvault          4096 Dec 21 13:48 ..
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 20 22:11 cameras
+-rw-r-----   1 magvault magvault           399 Dec 20 18:45 client-keys.txt
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 18 22:20 encoders
+-rw-r-----   1 magvault magvault           130 Dec 21 12:32 locations.txt
+-rw-r--r--+  1 magvault magvault-producer  518 Dec 12 23:58 magvault.conf
+-rw-r--r--+  1 magvault magvault-producer  648 Dec 13 16:28 path.conf
+-rw-r-----   1 magvault magvault           153 Dec 21 12:33 people.txt
+1.5G	/srv/magvault/mags
+5.2M	/srv/magvault/proxies
+42K	/srv/magvault/bins
+114K	/srv/magvault/db
+  root_golden 15.06 
+/dev/mapper/ubuntu--vg-ubuntu--lv   27G   12G   14G  46% /
+NAME                USED  AVAIL
+wildraid/magvault  1.45G  1.75T
+active
+77875 /usr/local/bin/magvault --config /home/magvault/config ui
+1048646 /usr/local/bin/magvault --config /home/magvault/config serve

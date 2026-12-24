@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                                                         server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════════════════════════╗┌ 2 Selected setting ────────────────────────┐
+║                                                                                                      ║│                                            │
+║ setting           value                                                                              ║│ file      path.conf                        │
+║ ▶ mags             /srv/magvault/mags                                      ✓ exists                  ║│ key       mags                             │
+║   proxies          /srv/magvault/proxies                                   ✓ exists                  ║│ on disk   /srv/magvault/mags               │
+║   bins             /srv/magvault/bins                                      ✓ exists                  ║│                                            │
+║   db               /srv/magvault/db                                        ✓ exists                  ║│ Validation                                 │
+║   logs             /srv/magvault/logs                                      ✓ exists                  ║│ ✓ exists                                   │
+║   cameras          cameras                                                 ✓ exists                  ║│                                            │
+║   encoders         encoders                                                ✓ exists                  ║│ Other roots                                │
+║   custom_encode    /srv/magvault╔ Help · Settings ═══════════════════════════════════════════════════════════════╗t or can be created              │
+║                                 ║                                                                                ║                                 │
+║ ✓ exists   + can be created   ✖ ║  The eight path.conf roots: where Magvault keeps mags, proxies, bins, the      ║                                 │
+║                                 ║  database, logs, profiles and custom encodes. Admin only.                      ║f (through serve)                │
+║ magvault.conf (non-path settings║                                                                                ║.conf (nothing yet)              │
+║   none defined                  ║  ↑↓ root · Enter edit its value (Enter keeps it, Esc puts it back)             ║ata. Restart serve               │
+║   Future settings appear here wh║  Each value is checked as it is typed: ✓ exists (and is writable),             ║ve.                              │
+║                                 ║  + will be created by the save, ✖ what is wrong.                               ║                                 │
+║                                 ║  Ctrl+S sends the changed roots to serve, which checks them again, writes      ║                                 │
+║                                 ║  path.conf and creates what is missing. Save is blocked while any root has     ║                                 │
+║                                 ║  an error. A save moves no data: restart serve to use the new roots.           ║                                 │
+║                                 ║  r reads path.conf again · Esc dashboard (both ask if something is unsaved)    ║                                 │
+║                                 ║  magvault.conf has no settings yet.                                            ║                                 │
+║                                 ║  Ctrl+L the locations and people lists ingest picks from (also l in the        ║                                 │
+║                                 ║  Project manager).                                                             ║                                 │
+║                                 ║                                                                                ║                                 │
+║                                 ║  F2 About Magvault: version, licence, third-party software                     ║                                 │
+║                                 ║  any key closes                                                                ║                                 │
+║                                 ╚════════════════════════════════════════════════════════════════════════════════╝                                 │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║ Ctrl+S writes the files · r reload from disk                                                         ║│                                            │
+║ Roots are read from path.conf.                                                                       ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│ Enter edit · Esc dashboard (asks if unsave…│
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard
+

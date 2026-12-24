@@ -1,0 +1,14 @@
+== F02 2026-12-22T00:07:10Z
+$ sudo -n -u magvault -i magvault keys generate p5-fix-test | true
+pipestatus=1 0
+stderr:
+client key p5-fix-test added (SHA256:VRJe8mgp+IqhVP6OD2J5XSbNKqaLit7q3YZVnoCOubY)
+private key for p5-fix-test discarded, not written; its public key is revoked
+error: the private key was not handed over: Broken pipe (os error 32)
+2026-12-22T00:07:12Z  INFO   keys      key-add by magvault: client key p5-fix-test added (SHA256:VRJe8mgp+IqhVP6OD2J5XSbNKqaLit7q3YZVnoCOubY)
+2026-12-22T00:07:13Z  INFO   keys      key-revoke by magvault: client key p5-fix-test revoked (SHA256:VRJe8mgp+IqhVP6OD2J5XSbNKqaLit7q3YZVnoCOubY); it can no longer log in
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc

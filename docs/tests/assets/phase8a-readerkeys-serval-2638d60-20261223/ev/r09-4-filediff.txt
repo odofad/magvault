@@ -1,0 +1,16 @@
+R00 1396, now 1558: gone 0, changed 8, new 162
+CHANGED size,mtime /srv/magvault/proxies/db
+CHANGED mtime /srv/magvault/mags/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de/PRIVATE/M4ROOT/CLIP
+CHANGED inode,owner /srv/magvault/mags/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de/PRIVATE/M4ROOT/CLIP/C0001.MP4
+CHANGED mtime /srv/magvault/mags/.incoming/.clients/claude-vm
+CHANGED size,mtime /srv/magvault/bins
+CHANGED size,mtime /srv/magvault/mags
+CHANGED mtime /srv/magvault/proxies/db/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de/PRIVATE/M4ROOT/CLIP
+CHANGED inode,mtime /srv/magvault/proxies/db/20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4
+NEW 22 /srv/magvault/bins/R02-Full
+NEW 28 /srv/magvault/bins/R05-Ev
+NEW 27 /srv/magvault/bins/R07-Copy
+NEW 25 /srv/magvault/mags/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1
+NEW 25 /srv/magvault/mags/20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a
+NEW 19 /srv/magvault/mags/20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764
+NEW 16 /srv/magvault/proxies/db

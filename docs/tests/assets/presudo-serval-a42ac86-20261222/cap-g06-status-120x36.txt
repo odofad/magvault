@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                                    server running
+╔ Queue · running · depth 1 ═════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Waiting                                                                    ║│                                        │
+║   custom ServalTest_A7III_Mag10  default-320p  · prio +0 · 1 clip(s)       ║│  320p job 886c0b0f                     │
+║                                                                            ║│  Mag      2011_05_01_P-Sync_VG20_Mag01 │
+║ Finished (latest)                                                          ║│  Folder   20110501_Lake-Natron_VG20_vi…│
+║ ▶ 320p   P-Sync_VG20_Mag01  default-320p-gpu  · done 09:16                 ║│  Project  P-Sync                       │
+║   320p   P-Fix_VG20_Mag02  default-320p-gpu  · done 00:17                  ║│  Profile  default-320p-gpu             │
+║   320p   P-Fix_VG20_Mag01  default-320p-gpu  · done 00:16                  ║│  Clips    2 of 2                       │
+║   custom ServalTest_AX53_Mag02  default-320p  · done 00:12                 ║│  Status   done                         │
+║   custom ServalTest_A7III_Mag10  default-320p  · done 00:11                ║│  Priority +0                           │
+║   custom ServalTest_A7III_Mag04  default-320p  · done 21/12 21:43          ║│  Output   …6e3b-41ae-b4b9-d7edad840e5b/│
+║   custom ServalTest_A7III_Mag13  hevc-hq  · done 21/12 21:43               ║│  886c0b0f-6252-45f3-904d-c9a516189b91  │
+║   320p   P-Close_VG20_Mag01  default-320p-gpu  · done 21/12 20:54          ║│                                        │
+║                                                                            ║│  Encoder                               │
+║                                                                            ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║                                                                            ║│  320p CPU  default-320p                │
+║                                                                            ║│  320p GPU  default-320p-gpu            │
+║                                                                            ║│  Rules: aspect kept, exact fps,        │
+║                                                                            ║│  no audio downmix.                     │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+║                                                                            ║│                                        │
+╚════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+ custom job a5aaf08a for …video_0633749d… queued: 1 clip(s), profile default-320p, to …ode/…/default-320p/ (not a proxy)

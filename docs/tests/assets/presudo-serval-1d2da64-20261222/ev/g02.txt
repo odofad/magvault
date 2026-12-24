@@ -1,0 +1,80 @@
+== client config before the TUIs 11:25:37
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:15:43.509940028 +0200 .cameras.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.553131844 +0200 .dumps.txt.lock
+-rw-r--r-- 1 ubuntu ubuntu  248 2026-12-21 22:53:59.332694431 +0200 .people.cache.141369.8d611e7b.tmp
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:49.799825669 +0200 .projects.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:50.139840962 +0200 .requirements.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.610134411 +0200 .temp-projects.txt.lock
+== after the two dashboard TUIs started 11:25:53
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:15:43.509940028 +0200 .cameras.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.553131844 +0200 .dumps.txt.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 13:25:48.591034867 +0200 .locations.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 13:25:48.750042021 +0200 .people.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:49.799825669 +0200 .projects.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:50.139840962 +0200 .requirements.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.610134411 +0200 .temp-projects.txt.lock
+== G02 sync 2026-12-22T11:27:05Z
+11:27:05.948 reading before: mtime 11:26:56.338 P-Sync2 lines: 0 
+$ magvault sync
+sync 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 (local staging) …
+copying with rsync → magvaultclient@10.66.0.9:20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6/
+          2,614B   0%       0B/s    0:00:00  
+synced    20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6  (local staging)
+1 synced, 0 failed
+rc=0
+sync ended 11:27:22.838
+11:27:22.855 reading 0s: mtime 11:27:22.550 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:27:32.909 reading 10s: mtime 11:27:22.550 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:27:42.962 reading 20s: mtime 11:27:22.550 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:27:53.012 reading 30s: mtime 11:27:52.771 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:28:03.059 reading 40s: mtime 11:27:52.771 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:28:13.108 reading 50s: mtime 11:27:52.771 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+11:28:23.157 reading 60s: mtime 11:28:22.837 P-Sync2 lines: 1 8b26892d-ed8f-448d-b5d2-de4ca2f01081 | P-Sync2 | temp 
+== client log
+2026-12-22T11:25:46Z  INFO   system    left-over temp file removed: .people.cache.141369.8d611e7b.tmp
+2026-12-22T11:26:17Z  INFO   project   temp project P-Sync2 created (requires 25 fps)
+2026-12-22T11:26:50Z  WARN   ingest    re-ingest of an already dumped card (earlier mag 20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b): forced (--force, or confirmed in the TUI)
+2026-12-22T11:26:54Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 copied to local staging (97.6 MB)
+2026-12-22T11:26:54Z  WARN   project   project P-Sync2: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: frame rate mixed: 50 fps, 25i (project requires 2
+2026-12-22T11:26:54Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 ingested on client (97.6 MB) · 12 files, 2 clips · project P-Sync2
+2026-12-22T11:26:54Z  WARN   ingest    no field-set backup and the server has not confirmed 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: the only copies are /home/ubuntu/mvclient-serval/staging/20110501_La
+2026-12-22T11:27:06Z  INFO   sync      locations synced: 5 in use
+2026-12-22T11:27:06Z  INFO   sync      people synced: 2
+2026-12-22T11:27:22Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 committed on the server (from local staging)
+2026-12-22T11:27:22Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: magcard now names it 2011_05_01_P-Sync2_VG20_Mag01 (local staging; previous card backed up)
+== server log
+2026-12-22T11:26:56Z  WARN   client    claude-vm  [2026-12-22T11:26:50Z] re-ingest of an already dumped card (earlier mag 20110501_Lake-Natron_VG20_video_f6d770d4-6e3b-41ae-b4b9-d7edad840e5b): forced (--force, or confirmed in the 
+2026-12-22T11:26:56Z  WARN   client    claude-vm  [2026-12-22T11:26:54Z] project P-Sync2: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: frame rate mixe
+2026-12-22T11:27:20Z  WARN   project   project P-Sync2: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: frame rate mixed: 50 fps, 25i (project requires 2
+2026-12-22T11:27:20Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 committed from client claude-vm · 97.6 MB · 12 files, 2 clips · project P-Sync2
+2026-12-22T11:27:20Z  INFO   events    event 45 mag-committed written: 20261222T112720Z-00000045-mag-committed.txt
+2026-12-22T11:27:20Z  INFO   encoder   320p job ec689242 for 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 started: 2 clip(s), GPU profile default-320p-gpu
+2026-12-22T11:27:25Z  INFO   encoder   320p job ec689242 for 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6 done: 2 clip(s) on the GPU (default-320p-gpu) in 4 s
+2026-12-22T11:27:27Z  INFO   events    event 46 proxies-done written: 20261222T112725Z-00000046-proxies-done.txt
+== watcher: every write of projects.cache (UTC mtime) and its P-Sync2 count
+projects.cache.112548.486 P-Sync2:0
+projects.cache.112553.480 P-Sync2:0
+projects.cache.112605.347 P-Sync2:0
+projects.cache.112616.377 P-Sync2:0
+projects.cache.112616.596 P-Sync2:0
+projects.cache.112646.379 P-Sync2:0
+projects.cache.112646.751 P-Sync2:0
+projects.cache.112655.362 P-Sync2:0
+projects.cache.112655.888 P-Sync2:0
+projects.cache.112656.036 P-Sync2:0
+projects.cache.112656.338 P-Sync2:0
+projects.cache.112722.241 P-Sync2:1
+projects.cache.112722.401 P-Sync2:1
+projects.cache.112722.550 P-Sync2:1
+projects.cache.112752.440 P-Sync2:1
+projects.cache.112752.771 P-Sync2:1
+projects.cache.112822.486 P-Sync2:1
+projects.cache.112822.837 P-Sync2:1
+== lock files at the end
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:15:43.509940028 +0200 .cameras.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.553131844 +0200 .dumps.txt.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 13:25:48.591034867 +0200 .locations.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 13:25:48.750042021 +0200 .people.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:49.799825669 +0200 .projects.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-22 11:13:50.139840962 +0200 .requirements.cache.lock
+-rw-r--r-- 1 ubuntu ubuntu    0 2026-12-20 20:49:18.610134411 +0200 .temp-projects.txt.lock

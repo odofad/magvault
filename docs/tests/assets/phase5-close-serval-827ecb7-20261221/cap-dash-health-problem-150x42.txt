@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                           server not running: stopped at 2026-12-21T20:57:38Z
+╔ Modules ═══════════════════╗┌ Status ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+║                            ║│                                                                                                                      │
+║    m  Project manager      ║│  Server       not running: stopped at 2026-12-21T20:57:38Z                                                           │
+║    g  Logging              ║│                                                                                                                      │
+║  ▶ l  Library              ║│  Projects     1 open real · 2 temp (T) · 0 closed                                                                    │
+║    e  Export bins          ║│  Waiting      2 mag(s) in temp projects, for a producer to                                                           │
+║    v  Logs                 ║│               merge or approve them (m Project manager)                                                              │
+║    t  Encoder              ║│  Encoder      0 job(s) queued                                                                                        │
+║    s  Settings             ║│  Health       1 problem(s)                                                                                           │
+║    k  Key module           ║│               serve not running                                                                                      │
+║    z  Zmag manager         ║│                                                                                                                      │
+║    p  Profile Editor       ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║  ↑↓ move · Enter open      ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+║                            ║│                                                                                                                      │
+╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ Enter open · a module's letter opens it · r refresh · d details · F1 help · q quit
+

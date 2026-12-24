@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Key module  ·  server (admin)  ·  magvault · admin                              server running
+╔ 1 Keys ════════════════════════════════════════════════════════════════╗┌ 2 Selected key ────────────────────────────┐
+║                                                                        ║│                                            │
+║   clients             fingerprint                                      ║│ label (program)  cuda                      │
+║   serihopper          SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP2… ║│ fingerprint                                │
+║   magvault-client     SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux… ║│   SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmTJs│
+║   rafiki              SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mY… ║│   CAchy/akI                                │
+║   claude-vm           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS… ║│                                            │
+║                                                                        ║│ It may read                                │
+║   programs on other machines, and what they read                       ║│   catalogue        with share.txt          │
+║   cuda2               mags                                             ║│   mags             on the server now       │
+║ ▶ cuda                catalogue, mags · may ask                        ║│   no speed limit, one copy at a time       │
+║                                                                        ║│ It may ask for cold mags                   │
+║ 4 keys in client-keys.txt, 2 in reader-keys.txt                        ║│                                            │
+║                                                                        ║│ rsync magvaultreader@<server>:<folder>/…   │
+║ refused: mvtestask is a program on this server that asks for mags;     ║│                                            │
+║ choose another label                                                   ║│ Actions                                    │
+║                                                                        ║│   e  Change what it may read               │
+║                                                                        ║│   x  Revoke this key (asks first)          │
+║                                                                        ║│      removes it from reader-keys.txt       │
+║                                                                        ║│                                            │
+║                                                                        ║│ Add a key                                  │
+║                                                                        ║│   n  New key   g  Generate   p  Paste      │
+║                                                                        ║│   m  For a program on another machine      │
+║                                                                        ║│                                            │
+║                                                                        ║│ Only an admin (magvault) can grant access. │
+║                                                                        ║│ No self-service enrollment.                │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║ Public keys and labels only. Server-generated private                  ║│                                            │
+║ keys are never kept after they have been shown.                        ║│                                            │
+╚════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · n new key · g generate · p paste · m program · e change · x revoke (asks) · Esc dashboard
+ refused: mvtestask is a program on this server that asks for mags; choose another label

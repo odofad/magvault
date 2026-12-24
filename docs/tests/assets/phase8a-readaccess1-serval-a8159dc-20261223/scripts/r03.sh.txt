@@ -1,0 +1,9 @@
+M=/srv/magvault/mags; F=20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71; D=$M/$F; MF=$D/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+U(){ echo "\$ [magvaultclient] $*"; sudo -n -u magvaultclient "$@" 2>&1; echo "rc=$?"; }
+date -u +%FT%TZ; sudo -n -u magvaultclient true && echo "sudo -n -u magvaultclient: allowed"
+echo "== R03.1"; U ls $D; U stat $MF; U head -c 1 $MF; U ls $D/PRIVATE
+echo "== R03.2"; U stat -c '%a %U:%G %n' $D
+echo "== R03.4 (before: $(sudo stat -c '%x|%a|%h' $MF))"
+U touch -c -a $MF; U chmod u+r $MF; U ln $MF $M/.incoming/.clients/claude-vm/r03-link; U mv $D $M/$F-r03
+echo "after: $(sudo stat -c '%x|%a|%h' $MF)"; sudo ls -la $M/.incoming/.clients/claude-vm/; sudo ls -d $M/$F $M/$F-r03 2>&1
+echo "== extra: snapshot dir of the mags dataset (read only)"; sudo ls $M/.zfs/snapshot 2>&1 | head

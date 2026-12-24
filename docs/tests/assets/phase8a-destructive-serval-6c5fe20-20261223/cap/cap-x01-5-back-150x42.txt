@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                                                         server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════════════════════════╗┌ 2 Selected setting ────────────────────────┐
+║                                                                                                      ║│                                            │
+║ setting           value                                                                              ║│ file      path.conf                        │
+║ ▶ mags             /srv/magvault/mags                                      ✓ exists                  ║│ key       mags                             │
+║   proxies          /srv/magvault/proxies                                   ✓ exists                  ║│ on disk   /srv/magvault/mags               │
+║   bins             /srv/magvault/bins                                      ✓ exists                  ║│                                            │
+║   db               /srv/magvault/db                                        ✓ exists                  ║│ Validation                                 │
+║   logs             /srv/magvault/logs                                      ✓ exists                  ║│ ✓ exists                                   │
+║   cameras          cameras                                                 ✓ exists                  ║│                                            │
+║   encoders         encoders                                                ✓ exists                  ║│ Other roots                                │
+║   custom_encode    /srv/magvault/custom_encode                             ✓ exists                  ║│   8 ✓ exist or can be created              │
+║   event_folder     /srv/magv╔ Apps with read access ═════════════════════════════════════════════════════════════════╗                             │
+║                             ║                                                                                        ║                             │
+║ ✓ exists   + can be created ║  Programs on this server that read mags, proxies, exports and the catalogue.           ║hrough serve)                │
+║                             ║  They change nothing, and never see the database, the uploads or the logs.             ║f (nothing yet)              │
+║ magvault.conf (non-path sett║                                                                                        ║ Restart serve               │
+║   none defined              ║    mvtestreader            archive and catalogue                                       ║                             │
+║   Future settings appear her║  ▶ mvtestlib               archive, and the catalogue with the names of people         ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  Give mvtestlib this file: /srv/magvault/event_folder/library/share.txt                ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  1085 folder(s) and file(s) of the archive looked at, 0 ACL entry(ies) set             ║                             │
+║                             ║  mvtestlib may read the mags, the proxies, the exports and the catalogue with the      ║                             │
+║                             ║  names of people, from its next start                                                  ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  a add a program · x remove it (asks) · p names of people yes / no                     ║                             │
+║                             ║  s set the access again · ↑↓ select · Esc close                                        ║                             │
+║                             ╚════════════════════════════════════════════════════════════════════════════════════════╝                             │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║ Ctrl+S writes the files · r reload from disk                                                         ║│                                            │
+║ Roots are read from path.conf.                                                                       ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│ Enter edit · Esc dashboard                 │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+ Let mvtestlib read the names of people: done

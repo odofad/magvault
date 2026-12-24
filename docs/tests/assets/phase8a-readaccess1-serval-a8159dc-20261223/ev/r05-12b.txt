@@ -1,0 +1,24 @@
+10:54:14.965787678
+modes-and-link-ok
+     12 2770 magvaultclient:magvault-spool
+     15 660 magvaultclient:magvault-spool
+2 231812 660 /srv/magvault/mags/.incoming/.clients/claude-vm/second-name
+2 231812 660 /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/MP_ROOT/100PNV01/M2U00001.MPG
+ready made 10:54:15.169164679
+10:54:16.290636475
+== R05.2
+2026-12-23 10:54:15.195927917 +0000 /srv/magvault/event_folder/answers/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61.result
+format: magvault-commit-result/1
+error: /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/MP_ROOT/100PNV01/M2U00001.MPG has a second name (a hard link)
+
+-- log
+2026-12-23T10:54:15Z  ERROR  ingest    Upload 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 from client claude-vm refused; nothing committed
+  /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/MP_ROOT/100PNV01/M2U00001.MPG has a second name (a hard link)
+-- mags/: 0 folder(s) named 9f19e285
+700 magvault:magvault .sealing-20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+0
+-- claude-vm:
+2770 magvaultclient:magvault-spool 3 claude-vm
+660 magvaultclient:magvault-spool 1 second-name
+2770 magvaultclient:magvault-spool 2 library
+1 /srv/magvault/mags/.incoming/.clients/claude-vm/second-name

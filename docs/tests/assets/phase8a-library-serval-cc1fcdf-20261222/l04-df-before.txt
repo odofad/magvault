@@ -1,0 +1,3 @@
+Filesystem                 1B-blocks       Used     Available Use% Mounted on
+wildraid/magvault/bins 1927835287552    1048576 1927834238976   1% /srv/magvault/bins
+wildraid/magvault/mags 1930058268672 2224029696 1927834238976   1% /srv/magvault/mags

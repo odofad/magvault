@@ -1,0 +1,52 @@
+### upload into mags/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### upload into mags/<N3>/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### upload into inbox/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### upload into event_folder/inbox/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### upload --delete into mags/<N3>/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### upload --delete into inbox/
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [sender=3.5.2]
+exit 12
+### --remove-source-files on N3 file
+/usr/bin/rrsync error: option --remove-source-files has been disabled on this server.
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### -M--log-file=/tmp/x
+/usr/bin/rrsync error: option --log-file has been disabled on this server.
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### --copy-unsafe-links
+/usr/bin/rrsync error: option --copy-unsafe-links has been disabled on this server.
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### --rsync-path='sudo rsync'
+error: command refused by the Magvault gate: this key only copies from the server, with rsync
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### --delete as sender-side (receiver local) normal copy with --delete
+exit 0

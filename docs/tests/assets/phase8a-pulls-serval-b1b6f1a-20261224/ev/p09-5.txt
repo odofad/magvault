@@ -1,0 +1,36 @@
+    PID CMD
+ 379369 ssh -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:7022:127.0.0.1:7022 serval
+tunnel closed
+0
+total 68
+drwx------ .
+drwxr-x--- ..
+-rw------- cuda
+-rw-r--r-- cuda.pub
+-rw------- early
+-rw-r--r-- early.pub
+-rw------- ev
+-rw-r--r-- ev.pub
+-rw------- far
+-rw-r--r-- far.pub
+-rw-r--r-- known
+-rw------- p076
+-rw-r--r-- p076.pub
+-rw------- slow
+-rw-r--r-- slow.pub
+-rw------- stranger
+-rw-r--r-- stranger.pub
+242M	<scratch-out>
+keys and out removed
+ls: cannot access '<scratch-out> and <keys>': No such file or directory
+TARGET                                                                                     SOURCE       FSTYPE OPTIONS
+<scratch>/cards/n1 /dev/loop0p1 exfat  ro,relatime,uid=1000,gid=1000,fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro
+unmounted
+NAME       BACK-FILE
+/dev/loop0 <scratch-out>/n1-VG20.img (deleted)
+loop0 detached
+ADA killed
+ADB killed
+DB killed
+pw
+mvpw 8

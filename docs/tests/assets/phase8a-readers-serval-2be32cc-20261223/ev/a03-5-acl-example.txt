@@ -1,0 +1,24 @@
+# file: /srv/magvault/mags/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71
+# owner: magvault
+# group: magvault
+user::rwx
+group::r-x
+group:magvault-readers:r-x
+mask::r-x
+other::---
+default:user::rwx
+default:group::r-x
+default:group:magvault-readers:r-x
+default:mask::r-x
+default:other::---
+
+# file: /srv/magvault/mags/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/MP_ROOT/100PNV01/M2U00001.MPG
+# owner: magvaultclient
+# group: magvault-spool
+user::rw-
+group::rw-
+group:magvault-readers:r--
+mask::rw-
+other::---
+
+2755 magvault:magvault-spool /srv/magvault/mags/20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d/.magvault

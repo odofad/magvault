@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+┌ 1 Projects ────────────┐╔ 2 Search ════════════════════════════╗┌ 3 Clips ─────────────────────────┐┌ 4 Details ───────────────────────────────────┐
+│                        │║                                      ║│                                  ││                                              │
+│  Unassigned            │║ ┌────────────────────────────────┐   ║│▶  PRIVATE/M4ROOT/CLIP/C0001.MP4  ││ 2026_11_27_ServalTest_A7III_Mag13            │
+│  open                  │║ │ serengeti fx6                  │   ║│                                  ││                                              │
+│▶ ServalTest            │║ └────────────────────────────────┘   ║│                                  ││ state     warm                               │
+│  open                  │║  2 mag(s) found                      ║│                                  ││ camera    sony-ilce-7m3                      │
+│  P-Close (T)           │║▶ 2024_07_17 FX6 Mag08          warm  ║│                                  ││ shoot day 2026-11-27                         │
+│  open                  │║  ServalTest · 0/0 clips              ║│                                  ││ location  Serengeti                          │
+│  P-Fix (T)             │║  2026_11_27 FX6 Mag03          warm  ║│                                  ││ kind      video                              │
+│  open                  │║  ServalTest · 2/2 clips              ║│                                  ││ fps       50                                 │
+│  P-LetGo (T)           │║                                      ║│                                  ││ clips     1 (0 logged)                       │
+│  open                  │║                                      ║│                                  ││ size      97.6 MB in 12 files                │
+│  P-Sync (T)            │║                                      ║│                                  ││ exports   none                               │
+│  open                  │║                                      ║│                                  ││                                              │
+│  P-Sync2 (T)           │║                                      ║│                                  ││ mag folder                                   │
+│  open                  │║                                      ║│                                  ││ 20261127_Serengeti_A7III_video_              │
+│                        │║                                      ║│                                  ││ 85b81c36-f162-42ff-88c4-d2c5edbc7c84         │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││ clip  PRIVATE/M4ROOT/CLIP/C0001.MP4          │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║ words ANDed: logging, mag names,     ║│                                  ││ e export the mag                             │
+│                        │║ camera, location, project            ║│ read-only: mags are              ││ E export the project                         │
+│ open + closed shown    │║ Enter open · / words · Esc close     ║│ exported whole                   ││ / search                                     │
+└────────────────────────┘╚══════════════════════════════════════╝└──────────────────────────────────┘└──────────────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

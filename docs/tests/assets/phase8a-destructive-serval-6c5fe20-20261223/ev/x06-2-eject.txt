@@ -1,0 +1,32 @@
+Eject zmag-02 needs your sudo password:
+zmag-02 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+18:19:49
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  not plugged in (last seen 2026-12-23T18:19:43Z)          1.9 TB                6
+zmag-03   backup   here, mounted                     ONLINE    513.9 MB / 2.8 GB     2
+
+auto-backup  off
+abdstats
+arcstats
+brtstats
+chksum_bench
+dbgmsg
+dbufs
+dbufstats
+dmu_tx
+dnodestats
+fletcher_4_bench
+fm
+import_progress
+metaslab_stats
+simd
+vdev_mirror_stats
+vdev_raidz_bench
+wildraid
+zfetchstats
+zil
+zio_stats
+zmag-03
+zstd

@@ -1,0 +1,14 @@
+14:53:25
+mvtestreader            archive and catalogue
+mvtestlib               archive, and the catalogue with the names of people
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+uid=995(mvtestlib) gid=981(mvtestlib) groups=981(mvtestlib),980(magvault-readers),979(magvault-library)
+catalogue-1.sqlite
+share.txt
+format: magvault-share/1
+catalogue: /srv/magvault/event_folder/library/catalogue-1.sqlite
+mags: /srv/magvault/mags
+proxies: /srv/magvault/proxies
+bins: /srv/magvault/bins
+events: /srv/magvault/event_folder/events
+health: /run/magvault/health

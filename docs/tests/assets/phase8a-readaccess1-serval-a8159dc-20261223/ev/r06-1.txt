@@ -1,0 +1,56 @@
+2026-12-23T10:55:47Z  INFO   library   export-create by magvault: export P8a-Sealed created for ServalTest
+2026-12-23T10:55:47Z  INFO   library   export-add by magvault: 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71 added to P8a-Sealed (1 mag(s)); its copy is queued
+2026-12-23T10:55:47Z  INFO   events    event 72 export-started written: 20261223T105547Z-00000072-export-started.txt
+2026-12-23T10:55:47Z  INFO   export    copying 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71 into P8a-Sealed
+2026-12-23T10:55:49Z  INFO   export    20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71 in P8a-Sealed: copied and checked (12 file(s), 97563602 bytes)
+2026-12-23T10:55:49Z  INFO   export    P8a-Sealed is complete: 1 mag(s), every file checked
+2026-12-23T10:55:52Z  INFO   events    event 73 export-done written: 20261223T105549Z-00000073-export-done.txt
+770 magvault:magvault d 
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/ascmhl
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/ascmhl/0001_20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71_2026-12-23_082008Z.mhl
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/ascmhl/ascmhl_chain.xml
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO/AVIN0001.BNP
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO/AVIN0001.INP
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO/AVIN0001.INT
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO/PRV00001.BIN
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/AVF_INFO/STAT0000.BIN
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/magcard.txt
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/MP_ROOT
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/MP_ROOT/100PNV01
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/MP_ROOT/100PNV01/M2U00001.MPG
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/CLIPINF
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/CLIPINF/00000.CPI
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/INDEX.BDM
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/MOVIEOBJ.BDM
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/PLAYLIST
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/PLAYLIST/00000.MPL
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/STREAM
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+770 magvault:magvault d 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/SONY
+640 magvault:magvault f 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/PRIVATE/SONY/SONYCARD.IND
+640 magvault:magvault f exportcard.txt
+640 magvault:magvault f exportcard.txt.backup
+17
+# file: /srv/magvault/bins/P8a-Sealed/20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71/MP_ROOT/100PNV01/M2U00001.MPG
+# owner: magvault
+# group: magvault
+user::rw-
+user:magvaultclient:r-x	#effective:r--
+group::r-x	#effective:r--
+group:magvault-bins:r--
+mask::r--
+other::---
+
+export                                  project
+P-Close                                 P-Close (T)
+P8a-Ace                                 ServalTest
+P8a-Acl                                 ServalTest
+P8a-Fix                                 ServalTest
+P8a-One                                 ServalTest
+P8a-Sealed                              ServalTest
+P8a-Two                                 ServalTest

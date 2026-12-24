@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Profile Editor  ·  encoder profiles  ·  unsaved changes  ·  magvault · admin    server running
+┌ 1 Type ───────┐┌ 2 encoders/ ───────────┐╔ 3 Edit default-320p-gpu.enc ══════════════╗┌ 4 File on disk / checks ─────┐
+│               ││                        │║                                           ║│ name:                        │
+│   Camera      ││ ▶ default-320p-gpu.enc │║ ▶ name                                    ║│ id: default-320p-gpu         │
+│               ││   default-320p.enc     │║   id                  default-320p-gpu    ║│ type: 320p          # 320p |…│
+│ ▶ Encoder     ││   hevc-hq.enc          │║   type                320p                ║│                              │
+│               ││                        │║   codec               h264_vaapi          ║│ codec: h264_vaapi            │
+│ future types  ││                        │║   height              320                 ║│ height: 320         # width …│
+│ appear here   ││                        │║   rate_control        qp                  ║│ rate_control: qp    # VAAPI …│
+│               ││                        │║   crf                                     ║│ qp: 26                       │
+│               ││                        │║   bitrate                                 ║│                              │
+│               ││                        │║   qp                  26                  ║│ audio_codec: aac             │
+│               ││                        │║   preset                                  ║│ audio_bitrate: 128k          │
+│               ││                        │║   audio_codec         aac                 ║│                              │
+│               ││                        │║   audio_bitrate       128k                ║│ container: mp4               │
+│               ││                        │║   container           mp4                 ║│                              │
+│               ││                        │║   frame rate          source (locked)     ║│ notes: Library proxy on the …│
+│               ││                        │║   aspect              source (locked)     ║│                              │
+│               ││                        │║   audio channels      source (locked)     ║│                              │
+│               ││                        │║   notes               Library proxy on th…║│                              │
+│               ││                        │║                                           ║│                              │
+│               ││                        │║                                           ║│                              │
+│               ││                        │║                                           ║│                              │
+│               ││                        │║                                           ║│                              │
+│               ││                        │║                                           ║│ ──────────────────────────── │
+│               ││                        │║                                           ║│ Checks                       │
+│               ││                        │║                                           ║│ ✖ missing: name              │
+│               ││                        │║                                           ║│ ✓ id matches filename        │
+│               ││ n new                  │║                                           ║│ ⚠ the 320p profile           │
+│               ││ c duplicate            │║                                           ║│   (magvault.conf, or its     │
+│               ││ x delete (asks)        │║                                           ║│   default): every new mag's  │
+│ r reload disk ││ Ctrl+S save            │║                                           ║│   proxies use it             │
+│               ││                        │║ save blocked: missing: name               ║│ Save blocked until valid.    │
+└───────────────┘└────────────────────────┘╚═══════════════════════════════════════════╝└──────────────────────────────┘
+ Tab · ↑↓ · Enter edit · n new · c dup · x del · r reload · ^S save · F1 · Esc dash
+

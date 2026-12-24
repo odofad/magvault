@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Ingest                                                                                     ● server ready
+┌ 1 Detected ────────────────┐┌ 2 Card ────────────────────────────────────────┐┌ System time ─────────────────────────┐
+│                            ││                                                ││ 21/12/2026  16:19:29                 │
+│  Panasonic AG-CX350 176.6 M││ Card         Sony A7 III · 97.6 MB             │└──────────────────────────────────────┘
+│  Panasonic-AG-CX350 · direc││              Sony-ILCE-7M3                     │┌ 3 Project ───────────────────────────┐
+│  ● 2 copies · on server    ││                                                ││  Project    ServalTest  ▾            │
+│                            ││ Shoot date   27/11/2026  16:09 – 16:09         ││  Requires   25 fps                   │
+│  Sony FDR-AX53     165.1 MB││ Clips        1                                 ││  Camera footage does not meet project│
+│  Sony-FDR-AX3 · directory  ││ Total size   97.6 MB                           ││  requirements.                       │
+│  ● 2 copies · on server    ││ Frame rate   50 fps  (project requires 25 fps) ││  Not a hard stop. Logged to the      │
+│                            ││ Resolution   HD                                │└──────────────────────────────────────┘
+│  Sony ILME-FX6     726.3 MB││ GOP          long-GOP                          │╔ 4 Details ═══════════════════════════╗
+│  Sony-FX6-ACAE-E116 · direc││                                                │║  Camera     Sony A7 III  ▾           ║
+│  ● 2 copies · on╔ Already dumped ══════════════════════════════════════════════════════════════════╗D  ▾             ║
+│                 ║                                                                                  ║ ▾               ║
+│  Sony A7 III    ║  Already dumped: this card was ingested here (2 copies · on server).             ║ ▾               ║
+│  Sony-ILCE-7M3 ·║                                                                                  ║26  guessed      ║
+│  ● 2 copies · on║  Pulling again makes a second mag of the same files.                             ║l)               ║
+│                 ║                                                                                  ║ (from card)     ║
+│  Sony NEX-VG20  ║  [ Enter  Pull again as a new mag ]                                              ║Gorge  ▾         ║
+│  Sony-NEX-VG20 ·║  Esc  Cancel · nothing is copied                                                 ║th  ▾            ║
+│  ● 2 copies · on╚══════════════════════════════════════════════════════════════════════════════════╝mut  ✓ location  ║
+│                            ││                                                │║ ✓ project  ✓ shoot day  ✓ target     ║
+│  Sony PXW-FS5      232.0 MB││                                                │║                                      ║
+└────────────────────────────┘└────────────────────────────────────────────────┘╚══════════════════════════════════════╝
+┌ Ingest ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20261127_Olduvai-Gorge_A7III_video_…         │
+│ Next: Ready: press p to pull.                                                                                        │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ███░░░░░░░░░░░░░░░░░  2.0 GB used / 11.9 GB free  · 8 on server, kept                           │
+│  [x] Server          ready                                                                                           │
+│  [ ] USB drive       Sony-FX6-PMHOME  ·  not prepared (a folder, not a drive)                                        │
+│[!] No field backup selected: keep the card until the server confirms.                                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · ↑↓ item · Enter pick · n new temp project · r rescan · p PULL · o prepare · c clean · F1 help · Esc dashboard

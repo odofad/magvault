@@ -1,0 +1,5 @@
+== F03.4 19:02:12 stop serve
+inactive
+ MAGVAULT  ·  Ingest                                                                        ◐ server up, committer down
+== start serve 19:02:46
+active

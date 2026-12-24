@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║   Unassigned  · 0 mag(s)  · requires none          ║│  ServalTest                                                    │
+║                                                    ║│  Kind       real · open                                        │
+║ Open real projects                                 ║│  Requires   25 fps                                             │
+║ ▶ ServalTest  · 13 mag(s)  · requires 25 fps       ║│  Mags       13                                                 │
+║                                                    ║│  Created    2026-12-21T13:58:56Z                               │
+║ Temp projects (T): waiting for a producer          ║│  Approved   2026-12-21T13:58:56Z by magvault                   │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps       ║│                                                                │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps       ║│  e edit name / requirements · c close                          │
+║                 ╔ Locations and people ════════════════════════════════════════════════════════════╗                 │
+║                 ║                                                                                  ║                 │
+║                 ║  [Locations]   People                                                            ║ot meet project  │
+║                 ║                                                                                  ║                 │
+║                 ║  ▶ Lake-Natron               in use   added by magvault-producer                 ║42ff-88c4-d2c5edb│
+║                 ║    Maasai-Mara               in use   added by magvault-producer                 ║ fps)            │
+║                 ║    Ngorongoro-Crater         in use   added by magvault-producer                 ║ot meet project  │
+║                 ║    Olduvai-Gorge             in use   added by magvault-producer                 ║                 │
+║                 ║    Serengeti                 in use   added by magvault-producer                 ║-4cdf-85f4-d7b971│
+║                 ║    Test-Retire               retired  added by magvault-producer                 ║t requires 25    │
+║                 ║  5 in use                                                                        ║                 │
+║                 ║                                                                                  ║rvalTest --all   │
+║                 ║  ↑↓ · a add · r retire (asks) · Tab people · Esc close                           ║                 │
+║                 ╚══════════════════════════════════════════════════════════════════════════════════╝                 │
+║                                                    ║│  ServalTest…Mag01  CX350     12.5i/25i/… 2026-11-27  0/4       │
+║                                                    ║│  ServalTest…Mag02  AX53      25i/25/50 … 2026-11-27  0/3       │
+║                                                    ║│  ServalTest…Mag03  FX6       50 fps      2026-11-27  0/2       │
+║                                                    ║│  ServalTest…Mag04  A7III     50 fps      2026-11-27  0/1       │
+║                                                    ║│  ServalTest…Mag05  VG20      25i/50 fps  2011-05-01  0/2       │
+║                                                    ║│  ServalTest…Mag06  FS5       25i/25/50 … 2015-01-01  0/4       │
+║                                                    ║│  ServalTest…Mag07  FS7       25i/50 fps  2026-11-27  0/3       │
+║                                                    ║│  … 6 more: the Library, or magvault mags --project             │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r · Esc · F1
+

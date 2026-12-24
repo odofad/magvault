@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Key module  ·  server (admin)  ·  magvault · admin                              server running
+╔ 1 Client keys ═════════════════════════════════════════════════════════╗┌ 2 Selected key ────────────────────────────┐
+║                                                                        ║│                                            │
+║   label (client)      fingerprint                                      ║│ label (client)  serihopper                 │
+║ ▶ serihopper          SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP2… ║│ fingerprint                                │
+║   magvault-client     SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux… ║│   SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YP│
+║   rafiki              SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mY… ║│   X7lvP250g                                │
+║   claude-vm           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS… ║│                                            │
+║                                                                        ║│ Actions                                    │
+║ 4 keys in client-keys.txt                                              ║│   x  Revoke this key (asks first)          │
+║                                                                        ║│      removes it from client-keys.txt       │
+║                                                                        ║│                                            │
+║                                                                        ║│ Add a client key                           │
+║                                                                        ║│   n  New key   g  Generate   p  Paste      │
+║                                                                        ║│                                            │
+║                                                                        ║│ Only an admin (magvault) can grant access. │
+║                                                                        ║│ No self-service enrollment.                │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║                                                                        ║│                                            │
+║ Public keys and labels only. Server-generated private                  ║│                                            │
+║ keys are never kept after they have been shown.                        ║│                                            │
+╚════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ Tab pane · ↑↓ move · n new key · g generate · p paste public key · x revoke (asks) · Esc dashboard
+

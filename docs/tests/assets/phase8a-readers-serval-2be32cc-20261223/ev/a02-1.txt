@@ -1,0 +1,28 @@
+2026-12-23T14:37:11Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+active
+pid=1965272
+61497d6a2560267ee083e5029a593b8dc988dadf18e5eeeb40521e696e666019  /home/magvault/magvault/target/release/magvault
+3cdb334120b22322afc6a3efb4d0ad0ecbc6e42357d01feb6577ea4e7b0db4b7  /home/magvault/magvault/target/release/magvault-helper
+61497d6a2560267ee083e5029a593b8dc988dadf18e5eeeb40521e696e666019  /usr/local/bin/magvault
+3cdb334120b22322afc6a3efb4d0ad0ecbc6e42357d01feb6577ea4e7b0db4b7  /usr/lib/magvault/magvault-helper
+61497d6a2560267ee083e5029a593b8dc988dadf18e5eeeb40521e696e666019  /proc/1965272/exe
+magvault 0.1.0 (2be32cc)
+ok
+rc=0
+== log since restart
+2026-12-23T14:37:12Z  INFO   system    serve stopped
+2026-12-23T14:37:12Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-23T14:37:12Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T14:37:12Z  INFO   system    serve started (client commits)
+2026-12-23T14:37:12Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T14:37:12Z  INFO   readers   the catalogue for other programs is in /srv/magvault/event_folder/readers
+2026-12-23T14:37:12Z  INFO   export    export worker started: 0 mag(s) waiting
+schema_version|12
+fk-done
+== claude_vm
+61497d6a2560267ee083e5029a593b8dc988dadf18e5eeeb40521e696e666019  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (2be32cc)

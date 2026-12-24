@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  cold pulls  ·  magvault · admin                                                              server running
+╔ Cold pulls ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                                                    ║
+║ 4 mag(s) asked back from a zmag                                                                                                                    ║
+║                                                                                                                                                    ║
+║   mag                         asked                               what it waits for             since                                              ║
+║ ▶ ServalTest_FX6_Mag20        asked by program mvtestask          dock zmag-02                  2026-12-24                                         ║
+║   ServalTest_A7III_Mag23      asked by program mvtestask          dock zmag-02                  2026-12-24                                         ║
+║   ServalTest_A7III_Mag25      asked by program mvtestask          dock zmag-02                  2026-12-24                                         ║
+║   ServalTest_A7III_Mag18      asked by program mvtestask          dock zmag-02                  2026-12-24                                         ║
+║                                                                                                                                                    ║
+║ ServalTest_FX6_Mag20: P08 scree╔ Help · Zmag manager ═════════════════════════════════════════════════════════════╗r the species review · ends 7 d…║
+║                                ║                                                                                  ║                                ║
+║                                ║  Mags asked back from a zmag, the oldest first. An export asks for the cold mags ║                                ║
+║                                ║  on it;                                                                          ║                                ║
+║                                ║  a program asks when the admin lets it (Settings, a, then c; the Key module for a║                                ║
+║                                ║  program on another machine).                                                    ║                                ║
+║                                ║                                                                                  ║                                ║
+║                                ║  Dock the zmag named here: serve copies the mag back, checks every file, and the ║                                ║
+║                                ║  mag is                                                                          ║                                ║
+║                                ║  online again. A program's request ends after 7 days; an export's waits.         ║                                ║
+║                                ║                                                                                  ║                                ║
+║                                ║  x cancels the selected request (asks). An export's mag is then marked failed:   ║                                ║
+║                                ║  add it to                                                                       ║                                ║
+║                                ║  the export again to retry. One being copied back now goes on to its end.        ║                                ║
+║                                ║                                                                                  ║                                ║
+║                                ║  Esc back to the zmag manager                                                    ║                                ║
+║                                ║  F2 About Magvault: version, licence, third-party software                       ║                                ║
+║                                ║  any key closes                                                                  ║                                ║
+║                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · x cancel the request (asks) · r read again · F1 · Esc back
+ the request stays; nothing was sent

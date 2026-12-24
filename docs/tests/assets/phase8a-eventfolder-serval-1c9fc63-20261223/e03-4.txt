@@ -1,0 +1,269 @@
+2026-12-23T08:18:09Z
+== old places
+755 magvault:magvault directory /srv/magvault/mags/.incoming
+2770 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.clients
+777 magvault:magvault symbolic link /srv/magvault/mags/.incoming/.results
+   -> /srv/magvault/event_folder/answers
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/claude-vm
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/kmcheck
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/magvault-client
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/p5-gen
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/rafiki
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/serihopper
+2750 magvault:magvault-producer directory /srv/magvault/mags/.incoming/.results/admin/
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/claude-vm/
+2755 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/magvault-client/
+2750 magvault:magvault-producer directory /srv/magvault/mags/.incoming/.results/producer/
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/rafiki/
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/serihopper/
+777 magvault:magvault symbolic link /srv/magvault/events
+   -> /srv/magvault/event_folder/events
+# file: /srv/magvault/mags/.incoming
+user::rwx
+group::r-x
+other::r-x
+
+# file: /srv/magvault/mags/.incoming/.clients
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.results
+# flags: -s-
+user::rwx
+group::r-x
+other::--x
+
+# file: /srv/magvault/mags/.incoming/.clients/claude-vm
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/kmcheck
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/magvault-client
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/p5-gen
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/rafiki
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/serihopper
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/events
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+== counts
+8 files  /srv/magvault/mags/.incoming/.results
+1 files  /srv/magvault/mags/.incoming/.results/admin
+21 files  /srv/magvault/mags/.incoming/.results/claude-vm
+1 files  /srv/magvault/mags/.incoming/.results/magvault-client
+193 files  /srv/magvault/mags/.incoming/.results/producer
+1 files  /srv/magvault/mags/.incoming/.results/rafiki
+2 files  /srv/magvault/mags/.incoming/.results/serihopper
+109 files  /srv/magvault/events
+1 files (recursive) /srv/magvault/mags/.incoming/.clients/claude-vm: library/b7b71885-62bd-41d0-b1e2-be70004642f7.req 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/kmcheck: 
+1 files (recursive) /srv/magvault/mags/.incoming/.clients/magvault-client: library/seq 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/p5-gen: 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/rafiki: 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/serihopper: 
+== new place
+755 magvault:magvault d /srv/magvault/event_folder
+2751 magvault:magvault-spool d /srv/magvault/event_folder/answers
+2750 magvault:magvault-producer d /srv/magvault/event_folder/answers/admin
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/assignments.txt
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/cameras.txt
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/claude-vm
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/locations.txt
+2755 magvault:magvault-spool d /srv/magvault/event_folder/answers/magvault-client
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/people.txt
+2750 magvault:magvault-producer d /srv/magvault/event_folder/answers/producer
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/producers.txt
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/projects.txt
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/rafiki
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/requirements.txt
+2750 magvault:magvault-spool d /srv/magvault/event_folder/answers/serihopper
+640 magvault:magvault-spool f /srv/magvault/event_folder/answers/serve.alive
+2750 magvault:magvault d /srv/magvault/event_folder/events
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T163014Z-00000001-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T163131Z-00000002-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T163227Z-00000003-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T163604Z-00000004-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T163657Z-00000005-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T164005Z-00000006-mag-logged.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261213T164112Z-00000007-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T000330Z-00000008-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T000601Z-00000009-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T000900Z-00000010-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T001218Z-00000011-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T001423Z-00000012-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T001524Z-00000013-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T002206Z-00000014-mag-logged.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T002242Z-00000015-mag-logged.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T002338Z-00000016-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T002445Z-00000017-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261216T003356Z-00000018-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T204843Z-00000019-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T210043Z-00000020-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T210305Z-00000021-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T211226Z-00000022-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T222019Z-00000023-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T222159Z-00000024-mag-logged.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261218T222254Z-00000025-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T000819Z-00000026-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T000825Z-00000027-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T001043Z-00000028-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T184934Z-00000029-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185000Z-00000030-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185006Z-00000031-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185055Z-00000032-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185058Z-00000033-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185101Z-00000034-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185206Z-00000035-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185218Z-00000036-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185231Z-00000037-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185240Z-00000038-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185246Z-00000039-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185257Z-00000040-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T185951Z-00000041-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T221356Z-00000042-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T221754Z-00000043-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T221920Z-00000044-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T222607Z-00000045-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261220T222627Z-00000046-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140020Z-00000001-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140047Z-00000002-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140109Z-00000003-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140120Z-00000004-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140316Z-00000005-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140342Z-00000006-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140410Z-00000007-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140441Z-00000008-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140445Z-00000009-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140451Z-00000010-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140457Z-00000011-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140601Z-00000012-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140631Z-00000013-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140717Z-00000014-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T140756Z-00000015-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T141024Z-00000016-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T141148Z-00000017-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T141953Z-00000018-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T141956Z-00000019-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T142127Z-00000020-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T142132Z-00000021-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T142154Z-00000022-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T142200Z-00000023-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T190548Z-00000024-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T190552Z-00000025-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T191243Z-00000026-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T191248Z-00000027-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T205355Z-00000028-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T205400Z-00000029-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T210503Z-00000030-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T211236Z-00000031-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T211449Z-00000032-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T214318Z-00000033-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261221T214329Z-00000034-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T000839Z-00000035-zmag-copy-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001136Z-00000036-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001207Z-00000037-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001610Z-00000038-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001616Z-00000039-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001752Z-00000040-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T001757Z-00000041-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T091557Z-00000042-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T091602Z-00000043-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T091930Z-00000044-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T112720Z-00000045-mag-committed.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T112725Z-00000046-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T113012Z-00000047-proxies-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183155Z-00000048-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183211Z-00000049-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183417Z-00000050-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183424Z-00000051-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183536Z-00000052-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183606Z-00000053-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183627Z-00000054-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T183647Z-00000055-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T184319Z-00000056-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T184325Z-00000057-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T212648Z-00000058-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T212655Z-00000059-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T213655Z-00000060-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T232015Z-00000061-export-done.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T232222Z-00000062-export-started.txt
+640 magvault:magvault f /srv/magvault/event_folder/events/20261222T232228Z-00000063-export-done.txt
+751 magvault:magvault d /srv/magvault/event_folder/inbox
+700 magvault:magvault d /srv/magvault/event_folder/inbox/admin
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/claude-vm
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/kmcheck
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/magvault-client
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/p5-gen
+3770 magvault:magvault-producer d /srv/magvault/event_folder/inbox/producer
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/rafiki
+2770 magvault:magvault-spool d /srv/magvault/event_folder/inbox/serihopper
+# file: /srv/magvault/event_folder
+user::rwx
+group::r-x
+other::r-x
+
+# file: /srv/magvault/event_folder/answers
+# flags: -s-
+user::rwx
+group::r-x
+other::--x
+
+# file: /srv/magvault/event_folder/events
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+# file: /srv/magvault/event_folder/inbox
+user::rwx
+group::r-x
+other::--x
+
+8 files  /srv/magvault/event_folder/answers/
+109 files  /srv/magvault/event_folder/events/
+0 files  /srv/magvault/event_folder/inbox/
+1 files  /srv/magvault/event_folder/answers/admin/
+21 files  /srv/magvault/event_folder/answers/claude-vm/
+1 files  /srv/magvault/event_folder/answers/magvault-client/
+193 files  /srv/magvault/event_folder/answers/producer/
+1 files  /srv/magvault/event_folder/answers/rafiki/
+2 files  /srv/magvault/event_folder/answers/serihopper/
+1 files  /srv/magvault/event_folder/inbox/admin/
+0 files  /srv/magvault/event_folder/inbox/claude-vm/
+0 files  /srv/magvault/event_folder/inbox/kmcheck/
+0 files  /srv/magvault/event_folder/inbox/magvault-client/
+0 files  /srv/magvault/event_folder/inbox/p5-gen/
+0 files  /srv/magvault/event_folder/inbox/producer/
+0 files  /srv/magvault/event_folder/inbox/rafiki/
+0 files  /srv/magvault/event_folder/inbox/serihopper/

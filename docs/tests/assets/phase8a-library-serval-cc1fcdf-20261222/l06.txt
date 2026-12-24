@@ -1,0 +1,26 @@
+18:35:17
+removed '/srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3986.MXF'
+rc=0
+total 330113
+drwxrwx---+ 2 magvault magvault         5 Dec 22 18:35 .
+drwxrwx---+ 5 magvault magvault         8 Dec 22 18:31 ..
+-rw-r-----+ 1 magvault magvault 338780720 Nov 27 14:12 PDTV-FX6_3985.MXF
+-rw-r-----+ 1 magvault magvault      3493 Nov 27 14:12 PDTV-FX6_3985M01.XML
+-rw-r-----+ 1 magvault magvault      3217 Nov 27 14:12 PDTV-FX6_3986M01.XML
+== file back
+-rw-r-----+ 1 magvault magvault 118086704 2026-11-27 14:12:56.000000000 +0000 /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3986.MXF
+2112a007a751501cf9a3eacc7cff38ba81e4e3124edc6c2b8ec0fb1ec01f4442  /srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5/XDROOT/Clip/PDTV-FX6_3986.MXF
+XDROOT/Clip/PDTV-FX6_3986.MXF | 118086704 | 2112a007a751501cf9a3eacc7cff38ba81e4e3124edc6c2b8ec0fb1ec01f4442 | 2026-11-27T14:12:56Z
+== files
+diff rc=0
+format: magvault-event/1
+seq: 53
+event: export-done
+at: 2026-12-22T18:36:06Z
+export: P8a-One
+export_id: b0fa60f4-e14d-4d41-88d7-27d3cc508c07
+export_path: /srv/magvault/bins/P8a-One
+mags: 1
+2026-12-22T18:36:27Z  INFO   library   export-add by magvault: 20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5 added again to P8a-One (1 mag(s)); its copy is queued
+2026-12-22T18:36:27Z  INFO   events    event 54 export-started written: 20261222T183627Z-00000054-export-started.txt
+2026-12-22T18:36:32Z  INFO   export    copying 20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5 into P8a-One

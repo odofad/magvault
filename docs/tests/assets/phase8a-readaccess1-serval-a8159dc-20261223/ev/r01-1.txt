@@ -1,0 +1,15 @@
+2026-12-23T10:46:24Z
+755 root:root 2026-12-23 08:13:00.054856528 +0000 /usr/local/bin/magvault
+755 root:root 2026-12-23 08:13:00.088855027 +0000 /usr/lib/magvault/magvault-helper
+755 root:root 2026-12-23 10:46:24.330695802 +0000 /usr/local/bin/magvault
+755 root:root 2026-12-23 10:46:24.365694258 +0000 /usr/lib/magvault/magvault-helper
+serve still the old one: pid=1839014 active
+da994e11d8ed42d3fd9c589db3657883b191257fdb4c5baa4655afc0afb2eb34  /home/magvault/magvault/target/release/magvault
+88eabd4da67d20b62a4d2aa6f4e3f82aee4d211fe514b24daf81b87e83d45603  /home/magvault/magvault/target/release/magvault-helper
+da994e11d8ed42d3fd9c589db3657883b191257fdb4c5baa4655afc0afb2eb34  /usr/local/bin/magvault
+88eabd4da67d20b62a4d2aa6f4e3f82aee4d211fe514b24daf81b87e83d45603  /usr/lib/magvault/magvault-helper
+6305fc743508bef22141e5883db914537438492d20d07d904848bb8f50218ecc  /proc/1839014/exe
+magvault 0.1.0 (a8159dc)
+== claude_vm
+da994e11d8ed42d3fd9c589db3657883b191257fdb4c5baa4655afc0afb2eb34  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (a8159dc)

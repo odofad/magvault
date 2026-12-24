@@ -1,0 +1,20 @@
+S06.3  (UTC 2026-12-24)
+new serval login ok: serval 14:23:01
+2554d06af9db3316f98c962dac475cdc8c10b378e22ce825d8bd618bc36e3312  /etc/ssh/sshd_config.d/61-magvault-reader-keys.conf
+authorizedkeyscommand /usr/local/bin/magvault --config /home/magvault/config authorized-keys %u
+authorizedkeyscommanduser magvault
+authorizedkeysfile none
+active
+MainPID=2278
+login took 1.898928470 s
+ingest start 14:23:01
+ingest rc=0 end 14:23:25
+WARNING: already dumped: this card was ingested here as mag 20110501_Lake-Natron_VG20_video_84546798-058e-4404-916b-00db22123fc4 (2 copies · on server).
+ingested 20110501_Lake-Natron_VG20_video_b0019b97-e0de-4402-9087-d4d29766d1d3
+  server  committed
+client mags warm: 37
+2026-12-24T14:23:23Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_b0019b97-e0de-4402-9087-d4d29766d1d3 committed from client claude-vm · 97.6 MB · 12 files, 2 clips · project ServalTest
+2026-12-24T14:23:10Z  WARN   client    claude-vm  [2026-12-24T14:23:04Z] re-ingest of an already dumped card (earlier mag 20110501_Lake-Natron_VG20_video_84546798-058e-4404-916b-00db22123fc4): forced (--force, or confirmed in the TUI)
+2026-12-24T14:23:10Z  WARN   client    claude-vm  [2026-12-24T14:23:09Z] project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_b0019b97-e0de-4402-9087-d4d29766d1d3: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+2026-12-24T14:23:23Z  WARN   project   project ServalTest: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_b0019b97-e0de-4402-9087-d4d29766d1d3: frame rate mixed: 50 fps, 25i (project requires 25 fps)
+RESULT: PASS (block in place, sha 2554d06a…, ssh PID 2278 not restarted)

@@ -1,0 +1,8 @@
+# R00.3 snapshot of mags/: one block per folder, separated by markers
+M=/srv/magvault/mags
+echo "##TOP"; sudo stat -c '%a %U:%G %i %n' $M
+sudo find $M -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | while read f; do
+  echo "##DIR $f"; sudo stat -c '%a %U:%G %i %F %n' "$M/$f"
+  if [ -d "$M/$f" ] && [ ! -L "$M/$f" ]; then echo "##FILES $f"; sudo find "$M/$f" -mindepth 1 -printf '%i %s %T@ %u:%g %m %y %P\n' | sort -k8; fi
+done
+echo "##END"

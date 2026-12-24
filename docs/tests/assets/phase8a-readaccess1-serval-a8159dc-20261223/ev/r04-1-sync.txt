@@ -1,0 +1,18 @@
+2026-12-23T10:51:15.096739976Z
+kept      20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84  (local staging: on the server; kept in staging until a second backup exists (field set))
+kept      20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5  (local staging: on the server; kept in staging until a second backup exists (field set))
+1 synced, 0 failed
+rc=0
+2026-12-23T10:51:32.119418367Z
+server   ready (magvaultclient@10.66.0.9): uploads are verified and committed
+role     operator key: the Job card is read-only
+pending  none: every mag is on the server

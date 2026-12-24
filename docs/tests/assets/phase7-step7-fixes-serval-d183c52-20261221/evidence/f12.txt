@@ -1,0 +1,27 @@
+== F12 server: mags show
+mag      2026_11_27_ServalTest_CX350_Mag01
+folder   20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+project  ServalTest
+state    warm
+
+CONTENTS/AVCLIP/001GW5GN.MXF                    320p ready
+PRIVATE/AVCHD/BDMV/STREAM/00000.MTS             320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C002_261127_L34B.MOV320p ready
+
+== ffprobe CONTENTS/AVCLIP/001GW5GN.MXF
+[mxf @ 0x606a2fd34440] could not resolve material track strong ref
+stream|codec_name=h264|width=1920|height=1080|field_order=tt|r_frame_rate=25/1|avg_frame_rate=25/2
+== ffprobe PRIVATE/AVCHD/BDMV/STREAM/00000.MTS
+program|stream|codec_name=h264|width=1920|height=1080|field_order=tt|r_frame_rate=50/1|avg_frame_rate=25/1
+
+stream|codec_name=h264|width=1920|height=1080|field_order=tt|r_frame_rate=50/1|avg_frame_rate=25/1
+== ffprobe PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV
+stream|codec_name=hevc|width=3840|height=2160|field_order=unknown|r_frame_rate=50/1|avg_frame_rate=50/1
+== ffprobe PRIVATE/PANA_GRP/001RBQAM/A039C002_261127_L34B.MOV
+stream|codec_name=hevc|width=3840|height=2160|field_order=unknown|r_frame_rate=50/1|avg_frame_rate=50/1
+== clip XML (frame-rate lines)
+<FrameRate>50i
+</FrameRate>
+<SamplingRate>48000
+</SamplingRate>

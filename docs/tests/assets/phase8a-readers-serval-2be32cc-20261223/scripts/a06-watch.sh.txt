@@ -1,0 +1,25 @@
+M=/srv/magvault/mags; C=$M/.incoming/.clients/claude-vm; end=$((SECONDS+420))
+known=" $(ls $M | tr '\n' ' ') "; seen_up=""; done_=0
+echo "watch start $(date -u +%T.%N | cut -c1-12)"
+while [ $SECONDS -lt $end ]; do
+  for d in $(find $C -mindepth 1 -maxdepth 3 -type d 2>/dev/null); do
+    case " $seen_up " in *" $d "*) ;; *) seen_up="$seen_up $d"
+      echo "--- $(date -u +%T.%N | cut -c1-12) upload dir ${d#$C/} ($(stat -c '%a %U:%G' $d))"
+      sudo -n -u mvtestreader ls $d 2>&1 | head -1; sudo -n -u mvtestreader ls $C 2>&1 | head -1;;
+    esac
+  done
+  for f in $(ls $M); do
+    case "$known" in *" $f "*) ;; *) known="$known$f "
+      t=$(date -u +%T.%N | cut -c1-12)
+      echo "--- $t new in mags: $f ($(stat -c '%a %U:%G' $M/$f))"
+      case $f in .*) continue;; esac
+      n=$(find $M/$f -type f | wc -l)
+      ur=$(sudo -n -u mvtestreader bash -c "cd /; find $M/$f -type f ! -readable" 2>&1)
+      rd=$(sudo -n -u mvtestreader bash -c "cd /; find $M/$f -type f -exec cat {} + | wc -c" 2>&1)
+      echo "    files $n; unreadable as mvtestreader: [${ur}]; bytes read: $rd; done $(date -u +%T.%N | cut -c1-12)"
+      getfacl -p $M/$f 2>/dev/null | grep -v '^#'; done_=1;;
+    esac
+  done
+  [ $done_ = 1 ] && break
+  sleep 0.1
+done; echo "watch end $(date -u +%T)"

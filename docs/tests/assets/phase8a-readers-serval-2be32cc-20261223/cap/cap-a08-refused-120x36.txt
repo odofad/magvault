@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                           server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting           value                                                          ║│ file      path.conf              │
+║ ▶ mags             /srv/magvault/mags                  ✓ exists                  ║│ key       mags                   │
+║   proxies          /srv/magvault/proxies               ✓ exists                  ║│ on disk   /srv/magvault/mags     │
+║   bins             /srv/magvault/bins                  ✓ exists                  ║│                                  │
+║   db               /srv/magvault/db                    ✓ exists                  ║│ Validation                       │
+║   logs             /srv/magvault/logs                  ✓ exists                  ║│ ✓ exists                         │
+║   cameras          cameras                             ✓ exists                  ║│                                  │
+║   encoders         encoders                            ✓ exists                  ║│ Other roots                      │
+║   custom_encode    /srv/magvault/custom_encode         ✓ exists                  ║│   8 ✓ exist or can be created    │
+║   event_folder     /srv/magvault/event_folder          ✓ exists                  ║│                                  │
+║                                                                                  ║│ Writes                           │
+║ ✓ exists  ╔ Give root read access did not run ═══════════════════════════════════════════════════════════╗erve)      │
+║           ║                                                                                              ║ng yet)    │
+║ magvault.c║  the helper refused: root can write everything of Magvault's; a reader has its own           ║ serve     │
+║   none def║  account                                                                                     ║           │
+║   Future s║                                                                                              ║           │
+║           ║  any key closes                                                                              ║           │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║ Ctrl+S writes the files · r reload from disk                                     ║│                                  │
+║ Roots are read from path.conf.                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+ Give root read access did not run: the reason is in the notice and the log

@@ -1,0 +1,66 @@
+14:21:23
+reader key cuda revoked (SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmTJsCAchy/akI); it can no longer log in
+Connection to <serval> closed.
+EXIT 0
+reader key cuda2 revoked (SHA256:7lN9fPXv7YE9O9+4gfsirVRl7dZVY3JCnGIo+ylxE7c); it can no longer log in
+Connection to <serval> closed.
+EXIT 0
+Take read access from mvtestask needs your sudo password: 
+mvtestask has no read access any more, from its next start; stop it if it runs now
+Connection to <serval> closed.
+EXIT 0
+Take read access from magvaultreader needs your sudo password: 
+no reader key can log in any more; a copy that runs goes on to its end
+Connection to <serval> closed.
+EXIT 0
+0
+no program has read access (magvault readers add <account>)
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+/srv/magvault/event_folder/answers:
+total 256
+drwxr-s--x 8 magvault magvault-spool      16 Dec 24 14:21 .
+drwxr-xr-x 7 magvault magvault             7 Dec 23 10:46 ..
+drwx------ 2 magvault magvault           155 Dec 24 14:21 admin
+-rw-r----- 1 magvault magvault-spool    3629 Dec 24 13:52 assignments.txt
+-rw-r----- 1 magvault magvault-spool     799 Dec 23 08:17 cameras.txt
+drwxr-s--- 2 magvault magvault-spool      40 Dec 24 13:52 claude-vm
+-rw-r----- 1 magvault magvault-spool     625 Dec 23 10:59 locations.txt
+drwxr-sr-x 2 magvault magvault-spool       3 Dec 23 08:17 magvault-client
+-rw-r----- 1 magvault magvault-spool     248 Dec 23 08:17 people.txt
+drwxr-s--- 2 magvault magvault-producer  197 Dec 24 14:21 producer
+-rw-r----- 1 magvault magvault-spool      29 Dec 23 08:17 producers.txt
+-rw-r----- 1 magvault magvault-spool     352 Dec 23 08:23 projects.txt
+drwxr-s--- 2 magvault magvault-spool       3 Dec 23 08:17 rafiki
+-rw-r----- 1 magvault magvault-spool     308 Dec 23 08:23 requirements.txt
+drwxr-s--- 2 magvault magvault-spool       4 Dec 23 08:17 serihopper
+-rw-r----- 1 magvault magvault-spool      30 Dec 24 14:21 serve.alive
+
+/srv/magvault/event_folder/inbox:
+total 75
+drwxr-x--x 11 magvault       magvault          11 Dec 24 14:21 .
+drwxr-xr-x  7 magvault       magvault           7 Dec 23 10:46 ..
+drwxrws---  2 magvaultreader magvault           2 Dec 24 14:21 .reader-keys
+drwx------  2 magvault       magvault           3 Dec 24 14:21 admin
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 claude-vm
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 kmcheck
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 magvault-client
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 p5-gen
+drwxrws--T  2 magvault       magvault-producer  3 Dec 23 08:23 producer
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 rafiki
+drwxrws---  2 magvault       magvault-spool     2 Dec 23 08:17 serihopper
+/srv/magvault/event_folder/inbox/admin
+/srv/magvault/event_folder/inbox/admin/seq
+/srv/magvault/event_folder/inbox/claude-vm
+/srv/magvault/event_folder/inbox/.reader-keys
+/srv/magvault/event_folder/inbox/magvault-client
+/srv/magvault/event_folder/inbox/serihopper
+/srv/magvault/event_folder/inbox/rafiki
+/srv/magvault/event_folder/inbox/producer
+/srv/magvault/event_folder/inbox/producer/seq
+/srv/magvault/event_folder/inbox/p5-gen
+1
+-- check: inbox/mvtestask and answers/mvtestask are gone; inbox/.reader-keys (2770 magvaultreader:magvault, empty)
+   was already there at S00.2 (line 179/210 of s00-2.txt), unchanged. authorized-keys magvaultreader: 0 keys
+   (stderr "magvaultreader has no read access; no reader key is given"). magvaultreader: nologin, password L.
+   No failed login was made in S06.2 (no key was tried after revoke; S03.7/S03.8 showed that revoke and remove deny).
+RESULT: PASS

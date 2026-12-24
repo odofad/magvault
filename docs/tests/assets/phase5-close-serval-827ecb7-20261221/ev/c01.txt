@@ -1,0 +1,40 @@
+2026-12-21T20:43:22Z
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 5m 44s
+rc=0
+2026-12-21T20:49:07Z
+2026-12-21T20:50:16Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+active
+pid=1200017
+2997346c991ee2beea15aedce121c307bc723aa973a6ed3003923297521147fb  /home/magvault/magvault/target/release/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /home/magvault/magvault/target/release/magvault-helper
+2997346c991ee2beea15aedce121c307bc723aa973a6ed3003923297521147fb  /usr/local/bin/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /usr/lib/magvault/magvault-helper
+2997346c991ee2beea15aedce121c307bc723aa973a6ed3003923297521147fb  /proc/1200017/exe
+magvault 0.1.0 (827ecb7)
+ok
+rc=0
+== log since restart
+2026-12-21T20:50:16Z  INFO   system    serve stopped
+2026-12-21T20:50:16Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-21T20:50:16Z  INFO   system    serve started (client commits)
+2026-12-21T20:50:16Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+schema_version|10
+fk-done
+== client
+2997346c991ee2beea15aedce121c307bc723aa973a6ed3003923297521147fb  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (827ecb7)
+== C01.2 unit 20:50:28
+Successfully installed edited file '/etc/systemd/system/magvault-serve.service.d/override.conf'.
+[Service]
+RuntimeDirectory=magvault
+RuntimeDirectoryMode=0755
+RestartPreventExitStatus=78
+active
+RestartPreventExitStatus=78
+MainPID=1200433
+2997346c991ee2beea15aedce121c307bc723aa973a6ed3003923297521147fb  /proc/1200433/exe

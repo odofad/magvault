@@ -1,0 +1,35 @@
+Eject zmag-02 needs your sudo password: 
+zmag-02 ejected; its drives can be removed
+Connection to <serval> closed.
+EXIT 0
+Eject zmag-05 needs your sudo password: 
+zmag-05 ejected; its drives can be removed
+Connection to <serval> closed.
+EXIT 0
+Give mvtestask read access needs your sudo password: 
+1733 folder(s) and file(s) of the archive looked at, 0 ACL entry(ies) set; mvtestask may read the mags, the proxies, the exports and the catalogue, from its next start
+Connection to <serval> closed.
+EXIT 0
+2770 mvtestask:magvault /srv/magvault/event_folder/inbox/mvtestask
+2750 magvault:mvtestask /srv/magvault/event_folder/answers/mvtestask
+== 14:02:38 ask W1
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 is asked for; it comes back once zmag-02 or zmag-05 is docked
+== export S04-Exp
+export S04-Exp created for ServalTest
+Connection to <serval> closed.
+EXIT 0
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 added to S04-Exp (1 mag(s)); cold: a pull request for the Zmag manager first
+Connection to <serval> closed.
+EXIT 0
+2011_05_01_ServalTest_VG20_Mag27  dock zmag-02 or zmag-05  asked by program mvtestask  since 2026-12-24 · S04.2 species run, the whole mag is needed for the review of the night shots
+2011_05_01_ServalTest_VG20_Mag27  dock zmag-02 or zmag-05  for the export S04-Exp  since 2026-12-24
+2026-12-24T14:01:50Z  INFO   readers   Give mvtestask read access by magvault: 1733 folder(s) and file(s) of the archive looked at, 0 ACL entry(ies) set; mvtestask may read the mags, the proxies, the exports and the cata
+2026-12-24T14:02:39Z  INFO   zmag      mag-pull by program mvtestask: 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 is asked for; it comes back once zmag-02 or zmag-05 is docked
+2026-12-24T14:02:40Z  INFO   zmag      cold pull of 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0: dock zmag-02
+2026-12-24T14:02:43Z  INFO   library   export-create by magvault: export S04-Exp created for ServalTest
+2026-12-24T14:02:45Z  INFO   library   export-add by magvault: 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0 added to S04-Exp (1 mag(s)); cold: a pull request for the Zmag manager first
+2026-12-24T14:02:45Z  INFO   events    event 163 export-started written: 20261224T140245Z-00000163-export-started.txt
+2026-12-24T14:02:45Z  INFO   zmag      cold pull of 20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0: dock zmag-02

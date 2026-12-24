@@ -1,0 +1,6 @@
+== C09 2026-12-21T21:15:27Z
+$ magvault zmags eject zmag-02 </dev/null
+error: Eject zmag-02 needs the sudo password: on the terminal, or one line on stdin; nothing was run
+rc=1
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       2

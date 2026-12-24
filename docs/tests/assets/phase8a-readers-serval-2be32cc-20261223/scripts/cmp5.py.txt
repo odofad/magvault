@@ -1,0 +1,18 @@
+import sys, collections
+def rd(p):
+    d={}
+    for l in open(p):
+        f=l.rstrip("\n").split(" ",6)
+        if len(f)==7: d[f[6]]=f
+    return d
+a,b=rd(sys.argv[1]),rd(sys.argv[2])
+print("entries before", len(a), "after", len(b), "| only before:", sorted(set(a)-set(b))[:5], "| only after:", sorted(set(b)-set(a))[:8])
+diffcols=collections.Counter(); modes=collections.Counter(); ex={}
+for k in a:
+    if k not in b: continue
+    for i,n in enumerate(["inode","size","mtime","owner","mode","type"]):
+        if a[k][i]!=b[k][i]:
+            diffcols[n]+=1
+            if n=="mode": modes[(a[k][5],a[k][4],b[k][4])]+=1; ex.setdefault((a[k][5],a[k][4],b[k][4]),k)
+print("columns that differ:", dict(diffcols) or "none")
+for (t,o,n),c in sorted(modes.items()): print(f"  type {t}: mode {o} -> {n}: {c}, e.g. {ex[(t,o,n)]}")

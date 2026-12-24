@@ -1,0 +1,13 @@
+22:11:25
+Warning: Permanently added '[127.0.0.1]:7022' (ED25519) to the list of known hosts.
+magvaultreader@127.0.0.1: Permission denied (publickey).
+exit 255
+id: 'magvaultreader': no such user
+Invalid user magvaultreader from 127.0.0.1 port 54990
+Connection closed by invalid user magvaultreader 127.0.0.1 port 54990 [preauth]
+reader key early revoked (SHA256:YHA7eQnWss07P84zEPXjD/7fjC/QSqO2weH7ZtF81B4); it can no longer log in
+rc 0
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc

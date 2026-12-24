@@ -1,0 +1,31 @@
+2026-12-23T08:18:36Z
+== newest answers/producer
+total 849
+-rw-r----- 1 magvault magvault-producer  30 2026-12-23T08:18:36 serve.alive
+-rw-r----- 1 magvault magvault-producer  87 2026-12-23T08:17:23 a33d5fcc-662f-4230-948a-f75f3ae17ea5.result
+-rw-r----- 1 magvault magvault-producer 182 2026-12-23T08:17:23 b3010abb-082e-4613-a45f-02bea34917d3.result
+-- serve.alive
+alive 1798013916 1834133 idle
+-- a33d5fcc-662f-4230-948a-f75f3ae17ea5.result
+format: magvault-outcome/1
+status: refused
+project: 
+message: no mag 20261220_113b8bfe
+== .clients contents
+660 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/magvault-client/library/seq
+640 magvaultclient:magvault-spool /srv/magvault/mags/.incoming/.clients/claude-vm/library/b7b71885-62bd-41d0-b1e2-be70004642f7.req
+== old names
+ls: cannot access '/srv/magvault/mags/.incoming/.admin': No such file or directory
+ls: cannot access '/srv/magvault/mags/.incoming/.producer': No such file or directory
+ls: cannot access '/srv/magvault/mags/.incoming/.producer-results': No such file or directory
+== events old-file group before (from E00 backup? no) / now
+stat: cannot statx '/srv/magvault/event_folder/events/*00000063*': No such file or directory
+stat: cannot statx '/srv/magvault/events/*00000063*': No such file or directory
+640 magvault:magvault 2026-12-23 08:17:24.194195907 +0000 /srv/magvault/event_folder/events/20261222T213655Z-00000060-export-done.txt
+640 magvault:magvault 2026-12-23 08:17:23.471227821 +0000 /srv/magvault/event_folder/events/20261222T232015Z-00000061-export-done.txt
+640 magvault:magvault 2026-12-23 08:17:25.409142276 +0000 /srv/magvault/event_folder/events/20261222T232222Z-00000062-export-started.txt
+640 magvault:magvault 2026-12-23 08:17:25.359144483 +0000 /srv/magvault/event_folder/events/20261222T232228Z-00000063-export-done.txt
+      1 
+    109 magvault
+== magvault-scripts members
+magvault-scripts:x:983:llmtest

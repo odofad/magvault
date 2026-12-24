@@ -1,0 +1,8 @@
+Panasonic-AG-CX350 /dev/loop0 ro
+Sony-FDR-AX3 /dev/loop1 ro
+Sony-FX6-ACAE-E116 /dev/loop2 ro
+Sony-FX6-PMHOME /dev/loop3 ro
+Sony-ILCE-7M3 /dev/loop4 ro
+Sony-NEX-VG20 /dev/loop5 ro
+Sony-PXW-FS5 /dev/loop6 ro
+Sony-PXW-FS7 /dev/loop7 ro

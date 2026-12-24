@@ -1,0 +1,27 @@
+09:59:51
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-04 is docked
+rc=0
+2026-12-24T09:59:52Z  INFO   zmag      mag-pull by program mvtestask: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-04 is docked
+2026-12-24T09:59:56Z  INFO   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02: dock zmag-04
+2026_11_27_ServalTest_FX6_Mag20             dock zmag-04        asked by program mvtestask since 2026-12-24 · species run
+### ask again 10:00:52
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for already; it waits
+2026_11_27_ServalTest_FX6_Mag20             dock zmag-04        asked by program mvtestask since 2026-12-24 · species run
+/srv/magvault/event_folder/answers/mvtestask:
+total 40
+drwxr-s--- 2 magvault mvtestask        4 Dec 24 10:00 .
+drwxr-s--x 9 magvault magvault-spool  17 Dec 24 10:00 ..
+-rw-r----- 1 magvault mvtestask      156 Dec 24 10:00 9b5f7c2a-e277-482a-8495-276a6318710b.result
+-rw-r----- 1 magvault mvtestask      176 Dec 24 09:59 d0079b60-cfce-423c-8248-42dbc293d118.result
+
+/srv/magvault/event_folder/inbox/mvtestask:
+total 10
+drwxrws---  2 mvtestask magvault  2 Dec 24 10:00 .
+drwxr-x--x 12 magvault  magvault 12 Dec 24 09:58 ..
+P04.3 PASS. notes: answer has an empty 'project:' line; u's 'since' is a date only; zmags list columns shift for 'not plugged in'

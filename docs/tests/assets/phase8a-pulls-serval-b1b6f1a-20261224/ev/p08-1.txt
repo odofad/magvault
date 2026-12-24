@@ -1,0 +1,14 @@
+P08.1 screens, 150x42 and 120x36 (captures cap-p08-1-*). Set-up: W1-W4 evicted, purged, cleared; zmag-02 and zmag-04 ejected; mvtestask asked for all four (dock zmag-02); after the screens, import: all four back 10:42:59-10:43:47, verified, events 151-154.
+- Dashboard, 4 requests: three rows and "and 1 more: z, then u" at both sizes. 120x36: the wrapped rows start at the panel's left edge ("│zmag-02"), not under the text. (finding)
+- Dashboard F1: says nothing of the Cold pulls row. (note)
+- Zmag strip (Operations): "Cold pulls … · and 3 more · u lists them" whole at both sizes. 120x36 key line drops "Tab" and "↑↓". (note)
+- u list: whole at both. The reason line is cut with "…" and hides "ends 7 d(ays)" (150x42), and more at 120x36. (note)
+- u question: "Cancel the pull of … asked by program mvtestask? y cancel it · n / Esc it stays"; n: "the request stays; nothing was sent". Whole at both.
+- u F1: text whole but badly re-wrapped at both sizes (lines "on it;", "mag is", "add it to" alone). (finding)
+- u empty: "0 mag(s) asked back … none: no mag is asked for"; the key line still offers "x cancel". (note)
+- Settings → a: whole at both; the people WARNING touches the right border at 150x42 ("→ p║"). F1 inside the popup does nothing, and the popup's key line has no F1. (note)
+- Settings F1: names `a` but not c (cold mags) nor p; it says "magvault.conf has no settings yet" while debug: yes is set (Settings shows "none defined"). (note)
+- Key module list: 120x36 cuts fingerprints with … (the right pane shows it whole); the list does not show which reader key may ask. Key F1: says nothing of "may ask for cold mags". (note)
+- Key form: "may ask for cold mags" only by Tab; Down stops at events; with it focused the key line lacks "Space tick"; F1 does nothing in the form. (same finding as P05.1)
+- The answer said "dock zmag-02" but serve pulled W1 from zmag-04 (the first imported): any zmag with a copy serves; the answer names one. (note)
+P08.1 PASS with findings (nothing that matters is cut; no key missing except "Space tick" in the form and F1 in two popups)

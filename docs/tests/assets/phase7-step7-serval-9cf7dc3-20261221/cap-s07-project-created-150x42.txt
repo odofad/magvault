@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                                                          server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║ ▶ Unassigned  · 0 mag(s)  · requires none                        ║│  Unassigned                                                                    │
+║                                                                  ║│  Kind       Unassigned · mags not sorted into a project yet                    │
+║ Open real projects                                               ║│  Requires   none                                                               │
+║   ServalTest  · 0 mag(s)  · requires 25 fps                      ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-21T13:58:09Z                                               │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  fixed: never renamed, closed, approved or merged                              │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Project log (latest first)                                                    │
+║                                                                  ║│  (nothing logged)                                                              │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Mags (0)                                                                      │
+║                                                                  ║│  (none)                                                                        │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · z to a zmag · l lists · r refresh · Esc · F1
+ real project ServalTest created (requires 25 fps)

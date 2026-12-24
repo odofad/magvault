@@ -1,0 +1,9 @@
+14:37:37
+no program has read access (magvault readers add <account>)
+where everything is, for a reader: /srv/magvault/event_folder/readers/share.txt
+rc=0
+magvault readers — programs on this server that may read the archive (admin)
+
+A reader is an account of its own, for a program such as SpeciesNet or the Library. It may
+read and copy the mags, the proxies, the exports and the catalogue (a copy of what the
+database holds). It can change nothing, and never sees the database, the uploads, the logs

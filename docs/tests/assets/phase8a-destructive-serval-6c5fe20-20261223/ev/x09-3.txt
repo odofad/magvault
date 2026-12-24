@@ -1,0 +1,80 @@
+18:32:20
+2026-12-23T18:31:34Z  INFO   library   export-create by magvault: export X09-Full created for ServalTest
+2026-12-23T18:31:34Z  INFO   library   export-add by magvault: 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e added to X09-Full (1 mag(s)); its copy is queued
+2026-12-23T18:31:34Z  INFO   events    event 100 export-started written: 20261223T183134Z-00000100-export-started.txt
+2026-12-23T18:31:35Z  INFO   export    copying 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e into X09-Full
+2026-12-23T18:31:51Z  INFO   encoder   the GPU cannot decode mpeg2video 4:2:2 interlaced (XDROOT/Clip/A019C003_261127DT.MXF in 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e: ffmpeg exit 218: Impossible to convert between the formats suppo
+2026-12-23T18:31:55Z  INFO   export    20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e in X09-Full: copied and checked (12 file(s), 519297028 bytes)
+2026-12-23T18:31:55Z  ERROR  export    X09-Full is copied but not shown: cannot rename /srv/magvault/bins/.exporting-X09-Full to /srv/magvault/bins/X09-Full: Disk quota exceeded (os error 122)
+2026-12-23T18:31:55Z  WARN   export    the export card was not rewritten: cannot write /srv/magvault/bins/.exporting-X09-Full/.exportcard.txt.backup.2059630.4590bd72.tmp: Disk quota exceeded (os error 122)
+2026-12-23T18:32:03Z  INFO   encoder   320p job b6248fec for 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e done: 3 clip(s) on the GPU (default-320p-gpu) in 104 s; fell back: 2 decoded on the CPU
+2026-12-23T18:32:04Z  INFO   events    event 101 proxies-done written: 20261223T183203Z-00000101-proxies-done.txt
+total 325
+drwxrwxr-x+ 15 magvault magvault 15 Dec 23 18:31 .
+drwxr-xr-x  13 magvault magvault 14 Dec 23 08:17 ..
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:31 .exporting-X09-Full
+drwxrwx---+  3 magvault magvault  5 Dec 22 18:34 P-Close
+drwxrwxr-x+  2 magvault magvault  4 Dec 21 21:12 P5-close
+drwxrwx---+  3 magvault magvault  5 Dec 23 08:26 P8a-Ace
+drwxrwx---+  3 magvault magvault  5 Dec 22 18:43 P8a-Acl
+drwxrwx---+  3 magvault magvault  5 Dec 22 23:21 P8a-Fix
+drwxrwx---+  3 magvault magvault  5 Dec 22 21:38 P8a-One
+drwxrwx---+  3 magvault magvault  5 Dec 23 14:49 P8a-Readers
+drwxrwx---+  3 magvault magvault  5 Dec 23 10:55 P8a-Sealed
+drwxrwx---+  3 magvault magvault  5 Dec 22 23:22 P8a-Two
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:02 X04-Gone
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:18 X06-Cold
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:20 X06-Other
+wildraid/magvault/bins	used	1843691520
+wildraid/magvault/bins	available	0
+X09-Full                                ServalTest
+active
+X09-Full|59d34900-687e-426f-b5ac-fd8848c309d7|c199496f-f81b-40a3-b30f-1d2a771dc99e|done||2026-12-23T18:31:34Z|2026-12-23T18:31:55Z
+error: unknown exports action "X09-Full" (see `magvault exports --help`)
+X09-Full                                ServalTest
+total 325
+drwxrwxr-x+ 15 magvault magvault 15 Dec 23 18:31 .
+drwxr-xr-x  13 magvault magvault 14 Dec 23 08:17 ..
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:31 .exporting-X09-Full
+drwxrwx---+  3 magvault magvault  5 Dec 22 18:34 P-Close
+drwxrwxr-x+  2 magvault magvault  4 Dec 21 21:12 P5-close
+drwxrwx---+  3 magvault magvault  5 Dec 23 08:26 P8a-Ace
+drwxrwx---+  3 magvault magvault  5 Dec 22 18:43 P8a-Acl
+drwxrwx---+  3 magvault magvault  5 Dec 22 23:21 P8a-Fix
+drwxrwx---+  3 magvault magvault  5 Dec 22 21:38 P8a-One
+drwxrwx---+  3 magvault magvault  5 Dec 23 14:49 P8a-Readers
+drwxrwx---+  3 magvault magvault  5 Dec 23 10:55 P8a-Sealed
+drwxrwx---+  3 magvault magvault  5 Dec 22 23:22 P8a-Two
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:02 X04-Gone
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:18 X06-Cold
+drwxrwx---+  3 magvault magvault  5 Dec 23 18:20 X06-Other
+X09.3 DB state after the failed rename: done, error NULL (see above) 18:34:25
+wildraid/magvault/bins	1.30G
+rc 0
+wildraid/magvault/bins	none
+18:34:26
+X09-Full
+2026-12-12.log
+2026-12-13.log
+2026-12-16.log
+2026-12-17.log
+2026-12-18.log
+2026-12-19.log
+2026-12-20.log
+2026-12-21.log
+2026-12-22.log
+2026-12-23.log
+2026-12-23T18:31:55Z  ERROR  export    X09-Full is copied but not shown: cannot rename /srv/magvault/bins/.exporting-X09-Full to /srv/magvault/bins/X09-Full: Disk quota exceeded (os error 122)
+2026-12-23T18:31:55Z  WARN   export    the export card was not rewritten: cannot write /srv/magvault/bins/.exporting-X09-Full/.exportcard.txt.backup.2059630.4590bd72.tmp: Disk quota exceeded (os error 122)
+2026-12-23T18:34:46Z  INFO   library   export-add by magvault: 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e added again to X09-Full (1 mag(s)); its copy is queued
+2026-12-23T18:34:51Z  INFO   export    checking 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e in X09-Full
+2026-12-23T18:35:01Z  INFO   export    20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e in X09-Full: already there and checked (12 file(s), 519297028 bytes)
+2026-12-23T18:35:01Z  INFO   export    X09-Full is complete: 1 mag(s), every file checked
+total 52
+drwxrwx---+  3 magvault magvault   5 Dec 23 18:35 .
+drwxrwxr-x+ 15 magvault magvault  15 Dec 23 18:35 ..
+drwxrwx---+  4 magvault magvault   5 Dec 23 18:31 20261127_Lake-Natron_FS7_video_c199496f-f81b-40a3-b30f-1d2a771dc99e
+-rw-r-----+  1 magvault magvault 314 Dec 23 18:35 exportcard.txt
+-rw-r-----+  1 magvault magvault 318 Dec 23 18:35 exportcard.txt.backup
+done||2026-12-23T18:35:01Z
+X09.3 FAIL: export_mags state done/error NULL and Library Details 'X09-Full done' while folder only .exporting-X09-Full (rename quota error); after quota=none, e re-add: complete 18:35:01, .exporting gone

@@ -1,0 +1,21 @@
+alive before: 2026-12-23 10:46:41.561935712 +0000
+start at 10:46:55.416609297
+start rc=0 returned 10:46:55.485005945
+alive fresh at 10:46:56.119829044 after .702012268 s: alive 1798022815 1880771 idle
+active
+MainPID=1880771
+NRestarts=0
+== log since start
+2026-12-23T10:46:55Z  INFO   system    20 mag folder(s) sealed: the upload account cannot reach them any more
+2026-12-23T10:46:55Z  INFO   events    the line events: /srv/magvault/events in path.conf is not used: the events are in /srv/magvault/event_folder/events
+2026-12-23T10:46:55Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T10:46:55Z  INFO   system    serve started (client commits)
+2026-12-23T10:46:55Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T10:46:55Z  INFO   readers   the catalogue for other programs is in /srv/magvault/event_folder/readers
+2026-12-23T10:46:55Z  INFO   export    export worker started: 0 mag(s) waiting
+== counts
+1
+0
+format: app-health/1
+at: 2026-12-23T10:46:56Z
+state: ok

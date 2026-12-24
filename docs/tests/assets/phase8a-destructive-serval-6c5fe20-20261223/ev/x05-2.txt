@@ -1,0 +1,13 @@
+18:05:57
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       4
+zmag-03   backup   here, mounted                     ONLINE    430.1 KB / 2.8 GB     0
+
+auto-backup  off
+copies       none under way
+last copy    2011_05_01_ServalTest_VG20_Mag15 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+ONLINE
+2026-12-23T18:05:45Z  INFO   zmag      Create zmag-03 (backup, mirror) from loop5 loop6 by magvault: zmag-03 created and mounted; serve lists it within a few seconds
+2026-12-23T18:05:49Z  INFO   zmag      zmag-03 (backup) seen for the first time, mounted at /mnt/zmags/zmag-03

@@ -1,0 +1,42 @@
+[1m MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin[0m                                                                                  [38;5;2mserver running[39m
+╔ Queue · running · depth 0 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║[1m Active[0m                                                                                                   ║│                                        │
+║ ▶ custom 2026_11_27_ServalTest_A7III_Mag10  default-320p                                                 ║│[1m  custom job 3f123a51[0m                   │
+║     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   0%  0/1 clip(s)                                           ║│  Mag      ServalTest_A7III_Mag10       │
+║                                                                                                          ║│[38;5;8m  Folder   20261127_Olduvai-Gorge_A7III…[39m│
+║[1m Finished (latest)[0m                                                                                        ║│  Project  ServalTest                   │
+║[38;5;8m   320p   2011_05_01_P-Sync2_VG20_Mag01  default-320p-gpu  · done 11:27[39m                                   ║│  Profile  default-320p                 │
+║[38;5;8m   custom 2026_11_27_ServalTest_A7III_Mag10  default-320p  · done 09:19[39m                                   ║│  Clips    0 of 1                       │
+║[38;5;8m   320p   2011_05_01_P-Sync_VG20_Mag01  default-320p-gpu  · done 09:16[39m                                    ║│  Status   running                      │
+║[38;5;8m   320p   2011_05_01_P-Fix_VG20_Mag02  default-320p-gpu  · done 00:17[39m                                     ║│  Priority +0                           │
+║[38;5;8m   320p   2011_05_01_P-Fix_VG20_Mag01  default-320p-gpu  · done 00:16[39m                                     ║│  Output   …4-80f23f86eaa5/default-320p/│
+║[38;5;8m   custom 2026_11_27_ServalTest_AX53_Mag02  default-320p  · done 00:12[39m                                    ║│[38;5;8m  Not a Magvault proxy; not logged[39m      │
+║[38;5;8m   custom 2026_11_27_ServalTest_A7III_Mag10  default-320p  · done 00:11[39m                                   ║│[38;5;8m  as an asset.[39m                          │
+║[38;5;8m   custom 2026_11_27_ServalTest_A7III_Mag04  default-320p  · done 21/12 21:43[39m                             ║│[38;5;8m  3f123a51-705c-43cc-ac11-93e0db43170a[39m  │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│[1m  Encoder[0m                               │
+║                                                                                                          ║│  GPU · default-320p-gpu · /dev/dri/ren…│
+║                                                                                                          ║│  320p CPU  default-320p                │
+║                                                                                                          ║│  320p GPU  default-320p-gpu            │
+║                                                                                                          ║│[38;5;8m  Rules: aspect kept, exact fps,[39m        │
+║                                                                                                          ║│[38;5;8m  no audio downmix.[39m                     │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+[38;5;8m ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc[39m
+[38;5;2m custom job 3f123a51 for 20261127_Olduvai-Gorge_A7III_video_0633749d… queued: 1 clip(s) to custom_encode/…/default-320p/ (not a proxy)[39m

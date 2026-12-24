@@ -1,0 +1,10 @@
+14:43:58
+$ [magvault-producer] magvault readers 
+error: read access is the admin's to give (the account serve runs as)
+rc=1
+$ [magvault-producer] magvault readers add mvtestlib
+error: read access is the admin's to give (the account serve runs as)
+rc=1
+$ [magvault-producer] magvault readers setup
+error: read access is the admin's to give (the account serve runs as)
+rc=1

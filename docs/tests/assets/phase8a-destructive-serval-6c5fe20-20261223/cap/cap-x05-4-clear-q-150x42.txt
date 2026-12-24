@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Zmag manager  ·  recycle bin  ·  magvault · admin                                                             server running
+╔ Recycle bin · hot & cold ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                                                                    ║
+║ 2 mag(s) hot & cold, 823.9 MB on the server · 2 marked, 823.9 MB                                                                                   ║
+║                                                                                                                                                    ║
+║     mag                       size        copies on                                                                                                ║
+║ ▶ [x] ServalTest_VG20_Mag19   97.6 MB     zmag-02, zmag-03                                                                                         ║
+║   [x] ServalTest_FX6_Mag20    726.3 MB    zmag-02, zmag-03                                                                                         ║
+║                                                                                                                                                    ║
+║ d deletes only the server's working copy; the zmag copies stay.                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                    ╔ Clear from the recycle bin ══════════════════════════════════════════════╗                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Clear 2 mag(s) from the server, 823.9 MB in all:                        ║                                    ║
+║                                    ║    ServalTest_VG20_Mag19  97.6 MB                                        ║                                    ║
+║                                    ║    ServalTest_FX6_Mag20  726.3 MB                                        ║                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Their working copies are deleted; the zmag copies stay.                 ║                                    ║
+║                                    ║  The daily snapshots keep the files of cleared mags for up to 7 nights   ║                                    ║
+║                                    ║  more (they hold 1.0 GB now). Free snapshot space gives it back sooner:  ║                                    ║
+║                                    ║  f on the Dashboard, or `magvault snapshots`.                            ║                                    ║
+║                                    ║  Type yes to clear:  ▏                                                   ║                                    ║
+║                                    ║                                                                          ║                                    ║
+║                                    ║  Enter clear · Esc cancel                                                ║                                    ║
+║                                    ╚══════════════════════════════════════════════════════════════════════════╝                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+║                                                                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · F1 · Esc back
+

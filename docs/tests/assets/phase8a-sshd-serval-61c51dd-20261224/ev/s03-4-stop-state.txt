@@ -1,0 +1,33 @@
+2026-12-24T13:12:38+00:00 serval sshd-session[2799984]: Accepted publickey for magvaultreader from <addr> port 38466 ssh2: ED25519 SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmT
+2026-12-24T13:12:38+00:00 serval sshd-session[2799984]: pam_unix(sshd:session): session opened for user magvaultreader(uid=999) by magvaultreader(uid=0)
+2026-12-24T13:12:47+00:00 serval sshd-session[2800251]: Accepted publickey for magvaultreader from <addr> port 51540 ssh2: ED25519 SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmT
+2026-12-24T13:12:47+00:00 serval sshd-session[2800251]: pam_unix(sshd:session): session opened for user magvaultreader(uid=999) by magvaultreader(uid=0)
+2026-12-24T13:12:47+00:00 serval sshd-session[2800251]: pam_unix(sshd:session): session closed for user magvaultreader
+2026-12-24T13:12:51+00:00 serval sshd-session[2800390]: Accepted publickey for serval from <addr> port 51544 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+
+2026-12-24T13:12:51+00:00 serval sshd-session[2800390]: pam_unix(sshd:session): session opened for user serval(uid=1000) by serval(uid=0)
+2026-12-24T13:12:51+00:00 serval sshd-session[2800390]: pam_unix(sshd:session): session closed for user serval
+2026-12-24T13:12:52+00:00 serval sshd-session[2800481]: Accepted publickey for magvaultreader from <addr> port 51552 ssh2: ED25519 SHA256:0CQL09JzZNGSGOLg44dVP2MBlsUzDVmT
+2026-12-24T13:12:52+00:00 serval sshd-session[2800481]: pam_unix(sshd:session): session opened for user magvaultreader(uid=999) by magvaultreader(uid=0)
+2026-12-24T13:12:56+00:00 serval unix_chkpwd[2800598]: password check failed for user (magvaultreader)
+2026-12-24T13:12:56+00:00 serval sshd-session[2800564]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=<addr>  user=magvaultreade
+2026-12-24T13:12:57+00:00 serval sshd-session[2800564]: Failed password for magvaultreader from <addr> port 50632 ssh2
+2026-12-24T13:12:57+00:00 serval sshd-session[2800564]: Connection closed by authenticating user magvaultreader <addr> port 50632 [preauth]
+2026-12-24T13:13:08+00:00 serval sshd-session[2800898]: Accepted publickey for serval from <addr> port 45242 ssh2: ED25519 SHA256:TaMNQlC4tAZT1M8e+dxRgkQ6buzJFIUKLix7f3q+
+2026-12-24T13:13:08+00:00 serval sshd-session[2800898]: pam_unix(sshd:session): session opened for user serval(uid=1000) by serval(uid=0)
+2026-12-24T13:13:08+00:00 serval sshd-session[2800898]: pam_unix(sshd:session): session closed for user serval
+2026-12-24T13:13:27+00:00 serval sshd-session[2801337]: Connection closed by authenticating user magvaultclient <addr> port 53926 [preauth]
+2026-12-24T13:13:27+00:00 serval sshd-session[2801340]: Connection closed by authenticating user serval <addr> port 53936 [preauth]
+2026-12-24T13:13:27+00:00 serval sshd-session[2801342]: Connection closed by authenticating user magvault <addr> port 53938 [preauth]
+2026-12-24T13:13:28+00:00 serval sshd-session[2801344]: Connection closed by authenticating user magvaultreader <addr> port 53950 [preauth]
+2026-12-24T13:13:28+00:00 serval sshd[2278]: srclimit_penalise: <addr>/32: activating ipv4 penalty of 19 seconds for penalty: failed authentication
+2026-12-24T13:13:28+00:00 serval sshd[2278]: drop connection #0 from [<addr>]:53966 on [<addr>]:22 penalty: failed authentication
+2026-12-24T13:13:28+00:00 serval sshd[2278]: drop connection #0 from [<addr>]:53974 on [<addr>]:22 penalty: failed authentication
+2026-12-24T13:13:37+00:00 serval sshd[2278]: drop connection #0 from [<addr>]:40666 on [<addr>]:22 penalty: failed authentication
+maxauthtries 6
+persourcepenaltyexemptlist none
+maxstartups 10:30:100
+persourcemaxstartups none
+persourcepenalties crash:90 authfail:5 noauth:1 grace-exceeded:10 refuseconnection:10 max:600 min:15 max-sources4:65536 max-sources6:65536 overflow:permissive overflow6:permissive
+active
+13:13:50
+serval@serval:~$ 

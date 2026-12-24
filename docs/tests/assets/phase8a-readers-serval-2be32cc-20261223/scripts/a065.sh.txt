@@ -1,0 +1,5 @@
+cd /; L=/srv/magvault/logs/$(date -u +%F).log; N=$(wc -l < $L)
+sqlite3 -readonly /srv/magvault/db/magvault.sqlite "select status,count(*) from mags group by status" 2>&1
+sqlite3 -readonly /srv/magvault/db/magvault.sqlite "select count(*) from placements"
+date -u +%T; systemctl restart magvault-serve; sleep 8; systemctl is-active magvault-serve; echo pid=$(systemctl show -p MainPID --value magvault-serve)
+echo "== log since restart"; tail -n +$((N+1)) $L | cut -c1-220

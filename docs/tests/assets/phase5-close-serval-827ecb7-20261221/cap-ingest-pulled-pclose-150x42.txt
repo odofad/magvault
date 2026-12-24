@@ -1,0 +1,42 @@
+ MAGVAULT  ·  Ingest  · refreshing…                                                                                                    ● server ready
+┌ 1 Detected ────────────────────┐┌ 2 Card ──────────────────────────────────────────────────────┐┌ System time ─────────────────────────────────────┐
+│                                ││                                                              ││ 21/12/2026  22:53:59                             │
+│  Panasonic AG-CX350    176.6 MB││ pick a card in 1 Detected                                    │└──────────────────────────────────────────────────┘
+│  Panasonic-AG-CX350 · directory││                                                              │┌ 3 Project ───────────────────────────────────────┐
+│  ● files match an ingested mag ││                                                              ││  Project    P-Close (T)  ▾                       │
+│                                ││                                                              ││  Requires   25 fps                               │
+│  Sony FDR-AX53         165.1 MB││                                                              ││  Temp · local · locked (mags assigned)           │
+│  Sony-FDR-AX3 · directory      ││                                                              ││  Camera footage does not meet project            │
+│  ● files match an ingested mag ││                                                              ││  requirements.                                   │
+│                                ││                                                              │└──────────────────────────────────────────────────┘
+│  Sony ILME-FX6         726.3 MB││                                                              │╔ 4 Details ═══════════════════════════════════════╗
+│  Sony-FX6-ACAE-E116 · directory││                                                              │║  Camera     Sony NEX-VG20  ▾                     ║
+│  ● files match an ingested mag ││                                                              │║  Format     AVCHD  ▾                             ║
+│                                ││                                                              │║  Gamma      Rec.709  ▾                           ║
+│  Sony A7 III            97.6 MB││                                                              │║  Gamut      Rec.709  ▾                           ║
+│  Sony-ILCE-7M3 · directory     ││                                                              │║  Shoot day  01/05/2011  guessed                  ║
+│  ● files match an ingested mag ││                                                              │║  Notes      (optional)                           ║
+│                                ││                                                              │║  Model      NEX-VG20E (from card)                ║
+│  Sony NEX-VG20          97.6 MB││                                                              │║▶ Location   Maasai-Mara  ▾                       ║
+│  Sony-NEX-VG20 · directory     ││                                                              │║  Operator   (not set)  ▾                         ║
+│  ● 2 copies · on server        ││                                                              │║ ✓ camera  ✓ gamma/gamut  ✓ location              ║
+│                                ││                                                              │║ ✓ project  ✓ shoot day  ✓ target                 ║
+│  Sony PXW-FS5          232.0 MB││                                                              │║                                                  ║
+│  Sony-PXW-FS5 · directory      ││                                                              │║                                                  ║
+└────────────────────────────────┘└──────────────────────────────────────────────────────────────┘╚══════════════════════════════════════════════════╝
+┌ Ingest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20110501_Maasai-Mara_VG20_video_…                                          │
+│ Next: Pick a card in 1 Detected (Enter).                                                                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 5 Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  [x] Local staging   ████░░░░░░░░░░░░░░░░  2.6 GB used / 11.3 GB free  · 14 on server, kept                                                        │
+│  [x] Server          ready                                                                                                                         │
+│[!] No field backup selected: keep the card until the server confirms.  ·  Staging auto-cleans after two backups (can be disabled).                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Log ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│   route   card → local staging staging → server                                                                                                    │
+│   server  committed                                                                                                                                │
+│   staging kept                                                                                                                                     │
+│ done            Pull Sony-NEX-VG20: ingested mag 2011-05-01 Maasai-Mara VG20                                                                       │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new temp · r rescan · p PULL · o prepare · c clean · y sync · l log · F1 help · Esc dashboard

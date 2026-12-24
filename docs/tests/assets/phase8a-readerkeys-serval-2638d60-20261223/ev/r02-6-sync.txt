@@ -1,0 +1,6 @@
+sync 20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764 (local staging) …
+copying with rsync → magvaultclient@10.66.0.9:20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764/
+
+synced    20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764  (local staging)
+1 synced, 0 failed
+2026-12-23T22:04:59Z  INFO   ingest    Mag 20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764 committed from client claude-vm · 519.3 MB · 12 files, 3 clips · project ServalTest

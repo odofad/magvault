@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+┌ 1 Projects ────────────┐╔ 2 Mags ══════════════════════════════╗┌ 3 Clips ─────────────────────────┐┌ 4 Details ───────────────────────────────────┐
+│                        │║                                      ║│                                  ││                                              │
+│  Unassigned            │║  20110501_Maasai-Mara_VG20_vi… warm  ║│▶  …TE/AVCHD/BDMV/STREAM/00000.MTS││ 2015_01_01_ServalTest_FS5_Mag06              │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│   …IVATE/XDROOT/Clip/Clip0001.MXF││                                              │
+│▶ ServalTest            │║  20110501_Maasai-Mara_VG20_vi… warm  ║│   …IVATE/XDROOT/Clip/Clip0002.MXF││ state     warm                               │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│   …IVATE/XDROOT/Clip/Clip0003.MXF││ camera    sony-pxw-fs5                       │
+│  P-Close (T)           │║  20110501_Lake-Natron_VG20_vi… warm  ║│                                  ││ project   ServalTest (Mag06)                 │
+│  open                  │║  25i, 50 fps · 0/2 logged            ║│                                  ││ shoot day 2015-01-01                         │
+│  P-Fix (T)             │║▶ 20150101_Ngorongoro-Crater_F… warm  ║│                                  ││ location  Ngorongoro-Crater                  │
+│  open                  │║  25, 25i, 50 fps · 0/4 logged        ║│                                  ││ kind      video                              │
+│  P-LetGo (T)           │║  20240717_Serengeti_FX6_video  warm  ║│                                  ││ fps       25, 25i, 50                        │
+│  open                  │║  fps ? · 0/0 logged                  ║│                                  ││ clips     4 (0 logged)                       │
+│  P-Sync (T)            │║  20261127_Olduvai-Gorge_A7III… warm  ║│                                  ││ size      232.0 MB in 24 files               │
+│  open                  │║  50 fps · 0/1 log╔ Export name ═════════════════════════════════════════════╗xports   P8a-Fix done                       │
+│  P-Sync2 (T)           │║  20261127_Olduvai║                                                          ║                                            │
+│  open                  │║  50 fps · 0/1 log║  Export 2015_01_01_ServalTest_FS5_Mag06                  ║ag folder                                   │
+│  P8a-Closed            │║  20261127_Serenge║  whole, as ingested, into a folder in the bins:          ║0150101_Ngorongoro-Crater_FS5_video_        │
+│  closed                │║  50 fps · 0/1 log║  letters, digits, - _ . only                             ║a698ccd-0816-4ac8-8ddd-0543e5f574c1         │
+│                        │║  20261127_Ngorong║  ┌────────────────────────────────────────────────┐      ║ag id                                       │
+│                        │║  25, 25i, 50 fps ║  │ P8a-Fix▏                                       │      ║a698ccd-0816-4ac8-8ddd-0543e5f574c1         │
+│                        │║  20261127_Maasai-║  └────────────────────────────────────────────────┘      ║                                            │
+│                        │║  25i, 50 fps · 0/║  This project's exports (a name of one adds to it):      ║lip  PRIVATE/AVCHD/BDMV/STREAM/00000.MTS    │
+│                        │║  20261127_Maasai-║  P8a-Acl, P8a-Fix, P8a-One                               ║                                            │
+│                        │║  25i, 50 fps · 0/║  A cold mag is pulled back from its zmag first.          ║                                            │
+│                        │║  20261127_Serenge║  Enter export · Esc cancel                               ║                                            │
+│                        │║  25i, 50 fps · 0/╚══════════════════════════════════════════════════════════╝                                            │
+│                        │║  20261127_Serengeti_FX6_video  warm  ║│                                  ││                                              │
+│                        │║  50 fps · 0/2 logged                 ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║ warm = online on server              ║│                                  ││ e export the mag                             │
+│                        │║ cold = on a zmag only                ║│ read-only: mags are              ││ E export the project                         │
+│ open + closed shown    │║ hot & cold = both                    ║│ exported whole                   ││ / search                                     │
+└────────────────────────┘╚══════════════════════════════════════╝└──────────────────────────────────┘└──────────────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

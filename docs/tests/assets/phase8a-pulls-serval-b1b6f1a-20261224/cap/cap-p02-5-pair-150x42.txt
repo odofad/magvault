@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Key module  ·  server (admin)  ·  magvault · admin                                                            server running
+┌ 1 Keys ──────────────┐╔ 2 New key · generate on server ════════════════════════════════════════════════════════════════════════════════════════════╗
+│                      │║                                                                                                                            ║
+│   label (client)     │║ Step 2 of 2  ·  write the private key out now                                                                              ║
+│   serihopper         │║ label (program)  gen                                                                                                       ║
+│   magvault-client    │║ fingerprint                                                                                                                ║
+│   rafiki             │║   SHA256:d0IO+mQYXFEOTMvO5Ry4zlu2tVVeddiZUbfKqzKOF7w                                                                       ║
+│   claude-vm          │║                                                                                                                            ║
+│                      │║ ✓ public key added to reader-keys.txt                                                                                      ║
+│   programs           │║                                                                                                                            ║
+│ ▶ gen                │║ Private key (shown once, to check it)                                                                                      ║
+│                      │║ <private key: first line>                                                                                        ║
+│ 5 keys               │║ <private key line>                                                     ║
+│                      │║ <private key line>                                                     ║
+│                      │║ <private key line>                                                     ║
+│                      │║ <private key line>                                                     ║
+│                      │║ <private key line>                                                                               ║
+│                      │║ <private key: last line>                                                                                          ║
+│                      │║                                                                                                                            ║
+│                      │║ Hand it to the program's machine with w or u: a key copied off the screen can lose or break characters. It is not stored   ║
+│                      │║ after that.                                                                                                                ║
+│                      │║ Esc instead: the private key is discarded and its public key revoked: nobody holds it.                                     ║
+│                      │║                                                                                                                            ║
+│                      │║ Hand over                                                                                                                  ║
+│                      │║   w  Write to a chosen file                                                                                                ║
+│                      │║   u  Write to a mounted USB drive                                                                                          ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│                      │║                                                                                                                            ║
+│ Public keys only.    │║                                                                                                                            ║
+└──────────────────────┘╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ w write to file · u write to USB drive · Esc cancel (private key discarded, public key revoked)
+ reader key gen added (SHA256:d0IO+mQYXFEOTMvO5Ry4zlu2tVVeddiZUbfKqzKOF7w); it may read catalogue

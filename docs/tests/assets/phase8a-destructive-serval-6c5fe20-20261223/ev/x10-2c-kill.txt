@@ -1,0 +1,8 @@
+seen: /srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750M01.XML
+/srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750.MXF
+/srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750R01.BIM at 18:42:49.624
+kill -9 2196360 rc 0 18:42:49.646
+/srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750.MXF
+/srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750M01.XML
+/srv/magvault/bins/.exporting-X10-Kill/20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea/XDROOT/Clip/A019C001_26112750R01.BIM
+serve active pid 2203077 18:42:54

@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault-producer · producer                                                              server running
+╔ Projects ════════════════════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet                   ║│                                                                                │
+║ ▶ Unassigned  · 0 mag(s)  · requires none                        ║│  Unassigned                                                                    │
+║                                                                  ║│  Kind       Unassigned · mags not sorted into a project yet                    │
+║ Open real projects                                               ║│  Requires   none                                                               │
+║   ServalTest  · 13 mag(s)  · requires 25 fps                     ║│  Mags       0                                                                  │
+║                                                                  ║│  Created    2026-12-21T13:58:09Z                                               │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  fixed: never renamed, closed, approved or merged                              │
+║                                                                  ║│                                                                                │
+║                                                                  ║│  Project log (latest first)                                                    │
+║                                                                  ║│  (nothing logged)                                                              │
+║                                ╔ Locations and people ════════════════════════════════════════════════════════════╗                                │
+║                                ║                                                                                  ║                                │
+║                                ║  [Locations]   People                                                            ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║  ▶ Lake-Natron               in use   added by magvault-producer                 ║                                │
+║                                ║    Maasai-Mara               in use   added by magvault-producer                 ║                                │
+║                                ║    Ngorongoro-Crater         in use   added by magvault-producer                 ║                                │
+║                                ║    Olduvai-Gorge             in use   added by magvault-producer                 ║                                │
+║                                ║    Serengeti                 in use   added by magvault-producer                 ║                                │
+║                                ║    Test-Retire               retired  added by magvault-producer                 ║                                │
+║                                ║  5 in use                                                                        ║                                │
+║                                ║                                                                                  ║                                │
+║                                ║  Retire Lake-Natron?                                                             ║                                │
+║                                ║  It leaves the pickers and is never taken again; mags that have it keep it.      ║                                │
+║                                ║  y retire · n / Esc keep it                                                      ║                                │
+║                                ╚══════════════════════════════════════════════════════════════════════════════════╝                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+║                                                                  ║│                                                                                │
+╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen · l lists · r refresh · Esc · F1
+

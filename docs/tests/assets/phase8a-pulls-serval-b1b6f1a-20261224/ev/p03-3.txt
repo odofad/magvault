@@ -1,0 +1,20 @@
+note: e sent to both TUIs; the 120x36 one answered 'refused: … is not online on the server (cold)' for a hot & cold mag
+20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+recycle bin (hot & cold: cold, the folder still on the server)
+  2026_11_27_ServalTest_A7III_Mag18             97.6 MB   zmag-02 zmag-04
+  2026_11_27_ServalTest_A7III_Mag23             97.6 MB   zmag-02 zmag-04
+  2026_11_27_ServalTest_A7III_Mag25             97.6 MB   zmag-02 zmag-04
+  2026_11_27_ServalTest_FX6_Mag20               726.3 MB  zmag-02 zmag-04
+cleared, waiting to be deleted in /srv/magvault/mags
+  none
+1
+recycle bin (hot & cold: cold, the folder still on the server)
+  2026_11_27_ServalTest_A7III_Mag18             97.6 MB   zmag-02 zmag-04
+cleared, waiting to be deleted in /srv/magvault/mags
+  none
+2026_11_27_ServalTest_A7III_Mag18             hot & cold  ServalTest
+2026_11_27_ServalTest_A7III_Mag23             cold        ServalTest
+2026_11_27_ServalTest_A7III_Mag25             cold        ServalTest
+2026_11_27_ServalTest_FX6_Mag20               cold        ServalTest

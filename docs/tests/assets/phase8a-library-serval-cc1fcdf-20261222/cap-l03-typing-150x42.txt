@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Library  ·  magvault · admin                                                                                  server running
+┌ 1 Projects ────────────┐╔ 2 Search ════════════════════════════╗┌ 3 Clips ─────────────────────────┐┌ 4 Details ───────────────────────────────────┐
+│                        │║                                      ║│                                  ││                                              │
+│  Unassigned            │║ ┌────────────────────────────────┐   ║│▶  XDROOT/Clip/PDTV-FX6_3985.MXF  ││ 2026_11_27_ServalTest_FX6_Mag03              │
+│  open                  │║ │ serengeti▏                     │   ║│   XDROOT/Clip/PDTV-FX6_3986.MXF  ││                                              │
+│▶ ServalTest            │║ └────────────────────────────────┘   ║│                                  ││ state     warm                               │
+│  open                  │║  Enter search · Esc close            ║│                                  ││ camera    sony-ilme-fx6                      │
+│  P-Close (T)           │║                                      ║│                                  ││ shoot day 2026-11-27                         │
+│  open                  │║                                      ║│                                  ││ location  Serengeti                          │
+│  P-Fix (T)             │║                                      ║│                                  ││ kind      video                              │
+│  open                  │║                                      ║│                                  ││ fps       50                                 │
+│  P-LetGo (T)           │║                                      ║│                                  ││ clips     2 (0 logged)                       │
+│  open                  │║                                      ║│                                  ││ size      726.3 MB in 12 files               │
+│  P-Sync (T)            │║                                      ║│                                  ││ exports   none                               │
+│  open                  │║                                      ║│                                  ││                                              │
+│  P-Sync2 (T)           │║                                      ║│                                  ││ mag folder                                   │
+│  open                  │║                                      ║│                                  ││ 20261127_Serengeti_FX6_video_                │
+│                        │║                                      ║│                                  ││ 668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5         │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││ clip  XDROOT/Clip/PDTV-FX6_3985.MXF          │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║                                      ║│                                  ││                                              │
+│                        │║ words ANDed: logging, mag names,     ║│                                  ││ e export the mag                             │
+│                        │║ camera, location, project            ║│ read-only: mags are              ││ E export the project                         │
+│ open + closed shown    │║ Enter open · / words · Esc close     ║│ exported whole                   ││ / search                                     │
+└────────────────────────┘╚══════════════════════════════════════╝└──────────────────────────────────┘└──────────────────────────────────────────────┘
+ ServalTest: 13 mag(s)   warm 13   cold 0   pulling 0
+ Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z zmag · d · r · F1 · Esc
+

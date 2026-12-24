@@ -1,0 +1,136 @@
+== G08 2026-12-22T11:30:59Z
+magvault 0.1.0 (1d2da64)
+ok
+rc=0
+schema|10
+mags|19
+projects|7
+clips|40
+jobs|24
+jobs not done|0
+copy_jobs done|3
+fps 25/1|2
+fps 25/1i|15
+fps 50/1|23
+ok
+$ [producer] magvault mags
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag13             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)
+rc=0
+$ [producer] magvault projects
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 12 warning(s) in the project log
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps  · 1 warning(s) in the project log
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps  · 2 warning(s) in the project log
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps  · 1 warning(s) in the project log
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps  · 1 warning(s) in the project log
+rc=0
+$ [magvault] magvault keys
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+rc=0
+$ [magvault] magvault zmags
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       3
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_A7III_Mag04 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+rc=0
+$ [magvault] magvault zmags status zmag-02
+zmag     zmag-02
+state    ONLINE
+layout   mirror
+errors   No known data errors
+scan     none yet
+
+drive           state       read  write  cksum  serial · wwn
+sdb             ONLINE         0      0      0  ZC20L911 · 0x5000c500a280b904
+sdd             ONLINE         0      0      0  314AKTRKFWCC · 0x5000039aabb80159
+rc=0
+$ [magvault] magvault encoder status --all
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+3f123a51  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T11:30:11Z
+ec689242  320p   2011_05_01_P-Sync2_VG20_Mag01  P-Sync2  default-320p-gpu  done     2/2 clip(s)  2026-12-22T11:27:25Z
+a5aaf08a  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T09:19:30Z
+886c0b0f  320p   2011_05_01_P-Sync_VG20_Mag01  P-Sync  default-320p-gpu  done     2/2 clip(s)  2026-12-22T09:16:02Z
+e4a50ec2  320p   2011_05_01_P-Fix_VG20_Mag02  P-Fix  default-320p-gpu  done     2/2 clip(s)  2026-12-22T00:17:57Z
+e3f91582  320p   2011_05_01_P-Fix_VG20_Mag01  P-Fix  default-320p-gpu  done     2/2 clip(s)  2026-12-22T00:16:16Z
+66980d62  custom 2026_11_27_ServalTest_AX53_Mag02  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T00:12:07Z
+f3b7b808  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T00:11:36Z
+b49385ed  custom 2026_11_27_ServalTest_A7III_Mag04  ServalTest  default-320p  done     1/1 clip(s)  2026-12-21T21:43:28Z
+48d8c887  custom 2026_11_27_ServalTest_A7III_Mag13  ServalTest  hevc-hq  done     1/1 clip(s)  2026-12-21T21:43:18Z
+27b8021d  320p   2011_05_01_P-Close_VG20_Mag01  P-Close  default-320p-gpu  done     2/2 clip(s)  2026-12-21T20:54:00Z
+af8a7536  320p   2011_05_01_P-LetGo_VG20_Mag01  P-LetGo  default-320p-gpu  done     2/2 clip(s)  2026-12-21T19:12:48Z
+eab5b9a3  320p   2026_11_27_ServalTest_A7III_Mag13  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-21T19:05:52Z
+4307103e  320p   2011_05_01_ServalTest_VG20_Mag12  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:22:00Z
+a5a42463  320p   2011_05_01_ServalTest_VG20_Mag11  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:21:32Z
+ea485e09  320p   2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-21T14:19:56Z
+a5060925  320p   2026_11_27_ServalTest_FS7_Mag09  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:11:48Z
+37272dba  320p   2026_11_27_ServalTest_FS7_Mag07  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:07:56Z
+2f6b711c  320p   2015_01_01_ServalTest_FS5_Mag06  ServalTest  default-320p-gpu  done     4/4 clip(s)  2026-12-21T14:06:01Z
+e2f0b45e  320p   2011_05_01_ServalTest_VG20_Mag05  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:04:51Z
+f9fe30a2  320p   2026_11_27_ServalTest_A7III_Mag04  ServalTest  default-320p-gpu  done     1/1 clip(s)  2026-12-21T14:04:45Z
+1083f7bb  320p   2026_11_27_ServalTest_FX6_Mag03  ServalTest  default-320p-gpu  done     2/2 clip(s)  2026-12-21T14:04:41Z
+aa1cbd82  320p   2026_11_27_ServalTest_AX53_Mag02  ServalTest  default-320p-gpu  done     3/3 clip(s)  2026-12-21T14:01:20Z
+c0664858  320p   2026_11_27_ServalTest_CX350_Mag01  ServalTest  default-320p-gpu  done     4/4 clip(s)  2026-12-21T14:00:47Z
+rc=0
+== sudoers.d
+total 32
+-r--r----- 1 root root 863 2026-01-14 18:11:51.000000000 +0000 README
+-r--r----- 1 root root 167 2026-12-17 14:15:41.151864934 +0000 llm_runner
+-r--r----- 1 root root 616 2026-12-17 14:15:41.261860015 +0000 llm_runner_reset
+-r--r----- 1 root root 186 2026-12-17 14:15:41.206862475 +0000 llm_runner_setup
+-r--r----- 1 root root  34 2026-12-20 19:19:42.923684001 +0000 magvault-test
+-r--r----- 1 root root  92 2026-12-12 23:45:06.258709238 +0000 magvault-zmag
+-r--r----- 1 root root  35 2026-12-19 23:56:58.223045749 +0000 serval-test-nopasswd
+-r--r----- 1 root root 666 2024-06-12 15:39:52.000000000 +0000 zfs
+== drop-in
+[Service]
+RuntimeDirectory=magvault
+RuntimeDirectoryMode=0755
+RestartPreventExitStatus=78
+ActiveState=active
+RestartPreventExitStatus=78
+MainPID=1456088
+NRestarts=0
+899c45daa5715b426513c51fe86790a745762a177fbaa5c90c16c119d749fdf7  /usr/local/bin/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /usr/lib/magvault/magvault-helper
+899c45daa5715b426513c51fe86790a745762a177fbaa5c90c16c119d749fdf7  /proc/1456088/exe
+== health
+format: app-health/1
+at: 2026-12-22T11:30:22Z
+state: ok
+== path.conf
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+"" . .. cameras client-keys.txt encoders locations.txt magvault.conf path.conf people.txt 
+== serve log WARN/ERROR since install
+2026-12-22T11:27:20Z  WARN   project   project P-Sync2: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6: frame rate mixed: 5
+== dmesg since G00 (last G00 line [317869.443916])
+new lines: 26
+     26 audit

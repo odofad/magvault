@@ -1,0 +1,61 @@
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is hot & cold (copies on zmag-02, zmag-04): its folder stays on the server until it is cleared from the recycle bin
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 cleared from the server; its 726.3 MB are deleted next (sudo); its copies stay on zmag-02, zmag-04
+The files wait in the mags folder: `magvault zmags clear` deletes them (sudo).
+Delete the cleared mags' files needs your sudo password: 
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 deleted
+Connection to 10.66.0.9 closed.
+EXIT 0
+Eject zmag-02 needs your sudo password: 
+zmag-02 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+Eject zmag-04 needs your sudo password: 
+zmag-04 ejected; its drives can be removed
+Connection to 10.66.0.9 closed.
+EXIT 0
+2026_11_27_ServalTest_FX6_Mag20               cold        ServalTest
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  not plugged in (last seen 2026-12-24T10:05:12Z)          1.9 TB                10
+zmag-03   backup   forgotten                                   2.8 GB                0
+zmag-04   backup   not plugged in (last seen 2026-12-24T10:05:17Z)          2.8 GB                4
+
+export P04-Exp created for ServalTest
+20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 added to P04-Exp (1 mag(s)); cold: a pull request for the Zmag manager first
+### program asks 10:05:34
+format: magvault-outcome/1
+status: ok
+project: 
+message: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 is asked for; it comes back once zmag-04 is docked
+2026_11_27_ServalTest_FX6_Mag20             dock zmag-04        for the export P04-Exp since 2026-12-24
+2026_11_27_ServalTest_FX6_Mag20             dock zmag-04        asked by program mvtestask since 2026-12-24 · species run 3
+export   P04-Exp
+
+mags (1: copy, on the server, folder)
+  pulling  cold     20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+cold pulls
+  71b440a5-0ba3-4f26-9cd0-4d78e0985f02  dock_needed
+import 10:06:21
+export   P04-Exp
+
+mags (1: copy, on the server, folder)
+  done     warm     20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+cold pulls
+  71b440a5-0ba3-4f26-9cd0-4d78e0985f02  complete
+no mag is asked for
+2026-12-24T10:06:23Z  INFO   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 from zmag-04 started (rsync, whole mag)
+2026-12-24T10:06:45Z  INFO   zmag      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 pulled back from zmag-04 and verified; online
+2026-12-24T10:06:47Z  INFO   export    copying 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 into P04-Exp
+2026-12-24T10:06:47Z  INFO   events    event 142 mag-pulled written: 20261224T100645Z-00000142-mag-pulled.txt
+2026-12-24T10:07:03Z  INFO   export    20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 in P04-Exp: copied and checked (12 file(s), 726317214 bytes)
+2026-12-24T10:07:03Z  INFO   export    P04-Exp is complete: 1 mag(s), every file checked
+2026-12-24T10:07:05Z  INFO   events    event 143 export-done written: 20261224T100703Z-00000143-export-done.txt
+## 20261224T100645Z-00000142-mag-pulled.txt
+format: magvault-event/1
+seq: 142
+event: mag-pulled
+at: 2026-12-24T10:06:45Z
+mag: 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+mag_id: 71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+mag_path: /srv/magvault/mags/20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02
+zmag: zmag-04
+asked_by: magvault, program mvtestask

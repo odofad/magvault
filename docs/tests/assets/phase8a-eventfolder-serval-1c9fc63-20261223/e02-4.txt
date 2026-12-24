@@ -1,0 +1,5 @@
+ MAGVAULT  ·  server  ·  Dashboard  ·  magvault · admin                                                                                server running
+after q:
+1833743 serval         00:03 bash -c sudo -u magvault tmux capture-pane -p -t p5tui | head -1; sudo -u magvault tmux send-keys -t p5tui q; sleep 3; echo "after q:"; ps -eo pid,user,etime,args | grep -E "[m]agvault .*ui" ; sudo -u magvault tmux ls 2>&1; echo "magvault ui processes: $(pgrep -fc "magvault.* ui")"
+no server running on /tmp/tmux-1001/default
+magvault ui processes: 1

@@ -1,0 +1,36 @@
+ MAGVAULT  ·  server  ·  Project manager  ·  magvault · admin                                            server running
+╔ Projects ══════════════════════════════════════════╗┌ Details ───────────────────────────────────────────────────────┐
+║ Unassigned: mags not sorted into a project yet     ║│                                                                │
+║ ▶ Unassigned  · 0 mag(s)  · requires none          ║│  Unassigned                                                    │
+║                                                    ║│  Kind       Unassigned · mags not sorted into a project yet    │
+║ Open real projects                                 ║│  Requires   none                                               │
+║   ServalTest  · 13 mag(s)  · requires 25 fps       ║│  Mags       0                                                  │
+║                                                    ║│  Created    2026-12-21T13:58:09Z                               │
+║ Temp projects (T): waiting for a producer          ║│                                                                │
+║   P-Close (T)  · 1 mag(s)  · requires 25 fps       ║│  fixed: never renamed, closed, approved or merged              │
+║   P-LetGo (T)  · 1 mag(s)  · requires 25 fps       ║│                                                                │
+║           ╔ New real project ════════════════════════════════════════════════════════════════════════════╗           │
+║           ║                                                                                              ║           │
+║           ║  A real project, offered at ingest.                                                          ║           │
+║           ║                                                                                              ║           │
+║           ║  ▶ Name        bad|name▏                                                                     ║           │
+║           ║    Frame rate  ◀ required ▶                                                                  ║           │
+║           ║    Resolution  ◀ none ▶                                                                      ║           │
+║           ║    GOP         ◀ none ▶                                                                      ║           │
+║           ║    Notes                                                                                     ║           │
+║           ║                                                                                              ║           │
+║           ║  project name contains '|', which is the card field separator: "bad|name"                    ║           │
+║           ║                                                                                              ║           │
+║           ║  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel                ║           │
+║           ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+║                                                    ║│                                                                │
+╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
+ ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen · z zmag · l lists · r · Esc · F1
+

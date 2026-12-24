@@ -1,0 +1,17 @@
+== 13:53:56 stop serve
+inactive
+== cuda folders
+format: magvault-reader-folders/1
+folder: catalogue
+folder: mags
+pulls: yes
+rc=0
+== cuda copies a mag
+rc=0
+20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0: 12 same, 0 different, 0 missing
+== serval login
+login-ok serval 13:54:12
+inactive
+== 13:54:12 start serve
+active
+S03.6 PASS

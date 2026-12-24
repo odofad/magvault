@@ -1,0 +1,56 @@
+### events/
+error: command refused by the Magvault gate: events/ is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### exports/
+error: command refused by the Magvault gate: exports/ is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### catalogue-people/
+error: command refused by the Magvault gate: catalogue-people/ is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### /etc/passwd
+error: command refused by the Magvault gate: /etc/passwd is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### mags/../db/
+/usr/bin/rrsync error: do not use .. in arg (anchor the path at the root of your restricted dir)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### mags/../../config/
+/usr/bin/rrsync error: do not use .. in arg (anchor the path at the root of your restricted dir)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### proxies/../../db/
+/usr/bin/rrsync error: do not use .. in arg (anchor the path at the root of your restricted dir)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### {mags,/etc}/
+error: command refused by the Magvault gate: \{mags,/etc\}/ is not in what this key may read (catalogue/, mags/, proxies/)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### two folders
+error: command refused by the Magvault gate: one folder at a time
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### two folders (one arg)
+/usr/bin/rrsync error: post-realpath open failed (race detected):  proxies/ No such file or directory
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+### catalogue/../library/
+/usr/bin/rrsync error: do not use .. in arg (anchor the path at the root of your restricted dir)
+rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+rsync error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]
+exit 12
+== what arrived:

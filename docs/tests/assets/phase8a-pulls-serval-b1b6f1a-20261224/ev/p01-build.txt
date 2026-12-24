@@ -1,0 +1,8 @@
+2026-12-24T09:25:01Z
+b1b6f1a0f3ab60f140ece1d27f89dcb39872797c
+git-rc=0
+b1b6f1a test plan: programs ask for cold mags on serval, and the reader-keys fixes
+   Compiling magvault v0.1.0 (/home/magvault/magvault)
+    Finished `release` profile [optimized] target(s) in 6m 39s
+rc=0
+2026-12-24T09:31:42Z

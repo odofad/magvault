@@ -1,0 +1,11 @@
+adding early (SHA256:YHA7eQnWss07P84zEPXjD/7fjC/QSqO2weH7ZtF81B4)
+reader key early added (SHA256:YHA7eQnWss07P84zEPXjD/7fjC/QSqO2weH7ZtF81B4); it may read mags
+rc 0
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+early                             ssh-ed25519           SHA256:YHA7eQnWss07P84zEPXjD/7fjC/QSqO2weH7ZtF81B4
+  a program's key, reads: mags
+WARNING: reader keys cannot log in: magvaultreader has no read access; Settings → a → m, or `magvault readers add magvaultreader`

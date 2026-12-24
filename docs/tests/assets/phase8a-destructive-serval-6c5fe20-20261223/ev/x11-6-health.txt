@@ -1,0 +1,29 @@
+2026-12-23T18:53:15Z  INFO   system    serve stopped
+2026-12-23T18:53:16Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T18:53:16Z  INFO   system    serve started (client commits)
+2026-12-23T18:53:16Z  INFO   events    event files for outside scripts are written to /srv/magvault/event_folder/events
+2026-12-23T18:53:16Z  INFO   export    export worker started: 0 mag(s) waiting
+2026-12-23T18:55:11Z  INFO   snapshots  Set up the daily snapshots: /etc/magvault/snapshots.conf written: wildraid/magvault/mags, wildraid/magvault/proxies
+2026-12-23T18:55:11Z  INFO   snapshots  Set up the daily snapshots: last night's snapshots are there; none taken now
+2026-12-23T18:55:11Z  INFO   snapshots  Set up the daily snapshots by magvault: a snapshot of the mags and the proxies is taken every night, and the 7 newest are kept
+2026-12-23T18:55:56Z  INFO   zmag      zmag-forget by magvault: zmag-03 forgotten: its 2 copy(ies) no longer count (they come back only by copying again)
+2026-12-23T18:56:33Z  INFO   readers   Take read access from mvtestreader: mvtestreader taken out of the group magvault-readers
+2026-12-23T18:56:33Z  INFO   readers   Take read access from mvtestreader by magvault: mvtestreader has no read access any more, from its next start; stop it if it runs now
+2026-12-23T18:56:35Z  INFO   readers   Take read access from mvtestlib: mvtestlib taken out of the group magvault-library
+2026-12-23T18:56:35Z  INFO   readers   Take read access from mvtestlib: mvtestlib taken out of the group magvault-readers
+2026-12-23T18:56:35Z  INFO   readers   Take read access from mvtestlib by magvault: mvtestlib has no read access any more, from its next start; stop it if it runs now
+format: app-health/1
+at: 2026-12-23T18:57:17Z
+state: problem
+problem: copy of 20110501_Lake-Natron_VG20_video_ca6919c6-d80b-4697-9fc1-8f998c5ef39c on zmag-03 suspect
+problem: copy of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 on zmag-03 suspect
+clip_field_times    encoder_job_clips   files               project_log       
+clip_people         encoder_jobs        mag_projects        projects          
+clip_tags           event_outbox        mags                tags              
+clips               export_mags         meta                zmags             
+cold_pull_requests  exports             people            
+copy_jobs           failing_drives      placements        
+zmag-02|primary|2026-12-23T18:58:02Z|
+zmag-03|backup|2026-12-23T18:24:19Z|
+ca6919c6|zmag-03|suspect|2026-12-23T18:09:58Z|2026-12-23T18:09:58Z|zmag forgotten|
+71b440a5|zmag-03|suspect|2026-12-23T18:11:24Z|2026-12-23T18:11:24Z|zmag forgotten|

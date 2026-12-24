@@ -1,0 +1,51 @@
+2026-12-22T00:05:39Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+bash: line 6: /srv/magvault/logs/2026-12-22.log: No such file or directory
+active
+pid=1263399
+91a27fa8e3d191f11e305614c1da22813abe3d1ba846713d76a3bd03b781d183  /home/magvault/magvault/target/release/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /home/magvault/magvault/target/release/magvault-helper
+91a27fa8e3d191f11e305614c1da22813abe3d1ba846713d76a3bd03b781d183  /usr/local/bin/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /usr/lib/magvault/magvault-helper
+91a27fa8e3d191f11e305614c1da22813abe3d1ba846713d76a3bd03b781d183  /proc/1263399/exe
+magvault 0.1.0 (b965c55)
+ok
+rc=0
+== log since restart
+2026-12-22T00:05:39Z  INFO   system    serve stopped
+2026-12-22T00:05:41Z  INFO   system    frame rate read again in 20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55: CONTENTS/AVCLIP/001GW5GN.MXF 12.5i → 25i
+2026-12-22T00:05:41Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-22T00:05:41Z  INFO   system    serve started (client commits)
+2026-12-22T00:05:41Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+schema_version|10
+fk-done
+== client
+91a27fa8e3d191f11e305614c1da22813abe3d1ba846713d76a3bd03b781d183  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (b965c55)
+== F01.3 second restart 2026-12-22T00:05:56Z
+active
+pid=1263693
+91a27fa8e3d191f11e305614c1da22813abe3d1ba846713d76a3bd03b781d183  /proc/1263693/exe
+2026-12-22T00:05:57Z  INFO   system    serve stopped
+2026-12-22T00:05:57Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-22T00:05:57Z  INFO   system    serve started (client commits)
+2026-12-22T00:05:57Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+count frame-rate lines today: 1
+0
+== F01.4 2026-12-22T00:06:10Z
+mag      2026_11_27_ServalTest_CX350_Mag01
+folder   20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+project  ServalTest
+state    warm
+rate     25i, 50
+
+CONTENTS/AVCLIP/001GW5GN.MXF                        320p ready
+PRIVATE/AVCHD/BDMV/STREAM/00000.MTS                 320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV  320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C002_261127_L34B.MOV  320p ready
+25/1|2
+25/1i|11
+50/1|19

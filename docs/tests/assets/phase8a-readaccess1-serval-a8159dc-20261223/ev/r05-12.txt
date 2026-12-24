@@ -1,0 +1,24 @@
+10:53:28.469591123
+find: Failed to change directory: /home/serval: Permission denied
+find: Failed to restore initial working directory: /home/serval: Permission denied
+2770 magvaultclient:magvault-spool 4 claude-vm
+2750 magvaultclient:magvault-spool 6 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+2770 magvaultclient:magvault-spool 2 library
+1 231812 /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/MP_ROOT/100PNV01/M2U00001.MPG
+stat: cannot statx '/srv/magvault/mags/.incoming/.clients/claude-vm/second-name': No such file or directory
+10:53:28.804270994
+ready made rc=0 10:53:28.848430387
+10:53:28.906180565
+== R05.2
+format: magvault-commit-result/1
+error: cannot move /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/ascmhl into /srv/magvault/mags/.sealing-20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: Permission denied (os error 13)
+
+-- log
+2026-12-23T10:53:28Z  ERROR  ingest    Upload 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61 from client claude-vm refused; nothing committed
+  cannot move /srv/magvault/mags/.incoming/.clients/claude-vm/20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61/ascmhl into /srv/magvault/mags/.sealing-20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61: Permission denied (os error 13)
+-- mags/: 0 folder(s) named 9f19e285; .sealing: 1
+-- claude-vm upload folder:
+2770 magvaultclient:magvault-spool 4 claude-vm
+2750 magvaultclient:magvault-spool 6 20110501_Serengeti_VG20_video_9f19e285-4605-450e-bdfd-1769618c9a61
+2770 magvaultclient:magvault-spool 2 library
+stat: cannot statx '/srv/magvault/mags/.incoming/.clients/claude-vm/second-name': No such file or directory

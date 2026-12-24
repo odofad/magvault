@@ -1,0 +1,391 @@
+2026-12-23T08:05:54Z
+ok
+schema|12
+total 8388
+drwx------   5 magvault magvault             4096 Dec 23 08:05 .
+drwxr-x---+ 27 magvault magvault             4096 Dec 23 08:05 ..
+drwxr-xr-x+  5 magvault magvault-producer    4096 Dec 22 00:07 config
+drwxr-xr-x   2 root     magvault-producer    4096 Dec 16 00:28 etc-magvault
+-rwxr-xr-x   1 root     root              7294184 Dec 22 23:18 magvault
+-rwxr-xr-x   1 root     root               898344 Dec 22 23:18 magvault-helper
+-rw-r--r--   1 root     root                  354 Dec 12 23:45 magvault-serve.service
+drwxr-xr-x   2 root     root                 4096 Dec 21 20:50 magvault-serve.service.d
+-rw-r--r--   1 magvault magvault           368640 Dec 23 08:05 magvault.sqlite
+31abd9df6232abea7d520964110cd7805793b0cf6b55cec479fab15e913d737a  /home/magvault/backup-20261223-pre1c9fc63/magvault.sqlite
+992fcf4d8ef328063e9450ff72be7536b518efae83c3f6446b20a3630b4d4c7f  /home/magvault/backup-20261223-pre1c9fc63/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /home/magvault/backup-20261223-pre1c9fc63/magvault-helper
+== start state
+magvault 0.1.0 (d0e4037)
+mags|19
+projects|8
+clips|40
+jobs|24
+$ [magvault] magvault projects --all
+00000000-0000-4000-8000-000000000000  Unassigned  requires none
+7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 14 warning(s) in the project log
+77504ecb-37c3-4470-8d0b-720b0f840a91  P-Close (T)  requires 25 fps  · 1 warning(s) in the project log
+c80427a2-48ef-4057-abe9-8207c28175df  P-Fix (T)  requires 25 fps  · 2 warning(s) in the project log
+9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
+4f17af32-b89e-4bbb-b0f4-4c87f41fc511  P-Sync (T)  requires 25 fps  · 1 warning(s) in the project log
+8b26892d-ed8f-448d-b5d2-de4ca2f01081  P-Sync2 (T)  requires 25 fps  · 1 warning(s) in the project log
+7e8b6969-a65b-49a4-8797-97d3913be655  P8a-Closed  requires 25 fps  · closed
+rc=0
+$ [magvault] magvault mags
+mag                                           state       project
+2011_05_01_ServalTest_VG20_Mag05              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag11              warm        ServalTest
+2011_05_01_ServalTest_VG20_Mag12              warm        ServalTest
+2015_01_01_ServalTest_FS5_Mag06               warm        ServalTest
+2024_07_17_ServalTest_FX6_Mag08               warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag04             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag10             warm        ServalTest
+2026_11_27_ServalTest_A7III_Mag13             warm        ServalTest
+2026_11_27_ServalTest_AX53_Mag02              warm        ServalTest
+2026_11_27_ServalTest_CX350_Mag01             warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag07               warm        ServalTest
+2026_11_27_ServalTest_FS7_Mag09               warm        ServalTest
+2026_11_27_ServalTest_FX6_Mag03               warm        ServalTest
+2011_05_01_P-Close_VG20_Mag01                 warm        P-Close (T)
+2011_05_01_P-Fix_VG20_Mag01                   warm        P-Fix (T)
+2011_05_01_P-Fix_VG20_Mag02                   warm        P-Fix (T)
+2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
+2011_05_01_P-Sync_VG20_Mag01                  warm        P-Sync (T)
+2011_05_01_P-Sync2_VG20_Mag01                 warm        P-Sync2 (T)
+rc=0
+$ [magvault] magvault exports
+export                                  project
+P-Close                                 P-Close (T)
+P8a-Acl                                 ServalTest
+P8a-Fix                                 ServalTest
+P8a-One                                 ServalTest
+P8a-Two                                 ServalTest
+rc=0
+$ [magvault] magvault bins
+name      project             date        status   mags
+P-Close   P-Close             2026-12-22  done     1 done
+P8a-Acl   ServalTest          2026-12-22  done     1 done
+P8a-Fix   ServalTest          2026-12-22  done     1 done
+P8a-One   ServalTest          2026-12-22  done     1 done
+P8a-Two   ServalTest          2026-12-22  done     1 done
+P5-close  —                               no card  an old clip-list card (magvault-exportcard/1, before D35): not an export
+rc=0
+$ [magvault] magvault zmags
+zmag      role     where                             health    used / size           copies
+zmag-02   primary  here, mounted                     ONLINE    1.6 GB / 1.9 TB       3
+
+auto-backup  off
+copies       none under way
+last copy    2026_11_27_ServalTest_A7III_Mag04 → zmag-02 done
+pulls        none open
+bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+rc=0
+$ [magvault] magvault zmags mags
+mag                                           project             size      copies
+2011_05_01_P-Close_VG20_Mag01                 P-Close             97.6 MB   zmag-02
+2011_05_01_P-Fix_VG20_Mag01                   P-Fix               97.6 MB   none
+2011_05_01_P-Fix_VG20_Mag02                   P-Fix               97.6 MB   none
+2011_05_01_P-LetGo_VG20_Mag01                 P-LetGo             97.6 MB   none
+2011_05_01_P-Sync2_VG20_Mag01                 P-Sync2             97.6 MB   none
+2011_05_01_P-Sync_VG20_Mag01                  P-Sync              97.6 MB   none
+2011_05_01_ServalTest_VG20_Mag05              ServalTest          97.6 MB   none
+2011_05_01_ServalTest_VG20_Mag11              ServalTest          97.6 MB   none
+2011_05_01_ServalTest_VG20_Mag12              ServalTest          97.6 MB   none
+2015_01_01_ServalTest_FS5_Mag06               ServalTest          232.0 MB  none
+2024_07_17_ServalTest_FX6_Mag08               ServalTest          755.2 KB  none
+2026_11_27_ServalTest_A7III_Mag04             ServalTest          97.6 MB   zmag-02
+2026_11_27_ServalTest_A7III_Mag10             ServalTest          97.6 MB   none
+2026_11_27_ServalTest_A7III_Mag13             ServalTest          97.6 MB   zmag-02
+2026_11_27_ServalTest_AX53_Mag02              ServalTest          165.1 MB  none
+2026_11_27_ServalTest_CX350_Mag01             ServalTest          176.6 MB  none
+2026_11_27_ServalTest_FS7_Mag07               ServalTest          519.3 MB  none
+2026_11_27_ServalTest_FS7_Mag09               ServalTest          519.3 MB  none
+2026_11_27_ServalTest_FX6_Mag03               ServalTest          726.3 MB  none
+rc=0
+$ [magvault] magvault keys
+label                             type                  fingerprint
+serihopper                        ssh-ed25519           SHA256:H5NnrS4CzforCWboG6dAzubdKgjwPZ+5YPX7lvP250g
+magvault-client                   ssh-ed25519           SHA256:Oab+Hj2um8k2JZTL+ZRWMSKVqwd8sNhK0JIyf9ux0qc
+rafiki                            ssh-ed25519           SHA256:qFKQTzn6kKkKEkMup3u4F9H+5PxXxowtocFgY1mYpcw
+claude-vm                         ssh-ed25519           SHA256:Ne2ovBxPyfEL4pt9aN0Jl56AX+4XGUgW5cbQeonS/nc
+rc=0
+$ [magvault] magvault encoder status
+encoder  GPU · default-320p-gpu · /dev/dri/renderD128
+queue    running
+3f123a51  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T11:30:11Z
+ec689242  320p   2011_05_01_P-Sync2_VG20_Mag01  P-Sync2  default-320p-gpu  done     2/2 clip(s)  2026-12-22T11:27:25Z
+a5aaf08a  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T09:19:30Z
+886c0b0f  320p   2011_05_01_P-Sync_VG20_Mag01  P-Sync  default-320p-gpu  done     2/2 clip(s)  2026-12-22T09:16:02Z
+e4a50ec2  320p   2011_05_01_P-Fix_VG20_Mag02  P-Fix  default-320p-gpu  done     2/2 clip(s)  2026-12-22T00:17:57Z
+e3f91582  320p   2011_05_01_P-Fix_VG20_Mag01  P-Fix  default-320p-gpu  done     2/2 clip(s)  2026-12-22T00:16:16Z
+66980d62  custom 2026_11_27_ServalTest_AX53_Mag02  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T00:12:07Z
+f3b7b808  custom 2026_11_27_ServalTest_A7III_Mag10  ServalTest  default-320p  done     1/1 clip(s)  2026-12-22T00:11:36Z
+b49385ed  custom 2026_11_27_ServalTest_A7III_Mag04  ServalTest  default-320p  done     1/1 clip(s)  2026-12-21T21:43:28Z
+48d8c887  custom 2026_11_27_ServalTest_A7III_Mag13  ServalTest  hevc-hq  done     1/1 clip(s)  2026-12-21T21:43:18Z
+… 14 older finished job(s): magvault encoder status --all
+rc=0
+== ls -la bins
+total 150
+drwxrwxr-x+  8 magvault magvault  8 2026-12-22 23:22:28.791493921 +0000 .
+drwxr-xr-x  13 magvault magvault 13 2026-12-13 16:28:45.414342613 +0000 ..
+drwxrwx---+  3 magvault magvault  5 2026-12-22 18:34:24.166956060 +0000 P-Close
+drwxrwxr-x+  2 magvault magvault  4 2026-12-21 21:12:36.694126605 +0000 P5-close
+drwxrwx---+  3 magvault magvault  5 2026-12-22 18:43:25.751072994 +0000 P8a-Acl
+drwxrwx---+  3 magvault magvault  5 2026-12-22 23:21:16.234694290 +0000 P8a-Fix
+drwxrwx---+  3 magvault magvault  5 2026-12-22 21:38:20.473283582 +0000 P8a-One
+drwxrwx---+  3 magvault magvault  5 2026-12-22 23:22:28.846491495 +0000 P8a-Two
+/srv/magvault/bins
+/srv/magvault/bins/P-Close
+/srv/magvault/bins/P-Close/exportcard.txt
+/srv/magvault/bins/P-Close/20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8
+/srv/magvault/bins/P-Close/exportcard.txt.backup
+/srv/magvault/bins/P8a-One
+/srv/magvault/bins/P8a-One/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
+/srv/magvault/bins/P8a-One/exportcard.txt
+/srv/magvault/bins/P8a-One/exportcard.txt.backup
+/srv/magvault/bins/P8a-Acl
+/srv/magvault/bins/P8a-Acl/exportcard.txt.backup
+/srv/magvault/bins/P8a-Acl/exportcard.txt
+/srv/magvault/bins/P8a-Acl/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
+/srv/magvault/bins/P8a-Fix
+/srv/magvault/bins/P8a-Fix/exportcard.txt.backup
+/srv/magvault/bins/P8a-Fix/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
+/srv/magvault/bins/P8a-Fix/exportcard.txt
+/srv/magvault/bins/P5-close
+/srv/magvault/bins/P5-close/exportcard.txt
+/srv/magvault/bins/P5-close/exportcard.txt.backup
+/srv/magvault/bins/P8a-Two
+/srv/magvault/bins/P8a-Two/exportcard.txt.backup
+/srv/magvault/bins/P8a-Two/20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+/srv/magvault/bins/P8a-Two/exportcard.txt
+# file: /srv/magvault/bins
+# owner: magvault
+# group: magvault
+user::rwx
+user:magvaultclient:r-x
+group::r-x
+group:magvault-bins:rwx
+mask::rwx
+other::r-x
+default:user::rwx
+default:user:magvaultclient:r-x
+default:group::r-x
+default:group:magvault-bins:rwx
+default:mask::rwx
+default:other::r-x
+
+== events last
+total 545
+-rw-r----- 1 magvault magvault-scripts 189 2026-12-22 23:22:29.351469223 +0000 20261222T232228Z-00000063-export-done.txt
+-rw-r----- 1 magvault magvault-scripts 297 2026-12-22 23:22:22.947751655 +0000 20261222T232222Z-00000062-export-started.txt
+-rw-r----- 1 magvault magvault-scripts 189 2026-12-22 23:20:17.495285864 +0000 20261222T232015Z-00000061-export-done.txt
+-rw-r----- 1 magvault magvault-scripts 189 2026-12-22 21:36:55.972011255 +0000 20261222T213655Z-00000060-export-done.txt
+-rw-r----- 1 magvault magvault-scripts 189 2026-12-22 21:26:56.877438950 +0000 20261222T212655Z-00000059-export-done.txt
+-rw-r----- 1 magvault magvault-scripts 299 2026-12-22 21:26:48.345815303 +0000 20261222T212648Z-00000058-export-started.txt
+-rw-r----- 1 magvault magvault-scripts 189 2026-12-22 18:43:26.057059500 +0000 20261222T184325Z-00000057-export-done.txt
+== sudoers.d
+total 28
+-r--r----- 1 root root 863 2026-01-14 18:11:51.000000000 +0000 README
+-r--r----- 1 root root 167 2026-12-17 14:15:41.151864934 +0000 llm_runner
+-r--r----- 1 root root 616 2026-12-17 14:15:41.261860015 +0000 llm_runner_reset
+-r--r----- 1 root root 186 2026-12-17 14:15:41.206862475 +0000 llm_runner_setup
+-r--r----- 1 root root  92 2026-12-12 23:45:06.258709238 +0000 magvault-zmag
+-r--r----- 1 root root  35 2026-12-19 23:56:58.223045749 +0000 serval-test-nopasswd
+-r--r----- 1 root root 666 2024-06-12 15:39:52.000000000 +0000 zfs
+== group
+magvault-bins:x:1005:
+getent rc=0
+== bins fs
+  File: "/srv/magvault/bins"
+    ID: 3462416500d0301b Namelen: 255     Type: zfs
+Block Size: 1048576    Fundamental block size: 1048576
+Blocks: Total: 1839214    Free: 1838525    Available: 1838525
+Inodes: Total: 3765301144 Free: 3765300976
+TARGET             SOURCE                 FSTYPE OPTIONS
+/srv/magvault/bins wildraid/magvault/bins zfs    rw,noatime,xattr,posixacl,casesensitive
+TARGET             SOURCE                 FSTYPE OPTIONS
+/srv/magvault/mags wildraid/magvault/mags zfs    rw,noatime,xattr,posixacl,casesensitive
+Filesystem                 1B-blocks       Used     Available Use% Mounted on
+wildraid/magvault/bins 1928555659264  722468864 1927833190400   1% /srv/magvault/bins
+wildraid/magvault/mags 1930058268672 2225078272 1927833190400   1% /srv/magvault/mags
+== drop-in
+[Service]
+RuntimeDirectory=magvault
+RuntimeDirectoryMode=0755
+RestartPreventExitStatus=78
+== path.conf
+c72b6eb69e30174586f6da0eb737f672932486b485ea6de014334da3fe4376ae  /home/magvault/config/path.conf
+== dmesg
+dmesg error-ish count: 0
+[392644.343605] audit: type=1400 audit(1798013112.156:2408): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=1827899 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+1226
+active
+MainPID=1680214
+== path.conf
+format: magvault-path/1
+# All roots used by Magvault. Relative paths resolve against this config directory.
+mags: /srv/magvault/mags
+# Ingest copies land in `incoming` and are renamed into `mags` once verified.
+# It lives inside the mags dataset (same filesystem, atomic rename). Never /tmp.
+incoming: /srv/magvault/mags/.incoming
+proxies: /srv/magvault/proxies
+custom_encode: /srv/magvault/custom_encode
+bins: /srv/magvault/bins
+db: /srv/magvault/db
+logs: /srv/magvault/logs
+cameras: cameras
+encoders: encoders
+telemetry_live: /dev/shm/magvault-telemetry.json
+telemetry_disk: /srv/magvault/state/telemetry-latest.json
+events: /srv/magvault/events
+== id
+uid=1001(magvault) gid=1001(magvault) groups=1001(magvault),44(video),991(render),1002(magvault-spool),1003(magvault-producer)
+uid=1002(magvault-producer) gid=1003(magvault-producer) groups=1003(magvault-producer)
+uid=1003(magvaultclient) gid=1002(magvault-spool) groups=1002(magvault-spool)
+== gate lines (key bodies cut)
+restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client rafiki" ssh-ed25519 <key cut> magvault-dit-rafiki
+restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client serihopper" ssh-ed25519 <key cut> magvault-dit-serihopper
+restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/mags/.incoming/.results --client magvault-client" ssh-ed25519 <key cut> magvault client mvtest@magvault-client (dora VM, test only)
+783f5983a3a20cea9c5faf07e5c4c4a7ff8d407860442367ad0ed509d2598774  /home/magvaultclient/.ssh/authorized_keys
+f5f0b40412fd9a84b787d967efbcb576728d398e8d40d0d32c825004a04a4999  /etc/ssh/sshd_config
+600 magvaultclient:magvault-spool 2026-12-16 02:00:58.276901000 +0000 /home/magvaultclient/.ssh/authorized_keys
+644 root:root 2026-10-08 16:36:04.000000000 +0000 /etc/ssh/sshd_config
+== sshd_config.d
+total 12
+-rw------- 1 root root  27 Dec 12 22:55 50-cloud-init.conf
+-rw-r--r-- 1 root root 607 Dec 18 22:38 60-magvault-keys.conf
+-rw-r--r-- 1 root root 579 Dec 16 14:30 60-magvault-keys.conf.pre-20261219
+6bf43c7543d384fe7c3442bd97b1c91b9da62b51521184b6c1e421a7ef8bac1d  /etc/ssh/sshd_config.d/50-cloud-init.conf
+ec77b2e5f4d5a07c2442f5a887717905d3b4966a49307b49f586e740fadd1dfb  /etc/ssh/sshd_config.d/60-magvault-keys.conf
+0101a38c98a562e7ac550c82c7a6e7ff7ac6317148bc867c436a935948b47293  /etc/ssh/sshd_config.d/60-magvault-keys.conf.pre-20261219
+== events last file
+20261222T232228Z-00000063-export-done.txt
+format: magvault-event/1
+seq: 63
+event: export-done
+at: 2026-12-22T23:22:28Z
+export: P8a-Two
+export_id: 830df866-a85d-4982-91d2-a81591b100cd
+export_path: /srv/magvault/bins/P8a-Two
+mags: 1
+== dmesg SATA/amdgpu lines
+== log ERROR count today
+grep: /srv/magvault/logs/2026-12-23.log: No such file or directory
+=================== FOLDERS (run as root)
+== old places
+755 magvault:magvault directory /srv/magvault/mags/.incoming
+700 magvault:magvault directory /srv/magvault/mags/.incoming/.admin
+2770 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.clients
+3770 magvault:magvault-producer directory /srv/magvault/mags/.incoming/.producer
+2750 magvault:magvault-producer directory /srv/magvault/mags/.incoming/.producer-results
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/claude-vm
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/kmcheck
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/magvault-client
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/p5-gen
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/rafiki
+2770 magvaultclient:magvault-spool directory /srv/magvault/mags/.incoming/.clients/serihopper
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/claude-vm/
+2755 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/magvault-client/
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/rafiki/
+2750 magvault:magvault-spool directory /srv/magvault/mags/.incoming/.results/serihopper/
+2750 magvault:magvault-scripts directory /srv/magvault/events
+# file: /srv/magvault/mags/.incoming
+user::rwx
+group::r-x
+other::r-x
+
+# file: /srv/magvault/mags/.incoming/.admin
+user::rwx
+group::---
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.producer
+# flags: -st
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.producer-results
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+# file: /srv/magvault/mags/.incoming/.results
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/claude-vm
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/kmcheck
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/magvault-client
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/p5-gen
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/rafiki
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/mags/.incoming/.clients/serihopper
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+
+# file: /srv/magvault/events
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+
+== counts
+21 files  /srv/magvault/mags/.incoming/.results/claude-vm
+1 files  /srv/magvault/mags/.incoming/.results/magvault-client
+1 files  /srv/magvault/mags/.incoming/.results/rafiki
+2 files  /srv/magvault/mags/.incoming/.results/serihopper
+191 files  /srv/magvault/mags/.incoming/.producer-results
+1 files  /srv/magvault/mags/.incoming/.admin
+1 files  /srv/magvault/mags/.incoming/.producer
+109 files  /srv/magvault/events
+1 files (recursive) /srv/magvault/mags/.incoming/.clients/claude-vm: library/b7b71885-62bd-41d0-b1e2-be70004642f7.req 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/kmcheck: 
+1 files (recursive) /srv/magvault/mags/.incoming/.clients/magvault-client: library/seq 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/p5-gen: 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/rafiki: 
+0 files (recursive) /srv/magvault/mags/.incoming/.clients/serihopper: 
+== new place
+no /srv/magvault/event_folder
+assignments.txt cameras.txt locations.txt people.txt producers.txt projects.txt requirements.txt serve.alive 
+8
+20261213T163014Z-00000001-proxies-done.txt
+20261213T163131Z-00000002-proxies-done.txt
+20261213T163227Z-00000003-proxies-done.txt
+.
+..

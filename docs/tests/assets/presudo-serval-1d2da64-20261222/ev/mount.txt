@@ -1,0 +1,1 @@
+Sony-NEX-VG20 /dev/loop0 ro

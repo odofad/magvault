@@ -1,0 +1,27 @@
+2026-12-23T08:13:00Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+bash: line 6: /srv/magvault/logs/2026-12-23.log: No such file or directory
+active
+pid=1831535
+6305fc743508bef22141e5883db914537438492d20d07d904848bb8f50218ecc  /home/magvault/magvault/target/release/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /home/magvault/magvault/target/release/magvault-helper
+6305fc743508bef22141e5883db914537438492d20d07d904848bb8f50218ecc  /usr/local/bin/magvault
+156232619c0e128ebaa7a938aa09e1f4236b0401e42fe765d622925fcb292792  /usr/lib/magvault/magvault-helper
+6305fc743508bef22141e5883db914537438492d20d07d904848bb8f50218ecc  /proc/1831535/exe
+magvault 0.1.0 (1c9fc63)
+ok
+rc=0
+== log since restart
+2026-12-23T08:13:00Z  INFO   system    serve stopped
+2026-12-23T08:13:00Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-23T08:13:00Z  INFO   system    serve started (client commits)
+2026-12-23T08:13:00Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+2026-12-23T08:13:00Z  INFO   export    export worker started: 0 mag(s) waiting
+schema_version|12
+fk-done
+== client
+6305fc743508bef22141e5883db914537438492d20d07d904848bb8f50218ecc  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (1c9fc63)

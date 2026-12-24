@@ -1,0 +1,28 @@
+mag      2026_11_27_ServalTest_CX350_Mag01
+folder   20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55
+project  ServalTest
+state    warm
+rate     25i/50 fps
+
+CONTENTS/AVCLIP/001GW5GN.MXF                        320p ready
+PRIVATE/AVCHD/BDMV/STREAM/00000.MTS                 320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C001_261127_L34B.MOV  320p ready
+PRIVATE/PANA_GRP/001RBQAM/A039C002_261127_L34B.MOV  320p ready
+rc=0
+mag      2026_11_27_ServalTest_A7III_Mag10
+folder   20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5
+project  ServalTest
+state    warm
+rate     50 fps
+
+PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p ready
+rc=0
+mag      2011_05_01_P-Sync2_VG20_Mag01
+folder   20110501_Lake-Natron_VG20_video_f1a4b9ca-bbef-49a3-93dd-65f88cf3b8f6
+project  P-Sync2 (T)
+state    warm
+rate     25i/50 fps
+
+MP_ROOT/100PNV01/M2U00001.MPG                   320p ready
+PRIVATE/AVCHD/BDMV/STREAM/00000.MTS             320p ready
+rc=0

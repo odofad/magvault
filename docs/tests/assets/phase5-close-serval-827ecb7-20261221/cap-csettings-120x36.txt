@@ -1,0 +1,36 @@
+ MAGVAULT  ·  Settings  ·  CLIENT VIEW                                                                   ● server ready
+╔ 1 Client settings ═══════════════════════════════════════════════════════════════╗┌ 2 Selected setting ──────────────┐
+║                                                                                  ║│                                  │
+║ setting       value                                                              ║│ file      client path.conf       │
+║ ▶ proxy cache  /home/ubuntu/mvclient-serval/client-proxies                       ║│ key       proxy cache            │
+║                ✓ exists                                                          ║│ value     /home/ubuntu/mvclient-…│
+║   server host  10.66.0.9                                                         ║│                                  │
+║                limited edit                                                      ║│ Validation                       │
+║   server user  magvaultclient                                                    ║│ ✓ folder exists                  │
+║                limited edit                                                      ║│                                  │
+║                                                                                  ║│ Holds the local 320p proxy       │
+║ Not shown on the client                                                          ║│ cache.                           │
+║   server paths, admin settings                                                   ║│                                  │
+║                                                                                  ║│                                  │
+║ Proxy cache path comes from the client path.conf.                                ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║ Ctrl+S saves · r reload from disk                                                ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│                                  │
+║                                                                                  ║│ Enter edit · Esc dashboard       │
+╚══════════════════════════════════════════════════════════════════════════════════╝└──────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard

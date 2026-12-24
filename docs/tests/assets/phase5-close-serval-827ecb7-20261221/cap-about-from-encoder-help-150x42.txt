@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Encoder  ·  magvault · admin                                             server not running: stopped at 2026-12-21T20:57:38Z
+╔ Queue · running · depth 0 ═══════════════════════════════════════════════════════════════════════════════╗┌ Selected job ──────────────────────────┐
+║ Finished (latest)                                                                                        ║│                                        │
+║ ▶ 320p   2011_05_01_P-Close_VG20_Mag01  default-320p-gpu  · done 20:54                                   ║│  320p job 27b8021d                     │
+║   320p   2011_05_01_P-LetGo_VG20_Mag01  default-320p-gpu  · done 19:12                                   ║│  Mag      2011_05_01_P-Close_VG20_Mag01│
+║   320p   2026_11_27_Ser╔ About Magvault ══════════════════════════════════════════════════════════════════════════════════╗501_Maasai-Mara_VG20_vi…│
+║   320p   2011_05_01_Ser║                                                                                                  ║se                      │
+║   320p   2011_05_01_Ser║        /|   ,^.                                                                                  ║lt-320p-gpu             │
+║   320p   2026_11_27_Ser║       / |_.'   `-._______________                                                                ║2                       │
+║   320p   2026_11_27_Ser║      <     o                     `-.                                                             ║                        │
+║   320p   2026_11_27_Ser║       `-._   ._____________.--.     \~                                                           ║                        │
+║                        ║           | |               |  |  | |                                                            ║-430c-a0d5-5acdb7967df8/│
+║                        ║           |_|               |__|  |_|                                                            ║                        │
+║                        ║                                                                                                  ║                        │
+║                        ║     M A G V A U L T      archive system for camera media mags                                    ║ing; from magvault.conf…│
+║                        ║                                                                                                  ║ult-320p                │
+║                        ║  Version    0.1.0, built from commit 827ecb7 of 2026-12-21                                       ║ult-320p-gpu            │
+║                        ║  Copyright  © 2026 Painted Dog TV (Pty) Ltd                                                      ║kept, exact fps,        │
+║                        ║  Licence    Apache License 2.0, the LICENSE file in the source                                   ║ix.                     │
+║                        ║  Source     https://github.com/odofad/magvault                                                   ║                        │
+║                        ║  Family     MagPlay (player), Vitalstatistix (machine health), MagStudio (rules, backups)        ║                        │
+║                        ║                                                                                                  ║                        │
+║                        ║  Built from 163 Rust crates (every one by name: magvault about):                                 ║                        │
+║                        ║    103  Apache-2.0 OR MIT                                                                        ║                        │
+║                        ║     47  MIT                                                                                      ║                        │
+║                        ║      2  Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT                                      ║                        │
+║                        ║     11  under other open licences                                                                ║                        │
+║                        ║                                                                                                  ║                        │
+║                        ║  SQLite (public domain) is linked from the system. Runs, not included:                           ║                        │
+║                        ║    rsync and rrsync             GPL-3.0           FFmpeg and ffprobe           GPL-2.0+ (Ubuntu) ║                        │
+║                        ║    OpenZFS (zpool, zfs)         CDDL-1.0          OpenSSH (ssh, ssh-keygen)    BSD               ║                        │
+║                        ║    smartmontools (smartctl)     GPL-2.0           util-linux (lsblk, findmnt)  GPL-2.0           ║                        │
+║                        ║    sudo                         ISC               git (at build time only)     GPL-2.0           ║                        │
+║                        ║                                                                                                  ║                        │
+║                        ║  any key closes                                                                                  ║                        │
+║                        ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+║                                                                                                          ║│                                        │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────┘
+ ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc
+

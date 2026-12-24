@@ -1,0 +1,42 @@
+ MAGVAULT  ·  server  ·  Settings (admin)  ·  magvault · admin                                                                         server running
+╔ 1 path.conf roots ═══════════════════════════════════════════════════════════════════════════════════╗┌ 2 Selected setting ────────────────────────┐
+║                                                                                                      ║│                                            │
+║ setting           value                                                                              ║│ file      path.conf                        │
+║ ▶ mags             /srv/magvault/mags                                      ✓ exists                  ║│ key       mags                             │
+║   proxies          /srv/magvault/proxies                                   ✓ exists                  ║│ on disk   /srv/magvault/mags               │
+║   bins             /srv/magvault/bins                                      ✓ exists                  ║│                                            │
+║   db               /srv/magvault/db                                        ✓ exists                  ║│ Validation                                 │
+║   logs             /srv/magvault/logs                                      ✓ exists                  ║│ ✓ exists                                   │
+║   cameras          cameras                                                 ✓ exists                  ║│                                            │
+║   encoders         encoders                                                ✓ exists                  ║│ Other roots                                │
+║   custom_encode    /srv/magvault/custom_encode                             ✓ exists                  ║│   8 ✓ exist or can be created              │
+║   event_folder     /srv/magv╔ Apps with read access ═════════════════════════════════════════════════════════════════╗                             │
+║                             ║                                                                                        ║                             │
+║ ✓ exists   + can be created ║  Programs on this server that read mags, proxies, exports and the catalogue.           ║hrough serve)                │
+║                             ║  They change nothing, and never see the database, the uploads or the logs.             ║.conf                        │
+║ magvault.conf (non-path sett║                                                                                        ║ Restart serve               │
+║   changed in the file itself║  ▶ magvaultreader          archive and catalogue                                       ║                             │
+║   for example debug, the dis║    mvtestask               archive and catalogue                                       ║                             │
+║                             ║                            may ask for cold mags                                       ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  a reader key may read the names of people and magvaultreader may not; Settings → a →  ║                             │
+║                             ║  p on it, or `magvault readers add magvaultreader --people`                            ║                             │
+║                             ║  Its programs copy catalogue/share.txt with their reader keys (Key module)             ║                             │
+║                             ║                                                                                        ║                             │
+║                             ║  a add a program · x remove it (asks) · p names of people yes / no                     ║                             │
+║                             ║  c may it ask for cold mags yes / no · s set the access again                          ║                             │
+║                             ║  m let reader keys in (programs on other machines)                                     ║                             │
+║                             ║  ↑↓ select · F1 · Esc close                                                            ║                             │
+║                             ╚════════════════════════════════════════════════════════════════════════════════════════╝                             │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│                                            │
+║ Ctrl+S writes the files · r reload from disk                                                         ║│                                            │
+║ Roots are read from path.conf.                                                                       ║│                                            │
+║                                                                                                      ║│                                            │
+║                                                                                                      ║│ Enter edit · Esc dashboard                 │
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────┘
+ ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard
+

@@ -1,0 +1,95 @@
+2026-12-21T13:54:05Z
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+755 root:root /usr/local/bin/magvault
+755 root:root /usr/lib/magvault/magvault-helper
+active
+pid=1074132
+cb273cc045298ccc50bc4065d2eac5a7cc3a682fe5d73eac0d25c1570707b1d9  /home/magvault/magvault/target/release/magvault
+f3958def4a25bfe878690313a7d608e5674d25c17885468cfaa2b45d1f4808e3  /home/magvault/magvault/target/release/magvault-helper
+cb273cc045298ccc50bc4065d2eac5a7cc3a682fe5d73eac0d25c1570707b1d9  /usr/local/bin/magvault
+f3958def4a25bfe878690313a7d608e5674d25c17885468cfaa2b45d1f4808e3  /usr/lib/magvault/magvault-helper
+cb273cc045298ccc50bc4065d2eac5a7cc3a682fe5d73eac0d25c1570707b1d9  /proc/1074132/exe
+magvault 0.1.0 (9cf7dc3)
+ok
+rc=0
+== log since restart
+2026-12-21T13:54:06Z  INFO   system    serve stopped
+2026-12-21T13:54:06Z  INFO   encoder   encoder: GPU · default-320p-gpu · /dev/dri/renderD128
+2026-12-21T13:54:06Z  INFO   system    serve started (client commits)
+2026-12-21T13:54:06Z  INFO   events    event files for outside scripts are written to /srv/magvault/events
+== S02.2
+10
+fk-done
+== S02.3
+0
+11|0|0|0|0
+CREATE TABLE IF NOT EXISTS "mags" (
+  id                TEXT PRIMARY KEY,
+  folder            TEXT NOT NULL UNIQUE,
+  shoot_date        TEXT NOT NULL,
+  camera_profile_id TEXT,
+  file_format       TEXT NOT NULL,
+  gamma             TEXT NOT NULL,
+  gamut             TEXT NOT NULL,
+  status            TEXT NOT NULL CHECK (status IN ('ingesting','online','cold','pulling','failed')),
+  logging_complete  INTEGER NOT NULL DEFAULT 0,
+  size_bytes        INTEGER NOT NULL,
+  file_count        INTEGER NOT NULL,
+  source_label      TEXT,
+  ingested_by       TEXT NOT NULL,
+  ingested_at       TEXT NOT NULL,
+  notes             TEXT,
+  updated_at        TEXT NOT NULL,
+  -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.
+  mixed_cameras     INTEGER NOT NULL DEFAULT 0
+, location TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '' CHECK (kind IN ('','video','photo','mixed')), camera_operator TEXT NOT NULL DEFAULT '', primary_project_id TEXT REFERENCES projects(id));
+== S02.4
+total 166
+drwxr-s--- 6 magvault magvault-spool   14 Dec 21 13:54 .
+drwxr-xr-x 7 magvault magvault          7 Dec 20 22:26 ..
+-rw-r----- 1 magvault magvault-spool 1135 Dec 20 22:17 assignments.txt
+-rw-r----- 1 magvault magvault-spool  799 Dec 20 22:11 cameras.txt
+drwxr-s--- 2 magvault magvault-spool    5 Dec 20 22:13 claude-vm
+-rw-r----- 1 magvault magvault-spool  130 Dec 21 12:32 locations.txt
+drwxr-sr-x 2 magvault magvault-spool    3 Dec 18 23:41 magvault-client
+-rw-r----- 1 magvault magvault-spool  153 Dec 21 12:33 people.txt
+-rw-r----- 1 magvault magvault-spool   29 Dec 12 23:59 producers.txt
+-rw-r----- 1 magvault magvault-spool  140 Dec 20 18:50 projects.txt
+drwxr-s--- 2 magvault magvault-spool    3 Dec 13 00:59 rafiki
+-rw-r----- 1 magvault magvault-spool  124 Dec 20 18:50 requirements.txt
+drwxr-s--- 2 magvault magvault-spool    4 Dec 16 00:14 serihopper
+-rw-r----- 1 magvault magvault-spool   30 Dec 21 13:54 serve.alive
+-- locations.txt
+format: magvault-locations/1
+# name | state | added_at | added_by
+Maasai-Mara | in use | 2026-12-21T12:32:59Z | magvault-producer
+-- people.txt
+format: magvault-people/1
+# id | name | added_at | added_by
+803dc70e-3676-468a-9109-8fbc2570bd49 | Anna Kirui | 2026-12-21T12:33:00Z | magvault-producer
+total 36
+drwxr-xr-x+  4 magvault magvault-producer 4096 Dec 21 12:33 .
+drwxr-x---+ 17 magvault magvault          4096 Dec 21 13:48 ..
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 20 22:11 cameras
+-rw-r-----   1 magvault magvault           399 Dec 20 18:45 client-keys.txt
+drwxr-xr-x   2 magvault magvault-producer 4096 Dec 18 22:20 encoders
+-rw-r-----   1 magvault magvault-producer  130 Dec 21 12:32 locations.txt
+-rw-r--r--+  1 magvault magvault-producer  518 Dec 12 23:58 magvault.conf
+-rw-r--r--+  1 magvault magvault-producer  648 Dec 13 16:28 path.conf
+-rw-r-----   1 magvault magvault-producer  153 Dec 21 12:33 people.txt
+total 28
+drwxr-xr-x  2 magvault magvault-producer 4096 Dec 20 22:11 cameras
+-rw-r-----  1 magvault magvault           399 Dec 20 18:45 client-keys.txt
+drwxr-xr-x  2 magvault magvault-producer 4096 Dec 18 22:20 encoders
+-rw-r-----  1 magvault magvault-producer  130 Dec 21 12:32 locations.txt
+-rw-r--r--+ 1 magvault magvault-producer  518 Dec 12 23:58 magvault.conf
+-rw-r--r--+ 1 magvault magvault-producer  648 Dec 13 16:28 path.conf
+-rw-r-----  1 magvault magvault-producer  153 Dec 21 12:33 people.txt
+640 magvault:magvault-producer /home/magvault/config/locations.txt
+640 magvault:magvault-producer /home/magvault/config/people.txt
+format: magvault-locations/1
+# name | state | added_at | added_by
+Maasai-Mara | in use | 2026-12-21T12:32:59Z | magvault-producer
+cb273cc045298ccc50bc4065d2eac5a7cc3a682fe5d73eac0d25c1570707b1d9  /home/ubuntu/mvclient-serval/bin/magvault
+magvault 0.1.0 (9cf7dc3)
