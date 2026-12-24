@@ -131,7 +131,25 @@ pub struct MediaInfo {
     /// Interlaced video (ffprobe `field_order` tt, bb, tb or bt): `fps` is then the frame
     /// rate with an `i` (`25/1i`), never the field rate.
     pub interlaced: bool,
+    /// What only an encode needs.
+    pub look: Look,
     pub probe_error: Option<String>,
+}
+
+/// How a clip's picture is to be shown, and its start timecode, as ffprobe reads them;
+/// `None` where the file does not say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Look {
+    /// The shape of a pixel (`4:3` on HDV and XDCAM HD's 1440x1080).
+    pub pixel: Option<(i64, i64)>,
+    /// Shown turned a quarter (a phone held upright): width and height change places.
+    pub turned: bool,
+    pub average_fps: Option<String>,
+    pub range: Option<String>,
+    pub matrix: Option<String>,
+    pub primaries: Option<String>,
+    pub transfer: Option<String>,
+    pub timecode: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -330,20 +348,18 @@ pub fn card_fingerprint(files: &[ProbedFile]) -> String {
     crate::hash::hex(&h.finalize())
 }
 
+/// What is asked of ffprobe.
+const QUERY: &str = "format=duration:format_tags=creation_time,timecode:\
+stream=codec_type,codec_name,profile,width,height,sample_aspect_ratio,r_frame_rate,avg_frame_rate,field_order,\
+color_range,color_space,color_primaries,color_transfer,channels:stream_tags=timecode:stream_side_data=rotation";
+
 /// Run ffprobe on one file. Failures are recorded, not fatal (RAW formats may be unknown).
 pub fn ffprobe(path: &Path) -> MediaInfo {
     let Some(bin) = ffprobe_path() else {
         return MediaInfo { probe_error: Some(FFPROBE_MISSING.to_string()), ..Default::default() };
     };
     let out = Cmd::new(bin)
-        .args([
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration:format_tags=creation_time:stream=codec_type,codec_name,profile,width,height,r_frame_rate,avg_frame_rate,field_order,channels",
-            "-of",
-            "flat",
-        ])
+        .args(["-v", "error", "-show_entries", QUERY, "-of", "flat"])
         .arg(path)
         .c_locale()
         .timeout(FFPROBE_TIMEOUT)
@@ -375,10 +391,13 @@ pub fn parse_flat(text: &str) -> MediaInfo {
         creation_time: kv.get("format.tags.creation_time").and_then(|t| time::parse_iso(t)),
         ..Default::default()
     };
+    info.look.timecode = kv.get("format.tags.timecode").cloned();
     let mut audio: Vec<String> = Vec::new();
     for i in 0.. {
         let p = format!("streams.stream.{i}.");
         let Some(kind) = kv.get(&format!("{p}codec_type")) else { break };
+        // Of the file, else of its first stream that has one (the video's, or a timecode track).
+        info.look.timecode = info.look.timecode.or_else(|| kv.get(&format!("{p}tags.timecode")).cloned());
         match kind.as_str() {
             "video" if info.width.is_none() => {
                 info.width = kv.get(&format!("{p}width")).and_then(|v| v.parse().ok());
@@ -398,6 +417,7 @@ pub fn parse_flat(text: &str) -> MediaInfo {
                     rate("r_frame_rate")
                 };
                 info.codec = kv.get(&format!("{p}codec_name")).filter(|v| !v.is_empty()).cloned();
+                look(&kv, &p, &mut info.look);
                 info.profile =
                     kv.get(&format!("{p}profile")).filter(|v| !v.is_empty() && v.as_str() != "unknown").cloned();
             }
@@ -410,6 +430,26 @@ pub fn parse_flat(text: &str) -> MediaInfo {
         info.audio_channels = Some(audio.join(","));
     }
     info
+}
+
+/// The video stream `p`'s part of [`Look`].
+fn look(kv: &HashMap<String, String>, p: &str, look: &mut Look) {
+    let known = |k: &str| {
+        let unset = |v: &&String| matches!(v.as_str(), "" | "unknown" | "reserved" | "N/A" | "0/0" | "0:1");
+        kv.get(&format!("{p}{k}")).filter(|v| !unset(v)).cloned()
+    };
+    look.pixel = known("sample_aspect_ratio").and_then(|v| {
+        let (w, h) = v.split_once(':')?;
+        Some((w.parse().ok()?, h.parse().ok()?)).filter(|(w, h)| *w > 0 && *h > 0)
+    });
+    let turn = |i: usize| kv.get(&format!("{p}side_data_list.side_data.{i}.rotation"));
+    let degrees = (0..8).find_map(turn).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    look.turned = degrees.rem_euclid(180) == 90;
+    look.average_fps = known("avg_frame_rate");
+    look.range = known("color_range");
+    look.matrix = known("color_space");
+    look.primaries = known("color_primaries");
+    look.transfer = known("color_transfer");
 }
 
 /// Probe a mag folder (Magvault's own `magcard.txt`, `ascmhl/`, `.magvault/` left out).

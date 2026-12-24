@@ -124,7 +124,7 @@ impl ProfileKind {
                 profiles::CAMERA_FORMAT
             ),
             ProfileKind::Encoder => format!(
-                "format: {}\n# Magvault encoder profile\nname: {id}\nid: {id}\ntype: custom          # 320p | hq | custom\n\n# Video\ncodec: libx264\nheight: 320           # \"source\" = no resize; width keeps the aspect\nrate_control: crf     # crf | bitrate (qp: VAAPI only)\ncrf: 23\npreset: veryfast\n\n# Audio\naudio_codec: aac\naudio_bitrate: 128k\n# audio_channels, frame rate and aspect are always source: not stored, not editable\n\n# Container\ncontainer: mp4\n\nnotes:\n",
+                "format: {}\n# Magvault encoder profile\nname: {id}\nid: {id}\ntype: custom          # 320p | hq | custom\n\n# Video\ncodec: libx264\nheight: 320           # \"source\" = no resize; width keeps the aspect\nrate_control: crf     # crf | bitrate (qp: VAAPI only)\ncrf: 23\npreset: veryfast\n\n# Audio\naudio_codec: aac\naudio_bitrate: 128k\n# every channel kept, one mono stream per channel; frame rate and aspect are always source:\n# not stored, not editable\n\n# Container\ncontainer: mp4\n\nnotes:\n",
                 profiles::ENCODER_FORMAT
             ),
         }

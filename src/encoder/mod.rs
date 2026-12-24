@@ -3,8 +3,9 @@
 //! A worker thread inside `magvault serve` runs queued jobs one at a time (priority, then
 //! age): `320p` library proxies into `proxies/db/<mag>/` and ad-hoc `custom` jobs into
 //! `custom_encode/<mag>/<profile>/`. Each clip is one ffmpeg run under the locked proxy rules:
-//! aspect kept (even width), frame rate passed through exactly, every audio stream kept with
-//! its own channels (no downmix). Output is written to a temporary name and renamed.
+//! the shape it is shown in (even width, square pixels), the source's frame rate, constant, a
+//! keyframe every second, every audio channel a mono stream of its own (no downmix). Output
+//! is written to a temporary name and renamed.
 //!
 //! Backend (`magvault.conf`): `encoder: gpu|cpu` (default gpu), `default_profile_320p` (CPU),
 //! `default_profile_320p_gpu`, `vaapi_device`. With `gpu`, 320p jobs use the GPU profile
@@ -17,8 +18,8 @@
 //! Every change to the queue (pause, retry, cancel, re-queue, priority, new ad-hoc job) is an
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
 //!
-//! Files: `settings` (settings, backend, what the running serve uses), `ffmpeg` (where it is,
-//! one clip's command line and run), `worker` (the job loop in serve), `queue` (the job
+//! Files: `settings` (settings, backend, what the running serve uses), `args` (one
+//! clip's command line), `ffmpeg` (where it is, one run), `worker` (the job loop in serve), `queue` (the job
 //! tables); the admin requests ([`apply_tx`]) and the words shared by them are here.
 
 use crate::config::Config;
@@ -26,13 +27,15 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::log::Log;
 
+mod args;
 mod ffmpeg;
 pub mod queue;
 mod settings;
 mod worker;
 use queue::{JobStatus, JobType};
 
-pub use ffmpeg::{configure_ffmpeg, even_width, ffmpeg_args, ffmpeg_path, output_rel, Decode, Scan, FFMPEG_MISSING};
+pub use args::{even_width, ffmpeg_args, Colour, Decode, Scan, Source};
+pub use ffmpeg::{configure_ffmpeg, ffmpeg_path, output_rel, FFMPEG_MISSING};
 pub use settings::{
     backend, backend_line, device_usable, live, record_live, settings, Backend, Live, Settings, DEFAULT_DEVICE,
 };

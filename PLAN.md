@@ -390,8 +390,8 @@ preset: veryfast
 
 # Audio
 audio_codec: aac
-audio_bitrate: 128k
-# audio_channels is always source — not stored, not editable
+audio_bitrate: 48k  # per channel
+# every channel kept, one mono stream per channel — not stored, not editable
 
 # Container
 container: mp4
@@ -410,7 +410,7 @@ height: 320
 rate_control: qp      # VAAPI constant quality: ffmpeg -rc_mode CQP -qp N
 qp: 26
 audio_codec: aac
-audio_bitrate: 128k
+audio_bitrate: 48k
 container: mp4
 notes: Library proxy on the GPU. Same proxy rules as default-320p.
 ```
@@ -426,14 +426,14 @@ rate_control: bitrate
 bitrate: 40M
 preset: medium
 audio_codec: aac
-audio_bitrate: 192k
+audio_bitrate: 192k # per channel
 container: mp4
 ```
 
 **Rules enforced at encode time (not editable)**
 - Aspect ratio preserved.
-- Frame rate = source exactly.
-- Audio channels = source exactly (no downmix).
+- Frame rate = source exactly, constant; a keyframe every second.
+- Every audio channel kept, each as a mono stream of its own (no downmix).
 
 **Required minimum**
 - `name`, `id`, `type`
@@ -977,7 +977,8 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 - Resolution may change, but aspect ratio must be preserved.
 - Frame rate must match the source exactly. No conversion, no pulldown, no approximation. The proxy's rate is constant: where the source has a gap, the frame before it is repeated, so picture and sound stay in step (D58).
 - Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
-- Audio channels must never be downmixed. Channel count and layout stay identical to source. Codec or container may change; channels may not be collapsed.
+- Audio channels must never be downmixed. Every channel of the source is kept, in its order, as a mono stream of its own (D54). Codec or container may change; channels may not be collapsed.
+- A keyframe every second and closed groups, square pixels in the shape the source is shown in, colour tags with the range always limited, and the source's timecode (D58).
 
 ## Library module
 
@@ -2551,3 +2552,11 @@ The owner decided on 24 December 2026, from MagPlay's Q23 (`docs/proxy-spec.md` 
 - **The range tag is always limited (`tv`),** because the pixels are converted to limited range. Matrix, primaries and transfer come from the source, and BT.709 when it has none.
 - **MagPlay's checker, `proxy-check.py`, goes into Magvault's tests,** with a check of the displayed shape added.
 - **When:** now, ahead of the rest of Phase 8, with D53 and D54. Every mag encoded before it is encoded again once.
+- **Built 24 December 2026** (`encoder/args.rs`). What was settled while building:
+  - ffprobe is read before each encode, as before; the shape of a pixel, the turn of a phone's picture, the colour tags and the timecode are read there. Nothing new is stored.
+  - ffmpeg itself counts the frames it repeats and leaves out, so the WARN needs no count from the source (MXF and MTS files do not give one).
+  - A phone writes frames at an uneven rate, and ffprobe then gives a rate far above the real one (240 for a clip of 30). The usual rate nearest the average is taken for the proxy. The rate recorded at ingest stays as it was.
+  - A clip shown turned is decoded on the CPU: the card's frames cannot be turned.
+  - A timecode ffmpeg would refuse is mended (`;` at a rate without drop-frame) or left out: it would fail the whole encode.
+  - Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU. The GPU lines wait for the hardware test.
+  - The shipped 320p profiles have 48k, now per channel. **A server set up before keeps its own files:** change `audio_bitrate` in the Profile Editor. 128k per channel is not wrong, only larger.

@@ -8,7 +8,7 @@ rate_control: bitrate
 bitrate: 40M
 preset: medium
 audio_codec: aac
-audio_bitrate: 192k
+audio_bitrate: 192k # per channel
 container: mp4
 
 **Rules enforced at encode time (not editable)**

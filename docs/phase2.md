@@ -832,10 +832,13 @@ decisions". HQ proxies, the full dashboard and telemetry (slice 5) and the Profi
 
 | Rule | How |
 |---|---|
-| Height 320, aspect kept | CPU: `scale=-2:320`. GPU: `scale_vaapi=w=<W>:h=320`, with W computed from the probed source and rounded to an even number (720×576 → 400×320, 320×180 → 568×320). |
-| Exact frame rate | `-fps_mode passthrough`: no frame is dropped or duplicated. The e2e checks the frame rate and the frame count. |
-| No audio downmix | `-map 0:v:0 -map 0:a?` with no `-ac`: every audio stream is kept with its own channels (the e2e encodes a mono + 4-channel clip). |
-| 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: decoded on the card, `scale_vaapi=…:format=nv12`; a format the card cannot decode: `format=nv12,hwupload,scale_vaapi=…:format=nv12` (PLAN.md "Encoder backend"). |
+| Height 320, aspect kept | CPU: `scale=w=round(dar*320/2)*2:h=320`. GPU: `scale_vaapi=w=<W>:h=320`, with W computed from the shape the source is shown in (its pixels need not be square: HDV's 1440x1080 is 16:9) and rounded to an even number (720×576 → 400×320, 320×180 → 568×320). |
+| Exact frame rate | `-fps_mode cfr -r <the clip's rate>`: constant, so frame *N* is at *N*/fps. A frame is repeated only where the source has a gap, with a WARN that gives both counts (PLAN.md D58). The e2e checks the frame rate and the frame count. |
+| A keyframe every second | `-g <the rate, rounded up>`, closed groups (`open-gop=0` for x265, `-idr_interval 0` for VAAPI). |
+| Colour tags | The source's matrix, primaries and transfer, BT.709 where it has none. The range is always limited, as the pixels are. |
+| No audio downmix | Every channel is a mono stream of its own, in the source's order (`asplit` and `pan`, PLAN.md D54; the e2e encodes a mono + 4-channel clip into 5 streams). |
+| Timecode | The source's start timecode, `-timecode`; none when it has none. |
+| 8-bit 4:2:0 | CPU: `format=yuv420p`. GPU: decoded on the card, `scale_vaapi=…:format=nv12`; a format the card cannot decode: `scale=out_range=tv,format=nv12,hwupload,scale_vaapi=…:format=nv12` (PLAN.md "Encoder backend"). |
 | Interlaced | Deinterlaced one frame per frame before scaling: `deinterlace_vaapi=mode=bob:rate=frame` when the card decodes (bob holds no reference frames back, so no frame is lost at the ends), `bwdif=mode=send_frame` on the CPU paths. 1080i25 gives a 25p proxy with the same frame count; the clip's rate is stored as `25/1i` and shown as `25i`. |
 | Output | `proxies/db/<mag folder>/<relative path>.mp4`: the original file name with `.mp4` added (`C0001.MP4` → `C0001.MP4.mp4`), so `A.MOV` and `A.MXF` never collide. Written as `.<name>.partial`, then renamed. |
 | Database | `clips.proxy_status` becomes `ready` or `failed`; `encoder_job_clips` keeps each clip's status and error. |
@@ -965,7 +968,7 @@ them.
 ### Tests
 
 - **Unit tests:** ffmpeg arguments for the CPU and VAAPI profiles (scale, even width,
-  `-fps_mode passthrough`, all audio, `-rc_mode CQP`), output names, profile rules (`qp`,
+  frame rate, keyframes, colour, one stream per channel, `-rc_mode CQP`), output names, profile rules (`qp`,
   VAAPI with `crf`/`preset` refused), the Encoder TUI (admin only, queue panes, refusals,
   priority, cancel / re-queue confirmations, pause, the new-job steps).
 - **Phase 1 e2e,** "Encoder" section (real CPU encodes, checked with ffprobe):

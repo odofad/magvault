@@ -2,7 +2,8 @@
 //! clip decoded, scaled and encoded on the GPU where the card can (CPU decoding next, the CPU
 //! profile last), every state change recorded (and a failed record logged).
 
-use super::ffmpeg::{device_failed, encode_clip, with_vaapi_hint, ClipEnd, Decode, Scan};
+use super::args::{Decode, Source};
+use super::ffmpeg::{device_failed, encode_clip, with_vaapi_hint, ClipEnd, Frames};
 use super::queue::{self, JobClipStatus, JobType};
 use super::{
     backend, backend_line, ffmpeg_args, ffmpeg_path, logged, output_rel, paused, short, Backend, FFMPEG_MISSING,
@@ -338,10 +339,9 @@ struct ClipRun {
     rel: String,
     src: PathBuf,
     out: PathBuf,
-    wh: Option<(i64, i64)>,
+    source: Source,
     dur: Option<i64>,
     format: String,
-    scan: Scan,
 }
 
 /// A clip's video format as the card sees it: codec and profile (`h264 High 4:2:2 Intra`),
@@ -370,7 +370,7 @@ impl JobRun<'_> {
             queue::set_clip(db, job, &c.id, JobClipStatus::Running, None),
         );
         let result = self.encode(c);
-        if !matches!(result, ClipEnd::Done) {
+        if !matches!(result, ClipEnd::Done(_)) {
             // Hardware test 2026-12-03: a cancelled job left its empty folders behind.
             if let Some(dir) = self.out_dir.join(&c.rel).parent() {
                 prune_empty(dir, &self.keep);
@@ -391,10 +391,9 @@ impl JobRun<'_> {
         let clip = ClipRun {
             rel: c.rel.clone(),
             out: self.out_dir.join(output_rel(&c.rel, &self.profile.container)),
-            wh: info.width.zip(info.height).or(c.wh),
+            source: Source::of(&info, c.wh),
             dur: info.duration_ms.or(c.duration_ms),
             format: video_format(&info),
-            scan: if info.interlaced { Scan::Interlaced } else { Scan::Progressive },
             src,
         };
         if !self.profile.vaapi() {
@@ -412,7 +411,8 @@ impl JobRun<'_> {
     /// while serve runs, else decoded on the CPU. `Err`: neither worked (the last error).
     fn on_card(&mut self, clip: &ClipRun) -> std::result::Result<ClipEnd, String> {
         let p = self.profile.clone();
-        if !self.tools.no_gpu_decode.contains(&clip.format) {
+        // A picture shown turned is turned by the CPU: the card's frames cannot be.
+        if !clip.source.turned && !self.tools.no_gpu_decode.contains(&clip.format) {
             match self.attempt(&p, Decode::Gpu, clip) {
                 ClipEnd::Failed(e) if device_failed(&e) => return Err(e),
                 ClipEnd::Failed(e) => {
@@ -434,9 +434,9 @@ impl JobRun<'_> {
         }
         match self.attempt(&p, Decode::Cpu, clip) {
             ClipEnd::Failed(e) => Err(e),
-            ClipEnd::Done => {
+            ClipEnd::Done(f) => {
                 self.cpu_decoded += 1;
-                Ok(ClipEnd::Done)
+                Ok(ClipEnd::Done(f))
             }
             other => Ok(other),
         }
@@ -455,7 +455,7 @@ impl JobRun<'_> {
                 ),
             );
             let end = self.attempt(&self.be.cpu, Decode::Cpu, clip);
-            self.cpu_profiled += i64::from(matches!(end, ClipEnd::Done));
+            self.cpu_profiled += i64::from(matches!(end, ClipEnd::Done(_)));
             return end;
         }
         self.log.warn(
@@ -484,7 +484,7 @@ impl JobRun<'_> {
         }
         let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let tmp = out.with_file_name(format!(".{name}.partial"));
-        let args = match ffmpeg_args(p, &clip.src, &tmp, clip.wh, &self.be.device, decode, clip.scan) {
+        let args = match ffmpeg_args(p, &clip.src, &tmp, &clip.source, &self.be.device, decode) {
             Ok(a) => a,
             Err(e) => return ClipEnd::Failed(e.into_msg()),
         };
@@ -507,8 +507,8 @@ impl JobRun<'_> {
             !queue::cancel_requested(db, job).unwrap_or(false)
         };
         match encode_clip(self.tools.ffmpeg, &args, &tmp, clip.dur, progress, self.tools.stop) {
-            ClipEnd::Done => match std::fs::rename(&tmp, out) {
-                Ok(()) => ClipEnd::Done,
+            ClipEnd::Done(frames) => match std::fs::rename(&tmp, out) {
+                Ok(()) => ClipEnd::Done(frames),
                 Err(e) => ClipEnd::Failed(format!("cannot move the output into place: {e}")),
             },
             ClipEnd::Failed(e) if p.vaapi() => ClipEnd::Failed(with_vaapi_hint(e, &self.be.device)),
@@ -520,7 +520,13 @@ impl JobRun<'_> {
     fn record(&mut self, c: &queue::ClipTodo, result: ClipEnd) -> ControlFlow<()> {
         let (db, job, log, kind, folder, total) = (self.db, self.job, self.log, self.kind, &self.folder, self.total);
         match result {
-            ClipEnd::Done => {
+            ClipEnd::Done(frames) => {
+                if let Some(source) = frames.source_when_other() {
+                    log.warn(
+                        "encoder",
+                        &uneven(&format!("{kind} job {} for {folder}: {}", short(job), c.rel), frames, source),
+                    );
+                }
                 self.done += 1;
                 let done = self.done;
                 logged(
@@ -654,6 +660,15 @@ impl JobRun<'_> {
     }
 }
 
+/// The line for a clip whose encode has another number of frames than its source (PLAN.md D58).
+fn uneven(clip: &str, f: Frames, source: u64) -> String {
+    format!(
+        "{clip} has gaps or an uneven frame rate: {} frame(s) repeated and {} left out, so that picture and sound \
+         stay in step ({} frames, the source has {source})",
+        f.repeated, f.left_out, f.written
+    )
+}
+
 /// The DEBUG line before each ffmpeg run (`debug: on`): the arguments as run, with the
 /// source as `<mag folder>/<clip>` and the output by its file name. A test reads the filters
 /// here instead of racing `ps` for a clip that takes a few seconds (Phase 5 hardware test,
@@ -687,10 +702,9 @@ mod tests {
             rel: "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into(),
             src: "/srv/magvault/mags/20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS".into(),
             out: "/srv/magvault/proxies/db/20150101_x/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS.mp4".into(),
-            wh: Some((1920, 1080)),
+            source: Source::default(),
             dur: Some(5),
             format: "h264 High".into(),
-            scan: Scan::Interlaced,
         };
         let tmp = clip.out.with_file_name(".00000.MTS.mp4.partial");
         let args: Vec<String> = [
@@ -715,6 +729,16 @@ mod tests {
              -metadata 'title=a b' .00000.MTS.mp4.partial"
         );
         assert!(!line.contains("/srv/"), "no server path");
+    }
+
+    #[test]
+    fn a_clip_with_gaps_is_told_with_both_counts() {
+        let f = Frames { written: 105, repeated: 5, left_out: 0 };
+        let line = uneven("320p job 1a2b3c4d for 20261201_x: A/C1.MP4", f, 100);
+        assert!(line.starts_with("320p job 1a2b3c4d for 20261201_x: A/C1.MP4 has gaps or an uneven"), "{line}");
+        assert!(
+            line.contains("5 frame(s) repeated and 0 left out") && line.ends_with("(105 frames, the source has 100)")
+        );
     }
 
     #[test]

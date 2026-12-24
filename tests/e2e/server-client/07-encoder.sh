@@ -51,16 +51,16 @@ P="$SRV/proxies/db/$EF/PRIVATE/M4ROOT/CLIP"
 w=$(fp "$P/C0001.MP4.mp4" v:0 stream=width); [ $((w % 2)) = 0 ] && [ "$w" -ge 398 ] && [ "$w" -le 402 ] || fail "720x576 → width $w (aspect kept, even: 400)"
 [ "$(fp "$P/C0001.MP4.mp4" v:0 stream=r_frame_rate)" = 50/1 ] || fail "50 fps not kept"
 [ "$(fp "$P/C0001.MP4.mp4" v:0 stream=nb_frames)" = "$(fp "$E1/PRIVATE/M4ROOT/CLIP/C0001.MP4" v:0 stream=nb_frames)" ] || fail "frame count differs from the source"
-[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "audio streams: want mono + 4 ch (no downmix), got $(fp "$P/C0001.MP4.mp4" a stream=channels)"
+[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "audio streams: want each of the 1 + 4 channels as a mono stream, got $(fp "$P/C0001.MP4.mp4" a stream=channels)"
 [ "$(fp "$P/C0001.MP4.mp4" v:0 stream=codec_name)" = h264 ] || fail "proxy codec"
 w=$(fp "$P/C0002.MP4.mp4" v:0 stream=width); [ "$w" -ge 566 ] && [ "$w" -le 570 ] && [ $((w % 2)) = 0 ] || fail "320x180 → width $w"
-[ "$(fp "$P/C0002.MP4.mp4" v:0 stream=r_frame_rate)" = 25/1 ] && [ "$(fp "$P/C0002.MP4.mp4" a stream=channels)" = 2 ] || fail "25 fps / stereo clip"
+[ "$(fp "$P/C0002.MP4.mp4" v:0 stream=r_frame_rate)" = 25/1 ] && [ "$(fp "$P/C0002.MP4.mp4" a stream=channels)" = 1,1 ] || fail "25 fps / stereo clip as two mono streams"
 [ "$(sql "select group_concat(distinct c.proxy_status) from clips c join mags m on m.id=c.mag_id where m.folder='$EF'")" = ready ] || fail "proxy_status not ready"
 F1P=$(find "$SRV/proxies/db/$F1" -name '*.mp4' | head -1); [ "$(fp "$F1P" v:0 stream=height)" = 320 ] || fail "client mag proxy"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF started: 2 clip(s), $([ "$GPU" = 1 ] && echo GPU || echo CPU) profile" "$SRV"/logs/*.log || fail "job start not logged"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the " "$SRV"/logs/*.log || fail "job done not logged"
 grep -q "job ${J320:0:8} for $EF started" <<<"$(grep -m1 -E "320p job [0-9a-f]{8} for .* started" "$SRV"/logs/*.log)" || fail "priority 9 job did not run first"
-pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
+pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio channel its own mono stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
 [ "$GPU" = 0 ] && grep -q "WARN   encoder   GPU not used, 320p jobs run on the CPU profile default-320p: /dev/dri/renderD128" "$SRV"/logs/*.log && pass "GPU not usable at start: CPU profile, one WARN"
 # An interlaced clip with motion (720x576, top field first): stored as 25/1i, its proxy
 # deinterlaced one frame per frame, progressive, with every frame (serval close-out a6e31e8).
@@ -226,7 +226,7 @@ ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: GPU not usable (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI) (the VAAPI device /dev/null could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)); the rest of the job runs on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN, with the device hint"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the CPU (default-320p)" "$SRV"/logs/*.log || fail "fallback job not done on the CPU"
-[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU rerun output"
+[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "CPU rerun output"
 [ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p ] || fail "fallback job: profile"
 pass "GPU → CPU: a render device that cannot be opened is logged as WARN and the rest of the job runs on the CPU profile (done)"
 # A finished job names the profile it ran with (Slice 4 report): queued as the CPU default,
@@ -260,11 +260,11 @@ rm -f "$W/ffnoenc" "$W/ffgpuok"
 grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 on the CPU profile default-320p$" "$SRV"/logs/*.log || fail "per-clip CPU profile"
 grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: PRIVATE/M4ROOT/CLIP/C0001.MP4 failed on the GPU (ffmpeg exit 1: Error while opening encoder (stand-in ffmpeg: GPU run failed)); it runs on the CPU profile default-320p" "$SRV"/logs/*.log || fail "per-clip CPU WARN"
 [ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p-gpu ] || fail "per-clip fallback: the job keeps the GPU profile"
-[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "per-clip CPU output"
+[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "per-clip CPU output"
 pass "GPU decode first; a format the card cannot decode is decoded on the CPU (one WARN per format) and still encoded on the GPU; a clip the card cannot take at all runs alone on the CPU profile"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
-[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,4" ] || fail "CPU proxy restored"
+[ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "CPU proxy restored"
 pass "a finished job names the profile it ran with (GPU), and the CPU after a fallback"
 touch "$W/ffslow"
 ms encoder new "$EF" --profile hevc-hq --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)

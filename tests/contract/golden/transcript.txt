@@ -2515,7 +2515,7 @@ encoder profile default-320p  (<W>/server/encoders/default-320p.enc)
   qp                  
   preset              veryfast
   audio_codec         aac
-  audio_bitrate       128k
+  audio_bitrate       48k
   container           mp4
   frame rate          source (locked)
   aspect              source (locked)

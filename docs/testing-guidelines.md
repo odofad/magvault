@@ -63,6 +63,7 @@ Examples:
 
 - The behaviour-recording script (Wave 0 of the compliance plan) is the reference for CLI output, exit codes, log lines, file formats and database schema.
 - Changing log wording, exit codes or file formats must update the reference copies and the docs in the same change.
+- `tests/proxies.rs` encodes clips it makes with the shipped CPU profiles and checks them with `tests/proxy-check.py`, MagPlay's checker of its proxy sheet (PLAN.md D58). A change to an encode's command line keeps it green, and its hardware test runs the same script on a proxy of the GPU profile: `tests/proxy-check.py --source <the camera's file> <the proxy>`.
 - e2e tests are good for end-to-end flows. They must not be the only safety net for logic that can be unit-tested.
 - Split the e2e scripts by area when the compliance plan reaches Wave 7. Until then, keep them as they are.
 

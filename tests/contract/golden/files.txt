@@ -966,8 +966,8 @@ qp: 26
 
 # Audio
 audio_codec: aac
-audio_bitrate: 128k
-# audio_channels is always source — not stored, not editable
+audio_bitrate: 48k  # per channel
+# every channel kept, one mono stream per channel — not stored, not editable
 
 # Container
 container: mp4
@@ -990,8 +990,8 @@ preset: veryfast
 
 # Audio
 audio_codec: aac
-audio_bitrate: 128k
-# audio_channels is always source — not stored, not editable
+audio_bitrate: 48k  # per channel
+# every channel kept, one mono stream per channel — not stored, not editable
 
 # Container
 container: mp4
@@ -1011,7 +1011,7 @@ rate_control: bitrate
 bitrate: 40M
 preset: medium
 audio_codec: aac
-audio_bitrate: 192k
+audio_bitrate: 192k # per channel
 container: mp4
 
 **Rules enforced at encode time (not editable)**
