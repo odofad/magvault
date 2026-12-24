@@ -65,7 +65,7 @@ impl App {
             if k.code == KeyCode::Char('y') {
                 return self.zmag_submit(Request::pull_cancel(&id).ok()?);
             }
-            self.status = Some(Note::warn("the request stays; nothing was sent".into()));
+            self.status = Some(Note::warn(STAYS.into()));
             return None;
         }
         let i = p.index(list);
@@ -81,6 +81,16 @@ impl App {
             _ => {}
         }
         None
+    }
+}
+
+/// The answer to `n` at the question of `x`.
+const STAYS: &str = "the request stays; nothing was sent";
+
+/// The list was read again: a line about a request goes when none is left to be about.
+pub(super) fn settle(app: &mut App) {
+    if app.zmag.data.pulls.is_empty() && app.status.as_ref() == Some(&Note::warn(STAYS.into())) {
+        app.status = None;
     }
 }
 
@@ -101,7 +111,11 @@ fn minute(at: &str, days: i64) -> String {
 pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     let w = area.width.saturating_sub(2) as usize;
     let mag = |x: &OpenPull| super::view::short(&d.names, &x.folder);
-    let row = |a: &str, b: &str, c: &str, e: &str| format!("{a:<26}{b:<36}{c:<30}{e}");
+    // Each column is cut, with a gap after it; a wider screen shows more of who asked.
+    let asked = (w.saturating_sub(3 + 26 + 28 + 16)).clamp(36, 70);
+    let row = |a: &str, b: &str, c: &str, e: &str| {
+        format!("{:<26}{:<asked$}{:<28}{e}", cut(a, 24), cut(b, asked - 2), cut(c, 26))
+    };
     let mut l = vec![
         Line::raw(""),
         Line::raw(count(&d.pulls)),
@@ -194,6 +208,20 @@ mod tests {
     }
 
     #[test]
+    fn a_long_export_name_keeps_a_gap_before_the_next_column() {
+        let mut a = with_pulls();
+        let mut d = a.zmag.data.clone();
+        d.pulls[0].export_name = "S05-Exp-with-a-long-name-for-the-dashboard".into();
+        a.zmag.set_data(d);
+        press(&mut a, &[ch('u')]);
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            assert!(s.contains("  dock zmag-03 ") && s.contains("for the export S05-Exp-with-a-l"), "{w}x{h}\n{s}");
+            assert!(s.contains("2026-12-20"), "the time is whole\n{s}");
+        }
+    }
+
+    #[test]
     fn the_selection_stays_on_its_request_and_an_empty_list_says_so() {
         let mut a = with_pulls();
         press(&mut a, &[ch('u'), key(KeyCode::Down)]);
@@ -204,9 +232,14 @@ mod tests {
         a.zmag.set_data(d.clone());
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("Cancel the pull of Bamba_FX6_Mag06"));
+        press(&mut a, &[ch('n')]);
+        settle(&mut a);
+        assert!(screen(&a, 120, 36).contains(STAYS));
         d.pulls.clear();
         a.zmag.set_data(d);
-        press(&mut a, &[ch('n'), ch('x')]);
+        settle(&mut a);
+        assert!(!screen(&a, 120, 36).contains(STAYS), "read again: the line about it goes with the request");
+        press(&mut a, &[ch('x')]);
         let s = screen(&a, 120, 36);
         assert!(
             s.contains("no request waits") && !s.contains("x cancel") && s.contains("none: no mag is asked for"),

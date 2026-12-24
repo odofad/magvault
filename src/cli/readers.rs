@@ -116,7 +116,7 @@ fn lines(a: &Access) -> Vec<String> {
     if out.is_empty() {
         out.push("no program has read access (magvault readers add <account>)".into());
     }
-    out.extend(readers::problems(a).into_iter().map(|p| format!("WARNING: {p}")));
+    out.extend(readers::problems(a, "`magvault readers setup` mends it").into_iter().map(|p| format!("WARNING: {p}")));
     match &a.share {
         Some(s) => out.push(format!("where everything is, for a reader: {}", s.display())),
         None => out.push("no catalogue: path.conf has no event_folder".into()),

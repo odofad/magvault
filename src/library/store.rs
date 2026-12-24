@@ -276,6 +276,8 @@ pub struct ColdPull {
     pub mag_id: String,
     pub export_id: String,
     pub status: PullStatus,
+    /// Every zmag with a whole copy (`zmag-02 or zmag-04`); empty when the answer does not say.
+    pub held_by: String,
 }
 
 impl FromRow for ColdPull {
@@ -285,9 +287,16 @@ impl FromRow for ColdPull {
             mag_id: r.text("mag_id")?,
             export_id: r.opt_text("export_id")?.unwrap_or_default(),
             status: r.parse("status")?,
+            held_by: r.opt_text("held_by")?.unwrap_or_default(),
         })
     }
 }
+
+/// The zmags with a whole copy of the mag of pull `p`, the primary first, as one text.
+const HELD_BY: &str = "(SELECT group_concat(id, ' or ') FROM
+                    (SELECT z.id FROM placements c JOIN zmags z ON z.id = c.zmag_id
+                     WHERE c.mag_id = p.mag_id AND c.status = 'complete'
+                     ORDER BY z.role = 'primary' DESC, z.last_seen_at DESC, z.id)) AS held_by";
 
 /// Ask the Zmag manager to pull a cold mag back, for an export. The zmag is left for it to
 /// choose (from the mag's placements).
@@ -322,7 +331,10 @@ pub fn ask_pull(db: &Db, id: &str, mag: &str, by: &str, reason: &str, now: &str)
 /// A database error.
 pub fn pulls_of(db: &Db, export: &str) -> Result<Vec<ColdPull>> {
     db.query_as(
-        "SELECT id, mag_id, export_id, status FROM cold_pull_requests WHERE export_id = ?1 ORDER BY created_at, id",
+        &format!(
+            "SELECT p.id, p.mag_id, p.export_id, p.status, {HELD_BY}
+             FROM cold_pull_requests p WHERE p.export_id = ?1 ORDER BY p.created_at, p.id"
+        ),
         &[export.into()],
     )
 }
@@ -401,15 +413,13 @@ impl FromRow for OpenPull {
 pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
     let open: Vec<Value> = PullStatus::ALL.iter().filter(|s| s.open()).map(|s| s.as_str().into()).collect();
     db.query_as(
-        "SELECT p.id, p.mag_id, m.folder, p.export_id, e.name, p.requested_by, p.notes, p.created_at, p.zmag_id,
-                p.status,
-                (SELECT group_concat(id, ' or ') FROM
-                    (SELECT z.id FROM placements c JOIN zmags z ON z.id = c.zmag_id
-                     WHERE c.mag_id = p.mag_id AND c.status = 'complete'
-                     ORDER BY z.role = 'primary' DESC, z.last_seen_at DESC, z.id)) AS held_by
-         FROM cold_pull_requests p
-         LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
-         WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id",
+        &format!(
+            "SELECT p.id, p.mag_id, m.folder, p.export_id, e.name, p.requested_by, p.notes, p.created_at, p.zmag_id,
+                    p.status, {HELD_BY}
+             FROM cold_pull_requests p
+             LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
+             WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id"
+        ),
         &open,
     )
 }

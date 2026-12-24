@@ -35,7 +35,7 @@ const HELP: &[&str] = &[
      mags, proxies, exports and the catalogue, and nothing else; it can change nothing.",
     "a gives an account read access; p lets it read the names of people too, or no more.",
     "c lets it ask for a cold mag: it gets a folder in the inbox for its requests and one for the answers. \
-     The Zmag manager (u) and the Dashboard then say which zmag to dock. c again takes the right away.",
+     The Zmag manager (u) and the Dashboard then say which zmags to dock (any one of them). c again takes the right away.",
     "x takes everything away: what it reads, the names and the right to ask. What it asked for already stays asked, \
      and adding it again does not give the right back.",
     "m lets reader keys in: programs on other machines, which copy with a key from the Key module. All of them log \
@@ -267,7 +267,7 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
         l.push(Line::styled("  none yet: a adds one", dim()));
     }
     l.push(Line::raw(""));
-    l.extend(crate::readers::problems(&r.access).iter().flat_map(|p| wrapped(p, warn())));
+    l.extend(crate::readers::problems(&r.access, "press s to mend it").iter().flat_map(|p| wrapped(p, warn())));
     let file = match r.access.readers.get(r.sel) {
         Some(x) if x.account == crate::readers::READER_USER => {
             l.push(Line::styled("  Its programs copy catalogue/share.txt with their reader keys (Key module)", dim()));

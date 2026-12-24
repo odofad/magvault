@@ -49,17 +49,42 @@ fn run(name: &str, args: &[&str]) -> Result<String> {
 /// # Errors
 /// `zpool` or `zfs` missing or failing.
 pub fn pools() -> Result<Pools> {
-    let list = run("zpool", &["list", "-H", "-p", "-o", "name,size,alloc,health,guid"])?;
-    let rows = parse_list(&list);
-    if rows.is_empty() {
-        return Ok(Pools::default());
+    pools_from(listed, props_of)
+}
+
+fn listed() -> Result<Vec<ListRow>> {
+    Ok(parse_list(&run("zpool", &["list", "-H", "-p", "-o", "name,size,alloc,health,guid"])?))
+}
+
+/// A zmag ejected between the list and its properties is gone, not a fault: the list is read
+/// again, and the pools still there are asked.
+fn pools_from(list: impl Fn() -> Result<Vec<ListRow>>, props: impl Fn(&[ListRow]) -> Result<Props>) -> Result<Pools> {
+    let mut rows = list()?;
+    while !rows.is_empty() {
+        match props(&rows) {
+            Ok(p) => return Ok(classify(rows, &p)),
+            Err(e) => {
+                let mut left = list()?;
+                left.retain(|l| rows.iter().any(|r| r.name == l.name));
+                if left.len() == rows.len() {
+                    return Err(e);
+                }
+                rows = left;
+            }
+        }
     }
+    Ok(Pools::default())
+}
+
+/// Dataset → property → value.
+type Props = BTreeMap<String, BTreeMap<String, String>>;
+
+fn props_of(rows: &[ListRow]) -> Result<Props> {
     let mut args = vec!["get", "-H", "-p", "-d", "0", "-o", "name,property,value"];
     let props = format!("{TYPE_PROP},{ROLE_PROP},mountpoint,mounted,used,available");
     args.push(&props);
     args.extend(rows.iter().map(|r| r.name.as_str()));
-    let props = parse_props(&run("zfs", &args)?);
-    Ok(classify(rows, &props))
+    Ok(parse_props(&run("zfs", &args)?))
 }
 
 /// One `zpool list -H -p` row.
@@ -90,8 +115,8 @@ pub fn parse_list(text: &str) -> Vec<ListRow> {
 }
 
 /// `zfs get -H -p -o name,property,value …`: dataset → property → value (`-` = unset).
-pub fn parse_props(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
-    let mut out: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+pub fn parse_props(text: &str) -> Props {
+    let mut out = Props::new();
     for l in text.lines() {
         let mut f = l.splitn(3, '\t');
         if let (Some(n), Some(p), Some(v)) = (f.next(), f.next(), f.next()) {
@@ -102,7 +127,7 @@ pub fn parse_props(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
 }
 
 /// The zmags (property `magvault:type=zmag`) and the other pools.
-pub fn classify(rows: Vec<ListRow>, props: &BTreeMap<String, BTreeMap<String, String>>) -> Pools {
+pub fn classify(rows: Vec<ListRow>, props: &Props) -> Pools {
     let mut p = Pools::default();
     for r in rows {
         let empty = BTreeMap::new();
@@ -394,6 +419,29 @@ mod tests {
         assert_eq!((z1.size, z1.alloc), (11_400_000_000_000, 2_400_000_000_000), "zfs used + available, not raw");
         assert_eq!((p.zmags[1].size, p.zmags[1].alloc), (15942918602752, 3500000000000), "no zfs figures: raw");
         assert_eq!((p.zmags[1].role, p.zmags[1].mountpoint.clone()), (Some(Role::Backup), None), "not mounted");
+    }
+
+    #[test]
+    fn a_zmag_ejected_between_the_list_and_its_properties_is_gone_not_a_fault() {
+        let calls = std::cell::Cell::new(0);
+        let gone = "zmag-02";
+        let list = || {
+            calls.set(calls.get() + 1);
+            let mut rows = parse_list(LIST);
+            if calls.get() > 1 {
+                rows.retain(|r| r.name != gone);
+            }
+            Ok(rows)
+        };
+        let props = |rows: &[ListRow]| match rows.iter().find(|r| r.name == gone) {
+            Some(r) => Err(crate::error::Error::new(format!("cannot open '{}': dataset does not exist", r.name))),
+            None => Ok(parse_props(PROPS)),
+        };
+        let p = pools_from(list, props).unwrap();
+        assert_eq!((p.zmags.len(), p.zmags[0].name.as_str()), (1, "zmag-01"));
+        // Every pool still there: the tool's own failure is told.
+        let failing = |_: &[ListRow]| Err(crate::error::Error::new("zfs failed".into()));
+        assert_eq!(pools_from(|| Ok(parse_list(LIST)), failing).unwrap_err().msg(), "zfs failed");
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::library::gate::LibProject;
 use crate::library::gate::{LibClip, LibMag};
 use crate::library::source::{Database, Source};
-use crate::library::store::PullStatus;
+use crate::library::store::{ColdPull, ExportMag, ExportState, PullStatus};
 use crate::library::ExportName;
 use crate::projects::Request;
 use crate::{client, config, projects, util};
@@ -188,13 +188,16 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
         Some(k) => vec![project(&all, k)?],
         None => all,
     };
-    let mut out = vec![format!("{:<46}{:<12}project", "mag", "state")];
+    let mut rows = Vec::new();
     for p in &chosen {
         // By display name: the shoot day first, then the camera and the mag number.
         let mut mags = lib.read().mags(&p.id)?;
         mags.sort_by(|a, b| a.name.cmp(&b.name));
-        out.extend(mags.iter().map(|m| format!("{:<46}{:<12}{}", m.name, state(m), p.label())));
+        rows.extend(mags.into_iter().map(|m| (state(&m), m.name, p.label())));
     }
+    let w = column(rows.iter().map(|(_, name, _)| name.as_str()), 44);
+    let mut out = vec![format!("{:<w$}{:<12}project", "mag", "state")];
+    out.extend(rows.iter().map(|(state, name, project)| format!("{name:<w$}{state:<12}{project}")));
     if out.len() == 1 {
         out.push("no mags".into());
     }
@@ -206,14 +209,15 @@ fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
     let hits = lib.search(query)?;
     let projects = lib.read().projects()?;
     let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
-    let mut out = vec![format!("{:<46}{:<12}{:<16}project", "mag", "state", "clips matched")];
+    let w = column(hits.iter().map(|h| h.name.as_str()), 44);
+    let mut out = vec![format!("{:<w$}{:<12}{:<16}project", "mag", "state", "clips matched")];
     for h in &hits {
         let state = match h.status {
             crate::mag::store::MagStatus::Online => "warm",
             s => s.as_str(),
         };
         out.push(format!(
-            "{:<46}{state:<12}{:<16}{}",
+            "{:<w$}{state:<12}{:<16}{}",
             h.name,
             format!("{} of {}", h.matched, h.clips),
             label(&h.project_id)
@@ -247,8 +251,7 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     ];
     let clips = lib.read().clips(&m.mag.id)?;
     out.insert(4, format!("rate     {}", rates(&clips)));
-    // The path column fits the longest path, so a state never runs into it.
-    let w = clips.iter().map(|c| c.rel.chars().count()).max().unwrap_or(0).max(46) + 2;
+    let w = column(clips.iter().map(|c| c.rel.as_str()), 46);
     for c in clips {
         out.push(format!("{:<w$}320p {}", c.rel, c.proxy));
     }
@@ -266,13 +269,21 @@ fn rates(clips: &[LibClip]) -> String {
     }
 }
 
+/// The width of a column of `names`, at least `least`, with two spaces after the longest: the
+/// next column never runs into it.
+fn column<'a>(names: impl Iterator<Item = &'a str>, least: usize) -> usize {
+    names.map(|n| n.chars().count()).max().unwrap_or(0).max(least) + 2
+}
+
 /// Every export: name and project.
 fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
     let projects = lib.read().projects()?;
-    let mut out = vec![format!("{:<40}project", "export")];
-    for e in lib.read().exports()? {
+    let exports = lib.read().exports()?;
+    let w = column(exports.iter().map(|e| e.name.as_str()), 38);
+    let mut out = vec![format!("{:<w$}project", "export")];
+    for e in exports {
         let p = projects.iter().find(|p| p.id == e.project_id).map(LibProject::label).unwrap_or_else(|| "—".into());
-        out.push(format!("{:<40}{p}", e.name));
+        out.push(format!("{:<w$}{p}", e.name));
     }
     if out.len() == 1 {
         out.push("no exports yet (`magvault exports new`)".into());
@@ -290,14 +301,26 @@ fn find_export(lib: &dyn Lib, name: &str) -> Result<ExportName> {
 }
 
 /// Where a cold pull stands, in words.
-fn pull_word(s: PullStatus) -> &'static str {
-    match s {
-        PullStatus::Pending => "serve looks for its zmag",
-        PullStatus::DockNeeded => "its zmag must be docked (`magvault zmags pulls` on the server names it)",
-        PullStatus::Pulling => "coming back now",
-        PullStatus::Complete => "back on the server",
-        PullStatus::Failed | PullStatus::Cancelled => s.as_str(),
+fn pull_word(p: &ColdPull) -> String {
+    match p.status {
+        PullStatus::Pending => "serve looks for its zmag".into(),
+        PullStatus::DockNeeded if p.held_by.is_empty() => {
+            "its zmag must be docked (`magvault zmags pulls` on the server names it)".into()
+        }
+        PullStatus::DockNeeded => format!("waits for {}", p.held_by),
+        PullStatus::Pulling => "coming back now".into(),
+        PullStatus::Complete => "back on the server".into(),
+        s @ (PullStatus::Failed | PullStatus::Cancelled) => s.as_str().into(),
     }
+}
+
+/// Where a mag's copy stands: `waits` until its cold pull begins.
+fn copy_word(m: &ExportMag, pulls: &[ColdPull]) -> &'static str {
+    let coming = |p: &ColdPull| p.mag_id == m.mag_id && p.status == PullStatus::Pulling;
+    if m.state == ExportState::Pulling && !pulls.iter().any(coming) {
+        return "waits";
+    }
+    m.state.as_str()
 }
 
 /// An export as the screen shows it: its mags with where each copy stands, and the cold
@@ -310,7 +333,7 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
         format!("mags ({}: copy, on the server, folder)", v.mags.len()),
     ];
     for m in &v.mags {
-        out.push(format!("  {:<9}{:<9}{}", m.state, state_word(m.mag_status), m.folder));
+        out.push(format!("  {:<9}{:<9}{}", copy_word(m, &v.pulls), state_word(m.mag_status), m.folder));
         if !m.error.is_empty() {
             out.push(format!("           {}", crate::util::esc(&m.error)));
         }
@@ -321,7 +344,7 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
     if !v.pulls.is_empty() {
         out.push("cold pulls".into());
         let folder = |id: &str| v.mags.iter().find(|m| m.mag_id == id).map_or(id.to_string(), |m| m.folder.clone());
-        out.extend(v.pulls.iter().map(|p| format!("  {}  {}", folder(&p.mag_id), pull_word(p.status))));
+        out.extend(v.pulls.iter().map(|p| format!("  {}  {}", folder(&p.mag_id), pull_word(p))));
     }
     Ok(out)
 }
@@ -470,12 +493,39 @@ mod tests {
             "a long path keeps two spaces before its state\n{s}"
         );
         assert!(export_list(&f).unwrap()[1].starts_with("Cuts"));
+        assert_eq!(column(["a", "abcd"].into_iter(), 3), 6, "two spaces after the longest");
+        assert_eq!(column(std::iter::empty(), 3), 5);
         let e = export_show(&f, &find_export(&f, "Cuts").unwrap()).unwrap().join("\n");
         assert!(e.contains("mags (0: copy, on the server, folder)") && e.contains("none yet"), "{e}");
         let found = mag_search(&f, "lion").unwrap();
         assert!(found[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && found[1].contains("warm"), "{found:?}");
         assert!(found[1].contains("2 of 5") && found[1].ends_with("Bamba"), "{found:?}");
         assert!(mag_search(&f, "zebra").unwrap()[1].starts_with("no mags match \"zebra\""));
+    }
+
+    #[test]
+    fn a_cold_mag_on_an_export_waits_for_its_zmags_by_name() {
+        let pull = |status, held: &str| ColdPull {
+            id: String::new(),
+            mag_id: M.into(),
+            export_id: X.into(),
+            status,
+            held_by: held.into(),
+        };
+        let m = ExportMag {
+            mag_id: M.into(),
+            folder: "20261201_a".into(),
+            mag_status: MagStatus::Cold,
+            state: ExportState::Pulling,
+            error: String::new(),
+            added_at: String::new(),
+            done_at: String::new(),
+        };
+        let dock = pull(PullStatus::DockNeeded, "zmag-02 or zmag-05");
+        assert_eq!(pull_word(&dock), "waits for zmag-02 or zmag-05");
+        assert_eq!(copy_word(&m, &[dock]), "waits", "nothing is pulled until a zmag is docked");
+        assert_eq!(copy_word(&m, &[pull(PullStatus::Pulling, "zmag-02")]), "pulling");
+        assert!(pull_word(&pull(PullStatus::DockNeeded, "")).contains("zmags pulls"), "an older server's answer");
     }
 
     #[test]

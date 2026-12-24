@@ -85,7 +85,11 @@ fn pass(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> Result<()> {
             Step::Dock(z) if r.status != PullStatus::DockNeeded || (!z.is_empty() && r.zmag_id != z) => {
                 let zmag = (!z.is_empty()).then_some(z.as_str());
                 crate::library::store::set_pull(db, &r.id, PullStatus::DockNeeded, zmag, None, &now)?;
-                let what = if z.is_empty() { "no zmag holds a copy".to_string() } else { format!("dock {z}") };
+                // Any one of them brings it back, as the answer and the screens say.
+                let what = match zmags.join(" or ") {
+                    any if any.is_empty() => "no zmag holds a copy".to_string(),
+                    any => format!("dock {any}"),
+                };
                 log.info("zmag", &format!("cold pull of {}: {what}", m.folder));
             }
             Step::Dock(_) => {}
@@ -222,6 +226,7 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
     crate::ingest::verify_tree(staging, &expected, "verifying", &ui)?;
     crate::ingest::seal::close(staging)?;
+    crate::ingest::seal::close_internal(staging)?;
     std::fs::rename(staging, &dest)?;
     if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
         crate::reconcile::rewrite_from_db(cfg, &dest, &rec)?;
@@ -335,19 +340,31 @@ mod tests {
         let r = &crate::library::store::open_pulls(&s.db).unwrap()[0];
         assert_eq!((r.status, r.zmag_id.as_str()), (PullStatus::DockNeeded, "zmag-01"));
         assert_eq!(r.waits_for(), "dock zmag-01 or zmag-00", "either brings it back, the primary first");
+        let log_text = || {
+            let day = s.cfg.paths.logs.join(format!("{}.log", time::utc_date(time::now_secs())));
+            std::fs::read_to_string(day).unwrap()
+        };
+        assert!(log_text().contains(": dock zmag-01 or zmag-00"), "the log names every zmag too");
+        // The copy on the zmag has Magvault's own folder, open as an older one may be.
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let own = mount.join("mags").join(testkit::folder(M)).join(crate::reconcile::BACKUP_DIR);
+            std::fs::create_dir_all(&own).unwrap();
+            std::fs::write(own.join("magcard.20261224T100000Z.backup"), "old").unwrap();
+            std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
         // Docked: copied back, checked, online; the request complete.
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
         assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
         assert!(dir.join(crate::magcard::FILE_NAME).is_file());
-        assert!(
-            !dir.join(crate::reconcile::BACKUP_DIR).exists(),
-            "its card says what the database says: not written again"
-        );
+        let own = dir.join(crate::reconcile::BACKUP_DIR);
+        assert_eq!(std::fs::read_dir(&own).unwrap().count(), 1, "its card says what the database says: not rewritten");
         // Sealed like a committed mag: serve's own, closed to the upload account.
         {
             use std::os::unix::fs::MetadataExt;
             let meta = std::fs::metadata(&dir).unwrap();
             assert_eq!((meta.mode() & 0o7777, meta.gid()), (0o750, crate::sys::own_ids().1));
+            assert_eq!(std::fs::metadata(&own).unwrap().mode() & 0o7777, 0o700, "no reading program enters it");
         }
         assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Online);
         assert!(crate::library::store::open_pulls(&s.db).unwrap().is_empty());
@@ -359,9 +376,7 @@ mod tests {
             assert!(told.contains(want), "{want}: {told}");
         }
         assert!(!s.cfg.paths.incoming.join(".pull-".to_string() + &testkit::folder(M)).exists(), "staging moved");
-        let logged =
-            std::fs::read_to_string(s.cfg.paths.logs.join(format!("{}.log", time::utc_date(time::now_secs()))));
-        assert!(logged.unwrap().contains("pulled back from zmag-01 and verified; online"));
+        assert!(log_text().contains("pulled back from zmag-01 and verified; online"));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

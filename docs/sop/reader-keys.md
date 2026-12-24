@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (PLAN.md D36, `docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
 
-Status: 24 December 2026. Tested on serval on 23 and 24 December with an sshd of its own (`docs/tests/`, the reports of `2638d60` and `b1b6f1a`). **The sshd part (step 2) is done only when the owner says so:** for serval he did on 24 December 2026, and it is tested next; on elever not yet.
+Status: 24 December 2026. Tested on serval, on 24 December through serval's own sshd (the report of `61c51dd` in `docs/tests/`). **The sshd part (step 2) is done only when the owner says so:** serval has it; elever not yet.
 
 A reader key copies with rsync over SSH, from the folders you tick. It can do nothing else. It is for the local network or a VPN, never for the open internet.
 
@@ -24,7 +24,7 @@ A reader key copies with rsync over SSH, from the folders you tick. It can do no
    sudo sshd -T -C user=magvaultreader,host=localhost,addr=127.0.0.1 | grep -i '^authorizedkeys'
    ```
 
-   With `UsePAM yes` (Ubuntu's default) each login also starts a session for the account, as for any other: `loginctl` shows it, and `/run/user/<uid>` is there for that long. It gives the key nothing. sshd has no switch for it per account.
+   With `UsePAM yes` (Ubuntu's default) each login also starts a session for the account, as for any other: `loginctl` shows it, and `/run/user/<uid>` is there until about a minute after the last login ended. It gives the key nothing. sshd has no switch for it per account.
 
    If sshd has an `AllowUsers` or `AllowGroups` line, `magvaultreader` must be on it.
 3. rsync with `rrsync` must be at `/usr/bin/rrsync`. The client uploads use it already.
@@ -84,7 +84,8 @@ The words after the folder are the reason, one line, and may be left out. The an
 ## When something is wrong
 
 - `reader keys cannot log in: magvaultreader has no read access`: step 1 above.
-- `Permission denied (publickey)` on the program's machine: sshd does not ask Magvault for this account (step 2), the key was revoked, or the account was shut (`readers remove`): `magvault keys` says which.
+- `Permission denied (publickey)` on the program's machine (or `(publickey,password)`, where sshd takes passwords from other accounts; `magvaultreader` has none, so no password lets anybody in): sshd does not ask Magvault for this account (step 2), the key was revoked, or the account was shut (`readers remove`): `magvault keys` says which.
+- `Connection closed by …`, or every login from the program's machine fails, yours too: sshd has shut that machine out for a while, because a program there tried a wrong or revoked key again and again (`PerSourcePenalties`, on by default from OpenSSH 9.8). It is over by itself, after 15 seconds to 10 minutes. sshd's log says `activating … penalty … failed authentication`. Let the program wait longer between its tries (a minute), and stop one whose key was revoked: it also shuts out the client uploads from that machine.
 - `magvaultreader may not read the names of people yet`: the key has `catalogue-people`, the account has no yes for it. Settings, `a`, then `p` on it. Until then `folders` lists it as `closed:`.
 - `… is not on the server`, `… is closed to other programs`: the path is wrong, or it is one of Magvault's own folders.
 - rsync ends with status 23: some files could not be read. Is `--exclude=.magvault` there?

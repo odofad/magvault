@@ -201,9 +201,9 @@ pub const GENERAL: &str = "archive and catalogue";
 pub const PULLS: &str = " · may ask for cold mags";
 pub const WITH_PEOPLE: &str = "archive, and the catalogue with the names of people";
 
-/// What is not as it should be, each with what to do.
-pub fn problems(a: &Access) -> Vec<String> {
-    let mend = "`magvault readers setup` mends it";
+/// What is not as it should be, each with what to do (`mend`: the key or the command that
+/// sets the access again).
+pub fn problems(a: &Access, mend: &str) -> Vec<String> {
     let mut out = Vec::new();
     if !a.missing.is_empty() {
         out.push(format!("readers cannot read all of {}; {mend}", a.missing.join(", ")));

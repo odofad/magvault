@@ -349,7 +349,7 @@ impl Pass<'_> {
     /// A refusal, in the log: every one but a program's that sends too many of them.
     fn say_refused(&self, queue: Queue, module: &'static str, line: &str) {
         let Queue::Pulls(asker) = queue else { return self.log.warn(module, line) };
-        let say = self.held.borrow_mut().refusal(asker.sender.id(), Instant::now());
+        let say = self.held.borrow_mut().refusal(asker.sender.to_string(), Instant::now());
         if say != Say::No {
             self.log.warn(module, line);
         }
@@ -468,6 +468,24 @@ pub fn apply_clients(
     n
 }
 
+/// A program that closed its folder in the inbox, and one whose folder is open again: said
+/// once each (the health file says it for as long as it lasts).
+fn say_inboxes(cfg: &Config, log: &Log, held: &mut Held) {
+    let (closed, opened) = held.inboxes(super::askers::closed_to_serve(cfg));
+    for name in closed {
+        log.warn(
+            "zmag",
+            &format!(
+                "{name} closed its folder in the inbox, so serve cannot read its requests; \
+                 Settings, a, then s (or `magvault readers setup`) mends it"
+            ),
+        );
+    }
+    for name in opened {
+        log.info("zmag", &format!("serve can read the requests of {name} again"));
+    }
+}
+
 /// `serve`: what programs ask for (D36), each program's in its own folder.
 pub fn apply_programs(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
     let (askers, unread) = super::askers::asking(cfg);
@@ -479,6 +497,10 @@ pub fn apply_programs(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usiz
         }
         Some(_) => {}
         None => held.done(&file),
+    }
+    say_inboxes(cfg, log, held);
+    for (who, n) in held.left_out(Instant::now()) {
+        log.warn("zmag", &format!("{who}: {n} more refusal(s) in that minute were not logged"));
     }
     let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
     askers.iter().map(|a| pass.run(&a.inbox, Queue::Pulls(a), &Answers::Local(&a.answers, a.mode))).sum()

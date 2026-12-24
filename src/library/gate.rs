@@ -255,7 +255,7 @@ pub fn parse_clips(text: &str) -> Vec<LibClip> {
 
 /// `id:`, `name:`, `project:`, then `mag: uuid | mag state | copy state | folder` (the folder
 /// last), `why: mag uuid | reason` after a mag whose copy failed, and `pull: mag uuid | state`
-/// lines.
+/// lines, each with `held: mag uuid | zmag-02 or zmag-05` after it where a zmag has the mag.
 pub fn export_text(db: &Db, export: &str) -> Result<String> {
     let mut out = version_line(EXPORT_FORMAT);
     let Some(e) = exports::get(db, export)? else { return Ok(out) };
@@ -269,6 +269,9 @@ pub fn export_text(db: &Db, export: &str) -> Result<String> {
     }
     for p in exports::pulls_of(db, export)? {
         out.push_str(&format!("pull: {}{SEP}{}\n", p.mag_id, p.status));
+        if !p.held_by.is_empty() {
+            out.push_str(&format!("held: {}{SEP}{}\n", p.mag_id, p.held_by));
+        }
     }
     Ok(out)
 }
@@ -313,6 +316,12 @@ pub fn parse_export(text: &str) -> Option<ExportView> {
                 }
             }
             "pull" => e.pulls.extend(pull(v, &e.id)),
+            "held" => {
+                let (mag, zmags) = v.split_once(SEP).unwrap_or((v, ""));
+                for p in e.pulls.iter_mut().filter(|p| p.mag_id == mag) {
+                    p.held_by = zmags.into();
+                }
+            }
             _ => {}
         }
     }
@@ -340,6 +349,7 @@ fn pull(v: &str, export: &str) -> Option<exports::ColdPull> {
         mag_id: mag.into(),
         export_id: export.into(),
         status: state.parse().ok()?,
+        held_by: String::new(),
     })
 }
 
@@ -399,6 +409,10 @@ mod tests {
             (1, MagStatus::Cold, exports::ExportState::Pulling, folder.as_str())
         );
         assert_eq!((e.pulls.len(), e.pulls[0].status), (1, exports::PullStatus::Pending));
+        assert_eq!(e.pulls[0].held_by, "", "no zmag has it");
+        let held =
+            format!("format: {EXPORT_FORMAT}\nid: {X}\npull: {M} | dock_needed\nheld: {M} | zmag-02 or zmag-05\n");
+        assert_eq!(parse_export(&held).unwrap().pulls[0].held_by, "zmag-02 or zmag-05");
         let names = parse_exports(&exports_text(&s.db).unwrap());
         assert_eq!(names, [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }]);
         // Another version is not read.

@@ -487,6 +487,7 @@ pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
         ZAct::Load => {
             load(cfg, &mut app.zmag);
             settle_copy_status(app);
+            pulls::settle(app);
         }
         ZAct::Helper(op, pw) => {
             run_helper(cfg, app, &op, pw);

@@ -151,7 +151,7 @@ fn pull_lines(pulls: &[String], w: usize) -> Vec<Line<'static>> {
     // Wrapped here, so that a long one goes on under its own text.
     let shown = pulls.iter().take(SHOWN);
     let mut text: Vec<String> =
-        shown.flat_map(|p| crate::tui::widgets::wrap(&crate::util::esc(p), w.saturating_sub(15))).collect();
+        shown.flat_map(|p| crate::tui::widgets::wrap(&crate::util::esc(p), w.saturating_sub(16))).collect();
     if pulls.len() > SHOWN {
         text.push(format!("and {} more: z, then u", pulls.len() - SHOWN));
     }

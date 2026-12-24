@@ -97,6 +97,19 @@ pub fn close(dir: &Path) -> Result<()> {
     own(dir, SEALED_MODE)
 }
 
+/// Magvault's own folder in a mag that came back from a zmag, as serve makes it: no program
+/// that reads the archive enters it (D36).
+///
+/// # Errors
+/// The folder is not serve's own.
+pub fn close_internal(mag: &Path) -> Result<()> {
+    let dir = mag.join(crate::reconcile::BACKUP_DIR);
+    if dir.is_dir() {
+        own(&dir, CHECKING_MODE)?;
+    }
+    Ok(())
+}
+
 /// serve's own group (a folder made in a setgid one has another) and `mode`.
 fn own(dir: &Path, mode: u32) -> Result<()> {
     let (_, gid) = crate::sys::own_ids();

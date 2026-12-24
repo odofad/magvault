@@ -48,8 +48,8 @@ sleep 3; cat "$ef/answers/$me/$id.result"
 - The reason is one line, at most 200 bytes, and may be left out.
 - `status: ok` names the zmags that hold the mag (`zmag-02 or zmag-04`): any one of them brings it back. A mag that was evicted but is still on the server (`hot & cold`) is online again at once.
 - `status: refused` says why, for example: there is no such mag, it is online already, no zmag holds it whole, there is no room for it, 20 of the program's requests wait, or the program may not ask (any more). A program asks for cold mags and for nothing else. The answer has a `project:` line as every answer of serve; here it is empty.
-- A program that is refused more than 20 times in a minute is still answered, but the log has only the first 20.
-- **The program leaves its folder's mode as it is.** It owns `inbox/<account>/`, so it can close it, and then serve cannot read its requests. The health file says `inbox of <account> closed to serve`, and so does Settings, `a`. `s` there (or `magvault readers setup`) mends it. Requests sent meanwhile are refused: send them again.
+- A program that is refused more than 20 times in a minute is still answered, but the log has only the first 20, and then how many more there were.
+- **The program leaves its folder's mode as it is.** It owns `inbox/<account>/`, so it can close it, and then serve cannot read its requests. The health file says `inbox of <account> closed to serve`, and so does Settings, `a`. The log says it once when it closes, and once when serve can read it again. `s` there (or `magvault readers setup`) mends it. Requests sent meanwhile are refused: send them again.
 - The Zmag manager and the Dashboard show the request, who asked, and which zmags to dock one of. Dock one, and serve copies the mag back and checks it.
 - The program learns that the mag is back from the catalogue (`state` is `online`) or from the event file `mag-pulled`.
 - A request that waited 7 days ends. The program may ask again.
