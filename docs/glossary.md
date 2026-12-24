@@ -114,6 +114,9 @@ From Phase 8a, the one folder for every message to and from Magvault: `events/`,
 **Catalogue**  
 A copy of the database Magvault publishes for other programs and its own clients, rebuilt within seconds of a change and replaced whole; readers open it read-only and never touch the live database (PLAN.md D36, D42).
 
+**Pull request (cold mag)**  
+A program's request for a mag that is only on a zmag to be brought back (`mag-pull`, PLAN.md D36). The program needs the right (off by default). It waits with the exports' cold pulls until the zmag is docked, at most 7 days.
+
 **Reader / reader key**  
 A program that may read the archive: a local account in `magvault-readers` (a read-only ACL; `magvault readers`, Settings → Apps with read access) and, for the names of people, in `magvault-library`; or a program on another machine with a reader key (`magvault keys … --folders`, Key module `m`), which may only rsync the folders it is allowed (PLAN.md D36).
 
