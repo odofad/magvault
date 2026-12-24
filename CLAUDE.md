@@ -11,3 +11,11 @@
 - Contract golden files change only with `tests/contract/run.sh --update`, and the commit names the behaviour change.
 - Decisions go into `PLAN.md` with their date. Open points are the owner's to decide: ask, don't guess.
 - No commits to the branch under test, and no publishing to `main`, during an open hardware test (testing guidelines).
+
+## Bug reports and test results
+
+- Bots report bugs as Forgejo issues labelled `bot` + `bug`, never as GitHub issues.
+- Each failed test step becomes one Forgejo issue labelled `test-failure`, with the plan step id, commit and host, and a link to the evidence.
+- Full test reports, screenshots and logs go to odofad/test-evidence, never into the code repo or the issue.
+- Fixes reference the issue (`fixes #N`).
+- Work happens on dev2, never directly on dev or main.
