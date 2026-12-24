@@ -1,6 +1,0 @@
-== dirs
-     13 2770 magvaultclient:magvault-spool
-== files
-     27 660 magvaultclient:magvault-spool
-== odd
-== sha

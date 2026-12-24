@@ -1,1 +1,0 @@
-cd /; for d in /srv/magvault/mags /srv/magvault/proxies /srv/magvault/bins /srv/magvault/event_folder /srv/magvault/db /home/magvault/config /etc/magvault; do find $d -path '*/.zfs' -prune -o -printf '%i %s %T@ %u:%g %m %p\n'; done | sort -k7

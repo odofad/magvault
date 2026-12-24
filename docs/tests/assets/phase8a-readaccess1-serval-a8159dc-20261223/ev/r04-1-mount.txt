@@ -1,5 +1,0 @@
-2026-12-23T10:51:01Z
-loop=/dev/loop0
-/dev/loop0p1 ro,relatime,fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro
-vg20 unmounted rc=0
-losetup -a done

@@ -1,7 +1,0 @@
-start 10:33:16.253344402
-ingest start 10:33:17.281753988
-tui probe 1: changed after .145019325 s at 10:33:17
-tui probe 2: changed after 12.405100059 s at 10:33:32
-ingest rc=0 end 10:33:41.874699941
-tui probe 3: changed after 11.863359636 s at 10:33:47
-req script done 10:33:50.810264761

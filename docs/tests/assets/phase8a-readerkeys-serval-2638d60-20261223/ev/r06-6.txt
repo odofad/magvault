@@ -1,6 +1,0 @@
-### stranger
-magvaultreader@127.0.0.1: Permission denied (publickey).
-exit 255
-### cuda on serval:22
-magvaultreader@10.66.0.9: Permission denied (publickey,password).
-exit 255

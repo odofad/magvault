@@ -1,5 +1,0 @@
-Delete the cleared mags' files needs your sudo password:
-20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 deleted; 20261127_Lake-Natron_A7III_video_e3a47b72-b149-4d85-855c-c6e0438bc13a del
-eted; 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1 deleted
-Connection to 10.66.0.9 closed.
-EXIT 0

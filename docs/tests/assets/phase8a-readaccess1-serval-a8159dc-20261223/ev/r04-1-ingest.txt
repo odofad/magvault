@@ -1,18 +1,0 @@
-2026-12-23T10:51:01Z
-  requires    25 fps
-  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
-  location    Lake-Natron
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b/  (fixed for good)
-
-WARNING: already dumped: the files on this card match mag 20110501_Lake-Natron_VG20_video_f8e1d14f-2187-46a3-99a4-686f6d9aea71, ingested from another volume (an image or copy of this card).
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b/
-         32,768B   0%       0B/s    0:00:00       33,554,432B  34%    222MB/s    0:00:00 (xfr#1, to-chk=20/22)     67,108,864B  68%    198MB/s    0:00:00 (xfr#2, to-chk=19/22)     69,566,464B  71%    195MB/s    0:00:00 (xfr#3, to-chk=18/22)     71,510,940B  73%    190MB/s    0:00:00 (xfr#4, to-chk=17/22)     71,510,960B  73%    190MB/s    0:00:00 (xfr#5, to-chk=16/22)     77,015,984B  78%    186MB/s    0:00:00 (xfr#6, to-chk=13/22)     77,016,596B  78%    186MB/s    0:00:00 (xfr#7, to-chk=9/22)      77,016,738B  78%    186MB/s    0:00:00 (xfr#8, to-chk=8/22)     77,017,408B  78%    186MB/s    0:00:00 (xfr#9, to-chk=6/22)     77,018,066B  78%    186MB/s    0:00:00 (xfr#10, to-chk=4/22)     97,563,602B 100%    170MB/s    0:00:00 (xfr#11, to-chk=2/22)     97,563,602B 100%    170MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    170MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    170MB/s    0:00:00 (xfr#12, to-chk=0/22)     97,563,602B 100%    170MB/s    0:00:00 (xfr#12, to-chk=0/22)
-WARNING: no field-set backup and the server has not confirmed 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b: the only copies are /home/ubuntu/mvclient-serval/staging/20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b and the card. Keep the card until `magvault sync` succeeds.
-ingested 20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  pending (run `magvault sync`)
-  staging kept
-rc=0
-2026-12-23T10:51:09Z

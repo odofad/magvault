@@ -1,7 +1,0 @@
-M=/srv/magvault/mags; last=""; end=$((SECONDS+240))
-known=$(sudo ls $M | sort)
-while [ $SECONDS -lt $end ]; do
-  s=$(sudo find $M -mindepth 1 -maxdepth 1 -newer /srv/magvault/mags/.incoming/.results -printf '%m %u:%g %f\n' 2>/dev/null | sort; sudo find $M -maxdepth 1 -name '.sealing-*' -printf 'SEALING %m %u:%g %f\n'; sudo find $M/.incoming/.clients/claude-vm -mindepth 1 -maxdepth 1 -printf 'CLIENTS %m %u:%g %f\n' | sort)
-  [ "$s" != "$last" ] && { echo "--- $(date -u +%T.%N | cut -c1-12)"; echo "$s"; last=$s; }
-  sleep 0.2
-done; echo "watch end"

@@ -1,8 +1,0 @@
-2026-12-23T17:39:57Z
-6c5fe20aed60b462e7566c621c77b37ed1af5cfe
-git-rc=0
-6c5fe20 Test plan: a destructive test on serval (D36, step 4)
-   Compiling magvault v0.1.0 (/home/magvault/magvault)
-    Finished `release` profile [optimized] target(s) in 6m 21s
-rc=0
-2026-12-23T17:46:20Z

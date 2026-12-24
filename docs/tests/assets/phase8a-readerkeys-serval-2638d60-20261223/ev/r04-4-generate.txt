@@ -1,4 +1,0 @@
-reader key gen added (SHA256:IMQ76/T7f5HQ+OaBj6j2vFvWRlZWXPAOEWCrJVumCcA); it may read mags
-private key for gen written to /home/magvault/mvtest-gen.key; not kept on the server
-rc 0
-600 magvault:magvault 399 /home/magvault/mvtest-gen.key

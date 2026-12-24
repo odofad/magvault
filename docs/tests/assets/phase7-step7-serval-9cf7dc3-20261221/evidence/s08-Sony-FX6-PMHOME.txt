@@ -1,74 +1,0 @@
-== Sony-FX6-PMHOME no-allow 14:03:18
-$ magvault ingest <card> --project ServalTest --location Serengeti --force --yes
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME …
-error: camera missing: no camera profile matches this card (no known camera layout); pass --camera <profile id> (available: generic-avchd, panasonic-ag-cx350, sony-a7siii, sony-fdr-ax33, sony-fdr-ax53, sony-ilce-7m3, sony-ilme-fx6, sony-pxw-fs5, sony-pxw-fs7, sony-vg20)
-rc=1 secs=0
-== Sony-FX6-PMHOME allow 14:03:18
-$ magvault ingest <card> --project ServalTest --location Serengeti --force --yes --allow-empty
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME …
-error: camera missing: no camera profile matches this card (no known camera layout); pass --camera <profile id> (available: generic-avchd, panasonic-ag-cx350, sony-a7siii, sony-fdr-ax33, sony-fdr-ax53, sony-ilce-7m3, sony-ilme-fx6, sony-pxw-fs5, sony-pxw-fs7, sony-vg20)
-rc=1 secs=1
-== Sony-FX6-PMHOME camera-no-allow 14:07:13
-$ magvault ingest <card> --project ServalTest --camera sony-ilme-fx6 --location Serengeti --force --yes
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME …
-
-  source      /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME
-  files       33 (0 clips, 0 sidecars, 33 other) · 755.2 KB
-  camera      Sony ILME-FX6 [sony-ilme-fx6]
-  format      XAVC  (guessed)
-  gamma       S-Log3  (guessed)
-  gamut       S-Gamut3.Cine  (guessed)
-  shoot day   2024-07-17  (guessed: earliest file modification time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        unknown · unknown · unknown
-  WARNING     no clips on this card: only its files are kept (no 320p proxies, nothing to log)
-  requires    25 fps
-              not checked: no clips on this card
-  location    Serengeti
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20240717_Serengeti_FX6_video_4e3471cb-4da4-4046-bd60-f5736a024ae8/  (fixed for good)
-
-error: no clips on this card: only its files would be kept (no 320p proxies, nothing to log). Nothing copied. Pass --allow-empty to ingest its files anyway.
-rc=1 secs=2
-== Sony-FX6-PMHOME camera-allow 14:07:15
-$ magvault ingest <card> --project ServalTest --camera sony-ilme-fx6 --location Serengeti --force --yes --allow-empty
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME …
-
-  source      /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FX6-PMHOME
-  files       33 (0 clips, 0 sidecars, 33 other) · 755.2 KB
-  camera      Sony ILME-FX6 [sony-ilme-fx6]
-  format      XAVC  (guessed)
-  gamma       S-Log3  (guessed)
-  gamut       S-Gamut3.Cine  (guessed)
-  shoot day   2024-07-17  (guessed: earliest file modification time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        unknown · unknown · unknown
-  WARNING     no clips on this card: only its files are kept (no 320p proxies, nothing to log)
-  requires    25 fps
-              not checked: no clips on this card
-  location    Serengeti
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1/  (fixed for good)
-
-WARNING: no clips on this card: only its files would be kept (no 320p proxies, nothing to log) (accepted with --allow-empty)
-WARNING: already dumped: the files on this card match mag 20240717_0bea142a-7b8c-4b17-860a-7fc6e17ea48d, ingested from another volume (an image or copy of this card).
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1/
-         27,928B   3%       0B/s    0:00:00           27,928B   3%       0B/s    0:00:00 (xfr#1, to-chk=32/35)         39,286B   5%   11.4MB/s    0:00:00 (xfr#2, to-chk=31/35)         41,849B   5%   13.9MB/s    0:00:00 (xfr#3, to-chk=30/35)        607,844B  80%    193MB/s    0:00:00 (xfr#4, to-chk=29/35)        651,555B  86%    208MB/s    0:00:00 (xfr#5, to-chk=28/35)        653,083B  86%    156MB/s    0:00:00 (xfr#6, to-chk=27/35)        679,613B  89%    163MB/s    0:00:00 (xfr#7, to-chk=26/35)        681,260B  90%    163MB/s    0:00:00 (xfr#8, to-chk=25/35)        682,435B  90%    164MB/s    0:00:00 (xfr#9, to-chk=24/35)        694,026B  91%    167MB/s    0:00:00 (xfr#10, to-chk=23/35)        694,938B  92%    167MB/s    0:00:00 (xfr#11, to-chk=22/35)        695,690B  92%    167MB/s    0:00:00 (xfr#12, to-chk=21/35)        696,898B  92%    167MB/s    0:00:00 (xfr#13, to-chk=20/35)        707,626B  93%    170MB/s    0:00:00 (xfr#14, to-chk=19/35)        708,475B  93%    170MB/s    0:00:00 (xfr#15, to-chk=18/35)        709,908B  94%    170MB/s    0:00:00 (xfr#16, to-chk=17/35)        710,999B  94%    171MB/s    0:00:00 (xfr#17, to-chk=16/35)        712,087B  94%    171MB/s    0:00:00 (xfr#18, to-chk=15/35)        715,391B  94%    172MB/s    0:00:00 (xfr#19, to-chk=14/35)        716,523B  94%    172MB/s    0:00:00 (xfr#20, to-chk=13/35)        717,391B  94%    172MB/s    0:00:00 (xfr#21, to-chk=12/35)        718,668B  95%    138MB/s    0:00:00 (xfr#22, to-chk=11/35)        720,554B  95%    139MB/s    0:00:00 (xfr#23, to-chk=10/35)        722,030B  95%    139MB/s    0:00:00 (xfr#24, to-chk=9/35)         723,421B  95%    139MB/s    0:00:00 (xfr#25, to-chk=8/35)        725,608B  96%    140MB/s    0:00:00 (xfr#26, to-chk=7/35)        740,798B  98%    143MB/s    0:00:00 (xfr#27, to-chk=6/35)        746,925B  98%    144MB/s    0:00:00 (xfr#28, to-chk=5/35)        748,853B  99%    144MB/s    0:00:00 (xfr#29, to-chk=4/35)        750,404B  99%    144MB/s    0:00:00 (xfr#30, to-chk=3/35)        751,277B  99%    145MB/s    0:00:00 (xfr#31, to-chk=2/35)        753,628B  99%    145MB/s    0:00:00 (xfr#32, to-chk=1/35)        755,159B 100%    145MB/s    0:00:00 (xfr#33, to-chk=0/35)        755,159B 100%    145MB/s    0:00:00 (xfr#33, to-chk=0/35)        755,159B 100%   72.7MB/s    0:00:00 (xfr#33, to-chk=0/35)        755,159B 100%   72.7MB/s    0:00:00 (xfr#33, to-chk=0/35)
-copying with rsync → magvaultclient@10.66.0.9:20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1/
-          4,947B   0%       0B/s    0:00:00            4,947B   0%       0B/s    0:00:00 (xfr#1, to-chk=38/39)         32,875B   4%   27.9MB/s    0:00:00 (xfr#2, to-chk=35/39)         44,233B   5%   39.3MB/s    0:00:00 (xfr#3, to-chk=34/39)         46,796B   6%   41.8MB/s    0:00:00 (xfr#4, to-chk=33/39)        612,791B  79%    203MB/s    0:00:00 (xfr#5, to-chk=32/39)        656,502B  85%    163MB/s    0:00:00 (xfr#6, to-chk=31/39)        658,030B  85%    163MB/s    0:00:00 (xfr#7, to-chk=30/39)        684,560B  88%    170MB/s    0:00:00 (xfr#8, to-chk=29/39)        686,207B  89%    170MB/s    0:00:00 (xfr#9, to-chk=28/39)        687,382B  89%    171MB/s    0:00:00 (xfr#10, to-chk=27/39)        698,973B  90%    174MB/s    0:00:00 (xfr#11, to-chk=26/39)        699,885B  90%    174MB/s    0:00:00 (xfr#12, to-chk=25/39)        700,637B  90%    174MB/s    0:00:00 (xfr#13, to-chk=24/39)        701,845B  91%    174MB/s    0:00:00 (xfr#14, to-chk=23/39)        712,573B  92%    177MB/s    0:00:00 (xfr#15, to-chk=22/39)        713,422B  92%    177MB/s    0:00:00 (xfr#16, to-chk=21/39)        714,855B  92%    177MB/s    0:00:00 (xfr#17, to-chk=20/39)        715,946B  92%    142MB/s    0:00:00 (xfr#18, to-chk=19/39)        717,034B  93%    142MB/s    0:00:00 (xfr#19, to-chk=18/39)        720,338B  93%    143MB/s    0:00:00 (xfr#20, to-chk=17/39)        721,470B  93%    143MB/s    0:00:00 (xfr#21, to-chk=16/39)        722,338B  93%    143MB/s    0:00:00 (xfr#22, to-chk=15/39)        723,615B  93%    144MB/s    0:00:00 (xfr#23, to-chk=14/39)        725,501B  94%    144MB/s    0:00:00 (xfr#24, to-chk=13/39)        726,977B  94%    144MB/s    0:00:00 (xfr#25, to-chk=12/39)        728,368B  94%    145MB/s    0:00:00 (xfr#26, to-chk=11/39)        730,555B  94%    145MB/s    0:00:00 (xfr#27, to-chk=10/39)        745,745B  96%    148MB/s    0:00:00 (xfr#28, to-chk=9/39)         751,872B  97%    149MB/s    0:00:00 (xfr#29, to-chk=8/39)        753,800B  97%    150MB/s    0:00:00 (xfr#30, to-chk=7/39)        755,351B  98%    150MB/s    0:00:00 (xfr#31, to-chk=6/39)        756,224B  98%    150MB/s    0:00:00 (xfr#32, to-chk=5/39)        758,575B  98%    151MB/s    0:00:00 (xfr#33, to-chk=4/39)        760,106B  98%    151MB/s    0:00:00 (xfr#34, to-chk=3/39)        769,887B  99%    153MB/s    0:00:00 (xfr#35, to-chk=1/39)        770,255B 100%    153MB/s    0:00:00 (xfr#36, to-chk=0/39)        770,255B 100%    128MB/s    0:00:00 (xfr#36, to-chk=0/39)        770,255B 100%   4.53MB/s    0:00:00 (xfr#36, to-chk=0/39)        770,255B 100%   4.53MB/s    0:00:00 (xfr#36, to-chk=0/39)
-local staging copy kept: on the server; kept in staging until a second backup exists (field set)
-ingested 20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  committed
-  staging kept
-rc=0 secs=5

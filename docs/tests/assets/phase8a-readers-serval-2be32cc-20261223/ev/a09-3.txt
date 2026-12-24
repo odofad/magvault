@@ -1,9 +1,0 @@
-14:55:46
-rc=0
-rc=0
-id: 'mvtestreader': no such user
-id: 'mvtestlib': no such user
-magvault-readers:x:980:
-magvault-library:x:979:
-ls: cannot access '/home/mvtestreader': No such file or directory
-ls: cannot access '/home/mvtestlib': No such file or directory

@@ -1,4 +1,0 @@
-     65  audit: type=1400 : apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd"  comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
-     65  audit: type=1400 : apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf"  comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
-      2  kauditd_printk_skb: 2 callbacks suppressed
-      1  kauditd_printk_skb: 10 callbacks suppressed

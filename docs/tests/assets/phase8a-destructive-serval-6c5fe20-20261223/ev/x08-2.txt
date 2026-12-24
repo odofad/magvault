@@ -1,4 +1,0 @@
-18:27:22
-$ zfs set quota=none wildraid
-rc=0
-wildraid	quota	none

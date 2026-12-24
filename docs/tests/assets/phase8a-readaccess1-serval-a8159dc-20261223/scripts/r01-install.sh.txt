@@ -1,8 +1,0 @@
-set -u; R=/home/magvault/magvault/target/release
-date -u +%FT%TZ; stat -c '%a %U:%G %y %n' /usr/local/bin/magvault /usr/lib/magvault/magvault-helper
-sudo install -m 0755 -o root -g root $R/magvault /usr/local/bin/magvault
-sudo install -m 0755 -o root -g root $R/magvault-helper /usr/lib/magvault/magvault-helper
-stat -c '%a %U:%G %y %n' /usr/local/bin/magvault /usr/lib/magvault/magvault-helper
-P=$(systemctl show -p MainPID --value magvault-serve); echo "serve still the old one: pid=$P $(systemctl is-active magvault-serve)"
-sudo sha256sum $R/magvault $R/magvault-helper /usr/local/bin/magvault /usr/lib/magvault/magvault-helper /proc/$P/exe
-/usr/local/bin/magvault --version

@@ -1,2 +1,0 @@
-error: 2011_05_01_ServalTest_VG20_Mag19 has 1 zmag copy(ies); evicting needs two
-rc 1

@@ -1,6 +1,0 @@
-reader key far may read catalogue, mags
-format: magvault-reader-folders/1
-folder: catalogue
-folder: mags
-error: command refused by the Magvault gate: this key may not ask for cold mags; the admin allows it in the Key module
-exit 3

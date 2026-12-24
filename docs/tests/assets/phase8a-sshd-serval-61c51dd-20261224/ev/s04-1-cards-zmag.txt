@@ -1,9 +1,0 @@
-ebb1e46295e3e40972c9cfc5c61b0ef798dfae019c2a571be8b0629664c12407  zmag-02/mags/20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/magcard.txt
-ebb1e46295e3e40972c9cfc5c61b0ef798dfae019c2a571be8b0629664c12407  zmag-05/mags/20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/magcard.txt
-5e78be97e0795c2bedacdc9fa02ee29296e5a4e7bcfb2a193a4325224eb7aa9d  zmag-02/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/magcard.txt
-5e78be97e0795c2bedacdc9fa02ee29296e5a4e7bcfb2a193a4325224eb7aa9d  zmag-05/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/magcard.txt
-2e12c33e7edf25b77ff830643034fff6eb15f5e86f06f5e5b1fb20a8602951dd  zmag-02/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.20261224-140006.backup
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  zmag-02/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.lock
-2e12c33e7edf25b77ff830643034fff6eb15f5e86f06f5e5b1fb20a8602951dd  zmag-05/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.20261224-140006.backup
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  zmag-05/mags/20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869/.magvault/magcard.lock
-ls: cannot access 'zmag-0[25]/mags/20110501_Lake-Natron_VG20_video_1e450d2f-da07-4650-91c5-6a296e3d1cd0/.magvault': No such file or directory

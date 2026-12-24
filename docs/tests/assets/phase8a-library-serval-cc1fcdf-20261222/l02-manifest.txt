@@ -1,4 +1,0 @@
-== /srv/magvault/mags/20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0
-manifest: 12 files, 97563602 bytes (97.6 MB)
-== /srv/magvault/mags/20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5
-manifest: 12 files, 726317214 bytes (726.3 MB)

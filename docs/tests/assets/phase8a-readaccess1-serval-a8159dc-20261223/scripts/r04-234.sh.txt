@@ -1,8 +1,0 @@
-M=/srv/magvault/mags; F=20110501_Lake-Natron_VG20_video_ec7a0e0b-6bb5-413b-9cf0-0eeec29bdc4b; EF=/srv/magvault/event_folder
-date -u +%FT%TZ; echo "== R04.2"; sudo stat -c '%a %U:%G %i %n' $M/$F; sudo find $M/$F -mindepth 1 -printf '%m %u:%g %n %y %P\n' | sort -k5
-echo "-- .sealing: $(sudo find $M -maxdepth 1 -name '.sealing-*' | wc -l)"; echo "-- .clients/claude-vm:"; sudo ls -la $M/.incoming/.clients/claude-vm/
-echo "-- answer"; sudo cat $EF/answers/claude-vm/$F.result 2>&1 | head -8
-echo "== R04.3"; sudo -n -u magvault -i magvault mags show 2011_05_01_ServalTest_VG20_Mag15 2>&1 | tail -4
-for f in $(sudo ls $EF/events | grep -E '0000006[89]'); do sudo stat -c '%a %U:%G %n' $EF/events/$f; echo "llmtest:"; sudo -n -u llmtest cat $EF/events/$f | head -6; echo "rc=$?"; done
-sudo stat -c '%a %U:%G %n' $EF/events
-echo "== R04.4"; time sudo -n -u magvault -i magvault reconcile $F --verify-hashes; echo rc=$?

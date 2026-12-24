@@ -1,6 +1,0 @@
-smbd: inactive
-nmbd: inactive
-nfs-server: inactive
-nfs-kernel-server: inactive
-un  nfs-kernel-server <none>       <none>       (no description available)
-ls: cannot access '/etc/exports': No such file or directory

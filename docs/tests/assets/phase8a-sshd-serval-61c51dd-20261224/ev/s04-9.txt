@@ -1,5 +1,0 @@
-20110501_Lake-Natron_VG20_video_ac9c5c3b-ef5b-4e1e-a595-0a025bf1e869 is hot & cold (copies on zmag-02, zmag-05): its folder stays on the server until it is cleared from the recycle bin
-│ Cold pulls  none ~ │
- Tab ↑↓ ←→ · c copy · e evict · b bin · u pulls · f proj · a auto · i/x in/out · n new · s snap · p health · F1 · Esc
- refused: …0501_Lake-Natron_VG20_video_ac9c5c3b… is not online on the server (hot & cold); only an online mag is evicted
-S04.9 PASS

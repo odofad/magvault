@@ -1,37 +1,0 @@
-2026-12-23T21:53:15Z
-$ magvault ingest <card> --project ServalTest --location Lake-Natron --yes --force
-probing <scratch>/cards/a7 …
-
-  source      <scratch>/cards/a7
-  files       12 (1 clips, 1 sidecars, 10 other) · 97.6 MB
-  camera      Sony A7 III [sony-ilce-7m3]  (guessed)
-  model hint  ILCE-7M3 (clip sidecar XML)  — confirm, or pass --model <name>
-  format      XAVC S HD  (guessed)
-  gamma       Rec.709  (guessed)
-  gamut       Rec.709  (guessed)
-  shoot day   2026-11-27  (guessed: earliest media creation time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        50 fps · HD · long-GOP
-  requires    25 fps
-  WARNING     Camera footage does not meet project requirements. (frame rate 50 fps (project requires 25 fps)). Not a hard stop; logged to the project.
-  location    Lake-Natron
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/  (fixed for good)
-
-WARNING: already dumped: the files on this card match mag 20261127_Lake-Natron_A7III_video_0db3bbf1-dab1-49dc-8572-1756786be3de, ingested from another volume (an image or copy of this card).
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/
-         32,768B   0%       0B/s    0:00:00       33,554,432B  34%    150MB/s    0:00:00 (xfr#1, to-chk=18/20)     67,108,864B  68%    169MB/s    0:00:00 (xfr#2, to-chk=17/20)     69,566,464B  71%    170MB/s    0:00:00 (xfr#3, to-chk=16/20)     72,158,976B  73%    171MB/s    0:00:00 (xfr#4, to-chk=15/20)     72,159,538B  73%    171MB/s    0:00:00 (xfr#5, to-chk=11/20)     72,159,596B  73%    171MB/s    0:00:00 (xfr#6, to-chk=10/20)     72,160,382B  73%    171MB/s    0:00:00 (xfr#7, to-chk=8/20)      72,160,389B  73%    171MB/s    0:00:00 (xfr#8, to-chk=7/20)     97,331,709B  99%    184MB/s    0:00:00 (xfr#9, to-chk=5/20)     97,333,144B  99%    184MB/s    0:00:00 (xfr#10, to-chk=4/20)     97,553,017B 100%    183MB/s    0:00:00 (xfr#11, to-chk=2/20)     97,553,017B 100%    183MB/s    0:00:00 (xfr#12, to-chk=0/20)     97,553,017B 100%    183MB/s    0:00:00 (xfr#12, to-chk=0/20)     97,553,017B 100%    183MB/s    0:00:00 (xfr#12, to-chk=0/20)     97,553,017B 100%    183MB/s    0:00:00 (xfr#12, to-chk=0/20)
-copying with rsync → magvaultclient@10.66.0.9:20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1/
-          2,566B   0%       0B/s    0:00:00            2,566B   0%       0B/s    0:00:00 (xfr#1, to-chk=23/24)     12,192,262B  12%   12.1MB/s    0:00:07       23,464,454B  24%   11.7MB/s    0:00:06       33,556,998B  34%   11.3MB/s    0:00:02 (xfr#2, to-chk=21/24)     34,277,894B  35%   11.4MB/s    0:00:05       45,550,086B  46%   11.4MB/s    0:00:04       56,789,510B  58%   11.1MB/s    0:00:03       67,111,430B  68%   11.3MB/s    0:00:05 (xfr#3, to-chk=20/24)     68,061,702B  69%   11.1MB/s    0:00:02       69,569,030B  71%   11.3MB/s    0:00:06 (xfr#4, to-chk=19/24)     72,161,542B  73%   11.3MB/s    0:00:06 (xfr#5, to-chk=18/24)     72,162,104B  73%   11.3MB/s    0:00:06 (xfr#6, to-chk=14/24)     72,162,162B  73%   11.3MB/s    0:00:06 (xfr#7, to-chk=13/24)     72,162,948B  73%   11.3MB/s    0:00:06 (xfr#8, to-chk=11/24)     72,162,955B  73%   11.3MB/s    0:00:06 (xfr#9, to-chk=10/24)     79,371,915B  81%   11.2MB/s    0:00:01       90,250,891B  92%   11.1MB/s    0:00:00       97,334,275B  99%   11.3MB/s    0:00:08 (xfr#10, to-chk=8/24)     97,335,710B  99%   11.3MB/s    0:00:08 (xfr#11, to-chk=7/24)     97,555,583B  99%   11.3MB/s    0:00:08 (xfr#12, to-chk=5/24)     97,555,583B  99%   11.3MB/s    0:00:08 (xfr#13, to-chk=3/24)     97,559,556B  99%   11.3MB/s    0:00:08 (xfr#14, to-chk=1/24)     97,559,928B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/24)     97,559,928B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/24)     97,559,928B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/24)     97,559,928B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/24)
-local staging copy kept: on the server; kept in staging until a second backup exists (field set)
-ingested 20261127_Lake-Natron_A7III_video_c890102f-7167-4d08-b15c-f6f0a55ddde1
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  committed
-  staging kept
-EXIT 0
-21:53:39

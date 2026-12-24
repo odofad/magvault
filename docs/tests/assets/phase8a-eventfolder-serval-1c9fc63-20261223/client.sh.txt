@@ -1,3 +1,0 @@
-export MAGVAULT_CONFIG=~/mvclient-serval/config PATH=~/mvclient-serval/bin:$PATH; cd ~
-date -u +%FT%TZ
-for c in status mags projects locations; do echo "\$ magvault $c"; timeout 90 magvault $c 2>&1 | head -${N:-12}; echo "rc=${PIPESTATUS[0]}"; done

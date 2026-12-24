@@ -1,5 +1,0 @@
--rwxr-xr-x 1 root root 7931944 Dec 24 11:32 <client-dir>/bin/magvault
-5e3f5bca93bba017324bf43214719d64126d0247adb149a80506ff1b6b0ef6c9  <client-dir>/bin/magvault
--rwxr-xr-x 1 root root 7997128 Dec 24 15:07 <client-dir>/bin/magvault
-e27f20f22bb8b8bc11e591b9e90811db40b0ee96d8d8d7acf16318f9a5087e16  <client-dir>/bin/magvault
-magvault 0.1.0 (61c51dd)

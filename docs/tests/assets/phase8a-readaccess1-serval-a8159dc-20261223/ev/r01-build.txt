@@ -1,9 +1,0 @@
-2026-12-23T10:39:53Z
-a8159dc84a702bdcf594187253033b3a35abc880
-git-rc=0
-a8159dc Plan the test of the catalogue and sealed mags on serval
-   Compiling magvault v0.1.0 (/home/magvault/magvault)
-    Finished `release` profile [optimized] target(s) in 6m 02s
-rc=0
-2026-12-23T10:45:57Z
-done

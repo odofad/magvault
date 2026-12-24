@@ -1,3 +1,0 @@
-L=/srv/magvault/logs/$(date -u +%F).log; N=$(sudo wc -l < $L); date -u +%T
-sudo systemctl restart magvault-serve; sleep 8; systemctl is-active magvault-serve; systemctl show -p MainPID -p NRestarts magvault-serve
-echo "== log since restart"; sudo tail -n +$((N+1)) $L; echo "sealed lines: $(sudo tail -n +$((N+1)) $L | grep -c sealed)"

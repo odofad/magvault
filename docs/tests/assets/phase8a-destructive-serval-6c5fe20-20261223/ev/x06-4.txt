@@ -1,6 +1,0 @@
-18:24:35
-503904 -rw-r--r-- 1 root root 3221225472 Dec 23 18:24 /home/serval/mvloops/zl3.img
-middle MiB (1536) non-zero bytes before: 0
-$ dd if=/dev/urandom of=/home/serval/mvloops/zl3.img bs=1M seek=1536 count=1 conv=notrunc
-rc=0
-non-zero after: 1044509

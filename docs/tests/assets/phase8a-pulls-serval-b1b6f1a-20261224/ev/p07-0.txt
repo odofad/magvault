@@ -1,3 +1,0 @@
-Let mvtestask ask for cold mags needs your sudo password: 
-mvtestask may ask for cold mags: its requests go into /srv/magvault/event_folder/inbox/mvtestask/, the answers come in /srv/magvault/event_folder/answers/mvtestask/
-EXIT 0

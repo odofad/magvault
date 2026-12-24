@@ -1,9 +1,0 @@
-10:22:51
-Import the zmags on the attached drives needs your sudo password: 
-zmag-04: imported; zmag-02: imported
-EXIT 0
-no mag is asked for
-2026_11_27_ServalTest_FX6_Mag20               warm        ServalTest
-2026-12-24T10:22:58Z  INFO   zmag      cold pull of 20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 from zmag-02 started (rsync, whole mag)
-2026-12-24T10:23:20Z  INFO   zmag      20261127_Lake-Natron_FX6_video_71b440a5-0ba3-4f26-9cd0-4d78e0985f02 pulled back from zmag-02 and verified; online
-2026-12-24T10:23:21Z  INFO   events    event 146 mag-pulled written: 20261224T102320Z-00000146-mag-pulled.txt

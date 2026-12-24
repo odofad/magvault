@@ -1,1 +1,0 @@
-SLIP 09:53: after creating zmag-04 I ran 'zpool list -H -o name' (read-only) in the same ssh as 'magvault zmags'. The user's rule is no zpool command at all. Nothing changed; recorded as a broken rule.

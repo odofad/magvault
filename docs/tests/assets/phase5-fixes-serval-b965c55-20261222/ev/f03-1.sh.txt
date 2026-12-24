@@ -1,4 +1,0 @@
-#!/bin/bash
-# F03.1: the two quote characters reach magvault as one argument
-/usr/local/bin/magvault settings set bins '""' </dev/null
-echo "rc=$?"

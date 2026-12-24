@@ -1,56 +1,0 @@
-== F11 2026-12-22T00:15:56Z
-projects.cache before: 2026-12-22 02:15:49.743102442 +0200
-0
-$ magvault sync
-sync 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 (local staging) …
-copying with rsync → magvaultclient@10.66.0.9:20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4/
-          2,610B   0%       0B/s    0:00:00            2,610B   0%       0B/s    0:00:00 (xfr#1, to-chk=25/26)     11,930,162B  12%   11.9MB/s    0:00:07       23,202,354B  23%   11.6MB/s    0:00:06       33,557,042B  34%   11.4MB/s    0:00:02 (xfr#2, to-chk=23/26)     34,474,546B  35%   11.5MB/s    0:00:05       45,746,738B  46%   11.4MB/s    0:00:04       57,018,930B  58%   11.2MB/s    0:00:03       67,111,474B  68%   11.3MB/s    0:00:05 (xfr#3, to-chk=22/26)     67,799,602B  69%   11.1MB/s    0:00:02       69,569,074B  71%   11.3MB/s    0:00:06 (xfr#4, to-chk=21/26)     71,513,550B  73%   11.3MB/s    0:00:06 (xfr#5, to-chk=20/26)     71,513,570B  73%   11.3MB/s    0:00:06 (xfr#6, to-chk=19/26)     77,018,594B  78%   11.3MB/s    0:00:06 (xfr#7, to-chk=16/26)     77,019,206B  78%   11.3MB/s    0:00:06 (xfr#8, to-chk=12/26)     77,019,348B  78%   11.3MB/s    0:00:06 (xfr#9, to-chk=11/26)     77,020,018B  78%   11.3MB/s    0:00:06 (xfr#10, to-chk=9/26)     77,020,676B  78%   11.3MB/s    0:00:06 (xfr#11, to-chk=7/26)     78,659,076B  80%   11.0MB/s    0:00:01       89,931,268B  92%   11.0MB/s    0:00:00       97,566,212B  99%   11.2MB/s    0:00:08 (xfr#12, to-chk=5/26)     97,566,212B  99%   11.2MB/s    0:00:08 (xfr#13, to-chk=3/26)     97,570,198B  99%   11.2MB/s    0:00:08 (xfr#14, to-chk=1/26)     97,570,569B 100%   11.2MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,569B 100%   11.2MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,569B 100%   10.9MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,569B 100%   10.9MB/s    0:00:08 (xfr#15, to-chk=0/26)
-synced    20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4  (local staging)
-kept      20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20110501_Lake-Natron_VG20_video_fde3c99a-5bfe-4cdf-85f4-d7b9715d573c  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20110501_Maasai-Mara_VG20_video_0a7e3094-f9a1-410e-8606-ac279cb3c7c0  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20110501_Maasai-Mara_VG20_video_85fa7b1b-d52d-4a3e-b4db-1d2e2044428a  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20240717_Serengeti_FX6_video_0e9c6564-67e6-47a0-b93f-8260d3509fa1  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Maasai-Mara_CX350_video_e1940463-6a35-4eeb-846b-3997364c4d55  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Maasai-Mara_FS7_video_9a129a62-4440-4801-ad80-72f0c788a13d  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84  (local staging: on the server; kept in staging until a second backup exists (field set))
-kept      20261127_Serengeti_FX6_video_668d0a2e-1253-4ddc-9ca8-bc44cf02a8e5  (local staging: on the server; kept in staging until a second backup exists (field set))
-1 synced, 0 failed
-rc=0
-projects.cache after: 2026-12-22 02:16:13.171155812 +0200 (local time, UTC+2)
-projects.cache mtime UTC 2026-12-22T00:16:13.171155812
-== client log
-2026-12-22T00:15:48Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 copied to local staging (97.6 MB)
-2026-12-22T00:15:48Z  WARN   project   project P-Fix: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4: frame rate mixed: 50 
-2026-12-22T00:15:48Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 ingested on client (97.6 MB) · 12 files, 2 clips · project P-Fix
-2026-12-22T00:15:48Z  WARN   ingest    no field-set backup and the server has not confirmed 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4: the only copies are /home/ubuntu/mvcli
-2026-12-22T00:15:57Z  INFO   sync      locations synced: 5 in use
-2026-12-22T00:15:57Z  INFO   sync      people synced: 2
-2026-12-22T00:16:12Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 committed on the server (from local staging)
-2026-12-22T00:16:13Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4: magcard now names it 2011_05_01_P-Fix_VG20_Mag01 (local staging; previous card backed u
-== server log since pull
-2026-12-22T00:15:49Z  WARN   client    claude-vm  [2026-12-22T00:15:43Z] re-ingest of an already dumped card (earlier mag 20110501_Maasai-Mara_VG20_video_1d9f8d8d-111b-430c-a0d5-5acdb7967df8): forced 
-2026-12-22T00:15:49Z  WARN   client    claude-vm  [2026-12-22T00:15:48Z] project P-Fix: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d
-2026-12-22T00:16:11Z  WARN   project   project P-Fix: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4: frame rate mixed: 50 
-2026-12-22T00:16:11Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 committed from client claude-vm · 97.6 MB · 12 files, 2 clips · project P-Fix
-2026-12-22T00:16:11Z  INFO   events    event 38 mag-committed written: 20261222T001610Z-00000038-mag-committed.txt
-2026-12-22T00:16:11Z  INFO   encoder   320p job e3f91582 for 20110501_Lake-Natron_VG20_video_f927001f-b517-4d76-b2f5-d44593428cc4 started: 2 clip(s), GPU profile default-320p-gpu
-
-== F11 second pass (no client TUI running) 2026-12-22T00:17:37Z
-$ magvault sync
-sync 20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e (local staging) …
-copying with rsync → magvaultclient@10.66.0.9:20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e/
-          2,581B   0%       0B/s    0:00:00            2,581B   0%       0B/s    0:00:00 (xfr#1, to-chk=25/26)     12,356,117B  12%   12.3MB/s    0:00:06       23,628,309B  24%   11.8MB/s    0:00:06       33,557,013B  34%   11.6MB/s    0:00:02 (xfr#2, to-chk=23/26)     34,900,501B  35%   11.6MB/s    0:00:05       46,172,693B  47%   11.5MB/s    0:00:04       56,953,365B  58%   11.1MB/s    0:00:03       67,111,445B  68%   11.3MB/s    0:00:05 (xfr#3, to-chk=22/26)     68,225,557B  69%   11.1MB/s    0:00:02       69,569,045B  71%   11.3MB/s    0:00:06 (xfr#4, to-chk=21/26)     71,513,521B  73%   11.3MB/s    0:00:06 (xfr#5, to-chk=20/26)     71,513,541B  73%   11.3MB/s    0:00:06 (xfr#6, to-chk=19/26)     77,018,565B  78%   11.3MB/s    0:00:06 (xfr#7, to-chk=16/26)     77,019,177B  78%   11.3MB/s    0:00:06 (xfr#8, to-chk=12/26)     77,019,319B  78%   11.3MB/s    0:00:06 (xfr#9, to-chk=11/26)     77,019,989B  78%   11.3MB/s    0:00:06 (xfr#10, to-chk=9/26)     77,020,647B  78%   11.3MB/s    0:00:06 (xfr#11, to-chk=7/26)     79,478,247B  81%   11.1MB/s    0:00:01       90,750,439B  93%   11.1MB/s    0:00:00       97,566,183B  99%   11.3MB/s    0:00:08 (xfr#12, to-chk=5/26)     97,566,183B  99%   11.3MB/s    0:00:08 (xfr#13, to-chk=3/26)     97,570,169B  99%   11.3MB/s    0:00:08 (xfr#14, to-chk=1/26)     97,570,540B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,540B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,540B 100%   11.1MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,540B 100%   11.1MB/s    0:00:08 (xfr#15, to-chk=0/26)
-synced    20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e  (local staging)
-1 synced, 0 failed
-rc=0
-sync ended 00:17:53.507
-2026-12-22T00:17:20Z  WARN   ingest    no field-set backup and the server has not confirmed 20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e
-2026-12-22T00:17:53Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e committed on the server (from local staging)
-2026-12-22T00:17:53Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_e0623704-a59f-439c-904a-dd0cf431186e: magcard now names it 2011_05_01_P-Fix_VG20_Mag0

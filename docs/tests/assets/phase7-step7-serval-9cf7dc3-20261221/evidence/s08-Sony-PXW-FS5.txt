@@ -1,35 +1,0 @@
-== Sony-PXW-FS5 1 14:04:12
-$ magvault ingest <card> --project ServalTest --location Ngorongoro-Crater --force --yes
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-PXW-FS5 …
-
-  source      /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-PXW-FS5
-  files       24 (4 clips, 3 sidecars, 17 other) · 232.0 MB
-  camera      Sony PXW-FS5 [sony-pxw-fs5]  (guessed)
-  model hint  PXW-FS5 (clip sidecar XML)  — confirm, or pass --model <name>
-  format      XAVC HD  (guessed)
-  gamma       Rec.709  (guessed)
-  gamut       Rec.709  (guessed)
-  shoot day   2015-01-01  (guessed: earliest file modification time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        50 fps  mixed · HD  mixed · long-GOP
-  requires    25 fps
-  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 25 fps, 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
-  location    Ngorongoro-Crater
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/  (fixed for good)
-
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/
-         32,768B   0%       0B/s    0:00:00       33,554,432B  14%    239MB/s    0:00:00 (xfr#1, to-chk=35/37)     67,108,864B  28%    248MB/s    0:00:00 (xfr#2, to-chk=34/37)     69,566,464B  29%    249MB/s    0:00:00 (xfr#3, to-chk=33/37)     71,942,976B  31%    249MB/s    0:00:00 (xfr#4, to-chk=32/37)     71,943,588B  31%    248MB/s    0:00:00 (xfr#5, to-chk=28/37)     71,943,730B  31%    248MB/s    0:00:00 (xfr#6, to-chk=27/37)     71,944,500B  31%    248MB/s    0:00:00 (xfr#7, to-chk=25/37)     71,945,158B  31%    248MB/s    0:00:00 (xfr#8, to-chk=23/37)     86,856,646B  37%    186MB/s    0:00:00 (xfr#9, to-chk=21/37)     86,857,050B  37%    186MB/s    0:00:00 (xfr#10, to-chk=19/37)     86,857,053B  37%    186MB/s    0:00:00 (xfr#11, to-chk=18/37)     86,857,053B  37%    186MB/s    0:00:00 (xfr#12, to-chk=16/37)     86,857,345B  37%    185MB/s    0:00:00 (xfr#13, to-chk=13/37)     86,857,631B  37%    185MB/s    0:00:00 (xfr#14, to-chk=12/37)     86,859,274B  37%    185MB/s    0:00:00 (xfr#15, to-chk=11/37)    156,241,978B  67%    217MB/s    0:00:00 (xfr#16, to-chk=9/37)     156,243,942B  67%    217MB/s    0:00:00 (xfr#17, to-chk=8/37)    187,867,158B  80%    224MB/s    0:00:00 (xfr#18, to-chk=7/37)    187,869,126B  80%    224MB/s    0:00:00 (xfr#19, to-chk=6/37)    228,403,142B  98%    228MB/s    0:00:00      231,368,694B  99%    230MB/s    0:00:01 (xfr#20, to-chk=5/37)    231,370,662B  99%    230MB/s    0:00:01 (xfr#21, to-chk=4/37)    231,588,722B  99%    230MB/s    0:00:01 (xfr#22, to-chk=2/37)    231,789,174B  99%    230MB/s    0:00:01 (xfr#23, to-chk=1/37)    231,990,507B 100%    229MB/s    0:00:01 (xfr#24, to-chk=0/37)    231,990,507B 100%    229MB/s    0:00:01 (xfr#24, to-chk=0/37)    231,990,507B 100%    229MB/s    0:00:01 (xfr#24, to-chk=0/37)    231,990,507B 100%    229MB/s    0:00:01 (xfr#24, to-chk=0/37)
-copying with rsync → magvaultclient@10.66.0.9:20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1/
-          4,110B   0%       0B/s    0:00:00            4,110B   0%       0B/s    0:00:00 (xfr#1, to-chk=40/41)     11,800,590B   5%   11.8MB/s    0:00:18       23,105,550B   9%   11.5MB/s    0:00:18       33,558,542B  14%   11.5MB/s    0:00:02 (xfr#2, to-chk=38/41)     34,377,742B  14%   11.4MB/s    0:00:17       45,518,862B  19%   11.4MB/s    0:00:16       56,758,286B  24%   11.2MB/s    0:00:15       67,112,974B  28%   11.2MB/s    0:00:05 (xfr#3, to-chk=37/41)     67,637,262B  29%   11.1MB/s    0:00:14       69,570,574B  29%   11.3MB/s    0:00:06 (xfr#4, to-chk=36/41)     71,947,086B  31%   11.3MB/s    0:00:06 (xfr#5, to-chk=35/41)     71,947,698B  31%   11.3MB/s    0:00:06 (xfr#6, to-chk=31/41)     71,947,840B  31%   11.3MB/s    0:00:06 (xfr#7, to-chk=30/41)     71,948,610B  31%   11.3MB/s    0:00:06 (xfr#8, to-chk=28/41)     71,949,268B  31%   11.3MB/s    0:00:06 (xfr#9, to-chk=26/41)     78,928,852B  34%   11.1MB/s    0:00:13       86,860,756B  37%   11.2MB/s    0:00:07 (xfr#10, to-chk=24/41)     86,861,160B  37%   11.2MB/s    0:00:07 (xfr#11, to-chk=22/41)     86,861,163B  37%   11.2MB/s    0:00:07 (xfr#12, to-chk=21/41)     86,861,163B  37%   11.2MB/s    0:00:07 (xfr#13, to-chk=19/41)     86,861,455B  37%   11.2MB/s    0:00:07 (xfr#14, to-chk=16/41)     86,861,741B  37%   11.2MB/s    0:00:07 (xfr#15, to-chk=15/41)     86,863,384B  37%   11.2MB/s    0:00:07 (xfr#16, to-chk=14/41)     90,172,952B  38%   11.1MB/s    0:00:12      101,379,608B  43%   11.1MB/s    0:00:11      112,651,800B  48%   11.2MB/s    0:00:10      123,268,632B  53%   11.1MB/s    0:00:09      134,606,360B  58%   11.1MB/s    0:00:08      145,813,016B  62%   11.1MB/s    0:00:07      156,246,088B  67%   11.2MB/s    0:00:13 (xfr#17, to-chk=12/41)    156,248,052B  67%   11.2MB/s    0:00:13 (xfr#18, to-chk=11/41)    157,067,252B  67%   11.1MB/s    0:00:06      168,339,444B  72%   11.2MB/s    0:00:05      178,628,596B  76%   11.0MB/s    0:00:04      187,871,268B  80%   11.1MB/s    0:00:16 (xfr#19, to-chk=10/41)    187,873,236B  80%   11.1MB/s    0:00:16 (xfr#20, to-chk=9/41)     189,839,316B  81%   11.0MB/s    0:00:03      200,980,436B  86%   11.0MB/s    0:00:02      212,252,628B  91%   11.0MB/s    0:00:01      223,492,052B  96%   11.2MB/s    0:00:00      231,372,804B  99%   11.1MB/s    0:00:20 (xfr#21, to-chk=8/41)    231,374,772B  99%   11.1MB/s    0:00:20 (xfr#22, to-chk=7/41)    231,592,832B  99%   11.1MB/s    0:00:20 (xfr#23, to-chk=5/41)    231,793,284B  99%   11.1MB/s    0:00:20 (xfr#24, to-chk=4/41)    231,994,617B  99%   11.1MB/s    0:00:20 (xfr#25, to-chk=3/41)    232,002,066B  99%   11.1MB/s    0:00:20 (xfr#26, to-chk=1/41)    232,002,442B 100%   11.1MB/s    0:00:20 (xfr#27, to-chk=0/41)    232,002,442B 100%   11.1MB/s    0:00:20 (xfr#27, to-chk=0/41)    232,002,442B 100%   11.0MB/s    0:00:21 (xfr#27, to-chk=0/41)    232,002,442B 100%   11.0MB/s    0:00:21 (xfr#27, to-chk=0/41)
-local staging copy kept: on the server; kept in staging until a second backup exists (field set)
-ingested 20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  committed
-  staging kept
-rc=0 secs=48

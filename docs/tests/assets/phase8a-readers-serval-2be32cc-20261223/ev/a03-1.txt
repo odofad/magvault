@@ -1,2 +1,0 @@
-getent rc=2
-journal done

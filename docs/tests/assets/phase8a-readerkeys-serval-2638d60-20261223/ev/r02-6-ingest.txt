@@ -1,41 +1,0 @@
-2026-12-23T22:02:52Z
-$ magvault ingest <card> --project ServalTest --location Lake-Natron --yes --force
-probing <scratch>/cards/fs7 …
-
-  source      <scratch>/cards/fs7
-  files       12 (3 clips, 6 sidecars, 3 other) · 519.3 MB
-  camera      Sony PXW-FS7 [sony-pxw-fs7]  (guessed)
-  model hint  PXW-FS7 (clip sidecar XML)  — confirm, or pass --model <name>
-  format      XAVC  (guessed)
-  gamma       Rec.709  (guessed)
-  gamut       Rec.709  (guessed)
-  shoot day   2026-11-27  (guessed: earliest file modification time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        50 fps  mixed · 4K  mixed · long-GOP  mixed
-  requires    25 fps
-  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
-  location    Lake-Natron
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764/  (fixed for good)
-
-WARNING: already dumped: the files on this card match mag 20261127_Lake-Natron_FS7_video_319f3784-17ee-4ebd-8ca9-45bff10011ea, ingested from another volume (an image or copy of this card).
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764/
-            301B   0%       0B/s    0:00:00              301B   0%       0B/s    0:00:00 (xfr#1, to-chk=12/15)            587B   0%    286KB/s    0:00:00 (xfr#2, to-chk=11/15)          2,309B   0%   2.01MB/s    0:00:00 (xfr#3, to-chk=10/15)    198,281,477B  38%    198MB/s    0:00:01      247,499,013B  47%    115MB/s    0:00:02      379,999,541B  73%    133MB/s    0:00:02 (xfr#4, to-chk=8/15)     380,002,053B  73%    133MB/s    0:00:02 (xfr#5, to-chk=7/15)    381,013,765B  73%    133MB/s    0:00:02 (xfr#6, to-chk=6/15)    438,980,357B  84%    140MB/s    0:00:00      478,041,397B  92%    144MB/s    0:00:03 (xfr#7, to-chk=5/15)    478,043,633B  92%    144MB/s    0:00:03 (xfr#8, to-chk=4/15)    479,024,625B  92%    144MB/s    0:00:03 (xfr#9, to-chk=3/15)    518,448,685B  99%    147MB/s    0:00:03 (xfr#10, to-chk=2/15)    518,451,204B  99%    147MB/s    0:00:03 (xfr#11, to-chk=1/15)    519,297,028B 100%    147MB/s    0:00:03 (xfr#12, to-chk=0/15)    519,297,028B 100%    147MB/s    0:00:03 (xfr#12, to-chk=0/15)    519,297,028B 100%    147MB/s    0:00:03 (xfr#12, to-chk=0/15)    519,297,028B 100%    147MB/s    0:00:03 (xfr#12, to-chk=0/15)
-copying with rsync → magvaultclient@10.66.0.9:20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764/
-          2,629B   0%       0B/s    0:00:00            2,629B   0%       0B/s    0:00:00 (xfr#1, to-chk=18/19)          2,930B   0%    301KB/s    0:00:00 (xfr#2, to-chk=15/19)          3,216B   0%    587KB/s    0:00:00 (xfr#3, to-chk=14/19)          4,938B   0%   2.31MB/s    0:00:00 (xfr#4, to-chk=13/19)     10,130,250B   1%   9.13MB/s    0:00:55       20,517,706B   3%   9.68MB/s    0:00:51       29,823,818B   5%   9.56MB/s    0:00:51       38,441,802B   7%   8.84MB/s    0:00:54       48,042,826B   9%   8.94MB/s    0:00:52       59,347,786B  11%   9.17MB/s    0:00:50  rsync: rsync: [receiver] write failed on "/proc/self/fd/4/20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764/XDROOT/Clip/A019C001_26112750.MXF": Disk quota exceeded (122)
-rsync: rsync error: error in file IO (code 11) at receiver.c(660) [receiver=3.5.2]
-rsync: 
-rsync: rsync: [sender] write error: Broken pipe (32)
-warning: server sync failed: the server is full (its disk or its quota): rsync failed (exit 11); nothing committed
-WARNING: no field-set backup and the server has not confirmed 20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764: the only copies are /home/ubuntu/mvclient-serval/staging/20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764 and the card. Keep the card until `magvault sync` succeeds.
-ingested 20261127_Lake-Natron_FS7_video_eefd0604-aa9c-45c0-b058-27fa27aff764
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  pending (run `magvault sync`)
-  staging kept
-EXIT 0
-22:03:38

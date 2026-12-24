@@ -1,7 +1,0 @@
-2026-12-22T21:13:12Z
-bash: line 2: cd: /home/magvault/magvault: Permission denied
-fatal: not a git repository (or any of the parent directories): .git
-   Compiling magvault v0.1.0 (/home/magvault/magvault)
-    Finished `release` profile [optimized] target(s) in 5m 48s
-rc=0
-2026-12-22T21:19:01Z

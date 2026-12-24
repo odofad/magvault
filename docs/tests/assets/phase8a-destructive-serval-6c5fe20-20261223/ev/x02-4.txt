@@ -1,5 +1,0 @@
-wildraid/magvault/mags@magvault-auto-20261223-175141
-wildraid/magvault/proxies@magvault-auto-20261223-175141
-2026-12-23T17:52:40Z  INFO   snapshots  Set up the daily snapshots: /etc/magvault/snapshots.conf written: wildraid/magvault/mags, wildraid/magvault/proxies
-2026-12-23T17:52:40Z  INFO   snapshots  Set up the daily snapshots: last night's snapshots are there; none taken now
-2026-12-23T17:52:40Z  INFO   snapshots  Set up the daily snapshots by magvault: a snapshot of the mags and the proxies is taken every night, and the 7 newest are kept

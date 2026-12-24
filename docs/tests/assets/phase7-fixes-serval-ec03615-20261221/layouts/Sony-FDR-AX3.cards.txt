@@ -1,9 +1,0 @@
-# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-FDR-AX3
- 2  <scratch>/cards/Sony-FDR-AX3  ·  Sony XAVC (PRIVATE/M4ROOT) + AVCHD (PRIVATE/AVCHD)  ·  Sony FDR-AX53 [sony-fdr-ax53] (model hint: FDR-AX53 (clip sidecar XML))  ·  18 files · 165.1 MB  ·  - directory
-    dump: not dumped [red]
-    shoot date  27/11/2026  15:47 – 15:48
-    clips       3
-    total size  165.1 MB
-    frame rate  25 fps  mixed
-    resolution  HD  mixed
-    GOP         long-GOP

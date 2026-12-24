@@ -1,4 +1,0 @@
-enter=21:26:47
-copy end 21:26:55 (log)
-TUI 150x42 done first seen 21:26:58 (capture tmp-a-212658)
-120x36 TUI (second admin TUI, export not made there): still none at 21:28:11, done only after r

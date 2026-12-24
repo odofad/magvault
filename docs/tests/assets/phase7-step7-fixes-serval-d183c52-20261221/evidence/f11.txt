@@ -1,44 +1,0 @@
-== F11.1 e while locked:
-locked (mags assigned
-cannot be edited here:                                              
-locked: 1 mag(s) assigned here; the temp goes to the server with them and the 
-== F11.2 19:11:38 move 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8 out of staging
-20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8
-== F11.3 19:11:38
-$ magvault sync
-0 synced, 0 failed
-rc=0
-2026-12-21T19:11:17Z  WARN   project   project P-LetGo: Camera footage does not meet project requirements. Mag 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8: frame rate mixed: 5
-2026-12-21T19:11:17Z  INFO   ingest    Mag 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8 ingested on client (97.6 MB) · 12 files, 2 clips · project P-LetGo
-2026-12-21T19:11:39Z  INFO   sync      temp project P-LetGo: mag 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8 is no longer on this client; let go
--- temp-projects.txt
-format: magvault-temp-projects/1
-# magvault temp projects created on this client: uuid | name | requirements | created_at | mags | notes
-e8569048-567a-4691-958f-8d8f037ae7ef | P7-Temp | fps=25 | 2026-12-20T18:49:56Z |  | 
-9a73e810-16e5-41dc-9295-c2cfca0a536d | P-LetGo | fps=25 | 2026-12-21T19:10:38Z |  | 
-== F11.3 TUI: P-LetGo free; e opens the editor (cap-f11-temp-free-edit-120x36)
-== F11.4 19:12:27 move back
-$ magvault sync
-sync 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8 (local staging) …
-copying with rsync → magvaultclient@10.66.0.9:20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8/
-          2,614B   0%       0B/s    0:00:00            2,614B   0%       0B/s    0:00:00 (xfr#1, to-chk=25/26)     12,290,614B  12%   12.3MB/s    0:00:06       23,530,038B  24%   11.8MB/s    0:00:06       33,557,046B  34%   11.6MB/s    0:00:02 (xfr#2, to-chk=23/26)     34,802,230B  35%   11.6MB/s    0:00:05       45,713,974B  46%   11.4MB/s    0:00:04       56,986,166B  58%   11.1MB/s    0:00:03       67,111,478B  68%   11.4MB/s    0:00:05 (xfr#3, to-chk=22/26)     68,258,358B  69%   11.1MB/s    0:00:02       69,569,078B  71%   11.3MB/s    0:00:06 (xfr#4, to-chk=21/26)     71,513,554B  73%   11.3MB/s    0:00:06 (xfr#5, to-chk=20/26)     71,513,574B  73%   11.3MB/s    0:00:06 (xfr#6, to-chk=19/26)     77,018,598B  78%   11.3MB/s    0:00:06 (xfr#7, to-chk=16/26)     77,019,210B  78%   11.3MB/s    0:00:06 (xfr#8, to-chk=12/26)     77,019,352B  78%   11.3MB/s    0:00:06 (xfr#9, to-chk=11/26)     77,020,022B  78%   11.3MB/s    0:00:06 (xfr#10, to-chk=9/26)     77,020,680B  78%   11.3MB/s    0:00:06 (xfr#11, to-chk=7/26)     79,543,816B  81%   11.1MB/s    0:00:01       90,816,008B  93%   11.2MB/s    0:00:00       97,566,216B  99%   11.3MB/s    0:00:08 (xfr#12, to-chk=5/26)     97,566,216B  99%   11.3MB/s    0:00:08 (xfr#13, to-chk=3/26)     97,570,202B  99%   11.3MB/s    0:00:08 (xfr#14, to-chk=1/26)     97,570,573B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,573B 100%   11.3MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,573B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/26)     97,570,573B 100%   11.0MB/s    0:00:08 (xfr#15, to-chk=0/26)
-synced    20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8  (local staging)
-1 synced, 0 failed
-rc=0
-2026-12-21T19:11:39Z  INFO   sync      Mag 20261127_Serengeti_A7III_video_85b81c36-f162-42ff-88c4-d2c5edbc7c84: magcard now names it 2026_11_27_ServalTest_A7III_Mag13 (lo
-2026-12-21T19:12:27Z  INFO   sync      locations synced: 5 in use
-2026-12-21T19:12:28Z  INFO   sync      people synced: 2
-2026-12-21T19:12:43Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8 committed on the server (from local staging)
-2026-12-21T19:12:44Z  INFO   sync      Mag 20110501_Lake-Natron_VG20_video_9ac3e27c-c5f7-431e-af9b-2526a68574e8: magcard now names it 2011_05_01_P-LetGo_VG20_Mag01 (local
--- serval
-00000000-0000-4000-8000-000000000000  Unassigned  requires none
-7d8c3dda-f79c-4391-b880-6b69ce90444d  ServalTest  requires 25 fps  · 12 warning(s) in the project log
-9a73e810-16e5-41dc-9295-c2cfca0a536d  P-LetGo (T)  requires 25 fps  · 1 warning(s) in the project log
-2011_05_01_P-LetGo_VG20_Mag01                 warm        P-LetGo (T)
-== F11.5
--rw-r--r-- 1 ubuntu ubuntu 85 2026-12-21T21:12:28 /home/ubuntu/mvclient-serval/config/projects.cache
--rw-r--r-- 1 ubuntu ubuntu 78 2026-12-21T21:12:28 /home/ubuntu/mvclient-serval/config/requirements.cache
-2026-12-21T21:12:46
-2026-12-21T19:11:39Z  INFO   sync      people synced: 2
-2026-12-21T19:12:27Z  INFO   sync      locations synced: 5 in use
-2026-12-21T19:12:28Z  INFO   sync      people synced: 2

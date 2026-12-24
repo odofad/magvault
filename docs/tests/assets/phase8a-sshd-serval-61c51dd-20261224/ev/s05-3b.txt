@@ -1,1 +1,0 @@
-S05.3 PASS (note: 120x36 first row touches the right border: 'dock zmag-02│')

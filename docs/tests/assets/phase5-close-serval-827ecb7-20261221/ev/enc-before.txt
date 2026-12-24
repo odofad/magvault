@@ -1,1 +1,0 @@
-72deb45ebe3eb5d78b73a1af4198ddb94e21b870c0d1fbe7d8540e52116424d5  /home/magvault/config/encoders/default-320p-gpu.enc

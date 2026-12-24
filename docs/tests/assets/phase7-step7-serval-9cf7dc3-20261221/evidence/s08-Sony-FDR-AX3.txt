@@ -1,35 +1,0 @@
-== Sony-FDR-AX3 1 14:00:36
-$ magvault ingest <card> --project ServalTest --location Ngorongoro-Crater --force --yes
-probing /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FDR-AX3 …
-
-  source      /tmp/claude-1000/-home-ubuntu/846bf3d1-eaeb-5b60-8a1b-9f547fb1875d/scratchpad/s8/cards/Sony-FDR-AX3
-  files       18 (3 clips, 2 sidecars, 13 other) · 165.1 MB
-  camera      Sony FDR-AX53 [sony-fdr-ax53]  (guessed)
-  model hint  FDR-AX53 (clip sidecar XML)  — confirm, or pass --model <name>
-  format      XAVC S 4K  (guessed)
-  gamma       Rec.709  (guessed)
-  gamut       Rec.709  (guessed)
-  shoot day   2026-11-27  (guessed: earliest media creation time)
-  project     ServalTest [7d8c3dda-f79c-4391-b880-6b69ce90444d]
-  route       card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server      magvaultclient@10.66.0.9 (reachable)
-  backup      none: keep the card until the server confirms
-  staging     kept after the server confirms (one backup; autoclean needs two)
-  card        25 fps  mixed · HD  mixed · long-GOP
-  requires    25 fps
-  WARNING     Camera footage does not meet project requirements. (frame rate mixed: 25 fps, 50 fps, 25i (project requires 25 fps)). Not a hard stop; logged to the project.
-  location    Ngorongoro-Crater
-  operator    not set (say who in Notes; a logger sets it)
-  kind        video
-  folder      20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a/  (fixed for good)
-
-copying with rsync → /home/ubuntu/mvclient-serval/staging/.incoming/20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a/
-         32,768B   0%       0B/s    0:00:00       33,554,432B  20%    256MB/s    0:00:00 (xfr#1, to-chk=27/29)     67,108,864B  40%    257MB/s    0:00:00 (xfr#2, to-chk=26/29)     69,566,464B  42%    257MB/s    0:00:00 (xfr#3, to-chk=25/29)     71,726,976B  43%    255MB/s    0:00:00 (xfr#4, to-chk=24/29)     71,727,588B  43%    254MB/s    0:00:00 (xfr#5, to-chk=20/29)     71,727,730B  43%    254MB/s    0:00:00 (xfr#6, to-chk=19/29)     71,728,404B  43%    254MB/s    0:00:00 (xfr#7, to-chk=17/29)     71,729,062B  43%    253MB/s    0:00:00 (xfr#8, to-chk=15/29)     83,623,846B  50%    235MB/s    0:00:00 (xfr#9, to-chk=13/29)     83,624,988B  50%    235MB/s    0:00:00 (xfr#10, to-chk=11/29)     83,624,995B  50%    235MB/s    0:00:00 (xfr#11, to-chk=10/29)    128,919,097B  78%    237MB/s    0:00:00 (xfr#12, to-chk=8/29)     128,920,260B  78%    237MB/s    0:00:00 (xfr#13, to-chk=7/29)    163,788,292B  99%    225MB/s    0:00:00 (xfr#14, to-chk=6/29)    163,789,454B  99%    124MB/s    0:00:00      163,789,454B  99%    124MB/s    0:00:01 (xfr#15, to-chk=5/29)    164,400,722B  99%    124MB/s    0:00:01 (xfr#16, to-chk=3/29)    165,116,307B 100%    124MB/s    0:00:01 (xfr#17, to-chk=2/29)    165,116,307B 100%    124MB/s    0:00:01 (xfr#18, to-chk=0/29)    165,116,307B 100%    124MB/s    0:00:01 (xfr#18, to-chk=0/29)    165,116,307B 100%    124MB/s    0:00:01 (xfr#18, to-chk=0/29)    165,116,307B 100%    124MB/s    0:00:01 (xfr#18, to-chk=0/29)
-copying with rsync → magvaultclient@10.66.0.9:20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a/
-          3,326B   0%       0B/s    0:00:00            3,326B   0%       0B/s    0:00:00 (xfr#1, to-chk=32/33)     12,356,862B   7%   12.3MB/s    0:00:12       23,530,750B  14%   11.7MB/s    0:00:12       33,557,758B  20%   11.6MB/s    0:00:02 (xfr#2, to-chk=30/33)     34,802,942B  21%   11.6MB/s    0:00:11       46,075,134B  27%   11.5MB/s    0:00:10       56,331,518B  34%   11.0MB/s    0:00:09       67,079,422B  40%   10.9MB/s    0:00:09       67,112,190B  40%   11.2MB/s    0:00:06 (xfr#3, to-chk=29/33)     69,569,790B  42%   11.1MB/s    0:00:06 (xfr#4, to-chk=28/33)     71,730,302B  43%   11.1MB/s    0:00:06 (xfr#5, to-chk=27/33)     71,730,914B  43%   11.1MB/s    0:00:06 (xfr#6, to-chk=23/33)     71,731,056B  43%   11.1MB/s    0:00:06 (xfr#7, to-chk=22/33)     71,731,730B  43%   11.1MB/s    0:00:06 (xfr#8, to-chk=20/33)     71,732,388B  43%   11.1MB/s    0:00:06 (xfr#9, to-chk=18/33)     77,827,236B  47%   10.7MB/s    0:00:08       83,627,172B  50%   11.1MB/s    0:00:07 (xfr#10, to-chk=16/33)     83,628,314B  50%   11.1MB/s    0:00:07 (xfr#11, to-chk=14/33)     83,628,321B  50%   11.1MB/s    0:00:07 (xfr#12, to-chk=13/33)     89,100,577B  53%   10.7MB/s    0:00:07      100,372,769B  60%   11.0MB/s    0:00:05      111,251,745B  67%   11.0MB/s    0:00:04      122,523,937B  74%   11.1MB/s    0:00:03      128,922,423B  78%   11.1MB/s    0:00:11 (xfr#13, to-chk=11/33)    128,923,586B  78%   11.1MB/s    0:00:11 (xfr#14, to-chk=10/33)    133,773,250B  81%   11.1MB/s    0:00:02      145,045,442B  87%   11.1MB/s    0:00:01      156,284,866B  94%   11.2MB/s    0:00:00      163,791,618B  99%   11.1MB/s    0:00:14 (xfr#15, to-chk=9/33)     163,792,780B  99%   11.1MB/s    0:00:14 (xfr#16, to-chk=8/33)    164,404,048B  99%   11.1MB/s    0:00:14 (xfr#17, to-chk=6/33)    165,119,633B  99%   11.1MB/s    0:00:14 (xfr#18, to-chk=5/33)    165,119,633B  99%   11.1MB/s    0:00:14 (xfr#19, to-chk=3/33)    165,125,349B  99%   11.1MB/s    0:00:14 (xfr#20, to-chk=1/33)    165,125,726B 100%   11.1MB/s    0:00:14 (xfr#21, to-chk=0/33)    165,125,726B 100%   11.1MB/s    0:00:14 (xfr#21, to-chk=0/33)    165,125,726B 100%   11.0MB/s    0:00:15 (xfr#21, to-chk=0/33)    165,125,726B 100%   11.0MB/s    0:00:15 (xfr#21, to-chk=0/33)
-local staging copy kept: on the server; kept in staging until a second backup exists (field set)
-ingested 20261127_Ngorongoro-Crater_AX53_video_aafd189e-9f8a-4706-ad25-b2164fce5c9a
-  route   card → local staging /home/ubuntu/mvclient-serval/staging → server
-  server  committed
-  staging kept
-rc=0 secs=34

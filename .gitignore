@@ -1,2 +1,15 @@
 target/
 __pycache__/
+
+# Test evidence (screenshots, captures, logs, dumps) lives in the Forgejo-only repo odofad/test-evidence
+docs/tests/assets/**
+!docs/tests/assets/**/*.md
+docs/tests/**/*.txt
+docs/tests/**/*.png
+docs/tests/**/*.ansi
+docs/tests/**/*.ans
+docs/tests/**/*.log
+docs/tests/**/*.jsonl
+docs/tests/**/*.sha
+docs/tests/**/*.env
+docs/tests/**/scripts/

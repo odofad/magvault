@@ -1,3 +1,0 @@
-1473
-[   39.242138] amdgpu 0000:01:00.0: [drm] Failed to setup vendor infoframe on connector DP-2: -22
-[265310.577559] audit: type=1400 audit(1797885784.008:1464): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=1196208 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0

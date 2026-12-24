@@ -1,4 +1,0 @@
-Take read access from mvtestreader needs your sudo password:
-mvtestreader has no read access any more, from its next start; stop it if it runs now
-Connection to 10.66.0.9 closed.
-EXIT 0

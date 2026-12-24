@@ -1,4 +1,0 @@
-set -u; U=d81975c2-1aa9-4a7f-838c-521c02d874e9; P=/srv/magvault/mags/.incoming/.producer
-date -u +%FT%TZ; echo '$ sudo systemctl stop magvault-serve'; sudo systemctl stop magvault-serve; systemctl is-active magvault-serve; date -u +%FT%TZ
-sudo -n -u magvault-producer sh -c "umask 007; printf 'format: magvault-request/1\nrequest_id: %s\naction: location-add\nname: P8a-Waits\n' $U > $P/$U.tmp && mv $P/$U.tmp $P/$U.req"; echo write-rc=$?
-sudo ls -la $P; sudo cat $P/$U.req

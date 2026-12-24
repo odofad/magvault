@@ -1,9 +1,0 @@
-EF=/srv/magvault/event_folder; A=$EF/answers/serve.alive; L=/srv/magvault/logs/$(date -u +%F).log; N=$(sudo wc -l < $L)
-echo "alive before: $(sudo stat -c '%y' $A)"
-T0=$(date +%s.%N); echo "start at $(date -u +%T.%N)"; sudo systemctl start magvault-serve; echo "start rc=$? returned $(date -u +%T.%N)"
-for i in $(seq 600); do m=$(sudo stat -c %Y.%y $A 2>/dev/null | cut -d. -f1); [ "${m:-0}" -ge "${T0%.*}" ] && break; sleep 0.5; done
-T1=$(date +%s.%N); echo "alive fresh at $(date -u +%T.%N) after $(echo "$T1 - $T0" | bc) s: $(sudo cat $A)"
-systemctl is-active magvault-serve; systemctl show -p MainPID -p NRestarts magvault-serve
-sleep 5; echo "== log since start"; sudo tail -n +$((N+1)) $L
-echo "== counts"; sudo tail -n +$((N+1)) $L | grep -c 'sealed'; sudo tail -n +$((N+1)) $L | grep -cE 'is not sealed|has a second name'
-cat /run/magvault/health

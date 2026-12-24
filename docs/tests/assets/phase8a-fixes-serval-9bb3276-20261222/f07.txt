@@ -1,4 +1,0 @@
-rate     25i/50 fps
-rate     50 fps
-folder   20150101_Ngorongoro-Crater_FS5_video_1a698ccd-0816-4ac8-8ddd-0543e5f574c1
-rate     25/25i/50 fps
