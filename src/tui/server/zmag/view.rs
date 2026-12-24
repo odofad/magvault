@@ -39,6 +39,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     let (title, line) = match &z.sub {
         Sub::Main => ("two-pane", main_keys(body.width)),
         Sub::Bin(_) => ("recycle bin", super::bin::keys_line()),
+        Sub::Pulls(_) => ("cold pulls", super::pulls::keys_line()),
         Sub::Snaps(_) => ("snapshots", super::snaps::keys_line()),
         Sub::Health(_) => ("pool health", super::health::keys_line()),
         Sub::Create(_) => ("new zmag", super::create::keys_line()),
@@ -47,6 +48,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     match &z.sub {
         Sub::Main => draw(f, body, z),
         Sub::Bin(b) => super::bin::draw(f, body, b, &z.data),
+        Sub::Pulls(p) => super::pulls::draw(f, body, p, &z.data),
         Sub::Snaps(s) => super::snaps::draw(f, body, s, &z.data),
         Sub::Health(h) => super::health::draw(f, body, h, &z.data),
         Sub::Create(c) => super::create::draw(f, body, c),
@@ -60,9 +62,9 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
 
 fn main_keys(w: u16) -> &'static str {
     if w >= 150 {
-        " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
+        " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · u pulls · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
     } else {
-        " Tab ↑↓ ←→ · c copy · e evict · b bin · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc"
+        " ←→ · c copy · e evict · b bin · u pulls · f proj · a auto · i import · x eject · n new · s snap · p health · F1 · Esc"
     }
 }
 
@@ -350,23 +352,13 @@ fn queued_line(z: &Zmags, w: usize) -> Line<'static> {
     Line::raw(cut(&format!(" queued  {}", parts.join("   ")), w))
 }
 
+/// The oldest pull that waits, with what it waits for; `u` lists them all.
 fn pulls_line(z: &Zmags, w: usize) -> Line<'static> {
     let p = &z.data.pulls;
-    let Some(first) = p.first() else { return Line::styled(" Cold pull requests  none", dim()) };
-    let where_ = match z.data.tabs.iter().find(|t| t.id == first.zmag_id) {
-        Some(t) if t.remote() => format!(" ({} remote, dock needed)", t.id),
-        Some(t) if !t.usable() => format!(" ({}, dock needed)", t.id),
-        Some(t) => format!(" ({})", t.id),
-        None => String::new(),
-    };
-    let more = if p.len() > 1 { format!(" and {} more", p.len() - 1) } else { String::new() };
-    let text = format!(
-        " Cold pull requests  {} {}: {} → {}{where_}{more}",
-        p.len(),
-        first.status,
-        short(&z.data.names, &first.folder),
-        first.export_name
-    );
+    let Some(first) = p.first() else { return Line::styled(" Cold pulls  none", dim()) };
+    let more = if p.len() > 1 { format!(" · and {} more", p.len() - 1) } else { String::new() };
+    let mag = short(&z.data.names, &first.folder);
+    let text = format!(" Cold pulls  {mag} {}: {}{more} · u lists them", first.asked(), first.waits_for());
     Line::styled(cut(&text, w), warn())
 }
 
@@ -465,7 +457,8 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "    one not plugged in (destroyed or retired): its copies stop counting.",
             "  A copy marked suspect does not count: folder missing (not on its mounted zmag),",
             "    pool made again (the zmag was re-created under its name), zmag forgotten.",
-            "  A cold mag an export asks for comes back by itself when its zmag is docked.",
+            "  A cold mag an export or a program asks for comes back by itself when its zmag is",
+            "    docked; u lists them, with the zmag to dock.",
             "  a turns auto-backup on or off: each mounted zmag receives the mags that",
             "    have no copy on a zmag of its role yet (primary, then backup).",
             "  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again",
@@ -474,6 +467,7 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
         ],
         Sub::Snaps(_) => super::snaps::HELP,
         Sub::Bin(_) => super::bin::HELP,
+        Sub::Pulls(_) => super::pulls::HELP,
         Sub::Health(_) => super::health::HELP,
         Sub::Create(_) => super::create::HELP,
     };
@@ -503,7 +497,7 @@ mod tests {
                 "▶ Bamba_FX6_Mag02 → zmag-02   rsync · whole mag directory · hash check after copy",
                 " 41%  87.0 GB / 212.0 GB",
                 "queued  Bamba_FX6_Mag06 · Bamba_FX6_Mag05 → zmag-02",
-                "Cold pull requests  1 pending: Bamba_FX6_Mag05 → Bamba_Cutaways (zmag-03 remote, dock needed)",
+                "Cold pulls  Bamba_FX6_Mag05 for the export Bamba_Cutaways: dock zmag-03 · u lists them",
                 "zmag-03 is a remote station (SSH): status only",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");

@@ -25,6 +25,7 @@ use ratatui::text::Line;
 pub mod bin;
 pub mod create;
 pub mod health;
+pub mod pulls;
 pub mod snaps;
 pub mod view;
 
@@ -47,6 +48,8 @@ pub enum Sub {
     Create(create::Create),
     /// Cold mags still on the server (hot & cold): un-evict or clear.
     Bin(bin::Bin),
+    /// The mags asked back from a zmag.
+    Pulls(pulls::Pulls),
 }
 
 /// The sudo password as typed (shown as dots, never logged; handed to sudo once).
@@ -252,6 +255,7 @@ impl App {
             Sub::Health(_) => self.health_key(k),
             Sub::Create(_) => self.create_key(k),
             Sub::Bin(_) => self.bin_key(k),
+            Sub::Pulls(_) => self.pulls_key(k),
         }
     }
 
@@ -327,6 +331,7 @@ impl App {
             }
             KeyCode::Char('e') => return self.evict_request(),
             KeyCode::Char('b') => return self.open_bin(),
+            KeyCode::Char('u') => return self.open_pulls(),
             KeyCode::Char('i') => return self.zmag.sudo_step(Op::Import),
             KeyCode::Char('x') => return self.eject(),
             KeyCode::Char('s') => return self.open_snaps(),
@@ -521,7 +526,7 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
     let tabs = z.data.tabs.clone();
     let mags = z.data.placements.clone();
     match &mut z.sub {
-        Sub::Main => {}
+        Sub::Main | Sub::Pulls(_) => {}
         Sub::Snaps(s) => s.load(&tabs, &mags),
         Sub::Health(h) => h.load(&tabs, &z.data.failing),
         Sub::Create(c) => c.load(&tabs, &z.data.others, &z.data.failing),

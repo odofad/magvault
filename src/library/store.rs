@@ -362,6 +362,17 @@ impl OpenPull {
     }
 }
 
+impl OpenPull {
+    /// What brings it back: `dock zmag-03`.
+    pub fn waits_for(&self) -> String {
+        match self.status {
+            PullStatus::Pulling => format!("coming back from {}", self.zmag_id),
+            PullStatus::DockNeeded => format!("dock {}", self.zmag_id),
+            _ => "serve looks for its zmag".into(),
+        }
+    }
+}
+
 impl FromRow for OpenPull {
     fn from_row(r: &NamedRow) -> Result<Self> {
         Ok(OpenPull {

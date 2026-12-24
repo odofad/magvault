@@ -35,6 +35,14 @@ fn job_mags(db: &Db, projects: &[Project], names: &crate::mag::names::Names) -> 
     Ok(mags)
 }
 
+/// The mags asked back from a zmag, for the Dashboard: which, who asked, what to dock.
+fn pulls(db: &Db, names: &crate::mag::names::Names) -> Result<Vec<String>> {
+    let line = |p: &crate::library::store::OpenPull| {
+        format!("{} {}: {}", names.or_folder(&p.mag_id, &p.folder, None), p.asked(), p.waits_for())
+    };
+    Ok(crate::library::store::open_pulls(db)?.iter().map(line).collect())
+}
+
 pub fn gather(cfg: &Config) -> Data {
     let mut d = Data {
         serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
@@ -53,6 +61,7 @@ pub fn gather(cfg: &Config) -> Data {
         crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;
         let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
         let names = crate::mag::names::Names::load(&db, &cams)?;
+        d.pulls = pulls(&db, &names)?;
         d.paused = crate::encoder::paused(&db)?;
         d.project_mags = project_mags(&db, &d.projects, &cams, &names)?;
         d.mags = job_mags(&db, &d.projects, &names)?;

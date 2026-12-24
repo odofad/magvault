@@ -37,6 +37,9 @@ USAGE
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
   magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
+  magvault zmags pulls                mags asked back from a zmag: by which export or program,
+                                      and the zmag to dock (serve then copies it back)
+  magvault zmags cancel <mag>         cancel what is asked for this mag
   magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
@@ -92,6 +95,7 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         ("mags", []) => mag_lines(&d, project.as_deref()),
         ("show", [z]) => show_lines(&d, tab(&d, z)?),
         ("bin", []) => bin_lines(&d),
+        ("pulls", []) => pull_lines(&d),
         _ => return send(cfg, &requests(&d, sub, args, yes)?, wait),
     };
     print(lines)
@@ -111,6 +115,7 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
             confirmed(yes, "purge deletes the mags' folders from the server (their zmag copies stay)")?;
             reqs
         }
+        ("cancel", [m]) => cancel_requests(d, m)?,
         ("forget", [z]) => {
             let r = forget_request(d, z)?;
             confirmed(yes, "forget means its copies no longer count")?;
@@ -119,7 +124,11 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
         ("auto", [w]) if w == "on" || w == "off" => {
             vec![Request::zmag_auto(if w == "on" { crate::zmag::Auto::On } else { crate::zmag::Auto::Off })?]
         }
-        ("list" | "mags" | "show" | "bin" | "copy" | "evict" | "unevict" | "purge" | "forget" | "auto", _) => {
+        (
+            "list" | "mags" | "show" | "bin" | "pulls" | "cancel" | "copy" | "evict" | "unevict" | "purge" | "forget"
+            | "auto",
+            _,
+        ) => {
             bail!("zmags {sub}: wrong arguments (see `magvault zmags --help`)")
         }
         (other, _) => bail!("unknown zmags action {other:?} (see `magvault zmags --help`)"),
@@ -249,6 +258,29 @@ fn evict_request(d: &ZData, key: &str) -> Result<Request> {
     Request::on_mag(RequestAction::MagEvict, &m.id)
 }
 
+/// `x` in the Zmag manager's cold pulls: every request for this mag.
+fn cancel_requests(d: &ZData, key: &str) -> Result<Vec<Request>> {
+    let m = mag(d, key)?;
+    let of: Vec<&str> = d.pulls.iter().filter(|p| p.mag_id == m.id).map(|p| p.id.as_str()).collect();
+    if of.is_empty() {
+        bail!("{} is not asked for (see `magvault zmags pulls`)", d.name(&m.folder));
+    }
+    of.into_iter().map(Request::pull_cancel).collect()
+}
+
+/// The mags asked back, the oldest first.
+fn pull_lines(d: &ZData) -> Vec<String> {
+    if d.pulls.is_empty() {
+        return vec!["no mag is asked for".into()];
+    }
+    let line = |p: &crate::library::store::OpenPull| {
+        let why = if p.reason.is_empty() { String::new() } else { format!(" · {}", util::esc(&p.reason)) };
+        let day = p.asked_at.get(..10).unwrap_or_default();
+        format!("{:<44}{:<20}{} since {day}{why}", d.name(&p.folder), p.waits_for(), p.asked())
+    };
+    d.pulls.iter().map(line).collect()
+}
+
 /// `x` on a zmag known here but not plugged in.
 fn forget_request(d: &ZData, zmag: &str) -> Result<Request> {
     let t = tab(d, zmag)?;
@@ -294,7 +326,7 @@ fn list_lines(d: &ZData) -> Vec<String> {
     out.push(format!("auto-backup  {}", d.auto.word()));
     out.extend(job_lines(d));
     let pulls: Vec<String> =
-        d.pulls.iter().map(|p| format!("{} for {} ({})", d.name(&p.folder), p.export_name, p.status)).collect();
+        d.pulls.iter().map(|p| format!("{} {}: {}", d.name(&p.folder), p.asked(), p.waits_for())).collect();
     out.push(format!("pulls        {}", if pulls.is_empty() { "none open".into() } else { pulls.join("; ") }));
     out.push(format!(
         "bin          {} hot & cold mag(s); {} cleared mag(s) wait to be deleted",
@@ -458,6 +490,32 @@ mod tests {
         assert_eq!(forget_request(&d, "zmag-02").unwrap().zmag().unwrap().zmag, "zmag-02");
         assert!(forget_request(&d, "zmag-01").unwrap_err().msg().contains("is here, mounted"));
         assert!(confirmed(Yes::Missing, "x").is_err() && confirmed(Yes::Given, "x").is_ok());
+    }
+
+    #[test]
+    fn a_mag_asked_back_is_listed_and_every_request_for_it_is_cancelled() {
+        let pull = |id: &str, by: &str, export: &str| crate::library::store::OpenPull {
+            id: id.into(),
+            mag_id: B.into(),
+            folder: "20261202_b".into(),
+            export_id: export.into(),
+            export_name: export.into(),
+            by: by.into(),
+            reason: "run 7".into(),
+            asked_at: "2026-12-24T10:00:00Z".into(),
+            zmag_id: "zmag-02".into(),
+            status: crate::library::store::PullStatus::DockNeeded,
+        };
+        let mut d = fixture();
+        assert_eq!(pull_lines(&d), ["no mag is asked for"]);
+        assert!(cancel_requests(&d, B).unwrap_err().msg().contains("is not asked for"));
+        d.pulls = vec![pull(A, "program speciesnet", ""), pull(B, "magvault", "Cuts")];
+        let l = pull_lines(&d);
+        assert!(l[0].starts_with("20261202_b") && l[0].contains("dock zmag-02"), "{l:?}");
+        assert!(l[0].ends_with("asked by program speciesnet since 2026-12-24 · run 7"), "{l:?}");
+        assert!(l[1].contains("for the export Cuts"), "{l:?}");
+        let r = cancel_requests(&d, "20261202_b").unwrap();
+        assert_eq!(r.iter().map(|r| r.zmag().unwrap().pull.as_str()).collect::<Vec<_>>(), [A, B]);
     }
 
     #[test]

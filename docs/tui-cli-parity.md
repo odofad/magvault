@@ -206,7 +206,8 @@ through sudo (the password asked every time) and are logged as the screen logs t
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `magvault zmags import`, `zmags eject <zmag>` | done |
 | `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | `magvault zmags forget <zmag> --yes` | done |
 | `b`: `x` | delete the cleared mags' files waiting in the mags folder | `magvault zmags clear` | done |
-| — | cold pulls: done by serve when the zmag is docked (no key) | — | n/a |
+| `u` | the mags asked back from a zmag: by which export or program (D36), and the zmag to dock; serve does the pull when it is docked | `magvault zmags pulls` | same |
+| `u`: `x` | cancel a request (`pull-cancel`; asks) | `magvault zmags cancel <mag>` (every request for the mag) | same |
 | `a` | auto-backup on / off (`zmag-auto`) | `magvault zmags auto on\|off` | done |
 | `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `magvault zmags snapshots <zmag>`, `zmags hold\|release\|destroy <snapshot>` | done |
 | `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `magvault zmags status <zmag>`, `zmags scrub\|replace\|selftest\|smart …` | done |

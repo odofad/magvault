@@ -96,6 +96,8 @@ pub struct Data {
     pub health: Option<crate::health::Check>,
     /// The daily snapshots of mags and proxies (PLAN.md D36).
     pub snapshots: crate::snapshots::View,
+    /// The mags asked back from a zmag, each as one line, the oldest first.
+    pub pulls: Vec<String>,
     pub error: Option<String>,
     /// The lists pickers offer (D37, D39), as serve last wrote them.
     pub locations: Vec<crate::lists::Location>,

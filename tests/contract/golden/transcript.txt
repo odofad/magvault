@@ -1088,6 +1088,9 @@ USAGE
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
   magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
+  magvault zmags pulls                mags asked back from a zmag: by which export or program,
+                                      and the zmag to dock (serve then copies it back)
+  magvault zmags cancel <mag>         cancel what is asked for this mag
   magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
   --wait <seconds>      how long to wait for serve's answer (default 30)
 

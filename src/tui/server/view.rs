@@ -143,6 +143,18 @@ fn dashboard_help(app: &App) -> Panel {
     ("Help · Dashboard".into(), l, 80)
 }
 
+/// The mags asked back from a zmag: the admin docks the zmag named.
+fn pull_lines(pulls: &[String]) -> Vec<Line<'static>> {
+    let label = |i: usize| if i == 0 { "Cold pulls" } else { "" };
+    let first = pulls.iter().take(3).enumerate();
+    let mut l: Vec<Line> =
+        first.map(|(i, p)| Line::styled(format!("  {:<13}{}", label(i), crate::util::esc(p)), warn())).collect();
+    if pulls.len() > l.len() {
+        l.push(Line::styled(format!("  {:<13}and {} more: z, then u", "", pulls.len() - l.len()), warn()));
+    }
+    l
+}
+
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(30), Constraint::Fill(1)]).areas(area);
     let mut m = vec![Line::raw("")];
@@ -187,6 +199,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     )));
     l.extend(health_lines(app.data.health.as_ref()));
     if !app.producer {
+        l.extend(pull_lines(&app.data.pulls));
         l.extend(super::snapshots::dashboard_lines(&app.data.snapshots, crate::time::now_secs()));
     }
     if let Some(e) = &app.data.error {
@@ -304,6 +317,18 @@ mod tests {
         assert!(!s.contains("Real projects are made here only"), "not the Project manager's help\n{s}");
         let s = screen(&super::super::tests::admin(), 150, 42);
         assert!(s.contains("F1 help · q quit"), "the keys line keeps F1 and q\n{s}");
+    }
+
+    #[test]
+    fn the_admins_dashboard_says_which_zmag_to_dock_for_whom() {
+        let mut a = crate::tui::server::tests::admin();
+        assert!(!screen(&a, 120, 36).contains("Cold pulls"));
+        a.data.pulls = (1..6).map(|i| format!("Mag0{i} asked by program speciesnet: dock zmag-01")).collect();
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("Cold pulls   Mag01 asked by program speciesnet: dock zmag-01"), "{s}");
+        assert!(s.contains("and 2 more: z, then u"), "{s}");
+        a.producer = true;
+        assert!(!screen(&a, 120, 36).contains("Cold pulls"), "the Zmag manager is the admin's");
     }
 
     #[test]
